@@ -47,6 +47,8 @@ describe('isComplete', () => {
     expect(isComplete(two!)).toBe(false)
     expect(isComplete(one!)).toBe(true)
     expect(isComplete(groupVersions([row('3.0')])[0]!)).toBe(true)
+    // Dates that disagree with the numbers put 2.0 before 2.1, and the version has still all come
+    expect(isComplete(groupVersions([row('2.2'), row('2.0'), row('2.1')])[0]!)).toBe(true)
   })
 })
 

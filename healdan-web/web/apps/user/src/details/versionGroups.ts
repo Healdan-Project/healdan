@@ -27,13 +27,14 @@ export function isSave(row: VersionView): boolean {
 }
 
 /**
- * Whether all of a version's rows have come: its oldest one is its first, `2.0` for version 2, which every version
- * starts with and which comes after the rest of it, newest first. A version whose first row hasn't come (on a page still
- * to load, or deleted in the Classic Interface) may have more.
+ * Whether all of a version's rows have come: its first one has, `2.0` for version 2, which every version starts with and
+ * which the server sends after the rest of it, newest first. It's looked for anywhere in the version, not only last, as
+ * the rows are in date order and dates may disagree with the numbers. A version whose first row hasn't come (on a page
+ * still to load, or deleted in the Classic Interface) may have more.
  */
 export function isComplete(group: VersionGroup): boolean {
-  const oldest = group.earlier.at(-1) ?? group.latest
-  return oldest.version === `${group.major}.0`
+  const first = `${group.major}.0`
+  return group.latest.version === first || group.earlier.some((row) => row.version === first)
 }
 
 /**

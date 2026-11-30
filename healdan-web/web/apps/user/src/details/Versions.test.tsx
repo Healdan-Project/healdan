@@ -212,6 +212,16 @@ describe('Versions', () => {
     expect(document.activeElement).toBe(groups()[1]!.firstElementChild)
   })
 
+  it('leaves it on the first version the last page brought when something else asked for that page', () => {
+    // A # loading on to its row (useVersions) asks for pages by itself, while the button may have the focus
+    const { rerender } = render(<Versions versions={rows.slice(0, 1)} onShowMore={vi.fn()} />)
+    screen.getByRole('button', { name: 'Show More Versions' }).focus()
+    rerender(<Versions versions={rows.slice(0, 4)} onShowMore={vi.fn()} />)
+
+    rerender(<Versions versions={rows} />)
+    expect(document.activeElement).toBe(groups()[1]!.firstElementChild)
+  })
+
   it('leaves it on the last version there was when the last page only added to it', async () => {
     const { rerender } = render(<Versions versions={rows.slice(0, 2)} onShowMore={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Show More Versions' }))

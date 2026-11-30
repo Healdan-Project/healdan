@@ -64,7 +64,8 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
 
   // Show More Versions goes once the last page has come. If it had the focus, the focus goes to the first version that
   // page brought, or else to the last one there was, whose rows it added to, not to the page. Its ref is detached before
-  // the new rows are put in, so the move waits for the layout effect.
+  // the new rows are put in, so the move waits for the layout effect. The versions there were are those of the last
+  // render, whatever asked for the page: the button, a version's disclosure or a # loading on to its row (useVersions).
   const list = useRef<HTMLUListElement>(null)
   const before = useRef<ReadonlySet<string>>(new Set())
   const focusAfterMore = useRef(false)
@@ -74,15 +75,13 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
       if (node.contains(node.ownerDocument.activeElement)) focusAfterMore.current = true
     }
   }, [])
-  const showMore = () => {
-    before.current = new Set(groups.map((group) => group.major))
-    onShowMore?.()
-  }
   useLayoutEffect(() => {
-    if (!focusAfterMore.current) return
-    focusAfterMore.current = false
-    const target = groups.find((group) => !before.current.has(group.major)) ?? groups.findLast((group) => before.current.has(group.major))
-    if (target) list.current?.querySelector<HTMLElement>(`[data-major="${target.major}"]`)?.focus()
+    if (focusAfterMore.current) {
+      focusAfterMore.current = false
+      const target = groups.find((group) => !before.current.has(group.major)) ?? groups.findLast((group) => before.current.has(group.major))
+      if (target) list.current?.querySelector<HTMLElement>(`[data-major="${target.major}"]`)?.focus()
+    }
+    before.current = new Set(groups.map((group) => group.major))
   })
 
   const row = (version: Row, name: string, beside?: ReactNode) => (
@@ -128,7 +127,7 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
       {onShowMore && (
         <div ref={more} className={styles.more}>
           {/* Pending, not disabled, while the page comes: a disabled button loses the focus */}
-          <Button isPending={loading} onPress={showMore}>
+          <Button isPending={loading} onPress={onShowMore}>
             {t('details.versionsMore')}
           </Button>
           {moreFailed && !loading && <p className={styles.note}>{t('details.versionsMoreFailed')}</p>}
