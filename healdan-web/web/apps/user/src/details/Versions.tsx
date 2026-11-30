@@ -3,7 +3,7 @@
 
 import type { components } from '@healdan/api'
 import { Button, Icon, formatDateTime, formatVersion, plural, t, type StringKey } from '@healdan/ui'
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import styles from './details.module.css'
 import { groupVersions, isComplete, isSave, type VersionGroup } from './versionGroups'
 
@@ -62,6 +62,29 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
     if (opening && partial && !loading) onShowMore?.()
   }
 
+  // Show More Versions goes once the last page has come. If it had the focus, the focus goes to the first version that
+  // page brought, or else to the last one there was, whose rows it added to, not to the page. Its ref is detached before
+  // the new rows are put in, so the move waits for the layout effect.
+  const list = useRef<HTMLUListElement>(null)
+  const before = useRef<ReadonlySet<string>>(new Set())
+  const focusAfterMore = useRef(false)
+  const more = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    return () => {
+      if (node.contains(node.ownerDocument.activeElement)) focusAfterMore.current = true
+    }
+  }, [])
+  const showMore = () => {
+    before.current = new Set(groups.map((group) => group.major))
+    onShowMore?.()
+  }
+  useLayoutEffect(() => {
+    if (!focusAfterMore.current) return
+    focusAfterMore.current = false
+    const target = groups.find((group) => !before.current.has(group.major)) ?? groups.findLast((group) => before.current.has(group.major))
+    if (target) list.current?.querySelector<HTMLElement>(`[data-major="${target.major}"]`)?.focus()
+  })
+
   const row = (version: Row, name: string, beside?: ReactNode) => (
     <>
       <span className={styles.versionName}>{name}</span>
@@ -92,7 +115,7 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
       {groups.length === 0 ? (
         <p className={styles.note}>{t('details.noVersions')}</p>
       ) : (
-        <ul className={styles.versions}>
+        <ul ref={list} className={styles.versions}>
           {groups.map((group) => {
             // While more are to load, a version whose first row hasn't come may have earlier rows on the pages to come
             const partial = onShowMore !== undefined && !isComplete(group)
@@ -103,8 +126,9 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
         </ul>
       )}
       {onShowMore && (
-        <div className={styles.more}>
-          <Button isDisabled={loading} onPress={onShowMore}>
+        <div ref={more} className={styles.more}>
+          {/* Pending, not disabled, while the page comes: a disabled button loses the focus */}
+          <Button isPending={loading} onPress={showMore}>
             {t('details.versionsMore')}
           </Button>
           {moreFailed && !loading && <p className={styles.note}>{t('details.versionsMoreFailed')}</p>}
@@ -134,7 +158,7 @@ function Group({ group, partial, isOpen, onToggle, selected, row }: GroupProps) 
   // The row a # named stays marked while its version is closed: on the version's own row
   const holdsSelected = !isOpen && earlier.some((version) => version.version === selected)
   // A disclosure that goes while it has the focus (its version opened to load more, and nothing more of it came) leaves
-  // the focus on the version's row, not the page. React detaches the ref before it removes the element.
+  // the focus on the version's row, not the page, as Show More Versions does when it goes (Versions). React detaches the ref before it removes the element.
   const versionRow = useRef<HTMLDivElement>(null)
   const disclosure = useCallback((node: HTMLSpanElement | null) => {
     if (!node) return
@@ -145,7 +169,7 @@ function Group({ group, partial, isOpen, onToggle, selected, row }: GroupProps) 
 
   return (
     <li className={styles.versionGroup}>
-      <div ref={versionRow} tabIndex={-1} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
+      <div ref={versionRow} tabIndex={-1} data-major={group.major} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
         {row(
           latest,
           t('details.version', { version: versionName }),

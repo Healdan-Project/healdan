@@ -193,8 +193,31 @@ describe('Versions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show More Versions' }))
     expect(more).toHaveBeenCalledTimes(1)
 
+    // Pending while the page comes, not disabled, so a button that has the focus keeps it, and a press asks nothing
     rerender(<Versions versions={rows} onShowMore={more} loading />)
-    expect((screen.getByRole('button', { name: 'Show More Versions' }) as HTMLButtonElement).disabled).toBe(true)
+    const button = screen.getByRole('button', { name: /^Show More Versions/ })
+    expect((button as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(button)
+    expect(more).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the focus on the first version the last page brought, as Show More Versions goes', async () => {
+    const { rerender } = render(<Versions versions={rows.slice(0, 4)} onShowMore={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show More Versions' }))
+    rerender(<Versions versions={rows.slice(0, 4)} onShowMore={vi.fn()} loading />)
+    expect(document.activeElement?.textContent).toMatch(/^Show More Versions/)
+
+    rerender(<Versions versions={rows} />)
+    expect(screen.queryByRole('button', { name: /^Show More Versions/ })).toBeNull()
+    expect(document.activeElement).toBe(groups()[1]!.firstElementChild)
+  })
+
+  it('leaves it on the last version there was when the last page only added to it', async () => {
+    const { rerender } = render(<Versions versions={rows.slice(0, 2)} onShowMore={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show More Versions' }))
+
+    rerender(<Versions versions={rows.slice(0, 4)} />)
+    expect(document.activeElement).toBe(groups()[0]!.firstElementChild)
   })
 
   it('says so when there is nothing', () => {
