@@ -134,7 +134,7 @@ public class TicketDownload extends HttpServlet {
                     throw new IOException(e);
                 }
             } else {
-                response.setHeader("WWW-Authenticate", "Basic realm=\"Ticket " + ticket.getTicketId() + "\"");
+                response.setHeader("WWW-Authenticate", "Basic realm=\"Ticket %s\"".formatted(ticket.getTicketId()));
                 response.sendError(401, "Unauthorized");
                 return false;
             }
@@ -177,7 +177,7 @@ public class TicketDownload extends HttpServlet {
     }
 
     protected String getPreviewAttributeName(String ticketId) {
-        return "preview-" + ticketId;
+        return "preview-%s".formatted(ticketId);
     }
 
     private String getSuffix(Ticket ticket, Document document, HttpServletRequest request)
@@ -278,7 +278,7 @@ public class TicketDownload extends HttpServlet {
         try (InputStream is = Store.get().getStream(resource)) {
             String filename = document.getFileName();
             if (suffix != null && suffix.contains("pdf"))
-                filename = document.getFileName() + ".pdf";
+                filename = "%s.pdf".formatted(document.getFileName());
 
             long size = Store.get().size(resource);
 

@@ -170,7 +170,7 @@ public class SoapFolderService extends AbstractService implements FolderService 
         Folder folder = folderDao.findById(folderId, true);
         if (folder == null)
             return null;
-        return WSFolder.fromFolder(folder);
+        return WSFolder.fromFolder(folder, true);
     }
 
     @Override
@@ -222,10 +222,8 @@ public class SoapFolderService extends AbstractService implements FolderService 
 
         List<WSFolder> wsFolders = new ArrayList<>();
         for (Folder folder : folders) {
-            if (!folder.isHidden()) {
-                folder = folderDao.initialize(folder);
+            if (!folder.isHidden())
                 wsFolders.add(WSFolder.fromFolder(folder));
-            }
         }
 
         return wsFolders;
@@ -555,7 +553,7 @@ public class SoapFolderService extends AbstractService implements FolderService 
              * Check if the path contains the workspace specification
              */
             for (WSFolder w : listWorkspaces(sid)) {
-                if (path.startsWith(w.getName() + "/")) {
+                if (path.startsWith("%s/".formatted(w.getName()))) {
                     workspace = folderDao.findById(w.getId(), true);
                     break;
                 }

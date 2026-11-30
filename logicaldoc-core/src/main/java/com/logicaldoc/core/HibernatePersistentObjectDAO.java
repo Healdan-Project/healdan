@@ -278,7 +278,17 @@ public abstract class HibernatePersistentObjectDAO<T extends PersistentObject> i
             getCurrentSession().flush();
         } catch (Exception e) {
             log.error("Error flushing the Hibernate session: {}", e.getMessage(), e);
+<<<<<<< HEAD
         }
+=======
+            // throw e;
+        }
+        /*
+         * } catch (RuntimeException e) {
+         * log.error("Error flushing the Hibernate session: {}", e.getMessage(),
+         * e); throw e; }
+         */
+>>>>>>> upstream/master
     }
 
     protected void refresh(Object entity) {
@@ -605,6 +615,8 @@ public abstract class HibernatePersistentObjectDAO<T extends PersistentObject> i
 
                 if (rs.next()) {
                     Object obj = rs.getObject(1);
+                    if (obj == null)
+                        return null;
                     if (obj instanceof Timestamp ts && requiredType.equals(Date.class)) {
                         return requiredType.getConstructor(Long.TYPE).newInstance(ts.getTime());
                     } else {
