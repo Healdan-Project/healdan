@@ -149,7 +149,7 @@ function Group({ group, partial, isOpen, onToggle, selected, row }: GroupProps) 
         <ul id={earlierId} className={styles.versionsEarlier}>
           {earlier.map((version) => (
             <li key={version.version} className={styles.version} aria-current={current(version)}>
-              {row(version, formatVersion(version.version))}
+              {row(version, t('details.version', { version: formatVersion(version.version) }))}
             </li>
           ))}
         </ul>

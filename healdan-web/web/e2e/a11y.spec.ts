@@ -240,8 +240,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(details.getByRole('listitem').first()).toBeVisible()
       await check('the Versions tab')
       // Version 1 opened, with 1.0 under it
-      await details.getByRole('button', { name: '1 Earlier in Version 1' }).click()
-      await expect(details.getByRole('button', { name: 'Preview Version 1' })).toBeVisible()
+      await details.getByRole('button', { name: '1 Earlier in Version 1', exact: true }).click()
+      await expect(details.getByRole('button', { name: 'Preview Version 1', exact: true })).toBeVisible()
       await check('the Versions tab with a version opened')
       await details.getByRole('tab', { name: 'Properties' }).click()
     })

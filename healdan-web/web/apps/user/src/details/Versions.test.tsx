@@ -48,7 +48,7 @@ describe('Versions', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
     const earlier = document.getElementById(button.getAttribute('aria-controls')!)!
     const items = within(earlier).getAllByRole('listitem')
-    expect(items.map((item) => item.textContent?.match(/^[\d.]+/)?.[0])).toEqual(['2.2', '2.1', '2'])
+    expect(items.map((item) => within(item).getByText(/^Version /).textContent)).toEqual(['Version 2.2', 'Version 2.1', 'Version 2'])
     expect(items[0]!.textContent).toContain('Properties Changed')
     expect(items[1]!.textContent).toContain('Priya Nair')
     expect(items[1]!.textContent).not.toContain('Changed')
@@ -89,7 +89,7 @@ describe('Versions', () => {
 
     expect(disclosure('3 Earlier in Version 2').getAttribute('aria-expanded')).toBe('true')
     expect(marked()).toHaveLength(1)
-    expect(marked()[0]!.textContent).toMatch(/^2\.1/)
+    expect(within(marked()[0] as HTMLElement).getByText(/^Version /).textContent).toBe('Version 2.1')
   })
 
   it('opens it once the row has come on a later page', () => {
@@ -98,7 +98,7 @@ describe('Versions', () => {
 
     rerender(<Versions versions={rows} selected="2.0" />)
     expect(disclosure('3 Earlier in Version 2').getAttribute('aria-expanded')).toBe('true')
-    expect(marked()[0]!.textContent).toMatch(/^2/)
+    expect(within(marked()[0] as HTMLElement).getByText(/^Version /).textContent).toBe('Version 2')
   })
 
   it('marks none when none is asked for', () => {
