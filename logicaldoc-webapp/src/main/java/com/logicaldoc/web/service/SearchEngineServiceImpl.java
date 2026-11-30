@@ -68,19 +68,19 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
             searchEngine.setLocked(indexer.isLocked());
 
             ContextProperties conf = Context.get().getConfig();
-            searchEngine.setExcludePatterns(conf.getProperty(session.getTenantName() + ".index.excludes"));
-            searchEngine.setIncludePatterns(conf.getProperty(session.getTenantName() + ".index.includes"));
-            searchEngine
-                    .setExcludePatternsMetadata(conf.getProperty(session.getTenantName() + ".index.excludes.metadata"));
-            searchEngine
-                    .setIncludePatternsMetadata(conf.getProperty(session.getTenantName() + ".index.includes.metadata"));
-            searchEngine.setSkipOnError(conf.getBoolean(session.getTenantName() + ".index.skiponerror", false));
+            searchEngine.setExcludePatterns(conf.getTenantProperty(session.getTenantName(), "index.excludes"));
+            searchEngine.setIncludePatterns(conf.getTenantProperty(session.getTenantName(), "index.includes"));
+            searchEngine.setExcludePatternsMetadata(
+                    conf.getTenantProperty(session.getTenantName(), "index.excludes.metadata"));
+            searchEngine.setIncludePatternsMetadata(
+                    conf.getTenantProperty(session.getTenantName(), "index.includes.metadata"));
+            searchEngine.setSkipOnError(conf.getTenantBoolean(session.getTenantName(), "index.skiponerror", false));
             searchEngine.setIgnoreContentError(
-                    conf.getBoolean(session.getTenantName() + ".index.ignorecontenterror", false));
-            searchEngine.setParsingTimeout(conf.getInt(session.getTenantName() + ".parser.timeout", 0));
-            searchEngine
-                    .setParsingTimeoutRetain(conf.getBoolean(session.getTenantName() + ".parser.timeout.retain", true));
-            searchEngine.setMaxTextFileSize(conf.getInt(session.getTenantName() + ".parser.txt.maxsize", 0));
+                    conf.getTenantBoolean(session.getTenantName(), "index.ignorecontenterror", false));
+            searchEngine.setParsingTimeout(conf.getTenantInt(session.getTenantName(), "parser.timeout", 0));
+            searchEngine.setParsingTimeoutRetain(
+                    conf.getTenantBoolean(session.getTenantName(), "parser.timeout.retain", true));
+            searchEngine.setMaxTextFileSize(conf.getTenantInt(session.getTenantName(), "parser.txt.maxsize", 0));
             searchEngine.setDir(conf.getProperty("index.dir"));
             searchEngine.setSorting(conf.getProperty("index.sorting"));
             searchEngine.setCustomSorting(conf.getProperty("index.sorting.custom"));
@@ -92,9 +92,8 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
             searchEngine.setLanguages("");
             LanguageManager lm = LanguageManager.getInstance();
             List<String> langs = lm.getLanguagesAsString(session.getTenantName());
-            for (String lang : langs) {
-                searchEngine.setLanguages(searchEngine.getLanguages() + "," + lang);
-            }
+            for (String lang : langs)
+                searchEngine.setLanguages("%s,%s".formatted(searchEngine.getLanguages(), lang));
             if (searchEngine.getLanguages().startsWith(","))
                 searchEngine.setLanguages(searchEngine.getLanguages().substring(1));
 
@@ -117,8 +116,8 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
 
         Runnable task = () -> {
             try {
-                DocumentDAO.get().jdbcUpdate("update ld_document set ld_indexed=0 where ld_indexed=1 "
-                        + (!dropIndex ? " and ld_tenantid=" + session.getTenantId() : ""));
+                DocumentDAO.get().jdbcUpdate("update ld_document set ld_indexed = 0 where ld_indexed = 1 %s"
+                        .formatted(!dropIndex ? " and ld_tenantid = %d".formatted(session.getTenantId()) : ""));
             } catch (Exception t) {
                 log.error(t.getMessage(), t);
             }
@@ -155,24 +154,23 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
 
         try {
             ContextProperties conf = Context.get().getConfig();
-            conf.setProperty(session.getTenantName() + ".index.excludes",
+            conf.setTenantProperty(session.getTenantName(), "index.excludes",
                     searchEngine.getExcludePatters() != null ? searchEngine.getExcludePatters() : "");
-            conf.setProperty(session.getTenantName() + ".index.includes",
+            conf.setTenantProperty(session.getTenantName(), "index.includes",
                     searchEngine.getIncludePatters() != null ? searchEngine.getIncludePatters() : "");
-            conf.setProperty(session.getTenantName() + ".index.excludes.metadata",
+            conf.setTenantProperty(session.getTenantName(), "index.excludes.metadata",
                     searchEngine.getExcludePatternsMetadata() != null ? searchEngine.getExcludePatternsMetadata() : "");
-            conf.setProperty(session.getTenantName() + ".index.includes.metadata",
+            conf.setTenantProperty(session.getTenantName(), "index.includes.metadata",
                     searchEngine.getIncludePattersMetadata() != null ? searchEngine.getIncludePattersMetadata() : "");
-            conf.setProperty(session.getTenantName() + ".index.skiponerror",
+            conf.setTenantProperty(session.getTenantName(), "index.skiponerror",
                     Boolean.toString(searchEngine.isSkipOnError()));
-            conf.setProperty(session.getTenantName() + ".index.ignorecontenterror",
+            conf.setTenantProperty(session.getTenantName(), "index.ignorecontenterror",
                     Boolean.toString(searchEngine.isIgnoreContentError()));
-
-            conf.setProperty(session.getTenantName() + ".parser.timeout",
+            conf.setTenantProperty(session.getTenantName(), "parser.timeout",
                     searchEngine.getParsingTimeout() != null ? Integer.toString(searchEngine.getParsingTimeout()) : "");
-            conf.setProperty(session.getTenantName() + ".parser.timeout.retain",
+            conf.setTenantProperty(session.getTenantName(), "parser.timeout.retain",
                     Boolean.toString(searchEngine.isParsingTimeoutRetain()));
-            conf.setProperty(session.getTenantName() + ".parser.txt.maxsize",
+            conf.setTenantProperty(session.getTenantName(), "parser.txt.maxsize",
                     searchEngine.getMaxTextFileSize() != null ? Integer.toString(searchEngine.getMaxTextFileSize())
                             : "");
 
@@ -182,7 +180,7 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
                 conf.setProperty("index.dir", searchEngine.getDir());
                 conf.setProperty("index.sorting", searchEngine.getSorting());
                 conf.setProperty("index.sorting.custom", searchEngine.getCustomSorting());
-                conf.setProperty("threadpool.IndexerTask.max", "" + searchEngine.getThreads());
+                conf.setProperty("threadpool.IndexerTask.max", Integer.toString(searchEngine.getThreads()));
             }
 
             conf.write();
@@ -197,7 +195,8 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
 
         try {
             ContextProperties conf = Context.get().getConfig();
-            conf.setProperty(session.getTenantName() + ".lang." + language, active ? "enabled" : "disabled");
+            conf.setProperty("%s.lang.%s".formatted(session.getTenantName(), language),
+                    active ? "enabled" : "disabled");
             conf.write();
         } catch (Exception t) {
             throwServerException(session, log, t);
@@ -237,7 +236,8 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
             ContextProperties conf = Context.get().getConfig();
             int i = 1;
             for (String filter : filters)
-                conf.setProperty(INDEX_TOKENFILTER + filter + ".position", Integer.toString(i++));
+                conf.setProperty("%s%s.position".formatted(INDEX_TOKENFILTER, filter), Integer.toString(i++));
+
             conf.write();
         } catch (Exception t) {
             throwServerException(session, log, t);
@@ -248,7 +248,7 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
     public void saveTokenFilterSettings(String filter, List<GUIParameter> settings) throws ServerException {
         Session session = checkMenu(SEARCH_AND_INDEXING_MENU);
         try {
-            String prefix = INDEX_TOKENFILTER + filter + ".";
+            String prefix = "%s%s.".formatted(INDEX_TOKENFILTER, filter);
             ContextProperties conf = Context.get().getConfig();
             for (GUIParameter setting : settings)
                 conf.setProperty(prefix + setting.getName(), setting.getValue().trim());
@@ -263,7 +263,7 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
         Session session = checkMenu(SEARCH_AND_INDEXING_MENU);
         try {
             ContextProperties conf = Context.get().getConfig();
-            conf.setProperty(INDEX_TOKENFILTER + filter, active ? "enabled" : "disabled");
+            conf.setProperty("%s%s".formatted(INDEX_TOKENFILTER, filter), active ? "enabled" : "disabled");
             conf.write();
         } catch (Exception t) {
             throwServerException(session, log, t);
@@ -439,8 +439,9 @@ public class SearchEngineServiceImpl extends AbstractRemoteService implements Se
 
     private void executeEnrichingQuery(Map<Long, Hit> hitsMap) throws SearchException {
         // Find real documents
-        StringBuilder richQuery = new StringBuilder("""
-select A.ld_id, A.ld_customid, A.ld_docref, A.ld_type, A.ld_version, A.ld_lastmodified, 
+        StringBuilder richQuery = new StringBuilder(
+                """
+                select A.ld_id, A.ld_customid, A.ld_docref, A.ld_type, A.ld_version, A.ld_lastmodified,
        A.ld_date, A.ld_publisher, A.ld_creation, A.ld_creator, A.ld_filesize, A.ld_immutable, 
        A.ld_indexed, A.ld_lockuserid, A.ld_filename, A.ld_status, A.ld_signed, A.ld_type, 
        A.ld_rating, A.ld_fileversion, A.ld_comment, A.ld_workflowstatus, A.ld_startpublishing, 
@@ -452,7 +453,7 @@ select A.ld_id, A.ld_customid, A.ld_docref, A.ld_type, A.ld_version, A.ld_lastmo
   left outer join ld_template C on A.ld_templateid = C.ld_id
  where A.ld_deleted=0 
    and A.ld_folderid = FOLD.ld_id
-""");
+                """);
 
         DocumentDAO dao = DocumentDAO.get();
 
@@ -468,8 +469,8 @@ select A.ld_id, A.ld_customid, A.ld_docref, A.ld_type, A.ld_version, A.ld_lastmo
                  * if the sets contain two or more items: (x, 0) IN ((1,0),
                  * (2,0), (3,0), ...):
                  */
-                hitsIdsCondition.append(
-                        " (A.ld_id,0) in (%s)".formatted(CollectionUtil.join(hitsIds, "(%d,0)"::formatted)));
+                hitsIdsCondition
+                        .append(" (A.ld_id,0) in (%s)".formatted(CollectionUtil.join(hitsIds, "(%d,0)"::formatted)));
             } else {
                 hitsIdsCondition.append(" A.ld_id in (%s)".formatted(CollectionUtil.join(hitsIds)));
             }

@@ -617,9 +617,8 @@ public class ServletUtil {
             // Used by some LG phones
             encodedFileName = filename;
         } else {
-            encodedFileName = "=?UTF-8?B?"
-                    + new String(Base64.encodeBase64(filename.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8)
-                    + "?=";
+            encodedFileName = "=?UTF-8?B?%s?=".formatted(
+                    new String(Base64.encodeBase64(filename.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
         }
 
         boolean asAttachment = true;
@@ -629,7 +628,7 @@ public class ServletUtil {
             asAttachment = !"true".equals(request.getAttribute("open"));
 
         response.setHeader("Content-Disposition",
-                (asAttachment ? "attachment" : "inline") + "; filename=\"" + encodedFileName + "\"");
+                "%s; filename=\"%s\"".formatted(asAttachment ? "attachment" : "inline", encodedFileName));
 
         // Avoid resource caching
         response.setHeader("Cache-Control", "no-cache,no-store,must-revalidate");
@@ -675,7 +674,7 @@ public class ServletUtil {
         // response object
         response.setContentType(mimetype);
 
-        setContentDisposition(request, response, doc.getFileName() + ".txt");
+        setContentDisposition(request, response, "%s.txt".formatted(doc.getFileName()));
 
         if (!user.isMemberOf(Group.GROUP_ADMIN) && !user.isMemberOf("publisher") && !doc.isPublishing())
             throw new FileNotFoundException("Document not published");

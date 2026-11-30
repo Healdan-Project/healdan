@@ -60,7 +60,7 @@ public class InfoServiceImpl extends AbstractRemoteService implements InfoServic
 
     private static final String ENABLED = "enabled";
 
-    private static final String LANG = ".lang.";
+    private static final String LANG = "lang.";
 
     private static final Logger log = LoggerFactory.getLogger(InfoServiceImpl.class);
 
@@ -103,9 +103,8 @@ public class InfoServiceImpl extends AbstractRemoteService implements InfoServic
                 setupReminder.setMessage(getValue(info, "setup.reminder"));
                 HttpServletRequest request = this.getThreadLocalRequest();
                 if (request != null) {
-                    String urlPrefix = request.getScheme() + "://" + request.getServerName() + ":"
-                            + request.getServerPort() + request.getContextPath();
-                    setupReminder.setUrl(urlPrefix + "/setup");
+                    setupReminder.setUrl("%s://%s:%d%s/setup".formatted(request.getScheme(), request.getServerName(),
+                            request.getServerPort(), request.getContextPath()));
                 }
                 alerts.add(setupReminder);
             } else {
@@ -196,7 +195,8 @@ public class InfoServiceImpl extends AbstractRemoteService implements InfoServic
         ArrayList<GUIValue> supportedLanguages = new ArrayList<>();
         List<String> installedLocales = I18N.getLocales();
         for (String loc : installedLocales) {
-            if (ENABLED.equals(Context.get().getConfig().getProperty(tenantName + LANG + loc + ".gui"))) {
+            if (ENABLED
+                    .equals(Context.get().getConfig().getTenantProperty(tenantName, "%s%s.gui".formatted(LANG, loc)))) {
                 Locale lc = LocaleUtil.toLocale(loc);
                 GUIValue l = new GUIValue();
                 l.setCode(loc);
@@ -338,8 +338,9 @@ public class InfoServiceImpl extends AbstractRemoteService implements InfoServic
         ContextProperties config = Context.get().getConfig();
 
         Locale locale = null;
+
         for (String loc : installedLocales) {
-            if (ENABLED.equals(config.getProperty(tenantName + LANG + loc + ".gui"))
+            if (ENABLED.equals(config.getTenantProperty(tenantName, "%s%s.gui".formatted(LANG, loc)))
                     && loc.equals(proposedLocale.toString())) {
                 locale = LocaleUtil.toLocale(loc);
                 break;
@@ -348,8 +349,10 @@ public class InfoServiceImpl extends AbstractRemoteService implements InfoServic
 
         if (locale == null)
             for (String loc : installedLocales) {
-                if (ENABLED.equals(config.getProperty(tenantName + LANG + loc + ".gui"))) {
+                if (ENABLED.equals(config.getTenantProperty(tenantName, "%s%s.gui".formatted(LANG, loc)))) {
+
                     Locale x = LocaleUtil.toLocale(loc);
+
                     if (proposedLocale.getLanguage().equals(x.getLanguage())) {
                         locale = LocaleUtil.toLocale(loc);
                         break;
@@ -381,9 +384,9 @@ public class InfoServiceImpl extends AbstractRemoteService implements InfoServic
             List<GUIParameter> parameters = new ArrayList<>();
 
             GUIParameter messages = new GUIParameter("messages",
-                    "" + messageDao.getUnreadCount(session.getUsername(), Message.Type.SYSTEM));
+                    Integer.toString(messageDao.getUnreadCount(session.getUsername(), Message.Type.SYSTEM)));
             parameters.add(messages);
-            parameters.add(new GUIParameter("valid", "" + SessionManager.get().isOpen(session.getSid())));
+            parameters.add(new GUIParameter("valid", Boolean.toString(SessionManager.get().isOpen(session.getSid()))));
 
             return parameters;
         } catch (Exception t) {

@@ -149,15 +149,14 @@ public class EventEndpoint implements EventListener {
 			log.warn("Cannot retrieve the name of tenant {}", event.getTenantId());
 		}
 
-		if (EventCollector.isEnabled() && config.getBoolean(event.getTenant() + ".gui.serverpush", false)
+        if (EventCollector.isEnabled() && config.getTenantBoolean(event.getTenant(), "gui.serverpush", false)
 				&& MONITORED_EVENTS.contains(event.getEvent()) && event.isNotifyEvent()) {
 
 			if (!rememberHistory(event))
 				return;
 
 			try {
-				WebsocketMessage message = prepareMessage(event);
-				distributeMessage(message);
+                distributeMessage(prepareMessage(event));
 			} catch (Exception e) {
 				if (log.isDebugEnabled())
 					log.debug("Skip sending the websocket message related to the event {}", event, e);

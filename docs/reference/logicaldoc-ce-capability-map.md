@@ -43,6 +43,8 @@ Tooling note: `logicaldoc-webapp/src/main/resources/context.properties` is ISO-8
 
 Healdan hides Dropbox (80): its GUI shows only with menu `-2070`, which the `hide-dropbox` seed step withdraws from every group and marks deleted, so admins don't get it either.
 
+The document and folder details panels show only with menu `1685` (`Menu.DETAILS`, under Documents, `1500`), which CE's script adds with no grant (upstream, 2026-11-30). The `details-menu` seed step adds it where an existing database lacks it and grants it as Documents is granted, so everyone keeps the panels; an admin can withdraw it from a group in Security > Menus.
+
 | # | Name | In CE? | Server reality |
 |---|---|---|---|
 | 5 / 11 / 53 / 56 | TAGS / TRASH / BOOKMARKS / TEMPLATE | yes | present |

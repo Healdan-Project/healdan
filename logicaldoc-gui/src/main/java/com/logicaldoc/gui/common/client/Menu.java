@@ -45,6 +45,8 @@ public class Menu {
 
 	public static final long ALIASES = 1605;
 
+    public static final long DETAILS = 1685;
+
 	public static final long DOCUMENT_CALENDAR = 1606;
 
 	public static final long SIGNATURE = 1607;

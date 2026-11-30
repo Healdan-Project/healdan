@@ -269,7 +269,7 @@ public class ResourceServiceImpl implements ResourceService {
 			if (!requestPath.isEmpty() && requestPath.substring(0, 1).equals("/"))
 				requestPath = requestPath.substring(1);
 
-			String path = "/" + requestPath;
+            String path = "/%s".formatted(requestPath);
 			currentStablePath = path;
 			name = null;
 			int lastidx = path.lastIndexOf("/");
@@ -348,7 +348,7 @@ public class ResourceServiceImpl implements ResourceService {
 
 		resourcePath = resourcePath.replaceFirst("/store", "").replaceFirst("/vstore", "");
 		if (!resourcePath.startsWith("/"))
-			resourcePath = "/" + resourcePath;
+            resourcePath = "/%s".formatted(resourcePath);
 
 		String name = "";
 		resourcePath = resourcePath.substring(0, resourcePath.lastIndexOf('/'));
@@ -357,7 +357,9 @@ public class ResourceServiceImpl implements ResourceService {
 			resourcePath = resourcePath.substring(0, resourcePath.lastIndexOf('/'));
 		}
 
-		resourcePath = resourcePath + "/";
+        if (!resourcePath.endsWith("/"))
+            resourcePath = resourcePath.concat("/");
+
 		if (name.startsWith("/"))
 			name = name.substring(1);
 
@@ -372,8 +374,14 @@ public class ResourceServiceImpl implements ResourceService {
 				log.debug("resourcePath: {}", resourcePath);
 				log.debug("name: {}", name);
 
-				String folderToFind = resourcePath + "/" + name;
-				folderToFind = folderToFind.replace("//", "/");
+                if (resourcePath.endsWith("/"))
+                    resourcePath = resourcePath.substring(0, resourcePath.length() - 1);
+
+                if (name.startsWith("/"))
+                    name = name.substring(1);
+
+                String folderToFind = "%s/%s".formatted(resourcePath, name);
+
 				log.debug("folderToFind: {}", folderToFind);
 				folder = folderDAO.findByPathExtended(folderToFind, tenantId);
 			}
@@ -384,7 +392,11 @@ public class ResourceServiceImpl implements ResourceService {
 	}
 
 	@Override
-	public Resource createResource(Resource parentResource, String name, boolean isCollection, ImportContext context,
+    public Resource createResource(
+            Resource parentResource,
+            String name,
+            boolean isCollection,
+            ImportContext context,
 			WebdavSession session) throws DavException {
 		validateSession(session);
 
@@ -556,7 +568,11 @@ public class ResourceServiceImpl implements ResourceService {
 		}
 	}
 
-	private Resource fileRenameOrMove(Resource source, Resource destination, String newName, WebdavSession session,
+    private Resource fileRenameOrMove(
+            Resource source,
+            Resource destination,
+            String newName,
+            WebdavSession session,
 			String sid) throws DavException, PersistenceException {
 		// The source is a file so the requested operation can be: file
 		// rename/file move
@@ -617,7 +633,11 @@ public class ResourceServiceImpl implements ResourceService {
 			throw new UnsupportedOperationException();
 	}
 
-	private Resource folderRenameOrMove(Resource source, Resource destination, String newName, WebdavSession session,
+    private Resource folderRenameOrMove(
+            Resource source,
+            Resource destination,
+            String newName,
+            WebdavSession session,
 			String sid) throws DavException, PersistenceException {
 
 		Folder folder = getFolder(source);
@@ -681,7 +701,10 @@ public class ResourceServiceImpl implements ResourceService {
 		// re-stamping; the move goes through moveFolder (folders and Trash spec, 9.1)
 	}
 
-	private void moveFolder(Folder currentFolder, long destinationParentFolder, String newName,
+    private void moveFolder(
+            Folder currentFolder,
+            long destinationParentFolder,
+            String newName,
 			FolderHistory transaction) throws PersistenceException {
 		Folder destParentFolder = folderDAO.findById(destinationParentFolder, true);
 		currentFolder = folderDAO.move(currentFolder, destParentFolder, transaction);
