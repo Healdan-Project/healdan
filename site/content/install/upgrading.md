@@ -368,3 +368,15 @@ The start's log says how many items it made, in a line beginning `Trash items ma
 The upgrade that brings the Admin app's [Search Index](../../admin/system/search-and-indexing/) adds two tables of
 Healdan's own, which keep the reindexes started there. The app's first start makes them, as it upgrades Healdan's own
 tables on every start, so there's nothing to do by hand. LogicalDOC's tables don't change.
+
+## The Details Panels' Menu
+
+Since LogicalDOC's update of 30 November 2026, an administrator can take the Classic Interface's details panels away from
+a group: the tabs under a folder's documents and under search results that show a document's or a folder's properties.
+People whose groups can see the **Details** menu have them. Anyone else sees "Details panel disabled" there, and the
+list fills the space. Administrators always have them.
+
+The first start after the upgrade adds the menu where the database lacks it, once, and gives it to every group that
+can see **Documents**, so nobody loses the panels. To take them away from a group, go to
+**Administration → Access Control → Security**, open the **Menus** tab, select **Details** under **Documents** in the
+tree, and take away that group's read. Only rows are added, never a column, so there's nothing to do by hand.
