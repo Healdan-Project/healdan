@@ -188,6 +188,12 @@
   border-bottom: 0;
 }
 
+/* A version's row has the focus when its disclosure went while it had it */
+.versionGroup > .version:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: calc(-1 * var(--hd-focus-offset));
+}
+
 .more {
   margin-top: var(--hd-space-3);
 }

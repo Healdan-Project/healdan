@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { versionRow } from '../test/fakeApi'
-import { groupVersions, isSave, majorOf } from './versionGroups'
+import { groupVersions, isComplete, isSave, majorOf } from './versionGroups'
 
 const row = (version: string, fileVersion = version) => versionRow({ version, fileVersion, kind: version.endsWith('.0') ? 'version' : 'snapshot' })
 
@@ -29,6 +29,24 @@ describe('groupVersions', () => {
 
   it('has no groups for no rows', () => {
     expect(groupVersions([])).toEqual([])
+  })
+
+  it('leaves out a row that comes again, as one does when a row is added between two pages', () => {
+    const groups = groupVersions([row('3.1'), row('3.0'), row('2.1'), row('2.1'), row('2.0')])
+
+    expect(groups.map((g) => [g.major, g.latest.version, g.earlier.map((r) => r.version)])).toEqual([
+      ['3', '3.1', ['3.0']],
+      ['2', '2.1', ['2.0']],
+    ])
+  })
+})
+
+describe('isComplete', () => {
+  it("is whether the version's first row has come", () => {
+    const [two, one] = groupVersions([row('2.2'), row('2.1'), row('1.1'), row('1.0')])
+    expect(isComplete(two!)).toBe(false)
+    expect(isComplete(one!)).toBe(true)
+    expect(isComplete(groupVersions([row('3.0')])[0]!)).toBe(true)
   })
 })
 

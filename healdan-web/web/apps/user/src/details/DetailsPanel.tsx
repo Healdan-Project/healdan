@@ -141,7 +141,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
           {
             id: 'versions',
             label: versions.total === undefined ? t('details.versions') : plural('versionsTab', versions.total),
-            content: versions.isError ? (
+            content: failed({ isError: versions.isError, data: versions.items, error: versions.error }) ? (
               <p className={styles.note}>{t('details.versionsUnavailable')}</p>
             ) : versions.items ? (
               <Versions
@@ -149,6 +149,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                 selected={version}
                 onShowMore={versions.hasMore ? versions.loadMore : undefined}
                 loading={versions.isLoadingMore}
+                moreFailed={versions.moreFailed}
                 canOpen={doc.canOpen}
                 onPreview={(of) => quickLook.open(doc.docNumber, of)}
                 onDownload={(of) => app.download(doc, of)}

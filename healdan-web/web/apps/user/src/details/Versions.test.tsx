@@ -129,6 +129,64 @@ describe('Versions', () => {
     expect(disclosure('Earlier in Version 2')).toBeTruthy()
   })
 
+  it('counts exactly, and loads nothing, for a version whose first row has come, though more are to load', async () => {
+    const more = vi.fn()
+    render(<Versions versions={rows} onShowMore={more} />)
+
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+    expect(more).not.toHaveBeenCalled()
+    // Version 1 is 1.0 alone: nothing earlier can come
+    expect(within(groups()[1]!).queryByRole('button', { name: /Earlier/ })).toBeNull()
+  })
+
+  it('says any version whose first row has not come may have more, not just the last', () => {
+    // Dates that disagree with the numbers: 2.0 is on a page still to load, after 1.0
+    render(<Versions versions={[row('2.2'), row('1.1'), row('2.1'), row('1.0')]} onShowMore={vi.fn()} />)
+
+    expect(disclosure('1+ Earlier in Version 2')).toBeTruthy()
+    expect(disclosure('1 Earlier in Version 1')).toBeTruthy()
+  })
+
+  it('points the disclosure at no list while it has nothing to show', async () => {
+    render(<Versions versions={rows.slice(0, 1)} onShowMore={vi.fn()} loading />)
+    const button = disclosure('Earlier in Version 2')
+
+    await userEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.getAttribute('aria-controls')).toBeNull()
+  })
+
+  it("leaves the focus on the version's row when its disclosure goes, as nothing more of it came", async () => {
+    const { rerender } = render(<Versions versions={rows.slice(0, 1)} onShowMore={vi.fn()} />)
+    await userEvent.click(disclosure('Earlier in Version 2'))
+
+    // The last page came with nothing of version 2: its 2.0 was deleted
+    rerender(<Versions versions={rows.slice(0, 1)} />)
+    expect(screen.queryByRole('button', { name: /Earlier/ })).toBeNull()
+    expect(document.activeElement).toBe(groups()[0]!.firstElementChild)
+  })
+
+  it("marks the version's own row while the row asked for is in it, closed", async () => {
+    render(<Versions versions={rows} selected="2.1" />)
+
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+    expect(marked()).toHaveLength(1)
+    expect(marked()[0]!.textContent).toMatch(/^Version 2Latest 2\.3/)
+  })
+
+  it('names the file for an event named like an object property', () => {
+    render(<Versions versions={[row('3.1', { fileVersion: '3.0', event: 'toString' }), row('3.0')]} />)
+
+    expect(groups()[0]!.textContent).toContain('Same File as 3')
+  })
+
+  it('says so when the next page did not come, keeping the rows it has', () => {
+    render(<Versions versions={rows} onShowMore={vi.fn()} moreFailed />)
+
+    expect(groups()).toHaveLength(2)
+    expect(screen.getByText("The rest of the versions aren't available right now.")).toBeTruthy()
+  })
+
   it('offers more when there are more, and says it is loading them', () => {
     const more = vi.fn()
     const { rerender } = render(<Versions versions={rows} onShowMore={more} />)

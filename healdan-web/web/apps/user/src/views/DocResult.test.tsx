@@ -161,6 +161,26 @@ describe('DocResult', () => {
       expect(within(versions).queryByRole('button', { name: 'Show More Versions' })).toBeNull()
     })
 
+    it('keeps the versions it has when the next page does not come', async () => {
+      const failing = routes({
+        'GET /v1/lookup': { docNumber: 10388, version: '250.0' },
+        'GET /v1/documents/10388/versions': ({ query }: { query?: Record<string, unknown> }) => {
+          const offset = Number(query?.offset ?? 0)
+          if (offset > 0) return problem(500, 'internal')
+          return { ...page(timeline.slice(0, 200)), offset, limit: 200, total: 250 }
+        },
+      })
+      await renderApp('/doc/10388', failing)
+      const panel = await screen.findByRole('region', { name: 'Details' })
+      await userEvent.click(await within(panel).findByRole('tab', { name: 'Versions (250)' }))
+      const versions = within(panel).getByRole('tabpanel', { name: 'Versions (250)' })
+      await within(versions).findAllByRole('listitem')
+
+      await userEvent.click(within(versions).getByRole('button', { name: 'Show More Versions' }))
+      expect(await within(versions).findByText("The rest of the versions aren't available right now.")).toBeTruthy()
+      expect(within(versions).getAllByRole('listitem')).toHaveLength(200)
+    })
+
     it('loads on until the version a # names is shown and marked', async () => {
       await renderApp('/doc/10388.20', long('20.0'))
       const panel = await screen.findByRole('region', { name: 'Details' })

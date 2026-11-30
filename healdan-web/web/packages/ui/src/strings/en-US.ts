@@ -115,6 +115,7 @@ export const enUS = {
   'details.yes': 'Yes',
   'details.no': 'No',
   'details.versionsUnavailable': "The versions aren't available right now.",
+  'details.versionsMoreFailed': "The rest of the versions aren't available right now.",
   'details.propertiesUnavailable': "The properties aren't available right now.",
   'details.noVersions': 'No versions yet.',
   'details.version': 'Version {version}',

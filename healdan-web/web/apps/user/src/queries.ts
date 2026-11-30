@@ -142,7 +142,17 @@ export function useVersions(docNumber: number, wanted?: string) {
   }, [missing, hasNextPage, isFetchingNextPage, fetchNextPage])
   // How many there are, for the Versions tab's label: the first page's count, none while it comes
   const total = query.data?.pages[0]?.total ?? undefined
-  return { items, total, isError: query.isError, hasMore: hasNextPage, isLoadingMore: isFetchingNextPage, loadMore: () => void fetchNextPage() }
+  // A page that didn't come keeps the ones that did (DetailsPanel's failed): moreFailed says the next one didn't
+  return {
+    items,
+    total,
+    isError: query.isError,
+    error: query.error,
+    moreFailed: query.isFetchNextPageError,
+    hasMore: hasNextPage,
+    isLoadingMore: isFetchingNextPage,
+    loadMore: () => void fetchNextPage(),
+  }
 }
 
 /** What a typed # (`10388`, `10388.2`, as the address has it) means: the document and the version it names. */

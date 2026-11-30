@@ -27,14 +27,28 @@ export function isSave(row: VersionView): boolean {
 }
 
 /**
+ * Whether all of a version's rows have come: its oldest one is its first, `2.0` for version 2, which every version
+ * starts with and which comes after the rest of it, newest first. A version whose first row hasn't come (on a page still
+ * to load, or deleted in the Classic Interface) may have more.
+ */
+export function isComplete(group: VersionGroup): boolean {
+  const oldest = group.earlier.at(-1) ?? group.latest
+  return oldest.version === `${group.major}.0`
+}
+
+/**
  * The timeline grouped by version, in the order the server gives it (newest first): each group's rows keep that order, and
  * the groups follow their newest rows. A version whose rows aren't together (dates that disagree with the numbers) is still
- * one group, where its newest row stands.
+ * one group, where its newest row stands. A row that comes again is left out: pages are asked for by offset, so a row
+ * added between two of them moves the next one's start back.
  */
 export function groupVersions(rows: readonly VersionView[]): VersionGroup[] {
   const groups: VersionGroup[] = []
   const byMajor = new Map<string, VersionGroup>()
+  const seen = new Set<string>()
   for (const row of rows) {
+    if (seen.has(row.version)) continue
+    seen.add(row.version)
     const major = majorOf(row.version)
     const group = byMajor.get(major)
     if (group) {
