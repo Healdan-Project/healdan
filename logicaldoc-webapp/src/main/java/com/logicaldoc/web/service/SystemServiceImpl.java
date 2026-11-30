@@ -746,12 +746,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
             }
 
             query.append(" and (");
-<<<<<<< HEAD
             query.append(String.join(" or ", conditions));
-=======
-            query.append(events.stream().map(e -> " %s.ld_event = '%s'".formatted(tableAlias, SqlUtil.doubleQuotes(e)))
-                    .collect(Collectors.joining(" or ")));
->>>>>>> upstream/master
             query.append(" ) ");
         }
     }
@@ -772,35 +767,22 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
         }
     }
 
-<<<<<<< HEAD
     private void appendSessionCondition(String tableAlias, String historySid, StringBuilder query,
             Map<String, Object> params) {
         if (historySid != null && StringUtils.isNotEmpty(historySid)) {
-            query.append(AND + tableAlias + ".ld_sessionid = :sessionId ");
+            query.append(" and %s.ld_sessionid = :sessionId ".formatted(tableAlias));
             params.put("sessionId", historySid);
         }
-=======
-    private void appendSessionCondition(String tableAlias, String historySid, StringBuilder query) {
-        if (StringUtils.isNotEmpty(historySid))
-            query.append(" and %s.ld_sessionid='%s' ".formatted(tableAlias, historySid));
->>>>>>> upstream/master
     }
 
     private void appendUserCondition(String tableAlias, Long userId, String impersonator, StringBuilder query,
             Map<String, Object> params) {
         if (userId != null)
-<<<<<<< HEAD
-            query.append(AND + tableAlias + ".ld_userid = %d ".formatted(userId));
+            query.append(" and %s.ld_userid = %d ".formatted(tableAlias, userId));
         if (impersonator != null) {
-            query.append(AND + tableAlias + ".ld_impersonator = :impersonator ");
+            query.append(" and %s.ld_impersonator = :impersonator ".formatted(tableAlias));
             params.put("impersonator", impersonator);
         }
-=======
-            query.append(" and %s.ld_userid = %d ".formatted(tableAlias, userId));
-
-        if (impersonator != null)
-            query.append(" and %s.ld_impersonator = '%s' ".formatted(tableAlias, impersonator));
->>>>>>> upstream/master
     }
 
     private List<GUIHistory> executeQuery(String query, Map<String, Object> params, int maxResult, Session session)

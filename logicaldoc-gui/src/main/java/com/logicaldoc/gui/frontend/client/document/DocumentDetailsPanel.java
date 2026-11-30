@@ -147,9 +147,9 @@ public class DocumentDetailsPanel extends VLayout implements DocumentObserver {
         setMembersMargin(10);
 
         if (Menu.enabled(Menu.DETAILS)) {
-            prepareTabs();
-            prepareTabset();
-        }
+        prepareTabs();
+        prepareTabset();
+    }
     }
 
     public void selectDefaultTab() {

@@ -224,7 +224,7 @@ public class SoapFolderService extends AbstractService implements FolderService 
         for (Folder folder : folders) {
             if (!folder.isHidden())
                 wsFolders.add(WSFolder.fromFolder(folder));
-        }
+            }
 
         return wsFolders;
     }

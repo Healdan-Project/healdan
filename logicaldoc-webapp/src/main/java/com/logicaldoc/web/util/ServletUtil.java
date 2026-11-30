@@ -249,36 +249,8 @@ public class ServletUtil {
         if (StringUtils.isNotEmpty(resource.getSuffix()))
             filename = filename + "." + resource.getSuffix().substring(resource.getSuffix().lastIndexOf('.') + 1);
 
-<<<<<<< HEAD
         long length = store.size(resource);
         String contentType = MimeType.getByFilename(filename);
-=======
-        // The content filtered by the filter (if any) and that should be
-        // finally served
-        Value<String> targetFilename = new Value<>(fileName);
-        File targetContent = FileUtil.createTempFile("DownloadFilter", null);
-
-        try {
-            // Prepare the current transaction information
-            DocumentHistory transaction = new DocumentHistory();
-            transaction.setSession(session);
-            transaction.setDocument(DocumentDAO.get().findById(document.getId(), true));
-
-            // Prepare the dictionary with all request parameters
-            Map<String, Object> dict = new HashMap<>();
-            for (Enumeration<String> e = request.getParameterNames(); e.hasMoreElements();) {
-                String param = e.nextElement();
-                dict.put(param, request.getParameter(param));
-            }
-
-            ResourceFilterManager.get().filter(resource, "download", transaction, targetFilename, targetContent, dict);
-        } catch (NoSuchBeanDefinitionException nbe) {
-            // It's OK, this means no listener has been configured
-        }
-
-        long length = targetContent.length() > 0L ? targetContent.length() : store.size(resource);
-        String contentType = MimeType.getByFilename(targetFilename.getValue());
->>>>>>> upstream/master
         long lastModified = document.getDate().getTime();
         String eTag = document.getId() + "_" + document.getVersion() + "_" + lastModified;
         boolean acceptsGzip = false;
@@ -835,7 +807,6 @@ public class ServletUtil {
         }
     }
 
-<<<<<<< HEAD
     /**
      * Returns the protocol + the current host + the port (if different than
      * common ports).
@@ -866,12 +837,6 @@ public class ServletUtil {
         String url = getSelfURLhost(request);
 
         String requestUri = request.getRequestURI();
-=======
-    public static String getFullURL(HttpServletRequest request) {
-        if (request.getRequestURL() == null)
-            return "";
-        StringBuilder requestURL = new StringBuilder(request.getRequestURL().toString());
->>>>>>> upstream/master
         String queryString = request.getQueryString();
 
         if (null != requestUri && !requestUri.isEmpty()) {

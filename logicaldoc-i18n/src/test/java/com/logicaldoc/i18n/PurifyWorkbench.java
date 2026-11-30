@@ -52,21 +52,12 @@ public class PurifyWorkbench {
 		System.out.println("Finished");
 	}
 
-<<<<<<< HEAD
 	private static void writePurifiedRB(ResourceBundle master, String transalatedBundle, Locale locale) {
 		ResourceBundle translated = ResourceBundle.getBundle(transalatedBundle, locale);
 		if (locale != translated.getLocale()) {
-			System.out.println("Translation for locale: " + locale + ", not Found; Skipped");
+            System.out.println("Translation for locale: %s, not Found; Skipped".formatted(locale));
 			return;
 		}
-=======
-    private static void writePurifiedRB(ResourceBundle master, String transalatedBundle, Locale locale) {
-        ResourceBundle translated = ResourceBundle.getBundle(transalatedBundle, locale);
-        if (locale != translated.getLocale()) {
-            System.out.println("Translation for locale: %s, not Found; Skipped".formatted(locale));
-            return;
-        }
->>>>>>> upstream/master
 
 		Properties destprop = new OrderedProperties();
 
@@ -119,7 +110,6 @@ public class PurifyWorkbench {
 		}
 	}
 
-<<<<<<< HEAD
 	public static Locale toLocale(String str) {
 		String lang = "";
 		String country = "";
@@ -130,20 +120,6 @@ public class PurifyWorkbench {
 			country = st.nextToken();
 		if (st.hasMoreTokens())
 			variant = st.nextToken();
-		return new Locale(lang, country, variant);
-	}
-=======
-    public static Locale toLocale(String str) {
-        String lang = "";
-        String country = "";
-        String variant = "";
-        StringTokenizer st = new StringTokenizer(str, "_", false);
-        lang = st.nextToken();
-        if (st.hasMoreTokens())
-            country = st.nextToken();
-        if (st.hasMoreTokens())
-            variant = st.nextToken();
         return Locale.of(lang, country, variant);
-    }
->>>>>>> upstream/master
+	}
 }

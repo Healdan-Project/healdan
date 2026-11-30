@@ -515,7 +515,7 @@ public class SoapDocumentService extends AbstractService implements DocumentServ
         DocumentDAO docDao = DocumentDAO.get();
 
         checkFolderPermission(Permission.WRITE, user, folderId);
-
+        
         DocumentHistory transaction = new DocumentHistory();
         transaction.setUser(user);
         transaction.setSessionId(sid);
@@ -952,11 +952,11 @@ public class SoapDocumentService extends AbstractService implements DocumentServ
     public void deleteLink(String sid, long id)
             throws AuthenticationException, WebserviceException, PersistenceException, PermissionException {
         User user = validateSession(sid);
-
+        
         DocumentLink link = DocumentLinkDAO.get().findById(id);
         checkDocumentPermission(Permission.WRITE, user, link.getDocument1().getId());
         checkDocumentPermission(Permission.WRITE, user, link.getDocument2().getId());
-
+        
         DocumentLinkDAO.get().delete(id);
     }
 
@@ -964,9 +964,9 @@ public class SoapDocumentService extends AbstractService implements DocumentServ
     public String getExtractedText(String sid, long docId)
             throws AuthenticationException, WebserviceException, PersistenceException, PermissionException {
         User user = validateSession(sid);
-
+        
         checkDocumentPermission(Permission.READ, user, docId);
-
+        
         return SearchEngine.get().getHit(docId).getContent();
     }
 

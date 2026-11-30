@@ -173,14 +173,9 @@ public class LogDownload extends HttpServlet {
 			/*
 			 * Now create a file with the environment
 			 */
-<<<<<<< HEAD
 			// Healdan: masked as System > General > Environment masks it
 			String env = HealdanSecrets.environment(System.getenv(), System.getProperties());
 			env += "\n\n" + printDatabaseEnvironment();
-=======
-			String env = SystemUtil.printEnvironment();
-			env += "\n\n%s".formatted(printDatabaseEnvironment());
->>>>>>> upstream/master
 			File buf = FileUtil.createTempFile("environment", ".txt");
 			FileUtil.writeFile(env, buf.getPath());
 
