@@ -26,13 +26,19 @@ take it: see [Filing a Document](../../working-with-matters/filing-a-document/#d
 
 ## Where to See Them
 
-- **In the app,** select a document and choose the **Versions** tab in its details, which says how many there are in
-  brackets, such as **Versions (4)**. It lists the whole timeline, newest
-  first, every snapshot included, with who made each and when, and the comment they left. Each has its own **Preview**,
-  which opens [Quick Look](../previews/) on that version, and **Download**, which saves that version's file (see
-  [Downloading Documents](../downloading-documents/)). Quick Look's bar says which version it shows; **Open** is greyed
-  out there, as it opens only the current file. A long timeline loads 200 versions at a time: choose **Show More
-  Versions** for the rest.
+- **In the app,** select a document and choose the **Versions** tab in its details, which says how many rows its
+  timeline has in brackets, such as **Versions (4)**. It lists each version once, newest first, as its latest
+  snapshot: **Version 2** with **Latest 2.3** beside it, who made that snapshot and when, and the comment they left.
+  A version with earlier snapshots has a button under it, such as **3 Earlier**, which opens them under it, newest
+  first, and closes them again.
+- **A snapshot that kept the file says what it was:** **Properties Changed**, **Moved** or **Renamed**. Editing the
+  properties, moving or renaming a document makes a snapshot, but its file is the one before.
+- **Each row has its own Preview,** which opens [Quick Look](../previews/) on that version, and **Download**, which
+  saves that version's file (see [Downloading Documents](../downloading-documents/)). Quick Look's bar says which
+  version it shows; **Open** is greyed out there, as it opens only the current file.
+- **A long timeline loads 200 rows at a time:** choose **Show More Versions** for the rest. Until then, the last
+  version's count ends in a plus, such as **3+ Earlier**, as it may have more on the next page, and opening it loads
+  them.
 - **The File version column** in the Classic Interface's documents list shows the version the file was last saved as.
 - **The Versions tab** in the Classic Interface shows the same timeline. Preview or download any of them from there.
 - **To go back to an earlier snapshot,** promote it from the Versions tab in the Classic Interface. That saves it as
@@ -43,5 +49,5 @@ take it: see [Filing a Document](../../working-with-matters/filing-a-document/#d
 ## Finding a Version by Number
 
 Type `#1234.2` in the search box and press Enter to go to version 2 of document 1234 as it stands, and `#1234.2.1` for
-exactly snapshot 2.1. See
+exactly snapshot 2.1, which opens version 2 to show it. See
 [Finding a Document by Doc #](../../finding-documents/finding-by-doc-number/).

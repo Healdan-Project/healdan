@@ -23,7 +23,8 @@ it makes a good link in an email or a note.
 | `/app/doc/1234.2.1` or `/app/doc/1234v2.1` | exactly snapshot 2.1 |
 
 The page shows a list with just that document in it, already selected, and its details at the right: its properties
-and its versions. For a version or snapshot, the details open on the **Versions** tab, with that version marked. The
+and its versions. For a version or snapshot, the details open on the **Versions** tab, with that version marked, and an
+earlier snapshot shown in its version, which opens. The
 list has a **Documents** search's columns, and choosing them here chooses them there too (see [The List's
 Columns](../../getting-started/getting-around/#the-lists-columns)).
 

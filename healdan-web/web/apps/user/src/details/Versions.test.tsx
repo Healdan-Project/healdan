@@ -2,36 +2,131 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { expectNoAxeViolations } from '../test/axe'
 import { versionRow } from '../test/fakeApi'
 import { Versions } from './Versions'
 
+const row = (version: string, over: Parameters<typeof versionRow>[0] = {}) =>
+  versionRow({ version, fileVersion: version, kind: version.endsWith('.0') ? 'version' : 'snapshot', ...over })
+
+// Version 2 with a save, a change of properties and a rename after it; version 1 with nothing after it
 const rows = [
-  versionRow({ version: '2.1', fileVersion: '2.1', kind: 'snapshot' }),
-  versionRow({ version: '2.0', fileVersion: '2.0' }),
-  versionRow({ version: '1.0', fileVersion: '1.0', by: null, date: null }),
+  row('2.3', { fileVersion: '2.1', event: 'event.renamed', comment: 'New name' }),
+  row('2.2', { fileVersion: '2.1', event: 'event.changed' }),
+  row('2.1', { by: { id: 5, name: 'Priya Nair' } }),
+  row('2.0'),
+  row('1.0', { by: null, date: null }),
 ]
 
-describe('Versions', () => {
-  it('marks the version asked for as the current one in the list', () => {
-    render(<Versions versions={rows} selected="2.0" />)
+const versionsList = () => screen.getAllByRole('list')[0]!
+// The versions' own rows, as the collapsed list shows them
+const groups = () => within(versionsList()).getAllByRole('listitem').filter((item) => item.parentElement === versionsList())
+const disclosure = (name: RegExp | string) => screen.getByRole('button', { name })
+const marked = () => Array.from(document.querySelectorAll('[aria-current="true"]'))
 
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([null, 'true', null])
+describe('Versions', () => {
+  it('shows each version once, with its newest row', () => {
+    render(<Versions versions={rows} />)
+
+    expect(groups()).toHaveLength(2)
+    expect(groups()[0]!.textContent).toMatch(/^Version 2Latest 2\.3/)
+    expect(groups()[0]!.textContent).toContain('Renamed')
+    expect(groups()[0]!.textContent).toContain('New name')
+    // A version with no snapshots has no disclosure, and says no "Latest"
+    expect(groups()[1]!.textContent).toBe('Version 1')
+  })
+
+  it('opens and closes a version on its disclosure, its earlier rows newest first', async () => {
+    render(<Versions versions={rows} />)
+    const button = disclosure('3 Earlier in Version 2')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getAllByRole('list')).toHaveLength(1)
+
+    await userEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    const earlier = document.getElementById(button.getAttribute('aria-controls')!)!
+    const items = within(earlier).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent?.match(/^[\d.]+/)?.[0])).toEqual(['2.2', '2.1', '2'])
+    expect(items[0]!.textContent).toContain('Properties Changed')
+    expect(items[1]!.textContent).toContain('Priya Nair')
+    expect(items[1]!.textContent).not.toContain('Changed')
+
+    await userEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getAllByRole('list')).toHaveLength(1)
+  })
+
+  it("names an earlier row's actions by its number", async () => {
+    const preview = vi.fn()
+    render(<Versions versions={rows} onPreview={preview} onDownload={vi.fn()} />)
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preview Version 2.1' }))
+    expect(preview).toHaveBeenCalledWith('2.1')
+    expect(screen.getByRole('button', { name: 'Download Version 2' })).toBeTruthy()
+  })
+
+  it('says what a row that kept the file did, by its event, and names the file for any other', () => {
+    render(<Versions versions={[row('3.2', { fileVersion: '3.0', event: 'event.moved' }), row('3.1', { fileVersion: '3.0', event: 'event.restored' }), row('3.0')]} />)
+    fireEvent.click(disclosure('2 Earlier in Version 3'))
+
+    expect(groups()[0]!.textContent).toContain('Moved')
+    expect(screen.getByText('Same File as 3')).toBeTruthy()
+  })
+
+  it('marks the version asked for, on the version when it is the newest row', () => {
+    render(<Versions versions={rows} selected="2.3" />)
+
+    expect(marked()).toHaveLength(1)
+    expect(marked()[0]!.textContent).toMatch(/^Version 2Latest 2\.3/)
+    expect(disclosure('3 Earlier in Version 2').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('opens the version of an earlier row asked for, and marks that row', () => {
+    render(<Versions versions={rows} selected="2.1" />)
+
+    expect(disclosure('3 Earlier in Version 2').getAttribute('aria-expanded')).toBe('true')
+    expect(marked()).toHaveLength(1)
+    expect(marked()[0]!.textContent).toMatch(/^2\.1/)
+  })
+
+  it('opens it once the row has come on a later page', () => {
+    const { rerender } = render(<Versions versions={rows.slice(0, 3)} selected="2.0" onShowMore={vi.fn()} />)
+    expect(marked()).toHaveLength(0)
+
+    rerender(<Versions versions={rows} selected="2.0" />)
+    expect(disclosure('3 Earlier in Version 2').getAttribute('aria-expanded')).toBe('true')
+    expect(marked()[0]!.textContent).toMatch(/^2/)
   })
 
   it('marks none when none is asked for', () => {
     render(<Versions versions={rows} />)
 
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(items.every((item) => item.getAttribute('aria-current') === null)).toBe(true)
+    expect(marked()).toHaveLength(0)
   })
 
-  it("copes with a version nobody saved and one that has no date", () => {
-    render(<Versions versions={rows} />)
+  it('says the last version may have more while more are to load, and loads them as it opens', async () => {
+    const more = vi.fn()
+    const { rerender } = render(<Versions versions={rows.slice(0, 3)} onShowMore={more} />)
 
-    const last = within(screen.getByRole('list')).getAllByRole('listitem')[2]!
-    expect(last.textContent).toBe('Version 1')
+    const button = disclosure('2+ Earlier in Version 2')
+    await userEvent.click(button)
+    expect(more).toHaveBeenCalledTimes(1)
+
+    // Closing it asks nothing
+    await userEvent.click(button)
+    expect(more).toHaveBeenCalledTimes(1)
+
+    rerender(<Versions versions={rows} />)
+    expect(disclosure('3 Earlier in Version 2')).toBeTruthy()
+  })
+
+  it('offers the disclosure on a last version whose earlier rows are all still to come', () => {
+    render(<Versions versions={rows.slice(0, 1)} onShowMore={vi.fn()} />)
+
+    expect(disclosure('Earlier in Version 2')).toBeTruthy()
   })
 
   it('offers more when there are more, and says it is loading them', () => {
@@ -48,5 +143,12 @@ describe('Versions', () => {
     render(<Versions versions={[]} />)
 
     expect(screen.getByText('No versions yet.')).toBeTruthy()
+  })
+
+  it('passes axe, open and closed', async () => {
+    const { container } = render(<Versions versions={rows} selected="2.1" onPreview={vi.fn()} onDownload={vi.fn()} onShowMore={vi.fn()} />)
+    await expectNoAxeViolations(container)
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+    await expectNoAxeViolations(container)
   })
 })

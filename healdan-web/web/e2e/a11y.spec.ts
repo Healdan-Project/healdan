@@ -86,6 +86,17 @@ test.beforeAll(async ({ playwright }, testInfo) => {
   await fileDocument(api, token, workFolder, TEXT, 'text/plain', Buffer.from(`plain ${RUN}`))
   emailNumber = await fileDocument(api, token, workFolder, `${SUBJECT}.eml`, 'message/rfc822', email())
   heldNumber = await fileDocument(api, token, workFolder, HELD, 'text/plain', Buffer.from(`held ${RUN}`))
+  // A second save, so the Versions tab has version 1 with 1.0 folded under 1.1, whose disclosure axe checks too (#303)
+  await call(
+    api.post(`/api/v1/documents/${heldNumber}/versions`, {
+      ...authorized(token),
+      multipart: {
+        version: { name: 'version.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ kind: 'snapshot' })) },
+        file: { name: HELD, mimeType: 'text/plain', buffer: Buffer.from(`held again ${RUN}`) },
+      },
+    }),
+    'saving the held document again',
+  )
   await call(api.post(`/api/v1/documents/${heldNumber}/checkout`, { ...authorized(token), data: {} }), 'checking the held document out')
   const home = await call<{ id: number }>(api.post('/api/v1/folders', { ...authorized(token), data: { parentId: await specsFolder(api, token, where.documents), name: TRASH_HOME } }), 'making the Trash folder')
   trashHome = home.id
@@ -228,6 +239,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await details.getByRole('tab', { name: /^Versions/ }).click()
       await expect(details.getByRole('listitem').first()).toBeVisible()
       await check('the Versions tab')
+      // Version 1 opened, with 1.0 under it
+      await details.getByRole('button', { name: '1 Earlier in Version 1' }).click()
+      await expect(details.getByRole('button', { name: 'Preview Version 1' })).toBeVisible()
+      await check('the Versions tab with a version opened')
       await details.getByRole('tab', { name: 'Properties' }).click()
     })
 

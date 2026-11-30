@@ -39,7 +39,7 @@ describe('DocResult', () => {
     await userEvent.click(await within(panel).findByRole('tab', { name: /^Versions/ }))
     await within(panel).findAllByRole('listitem')
     const versions = within(panel).getByRole('tabpanel', { name: /^Versions/ })
-    expect(within(versions).getAllByRole('listitem').every((item) => item.getAttribute('aria-current') === null)).toBe(true)
+    expect(versions.querySelector('[aria-current]')).toBeNull()
   })
 
   it("has the Documents search's columns, Matter among them, chosen there and here alike, and no sort", async () => {
@@ -70,10 +70,10 @@ describe('DocResult', () => {
     await within(panel).findAllByRole('listitem')
     expect(within(panel).getByRole('tab', { name: /^Versions/ }).getAttribute('aria-selected')).toBe('true')
     const versions = within(panel).getByRole('tabpanel', { name: /^Versions/ })
-    const marked = within(versions).getAllByRole('listitem').filter((item) => item.getAttribute('aria-current') === 'true')
+    const marked = versions.querySelectorAll('[aria-current="true"]')
     expect(marked).toHaveLength(1)
-    // The server answers a bare major with its latest snapshot, 2.1 here, not the whole version 2.0
-    expect(marked[0]!.textContent).toContain('Version 2.1')
+    // The server answers a bare major with its latest snapshot, 2.1 here, not the whole version 2.0: version 2's own row
+    expect(marked[0]!.textContent).toMatch(/^Version 2Latest 2\.1/)
     expect(api.callsTo('GET /v1/lookup')[0]!.query).toEqual({ q: '#10388.2' })
   })
 
@@ -166,7 +166,7 @@ describe('DocResult', () => {
       const panel = await screen.findByRole('region', { name: 'Details' })
 
       await waitFor(() => {
-        const marked = within(panel).getAllByRole('listitem').filter((item) => item.getAttribute('aria-current') === 'true')
+        const marked = panel.querySelectorAll('[aria-current="true"]')
         expect(marked).toHaveLength(1)
         expect(marked[0]!.textContent).toContain('Version 20')
       })
