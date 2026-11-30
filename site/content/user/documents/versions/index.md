@@ -44,7 +44,7 @@ take it: see [Filing a Document](../../working-with-matters/filing-a-document/#d
 - **To go back to an earlier snapshot,** promote it from the Versions tab in the Classic Interface. That saves it as
   the latest.
 
-![The details of Subscription Agreement – Draft.docx, # 31, selected in a folder's list: its name with the filled Favorites star, as it's one of your favourites, then Open, Download, Copy Link and Check Out, and the Versions (3) tab chosen, listing its versions newest first: Version 2 by Helen Ashcombe on 31 Oct 2026 at 16:00, Version 1.1 by Priya Nair on 25 Oct 2026 at 15:30, and Version 1 by Chris Doyle on 18 Oct 2026 at 14:30, each with Preview and Download](versions.png)
+![The details of Subscription Agreement – Draft.docx, # 31, selected in a folder's list: its name with the filled Favorites star, as it's one of your favourites, then Open, Download, Copy Link and Check Out, and the Versions (3) tab chosen, listing its versions newest first: Version 2 by Helen Ashcombe on 16 Nov 2026 at 16:00, then Version 1 with Latest 1.1 beside it, by Priya Nair on 10 Nov 2026 at 15:30, and its 1 Earlier button opened to show the version 1 snapshot under it, by Chris Doyle on 3 Nov 2026 at 14:30, each row with Preview and Download](versions.png)
 
 ## Finding a Version by Number
 
