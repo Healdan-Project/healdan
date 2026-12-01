@@ -174,17 +174,21 @@ describe('DetailsPanel', () => {
     expect(within(list).getByText('Dunmere Pryce <dp@example.test>')).toBeTruthy()
   })
 
-  it('lists the versions, newest first', async () => {
+  it('lists the versions, newest first, each with its earlier rows folded under it', async () => {
     await renderApp('/folders/7?sel=10388', routes())
     const panel = await details()
 
     const list = await versionsOf(panel)
     const rows = within(list).getAllByRole('listitem')
-    expect(rows.map((row) => within(row).getByText(/^Version /).textContent)).toEqual(['Version 2.1', 'Version 2', 'Version 1'])
+    expect(rows.map((row) => within(row).getByText(/^Version /).textContent)).toEqual(['Version 2', 'Version 1'])
+    expect(rows[0]!.textContent).toContain('Latest 2.1')
     expect(rows[0]!.textContent).toContain('Jamie Clarke')
     expect(rows[0]!.textContent).toContain('Fixed the date')
-    expect(rows[1]!.textContent).toContain('Priya Nair')
-    expect(rows.every((row) => row.getAttribute('aria-current') === null)).toBe(true)
+    expect(list.querySelector('[aria-current]')).toBeNull()
+
+    await userEvent.click(within(list).getByRole('button', { name: '1 Earlier in Version 2' }))
+    const earlier = within(rows[0]!).getByRole('list')
+    expect(within(earlier).getByRole('listitem').textContent).toContain('Priya Nair')
   })
 
   it('shows a plain file icon, not a broken image, when the thumbnail is missing or the document cannot be opened', async () => {
@@ -344,7 +348,8 @@ describe('the Properties and Versions tabs', () => {
     const panel = await details()
     await within(panel).findByRole('heading', { level: 2, name: 'Letter to Dunmere Pryce.docx' })
     expect(tab(panel, /^Versions/).getAttribute('aria-selected')).toBe('true')
-    expect(await within(panel).findAllByRole('listitem')).toHaveLength(3)
+    // Its two versions, 2 (with 2.1 folded under it) and 1
+    expect(await within(panel).findAllByRole('listitem')).toHaveLength(2)
   })
 })
 

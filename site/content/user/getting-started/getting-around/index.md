@@ -163,8 +163,8 @@ Under them are two tabs, **Properties** and **Versions**:
   **Location**, the document's folder, which you can click. Choose **Edit Properties**, at the top of the tab, to
   change the ones you can, such as Class, Subclass, Author and Typist: see
   [Properties](../../working-with-matters/properties/#editing-in-the-app).
-- **Versions,** with how many there are in brackets: the document's timeline, newest first, with who saved each and
-  when.
+- **Versions,** with how many there are in brackets: the document's timeline, newest first, each version once with
+  its earlier snapshots folded under it, and who saved each and when: see [Versions](../../documents/versions/).
 
 The arrow keys move between the tabs once one has the keyboard's focus. Click another document to see its details
 instead, on the same tab, or select several and the details close. The details start on **Properties** each time you

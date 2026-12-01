@@ -39,7 +39,7 @@ describe('DocResult', () => {
     await userEvent.click(await within(panel).findByRole('tab', { name: /^Versions/ }))
     await within(panel).findAllByRole('listitem')
     const versions = within(panel).getByRole('tabpanel', { name: /^Versions/ })
-    expect(within(versions).getAllByRole('listitem').every((item) => item.getAttribute('aria-current') === null)).toBe(true)
+    expect(versions.querySelector('[aria-current]')).toBeNull()
   })
 
   it("has the Documents search's columns, Matter among them, chosen there and here alike, and no sort", async () => {
@@ -70,10 +70,10 @@ describe('DocResult', () => {
     await within(panel).findAllByRole('listitem')
     expect(within(panel).getByRole('tab', { name: /^Versions/ }).getAttribute('aria-selected')).toBe('true')
     const versions = within(panel).getByRole('tabpanel', { name: /^Versions/ })
-    const marked = within(versions).getAllByRole('listitem').filter((item) => item.getAttribute('aria-current') === 'true')
+    const marked = versions.querySelectorAll('[aria-current="true"]')
     expect(marked).toHaveLength(1)
-    // The server answers a bare major with its latest snapshot, 2.1 here, not the whole version 2.0
-    expect(marked[0]!.textContent).toContain('Version 2.1')
+    // The server answers a bare major with its latest snapshot, 2.1 here, not the whole version 2.0: version 2's own row
+    expect(marked[0]!.textContent).toMatch(/^Version 2Latest 2\.1/)
     expect(api.callsTo('GET /v1/lookup')[0]!.query).toEqual({ q: '#10388.2' })
   })
 
@@ -161,12 +161,32 @@ describe('DocResult', () => {
       expect(within(versions).queryByRole('button', { name: 'Show More Versions' })).toBeNull()
     })
 
+    it('keeps the versions it has when the next page does not come', async () => {
+      const failing = routes({
+        'GET /v1/lookup': { docNumber: 10388, version: '250.0' },
+        'GET /v1/documents/10388/versions': ({ query }: { query?: Record<string, unknown> }) => {
+          const offset = Number(query?.offset ?? 0)
+          if (offset > 0) return problem(500, 'internal')
+          return { ...page(timeline.slice(0, 200)), offset, limit: 200, total: 250 }
+        },
+      })
+      await renderApp('/doc/10388', failing)
+      const panel = await screen.findByRole('region', { name: 'Details' })
+      await userEvent.click(await within(panel).findByRole('tab', { name: 'Versions (250)' }))
+      const versions = within(panel).getByRole('tabpanel', { name: 'Versions (250)' })
+      await within(versions).findAllByRole('listitem')
+
+      await userEvent.click(within(versions).getByRole('button', { name: 'Show More Versions' }))
+      expect(await within(versions).findByText("The rest of the versions aren't available right now.")).toBeTruthy()
+      expect(within(versions).getAllByRole('listitem')).toHaveLength(200)
+    })
+
     it('loads on until the version a # names is shown and marked', async () => {
       await renderApp('/doc/10388.20', long('20.0'))
       const panel = await screen.findByRole('region', { name: 'Details' })
 
       await waitFor(() => {
-        const marked = within(panel).getAllByRole('listitem').filter((item) => item.getAttribute('aria-current') === 'true')
+        const marked = panel.querySelectorAll('[aria-current="true"]')
         expect(marked).toHaveLength(1)
         expect(marked[0]!.textContent).toContain('Version 20')
       })

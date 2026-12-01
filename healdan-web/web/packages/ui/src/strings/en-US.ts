@@ -115,6 +115,7 @@ export const enUS = {
   'details.yes': 'Yes',
   'details.no': 'No',
   'details.versionsUnavailable': "The versions aren't available right now.",
+  'details.versionsMoreFailed': "The rest of the versions aren't available right now.",
   'details.propertiesUnavailable': "The properties aren't available right now.",
   'details.noVersions': 'No versions yet.',
   'details.version': 'Version {version}',
@@ -126,6 +127,16 @@ export const enUS = {
   'details.followsFolder': 'Follows the folder.',
   'details.versionPreview': 'Preview Version {version}',
   'details.versionDownload': 'Download Version {version}',
+  // The Versions tab grouped by version (#303): the newest row's number beside the version's name, the disclosure's name
+  // ({earlier} is its count, as versionsEarlier gives it), its count before the next page says, and what a row that kept
+  // the file did, by its event
+  'details.versionLatest': 'Latest {version}',
+  'details.versionsEarlierOf': '{earlier} in Version {version}',
+  'details.versionsEarlierUnknown': 'Earlier',
+  'details.versionChanged': 'Properties Changed',
+  'details.versionMoved': 'Moved',
+  'details.versionRenamed': 'Renamed',
+  'details.versionKeptFile': 'Same File as {version}',
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',
@@ -561,6 +572,9 @@ export const enUSPlurals = {
   filingButton: { one: 'File {n} Item', other: 'File {n} Items' },
   // The details' Versions tab, with how many there are; a plural for the count's grouping (1,234)
   versionsTab: { one: 'Versions ({n})', other: 'Versions ({n})' },
+  // A version's earlier rows, on its disclosure; with More, while the next page may hold more of them
+  versionsEarlier: { one: '{n} Earlier', other: '{n} Earlier' },
+  versionsEarlierMore: { one: '{n}+ Earlier', other: '{n}+ Earlier' },
   folders: { one: '{n} folder', other: '{n} folders' },
   moveTitle: { one: 'Move {n} Document', other: 'Move {n} Documents' },
   moved: { one: 'Moved {n} document to {folder}', other: 'Moved {n} documents to {folder}' },

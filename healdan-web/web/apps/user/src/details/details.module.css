@@ -154,6 +154,46 @@
   overflow-wrap: anywhere;
 }
 
+/* A version's newest row, and its earlier rows under it (#303) */
+.versionGroup {
+  border-bottom: 1px solid var(--hd-line);
+}
+
+.versionGroup > .version {
+  border-bottom: 0;
+}
+
+.versionLatest,
+.versionKind {
+  color: var(--hd-text-secondary);
+}
+
+.versionKind {
+  font-style: italic;
+}
+
+.versionDisclosure {
+  flex-basis: 100%;
+  margin-inline-start: calc(-1 * var(--hd-space-2));
+}
+
+.versionsEarlier {
+  margin: 0 0 var(--hd-space-2) var(--hd-space-5);
+  padding: 0;
+  list-style: none;
+  border-inline-start: 2px solid var(--hd-line);
+}
+
+.versionsEarlier > .version:last-child {
+  border-bottom: 0;
+}
+
+/* A version's row has the focus when its disclosure went while it had it */
+.versionGroup > .version:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: calc(-1 * var(--hd-focus-offset));
+}
+
 .more {
   margin-top: var(--hd-space-3);
 }

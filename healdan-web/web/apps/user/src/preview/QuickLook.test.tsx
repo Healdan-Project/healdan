@@ -181,6 +181,8 @@ describe('QuickLook', () => {
     const { api } = await renderApp('/folders/7?sel=10391', routes())
     // The versions are in the details' Versions tab
     await userEvent.click(await screen.findByRole('tab', { name: /^Versions/ }))
+    // 2.0 is under version 2's newest row, 2.1
+    await userEvent.click(await screen.findByRole('button', { name: '1 Earlier in Version 2' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Preview Version 2' }))
 
     const dialog = await quickLook('Delta.pdf')
