@@ -290,6 +290,8 @@ public class ReindexWorkerTest extends AbstractReindexTestCase {
 		// A new server's worker, over the job left running
 		ReindexWorker restarted = new ReindexWorker(Context.get(ReindexJobs.class),
 				Context.get(PlatformTransactionManager.class), Context.get(DataSource.class));
+		// One at a time, as a batch's documents are indexed on several threads, in no sure order
+		restarted.batch = 1;
 		restarted.indexing = id -> {
 			asked.add(id);
 			ReindexTestHooks.real().index(id);
