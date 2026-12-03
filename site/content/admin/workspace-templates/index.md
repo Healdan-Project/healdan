@@ -20,6 +20,8 @@ as the template's page says.
 | Folders | how many folders and search folders it holds |
 | Matters Made From It | how many of the matters made from it aren't deleted |
 
+Click a column's heading to sort by it, and again to reverse the order. The page's address keeps the order.
+
 The last column's heading takes your install's word for matters, as in **Projects Made From It**. Select a template to
 open its page. With none yet, the list says "No workspace template has been made yet." and "Each matter is made from
 a template, so make one before the first matter."

@@ -12,6 +12,7 @@ import { MatterFilters } from '../matters/MatterFilters'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
 import { isMatterSort, useMatterList, type MatterListQuery, type MatterSort, type SortOrder } from '../matters/useMatterList'
 import { useChosen } from '../lists/useChosen'
+import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { typed } from '../pickers/typing'
 import { useClient } from '../queries'
@@ -89,7 +90,8 @@ export function MattersView({ search }: { search: MattersSearch }) {
 
   // Built when the list first draws, so the firm's own word for a matter heads its column, and kept, so typing in the
   // filters doesn't draw every row again
-  const columns = useMemo(() => matterColumns(), [])
+  const offered = useMemo(() => matterColumns(), [])
+  const { columns, ...columnProps } = useListColumns('matters', offered)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
 
@@ -148,6 +150,7 @@ export function MattersView({ search }: { search: MattersSearch }) {
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...columnProps}
           rows={rows}
           selectionMode="none"
           sort={shown}

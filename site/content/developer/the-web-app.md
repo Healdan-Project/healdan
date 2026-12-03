@@ -557,14 +557,32 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
   and the **Columns** button, which open `panel` in a popover; **`onResetColumns`** adds **Reset Columns**, and
   **`relevance`** (`{ onSelect }`) adds **Sort by Relevance** while a sort is set. **Resize Column** starts the column's
   keyboard resize.
-- **Dragging a heading** moves its column (not Title) when `choice` is given, with a drag of its own type,
+- **Dragging a heading** moves its column (not the first, Title on a list of documents) when `choice` is given, with a drag of its own type,
   `COLUMN_TYPE` (`application/x-healdan-column`), never `ROWS_TYPE`, so it can't drop on a row, a folder or the tree,
   and a row drag can't drop on the headings. It needs no React Aria drag and drop code, as the row drag doesn't.
 - **`TableColumn.newestFirst`** makes the first click sort descending, for a date column.
-- **`ColumnsPanel`** (`@healdan/ui`) is the panel's content: **Shown**, **More Columns**, **Always Shown** for Title,
+- **`ColumnsPanel`** (`@healdan/ui`) is the panel's content: **Shown**, **More Columns**, **Always Shown** for the
+  first column,
   **Move Up**, **Move Down** and **Reset to Default**, each change applied at once.
 
-The layouts are `views/columnLayouts.ts`, one per kind of list, kept in this browser's `localStorage` under
+What every app's lists share is in `@healdan/shell`'s `lists/`; each app names its own kinds of list and columns:
+
+- **`createColumnLayouts({ preferences, defaults, migrate? })`** makes an app's layouts, kept as `columns.<kind>` under the
+  prefix of its preferences. A kind in `defaults` is one whose columns are chosen, and the first of its columns always
+  shows and always comes first. Any other kind keeps its widths alone.
+- **`useTableWidths(layout)`**, **`useShownColumns(layout)`** and **`useTableChoice(layout, shown, names, forLabel)`** turn
+  a layout into the Table's `resizing`, `choice` and `onResetColumns`.
+- **`useBrowserSort`**, **`sortSearch`** and **`directionOf`** keep the sort of a list the browser sorts in the address. The
+  app passes `keep`, which navigates, as the package has no router. `own` is undefined for a list whose own order is no
+  column.
+- **`sortByKeys(rows, sort, keys)`** sorts rows by a key for each column, rows with no value last either way.
+
+The Admin app's are `apps/admin/src/lists/`: `columnLayouts.ts` (the kinds, kept under `healdan.admin.columns.<kind>`;
+`matters`, `users` and `clients` are chosen, the others keep widths) and `useListColumns.ts` (`useListColumns(kind,
+offered)`, `useListWidths(kind, columns)` and `useListSort(columns, own, address)`). Stores, Backends and Workspace
+Templates sort in the browser; Clients, Matters and Users by the server. Groups, Errors and the audit trail don't sort.
+
+The User app's layouts are `views/columnLayouts.ts`, one per kind of list, kept in this browser's `localStorage` under
 `healdan.columns.<kind>` through `@healdan/shell`'s `readJson` and `keepJson`, each in `try`. The document kinds are
 `folder`, `documents`, `all`, `emails`, `recentDocuments`, `recentEmails`, `checkedOut` and `beside`, the layout every
 document list takes while the reading pane is docked; the others (`folders`, `matters`, `clients`, `recentFolders`,

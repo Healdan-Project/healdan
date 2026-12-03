@@ -112,6 +112,11 @@ export const adminEnUS = {
   // A page's way back to its list, above its title
   'admin.crumbs.label': 'Breadcrumb',
 
+  // The lists whose columns are chosen, as the Columns panel names them: "For Users"
+  'admin.columns.kind.matters': '{matters}',
+  'admin.columns.kind.users': 'Users',
+  'admin.columns.kind.clients': 'Clients',
+
   // The Clients list (spec 8.2): its words, its columns and what it says when it has no rows
   'admin.clients.title': 'Clients',
   'admin.clients.new': 'New Client',
@@ -807,6 +812,9 @@ export const adminEnUS = {
   'admin.users.column.status': 'Status',
   'admin.users.column.lastSignIn': 'Last Sign-In',
   'admin.users.column.devices': 'Devices',
+  'admin.users.column.firstName': 'First Name',
+  'admin.users.column.lastName': 'Last Name',
+  'admin.users.column.email': 'Email',
   'admin.users.none': 'Nobody has an account yet.',
   'admin.users.noneMatch': 'Nobody matches these filters.',
   // After a read-only account's name

@@ -133,6 +133,18 @@ for (const scheme of ['light', 'dark'] as const) {
       const smoke = list('Matters').getByRole('row', { name: /^1\.1 Smoke Matter/ })
       await expect(smoke).toBeVisible()
       await check('the Matters list')
+      // A heading's menu and the Columns panel, over the list, closed with nothing changed
+      await list('Matters').getByRole('columnheader', { name: 'Name', exact: true }).click({ button: 'right' })
+      await expect(page.getByRole('menu', { name: 'Name Column' })).toBeVisible()
+      await check("the Matters list's heading menu")
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu', { name: 'Name Column' })).toBeHidden()
+      const columns = main().getByRole('button', { name: 'Columns', exact: true })
+      await columns.click()
+      await expect(page.getByRole('dialog', { name: 'Columns' })).toBeVisible()
+      await check("the Matters list's Columns panel")
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'Columns' })).toBeHidden()
 
       await smoke.click()
       await expect(main().getByRole('heading', { level: 1, name: '1.1 Smoke Matter' })).toBeVisible()

@@ -25,6 +25,10 @@ to its window.
 | Who Can Read | the groups and people who can see it, as "Everyone, Helen Ashcombe", or **Administrators Only** |
 | Files | **Up to Date** when every file is on its backend; otherwise how many wait to move, with their size, and how many are stuck, as "188 files waiting (11.3 MB)", "3 files stuck" or "1 file stuck, 12 files waiting". See [Waiting and Stuck Files](../storage-backends/waiting-and-stuck-files/) |
 
+Click a column's heading to sort by it, and again to reverse the order. **Files** sorts by how many are stuck, then by
+how many wait to move. A Store with nothing to sort by, such as figures still to come, goes last either way. The page's
+address keeps the order.
+
 **Documents** and **Size** come from the figures Healdan works out in the background, as the Dashboard's Usage does,
 and "Documents and Size as of" and a time under the title say when. Just after the server starts, they're empty, and a
 line says they show within a few minutes.

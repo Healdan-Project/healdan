@@ -52,6 +52,9 @@ its page.
 | Status | whether Healdan can use it now (below) |
 | Key Last Shown | for an encrypted backend, when its recovery key was last shown and to whom, or **Never**; empty for one that isn't encrypted |
 
+Click a column's heading to sort by it, and again to reverse the order. The page's address keeps the order. Choosing
+**Backends** in the left pane again puts Original first again.
+
 The list asks the server again each time you come back to its window, and after your own changes, but not while
 you watch it: press **Refresh** to see a move's progress or a new status.
 

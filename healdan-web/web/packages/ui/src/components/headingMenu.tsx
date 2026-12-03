@@ -38,7 +38,7 @@ function SortItem({ id, label, onAction }: { id: TableSort['direction']; label: 
 
 /**
  * A heading's menu (spec §4.4): its sorts, Resize Column, the moves and Hide, Choose Columns… and Reset Columns, in groups.
- * Title, the row header, is first and stays there, so it never moves or hides, and no column moves before it. Undefined when
+ * The first column (Title, on a list of documents) stays there, so it never moves or hides, and no column moves before it. Undefined when
  * it would offer nothing, which leaves the browser's own menu on the heading.
  */
 export function headingMenu<T extends TableRow>(columns: TableColumn<T>[], id: string, options: HeadingMenuOptions): { label: string; items: ReactNode } | undefined {
@@ -66,8 +66,7 @@ export function headingMenu<T extends TableRow>(columns: TableColumn<T>[], id: s
     )
   }
 
-  const fixed = column.isRowHeader === true
-  const left = columns[index - 1]
+  const fixed = index === 0
   const groups: ReactNode[][] = [
     sorts,
     startResize
@@ -79,7 +78,7 @@ export function headingMenu<T extends TableRow>(columns: TableColumn<T>[], id: s
       : [],
     choice && !fixed
       ? [
-          left && !left.isRowHeader && (
+          index > 1 && (
             <MenuItem key="moveLeft" id="moveLeft" icon="arrowLeft" onAction={() => choice.onMove(id, index - 1)}>
               {t('columns.moveLeft')}
             </MenuItem>

@@ -6,6 +6,7 @@ import { useId, useMemo, useState } from 'react'
 import { ErrorPanel } from '@healdan/shell'
 import { Button, Icon, Table, TextField } from '@healdan/ui'
 import { groupHref, groupIdFrom, routes } from '../addresses'
+import { useListWidths } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { groupColumns, groupRowOf } from '../people/groupColumns'
 import { NewGroupDialog } from '../people/GroupDialogs'
@@ -48,6 +49,7 @@ export function GroupsView({ search }: { search: GroupsSearch }) {
 
   // Built when the list first draws, and kept, so typing in the words doesn't draw every row again
   const columns = useMemo(() => groupColumns(), [])
+  const widths = useListWidths('groups', columns)
   const rows = useMemo(() => listing.items.map(groupRowOf), [listing.items])
   // A page came, so its rows stay while a new read fails
   const kept = listing.total !== undefined
@@ -79,6 +81,7 @@ export function GroupsView({ search }: { search: GroupsSearch }) {
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...widths}
           rows={rows}
           selectionMode="none"
           onOpen={(key) => {

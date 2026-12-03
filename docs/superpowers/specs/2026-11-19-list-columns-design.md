@@ -56,7 +56,9 @@ and a sort on every column of every list.
 - **Fitting a column to its content.** The list draws only the rows on screen, so a fit would measure a few rows; a
   double-click puts the default width back instead, as the panes' dividers do (call).
 - **Column choosing in the Admin app.** `Table`'s new abilities are options a list switches on; the Admin app's lists
-  stay as they are until it chooses them (call).
+  stay as they are until it chooses them (call). (The Admin app chose them on 2026-12-03, in
+  [Healdan-Project/healdan#305](https://github.com/Healdan-Project/healdan/issues/305): the owner chose the Columns panel for
+  Matters, Users and Clients and resizing for its other lists, and the code both apps share moved to `@healdan/shell`.)
 - **Filters and facets.** Unchanged: the new columns add no filter (call).
 
 **Anti-goals:**

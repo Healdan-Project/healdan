@@ -10,6 +10,7 @@ import { ClientDialog } from '../clients/ClientDialog'
 import { clientColumns, clientRowOf } from '../clients/columns'
 import { isClientSort, useClientList, type ClientSort } from '../clients/useClientList'
 import type { SortOrder } from '../lists/usePagedList'
+import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { typed } from '../pickers/typing'
 import { plural, t } from '../strings'
@@ -52,7 +53,8 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
 
   // Built when the list first draws, so the firm's own word for matters heads its column, and kept, so typing in the
   // words doesn't draw every row again
-  const columns = useMemo(() => clientColumns(), [])
+  const offered = useMemo(() => clientColumns(), [])
+  const { columns, ...columnProps } = useListColumns('clients', offered)
   const rows = useMemo(() => listing.clients.map(clientRowOf), [listing.clients])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
 
@@ -94,6 +96,7 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...columnProps}
           rows={rows}
           selectionMode="none"
           sort={shown}

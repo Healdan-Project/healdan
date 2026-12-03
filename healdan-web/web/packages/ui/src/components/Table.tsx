@@ -107,11 +107,11 @@ export interface TableResizing {
   onReset: (column: string) => void
 }
 
-/** A document list's columns, which the person moves, hides and chooses */
+/** A list's columns, which the person moves, hides and chooses */
 export interface TableColumnChoice {
   /**
    * Move Left or Move Right, or the column's heading dropped along the heading row: the index the column ends at among the
-   * columns as given, never before Title's. Never called for a move that would leave the column where it is.
+   * columns as given, never before the first. Never called for a move that would leave the column where it is.
    */
   onMove: (column: string, to: number) => void
   /** Hide <column> */

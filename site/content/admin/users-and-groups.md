@@ -41,6 +41,9 @@ there are beside the title, such as "12 People". **New User**, beside the title,
 | Last Sign-In | when Healdan last opened a session for them, or **Never** |
 | Devices | how many [devices](#devices) are signed in as them |
 
+The list can also show **First Name**, **Last Name** and **Email**: tick them with the **Columns** button (see
+[Columns](../the-admin-app/#columns)).
+
 **Last Sign-In counts a device's sign-ins too.** It's when a session was last opened for the person, however they
 signed in: the sign-in page, a sign-in provider, WebDAV or an API key, or a device such as Healdan Helper, which opens
 a new session whenever its last one has timed out. So someone whose helper is in steady use has a recent Last Sign-In

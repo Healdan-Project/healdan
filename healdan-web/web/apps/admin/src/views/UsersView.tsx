@@ -10,6 +10,7 @@ import { Button, Icon, SelectField, Table, TextField, type TableSort } from '@he
 import { groupIdFrom, routes, userHref } from '../addresses'
 import type { SortOrder } from '../lists/usePagedList'
 import { useChosen } from '../lists/useChosen'
+import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { userColumns, userRowOf } from '../people/columns'
 import { NewUserDialog } from '../people/NewUserDialog'
@@ -91,7 +92,8 @@ export function UsersView({ search }: { search: UsersSearch }) {
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
   // Built when the list first draws, and kept, so typing in the filters doesn't draw every row again
-  const columns = useMemo(() => userColumns(), [])
+  const offered = useMemo(() => userColumns(), [])
+  const { columns, ...columnProps } = useListColumns('users', offered)
   const rows = useMemo(() => listing.items.map(userRowOf), [listing.items])
   const shown: TableSort = { column: search.sort ?? 'name', direction: search.order === 'desc' ? 'descending' : 'ascending' }
   // A page came, so its rows stay while a new read fails
@@ -159,6 +161,7 @@ export function UsersView({ search }: { search: UsersSearch }) {
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...columnProps}
           rows={rows}
           selectionMode="none"
           sort={shown}

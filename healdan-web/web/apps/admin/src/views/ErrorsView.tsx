@@ -8,6 +8,7 @@ import { ErrorPanel, idFrom } from '@healdan/shell'
 import { Button, CheckField, SelectField, Table, TextField, ToggleButtons } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { focusLost, useFocusWhenGone } from '../focus'
+import { useListWidths } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { errorColumns, errorRowOf } from '../monitoring/errorColumns'
 import { ErrorDetails } from '../monitoring/ErrorDetails'
@@ -117,6 +118,7 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
 
   // Built when the list first draws, and kept, so typing in the filters doesn't draw every row again
   const columns = useMemo(() => errorColumns(), [])
+  const widths = useListWidths('errors', columns)
   const rows = useMemo(() => listing.items.map(errorRowOf), [listing.items])
   const open = useMemo(() => new Set(search.id === undefined ? [] : [String(search.id)]), [search.id])
   // A page came, so its rows stay while a new read fails; and so do the details, unless the fault has gone, which they say
@@ -201,6 +203,7 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
           <Table
             aria-labelledby={headingId}
             columns={columns}
+            {...widths}
             rows={rows}
             selectionMode="single"
             selection={open}

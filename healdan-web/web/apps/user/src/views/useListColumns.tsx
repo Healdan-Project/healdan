@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useNavigate } from '@tanstack/react-router'
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { ColumnsPanel, t, type TableColumn, type TableColumnChoice, type TableResizing, type TableRow, type TableSort } from '@healdan/ui'
+import { useCallback, useMemo } from 'react'
+import { directionOf, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, useTableWidths, type AddressSort } from '@healdan/shell'
+import { t, type TableColumn, type TableColumnChoice, type TableResizing, type TableRow, type TableSort } from '@healdan/ui'
 import { useColumnLayout, type DocumentListKind, type ListKind } from './columnLayouts'
 import { columnsFor, documentColumns, offeredFor, type ListRow } from './listColumns'
 import type { ListingOrder } from './useListing'
+
+export { sortSearch, type AddressSort } from '@healdan/shell'
 
 /** A list of documents' own kind: `beside` is a layout every list of documents uses beside the reading pane, not a list */
 export type OwnDocumentListKind = Exclude<DocumentListKind, 'beside'>
@@ -41,16 +44,7 @@ export function useDocumentListColumns(kind: OwnDocumentListKind, { beside, serv
   const own = useColumnLayout(kind, offered)
   const besidePane = useColumnLayout('beside', offered)
   const layout = beside ? besidePane : own
-  // The layout's changes are made afresh at every render: the callbacks the Table and the panel take call the last ones, so
-  // they stay the same objects
-  const latest = useRef(layout)
-  useLayoutEffect(() => {
-    latest.current = layout
-  })
-
-  // The same array while the same columns show: the layout works its list out afresh at every render
-  const shownKey = layout.shown.join(' ')
-  const shown = useMemo(() => shownKey.split(' '), [shownKey])
+  const shown = useShownColumns(layout)
   // Matter's heading is the firm's word, which can come after the list first draws (setLabels): the columns are made again then
   const matterWord = t('list.matter')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- matterWord is read inside columnsFor, through Matter's name
@@ -59,25 +53,8 @@ export function useDocumentListColumns(kind: OwnDocumentListKind, { beside, serv
   // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   const names = useMemo(() => columnsFor(kind, offered, false).map(({ id, name }) => ({ id, name })), [kind, offered, matterWord])
 
-  const resized = useCallback((widths: Record<string, number>) => latest.current.resized(widths), [])
-  const resetWidth = useCallback((id: string) => latest.current.resetWidth(id), [])
-  const show = useCallback((id: string) => latest.current.show(id), [])
-  const hide = useCallback((id: string) => latest.current.hide(id), [])
-  const move = useCallback((id: string, to: number) => latest.current.move(id, to), [])
-  const reset = useCallback(() => latest.current.reset(), [])
-
-  const widths = layout.widths
-  const resizing = useMemo<TableResizing>(() => ({ widths, onResizeEnd: resized, onReset: resetWidth }), [widths, resized, resetWidth])
   const forLabel = t('columns.for', { list: t(`columns.kind.${beside ? 'beside' : kind}`) })
-  const choice = useMemo<TableColumnChoice>(
-    () => ({
-      onMove: move,
-      onHide: hide,
-      panel: <ColumnsPanel forLabel={forLabel} offered={names} shown={shown} onShow={show} onHide={hide} onMove={move} onReset={reset} />,
-    }),
-    [forLabel, names, shown, show, hide, move, reset],
-  )
-  return { columns, resizing, choice, onResetColumns: reset }
+  return { columns, ...useTableChoice(layout, shown, names, forLabel) }
 }
 
 /**
@@ -86,40 +63,17 @@ export function useDocumentListColumns(kind: OwnDocumentListKind, { beside, serv
  */
 export function useListWidths<T extends TableRow>(kind: ListKind, columns: TableColumn<T>[]): ListWidths<T> {
   const ids = useMemo(() => columns.map((column) => column.id), [columns])
-  const layout = useColumnLayout(kind, ids)
-  const latest = useRef(layout)
-  useLayoutEffect(() => {
-    latest.current = layout
-  })
-  const resized = useCallback((widths: Record<string, number>) => latest.current.resized(widths), [])
-  const resetWidth = useCallback((id: string) => latest.current.resetWidth(id), [])
-  const reset = useCallback(() => latest.current.reset(), [])
-  const widths = layout.widths
-  const resizing = useMemo<TableResizing>(() => ({ widths, onResizeEnd: resized, onReset: resetWidth }), [widths, resized, resetWidth])
-  return { columns, resizing, onResetColumns: reset }
+  return { columns, ...useTableWidths(useColumnLayout(kind, ids)) }
 }
 
-/** A sort as the address holds it: a column's id, and `asc` or `desc` */
-export interface AddressSort {
-  sort?: string
-  order?: ListingOrder
-}
+const newestFirst = (column: string) => Object.hasOwn(documentColumns, column) && documentColumns[column]!.newestFirst === true
 
 /**
  * The direction of a sort the address names: its order, or with none the column's first sort, as a click's is (a date's
  * newest first)
  */
 export function addressDirection(column: string, order: ListingOrder | undefined): TableSort['direction'] {
-  if (order !== undefined) return order === 'desc' ? 'descending' : 'ascending'
-  return Object.hasOwn(documentColumns, column) && documentColumns[column]!.newestFirst ? 'descending' : 'ascending'
-}
-
-/** A route's `validateSearch` for a list the browser sorts: a sort only by a column one of its lists has (`ids`) */
-export function sortSearch(search: Record<string, unknown>, ids: readonly string[]): AddressSort {
-  return {
-    sort: typeof search.sort === 'string' && ids.includes(search.sort) ? search.sort : undefined,
-    order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
-  }
+  return directionOf(order, newestFirst(column))
 }
 
 /**
@@ -130,18 +84,6 @@ export function sortSearch(search: Record<string, unknown>, ids: readonly string
  */
 export function useBrowserSort(ids: readonly string[], own: TableSort, address: AddressSort): { sort: TableSort; onSort: (sort: TableSort) => void } {
   const navigate = useNavigate()
-  const asked = address.sort !== undefined && ids.includes(address.sort) ? address.sort : undefined
-  const column = asked ?? own.column
-  const direction: TableSort['direction'] = asked === undefined ? own.direction : addressDirection(asked, address.order)
-  const sort = useMemo(() => ({ column, direction }), [column, direction])
-  const { column: ownColumn, direction: ownDirection } = own
-  const onSort = useCallback(
-    (next: TableSort) => {
-      const isOwn = next.column === ownColumn && next.direction === ownDirection
-      const kept: AddressSort = isOwn ? { sort: undefined, order: undefined } : { sort: next.column, order: next.direction === 'descending' ? 'desc' : 'asc' }
-      void navigate({ to: '.', replace: true, search: (prev) => ({ ...prev, ...kept }) })
-    },
-    [navigate, ownColumn, ownDirection],
-  )
-  return { sort, onSort }
+  const keep = useCallback((kept: AddressSort) => void navigate({ to: '.', replace: true, search: (prev) => ({ ...prev, ...kept }) }), [navigate])
+  return useSharedBrowserSort({ ids, own, address, newestFirst, keep })
 }
