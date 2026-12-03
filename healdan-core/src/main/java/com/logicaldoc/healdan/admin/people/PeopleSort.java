@@ -15,7 +15,7 @@ public enum PeopleSort {
 	/** Their username, ignoring case */
 	USERNAME("username"),
 
-	/** Their groups' names but Everyone's, as the list shows them, one after another; those in no other group last */
+	/** Their groups' names but Everyone's, compared group by group as the list shows them; those in no other group last */
 	GROUPS("groups"),
 
 	/** How they sign in: password accounts, then provider accounts by their provider's label */

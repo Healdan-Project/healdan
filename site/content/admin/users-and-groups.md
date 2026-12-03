@@ -59,7 +59,7 @@ The filters above the list all apply together:
 - **Clear Filters,** which shows while a filter is set, takes them all off and keeps the order.
 
 Click a column's heading to sort by it, and click it again to reverse the order. The list starts by name, and Last
-Sign-In starts with the latest. **Groups** sorts by the groups' names as the list shows them, **Signs In With** puts
+Sign-In starts with the latest. **Groups** sorts by the first group the list shows, then the second and so on, **Signs In With** puts
 password accounts before provider accounts, and **Status** goes Active, Blocked, Disabled. People who tie go by
 username. Someone with nothing in the column, such as no email or no sign-in yet, comes last either way. The list shows 100 people, and the next 100 as you
 scroll down to them. The page's address keeps the filters and the order, so a reload or a copied link shows the same

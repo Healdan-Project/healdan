@@ -3243,11 +3243,13 @@ paths:
         - `status` keeps the people whose `status` is that one.
         - `sort` is `name` (the default: the name as `name` gives it),
           `username`, `firstName`, `lastName` or `email`; `groups` (their
-          names but Everyone's, joined as the list shows them);
+          names but Everyone's, compared group by group as the list shows
+          them);
           `signsInWith` (password accounts, then provider accounts by
           their provider's label); `status` (active, then blocked, then
           disabled); `lastSignIn`; or `devices`. `order` is `asc` (the
-          default) or `desc`. Text ignores case. Someone with nothing to
+          default) or `desc`. Text ignores case and the whitespace at
+          either end. Someone with nothing to
           sort by, such as no email or a null `lastSignIn`, comes last
           whichever the order. Ties go by username, ignoring case.
 
@@ -3900,7 +3902,8 @@ paths:
         contains it. Without it, or blank, every group.
 
         `sort` is `name` (the default), `description` or `members`, and
-        `order` `asc` (the default) or `desc`. Text ignores case. By
+        `order` `asc` (the default) or `desc`. Text ignores case and the
+        whitespace at either end. By
         `description`, a group with none comes last whichever the order.
         Ties go by name.
 

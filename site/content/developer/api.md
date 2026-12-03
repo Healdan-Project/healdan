@@ -1535,9 +1535,9 @@ The routes:
   use keeps it recent. Filters, all together: `q`, read trimmed, in any case, with `%` and `_` taken as they are, on the
   username, the email, the first name, the last name and the two together; `groupId`, a group's members, by an id as
   `GET /v1/admin/groups` gives it, keeping nobody for one that names no group; and `status`. `sort` is `name` (the
-  default), `username`, `groups` (their names but Everyone's, joined), `signsInWith` (password accounts, then provider
+  default), `username`, `groups` (their names but Everyone's, compared group by group), `signsInWith` (password accounts, then provider
   accounts by label), `status` (active, blocked, disabled), `lastSignIn`, `devices`, `firstName`, `lastName` or `email`,
-  and `order` `asc` or `desc`. Text ignores case. Ties go by username, and someone with nothing to sort by comes last
+  and `order` `asc` or `desc`. Text ignores case and the whitespace at either end. Ties go by username, and someone with nothing to sort by comes last
   either way. Any other value is `400`.
 - **`GET /v1/admin/users/options`**, beyond the spec's list, is what New User and Edit offer: `languages`
   (`{ "code", "name" }`, those the tenant's interface offers, by name), `defaultLanguage`, `timeZones` (the IANA
@@ -1589,7 +1589,7 @@ The routes:
   `DELETE /v1/documents/{n}/checkout`, which an administrator may call on anyone's check-out; for the caller's own,
   held on a computer, it sends that computer's `deviceId` as `elsewhere`, as the route asks of a check-out's holder.
 - **`GET /v1/admin/groups?q=`**: a page of groups, without people's own, in the order `sort` (`name`, the default,
-  `description` or `members`) and `order` (`asc` or `desc`) give, text ignoring case, ties by name and a group with no
+  `description` or `members`) and `order` (`asc` or `desc`) give, text ignoring case and the whitespace at either end, ties by name and a group with no
   description last either way, each with `id`, `name`, `description` (null for none), `members` (its people, disabled
   and read-only accounts included), `fixed` (true for `admin`, `guest`, `publisher` and Everyone), `admin` and `mappedBy`, the labels of the sign-in providers,
   on or off, whose group map names it. `q` is read as the Users list's, on the name; without it, every group. The

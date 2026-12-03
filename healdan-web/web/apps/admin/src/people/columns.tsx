@@ -4,6 +4,7 @@
 import type { adminComponents } from '@healdan/api'
 import { formatCount, formatDateTime, StatusDot, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
+import { isUserSort } from './queries'
 import { EVERYONE, signsInWithWords, statusDot, statusWords } from './text'
 import styles from './People.module.css'
 
@@ -71,10 +72,10 @@ export function userColumns(): TableColumn<UserTableRow>[] {
       width: 150,
       cell: ({ user }) => <span className={styles.muted}>{user.lastSignIn === null ? t('admin.users.never') : formatDateTime(user.lastSignIn)}</span>,
     },
-    { id: 'devices', name: t('admin.users.column.devices'), align: 'end', width: 84, cell: ({ user }) => formatCount(user.devices) },
+    { id: 'devices', name: t('admin.users.column.devices'), align: 'end', width: 108, cell: ({ user }) => formatCount(user.devices) },
     { id: 'firstName', name: t('admin.users.column.firstName'), width: '1fr', minWidth: 110, cell: ({ user }) => <span className={styles.cellText}>{user.firstName}</span> },
     { id: 'lastName', name: t('admin.users.column.lastName'), width: '1fr', minWidth: 110, cell: ({ user }) => <span className={styles.cellText}>{user.lastName}</span> },
     { id: 'email', name: t('admin.users.column.email'), width: '1.5fr', minWidth: 160, cell: ({ user }) => <span className={styles.cellText}>{user.email}</span> },
   ]
-  return columns.map((column) => ({ ...column, allowsSorting: true }))
+  return columns.map((column) => ({ ...column, allowsSorting: isUserSort(column.id) }))
 }

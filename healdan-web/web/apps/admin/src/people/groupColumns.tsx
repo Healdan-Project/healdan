@@ -4,6 +4,7 @@
 import type { adminComponents } from '@healdan/api'
 import { formatCount, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
+import { isGroupSort } from './groupQueries'
 import { mappersOf } from './groupText'
 import styles from './People.module.css'
 
@@ -55,5 +56,5 @@ export function groupColumns(): TableColumn<GroupTableRow>[] {
     },
     { id: 'members', name: t('admin.groups.column.members'), align: 'end', width: 96, cell: ({ group }) => formatCount(group.members) },
   ]
-  return columns.map((column) => ({ ...column, allowsSorting: true }))
+  return columns.map((column) => ({ ...column, allowsSorting: isGroupSort(column.id) }))
 }

@@ -355,6 +355,31 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertNull(PeopleSort.of(null));
 	}
 
+	@Test
+	public void testTheGroupsSortGroupByGroup() throws Exception {
+		fx.user("ann", "Litigation", "Partners");
+		fx.user("ben", "Litigation Support");
+		fx.user("cat", "Litigation");
+		// The separator the list shows between two groups isn't part of a name
+		assertSorts(PeopleSort.GROUPS, List.of("admin", "cat", "ann", "ben"), List.of("ben", "ann", "cat", "admin"));
+	}
+
+	@Test
+	public void testASortIgnoresTheSpacesAroundAStoredName() throws Exception {
+		named(fx.user("zoe"), " Zoe", "Reed", null);
+		named(fx.user("adam"), "Bea", "Reed", null);
+		named(admin, "Admin", "Admin", "admin@firm.example");
+		assertSorts(PeopleSort.FIRST_NAME, List.of("admin", "adam", "zoe"), List.of("zoe", "adam", "admin"));
+	}
+
+	@Test
+	public void testProviderAccountsSortByTheirProvidersLabel() throws Exception {
+		// Neither the ids, the usernames nor the labels with their case give this order
+		providerAccount("jane", provider("aone", "Zeta Firm"));
+		providerAccount("rosa", provider("zone", "beta Firm"));
+		assertSorts(PeopleSort.SIGNS_IN_WITH, List.of("admin", "rosa", "jane"), List.of("jane", "rosa", "admin"));
+	}
+
 	private void assertSorts(PeopleSort sort, List<String> ascending, List<String> descending) {
 		assertEquals(sort + " ascending", ascending,
 				usernames(service.list(PeopleFilter.EVERYONE, sort, false, 0, 50, admin)));
@@ -1613,11 +1638,15 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 
 	/** A provider, Fake Firm, mapping g-lit to Litigation; nothing calls its address */
 	private SignInProvider provider(String id) throws Exception {
+		return provider(id, "Fake Firm");
+	}
+
+	private SignInProvider provider(String id, String label) throws Exception {
 		Group litigation = GroupDAO.get().findByName("Litigation", Tenant.DEFAULT_ID);
 		if (litigation == null)
 			litigation = fx.group("Litigation");
 		SignInProvider p = SignInProvider.fromPreset(id, Preset.ENTRA);
-		SignInProviders.get().save(new SignInProvider(id, Preset.ENTRA, "Fake Firm", true,
+		SignInProviders.get().save(new SignInProvider(id, Preset.ENTRA, label, true,
 				"https://login." + id + ".example/v2.0", "client-" + id, false, p.identityClaim(), p.usernameClaim(),
 				p.emailClaim(), p.groupsClaim(), p.linkByEmail()), "secret-" + id);
 		SignInProviders.get().saveGroups(id, List.of(new GroupMapping("g-lit", litigation.getId())));
@@ -1626,7 +1655,10 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 
 	/** An account linked to the provider fake at its first sign-in, by its email */
 	private User providerAccount(String username) throws Exception {
-		SignInProvider p = provider("fake");
+		return providerAccount(username, provider("fake"));
+	}
+
+	private User providerAccount(String username, SignInProvider p) throws Exception {
 		User user = fx.user(username, "Litigation");
 		jdbc.update("update ld_user set ld_email = ? where ld_id = ?", username + "@firm.example", user.getId());
 		UserDAO.get().evict(user.getId());
