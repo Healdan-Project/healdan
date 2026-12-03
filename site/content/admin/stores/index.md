@@ -84,8 +84,9 @@ Its actions are beside the name:
 
 Below them are three tabs:
 
-- **Matters:** the Store's matters, with every column of the Matters list but Store. These columns are fixed: choosing
-  columns on the Matters list doesn't change them. Select a column's heading to sort by it, and a matter to open [its page](../clients-and-matters/#a-matters-page).
+- **Matters:** the Store's matters, with every column of the Matters list but Store. These columns resize, but
+  you can't choose or move them, and choosing columns on the Matters list doesn't change them. Select a column's
+  heading to sort by it, and a matter to open [its page](../clients-and-matters/#a-matters-page).
 - **Who Can See It:** see [Who Can See a Store](#who-can-see-a-store).
 - **Storage**, on a server that uses storage backends: the Store's **Backend**, what it **Holds** there, as
   "3,902 files · 11.8 GB", what's **Waiting to Move** and what's **Stuck**, each "None" when there's nothing. While

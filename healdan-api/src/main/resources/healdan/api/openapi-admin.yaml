@@ -3242,10 +3242,14 @@ paths:
           group `GET /v1/admin/groups` lists keeps none.
         - `status` keeps the people whose `status` is that one.
         - `sort` is `name` (the default: the name as `name` gives it),
-          `username` or `lastSignIn`, names ignoring case, and `order` `asc`
-          (the default) or `desc`. Ties go by username, ignoring case; by
-          `lastSignIn`, someone who has never signed in comes last whichever
-          the order.
+          `username`, `firstName`, `lastName` or `email`; `groups` (their
+          names but Everyone's, joined as the list shows them);
+          `signsInWith` (password accounts, then provider accounts by
+          their provider's label); `status` (active, then blocked, then
+          disabled); `lastSignIn`; or `devices`. `order` is `asc` (the
+          default) or `desc`. Text ignores case. Someone with nothing to
+          sort by, such as no email or a null `lastSignIn`, comes last
+          whichever the order. Ties go by username, ignoring case.
 
         A `sort`, `order` or `status` that isn't one of these, a negative
         `offset` or a `limit` outside 1 to 200 is `400 bad-request`.
@@ -3278,7 +3282,7 @@ paths:
           description: The column to sort by; `name` by default
           schema:
             type: string
-            enum: ['name', 'username', 'lastSignIn']
+            enum: ['name', 'username', 'groups', 'signsInWith', 'status', 'lastSignIn', 'devices', 'firstName', 'lastName', 'email']
         - $ref: '#/components/parameters/SortOrder'
         - $ref: '#/components/parameters/PageOffset'
         - $ref: '#/components/parameters/PageLimit'
@@ -3887,17 +3891,21 @@ paths:
         The groups, for the Groups list and the forms that name one, such as
         New Store's **who can see it** and a person's groups (Admin app spec
         sections 8.6 and 8.7): live groups of the caller's tenant only, not a
-        person's own group (`_user_` and its id), by name, ignoring case. A
-        page of `limit` from `offset`, with the total once `q` has filtered
-        them. Each says how many people are in it, whether it's fixed or the
+        person's own group (`_user_` and its id). A page of `limit` from
+        `offset`, with the total once `q` has filtered them. Each says how many people are in it, whether it's fixed or the
         `admin` group, and which sign-in providers' group maps name it.
 
         `q`, read with the whitespace at either end taken off, in any case,
         its `%` and `_` taken as they are, keeps the groups whose name
         contains it. Without it, or blank, every group.
 
-        A negative `offset` or a `limit` outside 1 to 200 is
-        `400 bad-request`.
+        `sort` is `name` (the default), `description` or `members`, and
+        `order` `asc` (the default) or `desc`. Text ignores case. By
+        `description`, a group with none comes last whichever the order.
+        Ties go by name.
+
+        A `sort` or `order` that isn't one of these, a negative `offset` or
+        a `limit` outside 1 to 200 is `400 bad-request`.
       tags: [People]
       parameters:
         - name: q
@@ -3906,6 +3914,14 @@ paths:
           description: Part of a group's name
           schema:
             type: string
+        - name: sort
+          in: query
+          required: false
+          description: The column to sort by; `name` by default
+          schema:
+            type: string
+            enum: ['name', 'description', 'members']
+        - $ref: '#/components/parameters/SortOrder'
         - $ref: '#/components/parameters/PageOffset'
         - $ref: '#/components/parameters/PageLimit'
       responses:

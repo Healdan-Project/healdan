@@ -31,17 +31,16 @@ function groupsOf(user: A['UserRow']): string {
 
 /**
  * The Users list's columns (spec 8.7): Name, Username, Groups, Signs In With, Status, Last Sign-In and Devices, and
- * First Name, Last Name and Email, which the list starts without (`lists/columnLayouts.ts`). Name,
- * Username and Last Sign-In sort, by what the server sorts by under their ids; Last Sign-In newest first at first, and
- * someone who has never signed in says so, last whichever the order.
+ * First Name, Last Name and Email, which the list starts without (`lists/columnLayouts.ts`). Each sorts, by what the
+ * server sorts by under its id; Last Sign-In newest first at first, and someone who has never signed in says so, last
+ * whichever the order.
  */
 export function userColumns(): TableColumn<UserTableRow>[] {
-  return [
+  const columns: TableColumn<UserTableRow>[] = [
     {
       id: 'name',
       name: t('admin.users.column.name'),
       isRowHeader: true,
-      allowsSorting: true,
       width: '2fr',
       minWidth: 160,
       cell: ({ user }) => (
@@ -56,7 +55,7 @@ export function userColumns(): TableColumn<UserTableRow>[] {
         </span>
       ),
     },
-    { id: 'username', name: t('admin.users.column.username'), allowsSorting: true, width: '1fr', minWidth: 110, cell: ({ user }) => <span className={styles.cellText}>{user.username}</span> },
+    { id: 'username', name: t('admin.users.column.username'), width: '1fr', minWidth: 110, cell: ({ user }) => <span className={styles.cellText}>{user.username}</span> },
     { id: 'groups', name: t('admin.users.column.groups'), width: '2fr', minWidth: 140, cell: ({ user }) => <span className={styles.cellText}>{groupsOf(user)}</span> },
     { id: 'signsInWith', name: t('admin.users.column.signsInWith'), width: '1fr', minWidth: 120, cell: ({ user }) => <span className={styles.cellText}>{signsInWithWords(user)}</span> },
     {
@@ -68,7 +67,6 @@ export function userColumns(): TableColumn<UserTableRow>[] {
     {
       id: 'lastSignIn',
       name: t('admin.users.column.lastSignIn'),
-      allowsSorting: true,
       newestFirst: true,
       width: 150,
       cell: ({ user }) => <span className={styles.muted}>{user.lastSignIn === null ? t('admin.users.never') : formatDateTime(user.lastSignIn)}</span>,
@@ -78,4 +76,5 @@ export function userColumns(): TableColumn<UserTableRow>[] {
     { id: 'lastName', name: t('admin.users.column.lastName'), width: '1fr', minWidth: 110, cell: ({ user }) => <span className={styles.cellText}>{user.lastName}</span> },
     { id: 'email', name: t('admin.users.column.email'), width: '1.5fr', minWidth: 160, cell: ({ user }) => <span className={styles.cellText}>{user.email}</span> },
   ]
+  return columns.map((column) => ({ ...column, allowsSorting: true }))
 }

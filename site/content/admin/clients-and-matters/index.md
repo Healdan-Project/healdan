@@ -57,7 +57,8 @@ filter."
   until the figures have been worked out since the server started, and Last Activity says "None" for a client with
   nothing filed.
 - **Its matters,** with every column of the [Matters list](#the-matters-list) but Client, and sorted the same way. These
-  columns are fixed: choosing columns on the Matters list doesn't change them. Select one to open [its page](#a-matters-page). With none, it says "No matter has been made for this client
+  columns resize, but you can't choose or move them, and choosing columns on the Matters list doesn't change them.
+  Select a matter to open [its page](#a-matters-page). With none, it says "No matter has been made for this client
   yet."
 
 An address that names no client says "Client Not Found", with **Go to Clients**.

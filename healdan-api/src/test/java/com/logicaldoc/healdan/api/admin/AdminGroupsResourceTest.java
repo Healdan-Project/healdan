@@ -18,6 +18,7 @@ import static org.junit.Assert.assertTrue;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -131,6 +132,32 @@ public class AdminGroupsResourceTest extends ApiTestCase {
 			assertTrue(fixed, group.path("fixed").booleanValue());
 			assertFalse(fixed, group.path("admin").booleanValue());
 		}
+	}
+
+	@Test
+	public void testTheGroupsSortByAnyColumn() throws Exception {
+		List<String> byName = names(get(GROUPS + "?limit=200").webSession(web).send().json());
+		assertEquals(byName, names(get(GROUPS + "?limit=200&sort=name&order=asc").webSession(web).send().json()));
+		List<String> reversed = new ArrayList<>(byName);
+		Collections.reverse(reversed);
+		assertEquals(reversed, names(get(GROUPS + "?limit=200&order=desc").webSession(web).send().json()));
+
+		JsonNode members = get(GROUPS + "?limit=200&sort=members&order=desc").webSession(web).send().json();
+		List<Long> counts = new ArrayList<>();
+		members.path("items").forEach(group -> counts.add(group.path("members").asLong()));
+		assertEquals(counts.stream().sorted(Comparator.reverseOrder()).toList(), counts);
+		assertTrue(counts.get(0) > counts.get(counts.size() - 1));
+
+		// A group with no description last, whichever the order
+		for (String order : List.of("asc", "desc")) {
+			JsonNode items = get(GROUPS + "?limit=200&sort=description&order=" + order).webSession(web).send().json()
+					.path("items");
+			assertFalse(order, items.get(0).path("description").isNull());
+			assertTrue(order, items.get(items.size() - 1).path("description").isNull());
+		}
+
+		for (String query : List.of("?sort=Name", "?sort=fixed", "?sort=", "?order=up"))
+			assertProblem(get(GROUPS + query).webSession(web).send(), 400, "bad-request", null);
 	}
 
 	@Test

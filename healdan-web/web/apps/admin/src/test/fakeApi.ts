@@ -895,6 +895,12 @@ export const users: Record<number, A['User']> = {
   [sallyRow.id]: userOf(sallyRow),
 }
 
+/** As the server sorts a list: rows with a key in its order, ties as they were, then those with none whichever the order */
+function sortedBy<T>(rows: T[], key: (row: T) => string | null, descending: boolean): T[] {
+  const sign = descending ? -1 : 1
+  return [...rows.filter((row) => key(row) !== null).sort((a, b) => sign * key(a)!.localeCompare(key(b)!)), ...rows.filter((row) => key(row) === null)]
+}
+
 /** GET /v1/admin/users: the rows `q`, `groupId` and `status` keep, in the order `sort` and `order` ask, a page from `offset` */
 export function userList(query?: Record<string, unknown>, rows: A['UserRow'][] = userRows): A['UserList'] {
   const q = String(query?.q ?? '').trim().toLowerCase()
@@ -906,11 +912,18 @@ export function userList(query?: Record<string, unknown>, rows: A['UserRow'][] =
       (query?.status === undefined || row.status === query.status),
   )
   const sort = String(query?.sort ?? 'name')
-  const key = (row: A['UserRow']) => (sort === 'username' ? row.username.toLowerCase() : sort === 'lastSignIn' ? (row.lastSignIn ?? '') : row.name.toLowerCase())
-  const sorted = [...kept].sort((a, b) => key(a).localeCompare(key(b)))
-  if (query?.order === 'desc') sorted.reverse()
-  // Someone who has never signed in comes last whichever the order
-  const ordered = sort === 'lastSignIn' ? [...sorted.filter((row) => row.lastSignIn !== null), ...sorted.filter((row) => row.lastSignIn === null)] : sorted
+  const key = (row: A['UserRow']): string | null => {
+    const value =
+      sort === 'groups'
+        ? row.groups.map((one) => one.name).filter((name) => name !== 'Everyone').join(', ') || null
+        : sort === 'signsInWith'
+          ? (row.signsInWith.provider?.label ?? '')
+          : sort === 'devices'
+            ? String(row.devices).padStart(6, '0')
+            : (row[sort as 'name' | 'username' | 'status' | 'lastSignIn' | 'firstName' | 'lastName' | 'email'] ?? null)
+    return value === null ? null : value.toLowerCase()
+  }
+  const ordered = sortedBy(kept, key, query?.order === 'desc')
   const offset = Number(query?.offset ?? 0)
   const limit = Number(query?.limit ?? 100)
   return { items: ordered.slice(offset, offset + limit), offset, limit, total: ordered.length }
@@ -1030,9 +1043,11 @@ function pageOf<T>(rows: T[], query: Record<string, unknown> | undefined, text: 
   return { items: kept.slice(offset, offset + size), offset, limit: size, total: kept.length }
 }
 
-/** GET /v1/admin/groups: the groups whose name holds `q`, in any case, a page from `offset` */
+/** GET /v1/admin/groups: the groups whose name holds `q`, in any case, in the order `sort` and `order` ask, a page from `offset` */
 export function groupList(query?: Record<string, unknown>, rows: A['Group'][] = groupRows): A['GroupList'] {
-  return pageOf(rows, query, (row) => [row.name], 50)
+  const key = (row: A['Group']) =>
+    query?.sort === 'description' ? (row.description?.toLowerCase() ?? null) : query?.sort === 'members' ? String(row.members).padStart(6, '0') : row.name.toLowerCase()
+  return pageOf(sortedBy(rows, key, query?.order === 'desc'), query, (row) => [row.name], 50)
 }
 
 /** GET /v1/admin/groups/{id}/members: the members whose name or username holds `q`, a page from `offset` */

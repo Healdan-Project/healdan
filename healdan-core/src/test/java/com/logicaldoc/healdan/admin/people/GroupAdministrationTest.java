@@ -100,7 +100,7 @@ public class GroupAdministrationTest extends AbstractHealdanTestCase {
 		// A system account in a group isn't one of its members
 		jdbc.update("insert into ld_usergroup (ld_groupid, ld_userid) values (?, -1010)", partners.getId());
 
-		Page<GroupRow> all = service.list(null, 0, 50, admin);
+		Page<GroupRow> all = service.list(null, GroupSort.NAME, false, 0, 50, admin);
 		assertEquals(List.of("admin", "author", "clerks", "Everyone", "guest", "Partners", "poweruser", "publisher"),
 				names(all));
 		assertEquals(8, all.total());
@@ -126,13 +126,47 @@ public class GroupAdministrationTest extends AbstractHealdanTestCase {
 		assertFalse(row(all, "author").fixed());
 		assertEquals(carol.getId(), service.members(partners.getId(), null, 0, 50, admin).items().get(0).id());
 
-		assertEquals(List.of("Partners"), names(service.list("  PART ", 0, 50, admin)));
-		assertEquals(List.of(), names(service.list("%", 0, 50, admin)));
-		Page<GroupRow> page = service.list(null, 2, 3, admin);
+		assertEquals(List.of("Partners"), names(service.list("  PART ", GroupSort.NAME, false, 0, 50, admin)));
+		assertEquals(List.of(), names(service.list("%", GroupSort.NAME, false, 0, 50, admin)));
+		Page<GroupRow> page = service.list(null, GroupSort.NAME, false, 2, 3, admin);
 		assertEquals(List.of("clerks", "Everyone", "guest"), names(page));
 		assertEquals(8, page.total());
 		assertEquals(2, page.offset());
 		assertEquals(3, page.limit());
+	}
+
+	@Test
+	public void testTheListSortsByAnyColumn() throws Exception {
+		fx.user("carol", "Partners");
+		fx.user("dave", "Partners", "clerks");
+		jdbc.update("update ld_group set ld_description = '' where ld_type = 0");
+		jdbc.update("update ld_group set ld_description = 'beta' where ld_name = 'Partners'");
+		jdbc.update("update ld_group set ld_description = 'Alpha' where ld_name = 'publisher'");
+		jdbc.update("update ld_group set ld_description = 'beta' where ld_name = 'author'");
+
+		assertSorts(GroupSort.NAME,
+				List.of("admin", "author", "clerks", "Everyone", "guest", "Partners", "poweruser", "publisher"),
+				List.of("publisher", "poweruser", "Partners", "guest", "Everyone", "clerks", "author", "admin"));
+		// Ignoring case, none last either way, ties by name whichever the order
+		assertSorts(GroupSort.DESCRIPTION,
+				List.of("publisher", "author", "Partners", "admin", "clerks", "Everyone", "guest", "poweruser"),
+				List.of("author", "Partners", "publisher", "admin", "clerks", "Everyone", "guest", "poweruser"));
+		assertSorts(GroupSort.MEMBERS,
+				List.of("author", "guest", "poweruser", "publisher", "admin", "clerks", "Partners", "Everyone"),
+				List.of("Everyone", "Partners", "admin", "clerks", "author", "guest", "poweruser", "publisher"));
+		// Sorted before it's paged, and with q
+		assertEquals(List.of("Partners", "admin"), names(service.list(null, GroupSort.MEMBERS, true, 1, 2, admin)));
+		assertEquals(List.of("Partners", "publisher"), names(service.list("p", GroupSort.DESCRIPTION, true, 0, 2, admin)));
+
+		for (GroupSort sort : GroupSort.values())
+			assertEquals(sort, GroupSort.of(sort.code()));
+		assertNull(GroupSort.of("Name"));
+		assertNull(GroupSort.of(null));
+	}
+
+	private void assertSorts(GroupSort sort, List<String> ascending, List<String> descending) {
+		assertEquals(sort + " ascending", ascending, names(service.list(null, sort, false, 0, 50, admin)));
+		assertEquals(sort + " descending", descending, names(service.list(null, sort, true, 0, 50, admin)));
 	}
 
 	@Test
@@ -141,7 +175,7 @@ public class GroupAdministrationTest extends AbstractHealdanTestCase {
 		provider("zeta", "zeta Firm", true, litigation);
 		provider("beta", "Beta", false, litigation);
 
-		GroupRow row = row(service.list(null, 0, 50, admin), "Litigation");
+		GroupRow row = row(service.list(null, GroupSort.NAME, false, 0, 50, admin), "Litigation");
 		assertEquals(List.of("Beta", "zeta Firm"), row.mappedBy());
 		assertEquals(List.of("Beta", "zeta Firm"), service.group(litigation.getId(), admin).row().mappedBy());
 

@@ -125,7 +125,8 @@ public class AdminUsersResource {
 			@QueryParam("limit") Integer limit) {
 		PeopleSort column = sort == null ? PeopleSort.NAME : PeopleSort.of(sort);
 		if (column == null)
-			throw ApiProblem.badRequest("Sort by name, username or lastSignIn.");
+			throw ApiProblem.badRequest("Sort by name, username, groups, signsInWith, status, lastSignIn, devices, "
+					+ "firstName, lastName or email.");
 		boolean descending = ListOrder.descending(order);
 		PersonStatus only = status == null ? null : PersonStatus.of(status);
 		if (status != null && only == null)

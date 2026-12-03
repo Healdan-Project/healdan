@@ -147,24 +147,33 @@ public class GroupAdministration {
 
 	/**
 	 * The Groups list, the forms' group pickers among its readers: the reader's tenant's live groups, people's own
-	 * left out, by name ignoring case.
+	 * left out, filtered, sorted and paged.
 	 *
 	 * @param q part of a group's name, any case, the whitespace at either end left out, {@code %} and {@code _} as they
 	 *        are; null or blank for every group
+	 * @param sort the column to sort by; ties go by name, ignoring case, whichever the order
+	 * @param descending true for the highest first
 	 * @param offset how many groups to skip
 	 * @param limit the most to return
 	 * @param reader who reads it
 	 * @return the page, with how many groups {@code q} keeps
 	 */
-	public Page<GroupRow> list(String q, int offset, int limit, User reader) {
+	public Page<GroupRow> list(String q, GroupSort sort, boolean descending, int offset, int limit, User reader) {
+		Objects.requireNonNull(sort, "sort");
 		long tenantId = reader.getTenantId();
 		String text = q != null ? q.strip().toLowerCase(Locale.ROOT) : "";
+		Map<Long, Long> members = reads.memberCounts(tenantId, null);
+		Comparator<GroupRecord> column = switch (sort) {
+		case NAME -> UserAdministration.byText(GroupRecord::name, descending);
+		case DESCRIPTION -> UserAdministration.byText(GroupRecord::description, descending);
+		case MEMBERS -> UserAdministration.directed(
+				Comparator.comparingLong((GroupRecord group) -> members.getOrDefault(group.id(), 0L)), descending);
+		};
 		List<GroupRecord> records = reads.groupRecords(tenantId, null).stream()
 				.filter(group -> text.isEmpty() || group.name().toLowerCase(Locale.ROOT).contains(text))
-				.sorted(Comparator.comparing((GroupRecord group) -> group.name().toLowerCase(Locale.ROOT))
+				.sorted(column.thenComparing(UserAdministration.byText(GroupRecord::name, false))
 						.thenComparingLong(GroupRecord::id))
 				.toList();
-		Map<Long, Long> members = reads.memberCounts(tenantId, null);
 		Map<Long, List<String>> mapped = mappedBy();
 		int from = Math.min(Math.max(offset, 0), records.size());
 		int to = Math.min(from + Math.max(limit, 0), records.size());

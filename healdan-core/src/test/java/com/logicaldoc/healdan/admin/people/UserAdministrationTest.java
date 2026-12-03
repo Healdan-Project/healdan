@@ -319,6 +319,50 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testTheListSortsByEveryOtherColumn() throws Exception {
+		User jane = named(providerAccount("jane"), "Jane", "Adams", "Zed@firm.example");
+		User carol = named(fx.user("carol", "Partners"), "carol", "Ng", "cng@firm.example");
+		User dave = named(fx.user("dave"), "Dave", "", null);
+		User erin = named(fx.user("erin", "Partners", "Litigation"), "", "moss", "erin@firm.example");
+		disableDirectly(carol);
+		block("dave");
+		ApiTokens.get().issue(erin, "Laptop", null);
+		ApiTokens.get().issue(erin, "Desktop", null);
+		ApiTokens.get().issue(dave, "Laptop", null);
+		named(admin, "Admin", "Admin", "admin@firm.example");
+
+		// Everyone isn't shown, so dave, in no other group, comes last either way: ties by username
+		assertSorts(PeopleSort.GROUPS, List.of("admin", "jane", "erin", "carol", "dave"),
+				List.of("carol", "erin", "jane", "admin", "dave"));
+		// Password accounts first, by username either way
+		assertSorts(PeopleSort.SIGNS_IN_WITH, List.of("admin", "carol", "dave", "erin", "jane"),
+				List.of("jane", "admin", "carol", "dave", "erin"));
+		assertSorts(PeopleSort.STATUS, List.of("admin", "erin", "jane", "dave", "carol"),
+				List.of("carol", "dave", "admin", "erin", "jane"));
+		assertSorts(PeopleSort.DEVICES, List.of("admin", "carol", "jane", "dave", "erin"),
+				List.of("erin", "dave", "admin", "carol", "jane"));
+		// Ignoring case, none last either way
+		assertSorts(PeopleSort.FIRST_NAME, List.of("admin", "carol", "dave", "jane", "erin"),
+				List.of("jane", "dave", "carol", "admin", "erin"));
+		assertSorts(PeopleSort.LAST_NAME, List.of("jane", "admin", "erin", "carol", "dave"),
+				List.of("carol", "erin", "admin", "jane", "dave"));
+		assertSorts(PeopleSort.EMAIL, List.of("admin", "carol", "erin", "jane", "dave"),
+				List.of("jane", "erin", "carol", "admin", "dave"));
+
+		for (PeopleSort sort : PeopleSort.values())
+			assertEquals(sort, PeopleSort.of(sort.code()));
+		assertNull(PeopleSort.of("Name"));
+		assertNull(PeopleSort.of(null));
+	}
+
+	private void assertSorts(PeopleSort sort, List<String> ascending, List<String> descending) {
+		assertEquals(sort + " ascending", ascending,
+				usernames(service.list(PeopleFilter.EVERYONE, sort, false, 0, 50, admin)));
+		assertEquals(sort + " descending", descending,
+				usernames(service.list(PeopleFilter.EVERYONE, sort, true, 0, 50, admin)));
+	}
+
+	@Test
 	public void testAProviderAccountSignsInWithItsProvider() throws Exception {
 		User jane = providerAccount("jane");
 

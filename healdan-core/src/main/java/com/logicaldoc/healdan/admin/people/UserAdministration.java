@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
@@ -155,6 +156,10 @@ public class UserAdministration {
 
 	/** The group read-only accounts belong to */
 	static final String GUEST_GROUP = "guest";
+
+	/** The order Status sorts in, the words' own */
+	private static final List<PersonStatus> STATUS_ORDER = List.of(PersonStatus.ACTIVE, PersonStatus.BLOCKED,
+			PersonStatus.DISABLED);
 
 	/** What the administration record calls a person */
 	static final String USER = "user";
@@ -883,17 +888,50 @@ public class UserAdministration {
 		Comparator<PersonRow> byUsername = Comparator
 				.comparing((PersonRow row) -> row.username().toLowerCase(Locale.ROOT)).thenComparingLong(PersonRow::id);
 		Comparator<PersonRow> column = switch (sort) {
-		case NAME -> directed(Comparator.comparing((PersonRow row) -> row.name().toLowerCase(Locale.ROOT)),
-				descending);
-		case USERNAME -> directed(Comparator.comparing((PersonRow row) -> row.username().toLowerCase(Locale.ROOT)),
-				descending);
+		case NAME -> byText(PersonRow::name, descending);
+		case USERNAME -> byText(PersonRow::username, descending);
+		case GROUPS -> byText(UserAdministration::groupsShown, descending);
+		case SIGNS_IN_WITH -> directed(Comparator.comparing(UserAdministration::providerLabel,
+				Comparator.nullsFirst(Comparator.<String>naturalOrder())), descending);
+		case STATUS -> directed(Comparator.comparing((PersonRow row) -> STATUS_ORDER.indexOf(row.status())), descending);
 		case LAST_SIGN_IN -> Comparator.comparing(PersonRow::lastSignIn,
 				Comparator.nullsLast(directed(Comparator.<Instant>naturalOrder(), descending)));
+		case DEVICES -> directed(Comparator.comparingInt(PersonRow::devices), descending);
+		case FIRST_NAME -> byText(PersonRow::firstName, descending);
+		case LAST_NAME -> byText(PersonRow::lastName, descending);
+		case EMAIL -> byText(PersonRow::email, descending);
 		};
 		return column.thenComparing(byUsername);
 	}
 
-	private static <T> Comparator<T> directed(Comparator<T> comparator, boolean descending) {
+	/** The groups the list names for a person, as it shows them: all theirs but Everyone; null for none */
+	private static String groupsShown(PersonRow row) {
+		String names = row.groups().stream().map(PersonRow.GroupRef::name)
+				.filter(name -> !HealdanConstants.EVERYONE_GROUP.equals(name)).collect(Collectors.joining(", "));
+		return names.isEmpty() ? null : names;
+	}
+
+	/** The label of a person's sign-in provider, in lower case; null for a password account */
+	private static String providerLabel(PersonRow row) {
+		SignsInWith.Provider provider = row.signsInWith().provider();
+		return provider != null ? lower(provider.label()) : null;
+	}
+
+	private static String lower(String text) {
+		return text != null ? text.toLowerCase(Locale.ROOT) : null;
+	}
+
+	/**
+	 * @param text a row's text in a column, null for none
+	 * @param descending true for the highest first
+	 * @return the rows by it, ignoring case, those with none last whichever the order
+	 */
+	static <T> Comparator<T> byText(Function<T, String> text, boolean descending) {
+		return Comparator.comparing((T row) -> lower(text.apply(row)),
+				Comparator.nullsLast(directed(Comparator.<String>naturalOrder(), descending)));
+	}
+
+	static <T> Comparator<T> directed(Comparator<T> comparator, boolean descending) {
 		return descending ? comparator.reversed() : comparator;
 	}
 

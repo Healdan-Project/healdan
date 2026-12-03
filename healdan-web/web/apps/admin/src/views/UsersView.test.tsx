@@ -43,7 +43,7 @@ describe('The Users list', () => {
     await expectNoAxeViolations(view.container)
   })
 
-  it("sorts by name, username or last sign-in, the order in the address and the server's", async () => {
+  it("sorts by any column, the order in the address and the server's", async () => {
     const { api, router } = await openUsers()
     await userEvent.click(within(table()).getByRole('columnheader', { name: /Username/ }))
     await waitFor(() => expect(router.state.location.search).toEqual({ sort: 'username', order: 'asc' }))
@@ -54,8 +54,21 @@ describe('The Users list', () => {
     await waitFor(() => expect(names()[0]).toBe('Alex Morgan'))
     // Someone who never signed in comes last
     expect(names().at(-1)).toBe('Ronnie Hale Read-Only')
-    // Groups and the rest aren't sorted by the server
-    expect(within(table()).getByRole('columnheader', { name: 'Groups' }).getAttribute('aria-sort')).toBeNull()
+    for (const [heading, sort] of [['Groups', 'groups'], ['Signs In With', 'signsInWith'], ['Status', 'status'], ['Devices', 'devices']] as const) {
+      await userEvent.click(within(table()).getByRole('columnheader', { name: heading }))
+      await waitFor(() => expect(queries(api).at(-1)).toEqual({ sort, order: 'asc', offset: 0, limit: 100 }))
+      expect(within(table()).getByRole('columnheader', { name: new RegExp(heading) }).getAttribute('aria-sort')).toBe('ascending')
+    }
+  })
+
+  it('sorts by a column it starts without, once that is shown', async () => {
+    const { api, router } = await openUsers()
+    await userEvent.click(screen.getByRole('button', { name: 'Columns' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Columns' })).getByRole('checkbox', { name: 'Email' }))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(await within(table()).findByRole('columnheader', { name: 'Email' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sort: 'email', order: 'asc' }))
+    await waitFor(() => expect(queries(api).at(-1)).toEqual({ sort: 'email', order: 'asc', offset: 0, limit: 100 }))
   })
 
   it('filters by the words typed once the typing pauses, by status and by group, and Clear Filters takes them all off', async () => {

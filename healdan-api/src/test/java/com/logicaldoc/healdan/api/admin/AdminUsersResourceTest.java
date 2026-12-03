@@ -161,6 +161,14 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		List<String> desc = withoutAdmin(usernames(list("?sort=lastSignIn&order=desc&limit=200")));
 		assertEquals(List.of("dave", "boss", "carol", "erin"), desc);
 
+		// By any other column
+		assertEquals(List.of("carol", "admin", "boss", "dave", "erin"),
+				usernames(list("?sort=devices&order=desc&limit=200")));
+		assertEquals("erin", usernames(list("?sort=status&order=desc&limit=200")).get(0));
+		for (String column : List.of("name", "username", "groups", "signsInWith", "status", "lastSignIn", "devices",
+				"firstName", "lastName", "email"))
+			assertEquals(column, 5, usernames(list("?limit=200&sort=" + column)).size());
+
 		// Paged
 		JsonNode page = list("?sort=username&offset=1&limit=2");
 		assertEquals(List.of("boss", "carol"), usernames(page));
@@ -169,7 +177,7 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		assertEquals(5, page.path("total").asLong());
 		assertEquals(50, list("").path("limit").asInt());
 
-		for (String query : List.of("?sort=Name", "?sort=email", "?order=up", "?status=Active", "?status=gone",
+		for (String query : List.of("?sort=Name", "?sort=phone", "?order=up", "?status=Active", "?status=gone",
 				"?offset=-1", "?limit=0", "?limit=201", "?groupId=x"))
 			assertProblem(get(USERS + query).webSession(web).send(), 400, "bad-request", null);
 	}
