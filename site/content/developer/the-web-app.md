@@ -584,7 +584,7 @@ What every app's lists share is in `@healdan/shell`'s `lists/`; each app names i
 The Admin app's are `apps/admin/src/lists/`: `columnLayouts.ts` (the kinds, kept under `healdan.admin.columns.<kind>`;
 `matters`, `users` and `clients` are chosen, the others keep widths) and `useListColumns.ts` (`useListColumns(kind,
 offered)`, `useListWidths(kind, columns)` and `useListSort(columns, own, address)`). Stores, Backends and Workspace
-Templates sort in the browser; Clients, Matters and Users by the server. Groups, Errors and the audit trail don't sort.
+Templates sort in the browser; Clients, Matters, Users and Groups by the server. Errors and the audit trail don't sort.
 
 The User app's layouts are `views/columnLayouts.ts`, one per kind of list, kept in this browser's `localStorage` under
 `healdan.columns.<kind>` through `@healdan/shell`'s `readJson` and `keepJson`, each in `try`. The document kinds are

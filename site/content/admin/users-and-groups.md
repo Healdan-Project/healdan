@@ -58,9 +58,10 @@ The filters above the list all apply together:
 - **Status:** a menu of **Active**, **Disabled** and **Blocked**, **All** to begin with.
 - **Clear Filters,** which shows while a filter is set, takes them all off and keeps the order.
 
-Click **Name**, **Username** or **Last Sign-In**, the columns that sort, to sort by it, and click it again to reverse
-the order. The list starts by name, and Last Sign-In starts with the latest. People who tie go by username, and by Last
-Sign-In, someone who has never signed in comes last either way. The list shows 100 people, and the next 100 as you
+Click a column's heading to sort by it, and click it again to reverse the order. The list starts by name, and Last
+Sign-In starts with the latest. **Groups** sorts by the first group the list shows, then the second and so on, **Signs In With** puts
+password accounts before provider accounts, and **Status** goes Active, Blocked, Disabled. People who tie go by
+username. Someone with nothing in the column, such as no email or no sign-in yet, comes last either way. The list shows 100 people, and the next 100 as you
 scroll down to them. The page's address keeps the filters and the order, so a reload or a copied link shows the same
 list, and Back from a person's page comes back to it. With nobody yet it says "Nobody has an account yet.", and with
 nobody who matches, "Nobody matches these filters."
@@ -336,12 +337,14 @@ disabling someone who's disabled already, isn't refused: it leaves things as the
 
 ## Groups
 
-**Groups**, at `/admin/groups`, lists every group by name, but the [personal groups](#personal-groups), with how many
-there are beside the title, such as "7 Groups". Each has its **Description** and how many **Members** it has,
-disabled and read-only accounts included. A fixed group is marked **Fixed**, and one a sign-in provider's group map
+**Groups**, at `/admin/groups`, lists every group but the [personal groups](#personal-groups), with how many there
+are beside the title, such as "7 Groups". Each has its **Description** and how many **Members** it has, disabled and
+read-only accounts included. A fixed group is marked **Fixed**, and one a sign-in provider's group map
 names **Mapped by** and the provider's name. **Name** keeps the groups whose name holds what you type, in any case,
-once you pause typing, and the page's address keeps it. The list shows 100 groups, and the next 100 as you scroll down
-to them. **New Group**, beside the title, makes one. Select a group, with a click or Enter, to open its page.
+once you pause typing. The list starts by name: click a column's heading to sort by it, and click it again to reverse
+the order. Groups that tie go by name, and one with no description comes last either way when you sort by
+**Description**. The page's address keeps the words and the order. The list shows 100 groups, and the next 100 as you
+scroll down to them. **New Group**, beside the title, makes one. Select a group, with a click or Enter, to open its page.
 
 ### A Group's Page
 

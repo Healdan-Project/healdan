@@ -15,6 +15,7 @@ import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.people.GroupAdministration;
 import com.logicaldoc.healdan.admin.people.GroupDetail;
 import com.logicaldoc.healdan.admin.people.GroupRow;
+import com.logicaldoc.healdan.admin.people.GroupSort;
 import com.logicaldoc.healdan.admin.people.MemberRow;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
@@ -75,16 +76,23 @@ public class AdminGroupsResource {
 	/**
 	 * @param q part of a group's name; any case, the whitespace at either end left out, {@code %} and {@code _} as
 	 *        they are; none or blank for every group
+	 * @param sort the column to sort by, {@code name} by default
+	 * @param order {@code asc}, the default, or {@code desc}
 	 * @param offset how many groups to skip
 	 * @param limit the most to return
-	 * @return a page of the groups, by name, ignoring case, with how many there are once {@code q} has filtered them
+	 * @return a page of the groups, with how many there are once {@code q} has filtered them
 	 */
 	@GET
-	public Page<GroupView> list(@QueryParam("q") String q, @QueryParam("offset") Integer offset,
+	public Page<GroupView> list(@QueryParam("q") String q, @QueryParam("sort") String sort,
+			@QueryParam("order") String order, @QueryParam("offset") Integer offset,
 			@QueryParam("limit") Integer limit) {
+		GroupSort column = sort == null ? GroupSort.NAME : GroupSort.of(sort);
+		if (column == null)
+			throw ApiProblem.badRequest("Sort by name, description or members.");
+		boolean descending = ListOrder.descending(order);
 		Paging paging = Paging.of(offset, limit);
-		com.logicaldoc.healdan.admin.Page<GroupRow> page = service().list(q, paging.offset(), paging.limit(),
-				caller());
+		com.logicaldoc.healdan.admin.Page<GroupRow> page = service().list(q, column, descending, paging.offset(),
+				paging.limit(), caller());
 		return new Page<>(page.items().stream().map(GroupView::of).toList(), page.offset(), page.limit(),
 				page.total());
 	}

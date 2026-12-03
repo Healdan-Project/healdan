@@ -13,7 +13,7 @@ type A = adminComponents['schemas']
 export const USERS_PAGE = 100
 
 /** What the server sorts the Users list by, which are also its columns' ids */
-export const userSorts = ['name', 'username', 'lastSignIn'] as const
+export const userSorts = ['name', 'username', 'groups', 'signsInWith', 'status', 'lastSignIn', 'devices', 'firstName', 'lastName', 'email'] as const
 export type UserSort = (typeof userSorts)[number]
 
 export function isUserSort(value: unknown): value is UserSort {

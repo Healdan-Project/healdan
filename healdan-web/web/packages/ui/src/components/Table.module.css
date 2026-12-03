@@ -78,6 +78,13 @@
   outline: none;
 }
 
+/* The sort's arrow stays in view when its heading is too narrow for its name, over the name's end */
+.heading > svg {
+  position: sticky;
+  inset-inline-end: 0;
+  background: var(--hd-window);
+}
+
 /* A heading's edge, which resizes its column: a target 24 pixels wide (WCAG 2.5.8) centred on the edge, as the panes'
    dividers are, so half of it lies over the next heading, which React Aria stacks under it. The last heading's edge is the
    list's, past which the header draws nothing, so its target lies inside it. The pointer becomes a resize arrow over it,

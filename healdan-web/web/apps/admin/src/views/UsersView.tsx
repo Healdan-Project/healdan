@@ -70,7 +70,7 @@ function useGroupNamed(id: number | undefined, chosen: A['GroupBrief'] | null | 
 
 /**
  * The Users list, at /admin/users (spec 8.7): each person with their username, groups, how they sign in, status, last
- * sign-in and devices, sorted by name, username or last sign-in, filtered by the words typed (a name, a username or an
+ * sign-in and devices, sorted by any column, filtered by the words typed (a name, a username or an
  * email), a group and a status, 100 rows at a time. The address keeps the order and the filters, so Back from a person's
  * page comes back to the same list. Selecting a row opens the person's page, and New User adds a password account, then
  * opens theirs. While a new read fails, the rows it had stay, with a note that it couldn't refresh (P4-R15).

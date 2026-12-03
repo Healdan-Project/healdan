@@ -4,6 +4,7 @@
 import type { adminComponents } from '@healdan/api'
 import { formatCount, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
+import { isGroupSort } from './groupQueries'
 import { mappersOf } from './groupText'
 import styles from './People.module.css'
 
@@ -41,10 +42,10 @@ function GroupName({ group }: { group: A['Group'] }) {
 
 /**
  * The Groups list's columns (spec 8.7): Group, with what marks a fixed group and one a sign-in provider maps, Description
- * and Members. None sorts: the server lists groups by name.
+ * and Members. Each sorts, by what the server sorts by under its id.
  */
 export function groupColumns(): TableColumn<GroupTableRow>[] {
-  return [
+  const columns: TableColumn<GroupTableRow>[] = [
     { id: 'name', name: t('admin.groups.column.name'), isRowHeader: true, width: '2fr', minWidth: 180, cell: ({ group }) => <GroupName group={group} /> },
     {
       id: 'description',
@@ -55,4 +56,5 @@ export function groupColumns(): TableColumn<GroupTableRow>[] {
     },
     { id: 'members', name: t('admin.groups.column.members'), align: 'end', width: 96, cell: ({ group }) => formatCount(group.members) },
   ]
+  return columns.map((column) => ({ ...column, allowsSorting: isGroupSort(column.id) }))
 }

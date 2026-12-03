@@ -128,6 +128,17 @@ describe("the firm's own word", () => {
     const panel = await screen.findByRole('dialog', { name: 'Columns' })
     expect(within(panel).getByRole('checkbox', { name: 'Project' })).toBeTruthy()
   })
+
+  it("reaches the Clients list's headings and Columns panel too", async () => {
+    await renderApp('/clients')
+    const table = await grid('Clients')
+    setLabels({ matter: 'Project', matters: 'Projects' })
+    await userEvent.click(heading(table, 'Name'))
+    await waitFor(() => expect(headings(table)[2]).toBe('Projects'))
+    await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+    const panel = await screen.findByRole('dialog', { name: 'Columns' })
+    expect(within(panel).getByRole('checkbox', { name: 'Projects' })).toBeTruthy()
+  })
 })
 
 describe('resizing', () => {

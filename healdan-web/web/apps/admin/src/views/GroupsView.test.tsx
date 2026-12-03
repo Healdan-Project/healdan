@@ -68,6 +68,30 @@ describe('The Groups list', () => {
     expect(await screen.findByText('No group matches these words.')).toBeTruthy()
   })
 
+  it("sorts by any column, the order in the address and the server's, and keeps it as the words change", async () => {
+    const { api, router } = await openGroups()
+    const heading = (name: string) => within(table()).getByRole('columnheader', { name: new RegExp(name) })
+    expect(heading('Group').getAttribute('aria-sort')).toBe('ascending')
+    await userEvent.click(heading('Members'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ sort: 'members', order: 'asc' }))
+    await userEvent.click(heading('Members'))
+    await waitFor(() => expect(queries(api).at(-1)).toEqual({ sort: 'members', order: 'desc', offset: 0, limit: 100 }))
+    await waitFor(() => expect(names()[0]).toBe('Everyone Fixed'))
+    expect(heading('Members').getAttribute('aria-sort')).toBe('descending')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'ar')
+    await pause()
+    await waitFor(() => expect(queries(api).at(-1)).toEqual({ q: 'ar', sort: 'members', order: 'desc', offset: 0, limit: 100 }))
+    await userEvent.click(heading('Description'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ q: 'ar', sort: 'description', order: 'asc' }))
+  })
+
+  it('reads its order from the address', async () => {
+    const { api } = await openGroups('/groups?sort=description&order=desc')
+    expect(queries(api)).toEqual([{ sort: 'description', order: 'desc', offset: 0, limit: 100 }])
+    // A group with no description comes last whichever the order
+    expect(names().slice(-2)).toEqual(['Partners', 'publisher Fixed'])
+  })
+
   it('reads its words from the address, and ignores what it can\'t read', async () => {
     const { api } = await openGroups('/groups?q=fee&sort=nope')
     await waitFor(() => expect(queries(api).at(-1)).toEqual({ q: 'fee', offset: 0, limit: 100 }))

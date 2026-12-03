@@ -369,8 +369,8 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   administrator, and finds each `403 admins-only`, with nothing changed.
 - **`UserAdministrationTest`**, in `healdan-core`, checks the people: the Users list leaving out system, deleted and
   other tenants' accounts, each row's fields, Disabled winning over Blocked and a block ending after its wait, a
-  provider account signing in with its provider, the filters together, each sort both ways with someone who never signed
-  in last, and paging; a person's page with their check-outs and the matters they own; the options; New User's password
+  provider account signing in with its provider, the filters together, each sort both ways with someone who has nothing
+  to sort by last, groups compared group by group, providers by label, the spaces around a stored name ignored, and paging; a person's page with their check-outs and the matters they own; the options; New User's password
   account in Everyone, its password emailed, or shown when it can't be, a username taken in any case, a deleted or
   system account's included, every field refused at once, and a group that isn't one; an edit of contacts, language and
   time zone, a stored blank name kept, a stored email New User wouldn't take kept (`testAnEditKeepsAStoredEmailAsItIs`)
@@ -382,7 +382,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   refused for your own account and a provider's; Sign Out Everywhere's counts, an expired token revoked but not counted;
   Clear Sign-In Block clearing the username's count alone; a person's groups replaced, Everyone kept, and a read-only
   person given no group but `guest`; and the devices, one revoked, and one's provider named by its id once the provider
-  is removed. `GroupAdministrationTest` checks the groups: the list by name, a mapped group's providers, a page's count
+  is removed. `GroupAdministrationTest` checks the groups: the list by name, each sort both ways with no description last, a mapped group's providers, a page's count
   of the folders that grant it, what isn't a group having no page, New Group and its refused fields, a 200-character
   name made and 201 refused, an older name too long to keep once deleted still editable and its delete refused, a fixed
   group's name kept and its description changed, a delete taking the members out and never storing a system account in
@@ -418,7 +418,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **`AdminUsersResourceTest`** and **`AdminGroupsResourceTest`**, in `healdan-api`, check every People route against
   `openapi-admin.yaml` through `PeopleFixtures`, which holds what both share (a provider and its accounts, read-only
   and system accounts, a disable or a block past the guards, emails captured, and the configuration put back): each
-  answer and its fields; every `/users/{id}` and `/groups/{id}` path `404` for a system, deleted, other tenant's or
+  answer and its fields; both lists' sorts, and `400` for any other; every `/users/{id}` and `/groups/{id}` path `404` for a system, deleted, other tenant's or
   missing account, and for a person's own, a deleted or another tenant's group, with the route's own sentence ("There's
   no person 4953.") so a missing route can't pass; `publisher`'s page at its negative id; the check order (`400`
   before `404` before `422`); `422`'s fields, `taken` in any case among them; the guards and the no-ops through the

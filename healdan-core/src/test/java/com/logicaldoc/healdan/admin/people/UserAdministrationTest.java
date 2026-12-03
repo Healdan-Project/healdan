@@ -319,6 +319,75 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testTheListSortsByEveryOtherColumn() throws Exception {
+		User jane = named(providerAccount("jane"), "Jane", "Adams", "Zed@firm.example");
+		User carol = named(fx.user("carol", "Partners"), "carol", "Ng", "cng@firm.example");
+		User dave = named(fx.user("dave"), "Dave", "", null);
+		User erin = named(fx.user("erin", "Partners", "Litigation"), "", "moss", "erin@firm.example");
+		disableDirectly(carol);
+		block("dave");
+		ApiTokens.get().issue(erin, "Laptop", null);
+		ApiTokens.get().issue(erin, "Desktop", null);
+		ApiTokens.get().issue(dave, "Laptop", null);
+		named(admin, "Admin", "Admin", "admin@firm.example");
+
+		// Everyone isn't shown, so dave, in no other group, comes last either way: ties by username
+		assertSorts(PeopleSort.GROUPS, List.of("admin", "jane", "erin", "carol", "dave"),
+				List.of("carol", "erin", "jane", "admin", "dave"));
+		// Password accounts first, by username either way
+		assertSorts(PeopleSort.SIGNS_IN_WITH, List.of("admin", "carol", "dave", "erin", "jane"),
+				List.of("jane", "admin", "carol", "dave", "erin"));
+		assertSorts(PeopleSort.STATUS, List.of("admin", "erin", "jane", "dave", "carol"),
+				List.of("carol", "dave", "admin", "erin", "jane"));
+		assertSorts(PeopleSort.DEVICES, List.of("admin", "carol", "jane", "dave", "erin"),
+				List.of("erin", "dave", "admin", "carol", "jane"));
+		// Ignoring case, none last either way
+		assertSorts(PeopleSort.FIRST_NAME, List.of("admin", "carol", "dave", "jane", "erin"),
+				List.of("jane", "dave", "carol", "admin", "erin"));
+		assertSorts(PeopleSort.LAST_NAME, List.of("jane", "admin", "erin", "carol", "dave"),
+				List.of("carol", "erin", "admin", "jane", "dave"));
+		assertSorts(PeopleSort.EMAIL, List.of("admin", "carol", "erin", "jane", "dave"),
+				List.of("jane", "erin", "carol", "admin", "dave"));
+
+		for (PeopleSort sort : PeopleSort.values())
+			assertEquals(sort, PeopleSort.of(sort.code()));
+		assertNull(PeopleSort.of("Name"));
+		assertNull(PeopleSort.of(null));
+	}
+
+	@Test
+	public void testTheGroupsSortGroupByGroup() throws Exception {
+		fx.user("ann", "Litigation", "Partners");
+		fx.user("ben", "Litigation Support");
+		fx.user("cat", "Litigation");
+		// The separator the list shows between two groups isn't part of a name
+		assertSorts(PeopleSort.GROUPS, List.of("admin", "cat", "ann", "ben"), List.of("ben", "ann", "cat", "admin"));
+	}
+
+	@Test
+	public void testASortIgnoresTheSpacesAroundAStoredName() throws Exception {
+		named(fx.user("zoe"), " Zoe", "Reed", null);
+		named(fx.user("adam"), "Bea", "Reed", null);
+		named(admin, "Admin", "Admin", "admin@firm.example");
+		assertSorts(PeopleSort.FIRST_NAME, List.of("admin", "adam", "zoe"), List.of("zoe", "adam", "admin"));
+	}
+
+	@Test
+	public void testProviderAccountsSortByTheirProvidersLabel() throws Exception {
+		// Neither the ids, the usernames nor the labels with their case give this order
+		providerAccount("jane", provider("aone", "Zeta Firm"));
+		providerAccount("rosa", provider("zone", "beta Firm"));
+		assertSorts(PeopleSort.SIGNS_IN_WITH, List.of("admin", "rosa", "jane"), List.of("jane", "rosa", "admin"));
+	}
+
+	private void assertSorts(PeopleSort sort, List<String> ascending, List<String> descending) {
+		assertEquals(sort + " ascending", ascending,
+				usernames(service.list(PeopleFilter.EVERYONE, sort, false, 0, 50, admin)));
+		assertEquals(sort + " descending", descending,
+				usernames(service.list(PeopleFilter.EVERYONE, sort, true, 0, 50, admin)));
+	}
+
+	@Test
 	public void testAProviderAccountSignsInWithItsProvider() throws Exception {
 		User jane = providerAccount("jane");
 
@@ -1569,11 +1638,15 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 
 	/** A provider, Fake Firm, mapping g-lit to Litigation; nothing calls its address */
 	private SignInProvider provider(String id) throws Exception {
+		return provider(id, "Fake Firm");
+	}
+
+	private SignInProvider provider(String id, String label) throws Exception {
 		Group litigation = GroupDAO.get().findByName("Litigation", Tenant.DEFAULT_ID);
 		if (litigation == null)
 			litigation = fx.group("Litigation");
 		SignInProvider p = SignInProvider.fromPreset(id, Preset.ENTRA);
-		SignInProviders.get().save(new SignInProvider(id, Preset.ENTRA, "Fake Firm", true,
+		SignInProviders.get().save(new SignInProvider(id, Preset.ENTRA, label, true,
 				"https://login." + id + ".example/v2.0", "client-" + id, false, p.identityClaim(), p.usernameClaim(),
 				p.emailClaim(), p.groupsClaim(), p.linkByEmail()), "secret-" + id);
 		SignInProviders.get().saveGroups(id, List.of(new GroupMapping("g-lit", litigation.getId())));
@@ -1582,7 +1655,10 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 
 	/** An account linked to the provider fake at its first sign-in, by its email */
 	private User providerAccount(String username) throws Exception {
-		SignInProvider p = provider("fake");
+		return providerAccount(username, provider("fake"));
+	}
+
+	private User providerAccount(String username, SignInProvider p) throws Exception {
 		User user = fx.user(username, "Litigation");
 		jdbc.update("update ld_user set ld_email = ? where ld_id = ?", username + "@firm.example", user.getId());
 		UserDAO.get().evict(user.getId());
