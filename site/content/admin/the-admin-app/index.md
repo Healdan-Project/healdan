@@ -97,9 +97,10 @@ The columns of these lists resize: **Clients**, **Matters**, **Users**, **Groups
 - **Choose the columns** of **Clients**, **Matters** and **Users** with the **Columns** button at the end of the
   headings. Tick a column to show it, and untick one to hide it. **Move Up** and **Move Down** change the order, and so
   does dragging a heading. The first column always shows, and always comes first. **Reset to Default** puts the usual
-  columns back.
+  columns back. Hiding the column the list is sorted by puts the list back in its usual order.
 
-Each list keeps its own columns and widths, in this browser. Another browser starts from the usual ones.
+Each list keeps its own columns and widths, in this browser, and a change in one tab shows in the others. Another
+browser starts from the usual ones.
 
 ## The Dashboard
 

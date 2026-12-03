@@ -569,12 +569,16 @@ What every app's lists share is in `@healdan/shell`'s `lists/`; each app names i
 
 - **`createColumnLayouts({ preferences, defaults, migrate? })`** makes an app's layouts, kept as `columns.<kind>` under the
   prefix of its preferences. A kind in `defaults` is one whose columns are chosen, and the first of its columns always
-  shows and always comes first. Any other kind keeps its widths alone.
+  shows and always comes first. Any other kind keeps its widths alone. A change made in another tab is drawn in this one
+  (the browser's `storage` event), so neither tab's next change undoes the other's. Its `useListWidths(kind, columns)` and
+  `useListColumns(kind, offered, forLabel)` give a list its Table's props.
 - **`useTableWidths(layout)`**, **`useShownColumns(layout)`** and **`useTableChoice(layout, shown, names, forLabel)`** turn
   a layout into the Table's `resizing`, `choice` and `onResetColumns`.
 - **`useBrowserSort`**, **`sortSearch`** and **`directionOf`** keep the sort of a list the browser sorts in the address. The
   app passes `keep`, which navigates, as the package has no router. `own` is undefined for a list whose own order is no
   column.
+- **`shownSort(columns, address)`** is the address's sort, unless its column is hidden: then none, so the list is in its
+  own order. Matters, Clients and Users use it.
 - **`sortByKeys(rows, sort, keys)`** sorts rows by a key for each column, rows with no value last either way.
 
 The Admin app's are `apps/admin/src/lists/`: `columnLayouts.ts` (the kinds, kept under `healdan.admin.columns.<kind>`;

@@ -3,9 +3,9 @@
 
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
-import { directionOf, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, useTableWidths, type AddressSort } from '@healdan/shell'
+import { directionOf, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, type AddressSort } from '@healdan/shell'
 import { t, type TableColumn, type TableColumnChoice, type TableResizing, type TableRow, type TableSort } from '@healdan/ui'
-import { useColumnLayout, type DocumentListKind, type ListKind } from './columnLayouts'
+import { useColumnLayout, useListWidths as useSharedListWidths, type DocumentListKind, type ListKind } from './columnLayouts'
 import { columnsFor, documentColumns, offeredFor, type ListRow } from './listColumns'
 import type { ListingOrder } from './useListing'
 
@@ -62,8 +62,7 @@ export function useDocumentListColumns(kind: OwnDocumentListKind, { beside, serv
  * those resized are kept, for the kind. Each prop stays the same object while nothing in it changes, as for documents.
  */
 export function useListWidths<T extends TableRow>(kind: ListKind, columns: TableColumn<T>[]): ListWidths<T> {
-  const ids = useMemo(() => columns.map((column) => column.id), [columns])
-  return { columns, ...useTableWidths(useColumnLayout(kind, ids)) }
+  return { columns, ...useSharedListWidths(kind, columns) }
 }
 
 const newestFirst = (column: string) => Object.hasOwn(documentColumns, column) && documentColumns[column]!.newestFirst === true

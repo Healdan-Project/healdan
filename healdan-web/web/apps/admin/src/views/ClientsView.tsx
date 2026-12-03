@@ -3,7 +3,7 @@
 
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
-import { ErrorPanel, idFrom } from '@healdan/shell'
+import { ErrorPanel, idFrom, shownSort } from '@healdan/shell'
 import { Button, formatDateTime, Icon, Table, TextField, type TableSort } from '@healdan/ui'
 import { routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
@@ -41,7 +41,14 @@ export function clientsSearch(search: Record<string, unknown>): ClientsSearch {
 export function ClientsView({ search }: { search: ClientsSearch }) {
   const navigate = useNavigate({ from: routes.clients })
   const headingId = useId()
-  const listing = useClientList({ q: search.q, sort: search.sort, order: search.order })
+  // Built again only when the firm's own word for matters, which heads a column, comes after the list first draws
+  // (setLabels), so typing in the words doesn't draw every row again
+  const mattersWord = t('admin.clients.column.matters')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mattersWord is read inside clientColumns, through Matters' name
+  const offered = useMemo(() => clientColumns(), [mattersWord])
+  const { columns, ...columnProps } = useListColumns('clients', offered)
+  const { sort, order } = shownSort(columns, search)
+  const listing = useClientList({ q: search.q, sort, order })
   const [adding, setAdding] = useState(false)
 
   /** The address with `change` made, kept in place of the one before: an order or the words aren't a step of their own */
@@ -51,12 +58,8 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
 
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
-  // Built when the list first draws, so the firm's own word for matters heads its column, and kept, so typing in the
-  // words doesn't draw every row again
-  const offered = useMemo(() => clientColumns(), [])
-  const { columns, ...columnProps } = useListColumns('clients', offered)
   const rows = useMemo(() => listing.clients.map(clientRowOf), [listing.clients])
-  const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
+  const shown: TableSort = { column: sort ?? 'number', direction: order === 'desc' ? 'descending' : 'ascending' }
 
   function sortBy(next: TableSort) {
     if (!isClientSort(next.column)) return

@@ -19,7 +19,7 @@ const movableHeading = (element: HTMLElement | null) => {
 const fixedHeading = (element: HTMLElement | null) => element?.removeAttribute('draggable')
 
 /**
- * Moving a document list's columns by dragging their headings along the heading row (spec §4.6), with the browser's own drag
+ * Moving a list's columns by dragging their headings along the heading row (spec §4.6), with the browser's own drag
  * and drop, as the rows are dragged: React Aria's drag and drop code isn't loaded for it. Only with `choice`. The first column,
  * Title on a list of documents, doesn't drag, and nothing drops before it. A drop past a heading's midpoint puts the column after that heading,
  * before it otherwise; while one would move the column, a line is drawn on the edge where it would go.
@@ -35,7 +35,7 @@ export function useHeadingDrag<T extends TableRow>(columns: TableColumn<T>[], ch
   const [gap, setGap] = useState<number | undefined>(undefined)
 
   const movable = (column: TableColumn<T>) => choice !== undefined && column.id !== columns[0]?.id
-  // No column goes before the first, which is the list's Title
+  // No column goes before the first
   const first = 1
 
   /** A drag of this list's heading, over one of its headings */
@@ -60,7 +60,7 @@ export function useHeadingDrag<T extends TableRow>(columns: TableColumn<T>[], ch
 
   /**
    * A dragstart that began in the heading row: a heading's drag carries its column alone, and any other there is cancelled
-   * (Title's, and one from an edge). False for one that began elsewhere, which is a row's.
+   * (the first's, and one from an edge). False for one that began elsewhere, which is a row's.
    */
   function start(event: DragEvent): boolean {
     const target = event.target instanceof Element ? event.target : null

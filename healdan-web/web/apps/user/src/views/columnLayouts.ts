@@ -31,7 +31,7 @@ export const DEFAULT_SHOWN: Record<DocumentListKind, string[]> = {
   beside: ['title', 'docNumber', 'edited'],
 }
 
-export const { readLayout, keepLayout, forgetLayout, shownIds, useColumnLayout } = createColumnLayouts<ListKind, DocumentListKind>({
+export const { readLayout, keepLayout, forgetLayout, shownIds, useColumnLayout, useListWidths } = createColumnLayouts<ListKind, DocumentListKind>({
   preferences: userPreferences,
   defaults: DEFAULT_SHOWN,
   migrate(kind, widths) {

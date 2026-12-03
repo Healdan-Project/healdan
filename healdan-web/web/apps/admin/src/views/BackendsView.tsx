@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, timeKey, type AddressSort, type SortKeys } from '@healdan/shell'
+import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, textPart, timeKey, type AddressSort, type SortKeys } from '@healdan/shell'
 import { Button, formatCount, formatSize, Icon, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Fact } from '../facts/Fact'
@@ -29,7 +29,11 @@ interface BackendRow extends TableRow {
   backend: A['Backend']
 }
 
-/** What each column sorts by, in the browser, as the server sends every backend at once: text as it's shown, and Key Last Shown by its time */
+/**
+ * What each column sorts by, in the browser, as the server sends every backend at once: text as it's shown. Status sorts by
+ * the status, then by the time its words give, then by the words; Key Last Shown by its time, then, either way, the
+ * encrypted backends whose key was never shown, and last those with no key.
+ */
 const KEYS: SortKeys<BackendRow> = {
   name: ({ backend }) => textKey(backend.name),
   kind: ({ backend }) => textKey(kindOf(backend)),
@@ -37,9 +41,12 @@ const KEYS: SortKeys<BackendRow> = {
   encrypted: ({ backend }) => textKey(encryptedOf(backend)),
   files: ({ backend }) => numberKey(backend.files),
   size: ({ backend }) => numberKey(backend.bytes),
-  status: ({ backend }) => textKey(statusLine(backend)),
-  keyShown: ({ backend }) => timeKey(backend.keyLastShown),
+  status: ({ backend }) => [textPart(t(`admin.backends.status.${backend.status}`)), shownSince(backend), textPart(statusLine(backend))],
+  keyShown: ({ backend }) => (backend.keyLastShown === null && backend.encrypted ? [null] : timeKey(backend.keyLastShown)),
 }
+
+/** Since when a backend's status says it has been failing or out of reach; OK and Not Checked Yet say no time */
+const shownSince = ({ status, since }: A['Backend']) => (status === 'ok' || status === 'unchecked' ? null : (timeKey(since)?.[0] ?? null))
 
 const encryptedOf = (backend: A['Backend']) => t(backend.encrypted ? 'admin.backends.yes' : 'admin.backends.no')
 

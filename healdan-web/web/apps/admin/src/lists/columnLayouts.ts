@@ -17,4 +17,4 @@ const DEFAULT_SHOWN: Record<ChosenKind, string[]> = {
   clients: ['number', 'name', 'matters', 'documents', 'lastActivity'],
 }
 
-export const { useColumnLayout } = createColumnLayouts<ListKind, ChosenKind>({ preferences: preferences('healdan.admin.'), defaults: DEFAULT_SHOWN })
+export const { useListWidths, useListColumns } = createColumnLayouts<ListKind, ChosenKind>({ preferences: preferences('healdan.admin.'), defaults: DEFAULT_SHOWN })

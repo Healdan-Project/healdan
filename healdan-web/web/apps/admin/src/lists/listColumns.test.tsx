@@ -4,8 +4,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { setLabels } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
-import { clientOf, matterList, matterRows, peopleRoutes, saltmarsh, stores, workspaceRoutes, type Routes } from '../test/fakeApi'
+import { backendOf, backendOverview, clientOf, matterList, matterRows, peopleRoutes, saltmarsh, stores, workspaceRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 /** A client's page, with its matters */
@@ -105,6 +106,30 @@ describe('choosing columns', () => {
   })
 })
 
+describe('the sorted column', () => {
+  it('puts the list back in its own order while it is hidden', async () => {
+    const { api } = await renderApp('/matters?sort=bytes&order=desc')
+    const table = await grid('Matters')
+    await choose(heading(table, 'Size'), 'Hide Size')
+    await waitFor(() => expect(headings(table)).not.toContain('Size'))
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/matters').at(-1)?.query).toEqual({ offset: 0, limit: 100 }))
+    await waitFor(() => expect(heading(table, 'Matter').getAttribute('aria-sort')).toBe('ascending'))
+  })
+})
+
+describe("the firm's own word", () => {
+  it('reaches the headings and the Columns panel when it comes after the list first draws', async () => {
+    await renderApp('/matters')
+    const table = await grid('Matters')
+    setLabels({ matter: 'Project', matters: 'Projects' })
+    await userEvent.click(heading(table, 'Name'))
+    await waitFor(() => expect(headings(table)[0]).toBe('Project'))
+    await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+    const panel = await screen.findByRole('dialog', { name: 'Columns' })
+    expect(within(panel).getByRole('checkbox', { name: 'Project' })).toBeTruthy()
+  })
+})
+
 describe('resizing', () => {
   it("keeps a width, each list's its own, and Reset Columns forgets it", async () => {
     await renderApp('/templates', workspaceRoutes())
@@ -167,6 +192,27 @@ describe('sorting a list the server sends whole', () => {
     await userEvent.click(heading(table, 'Key Last Shown'))
     await waitFor(() => expect(firsts(table)[0]).toBe('Wasabi EU'))
     expect(heading(table, 'Key Last Shown').getAttribute('aria-sort')).toBe('descending')
+  })
+
+  it('sorts Status by when the trouble started, and Key Last Shown with Never before no key', async () => {
+    const failing = (id: number, name: string, since: string) => backendOf({ id, name, status: 'failing', since })
+    const backends = [
+      backendOf({ id: 10, name: 'Plain A' }),
+      failing(11, 'December', '2026-12-03T12:00:00Z'),
+      backendOf({ id: 12, name: 'Never Shown', encrypted: true }),
+      failing(13, 'November', '2026-11-12T12:00:00Z'),
+      backendOf({ id: 14, name: 'Shown', encrypted: true, keyLastShown: '2026-10-02T09:15:00Z', keyLastShownBy: 'sam' }),
+    ]
+    const { view } = await renderApp('/backends?sort=status&order=asc', { 'GET /v1/admin/backends': backendOverview({ backends }) })
+    let table = await grid('Backends')
+    expect(firsts(table).slice(0, 2)).toEqual(['November', 'December'])
+    view.unmount()
+    for (const order of ['asc', 'desc']) {
+      const shown = await renderApp(`/backends?sort=keyShown&order=${order}`, { 'GET /v1/admin/backends': backendOverview({ backends }) })
+      table = await grid('Backends')
+      expect(firsts(table), order).toEqual(['Shown', 'Never Shown', 'Plain A', 'December', 'November'])
+      shown.view.unmount()
+    }
   })
 
   it('leaves out an order the list has no column for', async () => {

@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { TableColumn, TableRow } from '@healdan/ui'
 import type { Preferences } from '../preferences'
+import { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type TableWidths } from './useTableColumns'
 
 // A column layout for each kind of list, kept in this browser: the ids of the columns shown, in order, and the widths in
 // pixels of those resized. Both are kept as `columns.<kind>` under the app's own prefix, as JSON with a version. Each app
@@ -41,7 +43,7 @@ export interface ColumnLayoutOptions<Kind extends string, Choosable extends Kind
 
 const VERSION = 1
 
-/** An app's column layouts: reading, keeping and forgetting one, and the hook a list draws from */
+/** An app's column layouts: reading, keeping and forgetting one, and the hooks a list draws from */
 export function createColumnLayouts<Kind extends string, Choosable extends Kind>({ preferences, defaults, migrate }: ColumnLayoutOptions<Kind, Choosable>) {
   const { readJson, keepJson, forget } = preferences
 
@@ -109,6 +111,18 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
       setState(current)
     }
 
+    // Another tab changed the kind's layout: this one draws it too, so its next change starts from it and loses none of it.
+    // The browser tells every tab but the one that made the change.
+    useEffect(() => {
+      const onStorage = (event: StorageEvent) => {
+        if (event.key !== null && !event.key.endsWith(`.${name(kind)}`)) return
+        latest.current = { kind, layout: readLayout(kind) }
+        setState(latest.current)
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    }, [kind])
+
     const change = useCallback(
       (make: (layout: ColumnLayout) => ColumnLayout | undefined) => {
         const layout = latest.current.layout
@@ -174,5 +188,27 @@ export function createColumnLayouts<Kind extends string, Choosable extends Kind>
     }
   }
 
-  return { readLayout, keepLayout, forgetLayout, shownIds, useColumnLayout }
+  /** For a list whose columns are its own: what its Table takes so they resize, the widths kept for the kind. Its columns are the same array at every render. */
+  function useListWidths<T extends TableRow>(kind: Kind, columns: TableColumn<T>[]): TableWidths {
+    const ids = useMemo(() => columns.map(({ id }) => id), [columns])
+    return useTableWidths(useColumnLayout(kind, ids))
+  }
+
+  /**
+   * For a list whose columns the person chooses: those shown, in their order, and what its Table takes for the rest. Its
+   * first column is always shown, and always first.
+   *
+   * @param offered every column the list offers, the same array at every render
+   * @param forLabel the panel's line under its title, such as "For Users"
+   */
+  function useListColumns<T extends TableRow>(kind: Choosable, offered: TableColumn<T>[], forLabel: string): TableChoice & { columns: TableColumn<T>[] } {
+    const names = useMemo(() => offered.map(({ id, name }) => ({ id, name })), [offered])
+    const ids = useMemo(() => offered.map(({ id }) => id), [offered])
+    const layout = useColumnLayout(kind, ids)
+    const shown = useShownColumns(layout)
+    const columns = useMemo(() => shown.flatMap((id) => offered.find((column) => column.id === id) ?? []), [shown, offered])
+    return { columns, ...useTableChoice(layout, shown, names, forLabel) }
+  }
+
+  return { readLayout, keepLayout, forgetLayout, shownIds, useColumnLayout, useListWidths, useListColumns }
 }

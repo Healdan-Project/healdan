@@ -28,6 +28,8 @@ once the client is made, only its name, and nothing deletes a client.
 | Documents | how many documents its matters hold, not counting shortcuts or the Trash |
 | Last Activity | the day a document in one of its matters was last filed or saved |
 
+The **Columns** button chooses which columns show (see [Columns](../the-admin-app/#columns)). Number always shows.
+
 - **Number or Name** keeps the clients whose number starts with what you type, or whose name holds it, in any case.
   The list follows once you pause typing.
 - **Sorting:** click a column's heading to sort by it, and click it again to reverse the order. The list starts in
@@ -54,8 +56,8 @@ filter."
 - **Number**, **Matters**, **Documents** and **Last Activity**. Documents and Last Activity say "Not worked out yet"
   until the figures have been worked out since the server started, and Last Activity says "None" for a client with
   nothing filed.
-- **Its matters,** as the [Matters list](#the-matters-list) shows them, without the Client column, and sorted the same
-  way. Select one to open [its page](#a-matters-page). With none, it says "No matter has been made for this client
+- **Its matters,** with every column of the [Matters list](#the-matters-list) but Client, and sorted the same way. These
+  columns are fixed: choosing columns on the Matters list doesn't change them. Select one to open [its page](#a-matters-page). With none, it says "No matter has been made for this client
   yet."
 
 An address that names no client says "Client Not Found", with **Go to Clients**.
@@ -116,6 +118,8 @@ lists no Store's matters. Beside the title is how many there are, such as "8 Mat
 | Documents | how many documents it holds, not counting shortcuts or the Trash |
 | Size | the size of those documents' files, the current version of each |
 | Last Activity | the day one of its documents was last filed or saved |
+
+The **Columns** button chooses which columns show (see [Columns](../the-admin-app/#columns)). The first always shows.
 
 The filters above the list all apply together:
 

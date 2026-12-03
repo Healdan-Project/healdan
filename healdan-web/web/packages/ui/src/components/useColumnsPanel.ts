@@ -48,7 +48,7 @@ interface ColumnsPanelOptions {
 }
 
 /**
- * A document list's Columns panel (spec 4.5): whether it's open, what opened it, and the Columns button's place. The button
+ * A list's Columns panel (spec 4.5): whether it's open, what opened it, and the Columns button's place. The button
  * and the heading menu's Choose Columns… open the same panel; as it closes, the focus goes back to what opened it.
  */
 export function useColumnsPanel(frame: RefObject<HTMLDivElement | null>, { hasButton, resizable, resizeLasts }: ColumnsPanelOptions) {

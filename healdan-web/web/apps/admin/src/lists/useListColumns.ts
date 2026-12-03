@@ -3,31 +3,16 @@
 
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
-import { useBrowserSort, useShownColumns, useTableChoice, useTableWidths, type AddressSort, type TableChoice, type TableWidths } from '@healdan/shell'
+import { useBrowserSort, type AddressSort } from '@healdan/shell'
 import type { TableColumn, TableRow, TableSort } from '@healdan/ui'
 import { t } from '../strings'
-import { useColumnLayout, type ChosenKind, type ListKind } from './columnLayouts'
+import { useListColumns as useSharedListColumns, type ChosenKind } from './columnLayouts'
 
-/** A list whose columns are its own: what its Table takes so they resize, the widths kept for the kind. Its columns are the same array at every render. */
-export function useListWidths<T extends TableRow>(kind: ListKind, columns: TableColumn<T>[]): TableWidths {
-  const ids = useMemo(() => columns.map(({ id }) => id), [columns])
-  return useTableWidths(useColumnLayout(kind, ids))
-}
+export { useListWidths } from './columnLayouts'
 
-/**
- * A list whose columns the person chooses: those shown, in their order, and what its Table takes for the rest. Its first
- * column is always shown, and always first.
- *
- * @param offered every column the list offers, the same array at every render
- */
-export function useListColumns<T extends TableRow>(kind: ChosenKind, offered: TableColumn<T>[]): TableChoice & { columns: TableColumn<T>[] } {
-  const names = useMemo(() => offered.map(({ id, name }) => ({ id, name })), [offered])
-  const ids = useMemo(() => offered.map(({ id }) => id), [offered])
-  const layout = useColumnLayout(kind, ids)
-  const shown = useShownColumns(layout)
-  const columns = useMemo(() => shown.flatMap((id) => offered.find((column) => column.id === id) ?? []), [shown, offered])
-  const choice = useTableChoice(layout, shown, names, t('columns.for', { list: t(`admin.columns.kind.${kind}`) }))
-  return { columns, ...choice }
+/** A list whose columns the person chooses (@healdan/shell's useListColumns), its Columns panel saying which list it's for */
+export function useListColumns<T extends TableRow>(kind: ChosenKind, offered: TableColumn<T>[]) {
+  return useSharedListColumns(kind, offered, t('columns.for', { list: t(`admin.columns.kind.${kind}`) }))
 }
 
 const isNewestFirst = (columns: TableColumn<never>[], id: string) => columns.some((column) => column.id === id && column.newestFirst === true)

@@ -24,6 +24,14 @@ export function directionOf(order: AddressSort['order'], newestFirst: boolean): 
   return newestFirst ? 'descending' : 'ascending'
 }
 
+/**
+ * The sort of a list whose columns are chosen: the address's, unless it's by a column that isn't shown, whose arrow nothing
+ * would draw; none then, so the list is in its own order
+ */
+export function shownSort<S extends string>(columns: readonly { id: string }[], { sort, order }: { sort?: S; order?: AddressSort['order'] }): { sort?: S; order?: AddressSort['order'] } {
+  return sort === undefined || columns.some((column) => column.id === sort) ? { sort, order } : {}
+}
+
 export interface BrowserSortOptions {
   /** The columns the list sorts by */
   ids: readonly string[]
