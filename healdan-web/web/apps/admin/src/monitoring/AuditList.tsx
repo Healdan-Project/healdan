@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
 import { Button, formatDateTime, Table, VisuallyHidden, type TableColumn, type TableRow } from '@healdan/ui'
+import { useListWidths } from '../lists/useListColumns'
 import { userAppDocHref, userAppFolderHref } from '../addresses'
 import { focusLost } from '../focus'
 import type { CursorListing } from '../lists/useCursorList'
@@ -140,6 +141,7 @@ export function AuditList({ query, filtered, label, fill = false }: AuditListPro
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // Built once, and kept, so a new page doesn't draw every row again
   const columns = useMemo(() => auditColumns(), [])
+  const widths = useListWidths('audit', columns)
   const rows = useMemo(() => listing.items.map(tableRowOf), [listing.items])
   const selection = useMemo(() => new Set(selectedId === null ? [] : [selectedId]), [selectedId])
   const selected = listing.items.find((row) => row.id === selectedId)
@@ -194,6 +196,7 @@ export function AuditList({ query, filtered, label, fill = false }: AuditListPro
             <Table
               aria-label={label}
               columns={columns}
+              {...widths}
               rows={rows}
               selectionMode="single"
               selection={selection}

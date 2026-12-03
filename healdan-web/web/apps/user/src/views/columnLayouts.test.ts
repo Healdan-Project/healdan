@@ -182,6 +182,23 @@ describe('useColumnLayout', () => {
     expect(kept('matters')).toBe('{"v":1,"widths":{"a":5,"b":7}}')
   })
 
+  it("draws a change made in another tab, and this tab's next change keeps it", () => {
+    const { result } = renderHook(() => useColumnLayout('folder', OFFERED))
+    // As another tab keeps it: the browser then tells this one
+    keepLayout('folder', { shown: ['title', 'docNumber', 'edited'], widths: {} })
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.folder' })))
+    expect(result.current.shown).toEqual(['title', 'docNumber', 'edited'])
+    act(() => result.current.resized({ docNumber: 90 }))
+    expect(kept('folder')).toBe('{"v":1,"shown":["title","docNumber","edited"],"widths":{"docNumber":90}}')
+    // Another kind's change is not this list's
+    window.localStorage.clear()
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.emails' })))
+    expect(result.current.widths).toEqual({ docNumber: 90 })
+    // Another tab's reset is
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.folder' })))
+    expect(result.current.widths).toEqual({})
+  })
+
   it('reads again when the kind changes', () => {
     keepLayout('all', { widths: { matter: 10 } })
     const { result, rerender } = renderHook(({ kind }) => useColumnLayout(kind, OFFERED), { initialProps: { kind: 'folder' as 'folder' | 'all' } })

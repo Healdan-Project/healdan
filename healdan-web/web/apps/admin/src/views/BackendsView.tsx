@@ -5,11 +5,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom } from '@healdan/shell'
+import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, textPart, timeKey, type AddressSort, type SortKeys } from '@healdan/shell'
 import { Button, formatCount, formatSize, Icon, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Fact } from '../facts/Fact'
 import { useFocusWhenGone } from '../focus'
+import { useListSort, useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { BackendDialog } from '../storage/BackendDialog'
 import { isStorageUnavailable, storageKeys, useBackends, useStorageSettings } from '../storage/queries'
@@ -28,6 +29,32 @@ interface BackendRow extends TableRow {
   backend: A['Backend']
 }
 
+/**
+ * What each column sorts by, in the browser, as the server sends every backend at once: text as it's shown. Status sorts by
+ * the status, then by the time its words give, then by the words; Key Last Shown by its time, then, either way, the
+ * encrypted backends whose key was never shown, and last those with no key.
+ */
+const KEYS: SortKeys<BackendRow> = {
+  name: ({ backend }) => textKey(backend.name),
+  kind: ({ backend }) => textKey(kindOf(backend)),
+  where: ({ backend }) => textKey(whereOf(backend)),
+  encrypted: ({ backend }) => textKey(encryptedOf(backend)),
+  files: ({ backend }) => numberKey(backend.files),
+  size: ({ backend }) => numberKey(backend.bytes),
+  status: ({ backend }) => [textPart(t(`admin.backends.status.${backend.status}`)), shownSince(backend), textPart(statusLine(backend))],
+  keyShown: ({ backend }) => (backend.keyLastShown === null && backend.encrypted ? [null] : timeKey(backend.keyLastShown)),
+}
+
+/** Since when a backend's status says it has been failing or out of reach; OK and Not Checked Yet say no time */
+const shownSince = ({ status, since }: A['Backend']) => (status === 'ok' || status === 'unchecked' ? null : (timeKey(since)?.[0] ?? null))
+
+const encryptedOf = (backend: A['Backend']) => t(backend.encrypted ? 'admin.backends.yes' : 'admin.backends.no')
+
+/** The address's parameters the list reads: its order */
+export function backendsSearch(search: Record<string, unknown>): AddressSort {
+  return sortSearch(search, Object.keys(KEYS))
+}
+
 /** The rows the list shows before it scrolls */
 const ROWS_SHOWN = 8
 
@@ -36,7 +63,7 @@ const OTHER_RETRY = '/v1/admin/storage/stuck-files/retry'
 
 /** The list's columns, as the Storage tab's: built when it first draws, and kept */
 function backendColumns(): TableColumn<BackendRow>[] {
-  return [
+  const columns: TableColumn<BackendRow>[] = [
     {
       id: 'name',
       name: t('admin.backends.column.name'),
@@ -52,7 +79,7 @@ function backendColumns(): TableColumn<BackendRow>[] {
     },
     { id: 'kind', name: t('admin.backends.column.kind'), width: 110, cell: ({ backend }) => kindOf(backend) },
     { id: 'where', name: t('admin.backends.column.where'), width: '3fr', minWidth: 160, cell: ({ backend }) => whereOf(backend) },
-    { id: 'encrypted', name: t('admin.backends.column.encrypted'), width: 100, cell: ({ backend }) => t(backend.encrypted ? 'admin.backends.yes' : 'admin.backends.no') },
+    { id: 'encrypted', name: t('admin.backends.column.encrypted'), width: 100, cell: ({ backend }) => encryptedOf(backend) },
     { id: 'files', name: t('admin.backends.column.files'), align: 'end', width: 90, cell: ({ backend }) => formatCount(backend.files) },
     { id: 'size', name: t('admin.backends.column.size'), align: 'end', width: 90, cell: ({ backend }) => formatSize(backend.bytes) },
     {
@@ -66,8 +93,9 @@ function backendColumns(): TableColumn<BackendRow>[] {
         </span>
       ),
     },
-    { id: 'keyShown', name: t('admin.backends.column.keyShown'), width: 190, cell: ({ backend }) => keyShownOf(backend) },
+    { id: 'keyShown', name: t('admin.backends.column.keyShown'), newestFirst: true, width: 190, cell: ({ backend }) => keyShownOf(backend) },
   ]
+  return columns.map((column) => ({ ...column, allowsSorting: true }))
 }
 
 /** A page that has nothing to show but what it says: storage backends off, or no storage module on the server */
@@ -83,13 +111,13 @@ function Note({ children }: { children: ReactNode }) {
 /**
  * The Backends list, at /admin/backends (spec 8.6): everything the Storage tab shows of the backends. Each backend with
  * its kind, where it is, whether it's encrypted, the files recorded on it, its status and when its recovery key was last
- * shown, Original first; Add Backend; Refresh; a row opens its page. Under it, the files with no Store, waiting and
- * stuck, with Stuck Files and Retry, and the storage settings. On a server that keeps its files in LogicalDOC's own
+ * shown, Original first until a column is sorted by (the order in the address); Add Backend; Refresh; a row opens its
+ * page. Under it, the files with no Store, waiting and stuck, with Stuck Files and Retry, and the storage settings. On a server that keeps its files in LogicalDOC's own
  * store, it says so and shows no controls; on one without Healdan's storage module, it says it can't be shown. The
  * recovery key of an encrypted backend just added is held here, above what the list's answer draws, so its window stays
  * when the list, asked again as it opens and at each return to the window, can't be read.
  */
-export function BackendsView() {
+export function BackendsView({ search }: { search: AddressSort }) {
   const navigate = useNavigate()
   const overview = useBackends()
   // An encrypted backend just added and its recovery key, held only while the key's dialog is open
@@ -119,7 +147,7 @@ export function BackendsView() {
   } else if (!overview.data.on) {
     page = <Note>{t('admin.backends.off')}</Note>
   } else {
-    page = <Backends overview={overview.data} open={open} onKey={setAdded} />
+    page = <Backends overview={overview.data} search={search} open={open} onKey={setAdded} />
   }
   return (
     <>
@@ -146,13 +174,19 @@ interface AddedKey {
   recoveryKey: string
 }
 
-function Backends({ overview, open, onKey }: { overview: A['BackendOverview']; open: (id: number) => void; onKey: (added: AddedKey) => void }) {
+function Backends({ overview, search, open, onKey }: { overview: A['BackendOverview']; search: AddressSort; open: (id: number) => void; onKey: (added: AddedKey) => void }) {
   const queryClient = useQueryClient()
   const headingId = useId()
   const [adding, setAdding] = useState(false)
 
   const columns = useMemo(() => backendColumns(), [])
-  const rows = useMemo(() => overview.backends.map((backend): BackendRow => ({ id: String(backend.id), textValue: backend.name, backend })), [overview.backends])
+  const widths = useListWidths('backends', columns)
+  // No order of its own: the server's, Original first, is no column's
+  const { sort, onSort } = useListSort(columns, undefined, search)
+  const rows = useMemo(
+    () => sortByKeys(overview.backends.map((backend): BackendRow => ({ id: String(backend.id), textValue: backend.name, backend })), sort, KEYS),
+    [overview.backends, sort],
+  )
   const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
 
   return (
@@ -180,6 +214,9 @@ function Backends({ overview, open, onKey }: { overview: A['BackendOverview']; o
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...widths}
+          sort={sort}
+          onSort={onSort}
           rows={rows}
           selectionMode="none"
           onOpen={(key) => {

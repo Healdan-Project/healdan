@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom } from '@healdan/shell'
+import { ErrorPanel, idFrom, shownSort } from '@healdan/shell'
 import { Button, formatDateTime, Icon, Table, type TableSort } from '@healdan/ui'
 import { matterHref, routes } from '../addresses'
 import { matterColumns, matterRowOf } from '../matters/columns'
@@ -12,6 +12,7 @@ import { MatterFilters } from '../matters/MatterFilters'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
 import { isMatterSort, useMatterList, type MatterListQuery, type MatterSort, type SortOrder } from '../matters/useMatterList'
 import { useChosen } from '../lists/useChosen'
+import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { typed } from '../pickers/typing'
 import { useClient } from '../queries'
@@ -60,7 +61,14 @@ export function MattersView({ search }: { search: MattersSearch }) {
   const navigate = useNavigate({ from: routes.matters })
   const headingId = useId()
   const [adding, setAdding] = useState(false)
-  const query: MatterListQuery = { q: search.q, clientId: search.client, storeId: search.store, ownerId: search.owner, sort: search.sort, order: search.order }
+  // Built again only when the firm's own word for a matter, which heads a column, comes after the list first draws
+  // (setLabels), so typing in the filters doesn't draw every row again
+  const matterWord = t('admin.matters.column.number')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- matterWord is read inside matterColumns, through Matter's name
+  const offered = useMemo(() => matterColumns(), [matterWord])
+  const { columns, ...columnProps } = useListColumns('matters', offered)
+  const { sort, order } = shownSort(columns, search)
+  const query: MatterListQuery = { q: search.q, clientId: search.client, storeId: search.store, ownerId: search.owner, sort, order }
   const listing = useMatterList(query)
   const filtered = search.q !== undefined || search.client !== undefined || search.store !== undefined || search.owner !== undefined
 
@@ -87,11 +95,8 @@ export function MattersView({ search }: { search: MattersSearch }) {
         ? null
         : (listing.matters.find((matter) => matter.owner?.id === search.owner)?.owner ?? null)
 
-  // Built when the list first draws, so the firm's own word for a matter heads its column, and kept, so typing in the
-  // filters doesn't draw every row again
-  const columns = useMemo(() => matterColumns(), [])
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
-  const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
+  const shown: TableSort = { column: sort ?? 'number', direction: order === 'desc' ? 'descending' : 'ascending' }
 
   function sortBy(next: TableSort) {
     if (!isMatterSort(next.column)) return
@@ -148,6 +153,7 @@ export function MattersView({ search }: { search: MattersSearch }) {
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...columnProps}
           rows={rows}
           selectionMode="none"
           sort={shown}

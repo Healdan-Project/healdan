@@ -11,6 +11,7 @@ import { matterHref, routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
 import type { SortOrder } from '../lists/usePagedList'
+import { useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
@@ -225,6 +226,7 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
   const listing = useMatterList({ storeId: store.id, sort: search.sort, order: search.order })
   // Built when the list first draws, so the firm's own word for a matter heads its column, and kept
   const columns = useMemo(() => matterColumns(['store']), [])
+  const widths = useListWidths('storeMatters', columns)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
   const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
@@ -244,6 +246,7 @@ function StoreMatters({ store, search }: { store: A['StoreInfo']; search: StoreS
         <Table
           aria-label={t('admin.store.mattersOf', { name: store.name })}
           columns={columns}
+          {...widths}
           rows={rows}
           selectionMode="none"
           sort={shown}

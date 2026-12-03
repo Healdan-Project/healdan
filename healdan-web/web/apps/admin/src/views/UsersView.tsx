@@ -5,11 +5,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
+import { ErrorPanel, idFrom, shownSort, useApi } from '@healdan/shell'
 import { Button, Icon, SelectField, Table, TextField, type TableSort } from '@healdan/ui'
 import { groupIdFrom, routes, userHref } from '../addresses'
 import type { SortOrder } from '../lists/usePagedList'
 import { useChosen } from '../lists/useChosen'
+import { useListColumns } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { userColumns, userRowOf } from '../people/columns'
 import { NewUserDialog } from '../people/NewUserDialog'
@@ -78,7 +79,11 @@ export function UsersView({ search }: { search: UsersSearch }) {
   const navigate = useNavigate({ from: routes.users })
   const headingId = useId()
   const [adding, setAdding] = useState(false)
-  const listing = useUserList({ q: search.q, groupId: search.group, status: search.status, sort: search.sort, order: search.order })
+  // Built when the list first draws, and kept, so typing in the filters doesn't draw every row again
+  const offered = useMemo(() => userColumns(), [])
+  const { columns, ...columnProps } = useListColumns('users', offered)
+  const { sort, order } = shownSort(columns, search)
+  const listing = useUserList({ q: search.q, groupId: search.group, status: search.status, sort, order })
   const filtered = search.q !== undefined || search.group !== undefined || search.status !== undefined
   const [chosenGroup, chooseGroup] = useChosen<A['GroupBrief']>(search.group)
   const group = useGroupNamed(search.group, chosenGroup, listing.items, !listing.isPending && !listing.isStale)
@@ -90,10 +95,8 @@ export function UsersView({ search }: { search: UsersSearch }) {
 
   const words = useWords(search.q ?? '', (q) => change({ q: q === '' ? undefined : q }))
 
-  // Built when the list first draws, and kept, so typing in the filters doesn't draw every row again
-  const columns = useMemo(() => userColumns(), [])
   const rows = useMemo(() => listing.items.map(userRowOf), [listing.items])
-  const shown: TableSort = { column: search.sort ?? 'name', direction: search.order === 'desc' ? 'descending' : 'ascending' }
+  const shown: TableSort = { column: sort ?? 'name', direction: order === 'desc' ? 'descending' : 'ascending' }
   // A page came, so its rows stay while a new read fails
   const kept = listing.total !== undefined
 
@@ -159,6 +162,7 @@ export function UsersView({ search }: { search: UsersSearch }) {
         <Table
           aria-labelledby={headingId}
           columns={columns}
+          {...columnProps}
           rows={rows}
           selectionMode="none"
           sort={shown}

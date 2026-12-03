@@ -85,6 +85,23 @@ On a window narrower than 1,024 pixels, the left pane folds away behind the **â˜
 which opens it over the page. Esc or choosing a link closes it again. The Admin app is designed for a window 1,280
 pixels wide or more, and works at a tablet's 768.
 
+### Columns
+
+The columns of these lists resize: **Clients**, **Matters**, **Users**, **Groups**, **Stores**, **Backends**,
+**Workspace Templates**, **Errors**, the audit trail, and the matters on a client's page and on a Store's page.
+
+- **Resize a column** by dragging the right edge of its heading. Double-click the edge to put its usual width back.
+- **The heading's menu** opens on a right-click, or on Shift-F10 or the menu key while a heading has the keyboard's
+  focus. It has **Resize Column**, for resizing with the Left and Right keys (Enter ends it), **Reset Columns**, and
+  **Sort Ascending** and **Sort Descending** where the column sorts.
+- **Choose the columns** of **Clients**, **Matters** and **Users** with the **Columns** button at the end of the
+  headings. Tick a column to show it, and untick one to hide it. **Move Up** and **Move Down** change the order, and so
+  does dragging a heading. The first column always shows, and always comes first. **Reset to Default** puts the usual
+  columns back. Hiding the column the list is sorted by puts the list back in its usual order.
+
+Each list keeps its own columns and widths, in this browser, and a change in one tab shows in the others. Another
+browser starts from the usual ones.
+
 ## The Dashboard
 
 The Dashboard is the Admin app's first page, at `/admin/`. Beside its title, "Updated" and a time say when Healdan read

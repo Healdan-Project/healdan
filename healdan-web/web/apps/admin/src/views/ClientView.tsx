@@ -10,6 +10,7 @@ import { matterHref, routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { Fact } from '../facts/Fact'
 import type { SortOrder } from '../lists/usePagedList'
+import { useListWidths } from '../lists/useListColumns'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { NewMatterDialog } from '../matters/NewMatterDialog'
 import { isMatterSort, useMatterList, type MatterSort } from '../matters/useMatterList'
@@ -81,6 +82,7 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
 
   // Built when the page first draws, so the firm's own word for a matter heads its column, and kept
   const columns = useMemo(() => matterColumns(['client']), [])
+  const widths = useListWidths('clientMatters', columns)
   const rows = useMemo(() => listing.matters.map(matterRowOf), [listing.matters])
   const shown: TableSort = { column: search.sort ?? 'number', direction: search.order === 'desc' ? 'descending' : 'ascending' }
 
@@ -142,6 +144,7 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
         <Table
           aria-labelledby={mattersId}
           columns={columns}
+          {...widths}
           rows={rows}
           selectionMode="none"
           sort={shown}

@@ -7,7 +7,7 @@ import { ErrorPanel, parseSearch, stringifySearch } from '@healdan/shell'
 import { ADMIN_BASE, routes, searchIndexSearch } from './addresses'
 import { Frame } from './frame/Frame'
 import { AuditView, auditSearch } from './views/AuditView'
-import { BackendsView } from './views/BackendsView'
+import { BackendsView, backendsSearch } from './views/BackendsView'
 import { BackendView } from './views/BackendView'
 import { ClientView, clientSearch } from './views/ClientView'
 import { ClientsView, clientsSearch } from './views/ClientsView'
@@ -20,9 +20,9 @@ import { MattersView, mattersSearch } from './views/MattersView'
 import { MatterView, matterSearch } from './views/MatterView'
 import { SearchIndexView } from './views/SearchIndexView'
 import { ServerLogView, serverLogSearch } from './views/ServerLogView'
-import { StoresView } from './views/StoresView'
+import { StoresView, storesSearch } from './views/StoresView'
 import { StoreView, storeSearch } from './views/StoreView'
-import { TemplatesView } from './views/TemplatesView'
+import { TemplatesView, templatesSearch } from './views/TemplatesView'
 import { TemplateView } from './views/TemplateView'
 import { UsersView, usersSearch } from './views/UsersView'
 import { UserView, userSearch } from './views/UserView'
@@ -75,7 +75,14 @@ const matterRoute = createRoute({
   },
 })
 
-const templatesRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.templates, component: TemplatesView })
+const templatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.templates,
+  validateSearch: templatesSearch,
+  component: function TemplatesRoute() {
+    return <TemplatesView search={templatesRoute.useSearch()} />
+  },
+})
 
 const templateRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -87,7 +94,14 @@ const templateRoute = createRoute({
 
 // /stores: every Store, and the Stores in the Trash (StoresView); /stores/$id, a Store's page, its tab and the order of its
 // matters in the address (StoreView), which says itself when the id names no live Store
-const storesRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.stores, component: StoresView })
+const storesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.stores,
+  validateSearch: storesSearch,
+  component: function StoresRoute() {
+    return <StoresView search={storesRoute.useSearch()} />
+  },
+})
 
 const storeRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -100,7 +114,14 @@ const storeRoute = createRoute({
 
 // /backends: every storage backend, the files with no Store and the storage settings (BackendsView); /backends/$id, a
 // backend's page (BackendView), which says itself when the id names no backend
-const backendsRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.backends, component: BackendsView })
+const backendsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.backends,
+  validateSearch: backendsSearch,
+  component: function BackendsRoute() {
+    return <BackendsView search={backendsRoute.useSearch()} />
+  },
+})
 
 const backendRoute = createRoute({
   getParentRoute: () => rootRoute,

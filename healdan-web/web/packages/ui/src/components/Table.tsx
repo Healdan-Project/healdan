@@ -107,11 +107,11 @@ export interface TableResizing {
   onReset: (column: string) => void
 }
 
-/** A document list's columns, which the person moves, hides and chooses */
+/** A list's columns, which the person moves, hides and chooses */
 export interface TableColumnChoice {
   /**
    * Move Left or Move Right, or the column's heading dropped along the heading row: the index the column ends at among the
-   * columns as given, never before Title's. Never called for a move that would leave the column where it is.
+   * columns as given, never before the first. Never called for a move that would leave the column where it is.
    */
   onMove: (column: string, to: number) => void
   /** Hide <column> */
@@ -133,7 +133,7 @@ interface TableBaseProps<T extends TableRow> {
   onSort?: (sort: TableSort) => void
   /** Columns resize by their edges; widths in pixels by column id, as kept */
   resizing?: TableResizing
-  /** A document list's columns: moved, hidden, and chosen in `panel` */
+  /** The list's columns: moved, hidden, and chosen in `panel` */
   choice?: TableColumnChoice
   /** Reset Columns, in each heading's menu */
   onResetColumns?: () => void
@@ -368,7 +368,7 @@ export function Table<T extends TableRow>({
   // as a resize going on: the hidden slider the focus first comes to would then keep Tab. The list takes the focus itself.
   const edges = resizing !== undefined && rows.length > 0
   const lastColumn = columns[columns.length - 1]?.id
-  // A document list has the Columns button, over the end of its last heading, which keeps clear of it
+  // A list whose columns are chosen has the Columns button, over the end of its last heading, which keeps clear of it
   const hasButton = choice !== undefined
   const besideButton = hasButton ? lastColumn : undefined
   const clearOfButton = (column: TableColumn<T>) => (column.id === besideButton ? styles.beforeButton : '')

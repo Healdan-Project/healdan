@@ -5,12 +5,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, StatusDot, Table, toast, VisuallyHidden, type TableColumn, type TableRow } from '@healdan/ui'
+import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, useApi, type AddressSort, type SortKeys } from '@healdan/shell'
+import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, StatusDot, Table, toast, VisuallyHidden, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
 import { storeHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { focusLost } from '../focus'
 import { useStores } from '../queries'
+import { useListSort, useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { NewStoreDialog } from '../stores/NewStoreDialog'
 import { storesChanged, useDeletedStores } from '../stores/queries'
@@ -24,6 +25,28 @@ type A = adminComponents['schemas']
 
 interface StoreRow extends TableRow {
   store: A['StoreInfo']
+}
+
+/**
+ * What each column sorts by, in the browser, as the server sends every Store at once. Text sorts as it's shown, a figure
+ * not worked out yet comes last either way, and Files sorts by the files stuck, then by those waiting.
+ */
+const KEYS: SortKeys<StoreRow> = {
+  name: ({ store }) => textKey(store.name),
+  backend: ({ store }) => (store.backend === null ? null : textKey(backendLabel(store.backend))),
+  matters: ({ store }) => numberKey(store.matters),
+  documents: ({ store }) => numberKey(store.documents),
+  size: ({ store }) => numberKey(store.bytes),
+  readers: ({ store }) => textKey(readersOf(store)),
+  files: ({ store }) => (store.pending === null ? null : [store.pending.stuck, store.pending.waiting]),
+}
+
+/** The list's own order, the server's */
+const BY_NAME: TableSort = { column: 'name', direction: 'ascending' }
+
+/** The address's parameters the list reads: its order */
+export function storesSearch(search: Record<string, unknown>): AddressSort {
+  return sortSearch(search, Object.keys(KEYS))
 }
 
 /** The rows the list shows before it scrolls */
@@ -69,17 +92,17 @@ function storeColumns(storage: boolean): TableColumn<StoreRow>[] {
       },
     },
   ]
-  return columns.filter((column): column is TableColumn<StoreRow> => column !== false)
+  return columns.filter((column): column is TableColumn<StoreRow> => column !== false).map((column) => ({ ...column, allowsSorting: true }))
 }
 
 /**
- * The Stores list, at /admin/stores (spec 8.6): each live Store, by name, with the backend it keeps its files on, its
- * matters, documents and size, who can read it and the state of its files (up to date, waiting or stuck); New Store; and
+ * The Stores list, at /admin/stores (spec 8.6): each live Store, by name until another column is sorted by (the order in the
+ * address), with the backend it keeps its files on, its matters, documents and size, who can read it and the state of its files (up to date, waiting or stuck); New Store; and
  * Refresh, as files waiting to move fall meanwhile. A row opens its page. Under it, the Stores in the Trash, each with when
  * and by whom it was deleted and the matters it took, and Restore, which asks first. LogicalDOC's Default workspace, the
  * Templates Store and the root are never among them.
  */
-export function StoresView() {
+export function StoresView({ search }: { search: AddressSort }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const headingId = useId()
@@ -90,7 +113,9 @@ export function StoresView() {
   // Every Store's backend is null on a server that doesn't use storage backends, so the list can't say one
   const storage = list.length === 0 || list.some((store) => store.backend !== null)
   const columns = useMemo(() => storeColumns(storage), [storage])
-  const rows = useMemo(() => list.map((store): StoreRow => ({ id: String(store.id), textValue: store.name, store })), [list])
+  const widths = useListWidths('stores', columns)
+  const { sort, onSort } = useListSort(columns, BY_NAME, search)
+  const rows = useMemo(() => sortByKeys(list.map((store): StoreRow => ({ id: String(store.id), textValue: store.name, store })), sort, KEYS), [list, sort])
   const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
   // One summary gives every Store's figures
   const figuresAt = list.find((store) => store.figuresAt !== null)?.figuresAt ?? null
@@ -121,6 +146,9 @@ export function StoresView() {
             <Table
               aria-labelledby={headingId}
               columns={columns}
+              {...widths}
+              sort={sort}
+              onSort={onSort}
               rows={rows}
               selectionMode="none"
               onOpen={(key) => {

@@ -1349,6 +1349,20 @@ describe('Table heading drag', () => {
     expect(zone).not.toHaveBeenCalled()
   })
 
+  it('moves a second column that names its row too, and drops one between the two: only the first column is fixed', () => {
+    const chosen = choice()
+    render(<Harness columns={listColumns.map((column) => (column.id === 'author' ? { ...column, isRowHeader: true } : column))} choice={chosen} />)
+    layOut()
+    expect(header('Title').getAttribute('draggable')).toBeNull()
+    expect(header('Author').getAttribute('draggable')).toBe('true')
+    // Author, the second row header, past Doc #'s midpoint (370)
+    dragHeading('Author', 'Doc #', 390)
+    expect(chosen.onMove).toHaveBeenCalledExactlyOnceWith('author', 2)
+    // Note before Author's midpoint (270), between the two
+    dragHeading('Note', 'Author', 240)
+    expect(chosen.onMove).toHaveBeenLastCalledWith('note', 1)
+  })
+
   it('drops a heading past the last one\'s midpoint at the end', () => {
     const chosen = choice()
     render(<Harness columns={listColumns} choice={chosen} />)

@@ -18,7 +18,7 @@ interface ColumnsButtonProps {
 }
 
 /**
- * A document list's Columns button (spec 4.5, 4.9), at the heading row's end: drawn as the toolbar's icon buttons are (More's),
+ * A list's Columns button (spec 4.5, 4.9), at the heading row's end: drawn as the toolbar's icon buttons are (More's),
  * named Columns, with its name as its tooltip. The Table puts it after the list, as Tab reaches it, outside every heading: it
  * isn't a column, and nothing drags from it.
  */
