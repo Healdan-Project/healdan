@@ -848,6 +848,24 @@ check "... and a sign-in since the restart" test "$(compose exec -T app sh -c 'c
   && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) | grep -a "Application started and ready\|Created new session" \
   | tail -n 1' | grep -c 'INFO .*Created new session')" = 1
 check "... and no normal event as a warning" test "$(log_events 'WARN ' "$normal_events")" = 0
+# setenv.sh quiets two libraries' notices that call for nothing: Java's warning of the search library's call to
+# sun.misc.Unsafe, as the restart opened the index it made, and ESAPI's lines as it loaded. So first, that the restarted
+# Tomcat has both options, and that its search engine started (the last of these lines, rolled files too, is its own)
+tomcat_cmdline=$(compose exec -T app sh -c 'for d in /proc/[0-9]*; do
+    c=$(tr "\0" " " 2>/dev/null <"$d/cmdline")
+    case $c in *catalina[.]startup[.]Bootstrap*) echo "$c"; exit 0 ;; esac
+  done' || true)
+check "the restarted Tomcat runs with --sun-misc-unsafe-memory-access=allow" \
+  grep -qF -- '--sun-misc-unsafe-memory-access=allow' <<<"$tomcat_cmdline"
+check "... and with -Dorg.owasp.esapi.logSpecial.discard=true" \
+  grep -qF -- '-Dorg.owasp.esapi.logSpecial.discard=true' <<<"$tomcat_cmdline"
+check "... and its search engine started" test "$(compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs \
+  && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) \
+  | grep -a "Shutting down the application\|The full-text search engine has been initialized" | tail -n 1' \
+  | grep -c 'The full-text search engine has been initialized')" = 1
+app_output=$(compose logs app 2>&1)
+check "the start has no warning of sun.misc.Unsafe" lacks 'sun\.misc\.Unsafe' "$app_output"
+check "... and no lines of ESAPI's" lacks 'ESAPI: ' "$app_output"
 check "login.nocache.js is revalidated on every load again" test "$(cache_control "$LOADER")" = no-cache
 check "the Content-Security-Policy has object-src 'none' again" \
   grep -qx "object-src 'none'" <(csp_directives "$BASE/login.jsp")
