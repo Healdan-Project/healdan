@@ -314,7 +314,9 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
                 return;
 
             FileUtils.forceDelete(UserUtil.getUserResource(session.getUserId(), "temp"));
-            log.info("User {} logged out and closed session {}", session.getUsername(), session.getSid());
+            // Healdan edit: named by its id's end
+            log.info("User {} logged out and closed session {}", session.getUsername(),
+                    Session.sidLabel(session.getSid()));
             // Healdan: the user's own session, which needs no menu
             killSession(session.getSid());
         } catch (InvalidSessionServerException | IOException e) {

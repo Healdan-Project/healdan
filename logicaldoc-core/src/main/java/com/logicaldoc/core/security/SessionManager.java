@@ -253,11 +253,12 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
     private synchronized Session createSession(User user, String key, Client client) {
         Session session = new Session(user, key, client);
         put(session.getSid(), session);
+        // Healdan edit: a normal event is info, and the log names a session by its id's end, which can't sign in
         if (StringUtils.isEmpty(user.getImpersonator()))
-            log.warn("Created new session {} for user {}", session.getSid(), user.getUsername());
+            log.info("Created new session {} for user {}", Session.sidLabel(session.getSid()), user.getUsername());
         else
-            log.warn("Created new session {} for user {} impersonated by {}", session.getSid(), user.getUsername(),
-                    user.getImpersonator());
+            log.info("Created new session {} for user {} impersonated by {}", Session.sidLabel(session.getSid()),
+                    user.getUsername(), user.getImpersonator());
         cleanClosedSessions();
         saveSession(session);
         for (SessionListener listener : listeners)
@@ -301,15 +302,20 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
     public void kill(String sid) {
         Session session = get(sid);
         if (session != null) {
-            try {
-                session.setClosed();
-            } catch (PersistenceException e) {
-                log.warn(e.getMessage(), e);
+            // Healdan edit: only an open session is closed, so one that already ended, as an evicted one has, gets no
+            // second sign-out in the user's history
+            if (session.isOpen()) {
+                try {
+                    session.setClosed();
+                } catch (PersistenceException e) {
+                    log.warn(e.getMessage(), e);
+                }
+                DateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+                // Healdan edit: a normal event is info
+                if (log.isInfoEnabled())
+                    log.info("Killed session {} of user {} started at {}", Session.sidLabel(sid),
+                            session.getUsername(), df.format(session.getCreation()));
             }
-            DateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-            if (log.isWarnEnabled())
-                log.warn("Killed session {} of user {} started at {}", sid, session.getUsername(),
-                        df.format(session.getCreation()));
             saveSession(session);
             for (SessionListener listener : listeners)
                 try {
@@ -641,7 +647,8 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
         request.setAttribute(PARAM_SID, sid);
         request.getSession(true).setAttribute(PARAM_SID, sid);
 
-        log.debug("Saved sid {} in session {}", sid, request.getSession(true).getId());
+        // Healdan edit: named by its id's end
+        log.debug("Saved sid {} in session {}", Session.sidLabel(sid), request.getSession(true).getId());
     }
 
     /**
@@ -653,7 +660,9 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
         if (request != null) {
             request.removeAttribute(PARAM_SID);
             if (request.getSession(false) != null) {
-                log.debug("remove sid {} from session {}", request.getSession(false).getAttribute(PARAM_SID),
+                // Healdan edit: named by its id's end
+                log.debug("remove sid {} from session {}",
+                        Session.sidLabel((String) request.getSession(false).getAttribute(PARAM_SID)),
                         request.getSession(true).getId());
                 request.getSession(false).removeAttribute(PARAM_SID);
             }

@@ -364,6 +364,12 @@ login() { curl -fsS "$BASE/services/rest/auth/login?u=admin&pw=admin" | tr -d '"
 api() { curl -fsS -u admin:admin "$@"; }
 # Not grep -q: it exits at the first match and, under pipefail, the SIGPIPE'd compose logs fails the check.
 app_logs_have() { compose logs app 2>&1 | grep -- "$1" >/dev/null; }
+# dms_log_count <fixed text>: how many lines of dms.log hold it, with the files it rolled over into at 5 MB (dms.log.1
+# to .5), so a rollover between two counts doesn't lower the second
+dms_log_count() {
+  compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs &&
+    cat dms.log.[0-9] dms.log 2>/dev/null | grep -acF -- "$1" || true' sh "$1"
+}
 is_png() { [ "$(od -An -tx1 -N4 "$1" | tr -d ' \n')" = 89504e47 ]; }
 # header <url> <name>: that header's whole value on a successful GET, empty for an error. Byte by byte (LC_ALL=C), as
 # macOS's tr refuses a byte that isn't UTF-8, such as a non-breaking space in Latin-1.
@@ -408,6 +414,13 @@ echo "Garage started and set up in ${garage_started%%$'\n'*} s"
 
 echo "== 2. login page and the API"
 check "GET /login.jsp is 200" test "$(http_code "$BASE/login.jsp")" = 200
+# The search engine's start: Solr's HTTP clients check certificates and names (setenv.sh), so Jetty's SslContextFactory
+# logs neither of its warnings that they don't
+check "the search engine started" test "$(dms_log_count 'The full-text search engine has been initialized')" -gt 0
+check "... and Solr's HTTP clients trust no certificate blindly" \
+  test "$(dms_log_count 'Trusting all certificates configured for')" = 0
+check "... and check the server's name" \
+  test "$(dms_log_count 'No Client EndPointIdentificationAlgorithm configured for')" = 0
 # The image's health check runs every 30 seconds. One that started an HTTP session would leave 60 open, and LogicalDOC
 # logs a warning as each ends.
 health_path=$(docker inspect -f '{{json .Config.Healthcheck.Test}}' "$(compose ps -q app)" \
@@ -533,9 +546,6 @@ done
 # refusal with a bare, empty HTTP 500 (the message never reaches the body), and a bare non-2xx would also pass for
 # a 401 or an unrelated 500. So the check needs the answer to be non-2xx AND the rule's own message to be logged
 # in dms.log once more than before the upload.
-dms_log_count() { # <message>
-  compose exec -T app sh -c 'grep -cF -- "$1" /opt/logicaldoc/repository/logs/dms.log || true' sh "$1"
-}
 refused_with() { # <folder id> <message>
   local before after code tries=0
   before=$(dms_log_count "$2")
@@ -804,6 +814,10 @@ compose exec -T -u logicaldoc -e LC_ALL=C app \
   sed -i "s/object-src 'none'/object-src\\xa0'none'/" /opt/logicaldoc/conf/context.properties
 check "the conf volume holds the old security.csp" test "$(compose exec -T -e LC_ALL=C app \
   grep -c "^security\.csp=.*object-src[^ ]'none'" /opt/logicaldoc/conf/context.properties)" = 1
+# As one written before 2026-12-03 holds it: log.xml without the loggers that let the sign-in lines through.
+compose exec -T -u logicaldoc app sed -i '/name="com\.logicaldoc\.core\.security\.[^"]*" level="info"/d' /opt/logicaldoc/conf/log.xml
+check "the conf volume holds the old log.xml" \
+  test "$(compose exec -T app grep -c 'com\.logicaldoc\.core\.security\.' /opt/logicaldoc/conf/log.xml)" = 0
 compose down
 compose up -d
 check "app healthy again" wait_healthy "$(compose ps -q app)" 900
@@ -818,6 +832,22 @@ check "LogicalDOC's tables have what the scripts create" app_logs_have "LogicalD
 check "the old cachecontrol replaced" app_logs_have "replaced an earlier image's default with this image's: cachecontrol"
 check "security.csp's non-breaking space made plain" \
   app_logs_have "replaced non-breaking spaces with plain ones in: security\.csp"
+check "the sign-in loggers added to the old log.xml" test "$(compose exec -T app \
+  grep -cE 'com\.logicaldoc\.core\.security\.(SessionManager|Session|authentication\.AuthenticationChain)" level="info"' \
+  /opt/logicaldoc/conf/log.xml)" = 3
+# A normal event is info: the REST calls above signed in under the new log.xml, and the first container stopped
+normal_events='Shutting down the application|Application stopped|Closing the indexer|Driver .* unregistered'
+normal_events+='|Created new session|Killed session|Session .* expired|Added authenticator|Authentication chain initialized'
+# log_events <level> <what>: how many lines of dms.log's say it at that level
+log_events() {
+  compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log* | grep -acE -- "^[0-9.]+ [0-9:,]+ $1 .*($2)" || true' sh "$1" "$2"
+}
+check "dms.log has the shutdown as info" test "$(log_events INFO 'Shutting down the application')" -gt 0
+# The rolled files too, oldest first, as dms.log rolls at 5 MB
+check "... and a sign-in since the restart" test "$(compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs \
+  && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) | grep -a "Application started and ready\|Created new session" \
+  | tail -n 1' | grep -c 'INFO .*Created new session')" = 1
+check "... and no normal event as a warning" test "$(log_events 'WARN ' "$normal_events")" = 0
 check "login.nocache.js is revalidated on every load again" test "$(cache_control "$LOADER")" = no-cache
 check "the Content-Security-Policy has object-src 'none' again" \
   grep -qx "object-src 'none'" <(csp_directives "$BASE/login.jsp")
