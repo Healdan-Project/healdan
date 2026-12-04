@@ -364,6 +364,12 @@ login() { curl -fsS "$BASE/services/rest/auth/login?u=admin&pw=admin" | tr -d '"
 api() { curl -fsS -u admin:admin "$@"; }
 # Not grep -q: it exits at the first match and, under pipefail, the SIGPIPE'd compose logs fails the check.
 app_logs_have() { compose logs app 2>&1 | grep -- "$1" >/dev/null; }
+# dms_log_count <fixed text>: how many lines of dms.log hold it, with the files it rolled over into at 5 MB (dms.log.1
+# to .5), so a rollover between two counts doesn't lower the second
+dms_log_count() {
+  compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs &&
+    cat dms.log.[0-9] dms.log 2>/dev/null | grep -acF -- "$1" || true' sh "$1"
+}
 is_png() { [ "$(od -An -tx1 -N4 "$1" | tr -d ' \n')" = 89504e47 ]; }
 # header <url> <name>: that header's whole value on a successful GET, empty for an error. Byte by byte (LC_ALL=C), as
 # macOS's tr refuses a byte that isn't UTF-8, such as a non-breaking space in Latin-1.
@@ -408,12 +414,13 @@ echo "Garage started and set up in ${garage_started%%$'\n'*} s"
 
 echo "== 2. login page and the API"
 check "GET /login.jsp is 200" test "$(http_code "$BASE/login.jsp")" = 200
-# The search engine's start: Solr's HTTP clients check certificates (setenv.sh), so Jetty doesn't warn that they don't
-dms_log_has() { # <fixed text>: how many lines of dms.log hold it
-  compose exec -T app sh -c 'grep -acF -- "$1" /opt/logicaldoc/repository/logs/dms.log || true' sh "$1"
-}
-check "the search engine started" test "$(dms_log_has 'The full-text search engine has been initialized')" -gt 0
-check "... and Solr's HTTP clients trust no certificate blindly" test "$(dms_log_has 'org.eclipse.jetty.util.ssl')" = 0
+# The search engine's start: Solr's HTTP clients check certificates and names (setenv.sh), so Jetty's SslContextFactory
+# logs neither of its warnings that they don't
+check "the search engine started" test "$(dms_log_count 'The full-text search engine has been initialized')" -gt 0
+check "... and Solr's HTTP clients trust no certificate blindly" \
+  test "$(dms_log_count 'Trusting all certificates configured for')" = 0
+check "... and check the server's name" \
+  test "$(dms_log_count 'No Client EndPointIdentificationAlgorithm configured for')" = 0
 # The image's health check runs every 30 seconds. One that started an HTTP session would leave 60 open, and LogicalDOC
 # logs a warning as each ends.
 health_path=$(docker inspect -f '{{json .Config.Healthcheck.Test}}' "$(compose ps -q app)" \
@@ -539,9 +546,6 @@ done
 # refusal with a bare, empty HTTP 500 (the message never reaches the body), and a bare non-2xx would also pass for
 # a 401 or an unrelated 500. So the check needs the answer to be non-2xx AND the rule's own message to be logged
 # in dms.log once more than before the upload.
-dms_log_count() { # <message>
-  compose exec -T app sh -c 'grep -cF -- "$1" /opt/logicaldoc/repository/logs/dms.log || true' sh "$1"
-}
 refused_with() { # <folder id> <message>
   local before after code tries=0
   before=$(dms_log_count "$2")
