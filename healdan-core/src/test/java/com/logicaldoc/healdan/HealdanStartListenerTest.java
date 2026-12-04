@@ -36,7 +36,7 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 
 	/**
 	 * Remembers each call, and the first seed's marker as it was then. A bean in every context that has
-	 * {@code healdan-core}'s test classes, where nothing calls {@code start()} once the schema is there.
+	 * {@code healdan-core}'s test classes, where Spring finds no schema.
 	 */
 	@Component
 	public static class Recorder implements HealdanStartListener {
@@ -51,6 +51,12 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 		synchronized List<String> calls() {
 			return List.copyOf(calls);
 		}
+	}
+
+	/** A real start, as Spring makes it */
+	private static void start(HealdanStartup startup) {
+		startup.prepare();
+		startup.afterSingletonsInstantiated();
 	}
 
 	private static Recorder recorder() {
@@ -98,7 +104,7 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 		Breaker.armed = new NoClassDefFoundError("com/example/Missing");
 
 		try (LogCapture log = LogCapture.of(HealdanStartup.class)) {
-			Context.get(HealdanStartup.class).start();
+			start(Context.get(HealdanStartup.class));
 
 			assertEquals("the breaker ran first", 0, Breaker.recorderCallsBefore);
 			assertEquals("the next listener started", 1, recorder().calls().size());
@@ -111,7 +117,7 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 	public void testTheJvmsOwnErrorIsThrown() {
 		Breaker.armed = new InternalError("the JVM failed");
 
-		InternalError thrown = assertThrows(InternalError.class, () -> Context.get(HealdanStartup.class).start());
+		InternalError thrown = assertThrows(InternalError.class, () -> start(Context.get(HealdanStartup.class)));
 
 		assertEquals("the JVM failed", thrown.getMessage());
 		assertEquals(0, Breaker.recorderCallsBefore);
@@ -122,12 +128,19 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 		HealdanSettings.get().delete(SEED_MARKER);
 		assertNull(HealdanSettings.get().get(SEED_MARKER));
 
-		Context.get(HealdanStartup.class).start();
+		start(Context.get(HealdanStartup.class));
 
 		List<String> calls = recorder().calls();
 		assertEquals(1, calls.size());
 		assertNotNull("the seeds ran before the listener", HealdanSettings.get().get(SEED_MARKER));
 		assertEquals("the seeds ran before the listener", HealdanSettings.get().get(SEED_MARKER), calls.get(0));
+	}
+
+	@Test
+	public void testPreparingAloneCallsNone() {
+		Context.get(HealdanStartup.class).prepare();
+
+		assertEquals("Spring may still be making beans", List.of(), recorder().calls());
 	}
 
 	@Test
@@ -150,7 +163,7 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 			HealdanStartup startup = new HealdanStartup(new HealdanMigrator(TestDatabase.dataSource(empty)),
 					Context.get(SeedRunner.class), Context.get(PreviewWorker.class),
 					Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class));
-			startup.start();
+			start(startup);
 
 			assertEquals(List.of(), recorder().calls());
 		} finally {

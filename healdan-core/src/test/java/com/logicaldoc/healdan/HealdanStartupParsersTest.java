@@ -79,12 +79,18 @@ public class HealdanStartupParsersTest extends AbstractHealdanTestCase {
 				Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class));
 	}
 
+	/** A real start, as Spring makes it */
+	private static void start(HealdanStartup startup) {
+		startup.prepare();
+		startup.afterSingletonsInstantiated();
+	}
+
 	@Test
 	public void testStartFillsTheParsersBeforeTheWorkersStart() throws Exception {
 		emptyFactory();
 		RecordingWorker worker = new RecordingWorker();
 
-		startup(worker).start();
+		start(startup(worker));
 
 		Map<String, Parser> atStart = worker.atStart;
 		assertNotNull("the preview worker started", atStart);
@@ -97,7 +103,7 @@ public class HealdanStartupParsersTest extends AbstractHealdanTestCase {
 	@Test
 	public void testParsesAtOnceAfterTheStartUseWhatTheStartFilled() throws Exception {
 		emptyFactory();
-		startup(new RecordingWorker()).start();
+		start(startup(new RecordingWorker()));
 		Map<String, Parser> filled = factory();
 		Parser pdf = filled.get("pdf");
 		assertTrue("the start filled the parsers: " + filled.keySet(), pdf instanceof PDFParser);

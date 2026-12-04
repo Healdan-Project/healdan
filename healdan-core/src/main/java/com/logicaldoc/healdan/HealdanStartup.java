@@ -5,6 +5,7 @@ package com.logicaldoc.healdan;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Component;
@@ -25,8 +26,14 @@ import jakarta.annotation.PostConstruct;
  * Prepares Healdan's data when the Spring context starts: first the schema, then the seeds,
  * then the listeners that need what the seeds made. A failure throws
  * {@link HealdanStartupException} and stops the startup. At a real start it
- * then fills LogicalDOC's parsers, starts the workers and tells each
- * {@link HealdanStartListener}.
+ * then fills LogicalDOC's parsers and, once Spring has made every bean, starts
+ * the workers and tells each {@link HealdanStartListener}.
+ * <p>
+ * The workers wait until then because, while Spring still makes beans, it lets
+ * any other thread that asks for one make it without the lock
+ * the starting thread holds. If the starting thread asks for the same bean as
+ * that thread finishes it, Spring can keep the bean without its transactions,
+ * and every call to it fails until the next restart.
  * <p>
  * A start listener is the exception: one that fails is logged and the start
  * goes on. The data is migrated and seeded by then, and stopping the webapp
@@ -40,7 +47,7 @@ import jakarta.annotation.PostConstruct;
  */
 @Component
 @DependsOn({ "context", "healdanHooksImpl" })
-public class HealdanStartup {
+public class HealdanStartup implements SmartInitializingSingleton {
 
 	private static final Logger log = LoggerFactory.getLogger(HealdanStartup.class);
 
@@ -54,6 +61,9 @@ public class HealdanStartup {
 
 	private final AdminSignInAlert adminSignInAlert;
 
+	/** Whether the migrations and seeds ran, so the workers may start */
+	private boolean prepared;
+
 	@Autowired
 	public HealdanStartup(HealdanMigrator migrator, SeedRunner seedRunner, PreviewWorker previewWorker,
 			EmailIndexWorker emailIndexWorker, AdminSignInAlert adminSignInAlert) {
@@ -64,27 +74,40 @@ public class HealdanStartup {
 		this.adminSignInAlert = adminSignInAlert;
 	}
 
-	/*
-	 * The workers and the start listeners start only when the migrations and
-	 * seeds ran. Tests build the context before the schema exists, so for them
-	 * run() returns false, no thread starts and the parsers fill on first use,
-	 * as in CE.
+	/**
+	 * Migrates and seeds, then fills the parsers, all on the starting thread while Spring makes its beans.
 	 */
 	@PostConstruct
-	void start() {
-		if (run()) {
+	void prepare() {
+		prepared = run();
+		if (prepared)
 			fillParsers();
-			previewWorker.start();
-			emailIndexWorker.start();
-			for (HealdanStartListener listener : Context.get().getBeansOfType(HealdanStartListener.class))
-				started(listener);
-		}
+	}
+
+	/**
+	 * Starts the workers and the start listeners, once Spring has made every bean and before it starts CE's
+	 * scheduler.
+	 */
+	/*
+	 * Only when the migrations and seeds ran. Tests build the context before the
+	 * schema exists, so for them run() returns false, no thread starts and the
+	 * parsers fill on first use, as in CE.
+	 */
+	@Override
+	public void afterSingletonsInstantiated() {
+		if (!prepared)
+			return;
+		previewWorker.start();
+		emailIndexWorker.start();
+		for (HealdanStartListener listener : Context.get().getBeansOfType(HealdanStartListener.class))
+			started(listener);
 	}
 
 	/**
 	 * Fills CE's {@link ParserFactory} once, on the starting thread, before any thread can parse: the
-	 * workers start next, CE's scheduler (and with it the Indexer) once the Spring context has started, and
-	 * requests once Tomcat has deployed the webapp. Every plugin is registered by now, as CE's
+	 * workers start once Spring has made every bean, CE's scheduler (and with it the Indexer) once the
+	 * Spring context has started, and requests once Tomcat has deployed the webapp. Every plugin is
+	 * registered by now, as CE's
 	 * {@code ApplicationListener} loads them before the Spring context starts, so the factory holds
 	 * Healdan's parsers too.
 	 * <p>
