@@ -44,7 +44,8 @@ there: Healdan never reloads the web app in a running Java, and each stop ends J
 | File | Change |
 | --- | --- |
 | `logicaldoc-core/.../util/ConnectionPool.java` (upstream) | `close()` closes an `AutoCloseable` pool, an exception that isn't an `IOException` wrapped in one **(call)** |
-| `logicaldoc-core/.../system/SystemLoadMonitor.java` (upstream) | `stop()` interrupts the tracker's sleep and waits for it, 5 seconds at most, and its flag is `volatile` **(call)** |
+| `logicaldoc-core/.../system/SystemLoadMonitor.java` (upstream) | `stop()` interrupts the tracker's sleep and waits for it, 5 seconds at most, its flag is `volatile`, and the tracker woken by a stop takes no further sample, so it doesn't log a change of load as the web app stops **(call)** |
+| `healdan-core/.../preview/PreviewWorker.java` | `@DependsOn("dataSource")`: its thread reaches the pool through `Context`, so nothing else made it stop before the pool, which now closes **(call)** |
 | `healdan-core/.../RxJavaThreads.java` (new) | Starts RxJava's schedulers as it's made and shuts them down as it's destroyed; a bean factory post-processor makes `sessionFactory`, whose region factory runs Infinispan, depend on it, so the schedulers start before Infinispan and stop after it. RxJava is called by name, as `healdan-core` doesn't compile against it **(call)** |
 | `healdan-api/.../ApiServer.java` | `start` leaves the thread with no bus of its own, as CXF's servlets leave a request's thread, rather than put back the one it had **(call)** |
 

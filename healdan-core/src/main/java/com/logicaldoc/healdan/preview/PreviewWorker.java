@@ -14,6 +14,7 @@ import javax.sql.DataSource;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -39,7 +40,12 @@ import jakarta.annotation.PreDestroy;
  * {@link PreviewJobs}; each conversion takes the runner's single background
  * permit, so interactive previews keep their slots. Each round reports to
  * {@link JobStatus} as the {@value #JOB} job (Admin app spec section 9.5).
+ * <p>
+ * It depends on the data source, which its thread reaches through
+ * {@link Context} rather than a field, so that it stops before the pool closes
+ * at shutdown.
  */
+@DependsOn("dataSource")
 @Component
 public class PreviewWorker implements HealdanJob {
 

@@ -152,6 +152,9 @@ public class SystemLoadMonitor {
 				int i = 0;
 				while (i < samples.maxSize() && running) {
 					waitMilliseconds(1000);
+					// Healdan edit: stopped while it slept, so it takes no sample and checks no load as the web app stops
+					if (!running)
+						break;
 
 					pickCpuLoad();
 

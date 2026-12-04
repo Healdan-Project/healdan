@@ -818,14 +818,16 @@ check "the conf volume holds the old security.csp" test "$(compose exec -T -e LC
 compose exec -T -u logicaldoc app sed -i '/name="com\.logicaldoc\.core\.security\.[^"]*" level="info"/d' /opt/logicaldoc/conf/log.xml
 check "the conf volume holds the old log.xml" \
   test "$(compose exec -T app grep -c 'com\.logicaldoc\.core\.security\.' /opt/logicaldoc/conf/log.xml)" = 0
-# The first container's shutdown, after the steps above have used every route: as the web app stops, Tomcat warns of
-# each thread it left running (clearReferencesThreads) and each ThreadLocal it left on a thread that lives on
-# (checkThreadLocalMapForLeaks). Its last line comes after both checks, so a shutdown cut short can't pass.
-compose stop app >/dev/null 2>&1
+# The first container's shutdown, after the routes steps 1 to 7 use (not step 9's User app and Admin app, which come
+# later): as the web app stops, Tomcat warns of each thread it left running (clearReferencesThreads) and each
+# ThreadLocal it left on a thread that lives on (checkThreadLocalMapForLeaks). Its last line comes after both checks,
+# so a shutdown cut short can't pass. The down below removes the container, so the lines are printed here.
+compose stop app >/dev/null 2>&1 || echo "compose stop app failed"
 stop_output=$(compose logs app 2>&1)
 check "the first container's Tomcat stopped to its end" grep -q 'Destroying ProtocolHandler' <<<"$stop_output"
 check "... leaving no thread of the web app's running" lacks 'clearReferencesThreads' "$stop_output"
 check "... and no ThreadLocal of its" lacks 'checkThreadLocalMapForLeaks' "$stop_output"
+grep -E -A1 'clearReferencesThreads|checkThreadLocalMapForLeaks' <<<"$stop_output" || true
 compose down
 compose up -d
 check "app healthy again" wait_healthy "$(compose ps -q app)" 900

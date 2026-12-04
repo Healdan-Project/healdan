@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -59,7 +60,9 @@ public class RxJavaThreads {
 		try {
 			schedulers.getMethod(method).invoke(null);
 		} catch (ReflectiveOperationException | LinkageError e) {
-			log.warn("Couldn't {} RxJava's schedulers: {}", method, e.getClass().getName());
+			// A throw from RxJava itself arrives wrapped by the reflective call
+			Throwable cause = e instanceof InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e;
+			log.warn("Couldn't {} RxJava's schedulers: {}", method, cause.toString(), cause);
 		}
 	}
 
@@ -72,7 +75,7 @@ public class RxJavaThreads {
 
 		@Override
 		public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
-			if (!beanFactory.containsBeanDefinition(SESSION_FACTORY))
+			if (!beanFactory.containsBeanDefinition(SESSION_FACTORY) || !beanFactory.containsBeanDefinition(BEAN))
 				return;
 			BeanDefinition sessionFactory = beanFactory.getBeanDefinition(SESSION_FACTORY);
 			List<String> dependsOn = new ArrayList<>();

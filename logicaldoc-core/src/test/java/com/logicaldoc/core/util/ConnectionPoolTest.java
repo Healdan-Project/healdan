@@ -34,23 +34,33 @@ public class ConnectionPoolTest {
 		config.setTimeBetweenEvictionRunsMillis(60_000L);
 		config.setNumTestsPerEvictionRun(1);
 
+		// Commons Pool runs every pool's evictor on one shared thread, which ends only with the last pool's; another
+		// test's pool left open keeps it, so the thread is checked only when this pool is the only one
+		boolean onlyPool = evictors().isEmpty();
 		ConnectionPool pool = new ConnectionPool();
 		pool.setImplementation("dbcp");
 		pool.setDbcpConfig(config);
 		pool.init();
-		try (Connection connection = pool.getConnection()) {
-			assertTrue(connection.isValid(1));
+		try {
+			try (Connection connection = pool.getConnection()) {
+				assertTrue(connection.isValid(1));
+			}
+			BasicDataSource dbcp = (BasicDataSource) pool.getWrappedDataSource();
+			assertFalse(dbcp.isClosed());
+			assertFalse("Commons Pool's evictor isn't running", evictors().isEmpty());
+
+			pool.close();
+
+			assertTrue(dbcp.isClosed());
+			if (onlyPool) {
+				for (Thread evictor : evictors())
+					evictor.join(10_000L);
+				assertTrue(evictors().toString(), evictors().isEmpty());
+			}
+		} finally {
+			// Closing twice does nothing
+			pool.close();
 		}
-		BasicDataSource dbcp = (BasicDataSource) pool.getWrappedDataSource();
-		assertFalse(dbcp.isClosed());
-		assertFalse("Commons Pool's evictor isn't running", evictors().isEmpty());
-
-		pool.close();
-
-		assertTrue(dbcp.isClosed());
-		for (Thread evictor : evictors())
-			evictor.join(10_000L);
-		assertTrue(evictors().toString(), evictors().isEmpty());
 	}
 
 	private static List<Thread> evictors() {
