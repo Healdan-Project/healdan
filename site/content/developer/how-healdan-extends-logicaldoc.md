@@ -320,12 +320,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     every file saying which backend holds it, the held copies, and the showings of recovery keys.
     Its setup steps join `healdan-core`'s `SeedRunner.ORDER` by name, and do nothing unless LogicalDOC's store is
     `HealdanStorage`.
-  - **Two hooks in `healdan-core`.** At a real start, after the migrations and setup steps, `HealdanStartup.start()`
-    calls each `HealdanStartListener` bean: `healdan-storage`'s `StorageStartup` checks every backend, then starts the
-    mover, the checks of failing backends, the purge, the alert and the nightly check. Tests call
-    `HealdanStartup.run()`, which calls no listener, so they start no thread. And LogicalDOC restores a folder tree
-    from the trash with JDBC, telling no folder listener, so `HealdanHooksImpl.afterFolderRestore` calls each
-    `FolderTreeListener` bean with the tree's documents: `StoreTracking` works their Stores out again, in case the
+  - **Two hooks in `healdan-core`.** At a real start, after the migrations and setup steps and once Spring has made
+    every bean, `HealdanStartup` calls each `HealdanStartListener` bean: `healdan-storage`'s `StorageStartup` checks
+    every backend, then starts the mover, the checks of failing backends, the purge, the alert and the nightly check.
+    Tests call `HealdanStartup.run()`, which calls no listener, so they start no thread. And LogicalDOC restores a
+    folder tree from the trash with JDBC, telling no folder listener, so `HealdanHooksImpl.afterFolderRestore` calls
+    each `FolderTreeListener` bean with the tree's documents: `StoreTracking` works their Stores out again, in case the
     tree came back into another Store.
   - **A hold inside LogicalDOC's transaction is undone if it rolls back.** `Held.hold` moves a local backend's or
     staging's copy under `.held/` at once, holding the file's lock, while its `hd_storage_held` row and the delete of
@@ -757,8 +757,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     and last, and whether and by whom it was resolved. `hd_error_hour` counts each fault's errors in each hour, in
     UTC, for the time windows, each hour written as UTC's own date and time, so the server's clocks going back can't
     make two hours one. `ErrorStore` reads and writes them.
-  - **Errors are caught as they're logged** (`com.logicaldoc.healdan.admin.errors`). At a real start `ErrorWriter`, a
-    `HealdanStartListener`, attaches `ErrorCapture`'s Log4j appender in code, so `log.xml` isn't edited, for `ERROR`
+  - **Errors are caught as they're logged** (`com.logicaldoc.healdan.admin.errors`). At a real start, right
+    after the setup steps, `HealdanStartup` attaches `ErrorCapture`'s Log4j appender in code (`ErrorWriter`, a
+    `HealdanStartListener`, writes what it catches once Spring has made every bean), so `log.xml` isn't edited, for `ERROR`
     and above: to the root logger, and to every logger whose additivity is false, such as the Indexer's, whose events
     never reach the root (36 in the webapp's `log.xml`). When the logging configuration is reloaded, a listener on the
     context attaches a new instance, but only if the root lacks one, as attaching makes Log4j tell the listener
@@ -1164,10 +1165,14 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   parses, and two threads doing that at once, as the Indexer's two do after a start, can leave it without some file
   types for good. Without `pdf`, its `CatchAllParser` converts a PDF to PDF and asks for a parser again, each time on
   a new thread that waits for the next, until the server can start no more threads. So at a real start, after the
-  setup steps and before its workers start, `HealdanStartup.start()` fills the factory once, with every plugin's
+  setup steps and before its workers start, `HealdanStartup.prepare()` fills the factory once, with every plugin's
   parsers. LogicalDOC's scheduler, and with it the Indexer, starts only once the Spring context has started, and
   requests come only once Tomcat has deployed the webapp. A filled factory is never empty again, so LogicalDOC never
   fills it again. `HealdanStartupParsersTest` checks it.
+- **Healdan's workers start once Spring has made every bean**, in `HealdanStartup.afterSingletonsInstantiated()`. While
+  Spring is still making beans, it lets another thread that asks for one make it without the lock the starting thread
+  holds. If the starting thread asks for the same bean just then, Spring can keep the bean without its transactions,
+  and every call to it fails until the next restart. `HealdanStartupWorkersTest` checks the order.
 - **`HealdanHooks`** in `logicaldoc-core` lets the few places in LogicalDOC that write without telling its
   listeners ask Healdan first. Every refusal throws `HealdanVetoException`, which the document and folder DAOs roll
   back on.
