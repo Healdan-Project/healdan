@@ -838,6 +838,11 @@ check "... and a sign-in since the restart" test "$(compose exec -T app sh -c 'c
   && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) | grep -a "Application started and ready\|Created new session" \
   | tail -n 1' | grep -c 'INFO .*Created new session')" = 1
 check "... and no normal event as a warning" test "$(log_events 'WARN ' "$normal_events")" = 0
+# setenv.sh quiets two libraries' notices that call for nothing: Java's warning of the search library's call to
+# sun.misc.Unsafe, as the restart opened the index it made, and ESAPI's lines as it loaded
+app_output=$(compose logs app 2>&1)
+check "the start has no warning of sun.misc.Unsafe" lacks 'sun\.misc\.Unsafe' "$app_output"
+check "... and no lines of ESAPI's" lacks 'ESAPI: ' "$app_output"
 check "login.nocache.js is revalidated on every load again" test "$(cache_control "$LOADER")" = no-cache
 check "the Content-Security-Policy has object-src 'none' again" \
   grep -qx "object-src 'none'" <(csp_directives "$BASE/login.jsp")
