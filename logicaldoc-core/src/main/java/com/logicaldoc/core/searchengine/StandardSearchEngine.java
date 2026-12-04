@@ -419,7 +419,10 @@ public class StandardSearchEngine implements SearchEngine {
         try {
             Directory directory = getIndexDataDirectory();
             if (isLocked())
-                directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
+                // Healdan edit: in turn with the checks, as this takes the lock for an instant too
+                synchronized (lockChecks) {
+                    directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
+                }
         } catch (Exception e) {
             // Healdan edit: write.lock stays, as it's Solr's own lock too; init and close delete it
             log.warn("unlock {}", e.getMessage());

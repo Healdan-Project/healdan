@@ -24,7 +24,11 @@ import com.logicaldoc.core.searchengine.StandardSearchEngine;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.SessionStatus;
 import com.logicaldoc.core.security.authentication.AuthenticationChain;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserEvent;
+import com.logicaldoc.core.security.user.UserHistoryDAO;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
 
@@ -43,20 +47,44 @@ public class NormalEventsLogTest extends AbstractHealdanTestCase {
 			String sid = signIn(user).getSid();
 			SessionManager.get().kill(sid);
 
-			assertLogged(log, "INFO Created new session " + sid + " for user " + user);
-			assertLogged(log, "INFO Killed session " + sid + " of user " + user);
+			assertLogged(log, "INFO Created new session " + Session.sidLabel(sid) + " for user " + user);
+			assertLogged(log, "INFO Killed session " + Session.sidLabel(sid) + " of user " + user);
+			assertNoSid(log, sid);
 		}
 	}
 
 	@Test
 	public void testASessionThatExpires() throws Exception {
 		Session session = signIn(fx.user("normal").getUsername());
-		session.setLastRenew(new Date(0));
+		// The capture first, so the session timeout watchdog can't expire it unseen
 		try (LogCapture log = LogCapture.of(Session.class, Level.INFO)) {
+			session.setLastRenew(new Date(0));
 			SessionManager.get().getStatus(session.getSid());
 
-			assertLogged(log, "INFO Session " + session.getSid() + " expired");
+			assertLogged(log, "INFO Session " + Session.sidLabel(session.getSid()) + " expired");
+			assertNoSid(log, session.getSid());
 		}
+	}
+
+	/** Killing a session that already ended, as evicting one from memory does, signs nobody out again */
+	@Test
+	public void testKillingASessionThatEnded() throws Exception {
+		User user = fx.user("normal");
+		Session session = signIn(user.getUsername());
+		session.setLastRenew(new Date(0));
+		SessionManager.get().getStatus(session.getSid());
+		assertEquals(SessionStatus.EXPIRED, session.getStatus());
+
+		try (LogCapture managerLog = LogCapture.of(SessionManager.class, Level.INFO);
+				LogCapture sessionLog = LogCapture.of(Session.class, Level.INFO)) {
+			SessionManager.get().kill(session.getSid());
+
+			assertEquals(List.of(), managerLog.lines());
+			assertEquals(List.of(), sessionLog.lines());
+		}
+		assertEquals(SessionStatus.EXPIRED, session.getStatus());
+		assertEquals(List.of(),
+				UserHistoryDAO.get().findByUserIdAndEvent(user.getId(), UserEvent.LOGOUT.toString(), null));
 	}
 
 	@Test
@@ -107,5 +135,10 @@ public class NormalEventsLogTest extends AbstractHealdanTestCase {
 
 	private static void assertLogged(LogCapture log, String start) {
 		assertTrue(start + " in " + log.lines(), log.lines().stream().anyMatch(line -> line.startsWith(start)));
+	}
+
+	/** A session's whole id lets anyone who reads the log act as its user */
+	private static void assertNoSid(LogCapture log, String sid) {
+		assertTrue(sid + " in " + log.lines(), log.lines().stream().noneMatch(line -> line.contains(sid)));
 	}
 }

@@ -179,9 +179,21 @@ public class Session extends PersistentObject implements Comparable<Session> {
         return diffMinutes >= timeout;
     }
 
+    /**
+     * Healdan edit: the log names a session by the end of its id, as the whole id lets anyone who reads the log
+     * act as its user
+     * 
+     * @param sid the session's identifier
+     * 
+     * @return the identifier's last eight characters, after three dots
+     */
+    public static String sidLabel(String sid) {
+        return "..." + StringUtils.right(sid, 8);
+    }
+
     protected void setExpired() throws PersistenceException {
         // Healdan edit: a normal event is info
-        log.info("Session {} expired", getSid());
+        log.info("Session {} expired", sidLabel(getSid()));
         logWarn("Session expired");
 
         this.status = SessionStatus.EXPIRED;
@@ -192,7 +204,8 @@ public class Session extends PersistentObject implements Comparable<Session> {
     }
 
     public void setClosed() throws PersistenceException {
-        log.info("Session {} was closed", getSid());
+        // Healdan edit: named by its id's end
+        log.info("Session {} was closed", sidLabel(getSid()));
         logInfo("Session closed");
 
         this.status = SessionStatus.CLOSED;
@@ -260,7 +273,8 @@ public class Session extends PersistentObject implements Comparable<Session> {
 
         addOrUpdateDevice(user, client, history);
 
-        log.info("Session {} has been started", getSid());
+        // Healdan edit: named by its id's end
+        log.info("Session {} has been started", sidLabel(getSid()));
         logInfo("Session started");
     }
 

@@ -76,16 +76,24 @@ grep -vE '^[[:space:]]*(#|$)' "$LDOC_HOME/defaults/allowed-commands.txt" | while
 done
 # Sign-ins are logged as info, and log.xml keeps com.logicaldoc.core.security to warnings. One an earlier image made
 # lacks the loggers that let them through, so each is added on every start; a level an administrator set, for one of
-# them or for the package, stays.
-if grep -E 'name="com\.logicaldoc\.core\.security"' "$CONF/log.xml" | grep -qi 'level="warn"'; then
+# them or for the package, stays. Attributes may be in either quote, and the package's level is its start tag's own, not
+# an AppenderRef's. A logger is added only before a </Loggers> on a line of its own, and only when there's one: log4j
+# takes the last of two loggers with one name, so a second would override the administrator's.
+security='com\.logicaldoc\.core\.security'
+security_tag=$(grep -oE "<Logger([[:space:]]+[^>]*)?[[:space:]]name[[:space:]]*=[[:space:]]*[\"']${security}[\"'][^>]*>" \
+  "$CONF/log.xml" || true)
+if grep -qiE "[[:space:]]level[[:space:]]*=[[:space:]]*[\"']warn[\"']" <<<"$security_tag"; then
   for logger in SessionManager Session authentication.AuthenticationChain; do
     name=com.logicaldoc.core.security.$logger
-    grep -qF "name=\"$name\"" "$CONF/log.xml" && continue
-    if as_app sed -i "s|^\([[:space:]]*\)</Loggers>|\1  <Logger name=\"$name\" level=\"info\" additivity=\"true\" />\n&|" \
-      "$CONF/log.xml" && grep -qF "name=\"$name\"" "$CONF/log.xml"; then
+    named="[[:space:]]name[[:space:]]*=[[:space:]]*[\"']${name//./\\.}[\"']"
+    grep -qE "$named" "$CONF/log.xml" && continue
+    added="<Logger name=\"$name\" level=\"info\" additivity=\"true\" />"
+    if [ "$(grep -c '^[[:space:]]*</Loggers>' "$CONF/log.xml")" = 1 ] \
+      && as_app sed -i "s|^\([[:space:]]*\)</Loggers>|\1  $added\n&|" "$CONF/log.xml" \
+      && grep -qE "$named" "$CONF/log.xml"; then
       log "log.xml: $name logs at info"
     else
-      log "WARNING: could not add $name at info to $CONF/log.xml, so sign-ins are not logged"
+      log "WARNING: could not add $name at info to $CONF/log.xml, so its info lines are not logged"
     fi
   done
 fi

@@ -833,9 +833,10 @@ log_events() {
   compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log* | grep -acE -- "^[0-9.]+ [0-9:,]+ $1 .*($2)" || true' sh "$1" "$2"
 }
 check "dms.log has the shutdown as info" test "$(log_events INFO 'Shutting down the application')" -gt 0
-check "... and a sign-in since the restart" test "$(compose exec -T app sh -c \
-  'grep -a "Application started and ready\|Created new session" /opt/logicaldoc/repository/logs/dms.log | tail -n 1' \
-  | grep -c 'INFO .*Created new session')" = 1
+# The rolled files too, oldest first, as dms.log rolls at 5 MB
+check "... and a sign-in since the restart" test "$(compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs \
+  && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) | grep -a "Application started and ready\|Created new session" \
+  | tail -n 1' | grep -c 'INFO .*Created new session')" = 1
 check "... and no normal event as a warning" test "$(log_events 'WARN ' "$normal_events")" = 0
 check "login.nocache.js is revalidated on every load again" test "$(cache_control "$LOADER")" = no-cache
 check "the Content-Security-Policy has object-src 'none' again" \

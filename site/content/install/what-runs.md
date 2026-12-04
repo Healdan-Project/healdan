@@ -90,7 +90,11 @@ Normal events, such as a person signing in or the server stopping, are logged as
 The app adds three loggers to an older `log.xml` at its start, so that sign-ins still reach `dms.log`:
 `com.logicaldoc.core.security.SessionManager`, `com.logicaldoc.core.security.Session` and
 `com.logicaldoc.core.security.authentication.AuthenticationChain`. To log less, set one's `level` to `warn` and restart;
-the app leaves a level you set as it is.
+the app leaves a level you set as it is. Each has a level of its own, so setting `com.logicaldoc.core.security` to
+`debug` doesn't reach them: to look into a sign-in that fails, set all three to `debug` too.
+
+The log names a session by the last eight characters of its id, such as `...4f2a9c1e`, as the whole id would let
+anyone who reads the log act as that person until the session ends.
 
 ## Office Previews
 
