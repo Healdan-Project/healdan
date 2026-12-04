@@ -408,6 +408,12 @@ echo "Garage started and set up in ${garage_started%%$'\n'*} s"
 
 echo "== 2. login page and the API"
 check "GET /login.jsp is 200" test "$(http_code "$BASE/login.jsp")" = 200
+# The search engine's start: Solr's HTTP clients check certificates (setenv.sh), so Jetty doesn't warn that they don't
+dms_log_has() { # <fixed text>: how many lines of dms.log hold it
+  compose exec -T app sh -c 'grep -acF -- "$1" /opt/logicaldoc/repository/logs/dms.log || true' sh "$1"
+}
+check "the search engine started" test "$(dms_log_has 'The full-text search engine has been initialized')" -gt 0
+check "... and Solr's HTTP clients trust no certificate blindly" test "$(dms_log_has 'org.eclipse.jetty.util.ssl')" = 0
 # The image's health check runs every 30 seconds. One that started an HTTP session would leave 60 open, and LogicalDOC
 # logs a warning as each ends.
 health_path=$(docker inspect -f '{{json .Config.Healthcheck.Test}}' "$(compose ps -q app)" \
