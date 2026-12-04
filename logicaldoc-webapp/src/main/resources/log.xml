@@ -760,6 +760,10 @@
     <Logger name="com.logicaldoc.web" level="info" additivity="true" />
     <Logger name="com.logicaldoc.webdav" level="info" additivity="true" />
     <Logger name="com.logicaldoc.core.security" level="warn" additivity="true" />
+    <!-- Healdan edit: sign-ins are info, so these say info. docker/entrypoint.sh adds them to an older log.xml. -->
+    <Logger name="com.logicaldoc.core.security.SessionManager" level="info" additivity="true" />
+    <Logger name="com.logicaldoc.core.security.Session" level="info" additivity="true" />
+    <Logger name="com.logicaldoc.core.security.authentication.AuthenticationChain" level="info" additivity="true" />
     <Logger name="com.logicaldoc.enterprise.security" level="info" additivity="true" />
     <Logger name="org.jgroups.protocols" level="error" additivity="true" />
     <Logger name="org.apache.pdfbox" level="error" additivity="true" />

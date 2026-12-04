@@ -341,11 +341,12 @@ public class UploadServlet extends HttpServlet implements SessionListener {
     public void onSessionClosed(Object sid) {
         File uploadDir = getUploadDir(sid.toString());
         try {
+            // Healdan edit: the folder is named by the session's id, so the log names neither but by its id's end
             if (log.isDebugEnabled())
-                log.debug("Delete temprary upload folder {} on session {} closed", uploadDir.getAbsolutePath(), sid);
+                log.debug("Delete temprary upload folder of session {} closed", Session.sidLabel(sid.toString()));
             FileUtils.forceDelete(uploadDir);
         } catch (Exception e) {
-            log.warn("Unable to clean the upload folder {} for SID {}", uploadDir.getAbsolutePath(), sid);
+            log.warn("Unable to clean the upload folder of session {}", Session.sidLabel(sid.toString()));
         }
     }
 }

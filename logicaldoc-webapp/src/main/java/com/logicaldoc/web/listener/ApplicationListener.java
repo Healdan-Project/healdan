@@ -68,7 +68,8 @@ public class ApplicationListener implements ServletContextListener, HttpSessionL
     }
 
     public static void onShutdown() {
-        log.warn("Shutting down the application");
+        // Healdan edit: a normal event is info, here and through the rest of a shutdown
+        log.info("Shutting down the application");
 
         /*
          * Try to shutdown the DB connection
@@ -83,7 +84,7 @@ public class ApplicationListener implements ServletContextListener, HttpSessionL
                 dbInit.setPassword(config.getProperty("jdbc.password"));
 
                 dbInit.executeSql("shutdown compact");
-                log.warn("Embedded database stopped");
+                log.info("Embedded database stopped");
             } else if (config.getProperty(JDBC_URL).contains("jdbc:mysql")) {
                 com.mysql.cj.jdbc.AbandonedConnectionCleanupThread.uncheckedShutdown();
             }
@@ -116,13 +117,13 @@ public class ApplicationListener implements ServletContextListener, HttpSessionL
             }
         }
 
-        log.warn("Application stopped");
+        log.info("Application stopped");
     }
 
     private static void interruptThread(Thread thread) {
         try {
             thread.interrupt();
-            log.warn("Killed thread {}", thread.getName());
+            log.info("Killed thread {}", thread.getName());
         } catch (Exception e) {
             log.warn("Error killing {}", thread.getName());
         }
@@ -131,8 +132,8 @@ public class ApplicationListener implements ServletContextListener, HttpSessionL
     private static void registerDriver(Driver driver) {
         try {
             DriverManager.deregisterDriver(driver);
-            if (log.isWarnEnabled())
-                log.warn(String.format("Driver %s unregistered", driver.getClass().getName()));
+            if (log.isInfoEnabled())
+                log.info(String.format("Driver %s unregistered", driver.getClass().getName()));
         } catch (SQLException ex) {
             log.warn(String.format("Error unregistering driver %s", driver), ex);
         }
