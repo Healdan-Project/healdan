@@ -278,8 +278,9 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   `?unresolved=true`), Server Log, Audit Trail and Background Jobs, the Classic Interface for every other, and stuck
   files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest` does too.
   `CachedTest` checks what's kept: one ask per period however many read, the last answer while it's asked again, none
-  older than two periods, a failure kept like an answer, `forget()`, a change it's told of read at the next ask, and a
-  clock set back. `WordsTest` checks the tiles' words, and `ProviderClientTest` that `answers` fetches a provider's
+  older than two periods, a read still running after a period answered at once as stuck (`Cached.Stuck`) and given up
+  on and read again after ten, a failure kept like an answer, `forget()`, a change it's told of read at the next ask,
+  and a clock set back. `WordsTest` checks the tiles' words, and `ProviderClientTest` that `answers` fetches a provider's
   discovery document afresh and remembers a failure for 30 seconds.
 - **`UsageSummaryTest`** checks the Usage: nothing before the first summary, the totals, 30 days of documents,
   storage by Store with the backends the storage port names and a port that fails, the busiest matters, each matter's

@@ -86,11 +86,15 @@ public class CachedTest {
 		CountDownLatch held = new CountDownLatch(1);
 		gate.set(held);
 		later(MAX_AGE);
-		CompletableFuture<Outcome<Integer>> stale = cached.outcome();
-		assertTrue(stale.isDone());
-		assertSame(first, stale.get());
-		assertSame(first, cached.outcome().get());
-		held.countDown();
+		try {
+			CompletableFuture<Outcome<Integer>> stale = cached.outcome();
+			assertTrue(stale.isDone());
+			assertSame(first, stale.get());
+			assertSame(first, cached.outcome().get());
+		} finally {
+			// So a failed assertion never leaves the read parked
+			held.countDown();
+		}
 
 		assertEquals(Integer.valueOf(2), awaitValue(cached, 2));
 		assertEquals(2, asked.get());
@@ -127,11 +131,16 @@ public class CachedTest {
 		CountDownLatch hanging = new CountDownLatch(1);
 		gate.set(hanging);
 		later(MAX_AGE.multipliedBy(2).minusSeconds(1));
-		assertTrue("still served", cached.outcome().isDone());
-		later(Duration.ofSeconds(1));
-		CompletableFuture<Outcome<Integer>> waiting = cached.outcome();
-		assertFalse("too old", waiting.isDone());
-		hanging.countDown();
+		CompletableFuture<Outcome<Integer>> waiting;
+		try {
+			assertTrue("still served", cached.outcome().isDone());
+			later(Duration.ofSeconds(1));
+			waiting = cached.outcome();
+			assertFalse("too old", waiting.isDone());
+		} finally {
+			// So a failed assertion never leaves the read parked
+			hanging.countDown();
+		}
 		assertEquals(Integer.valueOf(2), get(waiting).value());
 	}
 
@@ -150,23 +159,30 @@ public class CachedTest {
 		}, now::get);
 
 		CompletableFuture<Outcome<Integer>> first = cached.outcome();
-		assertFalse(first.isDone());
-		// The read runs on a thread of its own, which may not have begun yet
-		assertTrue("the first read never began", firstBegun.await(10, TimeUnit.SECONDS));
+		Outcome<Integer> again;
+		try {
+			assertFalse(first.isDone());
+			// The read runs on a thread of its own, which may not have begun yet
+			assertTrue("the first read never began", firstBegun.await(10, TimeUnit.SECONDS));
 
-		later(MAX_AGE);
-		CompletableFuture<Outcome<Integer>> stuck = cached.outcome();
-		assertTrue("not waited for", stuck.isDone());
-		assertTrue(String.valueOf(stuck.get().failure()), stuck.get().failure() instanceof Cached.Stuck);
-		assertEquals(1, started.get());
+			later(MAX_AGE);
+			CompletableFuture<Outcome<Integer>> stuck = cached.outcome();
+			assertTrue("not waited for", stuck.isDone());
+			assertTrue(String.valueOf(stuck.get().failure()), stuck.get().failure() instanceof Cached.Stuck);
+			// Only confirms the first read: a second one started here would count itself on its own thread, maybe
+			// later; the count of two below, once a read has been waited for, is what would show it
+			assertEquals(1, started.get());
 
-		later(MAX_AGE.multipliedBy(Cached.ABANDON_AFTER - 1L));
-		Outcome<Integer> again = get(cached.outcome());
-		assertEquals(Integer.valueOf(1), again.value());
-		assertEquals(2, started.get());
+			later(MAX_AGE.multipliedBy(Cached.ABANDON_AFTER - 1L));
+			again = get(cached.outcome());
+			assertEquals(Integer.valueOf(1), again.value());
+			assertEquals(2, started.get());
+		} finally {
+			// So a failed assertion never leaves the first read parked
+			hanging.countDown();
+		}
 
 		// The read given up on, when it ends at last, is kept by nobody
-		hanging.countDown();
 		assertEquals(Integer.valueOf(2), get(first).value());
 		assertSame(again, get(cached.outcome()));
 	}
