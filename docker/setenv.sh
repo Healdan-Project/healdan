@@ -10,6 +10,9 @@
 # healdan.storageStaging, healdan.storageCache and healdan.storageKeys: healdan-storage's folders. Staging, where a
 # save waits for the mover to take it to its Store's backend, is in the repository volume and the backend key files in
 # the configuration volume, so backups take both; the read cache is a volume of its own, which they leave out.
+# solr.ssl.checkPeerName and solr.jetty.ssl.verifyClientHostName: Solr's HTTP clients, which the embedded search engine
+# makes at its start and never uses, check a server's certificate and name. Unset, Solr makes them trust any
+# certificate, and Jetty warns about each at every start.
 # --sun-misc-unsafe-memory-access=allow and org.owasp.esapi.logSpecial.discard quiet two libraries' notices at every
 # start. They come before the environment's CATALINA_OPTS, so a value there wins, as the JVM takes the last of each.
 # Lucene 8, the search index's library, unmaps its files with sun.misc.Unsafe::invokeCleaner, which Java 25 warns of
@@ -24,3 +27,4 @@
 CATALINA_OPTS="--sun-misc-unsafe-memory-access=allow -Dorg.owasp.esapi.logSpecial.discard=true ${CATALINA_OPTS:-}"
 CATALINA_OPTS="$CATALINA_OPTS -Dfile.encoding=UTF-8 -Dhealdan.trustedProxies=$(cat /opt/logicaldoc/run/trusted-proxies 2>/dev/null) -Dhealdan.secretKey=/opt/logicaldoc/conf/healdan-secret.key"
 CATALINA_OPTS="$CATALINA_OPTS -Dhealdan.storageStaging=/opt/logicaldoc/repository/staging -Dhealdan.storageCache=/opt/logicaldoc/cache -Dhealdan.storageKeys=/opt/logicaldoc/conf/healdan-storage-keys"
+CATALINA_OPTS="$CATALINA_OPTS -Dsolr.ssl.checkPeerName=true -Dsolr.jetty.ssl.verifyClientHostName=HTTPS"

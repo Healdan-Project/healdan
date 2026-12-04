@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,9 @@ import jakarta.servlet.http.HttpSession;
  * @author Marco Meschieri - LogicalDOC
  * @since 4.6
  */
+// Healdan edit: made after the thread pools, so its @PreDestroy ends the open sessions before theirs stops the pools,
+// which each session's sign-out event goes to
+@DependsOn("threadPools")
 @Component("sessionManager")
 public class SessionManager extends ConcurrentHashMap<String, Session> {
 
