@@ -118,6 +118,11 @@ public class SystemLoadMonitor {
 		if (tracker != null)
 			try {
 				tracker.end();
+				// Healdan edit: woken from its second's sleep and waited for, so it has ended when the web app stops
+				tracker.interrupt();
+				tracker.join(5000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
 			} catch (Exception e) {
 				// Nothing to do
 			}
@@ -129,7 +134,8 @@ public class SystemLoadMonitor {
 	 */
 	class LoadTracker extends Thread {
 
-		private boolean running = true;
+		// Healdan edit: volatile, as stop() sets it from another thread
+		private volatile boolean running = true;
 
 		public boolean isRunning() {
 			return running;

@@ -114,8 +114,16 @@ public class ConnectionPool implements DataSource, Closeable {
 
 	@Override
 	public void close() throws IOException {
-		if (getWrappedDataSource() instanceof Closeable closeable) {
-			closeable.close();
+		// Healdan edit: AutoCloseable, as DBCP's BasicDataSource isn't Closeable, and the pool was never closed: its
+		// connections stayed open, and Commons Pool's evictor thread ran on after the web app stopped
+		if (getWrappedDataSource() instanceof AutoCloseable closeable) {
+			try {
+				closeable.close();
+			} catch (IOException e) {
+				throw e;
+			} catch (Exception e) {
+				throw new IOException(e);
+			}
 		}
 	}
 

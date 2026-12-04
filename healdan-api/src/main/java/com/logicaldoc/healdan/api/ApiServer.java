@@ -70,11 +70,15 @@ public class ApiServer implements ApplicationContextAware {
 		factory.setProperties(properties());
 
 		// Nothing CXF does while building may fall back on the default bus
-		Bus previous = BusFactory.getAndSetThreadDefaultBus(bus);
+		BusFactory.setThreadDefaultBus(bus);
 		try {
 			return factory.create();
 		} finally {
-			BusFactory.setThreadDefaultBus(previous);
+			// Leaves the thread with no bus of its own, as CXF's servlets leave a request's thread, so a later ask on it
+			// gets the default bus. Putting back the bus it had would keep CXF's ThreadLocal: Tomcat's start-up thread,
+			// which starts the servlet and lives until the shutdown, kept one, which Tomcat's leak check reported as
+			// SEVERE at every shutdown. The thread had no bus anyone chose: each bus CXF makes becomes its thread's
+			BusFactory.setThreadDefaultBus(null);
 		}
 	}
 
