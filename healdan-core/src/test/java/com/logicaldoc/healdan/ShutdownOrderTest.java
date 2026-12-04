@@ -15,6 +15,7 @@ import org.springframework.context.support.AbstractApplicationContext;
 import com.logicaldoc.core.runtime.Aspect;
 import com.logicaldoc.core.runtime.RunLevel;
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.support.HealdanFixtures;
@@ -40,11 +41,13 @@ public class ShutdownOrderTest extends AbstractHealdanTestCase {
 				LogCapture sessions = LogCapture.of(SessionManager.class, Level.INFO)) {
 			((AbstractApplicationContext) context).close();
 
-			assertTrue(sessions.lines().toString(),
-					sessions.lines().stream().anyMatch(l -> l.contains("Killed session") && l.contains(user)));
-			assertTrue(pools.lines().toString(), pools.lines().stream().anyMatch(l -> l.contains("Shutting down")));
+			// This session's end, which names it by its id's end
+			String killed = "Killed session " + Session.sidLabel(sid) + " of user " + user + " ";
+			assertTrue(sessions.lines().toString(), sessions.lines().stream().anyMatch(l -> l.contains(killed)));
+			// The pool its sign-out went to was running when the pools stopped: none starts after
+			assertTrue(pools.lines().toString(),
+					pools.lines().contains("INFO Killing all the threads of pool EventCollector"));
 			assertEquals(List.of(), pools.lines().stream().filter(l -> l.startsWith("ERROR")).toList());
 		}
-		assertTrue(sid != null);
 	}
 }

@@ -30,11 +30,22 @@ Classic Interface's websocket endpoint, telling browsers that are about to lose 
 | File | Change |
 | --- | --- |
 | `logicaldoc-core/.../security/SessionManager.java` (upstream) | `@DependsOn("threadPools")`, so Spring makes the pools first and destroys them after the session manager, whose `@PreDestroy` ends the sessions **(call)** |
+| `logicaldoc-core/.../threading/ThreadPools.java` (upstream) | Once `shutdown()` runs, `getPool` hands out and makes no pool, whatever its name, and `shutdown()` takes the pools under `getPool`'s lock, so none is added while it walks them **(call)** |
 
 The pools still stop at shutdown. A sign-out's event is now submitted while its pool runs, and the pool's
 `shutdownNow` ends it with the rest.
 
+No pool outlives the shutdown. CE made a new pool for a name it hadn't seen, which nothing then stopped: the sign-outs
+did that when no event had started the `EventCollector` pool before. A call after the shutdown now gets
+`ThreadPoolNotAvailableException`, which `execute` and `schedule` log as they did for a pool already shut down. CE also
+walked the pools without the lock under which `getPool` adds one, so a pool made meanwhile could stop the walk with a
+`ConcurrentModificationException` and leave the rest running.
+
 ## 4. Tests
 
 - `ShutdownOrderTest` (`healdan-core`): with events gathered, as on a server, closing the context kills the open
-  session and `ThreadPools` logs no error. It failed with the error before the change.
+  session, named by its id's end, the `EventCollector` pool is among those stopped, and `ThreadPools` logs no error. It
+  failed with the error before the change.
+- `ThreadPoolsTest` (`logicaldoc-core`, in `UPSTREAM_TESTS`): after `shutdown()`, `getPool` refuses a pool it had and
+  one it hadn't, and every pool another thread made while the pools shut down is shut down, that thread getting none
+  after.

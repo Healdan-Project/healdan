@@ -1,6 +1,8 @@
 package com.logicaldoc.core.threading;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -54,6 +56,12 @@ public class ThreadPools {
      */
     private Map<String, Future<?>> monitoredFutures = new HashMap<>();
 
+    /**
+     * Healdan edit: set once the pools are shut down, after which no pool is
+     * made or handed out. Guarded by this object's lock, as {@link #pools} is.
+     */
+    private boolean stopped = false;
+
     @Resource(name = "config")
     protected ContextProperties config;
 
@@ -78,6 +86,10 @@ public class ThreadPools {
      *         shutdown
      */
     public synchronized ThreadPoolExecutor getPool(String name) throws ThreadPoolNotAvailableException {
+        // Healdan edit: none once the pools are shut down, as nothing would stop a new one
+        if (stopped)
+            throw new ThreadPoolNotAvailableException(name);
+
         ThreadPoolExecutor pool = pools.get(name);
 
         if (pool != null) {
@@ -186,8 +198,15 @@ public class ThreadPools {
      */
     @PreDestroy
     public void shutdown() {
-        log.info("Shutting down {} thread pools", pools.size());
-        for (Map.Entry<String, ThreadPoolExecutor> entry : pools.entrySet()) {
+        // Healdan edit: the pools are taken under getPool's lock, so none is added while they're walked or after
+        List<Map.Entry<String, ThreadPoolExecutor>> entries;
+        synchronized (this) {
+            stopped = true;
+            entries = new ArrayList<>(pools.entrySet());
+        }
+
+        log.info("Shutting down {} thread pools", entries.size());
+        for (Map.Entry<String, ThreadPoolExecutor> entry : entries) {
             log.info("Killing all the threads of pool {}", entry.getKey());
 
             ExecutorService pool = entry.getValue();
