@@ -139,15 +139,20 @@ public class CachedTest {
 	@Test
 	public void testAStuckReadIsntWaitedFor() throws Exception {
 		CountDownLatch hanging = new CountDownLatch(1);
+		CountDownLatch firstBegun = new CountDownLatch(1);
 		AtomicInteger started = new AtomicInteger();
 		Cached<Integer> cached = new Cached<>("a count", MAX_AGE, () -> {
-			if (started.incrementAndGet() == 1)
+			if (started.incrementAndGet() == 1) {
+				firstBegun.countDown();
 				hanging.await(30, TimeUnit.SECONDS);
+			}
 			return asked.incrementAndGet();
 		}, now::get);
 
 		CompletableFuture<Outcome<Integer>> first = cached.outcome();
 		assertFalse(first.isDone());
+		// The read runs on a thread of its own, which may not have begun yet
+		assertTrue("the first read never began", firstBegun.await(10, TimeUnit.SECONDS));
 
 		later(MAX_AGE);
 		CompletableFuture<Outcome<Integer>> stuck = cached.outcome();
