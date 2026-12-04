@@ -884,18 +884,14 @@ statement PostgreSQL logged after it, to the patterns in `docker/tests/db-log-ex
 PostgreSQL's log, steps 1 to 7: 62 lines read, 0 ERROR lines, 0 expected and 0 unexpected
 ```
 
-- **The list** holds what may appear, each pattern with its reason: today only LogicalDOC's `StatsCollector`, which
-  30 minutes after a start, then every 12 hours, counts twelve tables this edition doesn't have, each count failing
-  and then asked again twice in the transaction it ended. A run meets them only if its app has been up that long,
-  and the patterns were taken from a stack with the task's delay shortened. Nothing
-  Healdan does in the ordinary way may be on the list: a line no pattern matches is a finding, not a pattern to add.
+- **The list** holds what may appear, each pattern with its reason. It's empty today. Nothing Healdan does in the
+  ordinary way may be on the list: a line no pattern matches is a finding, not a pattern to add.
   A line's `DETAIL`, which can quote a row's values, is left out.
-- **A line no pattern matches fails the run.** After how many lines each pattern matched (the `…` here), the check
+- **A line no pattern matches fails the run.** After how many lines each pattern matched, the check
   prints each unexpected line, the first 50, with the first line of its statement:
 
   ```text
-  PostgreSQL's log, steps 1 to 7: 70 lines read, 4 ERROR lines, 3 expected and 1 unexpected
-    …
+  PostgreSQL's log, steps 1 to 7: 70 lines read, 1 ERROR lines, 0 expected and 1 unexpected
     unexpected, which fail the run:
       2026-11-20 17:05:43.256 UTC [107] ERROR:  relation "hd_no_such_table" does not exist at character 21 STATEMENT:  select hd_name from hd_no_such_table where hd_id = 1
   FAIL  PostgreSQL's log, steps 1 to 7, has no ERROR line but those docker/tests/db-log-expected.txt expects (17:05:43 UTC)

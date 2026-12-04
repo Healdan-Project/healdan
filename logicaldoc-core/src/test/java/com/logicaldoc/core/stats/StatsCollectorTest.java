@@ -71,6 +71,15 @@ public class StatsCollectorTest extends AbstractCoreTestCase {
 	}
 
 	@Test
+	public void testCountsNoMissingTables() {
+		// Healdan: the counts of features this edition has no tables for fed only the upload
+		try (LogCapture log = new LogCapture(StatsCollector.class)) {
+			testSubject.run();
+			assertEquals(List.of(), log.getMessages().stream().filter(m -> m.contains("Unable to calculate")).toList());
+		}
+	}
+
+	@Test
 	public void testLogsNoRegistration() {
 		// Healdan: nothing is sent, so nothing logs what would have been, the registration's email included
 		ContextProperties config = Context.get().getConfig();

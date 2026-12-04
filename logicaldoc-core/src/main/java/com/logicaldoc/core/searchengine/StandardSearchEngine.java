@@ -81,6 +81,9 @@ public class StandardSearchEngine implements SearchEngine {
 
     protected EmbeddedSolrServer server;
 
+    // Healdan edit: the checks of the index's lock take it for an instant, so they take turns
+    private final Object lockChecks = new Object();
+
     protected StandardSearchEngine() {
     }
 
@@ -404,10 +407,13 @@ public class StandardSearchEngine implements SearchEngine {
 
     @Override
     public synchronized void unlock() {
+        // Healdan edit: in turn with the other checks
         try {
             Directory directory = getIndexDataDirectory();
-            if (isLocked())
-                directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
+            synchronized (lockChecks) {
+                if (isLocked())
+                    directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
+            }
         } catch (Exception e) {
             log.warn("unlock {}", e.getMessage());
             FileUtil.delete(new File(getIndexDataFolder(), "write.lock"));
@@ -430,8 +436,11 @@ public class StandardSearchEngine implements SearchEngine {
 
     private boolean obtainLock(Directory directory) throws IOException {
         boolean result = false;
+        // Healdan edit: in turn with the other checks
         try {
-            directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
+            synchronized (lockChecks) {
+                directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
+            }
             result = true;
         } catch (LockObtainFailedException failed) {
             result = false;
