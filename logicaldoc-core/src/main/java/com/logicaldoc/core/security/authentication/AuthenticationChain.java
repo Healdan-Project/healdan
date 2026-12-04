@@ -300,10 +300,11 @@ public class AuthenticationChain extends AbstractAuthenticator {
             authenticators.add(context.getBean(ApiKeyAuthenticator.class));
         }
 
+        // Healdan edit: a normal event is info
         for (Authenticator auth : authenticators) {
-            log.warn("Added authenticator {}", auth.getClass().getSimpleName());
+            log.info("Added authenticator {}", auth.getClass().getSimpleName());
         }
-        log.warn("Authentication chain initialized");
+        log.info("Authentication chain initialized");
     }
 
     @Override

@@ -31,7 +31,7 @@ something unusual happened; a normal event is info.
 
 | File | Change |
 | --- | --- |
-| `logicaldoc-core/.../searchengine/StandardSearchEngine.java` (upstream) | the checks in `obtainLock` and Check Index's taking of the lock (`openCheckIndex`) take turns on a lock of their own, so a check never waits for indexing; `unlock` no longer deletes `write.lock`, which is Solr's own lock too, so a task that ended while Check Index ran stopped Solr's writes (`init` and `close` still delete it) **(call)** |
+| `logicaldoc-core/.../searchengine/StandardSearchEngine.java` (upstream) | the checks in `obtainLock`, Check Index's taking of the lock (`openCheckIndex`) and `unlock`'s own take turns on a lock of their own, so a check never waits for indexing; `unlock` no longer deletes `write.lock`, which is Solr's own lock too, so a task that ended while Check Index ran stopped Solr's writes (`init` and `close` still delete it) **(call)** |
 | `logicaldoc-core/.../stats/StatsCollector.java` (upstream) | `runTask` no longer calls `collectFeatureUsageStats`; the methods stay, unused, to keep syncs cheap **(call)** |
 | `healdan-core/.../healdan/web/HealthServlet.java` (new) | `/api/health`: `200` while the database answers and `503` while it doesn't, with no session and no log line; it asks on a connection of its own that gives up after 3 seconds, so neither a pool's dead connections nor a full pool counts; only the server itself is answered, anyone else gets `404` **(call)** |
 | `Dockerfile` | the health check asks `/api/health` **(call)** |
