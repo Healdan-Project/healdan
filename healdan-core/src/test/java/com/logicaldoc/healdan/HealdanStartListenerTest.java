@@ -16,6 +16,7 @@ import java.util.List;
 import org.junit.Test;
 import org.springframework.stereotype.Component;
 
+import com.logicaldoc.healdan.admin.errors.ErrorCapture;
 import com.logicaldoc.healdan.db.HealdanMigrator;
 import com.logicaldoc.healdan.email.EmailIndexWorker;
 import com.logicaldoc.healdan.preview.PreviewWorker;
@@ -162,7 +163,7 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 		try {
 			HealdanStartup startup = new HealdanStartup(new HealdanMigrator(TestDatabase.dataSource(empty)),
 					Context.get(SeedRunner.class), Context.get(PreviewWorker.class),
-					Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class));
+					Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class), Context.get(ErrorCapture.class));
 			start(startup);
 
 			assertEquals(List.of(), recorder().calls());

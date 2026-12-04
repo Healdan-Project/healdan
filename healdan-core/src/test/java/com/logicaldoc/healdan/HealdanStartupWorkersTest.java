@@ -4,18 +4,28 @@
 package com.logicaldoc.healdan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.Test;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import javax.sql.DataSource;
 
+import org.junit.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.logicaldoc.healdan.admin.errors.ErrorCapture;
 import com.logicaldoc.healdan.db.HealdanMigrator;
+import com.logicaldoc.healdan.email.EmailIndex;
 import com.logicaldoc.healdan.email.EmailIndexWorker;
 import com.logicaldoc.healdan.preview.PreviewWorker;
 import com.logicaldoc.healdan.seed.SeedRunner;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.AdminSignInAlert;
+import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -27,6 +37,9 @@ import com.logicaldoc.util.spring.Context;
  */
 public class HealdanStartupWorkersTest extends AbstractHealdanTestCase {
 
+	/** The logger the later bean logs its error through */
+	private static final String LATER = "com.logicaldoc.healdan.LaterBean";
+
 	/** What happened, in order */
 	private final List<String> events = new ArrayList<>();
 
@@ -34,7 +47,20 @@ public class HealdanStartupWorkersTest extends AbstractHealdanTestCase {
 
 		@Override
 		public synchronized void start() {
-			events.add("workers started");
+			events.add("preview worker started");
+		}
+	}
+
+	private class RecordingEmailWorker extends EmailIndexWorker {
+
+		RecordingEmailWorker() {
+			super(Context.get(DataSource.class), HealdanSettings.get(), Context.get(EmailIndex.class),
+					Context.get(CacheEvictor.class));
+		}
+
+		@Override
+		public synchronized void start() {
+			events.add("email index worker started");
 		}
 	}
 
@@ -42,7 +68,7 @@ public class HealdanStartupWorkersTest extends AbstractHealdanTestCase {
 
 		RealStart() {
 			super(Context.get(HealdanMigrator.class), Context.get(SeedRunner.class), new RecordingWorker(),
-					Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class));
+					new RecordingEmailWorker(), Context.get(AdminSignInAlert.class), Context.get(ErrorCapture.class));
 		}
 
 		@Override
@@ -57,21 +83,42 @@ public class HealdanStartupWorkersTest extends AbstractHealdanTestCase {
 
 		Later() {
 			events.add("later bean made");
+			LoggerFactory.getLogger(LATER).error("A later bean failed");
 		}
+	}
+
+	/** Starts Healdan in a Spring context that makes a bean after it */
+	private void start(AnnotationConfigApplicationContext spring) {
+		// What HealdanStartup's @DependsOn names
+		spring.registerBean("context", Object.class, Object::new);
+		spring.registerBean("healdanHooksImpl", Object.class, Object::new);
+		spring.registerBean("healdanStartup", HealdanStartup.class, RealStart::new);
+		spring.registerBean("later", Later.class, Later::new);
+		spring.refresh();
 	}
 
 	@Test
 	public void testWorkersStartOnceSpringHasMadeEveryBean() {
 		try (AnnotationConfigApplicationContext spring = new AnnotationConfigApplicationContext()) {
-			// What HealdanStartup's @DependsOn names
-			spring.registerBean("context", Object.class, Object::new);
-			spring.registerBean("healdanHooksImpl", Object.class, Object::new);
-			spring.registerBean("healdanStartup", HealdanStartup.class, RealStart::new);
-			spring.registerBean("later", Later.class, Later::new);
+			start(spring);
 
-			spring.refresh();
+			assertEquals(List.of("migrated and seeded", "later bean made", "preview worker started",
+					"email index worker started"), events);
+		}
+	}
 
-			assertEquals(List.of("migrated and seeded", "later bean made", "workers started"), events);
+	@Test
+	public void testAnErrorALaterBeanLogsReachesTheErrorsScreen() throws Exception {
+		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+		try (AnnotationConfigApplicationContext spring = new AnnotationConfigApplicationContext()) {
+			start(spring);
+
+			// The error writer's thread writes it
+			long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+			while (jdbc.queryForObject("select count(*) from hd_error where hd_logger = ?", Long.class, LATER) == 0) {
+				assertTrue("the error wasn't written within a minute", System.nanoTime() < deadline);
+				Thread.sleep(10);
+			}
 		}
 	}
 }

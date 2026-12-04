@@ -25,6 +25,7 @@ import org.junit.Test;
 import com.logicaldoc.core.parser.PDFParser;
 import com.logicaldoc.core.parser.Parser;
 import com.logicaldoc.core.parser.ParserFactory;
+import com.logicaldoc.healdan.admin.errors.ErrorCapture;
 import com.logicaldoc.healdan.db.HealdanMigrator;
 import com.logicaldoc.healdan.email.EmailIndexWorker;
 import com.logicaldoc.healdan.parser.EmailParser;
@@ -76,7 +77,7 @@ public class HealdanStartupParsersTest extends AbstractHealdanTestCase {
 
 	private static HealdanStartup startup(PreviewWorker worker) {
 		return new HealdanStartup(Context.get(HealdanMigrator.class), Context.get(SeedRunner.class), worker,
-				Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class));
+				Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class), Context.get(ErrorCapture.class));
 	}
 
 	/** A real start, as Spring makes it */

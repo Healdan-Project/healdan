@@ -757,8 +757,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     and last, and whether and by whom it was resolved. `hd_error_hour` counts each fault's errors in each hour, in
     UTC, for the time windows, each hour written as UTC's own date and time, so the server's clocks going back can't
     make two hours one. `ErrorStore` reads and writes them.
-  - **Errors are caught as they're logged** (`com.logicaldoc.healdan.admin.errors`). At a real start `ErrorWriter`, a
-    `HealdanStartListener`, attaches `ErrorCapture`'s Log4j appender in code, so `log.xml` isn't edited, for `ERROR`
+  - **Errors are caught as they're logged** (`com.logicaldoc.healdan.admin.errors`). At a real start, right
+    after the setup steps, `HealdanStartup` attaches `ErrorCapture`'s Log4j appender in code (`ErrorWriter`, a
+    `HealdanStartListener`, writes what it catches once Spring has made every bean), so `log.xml` isn't edited, for `ERROR`
     and above: to the root logger, and to every logger whose additivity is false, such as the Indexer's, whose events
     never reach the root (36 in the webapp's `log.xml`). When the logging configuration is reloaded, a listener on the
     context attaches a new instance, but only if the root lacks one, as attaching makes Log4j tell the listener

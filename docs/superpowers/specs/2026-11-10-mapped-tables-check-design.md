@@ -101,7 +101,7 @@ The check is read-only, so a database it refuses is left exactly as it was: Flyw
 seed has run. The seeds read CE's tables through Hibernate (groups, templates, the tenant), so the check must come
 before them.
 
-**It runs before CE first reads an entity.** `HealdanStartup.start()` is a `@PostConstruct`, so it runs while Spring
+**It runs before CE first reads an entity.** `HealdanStartup.prepare()` is a `@PostConstruct`, so it runs while Spring
 creates the singletons, and a `HealdanStartupException` there aborts the refresh. CE's first entity reads come after
 that: `ContextInitializer` reads the tenants' ids on `ContextRefreshedEvent`, Quartz starts the scheduled tasks when
 the refresh finishes, and requests (sign-in) come once Tomcat has started the webapp. The `@PostConstruct` and
