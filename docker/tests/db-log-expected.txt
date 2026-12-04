@@ -5,11 +5,5 @@
 # code of LogicalDOC's that raises it and why that's expected. Nothing Healdan does in the ordinary way may be here
 # (spec section 7.3), and a line no pattern matches fails the run: it's a finding, not a pattern to add.
 
-# LogicalDOC's StatsCollector (logicaldoc-core's com.logicaldoc.core.stats.StatsCollector, the scheduled task
-# StatsCollector: 30 minutes after a start, then every 12 hours) counts the rows of twelve tables this edition doesn't
-# have (spec section 4.1). Each count fails with 42P01, and is a call of its own, so the statistics are still saved.
-# Whether a run reaches it depends on how long the app has been up.
-ERROR:  relation "ld_(aimodel|emailaccount|embeddingscheme|event|form|importfolder|report|robot|sampler|stamp|workflowhistory|workflowtemplate)" does not exist at character [0-9]+ STATEMENT:  (SELECT COUNT\(ld_id\) FROM|select count\(ld_id\) from|select count\(distinct\(ld_name\)\) from) ld_(aimodel|emailaccount|embeddingscheme|event|form|importfolder|report|robot|sampler|stamp|workflowhistory|workflowtemplate) where ld_deleted = 0( and ld_tenantid = [0-9]+)?$
-# ... and CE's queryForLong asks for each count twice more, as an Integer and as a BigDecimal, in the transaction the
-# failure ended (25P02), as its retries do for any typed read that fails
-ERROR:  current transaction is aborted, commands ignored until end of transaction block STATEMENT:  (SELECT COUNT\(ld_id\) FROM|select count\(ld_id\) from|select count\(distinct\(ld_name\)\) from) ld_(aimodel|emailaccount|embeddingscheme|event|form|importfolder|report|robot|sampler|stamp|workflowhistory|workflowtemplate) where ld_deleted = 0( and ld_tenantid = [0-9]+)?$
+# None now. LogicalDOC's StatsCollector was here until 2026-12-03: it counted the rows of twelve tables this edition
+# doesn't have.

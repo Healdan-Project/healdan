@@ -408,6 +408,16 @@ echo "Garage started and set up in ${garage_started%%$'\n'*} s"
 
 echo "== 2. login page and the API"
 check "GET /login.jsp is 200" test "$(http_code "$BASE/login.jsp")" = 200
+# The image's health check runs every 30 seconds. One that started an HTTP session would leave 60 open, and LogicalDOC
+# logs a warning as each ends.
+health_path=$(docker inspect -f '{{json .Config.Healthcheck.Test}}' "$(compose ps -q app)" \
+  | sed -n 's|.*http://localhost:8080\(/[^ "]*\).*|\1|p')
+# In the container, as the health check's address answers nobody else
+health_headers=$(compose exec -T app curl -s --max-time 30 -o /dev/null -D - "http://localhost:8080$health_path" \
+  </dev/null | tr -d '\r' || true)
+check "the health check's address, $health_path, is 200" grep -qE '^HTTP/[0-9.]+ 200' <<<"$health_headers"
+check "... and from outside the container, 404" test "$(http_code "$BASE$health_path")" = 404
+check "... and starts no HTTP session" test "$(grep -ciE '^set-cookie: *JSESSIONID' <<<"$health_headers")" = 0
 # A failed run reads Tomcat's access log, so it has to be there, in the form show_slow_requests reads
 access_first=$(access_log_first || true)
 check "Tomcat writes its access log, a request a line with its times" grep -Eq \

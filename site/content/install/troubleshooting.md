@@ -127,6 +127,13 @@ docker compose up -d
 `DB_USER` or `DB_NAME` in `.env` no longer names the role and database PostgreSQL made on the first start, and
 `docker compose logs db` repeats a line such as `FATAL:  role "…" does not exist`. Put them back as they were.
 
+## The App Shows as Unhealthy
+
+`docker compose ps` shows the `app` service as unhealthy when it can't reach the database: the health check asks every
+30 seconds, and three failures in a row turn it unhealthy. Check `docker compose ps db` and `docker compose logs db`. The
+app becomes healthy by itself once the database answers again. It also shows as unhealthy while the app itself doesn't
+answer, which `docker compose logs app` explains.
+
 ## The App Signs People Out, or Says It Refused Something
 
 The User app at `/app/`, and the Admin app at `/admin/`, use the Classic Interface's own sign-in. These are what
