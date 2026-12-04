@@ -459,7 +459,8 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **`NormalEventsLogTest`** checks that signing in and out, a session that expires, the sign-in chain's set-up and the
   index's upkeep are logged as info, naming a session by the end of its id and never by the whole, that killing a
   session that already ended logs nothing and records no second sign-out, and that the server's own `log.xml` lets the
-  sign-in lines through.
+  sign-in lines through. `SessionIdLogTest`, in `logicaldoc-webapp`, checks the same naming in the Classic Interface's
+  sign-out and the clean-up of a session's upload folder.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a

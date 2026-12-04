@@ -94,7 +94,9 @@ the app leaves a level you set as it is. Each has a level of its own, so setting
 `debug` doesn't reach them: to look into a sign-in that fails, set all three to `debug` too.
 
 The log names a session by the last eight characters of its id, such as `...4f2a9c1e`, as the whole id would let
-anyone who reads the log act as that person until the session ends.
+anyone who reads the log act as that person until the session ends. Some lines at `debug` still give the whole id,
+such as those of `com.logicaldoc.core.security.spring`, so set `debug` only while you look into something, and keep
+the logs from that time as private as a password.
 
 ## Office Previews
 

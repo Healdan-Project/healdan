@@ -479,7 +479,7 @@ public class ApiTokens {
 		try {
 			SessionManager.get().kill(sid);
 		} catch (RuntimeException e) {
-			log.warn("Couldn't close session {} of a revoked device token", sid, e);
+			log.warn("Couldn't close session {} of a revoked device token", Session.sidLabel(sid), e);
 		}
 	}
 

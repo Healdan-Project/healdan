@@ -16,6 +16,8 @@ import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.apache.logging.log4j.Level;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
@@ -85,6 +87,21 @@ public class NormalEventsLogTest extends AbstractHealdanTestCase {
 		assertEquals(SessionStatus.EXPIRED, session.getStatus());
 		assertEquals(List.of(),
 				UserHistoryDAO.get().findByUserIdAndEvent(user.getId(), UserEvent.LOGOUT.toString(), null));
+	}
+
+	/** The docs say to set SessionManager's logger to debug to look into a sign-in, so its debug lines keep the id too */
+	@Test
+	public void testSessionManagersDebugLines() throws Exception {
+		String sid = signIn(fx.user("normal").getUsername()).getSid();
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		try (LogCapture log = LogCapture.of(SessionManager.class, Level.DEBUG)) {
+			SessionManager.get().saveSid(request, new MockHttpServletResponse(), sid);
+			SessionManager.get().removeSid(request);
+
+			assertLogged(log, "DEBUG Saved sid " + Session.sidLabel(sid));
+			assertLogged(log, "DEBUG remove sid " + Session.sidLabel(sid));
+			assertNoSid(log, sid);
+		}
 	}
 
 	@Test

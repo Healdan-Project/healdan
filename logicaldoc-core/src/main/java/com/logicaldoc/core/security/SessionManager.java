@@ -643,7 +643,8 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
         request.setAttribute(PARAM_SID, sid);
         request.getSession(true).setAttribute(PARAM_SID, sid);
 
-        log.debug("Saved sid {} in session {}", sid, request.getSession(true).getId());
+        // Healdan edit: named by its id's end
+        log.debug("Saved sid {} in session {}", Session.sidLabel(sid), request.getSession(true).getId());
     }
 
     /**
@@ -655,7 +656,9 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
         if (request != null) {
             request.removeAttribute(PARAM_SID);
             if (request.getSession(false) != null) {
-                log.debug("remove sid {} from session {}", request.getSession(false).getAttribute(PARAM_SID),
+                // Healdan edit: named by its id's end
+                log.debug("remove sid {} from session {}",
+                        Session.sidLabel((String) request.getSession(false).getAttribute(PARAM_SID)),
                         request.getSession(true).getId());
                 request.getSession(false).removeAttribute(PARAM_SID);
             }
