@@ -180,7 +180,8 @@ public class Session extends PersistentObject implements Comparable<Session> {
     }
 
     protected void setExpired() throws PersistenceException {
-        log.warn("Session {} expired", getSid());
+        // Healdan edit: a normal event is info
+        log.info("Session {} expired", getSid());
         logWarn("Session expired");
 
         this.status = SessionStatus.EXPIRED;

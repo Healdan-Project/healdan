@@ -249,10 +249,11 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
     private synchronized Session createSession(User user, String key, Client client) {
         Session session = new Session(user, key, client);
         put(session.getSid(), session);
+        // Healdan edit: a normal event is info
         if (StringUtils.isEmpty(user.getImpersonator()))
-            log.warn("Created new session {} for user {}", session.getSid(), user.getUsername());
+            log.info("Created new session {} for user {}", session.getSid(), user.getUsername());
         else
-            log.warn("Created new session {} for user {} impersonated by {}", session.getSid(), user.getUsername(),
+            log.info("Created new session {} for user {} impersonated by {}", session.getSid(), user.getUsername(),
                     user.getImpersonator());
         cleanClosedSessions();
         saveSession(session);
@@ -303,8 +304,9 @@ public class SessionManager extends ConcurrentHashMap<String, Session> {
                 log.warn(e.getMessage(), e);
             }
             DateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-            if (log.isWarnEnabled())
-                log.warn("Killed session {} of user {} started at {}", sid, session.getUsername(),
+            // Healdan edit: a normal event is info
+            if (log.isInfoEnabled())
+                log.info("Killed session {} of user {} started at {}", sid, session.getUsername(),
                         df.format(session.getCreation()));
             saveSession(session);
             for (SessionListener listener : listeners)

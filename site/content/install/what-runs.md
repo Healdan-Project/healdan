@@ -82,6 +82,16 @@ configuration volume. The app puts its own entries back in that file on every st
 you need more.
 Ghostscript isn't listed, because ImageMagick calls it directly.
 
+## Log Levels
+
+`conf/log.xml`, in the configuration volume, sets what Healdan logs. A warning means something unusual happened.
+Normal events, such as a person signing in or the server stopping, are logged as `INFO`.
+
+The app adds three loggers to an older `log.xml` at its start, so that sign-ins still reach `dms.log`:
+`com.logicaldoc.core.security.SessionManager`, `com.logicaldoc.core.security.Session` and
+`com.logicaldoc.core.security.authentication.AuthenticationChain`. To log less, set one's `level` to `warn` and restart;
+the app leaves a level you set as it is.
+
 ## Office Previews
 
 The image includes LibreOffice (headless Writer, Calc, Impress and Draw) and fonts metrically compatible with

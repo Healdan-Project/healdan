@@ -235,19 +235,21 @@ public class StandardSearchEngine implements SearchEngine {
 
     @Override
     public synchronized void optimize() {
-        log.warn("Started optimization of the index");
+        // Healdan edit: a normal event is info
+        log.info("Started optimization of the index");
         try {
             server.optimize(true, true);
         } catch (Exception e) {
             log.error("Error during optimization");
             log.error(e.getMessage(), e);
         }
-        log.warn("Finished optimization of the index");
+        log.info("Finished optimization of the index");
     }
 
     @Override
     public String check() {
-        log.warn("Checking index");
+        // Healdan edit: a normal event is info
+        log.info("Checking index");
 
         StringBuilder statMsg = new StringBuilder();
 
@@ -282,7 +284,7 @@ public class StandardSearchEngine implements SearchEngine {
             log.error(t.getMessage());
         }
 
-        log.warn("Finished checking index");
+        log.info("Finished checking index");
         return statMsg.toString();
     }
 
@@ -554,7 +556,8 @@ public class StandardSearchEngine implements SearchEngine {
     @Override
     @PreDestroy
     public synchronized void close() {
-        log.warn("Closing the indexer");
+        // Healdan edit: a normal event is info
+        log.info("Closing the indexer");
         try {
             server.commit();
             unlock();
