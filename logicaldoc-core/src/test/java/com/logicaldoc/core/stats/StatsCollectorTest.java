@@ -76,6 +76,8 @@ public class StatsCollectorTest extends AbstractCoreTestCase {
 		try (LogCapture log = new LogCapture(StatsCollector.class)) {
 			testSubject.run();
 			assertEquals(List.of(), log.getMessages().stream().filter(m -> m.contains("Unable to calculate")).toList());
+			// Collected after the counts, so the run got past them
+			assertTrue(testSubject.getStatistics().stream().anyMatch(p -> "last_login".equals(p.getName())));
 		}
 	}
 

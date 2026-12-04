@@ -103,9 +103,9 @@ LABEL org.opencontainers.image.title="Healdan (LogicalDOC Community fork)" \
 # The cache is healdan-storage's read cache: copies only, so backups leave it out.
 VOLUME ["/opt/logicaldoc/conf", "/opt/logicaldoc/repository", "/opt/logicaldoc/cache"]
 EXPOSE 8080
-# The API's public address, as it starts no HTTP session. Each check of a page would leave one for 30 minutes, and
-# LogicalDOC logs a warning as each ends.
+# Healdan's HealthServlet, which starts no HTTP session: 200 while the database answers, else 503. Each check of a page
+# would leave a session for 30 minutes, and LogicalDOC logs a warning as each ends.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=300s --retries=3 \
-  CMD curl -fsS -o /dev/null http://localhost:8080/api/v1/server || exit 1
+  CMD curl -fsS -o /dev/null http://localhost:8080/api/health || exit 1
 ENTRYPOINT ["/usr/local/bin/logicaldoc-entrypoint.sh"]
 CMD ["catalina.sh", "run"]

@@ -31,19 +31,26 @@ something unusual happened; a normal event is info.
 
 | File | Change |
 | --- | --- |
-| `logicaldoc-core/.../searchengine/StandardSearchEngine.java` (upstream) | the checks in `obtainLock` and `unlock` take turns on a lock of their own, so a check never waits for indexing **(call)** |
+| `logicaldoc-core/.../searchengine/StandardSearchEngine.java` (upstream) | the checks in `obtainLock` and Check Index's taking of the lock (`openCheckIndex`) take turns on a lock of their own, so a check never waits for indexing; `unlock` no longer deletes `write.lock`, which is Solr's own lock too, so a task that ended while Check Index ran stopped Solr's writes (`init` and `close` still delete it) **(call)** |
 | `logicaldoc-core/.../stats/StatsCollector.java` (upstream) | `runTask` no longer calls `collectFeatureUsageStats`; the methods stay, unused, to keep syncs cheap **(call)** |
-| `Dockerfile` | the health check asks `/api/v1/server`, which starts no session **(call)** |
+| `healdan-core/.../healdan/web/HealthServlet.java` (new) | `/api/health`: `200` while the database answers and `503` while it doesn't, with no session and no log line; it asks on a connection of its own that gives up after 3 seconds, so neither a pool's dead connections nor a full pool counts; only the server itself is answered, anyone else gets `404` **(call)** |
+| `Dockerfile` | the health check asks `/api/health` **(call)** |
 | `docker/tests/db-log-expected.txt` | the statistics' two patterns go, so the list is empty |
 
-The health check now needs the database, which `/api/v1/server` reads: an app that can't reach it shows as unhealthy.
-Nothing in the stack waits on or restarts the app by its health.
+The health check now needs the database: an app that can't reach it shows as unhealthy. Nothing in the stack waits on or
+restarts the app by its health. It goes through neither the Spring Security chain, which skips `/api/`, nor a JSP, as
+`/login.jsp` did, so a sign-in page that fails no longer shows as unhealthy: that cover is given up, as both start a
+session. The smoke test's step 2 still loads `/login.jsp`.
 
 ## 4. Tests
 
-- `SearchEngineLockTest` (`healdan-core`): four threads' checks and unlocks at once find no lock.
-- `StatsCollectorTest#testCountsNoMissingTables`: a run logs no failed count.
-- `docker/smoke-test.sh`, step 2: the image's health check address answers 200 and starts no session.
+- `SearchEngineLockTest` (`healdan-core`): four threads' checks and unlocks at once find no lock, an unlock while the lock
+  is held leaves `write.lock`, and Check Index answers while the lock is being checked.
+- `StatsCollectorTest#testCountsNoMissingTables`: a run that reaches its end logs no failed count.
+- `HealthServletTest` (`healdan-core`): `200` with the database, `503` with none and with one that never answers, `404` from
+  anywhere else, and no session.
+- `docker/smoke-test.sh`, step 2: the image's health check address answers 200 in the container and 404 from outside it,
+  and starts no session.
 
 ## 5. Left as they are
 

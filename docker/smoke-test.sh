@@ -412,8 +412,11 @@ check "GET /login.jsp is 200" test "$(http_code "$BASE/login.jsp")" = 200
 # logs a warning as each ends.
 health_path=$(docker inspect -f '{{json .Config.Healthcheck.Test}}' "$(compose ps -q app)" \
   | sed -n 's|.*http://localhost:8080\(/[^ "]*\).*|\1|p')
-health_headers=$(curl -s --max-time 30 -o /dev/null -D - "$BASE$health_path" | tr -d '\r' || true)
+# In the container, as the health check's address answers nobody else
+health_headers=$(compose exec -T app curl -s --max-time 30 -o /dev/null -D - "http://localhost:8080$health_path" \
+  </dev/null | tr -d '\r' || true)
 check "the health check's address, $health_path, is 200" grep -qE '^HTTP/[0-9.]+ 200' <<<"$health_headers"
+check "... and from outside the container, 404" test "$(http_code "$BASE$health_path")" = 404
 check "... and starts no HTTP session" test "$(grep -ciE '^set-cookie: *JSESSIONID' <<<"$health_headers")" = 0
 # A failed run reads Tomcat's access log, so it has to be there, in the form show_slow_requests reads
 access_first=$(access_log_first || true)

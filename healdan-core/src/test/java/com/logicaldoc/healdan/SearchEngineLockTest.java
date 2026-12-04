@@ -4,7 +4,11 @@
 package com.logicaldoc.healdan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -13,9 +17,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.apache.lucene.index.IndexWriter;
+import org.apache.lucene.store.Directory;
+import org.apache.lucene.store.Lock;
+import org.apache.lucene.store.NIOFSDirectory;
 import org.junit.Test;
 
 import com.logicaldoc.core.searchengine.SearchEngine;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * CE's Indexer and Index Optimizer start at the same moment, 30 minutes after a start, and each first asks whether the
@@ -56,6 +65,39 @@ public class SearchEngineLockTest extends AbstractHealdanTestCase {
 			assertEquals("checks that found the index locked", 0, locked);
 		} finally {
 			pool.shutdownNow();
+		}
+	}
+
+	// Check Index holds the lock for its whole run, and a task that ends meanwhile unlocks. The file is Solr's own lock
+	// too, which Solr looks for as it writes, so it has to stay
+	@Test
+	public void testUnlockLeavesSolrsLockFile() throws Exception {
+		SearchEngine engine = SearchEngine.get();
+		Path index = Path.of(Context.get().getConfig().getProperty("index.dir"), "logicaldoc", "data", "index");
+		try (Directory directory = new NIOFSDirectory(index);
+				Lock held = directory.obtainLock(IndexWriter.WRITE_LOCK_NAME)) {
+			assertTrue(engine.isLocked());
+			engine.unlock();
+			assertTrue(Files.exists(index.resolve(IndexWriter.WRITE_LOCK_NAME)));
+		}
+	}
+
+	// Check Index takes the lock as it starts, so a check of the lock at the same moment used to fail it
+	@Test
+	public void testCheckIndexAndTheLocksChecksAtOnce() throws Exception {
+		SearchEngine engine = SearchEngine.get();
+		ExecutorService pool = Executors.newSingleThreadExecutor();
+		try {
+			Future<?> checks = pool.submit(() -> {
+				while (!Thread.currentThread().isInterrupted())
+					engine.isLocked();
+			});
+			for (int i = 0; i < 50; i++)
+				assertNotEquals("the check had no answer", "", engine.check());
+			checks.cancel(true);
+		} finally {
+			pool.shutdownNow();
+			pool.awaitTermination(10, TimeUnit.SECONDS);
 		}
 	}
 }

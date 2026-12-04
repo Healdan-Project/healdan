@@ -251,7 +251,7 @@ public class StandardSearchEngine implements SearchEngine {
 
         StringBuilder statMsg = new StringBuilder();
 
-        try (CheckIndex ci = new CheckIndex(getIndexDataDirectory());
+        try (CheckIndex ci = openCheckIndex();
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();) {
             PrintStream ps = new PrintStream(baos);
 
@@ -284,6 +284,13 @@ public class StandardSearchEngine implements SearchEngine {
 
         log.warn("Finished checking index");
         return statMsg.toString();
+    }
+
+    // Healdan edit: it takes the index's lock, so in turn with the checks of it
+    private CheckIndex openCheckIndex() throws IOException {
+        synchronized (lockChecks) {
+            return new CheckIndex(getIndexDataDirectory());
+        }
     }
 
     private Status retrieveStatus(CheckIndex ci, PrintStream ps) {
@@ -407,16 +414,13 @@ public class StandardSearchEngine implements SearchEngine {
 
     @Override
     public synchronized void unlock() {
-        // Healdan edit: in turn with the other checks
         try {
             Directory directory = getIndexDataDirectory();
-            synchronized (lockChecks) {
-                if (isLocked())
-                    directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
-            }
+            if (isLocked())
+                directory.obtainLock(IndexWriter.WRITE_LOCK_NAME).close();
         } catch (Exception e) {
+            // Healdan edit: write.lock stays, as it's Solr's own lock too; init and close delete it
             log.warn("unlock {}", e.getMessage());
-            FileUtil.delete(new File(getIndexDataFolder(), "write.lock"));
         }
     }
 
