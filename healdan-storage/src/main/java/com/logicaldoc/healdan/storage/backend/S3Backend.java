@@ -44,6 +44,7 @@ import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.http.ContentStreamProvider;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.TlsTrustManagersProvider;
@@ -181,7 +182,8 @@ public final class S3Backend implements Backend, Closeable {
 				.region(Region.of(settings.region())).forcePathStyle(settings.pathStyle())
 				.credentialsProvider(
 						StaticCredentialsProvider.create(AwsBasicCredentials.create(settings.accessKey(), secret)))
-				.overrideConfiguration(o -> o.retryStrategy(r -> r.maxAttempts(settings.attempts())));
+				.overrideConfiguration(o -> o.retryStrategy(r -> r.maxAttempts(settings.attempts()))
+						.addExecutionInterceptor(SdkThreadState.INSTANCE));
 		if (!aws(settings))
 			builder.requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
 					.responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED);
@@ -199,6 +201,16 @@ public final class S3Backend implements Backend, Closeable {
 				close();
 				throw e;
 			}
+	}
+
+	/**
+	 * @return how an object's bytes are read: as a stream with no timer. The SDK's own aborts a stream not read within
+	 *         60 seconds, on a thread of its own that nothing can stop, which lingers a minute after the last read:
+	 *         Tomcat warned of it at a shutdown within that minute. Every stream here is read or closed by its caller
+	 *         ({@link Download}), which the client's close waits for anyway
+	 */
+	private static ResponseTransformer<GetObjectResponse, ResponseInputStream<GetObjectResponse>> stream() {
+		return ResponseTransformer.toInputStream(Duration.ZERO);
 	}
 
 	/** @return whether the endpoint is AWS's own, which takes the SDK's checksums */
@@ -259,7 +271,7 @@ public final class S3Backend implements Backend, Closeable {
 	private Optional<String> readMarker() throws BackendFailingException {
 		ResponseInputStream<GetObjectResponse> response;
 		try {
-			response = client.getObject(b -> b.bucket(bucket()).key(markerKey()));
+			response = client.getObject(b -> b.bucket(bucket()).key(markerKey()), stream());
 		} catch (NoSuchKeyException e) {
 			return Optional.empty();
 		} catch (SdkException e) {
@@ -472,7 +484,8 @@ public final class S3Backend implements Backend, Closeable {
 		String objectKey = objectKey(key);
 		enter();
 		try {
-			ResponseInputStream<GetObjectResponse> in = client.getObject(b -> b.bucket(bucket()).key(objectKey));
+			ResponseInputStream<GetObjectResponse> in = client.getObject(b -> b.bucket(bucket()).key(objectKey),
+					stream());
 			Long length = in.response().contentLength();
 			// Its own user of the client, until it is closed
 			return new Download(in, key, length == null ? -1 : length);
@@ -507,7 +520,7 @@ public final class S3Backend implements Backend, Closeable {
 		String asked = "bytes=" + first + "-" + last;
 		ResponseInputStream<GetObjectResponse> in;
 		try {
-			in = client.getObject(b -> b.bucket(bucket()).key(objectKey).range(asked));
+			in = client.getObject(b -> b.bucket(bucket()).key(objectKey).range(asked), stream());
 		} catch (NoSuchKeyException e) {
 			throw missing(key);
 		} catch (S3Exception e) {
