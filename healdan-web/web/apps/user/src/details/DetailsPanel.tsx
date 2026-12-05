@@ -3,12 +3,13 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, apiPath, type components } from '@healdan/api'
-import { Button, formatSize, formatVersion, Icon, plural, t, Tabs } from '@healdan/ui'
+import { ButtonGroup, formatSize, formatVersion, Icon, IconButton, plural, t, Tabs } from '@healdan/ui'
+import { ActionIconButton } from '../actions/ActionControls'
 import { CheckoutControls } from '../actions/CheckoutControls'
-import { copyLink } from '../actions/copyLink'
 import { FavoriteStar } from '../actions/FavoriteStar'
-import { OpenDownload } from '../actions/OpenDownload'
 import { useOpenInApp } from '../actions/OpenInAppState'
+import { useCheckout } from '../actions/useCheckout'
+import { useDocumentActions } from '../actions/useDocumentActions'
 import { fileIcon } from '../kindIcons'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { useQuickLook } from '../preview/QuickLookState'
@@ -40,9 +41,10 @@ export interface DetailsPanelProps {
 /**
  * The selected document's details (spec section 6.2), as the Healdan Helper's Open window has them (changed after M6: the
  * owner's dogfooding punch list, 2026-11-14): a fixed header, with the thumbnail, the name, the doc #, version and size,
- * Open, Download and Copy Link, and while it's held its Check-Out Info; then the Properties and Versions tabs. Preview opens
- * Quick Look; Edit Properties, in the Properties tab, changes them in place. A # that named a version opens Versions with
- * it marked.
+ * the document's buttons, and while it's held its Check-Out Info; then the Properties and Versions tabs. The header is
+ * tinted, and its buttons are one group of icons (web polish spec 5.2): Preview, which opens Quick Look as a click on the
+ * thumbnail does, Open, Download, Copy Link, and Check Out while the document is free. Edit Properties, in the Properties
+ * tab, changes them in place. A # that named a version opens Versions with it marked.
  */
 export function DetailsPanel({ docNumber, row, version, context = 'folder', onGone }: DetailsPanelProps) {
   const document = useDocument(docNumber, row)
@@ -90,18 +92,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
 
   return (
     <div className={styles.panel}>
-      <Thumbnail key={`${doc.docNumber}v${doc.fileVersion}`} document={doc} />
-      <div className={styles.header}>
-        <h2 className={styles.name}>{doc.name}</h2>
-        <FavoriteStar what={{ docNumber: doc.docNumber }} add={t('favorites.addDocument')} remove={t('favorites.removeDocument')} />
-      </div>
-      <p className={styles.meta}>{t('details.meta', { n: doc.docNumber, version: formatVersion(doc.fileVersion), size: formatSize(doc.size) })}</p>
-      <div className={styles.actions}>
-        <OpenDownload document={doc} />
-        <Button onPress={() => void copyLink(doc.docNumber)}>{t('details.copyLink')}</Button>
-      </div>
-      <HoldInfo document={doc} />
-      <CheckoutControls document={doc} />
+      <DetailsHeader document={doc} />
       <Tabs
         label={t('details.tabs')}
         selected={tab}
@@ -115,9 +106,13 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
             content: (
               <>
                 <div className={styles.tabTop}>
-                  <Button ref={edit} isDisabled={editing || !properties.data?.items.some((field) => field.editable)} onPress={() => setEditing(true)}>
-                    {t('details.editProperties')}
-                  </Button>
+                  <IconButton
+                    ref={edit}
+                    icon="adjustments"
+                    label={t('details.editProperties')}
+                    isDisabled={editing || !properties.data?.items.some((field) => field.editable)}
+                    onPress={() => setEditing(true)}
+                  />
                 </div>
                 {failed(properties) ? (
                   <p className={styles.note}>{t('details.propertiesUnavailable')}</p>
@@ -165,6 +160,37 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
 }
 
 /**
+ * The tinted header (web polish spec 4.3), edge to edge: the thumbnail, the name with its star, the doc #, version and
+ * size, the group of icons, and while the document is held its Check-Out (or Lock) Info and the hold's own actions,
+ * labelled, as they say what they do to it (spec 5.2).
+ */
+function DetailsHeader({ document }: { document: S['DocumentView'] }) {
+  const actions = useDocumentActions({ document, documents: [document] })
+  const free = useCheckout(document).state.kind === 'free'
+  return (
+    <div className={styles.detailsHeader}>
+      <Thumbnail key={`${document.docNumber}v${document.fileVersion}`} document={document} />
+      <div className={styles.header}>
+        <h2 className={styles.name}>{document.name}</h2>
+        <FavoriteStar what={{ docNumber: document.docNumber }} add={t('favorites.addDocument')} remove={t('favorites.removeDocument')} />
+      </div>
+      <p className={styles.meta}>{t('details.meta', { n: document.docNumber, version: formatVersion(document.fileVersion), size: formatSize(document.size) })}</p>
+      <div className={styles.actions}>
+        <ButtonGroup label={t('doc.actions')}>
+          <ActionIconButton action={actions.preview} keys={t('keys.space')} />
+          <ActionIconButton action={actions.open} keys={t('keys.enter')} />
+          <ActionIconButton action={actions.download} />
+          <ActionIconButton action={actions.copyLink} />
+          {free && <ActionIconButton action={actions.checkOut} />}
+        </ButtonGroup>
+      </div>
+      <HoldInfo document={document} />
+      <CheckoutControls document={document} />
+    </div>
+  )
+}
+
+/**
  * Whether a query has nothing to show: it never answered, or the document is gone or no longer readable (404). A refresh
  * that fails otherwise, as one on a return to the window can, keeps what's shown, and an open form with what's typed in it.
  */
@@ -179,7 +205,8 @@ const THUMBNAIL_TRIES = 4
 // The server's thumbnail, a PNG of the first page, addressed by the file version so a new version's is never the old one
 // from the browser's cache (the component is keyed by it too). A document with none yet (404), or one the person can't
 // open, shows the icon of its kind instead of a broken image; one that's missing is asked for again a little later, as
-// the server makes it in the background after a filing or a save.
+// the server makes it in the background after a filing or a save. Nothing sits on it (web polish spec 6): a click opens
+// Quick Look, and it isn't a Tab stop, as the group's Preview is the keyboard's way.
 function Thumbnail({ document }: { document: S['DocumentView'] }) {
   const api = useApi()
   const quickLook = useQuickLook()
@@ -194,15 +221,12 @@ function Thumbnail({ document }: { document: S['DocumentView'] }) {
     return () => clearTimeout(timer)
   }, [failed, tries])
   return (
-    <div className={styles.thumb}>
+    <div className={styles.thumb} onClick={() => quickLook.open(document.docNumber)}>
       {document.canOpen && !failed ? (
         <img key={tries} src={api.url(apiPath`/v1/documents/${document.docNumber}/thumbnail`, { v: document.fileVersion })} alt="" className={styles.image} onError={() => setFailed(true)} />
       ) : (
         <Icon {...fileIcon(document.name)} size={48} />
       )}
-      <div className={styles.preview}>
-        <Button onPress={() => quickLook.open(document.docNumber)}>{t('details.preview')}</Button>
-      </div>
     </div>
   )
 }

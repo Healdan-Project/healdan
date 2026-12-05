@@ -158,6 +158,15 @@ describe('QuickLook', () => {
     expect(launchDownload).toHaveBeenLastCalledWith('/api/v1/documents/10391/content', expect.any(Function))
   })
 
+  // Web polish spec 5.2: the details' are icons now, but Quick Look's keep their words
+  it("keeps Quick Look's Open and Download labelled", async () => {
+    await renderApp('/folders/7?sel=10391', routes())
+    await spaceOn('Delta.pdf')
+    const dialog = await quickLook('Delta.pdf')
+    expect(within(dialog).getByRole('button', { name: 'Open' }).textContent).toBe('Open')
+    expect(within(dialog).getByRole('button', { name: 'Download' }).textContent).toBe('Download')
+  })
+
   it('shows the helper notice above Quick Look, outside what the dialog hides, with its link and dismiss reachable', async () => {
     await renderApp('/folders/7?sel=10391', routes())
     await spaceOn('Delta.pdf')

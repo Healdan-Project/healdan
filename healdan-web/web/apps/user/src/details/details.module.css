@@ -5,6 +5,15 @@
   padding: var(--hd-space-5);
 }
 
+/* The header, tinted and edge to edge in the panel, with a line below it (web polish spec 4.3) */
+.detailsHeader {
+  margin: calc(-1 * var(--hd-space-5)) calc(-1 * var(--hd-space-5)) var(--hd-space-5);
+  padding: var(--hd-space-5) var(--hd-space-5) var(--hd-space-1);
+  border-bottom: 1px solid var(--hd-line);
+  background: var(--hd-header-tint);
+}
+
+/* A click on it opens Quick Look, so it shows the hover's edge under the pointer */
 .thumb {
   position: relative;
   display: flex;
@@ -19,16 +28,14 @@
   overflow: hidden;
 }
 
+.thumb:hover {
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
+}
+
 .image {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-}
-
-.preview {
-  position: absolute;
-  inset-inline-end: var(--hd-space-3);
-  inset-block-end: var(--hd-space-3);
 }
 
 /* The name, with the document's Favorites star after it */
