@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import '../tokens.css'
+import treeCss from './Tree.module.css?raw'
 import { Icon } from '../icons'
 import { Menu, MenuItem } from './Menu'
 import { Tree, type TreeNode, type TreeProps } from './Tree'
@@ -101,6 +102,44 @@ describe('Tree', () => {
   it('marks the current node', () => {
     render(<Harness current="m2" />)
     expect(screen.getByRole('row', { name: /1002\.1/ }).getAttribute('data-current')).toBe('true')
+  })
+
+  it('draws the open item in the current colours with an edge', () => {
+    render(<Harness current="m2" />)
+    const open = screen.getByRole('row', { name: /1002\.1/ }).querySelector<HTMLElement>('.row')!
+    expect(getComputedStyle(open).backgroundColor).toBe('rgb(211, 228, 246)')
+    expect(getComputedStyle(open).color).toBe('rgb(10, 79, 148)')
+    // A 3-pixel bar at its start, 6 pixels in from its top and bottom
+    const bar = /\.item\[data-current='true'\] \.row::before\s*\{([^}]*)\}/.exec(treeCss)?.[1] ?? ''
+    expect(bar).toMatch(/inset-block:\s*6px/)
+    expect(bar).toMatch(/width:\s*3px/)
+    expect(bar).toMatch(/background:\s*var\(--hd-selection-edge\)/)
+  })
+
+  it('draws a hovered item with the hover fill and edge', () => {
+    const hover = /\.item\[data-hovered\]:not\(\[data-current='true'\]\)[^{]*\.row:not\(\[data-drop-target='true'\]\)\s*\{([^}]*)\}/.exec(treeCss)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
+    expect(treeCss).not.toMatch(/\.item\[data-hovered\] \.row\s*\{[^}]*--hd-line/)
+  })
+
+  it('indents 16 pixels a level, with a 12-pixel chevron, 4 pixels to the icon and 6 to the name', () => {
+    expect(treeCss).toMatch(/\.item\s*\{[^}]*padding-inline-start:\s*calc\(\(var\(--tree-item-level, 1\) - 1\) \* var\(--hd-space-5\)\)/)
+    expect(treeCss).toMatch(/\.row\s*\{[^}]*gap:\s*6px/)
+    for (const part of ['chevron', 'spacer']) {
+      const rule = new RegExp(`\\.${part}\\s*\\{([^}]*)\\}`).exec(treeCss)?.[1] ?? ''
+      expect(rule, part).toMatch(/width:\s*12px/)
+      expect(rule, part).toMatch(/margin-inline-end:\s*-2px/)
+    }
+    render(<Harness />)
+    fireEvent.click(screen.getAllByRole('button', { name: /expand/i })[0] as HTMLElement)
+    const chevron = screen.getAllByRole('button', { name: /expand|collapse/i })[0] as HTMLElement
+    expect(getComputedStyle(chevron).width).toBe('12px')
+  })
+
+  it('keeps the chevron 16 pixels wide to a pointer', () => {
+    expect(treeCss).toMatch(/\.chevron\s*\{[^}]*position:\s*relative/)
+    expect(treeCss).toMatch(/\.chevron::after\s*\{(?=[^}]*position:\s*absolute)(?=[^}]*inset-inline:\s*0 -4px)[^}]*\}/)
   })
 
   it('gives the current row aria-current', () => {

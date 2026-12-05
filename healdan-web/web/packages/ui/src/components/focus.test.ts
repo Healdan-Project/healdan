@@ -36,7 +36,8 @@ describe('focus style', () => {
 
   for (const [file, css] of Object.entries(sheets)) {
     it(`${file} uses the shared focus outline on focus-visible`, () => {
-      const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)]
+      // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
+      const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
       const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a

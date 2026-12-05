@@ -17,8 +17,9 @@
   color: var(--hd-text);
   outline: none;
   cursor: default;
-  /* RAC sets --tree-item-level (1 for the top) on each item. */
-  padding-inline-start: calc((var(--tree-item-level, 1) - 1) * var(--hd-space-6));
+  /* RAC sets --tree-item-level (1 for the top) on each item. 16 pixels a level puts a folder's chevron under its parent's
+     icon (web polish spec §8). */
+  padding-inline-start: calc((var(--tree-item-level, 1) - 1) * var(--hd-space-5));
 }
 
 /* As tall as a row's ⋯ (Button's 26 pixels) with room for its focus ring, as it was while the ⋯ was in the row's flow. The
@@ -27,7 +28,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--hd-space-3);
+  /* 6 pixels from the icon to the name; the chevron's and the spacer's end margin makes theirs to the icon 4 */
+  gap: 6px;
   min-width: 0;
   min-height: 26px;
   padding: var(--hd-space-2) var(--hd-space-3);
@@ -38,8 +40,9 @@
   text-overflow: ellipsis;
 }
 
-.item[data-hovered] .row {
-  background: var(--hd-line);
+.item[data-hovered]:not([data-current='true']):not([data-focus-visible]) .row:not([data-drop-target='true']) {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
 }
 
 /* Something that can be filed here is being dragged over it */
@@ -50,11 +53,22 @@
   outline-offset: -2px;
 }
 
-/* The open one: --hd-pill takes --hd-text only (tokens.test.ts). */
+/* The open one: its own face, words in --hd-current-text (tokens.test.ts), and a 3-pixel bar at its start, clear of its
+   rounded corners */
 .item[data-current='true'] .row {
-  background: var(--hd-pill);
-  color: var(--hd-text);
-  font-weight: var(--hd-weight-medium);
+  background: var(--hd-current);
+  color: var(--hd-current-text);
+  font-weight: var(--hd-weight-bold);
+}
+
+.item[data-current='true'] .row::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--hd-selection-edge);
 }
 
 .item[data-focus-visible] .row {
@@ -68,16 +82,26 @@
 }
 
 .chevron {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 16px;
+  width: 12px;
   min-height: 16px;
+  margin-inline-end: -2px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--hd-text-secondary);
+}
+
+/* Drawn 12 pixels wide, it takes a pointer over the 4 pixels after it too, so it's as easy to hit as at 16 */
+.chevron::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 -4px;
 }
 
 .chevron[data-focus-visible] {
@@ -96,7 +120,8 @@
 .spacer {
   display: inline-block;
   flex: none;
-  width: 16px;
+  width: 12px;
+  margin-inline-end: -2px;
 }
 
 .loading {
@@ -107,9 +132,10 @@
    the row is hovered or has the focus within it, or while its menu is open, on the row's own background (whichever it has
    then: hovered, open or a drop's target), so the name under it doesn't show through. */
 .menu {
+  /* 1 pixel in, so a hovered row's edge shows round it */
   position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
+  inset-block: 1px;
+  inset-inline-end: 1px;
   display: flex;
   align-items: center;
   padding-inline: var(--hd-space-2) var(--hd-space-3);

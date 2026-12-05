@@ -47,8 +47,8 @@
   height: 100%;
   padding: 0 var(--hd-space-4);
   border-bottom: 1px solid var(--hd-line);
-  background: var(--hd-window);
-  color: var(--hd-text-secondary);
+  background: var(--hd-header-tint);
+  color: var(--hd-section-text);
   font-size: var(--hd-font-size-small);
   font-weight: var(--hd-weight-medium);
   text-align: start;
@@ -172,8 +172,11 @@
   cursor: default;
 }
 
-.row[data-hovered] {
-  background: var(--hd-row-alt);
+/* Pointed at: a faint face and a 1-pixel edge inside it, as rows touch (web polish spec §4.4). A selected row and one a file
+   is dragged over keep their own look, and a row with the keyboard's ring keeps the ring. */
+.row[data-hovered]:not([data-selected]):not([data-dropping]):not([data-focus-visible]) {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
 }
 
 /* Selected, while the list has focus: the accent, with the text and icons on it in its own colour, a kind's icon too
@@ -184,10 +187,15 @@
   --hd-icon-on-fill: currentColor;
 }
 
-/* Selected, while the focus is elsewhere: Inactive selection holds --hd-text only (tokens.css). */
+/* Selected, while the focus is elsewhere: Inactive selection holds --hd-text only (tokens.css), with a 3-pixel bar at its
+   start, an inset shadow so the row's width doesn't change. The accent fill, while the list has the focus, has none. */
 .row[data-selected] {
   background: var(--hd-selection-inactive);
   color: var(--hd-text);
+}
+
+.table:not(:focus-within) .row[data-selected] {
+  box-shadow: inset 3px 0 0 var(--hd-selection-edge);
 }
 
 /* A document that was just filed: one short highlight, none under prefers-reduced-motion */
@@ -320,7 +328,7 @@
   width: var(--row-height);
   height: var(--row-height);
   border-bottom: 1px solid var(--hd-line);
-  background: var(--hd-window);
+  background: var(--hd-header-tint);
 }
 
 /* The button itself: the toolbar's icon button (More's), Button's own face with its icon alone, square to fit the row */
