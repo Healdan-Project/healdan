@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import '../tokens.css'
+import { useState } from 'react'
 import { IconButton } from './IconButton'
 import { Menu, MenuItem } from './Menu'
 
@@ -52,5 +53,36 @@ describe('Tooltip', () => {
     await screen.findByRole('tooltip', {}, { timeout: 2000 })
     await user.hover(screen.getByRole('button', { name: 'Elsewhere' }))
     await waitFor(() => expect(shown()).toEqual([]), { timeout: 2000 })
+  })
+
+  // Chrome moves the focus off a button disabled while it has it with no blur, as Edit Properties is when it opens its form
+  it("shows nothing for the keyboard once its button has lost the focus without a blur", async () => {
+    const user = userEvent.setup()
+    function Form() {
+      const [editing, setEditing] = useState(false)
+      return (
+        <>
+          <IconButton icon="adjustments" label="Edit Properties" isDisabled={editing} onPress={() => setEditing(true)} />
+          <input aria-label="Author" />
+          <input aria-label="Typist" />
+        </>
+      )
+    }
+    render(<Form />)
+    const edit = screen.getByRole('button', { name: 'Edit Properties' })
+    // The blur Chrome doesn't send
+    const noBlur = (event: FocusEvent) => event.target === edit && event.stopImmediatePropagation()
+    window.addEventListener('focusout', noBlur, true)
+    window.addEventListener('blur', noBlur, true)
+    onTestFinished(() => {
+      window.removeEventListener('focusout', noBlur, true)
+      window.removeEventListener('blur', noBlur, true)
+    })
+    await user.click(edit)
+    act(() => screen.getByRole('textbox', { name: 'Author' }).focus())
+    await user.keyboard('{Tab}')
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Typist' }))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(shown()).toEqual([])
   })
 })

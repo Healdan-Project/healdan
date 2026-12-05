@@ -35,7 +35,13 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
 
   // The keyboard's focus shows it at once. React Aria's modality is set by the key before the focus moves, so it is
   // read once both have rendered, and only as either changes: Esc closes it, and it stays closed while the focus stays.
+  // Only while the button still holds the focus: Chrome moves it off a button disabled while it has it with no blur, as
+  // Edit Properties is when it opens its form, and the next key would otherwise show this.
   const openNow = useEffectEvent(() => {
+    if (!target.current?.contains(target.current.ownerDocument.activeElement)) {
+      setFocused(false)
+      return
+    }
     forKeyboard.current = true
     state.open(true)
   })
