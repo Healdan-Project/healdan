@@ -4,7 +4,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useId } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Icon, formatList } from '@healdan/ui'
+import { Icon, StatusDot, VisuallyHidden, formatList } from '@healdan/ui'
 import { pathOf } from '../addresses'
 import { CLASSIC, screenAt } from '../frame/LeftPane'
 import { ServerLink } from '../frame/ServerLink'
@@ -64,19 +64,27 @@ function Row({ item }: { item: Item }) {
 
 /**
  * Needs Attention, first on the Dashboard (spec 8.1): what an administrator should act on, in the server's order, each
- * linking to where it's fixed. With nothing to report it says so in one line; but never while a source couldn't be
- * checked, which it names instead.
+ * linking to where it's fixed. With nothing to report it's a quiet line with the healthy dot, its heading kept for
+ * screen readers only, so the caution box stands out whenever it appears (the owner's walkthrough); but never while a
+ * source couldn't be checked, which it names instead, nor while the Dashboard can't be read.
  */
 export function Attention({ dashboard }: { dashboard: UseQueryResult<DashboardAnswer> }) {
   const id = useId()
   const items = dashboard.data?.attention ?? []
   const unchecked = dashboard.data?.unchecked ?? []
+  const clear = dashboard.data !== undefined && !dashboard.isError && items.length === 0 && unchecked.length === 0
   return (
-    <section aria-labelledby={id} className={styles.attention}>
-      <h2 id={id} className={styles.attentionTitle}>
-        <Icon name="alertTriangle" />
-        {t('admin.attention.title')}
-      </h2>
+    <section aria-labelledby={id} className={clear ? styles.attentionClear : styles.attention} data-clear={clear || undefined}>
+      {clear ? (
+        <h2 id={id} className={styles.attentionTitleHidden}>
+          <VisuallyHidden>{t('admin.attention.title')}</VisuallyHidden>
+        </h2>
+      ) : (
+        <h2 id={id} className={styles.attentionTitle}>
+          <Icon name="alertTriangle" />
+          {t('admin.attention.title')}
+        </h2>
+      )}
       <PartState query={dashboard}>
         {items.length > 0 && (
           <ul className={styles.items}>
@@ -86,7 +94,11 @@ export function Attention({ dashboard }: { dashboard: UseQueryResult<DashboardAn
           </ul>
         )}
         {unchecked.length > 0 && <p className={styles.attentionLine}>{t('admin.attention.unchecked', { what: formatList(unchecked.map(labelOf)) })}</p>}
-        {items.length === 0 && unchecked.length === 0 && <p className={styles.attentionLine}>{t('admin.attention.none')}</p>}
+        {clear && (
+          <p className={styles.attentionLine}>
+            <StatusDot status="ok">{t('admin.attention.none')}</StatusDot>
+          </p>
+        )}
       </PartState>
     </section>
   )

@@ -64,8 +64,18 @@ describe('Needs Attention', () => {
   it('says so in one line when nothing needs attention', async () => {
     await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const box = await region('Needs Attention')
-    expect(await within(box).findByText('Nothing needs your attention.')).toBeTruthy()
+    const line = await within(box).findByText('Nothing needs your attention.')
     expect(within(box).queryAllByRole('listitem')).toEqual([])
+    // The quiet look, with the healthy dot, so the caution box is never what an administrator learns to see past
+    expect(box.hasAttribute('data-clear')).toBe(true)
+    expect(line.closest('[data-status]')?.getAttribute('data-status')).toBe('ok')
+  })
+
+  it('is the caution box whenever something is listed or unchecked', async () => {
+    await renderApp('/')
+    const box = await region('Needs Attention')
+    await within(box).findByText('3 files are stuck moving to storage')
+    expect(box.hasAttribute('data-clear')).toBe(false)
   })
 
   it('says one thing in the singular', async () => {

@@ -59,6 +59,19 @@
   background: var(--hd-bar);
 }
 
+/* Nothing to report: a quiet line on the page's own surface, the healthy dot before it, so the box above is never
+   what an administrator learns to see past */
+.attentionClear {
+  margin-bottom: var(--hd-space-5);
+  padding: var(--hd-space-2) var(--hd-space-4);
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius-large);
+}
+
+.attentionTitleHidden {
+  margin: 0;
+}
+
 .attentionTitle {
   display: flex;
   align-items: center;
