@@ -6,7 +6,8 @@ import { expectNoViolations } from './axe'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, signIn } from './helpers'
 
 // The way into Healdan Admin (admin spec 6.1, 6.2, 6.4 and 17.1): a link to it followed signed out signs an administrator
-// in and comes back to it; Admin in an administrator's person menu in the User app, and not in anyone else's; someone who
+// in and comes back to it; Admin in an administrator's person menu in the User app, and not in anyone else's, and Open
+// Healdan in the Admin app's, the way back; someone who
 // isn't an administrator gets the no-access page and none of the app's files, and nor does someone signed out. The file is
 // a real one of the build, named by the page the administrator got. Nothing here changes anything on the stack: it signs
 // in as the stack's admin and as webuser, and only reads, so it depends on nothing an earlier step left.
@@ -70,6 +71,21 @@ test("an administrator has Admin in the User app's person menu, before Classic I
   await page.getByRole('menuitem', { name: 'Admin', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/$/)
   await expect(dashboard(page)).toBeVisible()
+})
+
+// The way back mirrors it (#342): Open Healdan in the Admin app's person menu, a React Aria menu link, followed in a real browser
+test("an administrator has Open Healdan in the Admin app's person menu, before Classic Interface, and it opens the User app", async ({ page }) => {
+  await page.goto('/admin/')
+  await expect(page).toHaveURL(/\/login\.jsp/)
+  await signIn(page, ADMIN)
+  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(dashboard(page)).toBeVisible()
+  await personMenu(page)
+  const items = await page.getByRole('menuitem').allTextContents()
+  expect(items.indexOf('Open Healdan'), `Open Healdan before Classic Interface in ${items.join(', ')}`).toBe(items.indexOf('Classic Interface') - 1)
+  await page.getByRole('menuitem', { name: 'Open Healdan', exact: true }).click()
+  await expect(page).toHaveURL(/\/app\/$/)
+  await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 })
 
 test("someone who isn't an administrator has no Admin, gets the no-access page with the way to the User app, and none of the app's files", async ({ page }) => {

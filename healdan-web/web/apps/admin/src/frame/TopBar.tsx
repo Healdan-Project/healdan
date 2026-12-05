@@ -3,7 +3,7 @@
 
 import { Link } from '@tanstack/react-router'
 import { HelpMenu, Mark, PersonMenu } from '@healdan/shell'
-import { Button, Icon } from '@healdan/ui'
+import { Button, Icon, MenuItem } from '@healdan/ui'
 import { t } from '../strings'
 import { FindBox } from './FindBox'
 import styles from './TopBar.module.css'
@@ -20,8 +20,10 @@ export interface NavigationButton {
 }
 
 /**
- * The top bar (spec 7.1): Healdan's mark, Healdan and an Admin tag, which go to the Dashboard; the find; Open Healdan, Help
- * and the person's menu. In a narrow window it starts with the button behind which the left pane folds away.
+ * The top bar (spec 7.1): Healdan's mark, Healdan and an Admin tag, which go to the Dashboard; the find; Help and the
+ * person's menu, which has Open Healdan, the way back to the User app, just before Classic Interface, as the User app's
+ * has Admin there (changed after the first version: #342). In a narrow window it starts with the button behind which the
+ * left pane folds away.
  */
 export function TopBar({ navigation }: { navigation?: NavigationButton }) {
   return (
@@ -37,12 +39,12 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
       </Link>
       <FindBox />
       <div className={styles.right}>
-        <a className={styles.open} href="/app/">
-          <Icon name="arrowUpRight" />
-          {t('admin.frame.openHealdan')}
-        </a>
         <HelpMenu guide={ADMIN_GUIDE} label={t('admin.help.guide')} />
-        <PersonMenu />
+        <PersonMenu>
+          <MenuItem id="openHealdan" icon="arrowUpRight" href="/app/">
+            {t('admin.frame.openHealdan')}
+          </MenuItem>
+        </PersonMenu>
       </div>
     </header>
   )
