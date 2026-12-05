@@ -38,6 +38,10 @@
   --hd-topbar-control-line: rgb(255 255 255 / 30%);
   --hd-topbar-focus: #ffffff;
   --hd-topbar-field-line: transparent;
+  /* A control's hover on the bar, and the Admin app's tag's edge: white at these opacities, in both themes */
+  --hd-topbar-hover: rgb(255 255 255 / 22%);
+  --hd-topbar-hover-edge: rgb(255 255 255 / 60%);
+  --hd-topbar-tag-line: rgb(255 255 255 / 70%);
   /* A tooltip's face and its words */
   --hd-tooltip: #1d1d1f;
   --hd-on-tooltip: #ffffff;

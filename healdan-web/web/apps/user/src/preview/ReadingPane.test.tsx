@@ -4,6 +4,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { detailsRoutes } from '../test/details'
 import { children, document, folder, matter, page, type Routes } from '../test/fakeApi'
 import { pdf, resetPdf } from '../test/fakePdf'
@@ -183,5 +184,12 @@ describe('ReadingPane', () => {
     const pane = await dock()
     await within(pane).findByText('Page 1 of 3')
     await expectNoAxeViolations(window.document.body)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    await renderApp('/folders/7?sel=10388', routes())
+    const pane = await dock()
+    expect(await tooltipOf(within(pane).getByRole('button', { name: 'Close Preview' }))).toBe('Close Preview')
   })
 })

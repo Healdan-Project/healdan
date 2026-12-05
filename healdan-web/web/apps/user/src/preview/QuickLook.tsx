@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { components } from '@healdan/api'
-import { Button, formatVersion, Icon, Overlay, t } from '@healdan/ui'
+import { formatVersion, IconButton, Overlay, t } from '@healdan/ui'
 import { OpenDownload } from '../actions/OpenDownload'
 import { useRightRegion } from '../frame/RightRegion'
 import { useDocument } from '../queries'
@@ -126,9 +126,7 @@ function Shown({ documents, total, loadMore, docNumber, version }: QuickLookProp
       }
       actions={
         <>
-          <Button variant="quiet" aria-label={t('preview.dock')} onPress={() => leave(true)}>
-            <Icon name="dock" size={18} />
-          </Button>
+          <IconButton variant="quiet" icon="dock" label={t('preview.dock')} onPress={() => leave(true)} />
           <OpenDownload document={current} version={version} />
         </>
       }

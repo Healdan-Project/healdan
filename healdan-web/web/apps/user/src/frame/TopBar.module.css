@@ -45,8 +45,8 @@
   --hd-accent-text: var(--hd-on-topbar);
   --hd-button-secondary: var(--hd-topbar-control);
   --hd-button-secondary-line: var(--hd-topbar-control-line);
-  --hd-hover: rgb(255 255 255 / 22%);
-  --hd-hover-edge: rgb(255 255 255 / 60%);
+  --hd-hover: var(--hd-topbar-hover);
+  --hd-hover-edge: var(--hd-topbar-hover-edge);
   --hd-avatar: var(--hd-on-topbar);
   --hd-on-avatar: var(--hd-topbar);
 }

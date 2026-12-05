@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Heading } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { bringObservedIntoView } from '../test/intersection'
 import '../tokens.css'
 import { Icon } from '../icons'
@@ -1867,7 +1868,9 @@ describe('Table Columns button and panel', () => {
     // Not a column of the list, nor in a heading or a row
     expect(button.closest('[data-column-key], [role="grid"], [role="row"]')).toBeNull()
     expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Title', 'Author', 'Doc #', 'Note'])
-    expect(button.closest('[title]')?.getAttribute('title')).toBe('Columns')
+    // Named in the shared tooltip (web polish spec 5.3), which takes the place of the box's title
+    expect(button.closest('[title]')).toBeNull()
+    expect(await tooltipOf(button)).toBe('Columns')
     // A right-click on it keeps the browser's menu
     expect(fireEvent.contextMenu(button)).toBe(true)
     expect(screen.queryByRole('menu')).toBeNull()
@@ -1903,7 +1906,7 @@ describe('Table Columns button and panel', () => {
     Object.defineProperty(grid, 'clientWidth', { configurable: true, value: list })
     Object.defineProperty(grid, 'offsetWidth', { configurable: true, value: list + scrollbar })
     Object.defineProperty(grid.firstElementChild!, 'offsetWidth', { configurable: true, value: content })
-    Object.defineProperty(columnsButton().parentElement!, 'offsetWidth', { configurable: true, value: 34 })
+    Object.defineProperty(columnsButton().closest<HTMLElement>('.columnsButton')!, 'offsetWidth', { configurable: true, value: 34 })
   }
 
   const resizable = () => ({ widths: {}, onResizeEnd: vi.fn(), onReset: vi.fn() })
@@ -1913,7 +1916,7 @@ describe('Table Columns button and panel', () => {
     const measured = observeByHand()
     try {
       render(<Chosen resizing={resizable()} />)
-      const place = columnsButton().parentElement!
+      const place = columnsButton().closest<HTMLElement>('.columnsButton')!
       expect(place.className).toBe('columnsButton')
       // A scrollbar 15 pixels wide, beside the heading row as beside the rows, and then none
       lay({ list: 800, content: 800, scrollbar: 15 })
@@ -1988,8 +1991,8 @@ describe('Table Columns button and panel', () => {
     // Pressed while open
     expect(getComputedStyle(button).backgroundColor).toBe('rgb(220, 220, 220)')
     // Square, 26 pixels, to fit the 34 of the heading row, with the plain button's own padding at either side of its icon
-    expect(tableCss).toMatch(/\.columnsButton > button \{[^}]*width: 26px;[^}]*height: 26px;[^}]*padding: 0 var\(--hd-space-2\)/)
-    expect(tableCss).toMatch(/\.columnsButton > button\[aria-expanded='true'\] \{[^}]*border-color: var\(--hd-pressed-edge\);[^}]*background: var\(--hd-pressed\);[^}]*color: var\(--hd-text\)/)
+    expect(tableCss).toMatch(/\.columnsButton button \{[^}]*width: 26px;[^}]*height: 26px;[^}]*padding: 0 var\(--hd-space-2\)/)
+    expect(tableCss).toMatch(/\.columnsButton button\[aria-expanded='true'\] \{[^}]*border-color: var\(--hd-pressed-edge\);[^}]*background: var\(--hd-pressed\);[^}]*color: var\(--hd-text\)/)
   })
 
   it('takes Tab from the list to the button and on, and Shift+Tab back, on a list whose columns resize, as the views draw it', async () => {

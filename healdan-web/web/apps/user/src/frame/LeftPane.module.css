@@ -35,7 +35,7 @@
   margin: var(--hd-space-4) var(--hd-space-3) var(--hd-space-2);
 }
 
-.headingRow > button {
+.headingRow button {
   min-height: 20px;
   color: var(--hd-text-secondary);
 }

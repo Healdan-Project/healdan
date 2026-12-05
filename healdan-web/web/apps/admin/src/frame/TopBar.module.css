@@ -38,7 +38,7 @@
 /* The Admin tag: white words in a white edge, no face (web polish spec 4.3) */
 .adminTag {
   padding: 0 var(--hd-space-2);
-  border: 1px solid rgb(255 255 255 / 70%);
+  border: 1px solid var(--hd-topbar-tag-line);
   border-radius: var(--hd-radius-small);
   background: transparent;
   color: var(--hd-on-topbar);
@@ -57,8 +57,8 @@
   --hd-accent-text: var(--hd-on-topbar);
   --hd-button-secondary: var(--hd-topbar-control);
   --hd-button-secondary-line: var(--hd-topbar-control-line);
-  --hd-hover: rgb(255 255 255 / 22%);
-  --hd-hover-edge: rgb(255 255 255 / 60%);
+  --hd-hover: var(--hd-topbar-hover);
+  --hd-hover-edge: var(--hd-topbar-hover-edge);
   --hd-avatar: var(--hd-on-topbar);
   --hd-on-avatar: var(--hd-topbar);
 }

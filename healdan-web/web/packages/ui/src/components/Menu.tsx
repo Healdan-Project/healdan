@@ -21,6 +21,8 @@ export interface MenuProps {
   label?: ReactNode
   /** The button is an icon button with this icon, named by `tooltip` (or `aria-label`), as a toolbar's More */
   icon?: IconName
+  /** An icon button's size: small is a row's, as a tree row's ⋯ */
+  size?: 'regular' | 'small'
   /** The button's accessible name, when its label is only an icon. */
   'aria-label'?: string
   /** The button's face (Button's variants) */
@@ -34,10 +36,10 @@ export interface MenuProps {
   children: ReactNode
 }
 
-export function Menu({ label, icon, children, tooltip, keys, ...rest }: MenuProps) {
+export function Menu({ label, icon, size, children, tooltip, keys, ...rest }: MenuProps) {
   const name = rest['aria-label']
   const trigger = icon ? (
-    <IconButton icon={icon} label={tooltip ?? name ?? ''} name={name} keys={keys} variant={rest.variant} isDisabled={rest.isDisabled} />
+    <IconButton icon={icon} size={size} label={tooltip ?? name ?? ''} name={name} keys={keys} variant={rest.variant} isDisabled={rest.isDisabled} />
   ) : tooltip ? (
     <Tooltip label={tooltip} keys={keys}>
       <Button {...rest}>{label}</Button>

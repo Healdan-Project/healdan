@@ -332,7 +332,7 @@
 }
 
 /* The button itself: the toolbar's icon button (More's), Button's own face with its icon alone, square to fit the row */
-.columnsButton > button {
+.columnsButton button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -343,7 +343,7 @@
 }
 
 /* While its panel is open it shows pressed, as a pressed button does (Button.module.css) */
-.columnsButton > button[aria-expanded='true'] {
+.columnsButton button[aria-expanded='true'] {
   border-color: var(--hd-pressed-edge);
   background: var(--hd-pressed);
   color: var(--hd-text);

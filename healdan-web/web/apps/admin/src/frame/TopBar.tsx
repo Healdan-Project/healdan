@@ -3,7 +3,7 @@
 
 import { Link } from '@tanstack/react-router'
 import { HelpMenu, Mark, PersonMenu } from '@healdan/shell'
-import { Button, Icon, MenuItem } from '@healdan/ui'
+import { IconButton, MenuItem } from '@healdan/ui'
 import { t } from '../strings'
 import { FindBox } from './FindBox'
 import styles from './TopBar.module.css'
@@ -30,9 +30,7 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
     <header className={styles.bar}>
       {navigation && (
         <span className={styles.controls}>
-          <Button variant="quiet" aria-label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }}>
-            <Icon name="menu" size={18} />
-          </Button>
+          <IconButton variant="quiet" icon="menu" label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }} />
         </span>
       )}
       <Link className={styles.brand} to="/">

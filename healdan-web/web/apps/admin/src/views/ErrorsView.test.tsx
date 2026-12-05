@@ -8,6 +8,7 @@ import type { adminComponents } from '@healdan/api'
 import { formatDateTime } from '@healdan/ui'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { errorDetailOf, errorDetails, errorList, errorRoutes, errorRow, errorRows, problem, type Routes } from '../test/fakeApi'
 import { hidePage } from '../test/visibility'
 import { bringObservedIntoView } from '../test/intersection'
@@ -498,5 +499,12 @@ describe('Copy Details', () => {
     hidePage()
     await waitSeconds(90)
     expect(lists()).toBe(before[0]! + 1)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    await openErrors('/errors?id=12&window=7d')
+    const region = await screen.findByRole('region', { name: 'Error Details' })
+    expect(await tooltipOf(within(region).getByRole('button', { name: 'Close Details' }))).toBe('Close Details')
   })
 })

@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { Fragment, useId, useState, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, toast } from '@healdan/ui'
+import { Button, Icon, IconButton, toast } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
@@ -163,9 +163,7 @@ export function ErrorDetails({ query, onClose, regionRef }: ErrorDetailsProps) {
           {t('admin.errors.details')}
         </h2>
         <span className={styles.close}>
-          <Button variant="quiet" aria-label={t('admin.errors.close')} onPress={onClose}>
-            <Icon name="close" size={14} />
-          </Button>
+          <IconButton variant="quiet" size="small" icon="close" label={t('admin.errors.close')} onPress={onClose} />
         </span>
       </div>
       {body}

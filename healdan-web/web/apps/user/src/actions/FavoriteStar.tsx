@@ -3,7 +3,7 @@
 
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiPath, type components } from '@healdan/api'
-import { Button, Icon, toast } from '@healdan/ui'
+import { Button, Icon, toast, Tooltip } from '@healdan/ui'
 import { messageFor } from '../frame/errors'
 import { keys, useFavorites } from '../queries'
 import { useApi } from '../services'
@@ -67,16 +67,18 @@ export function useFavorite(what: Starred | undefined): Favorite {
 
 /**
  * The star of a folder (beside its name) or of a document (beside its name in the details): in My Favorites or not
- * (spec 4, 6.1). While its change runs it's pending, not disabled: it takes no press, and keeps the focus, which Chromium
- * moves off a disabled button.
+ * (spec 4, 6.1), named in a tooltip (web polish spec 5.3). While its change runs it's pending, not disabled: it takes no
+ * press, and keeps the focus, which Chromium moves off a disabled button.
  */
 export function FavoriteStar({ what, add, remove }: { what: Starred; add: string; remove: string }) {
   const { favorite, isUnknown, isBusy, toggle } = useFavorite(what)
   return (
-    <Button variant="quiet" aria-label={favorite ? remove : add} isDisabled={isUnknown} isPending={isBusy} onPress={() => void toggle()}>
-      <span className={favorite ? styles.starred : styles.star}>
-        <Icon name={favorite ? 'starFilled' : 'star'} size={18} />
-      </span>
-    </Button>
+    <Tooltip label={favorite ? remove : add}>
+      <Button variant="quiet" aria-label={favorite ? remove : add} isDisabled={isUnknown} isPending={isBusy} onPress={() => void toggle()}>
+        <span className={favorite ? styles.starred : styles.star}>
+          <Icon name={favorite ? 'starFilled' : 'star'} size={18} />
+        </span>
+      </Button>
+    </Tooltip>
   )
 }

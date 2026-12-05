@@ -5,7 +5,7 @@ import { useQueries } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { Button, Icon, ItemContextMenu, Menu, MenuItem, Tree, VisuallyHidden, plural, t, toast, type ItemMenu, type TreeNode } from '@healdan/ui'
+import { Icon, IconButton, ItemContextMenu, Menu, MenuItem, plural, t, toast, Tree, VisuallyHidden, type ItemMenu, type TreeNode } from '@healdan/ui'
 import { favoriteTooltip } from '../actions/favoriteName'
 import { movingFolder, whyNotDelete } from '../actions/folders'
 import { useMyMattersChange } from '../actions/myMatters'
@@ -248,7 +248,7 @@ function MyMattersSection() {
       expandable: folder.kind === 'folder',
       children: expanded.has(id) ? childrenOf(id) : undefined,
       menu: (
-        <Menu variant="quiet" label={<Icon name="dots" />} aria-label={t('tree.more', { name: folder.name })}>
+        <Menu variant="quiet" icon="dots" size="small" aria-label={t('tree.more', { name: folder.name })}>
           <MenuItem id="rename" icon="edit" isDisabled={!folder.canRename} onAction={() => organising.startRename(`f${folder.id}`, 'tree')}>
             {t('rename.menu')}
           </MenuItem>
@@ -275,7 +275,7 @@ function MyMattersSection() {
       expandable: true,
       children: expanded.has(id) ? childrenOf(id) : undefined,
       menu: (
-        <Menu variant="quiet" label={<Icon name="dots" />} aria-label={t('tree.more', { name: matter.display })}>
+        <Menu variant="quiet" icon="dots" size="small" aria-label={t('tree.more', { name: matter.display })}>
           <MenuItem id="rename" icon="edit" isDisabled>
             {t('rename.menu')}
           </MenuItem>
@@ -290,9 +290,7 @@ function MyMattersSection() {
   // + adds the open folder's matter, when it's in one that isn't in My Matters yet.
   const add =
     workspace !== undefined && mine.isSuccess && !kept ? (
-      <Button variant="quiet" aria-label={t('myMatters.add')} onPress={() => void change('PUT', workspace)}>
-        <Icon name="plus" size={14} />
-      </Button>
+      <IconButton variant="quiet" size="small" icon="plus" label={t('myMatters.add')} onPress={() => void change('PUT', workspace)} />
     ) : undefined
 
   return (

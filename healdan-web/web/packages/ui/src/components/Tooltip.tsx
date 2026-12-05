@@ -61,7 +61,8 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
     },
   })
 
-  // A press closes it, by the pointer or the keys
+  // A press closes it, by the pointer or the keys. Heard as it goes down to the button, as React Aria's press stops it
+  // coming back up.
   const closeOnPress = () => {
     hovered.current = false
     state.close(true)
@@ -77,8 +78,8 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
       setFocused(false)
       if (!hovered.current) state.close(true)
     },
-    onPointerDown: closeOnPress,
-    onKeyDown: closeOnPress,
+    onPointerDownCapture: closeOnPress,
+    onKeyDownCapture: closeOnPress,
   }
 
   // The tooltip's id, which a button with keys is described by; React Aria's types leave it out, though it passes it on

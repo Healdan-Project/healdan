@@ -5,6 +5,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { Button } from './Button'
 import { Tray, type TrayItem } from './Tray'
 
@@ -59,5 +60,11 @@ describe('Tray', () => {
     expect(screen.queryByText('Plan.pdf')).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('1 of 3 Filed')
   })
-})
 
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    render(<Tray label="Filing" items={items} onDismiss={() => {}} dismissLabel={(name) => `Dismiss ${name}`} collapseLabel="Collapse" expandLabel="Expand" />)
+    expect(await tooltipOf(screen.getByRole('button', { name: 'Collapse' }))).toBe('Collapse')
+    expect(await tooltipOf(screen.getByRole('button', { name: 'Dismiss Big.zip' }))).toBe('Dismiss Big.zip')
+  })
+})

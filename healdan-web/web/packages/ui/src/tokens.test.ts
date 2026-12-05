@@ -36,7 +36,7 @@ function contrast(a: string, b: string): number {
 
 // Which text colours may sit on which surfaces. Some surfaces hold --hd-text only (documented in tokens.css); the other text colours fail AA there, so they are not allowed and the test doesn't ask them to pass.
 const PLAIN = ['window', 'bar', 'sidebar', 'row-alt', 'field', 'field-readonly', 'hover', 'header-tint']
-const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required']
+const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required', 'section-text']
 // Pill, Inactive selection and the secondary button's face hold --hd-text only.
 const TEXT_ONLY = ['pill', 'selection-inactive', 'button-secondary']
 

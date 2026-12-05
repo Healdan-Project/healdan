@@ -3,9 +3,8 @@
 
 import type { ReactNode } from 'react'
 import { Dialog as AriaDialog, Modal, ModalOverlay } from 'react-aria-components'
-import { Icon } from '../icons'
 import { t } from '../strings'
-import { Button } from './Button'
+import { IconButton } from './IconButton'
 import styles from './Overlay.module.css'
 
 export interface OverlayProps {
@@ -66,17 +65,11 @@ export function Overlay({ label, isOpen, onClose, onPrevious, onNext, heading, a
           }}
         >
           <div className={styles.bar}>
-            <Button variant="quiet" aria-label={t('preview.previous')} isDisabled={!onPrevious} onPress={onPrevious}>
-              <Icon name="chevronLeft" size={18} />
-            </Button>
-            <Button variant="quiet" aria-label={t('preview.next')} isDisabled={!onNext} onPress={onNext}>
-              <Icon name="chevronRight" size={18} />
-            </Button>
+            <IconButton variant="quiet" icon="chevronLeft" label={t('preview.previous')} isDisabled={!onPrevious} onPress={onPrevious} />
+            <IconButton variant="quiet" icon="chevronRight" label={t('preview.next')} isDisabled={!onNext} onPress={onNext} />
             <div className={styles.heading}>{heading}</div>
             <div className={styles.actions}>{actions}</div>
-            <Button variant="quiet" aria-label={t('preview.close')} onPress={onClose}>
-              <Icon name="close" size={18} />
-            </Button>
+            <IconButton variant="quiet" icon="close" label={t('preview.close')} onPress={onClose} />
           </div>
           <div className={styles.body}>{children}</div>
         </AriaDialog>

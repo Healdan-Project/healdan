@@ -4,7 +4,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, CheckField, Highlight, Icon, RadioChoices, SearchPicker, TextField } from '@healdan/ui'
+import { Button, CheckField, Highlight, Icon, IconButton, RadioChoices, SearchPicker, TextField } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
@@ -162,18 +162,18 @@ export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, on
         <span className={styles.chosenName}>
           {t('admin.reindex.folderMatter', { name: matterLabel(matter) })}
         </span>
-        <Button
+        <IconButton
           ref={otherMatter}
           variant="quiet"
           isDisabled={isDisabled}
-          aria-label={t('admin.reindex.otherMatter')}
+          size="small"
+          icon="close"
+          label={t('admin.reindex.otherMatter')}
           onPress={() => {
             stepped.current = 'cleared'
             onClearMatter()
           }}
-        >
-          <Icon name="close" size={14} />
-        </Button>
+        />
       </div>
       <ReadState asked={tree} />
       {tree.data !== undefined &&

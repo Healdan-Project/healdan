@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { Button } from './Button'
 import { Overlay } from './Overlay'
 
@@ -142,5 +143,15 @@ describe('Overlay', () => {
     show()
     await screen.findByRole('dialog')
     await expectNoAxeViolations(document.body)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    render(<Example onPrevious={() => {}} onNext={() => {}} />)
+    show()
+    await screen.findByRole('dialog', { name: 'Quick Look: Letter.pdf' })
+    for (const name of ['Previous Document', 'Next Document', 'Close Quick Look']) {
+      expect(await tooltipOf(screen.getByRole('button', { name }))).toBe(name)
+    }
   })
 })

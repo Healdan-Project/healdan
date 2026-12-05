@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { routes, select } from '../organising/testing'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { renderApp } from '../test/renderApp'
 import { resize, setViewport } from '../test/viewport'
 
@@ -163,5 +164,13 @@ describe('the frame at a tablet width', () => {
       await userEvent.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull())
     })
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    setViewport(768)
+    await renderApp('/folders/7', routes().all)
+    expect(await tooltipOf(await navButton())).toBe('Navigation')
+    expect(await tooltipOf(await sideButton())).toBe('Details and Filters')
   })
 })

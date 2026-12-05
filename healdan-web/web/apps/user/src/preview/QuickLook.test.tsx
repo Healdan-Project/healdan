@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { launch, launchDownload } from '../actions/launch'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { detailsRoutes } from '../test/details'
 import { children, document, folder, type Routes } from '../test/fakeApi'
 import { resetPdf } from '../test/fakePdf'
@@ -271,5 +272,28 @@ describe('QuickLook', () => {
     const dialog = await quickLook('Delta.pdf')
     await within(dialog).findByText('Page 1 of 3')
     await expectNoAxeViolations(window.document.body)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip, and Esc still closes Quick Look in one press
+  it('names its icon buttons in tooltips', async () => {
+    await renderApp('/folders/7?sel=10391', routes())
+    await spaceOn('Delta.pdf')
+    const dialog = await quickLook('Delta.pdf')
+    for (const name of ['Previous Document', 'Next Document', 'Open as Reading Pane', 'Close Quick Look']) {
+      expect(await tooltipOf(within(dialog).getByRole('button', { name }))).toBe(name)
+    }
+  })
+
+  it("closes on one Esc while the dock button's tooltip shows", async () => {
+    await renderApp('/folders/7?sel=10391', routes())
+    await spaceOn('Delta.pdf')
+    const dialog = await quickLook('Delta.pdf')
+    const dock = within(dialog).getByRole('button', { name: 'Open as Reading Pane' })
+    act(() => dock.focus())
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Tab}')
+    expect(window.document.activeElement).toBe(dock)
+    expect(await screen.findByRole('tooltip', { hidden: true })).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

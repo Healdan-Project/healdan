@@ -12,6 +12,7 @@ import { children, document, favorite, folder, page, problem, zone, type Routes 
 import { bringObservedIntoView } from '../test/intersection'
 import { setListSize } from '../test/listSize'
 import { renderApp } from '../test/renderApp'
+import { tooltipOf } from '../test/tooltip'
 import actionsCss from '../actions/actions.module.css?raw'
 
 type S = components['schemas']
@@ -653,5 +654,13 @@ describe("The open folder's heading", () => {
     await renderApp('/folders/2', { 'GET /v1/folders/2': folder({ id: 2, name: 'Smoke', kind: 'store', matter: null, canRename: false, canFile: false, path: [store] }) })
     await within(main()).findByRole('heading', { level: 1, name: 'Smoke' })
     expect(within(main()).queryByRole('button', { name: 'More for Smoke' })).toBeNull()
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip: the heading's ⋯ and the star
+  it('names its icon buttons in tooltips', async () => {
+    await renderApp('/folders/7', routes())
+    await within(main()).findByRole('heading', { level: 1, name: 'Correspondence' })
+    expect(await tooltipOf(within(main()).getByRole('button', { name: 'More for Correspondence' }))).toBe('More for Correspondence')
+    expect(await tooltipOf(await within(main()).findByRole('button', { name: 'Add to Favorites' }))).toBe('Add to Favorites')
   })
 })

@@ -115,6 +115,20 @@ describe('IconButton', () => {
     expect(tooltip.querySelector('svg')).toBeTruthy()
   })
 
+  it('closes its tooltip when pressed, and keeps it closed while the pointer stays', async () => {
+    const user = userEvent.setup()
+    const onPress = vi.fn()
+    render(<IconButton icon="dock" label="Navigation" onPress={onPress} />)
+    const button = screen.getByRole('button', { name: 'Navigation' })
+    await user.hover(button)
+    await shown()
+    await user.click(button)
+    expect(onPress).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
   it('passes axe', async () => {
     const user = userEvent.setup()
     const { container } = render(<IconButton icon="eye" label="Preview" keys="Space" />)

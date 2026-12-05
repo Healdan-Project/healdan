@@ -160,7 +160,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
           {/* Rename is greyed out where the server says it can't be done: a matter's own folder, a top-level folder for someone who isn't an admin. Move To… and Delete aren't offered for a matter's own folder at all */}
           {!store && (
             <span data-rename-menu={`f${view.id}`}>
-              <Menu variant="quiet" label={<Icon name="dots" />} aria-label={t('folder.more', { name: view.name })}>
+              <Menu variant="quiet" icon="dots" aria-label={t('folder.more', { name: view.name })}>
                 <MenuItem id="rename" icon="edit" isDisabled={!view.canRename} onAction={() => startRename(`f${view.id}`, 'heading')}>
                   {t('rename.menu')}
                 </MenuItem>

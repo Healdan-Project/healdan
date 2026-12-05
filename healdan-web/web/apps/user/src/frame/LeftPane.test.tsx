@@ -10,6 +10,7 @@ import { expectNoAxeViolations } from '../test/axe'
 import { comeBack, settle } from '../test/comeBack'
 import { document as documentView, favorite, folder, matter, page, problem } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { tooltipOf } from '../test/tooltip'
 import paneCss from './LeftPane.module.css?raw'
 
 type S = components['schemas']
@@ -473,5 +474,19 @@ describe('LeftPane', () => {
     fireEvent.click(within(tree).getByRole('button', { name: /expand/i }))
     await within(tree).findByRole('row', { name: /Correspondence/ })
     await expectNoAxeViolations(pane())
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip: My Matters' +, and each tree row's ⋯
+  it('names its icon buttons in tooltips', async () => {
+    await renderApp('/folders/111', { 'GET /v1/folders/111': correspondence, 'GET /v1/matters/mine': () => page([]) })
+    const add = await within(pane()).findByRole('button', { name: 'Add This Matter to My Matters' })
+    expect(await tooltipOf(add)).toBe('Add This Matter to My Matters')
+  })
+
+  it("names a tree row's ⋯ in a tooltip", async () => {
+    await renderApp('/folders/1')
+    const tree = await screen.findByRole('treegrid', { name: 'My Matters' })
+    const more = within(tree).getByRole('button', { name: 'More for 1001.1 – Charter Dispute' })
+    expect(await tooltipOf(more)).toBe('More for 1001.1 – Charter Dispute')
   })
 })

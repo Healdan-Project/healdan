@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { createQueryClient, createSignedOut, ServicesProvider } from '@healdan/shell'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { everyone, fakeApi, partners } from '../test/fakeApi'
 import { GroupsField, type GroupsFieldItem } from './GroupsField'
 
@@ -81,5 +82,11 @@ describe('A list of groups to add to', () => {
     const row = within(screen.getByRole('list', { name: 'Groups' })).getAllByRole('listitem')[0]!
     expect(row.textContent).toContain('Everyone but read-only accounts is in Everyone.')
     await expectNoAxeViolations(view.container)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    renderField([{ id: partners.id, name: partners.name }])
+    expect(await tooltipOf(screen.getByRole('button', { name: 'Remove Partners' }))).toBe('Remove Partners')
   })
 })

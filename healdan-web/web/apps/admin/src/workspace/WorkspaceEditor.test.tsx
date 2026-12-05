@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import {
   charterAccess,
   charterProperties,
@@ -1014,5 +1015,12 @@ describe('Leaving the page over a change in the Workspace Editor', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/matters'))
     expect(screen.queryByRole('alertdialog', { name: /^Leave the Changes/ })).toBeNull()
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    await openWorkspace()
+    await choose('Evidence')
+    expect(await tooltipOf(within(access()).getByRole('button', { name: 'Remove Everyone' }))).toBe('Remove Everyone')
   })
 })
