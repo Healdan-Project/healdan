@@ -95,7 +95,8 @@ public class IndexOverview {
 	public SearchIndexSummary summary(User actor) throws PersistenceException {
 		IndexReview.requireAdmin(actor);
 		IndexCounts.Counts now = counts();
-		return new SearchIndexSummary(now, entries(), size(), DashboardService.searchIndexTile(now),
+		return new SearchIndexSummary(now, counts.unreadableCount(), entries(), size(),
+				DashboardService.searchIndexTile(now),
 				jobs.one(IndexerTask.NAME), control.runRefusal(IndexerTask.NAME));
 	}
 
@@ -124,6 +125,20 @@ public class IndexOverview {
 	public Page<WaitingDocument> waiting(int offset, int limit, User actor) throws PersistenceException {
 		IndexReview.requireAdmin(actor);
 		return new Page<>(counts.waiting(offset, limit), offset, limit, counts().waiting());
+	}
+
+	/**
+	 * @param offset how many to skip
+	 * @param limit the most to return
+	 * @param actor who reads
+	 * @return the documents indexed though their text couldn't be read (issue #336), as
+	 *         {@link IndexCounts#unreadable(int, int)} lists them, with how many there are, counted afresh
+	 * @throws PersistenceException {@link IndexReview#ONLY_ADMINS} for anyone but an administrator, before anything
+	 *         else
+	 */
+	public Page<FailedDocument> unreadable(int offset, int limit, User actor) throws PersistenceException {
+		IndexReview.requireAdmin(actor);
+		return new Page<>(counts.unreadable(offset, limit), offset, limit, counts.unreadableCount());
 	}
 
 	/**

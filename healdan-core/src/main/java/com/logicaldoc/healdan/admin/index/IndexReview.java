@@ -64,6 +64,18 @@ public class IndexReview {
 	/** The action Try Again records */
 	public static final String RETRIED = "index.retried";
 
+	/** The refusal of a document that isn't one indexed though its text couldn't be read (issue #336) */
+	public static final String NOT_UNREADABLE = "This document's text has been read since, or it's no longer indexed.";
+
+	/** The action Try Again records for a document whose text couldn't be read */
+	public static final String REREAD = "index.reread";
+
+	/** Try Again's outcome for a document whose text couldn't be read, when it now has been */
+	public static final String READ = "read";
+
+	/** Try Again's outcome for a document whose text couldn't be read, when it still can't be */
+	public static final String UNREADABLE = "unreadable";
+
 	/** The action Skip records */
 	public static final String SKIPPED = "index.skipped";
 
@@ -250,6 +262,77 @@ public class IndexReview {
 			}
 		}
 		return tried;
+	}
+
+	/**
+	 * What Try Again did for a document whose text couldn't be read.
+	 *
+	 * @param outcome {@link #READ}, {@link #UNREADABLE} or {@link #FAILED}
+	 * @param reason when the text still couldn't be read, why, as the reader says it; when it couldn't be indexed,
+	 *        why; null when it was read
+	 */
+	public record Reread(String outcome, String reason) {
+	}
+
+	/**
+	 * Try Again for a document indexed though its text couldn't be read (issue #336): reads its file again and indexes
+	 * it, now, on the caller's thread, as {@link #retry} does, through CE's own {@code DocumentManager.index}, and
+	 * writes the {@code event.indexed} row as the actor's. The reader takes the document's row out of
+	 * {@code hd_unreadable_text} when it reads the file, and puts it back with the new reason when it can't
+	 * ({@code parser.TextReads}), so the outcome is {@link #READ} when the row has gone and {@link #UNREADABLE},
+	 * with the row's reason, when it's there. Either way the document is indexed, by its text or by its properties.
+	 * An index that fails otherwise for the document leaves it as it was, indexed, and is {@link #FAILED}, with no
+	 * row written. As with {@link #retry}, a file whose storage can't be reached is thrown as
+	 * {@code UncheckedIOException}, and an index that can't be written is refused {@link #INDEX_UNWRITABLE}, each with
+	 * nothing written, counted or recorded. Once the index has been asked, the counts move on and the change is
+	 * recorded, {@value #REREAD}, with its outcome.
+	 *
+	 * @param docId the document's id
+	 * @param actor who asks
+	 * @param session the actor's session; null for none
+	 * @return what it did
+	 * @throws PersistenceException {@link #ONLY_ADMINS} for anyone but an administrator, before anything else,
+	 *         {@link #NOT_UNREADABLE} for a document that isn't a live one of the actor's tenant indexed though its
+	 *         text couldn't be read, and {@link #INDEX_UNWRITABLE} while the search index can't be written
+	 * @throws UncheckedIOException with the {@link StorageUnreachableException} when the file's storage can't be
+	 *         reached
+	 */
+	public Reread reread(long docId, User actor, Session session) throws PersistenceException {
+		requireAdmin(actor);
+		FailedDocument unreadable = counts.unreadable(docId, actor.getTenantId());
+		if (unreadable == null)
+			throw new HealdanRuleException(NOT_UNREADABLE);
+
+		String sessionId = session != null ? session.getSid() : null;
+		Reread reread = null;
+		try {
+			try {
+				indexing.index(docId);
+			} catch (VirtualMachineError e) {
+				throw e;
+			} catch (Throwable e) {
+				StorageUnreachableException outage = StorageUnreachableException.in(e);
+				if (outage != null)
+					throw new UncheckedIOException(outage);
+				if (IndexFaults.indexFault(e) && !IndexFaults.answers(index))
+					throw new HealdanRuleException(INDEX_UNWRITABLE);
+				// Its message can name the file, so it isn't logged
+				log.debug("Document {} couldn't be indexed again: {}", docId, e.getClass().getName());
+				reread = new Reread(FAILED, IndexFaults.reason(e));
+				return reread;
+			}
+			FailedDocument still = counts.unreadable(docId, actor.getTenantId());
+			reread = still == null ? new Reread(READ, null) : new Reread(UNREADABLE, still.reason());
+			IndexEventRows.indexed(docId, actor, IndexingStatus.INDEXED, sessionId);
+		} finally {
+			// Once the index has been asked, the document may have changed, even if writing its row failed
+			if (reread != null) {
+				counts.moved();
+				events.recordAfter(new AdminEvent(AdminArea.SEARCH_INDEX, REREAD, TARGET, docId, name(unreadable),
+						Map.of("outcome", new Change(null, reread.outcome()))), actor);
+			}
+		}
+		return reread;
 	}
 
 	/**

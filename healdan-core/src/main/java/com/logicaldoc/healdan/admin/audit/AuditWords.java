@@ -183,6 +183,7 @@ public final class AuditWords {
 		words("reindex.cancelled", "Cancelled a reindex");
 		words("index.retried", "Tried to index a document again");
 		words("index.skipped", "Set a document not to be indexed");
+		words("index.reread", "Tried to read a document's text again");
 
 		// The storage record, from the Classic Interface's Storage tab
 		words(AuditFeed.KEY_SHOWN, "Showed a recovery key");

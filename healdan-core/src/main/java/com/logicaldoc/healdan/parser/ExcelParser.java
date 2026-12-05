@@ -17,7 +17,8 @@ import com.logicaldoc.core.parser.ParseParameters;
 /**
  * Reads the cell text of Excel 2007+ workbooks ({@code xlsx}, {@code xlsm}).
  * Their pages are their visible sheets. A file it can't read yields no text
- * and no exception, and counts 1 page.
+ * and no exception, and counts 1 page; it logs one error naming the document,
+ * which is recorded as one whose text couldn't be read ({@link TextReads}).
  */
 public class ExcelParser extends AbstractParser {
 
@@ -28,9 +29,10 @@ public class ExcelParser extends AbstractParser {
 		try (XSSFWorkbook workbook = new XSSFWorkbook(is); XSSFExcelExtractor extractor = new XSSFExcelExtractor(workbook)) {
 			output.append(ParsedText.clean(extractor.getText()));
 		} catch (Exception e) {
-			Interrupts.keep(e);
-			logger.warn("Cannot extract the text of {}: {}", parameters.getFileName(), e.toString());
+			TextReads.failed(logger, parameters, e);
+			return;
 		}
+		TextReads.read(parameters);
 	}
 
 	@Override

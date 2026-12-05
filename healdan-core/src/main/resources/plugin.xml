@@ -307,6 +307,12 @@
 		<parameter id="class" value="com.logicaldoc.healdan.parser.EmailParser" />
 	</extension>
 
+	<!-- In place of CE's: the same text, but a file it can't read is logged naming the document and recorded (#336) -->
+	<extension plugin-id="logicaldoc-core" point-id="Parser" id="healdanParserPdf">
+		<parameter id="extension" value="pdf" />
+		<parameter id="class" value="com.logicaldoc.healdan.parser.PdfParser" />
+	</extension>
+
 	<!-- Office files become PDFs through a headless LibreOffice (M1.5 spec section 5) -->
 	<extension plugin-id="logicaldoc-core" point-id="FormatConverter" id="healdanOfficeConverter">
 		<parameter id="in" value="doc,docx,docm,dot,dotx,dotm,rtf,odt,ott,xls,xlsx,xlsm,xlt,xltx,xltm,csv,ods,ots,ppt,pptx,pptm,pps,ppsx,pot,potx,odp,otp,odg" />

@@ -44,7 +44,9 @@ import jakarta.mail.internet.MimeUtility;
  * One deliberate exception to "a failing parser appends nothing": when the
  * headers were read but the body fails, the headers and whatever part of the
  * body was gathered are still appended, because partial text finds more mail
- * than none. Only an {@link Exception} is swallowed; an {@link Error} such as
+ * than none, and the document is still recorded as one whose text couldn't be
+ * read. A failure logs one error naming the document ({@link TextReads}). Only
+ * an {@link Exception} is swallowed; an {@link Error} such as
  * {@code OutOfMemoryError} propagates, and an interruption (the timeout CE puts
  * on a parser) is put back on the thread.
  */
@@ -54,6 +56,7 @@ public class EmailParser extends AbstractParser {
 
 	@Override
 	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output) {
+		boolean whole;
 		try {
 			String extension = FilenameUtils.getExtension(StringUtils.defaultString(parameters.getFileName()))
 					.toLowerCase(Locale.ROOT);
@@ -63,19 +66,21 @@ public class EmailParser extends AbstractParser {
 			if ("msg".equals(extension)) {
 				EMail mail = MailUtil.msgToMail(is, false);
 				appendHeaders(text, EmailFields.fromMsg(mail));
-				appendBody(text, parameters.getFileName(), () -> mail, null);
+				whole = appendBody(text, parameters, () -> mail, null);
 			} else {
 				MimeMessage message = MailUtil.readMime(is);
 				if (message == null)
 					throw new MessagingException("not a MIME message");
 				appendHeaders(text, EmailFields.fromEml(message));
-				appendBody(text, parameters.getFileName(), () -> MailUtil.messageToMail(message, false), message);
+				whole = appendBody(text, parameters, () -> MailUtil.messageToMail(message, false), message);
 			}
 			output.append(ParsedText.clean(text.toString()));
 		} catch (Exception e) {
-			Interrupts.keep(e);
-			logger.warn("Cannot extract the text of {}: {}", parameters.getFileName(), e.toString());
+			TextReads.failed(logger, parameters, e);
+			return;
 		}
+		if (whole)
+			TextReads.read(parameters);
 	}
 
 	private void appendHeaders(StringBuilder text, EmailFields f) {
@@ -90,11 +95,12 @@ public class EmailParser extends AbstractParser {
 	}
 
 	/**
-	 * @param fileName the email's file name, for the log
+	 * @param parameters what the reader was given, for the log and the record
 	 * @param reader gives the email as CE reads it
 	 * @param mime the {@code eml}'s MIME message; null for an {@code msg}
+	 * @return whether the body was read; false after its failure was logged and recorded
 	 */
-	private void appendBody(StringBuilder text, String fileName, Callable<EMail> reader, Part mime) {
+	private boolean appendBody(StringBuilder text, ParseParameters parameters, Callable<EMail> reader, Part mime) {
 		try {
 			EMail mail = reader.call();
 			Set<String> names = new LinkedHashSet<>();
@@ -113,9 +119,10 @@ public class EmailParser extends AbstractParser {
 				names.add(attachment.getFileName());
 			for (String name : names)
 				line(text, "Attachment", name);
+			return true;
 		} catch (Exception e) {
-			Interrupts.keep(e);
-			logger.warn("Cannot read the body of {}: {}", fileName, e.toString());
+			TextReads.failed(logger, parameters, e);
+			return false;
 		}
 	}
 

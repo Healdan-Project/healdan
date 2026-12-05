@@ -89,6 +89,26 @@ public class IndexCounts {
 	private static final String WAITING = "d.ld_indexed in (:waiting) and %s and (%s) = 0".formatted(NOT_ARCHIVED,
 			FAILED);
 
+	/**
+	 * Document {@code d}'s row in {@code hd_unreadable_text}, as {@code u}, while it's of the document's current file
+	 * version (issue #336)
+	 */
+	private static final String UNREADABLE = """
+			join hd_unreadable_text u
+			  on u.hd_docid = d.ld_id and u.hd_fileversion = coalesce(d.ld_fileversion, '')""";
+
+	/** A document indexed though its text couldn't be read: live, indexed and not archived */
+	private static final String UNREADABLE_WHERE = "%s and d.ld_indexed = :indexed and %s".formatted(LIVE, NOT_ARCHIVED);
+
+	/** The columns of a document whose text couldn't be read, as {@link #row} reads them */
+	private static final String UNREADABLE_COLUMNS = """
+			select d.ld_id, d.ld_customid, d.ld_filename, u.hd_reason as ld_comment, u.hd_seen as ld_date,
+			       c.ld_stringvalue as client, m.ld_stringvalue as matter
+			  from ld_document d
+			  %s
+			  left join ld_document_ext c on c.ld_docid = d.ld_id and c.ld_name = :clientname
+			  left join ld_document_ext m on m.ld_docid = d.ld_id and m.ld_name = :mattername""".formatted(UNREADABLE);
+
 	private final NamedParameterJdbcTemplate jdbc;
 
 	/** What {@link #changes()} gives */
@@ -280,6 +300,60 @@ public class IndexCounts {
 		Row row = rows.get(0);
 		return new FailedDocument(row.id(), row.docNumber(), row.name(),
 				row.stamp().in(matters(List.of(row.stamp()))), row.reason(), row.when());
+	}
+
+	/**
+	 * @return how many documents are indexed though their text couldn't be read (issue #336): live, not archived,
+	 *         indexed, with a row in {@code hd_unreadable_text} of their current file version
+	 */
+	public long unreadableCount() {
+		Long count = jdbc.queryForObject("select count(*) from ld_document d %s where %s".formatted(UNREADABLE,
+				UNREADABLE_WHERE), params(), Long.class);
+		return count != null ? count : 0;
+	}
+
+	/**
+	 * @param offset how many to skip
+	 * @param limit the most to return
+	 * @return the documents indexed though their text couldn't be read, as {@link #unreadableCount()} counts them,
+	 *         the latest failure first, each with the matter stamped on it and the reader's reason
+	 * @throws PersistenceException error at data layer, reading the matters
+	 */
+	public List<FailedDocument> unreadable(int offset, int limit) throws PersistenceException {
+		if (limit <= 0)
+			return List.of();
+		String sql = UNREADABLE_COLUMNS + " where " + UNREADABLE_WHERE + " order by u.hd_seen desc, d.ld_id desc"
+				+ ListingSql.PAGE;
+		MapSqlParameterSource params = params().addValue("clientname", HealdanConstants.ATTR_CLIENT)
+				.addValue("mattername", HealdanConstants.ATTR_MATTER).addValue("offset", Math.max(0, offset))
+				.addValue("limit", limit);
+		return documents(jdbc.query(sql, params, IndexCounts::row));
+	}
+
+	/**
+	 * @param docId a document's id
+	 * @param tenantId its tenant
+	 * @return the document as {@link #unreadable(int, int)} lists it, when it's a live document of the tenant whose
+	 *         text couldn't be read; null otherwise
+	 * @throws PersistenceException error at data layer, reading its matter
+	 */
+	public FailedDocument unreadable(long docId, long tenantId) throws PersistenceException {
+		String sql = UNREADABLE_COLUMNS + " where d.ld_id = :id and d.ld_tenantid = :tenant and " + UNREADABLE_WHERE;
+		MapSqlParameterSource params = params().addValue("clientname", HealdanConstants.ATTR_CLIENT)
+				.addValue("mattername", HealdanConstants.ATTR_MATTER).addValue("id", docId)
+				.addValue("tenant", tenantId);
+		List<FailedDocument> found = documents(jdbc.query(sql, params, IndexCounts::row));
+		return found.isEmpty() ? null : found.get(0);
+	}
+
+	/** @return the rows as documents, each with the live matter its stamps name */
+	private static List<FailedDocument> documents(List<Row> rows) throws PersistenceException {
+		Map<String, FailedDocument.Matter> matters = matters(rows.stream().map(Row::stamp).toList());
+		List<FailedDocument> documents = new ArrayList<>();
+		for (Row row : rows)
+			documents.add(new FailedDocument(row.id(), row.docNumber(), row.name(), row.stamp().in(matters),
+					row.reason(), row.when()));
+		return documents;
 	}
 
 	/**

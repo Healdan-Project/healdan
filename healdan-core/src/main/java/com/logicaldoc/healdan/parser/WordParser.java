@@ -18,7 +18,8 @@ import com.logicaldoc.core.parser.ParseParameters;
  * Reads the text of Word 2007+ documents ({@code docx}, {@code docm},
  * {@code dotx}), and their page count as Word saved it. A file it can't read
  * (encrypted, damaged, not Word) yields no text and no exception, and counts
- * 1 page.
+ * 1 page; it logs one error naming the document, which is recorded as one whose
+ * text couldn't be read ({@link TextReads}).
  */
 public class WordParser extends AbstractParser {
 
@@ -29,9 +30,10 @@ public class WordParser extends AbstractParser {
 		try (XWPFDocument document = new XWPFDocument(is); XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
 			output.append(ParsedText.clean(extractor.getText()));
 		} catch (Exception e) {
-			Interrupts.keep(e);
-			logger.warn("Cannot extract the text of {}: {}", parameters.getFileName(), e.toString());
+			TextReads.failed(logger, parameters, e);
+			return;
 		}
+		TextReads.read(parameters);
 	}
 
 	@Override

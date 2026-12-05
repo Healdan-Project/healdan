@@ -17,7 +17,9 @@ import com.logicaldoc.core.parser.ParseParameters;
 /**
  * Reads the slide text of PowerPoint 2007+ presentations ({@code pptx},
  * {@code ppsx}). Their pages are their slides. A file it can't read yields no
- * text and no exception, and counts 1 page.
+ * text and no exception, and counts 1 page; it logs one error naming the
+ * document, which is recorded as one whose text couldn't be read
+ * ({@link TextReads}).
  */
 public class PowerPointParser extends AbstractParser {
 
@@ -28,9 +30,10 @@ public class PowerPointParser extends AbstractParser {
 		try (XMLSlideShow show = new XMLSlideShow(is); XSLFPowerPointExtractor extractor = new XSLFPowerPointExtractor(show)) {
 			output.append(ParsedText.clean(extractor.getText()));
 		} catch (Exception e) {
-			Interrupts.keep(e);
-			logger.warn("Cannot extract the text of {}: {}", parameters.getFileName(), e.toString());
+			TextReads.failed(logger, parameters, e);
+			return;
 		}
+		TextReads.read(parameters);
 	}
 
 	@Override

@@ -38,6 +38,7 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.parser.PDFParser;
 import com.logicaldoc.core.parser.Parser;
 import com.logicaldoc.core.parser.ParserFactory;
 import com.logicaldoc.core.security.Tenant;
@@ -45,6 +46,7 @@ import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.support.OfficeFiles;
 import com.logicaldoc.util.spring.Context;
 
@@ -169,6 +171,46 @@ public class ParsersTest extends AbstractHealdanTestCase {
 			assertEquals(ext, PowerPointParser.class, ParserFactory.getParser("a." + ext).getClass());
 		for (String ext : new String[] { "eml", "msg" })
 			assertEquals(ext, EmailParser.class, ParserFactory.getParser("a." + ext).getClass());
+		assertEquals(PdfParser.class, ParserFactory.getParser("a.pdf").getClass());
+	}
+
+	@Test
+	public void testAPdfReadsAsCEsReaderReadsIt() throws Exception {
+		byte[] pdf = OfficeFiles.textPdf("zqxfirst page", "zqxsecond page");
+		String ours = parse("a.pdf", pdf);
+		assertTrue(ours, ours.contains("zqxfirst") && ours.contains("zqxsecond"));
+		assertEquals(new PDFParser().parse(new ByteArrayInputStream(pdf), "a.pdf", "UTF-8", Locale.ENGLISH,
+				"default"), ours);
+		// A scanned PDF has no text, and that's no failure
+		try (LogCapture log = LogCapture.of(PdfParser.class)) {
+			assertEquals("", parse("scan.pdf", OfficeFiles.pdf(3)).trim());
+			assertEquals(List.of(), log.lines());
+		}
+	}
+
+	@Test
+	public void testAPdfWithOnlyAnOwnersPasswordIsRead() throws Exception {
+		String text = parse("a.pdf", OfficeFiles.protectedPdf("owner", "", "zqxrestricted"));
+		assertTrue(text, text.contains("zqxrestricted"));
+	}
+
+	@Test
+	public void testAFileThatCantBeReadIsAnErrorThatSaysWhy() throws Exception {
+		try (LogCapture log = LogCapture.of(PdfParser.class)) {
+			assertEquals("", parse("locked.pdf", OfficeFiles.protectedPdf("owner", "secret", "zqxlocked")).trim());
+			assertEquals(List.of("ERROR Couldn't read the text of \"locked.pdf\": The file needs a password to open."),
+					log.lines());
+		}
+		try (LogCapture log = LogCapture.of(WordParser.class)) {
+			assertEquals("", parse("enc.docx", encrypt(docx("zqxsecret"))));
+			assertEquals(List.of("ERROR Couldn't read the text of \"enc.docx\": The file is password-protected, or"
+					+ " saved in an older Office format than its name says."), log.lines());
+		}
+		try (LogCapture log = LogCapture.of(PdfParser.class)) {
+			assertEquals("", parse("cut.pdf", Arrays.copyOf(OfficeFiles.textPdf("zqx"), 40)).trim());
+			assertEquals(1, log.lines().size());
+			assertTrue(log.lines().get(0), log.lines().get(0).startsWith("ERROR Couldn't read the text of \"cut.pdf\": "));
+		}
 	}
 
 	@Test
