@@ -123,7 +123,9 @@ files are, or to **Backends** when only files with no Store are stuck, as those 
 that can't be reached, or a disk more than 85% full, links to **Backends** too (the disk to the Classic Interface on a
 server that doesn't use storage backends). Unresolved errors link to **Errors**, with **Unresolved Only** ticked, and
 previews given up on and a background job that failed or is overdue to **Background Jobs**. Documents that couldn't be
-indexed link to **Search Index**. With nothing to report, it says "Nothing needs your attention."
+indexed link to **Search Index**. These are in a box edged in the caution colour. With nothing to report, a plain
+line edged in grey, with a green dot, says "Nothing needs your attention.", so the caution colour appears only when
+something does.
 
 | It says, for example | What it means |
 |---|---|
