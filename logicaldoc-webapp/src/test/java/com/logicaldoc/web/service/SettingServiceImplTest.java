@@ -149,6 +149,11 @@ public class SettingServiceImplTest extends AbstractWPTestCase {
         List<GUIParameter> settings = testSubject.loadProtocolSettings();
         assertEquals("true", settings.stream().filter(s -> "webservice.enabled".equals(s.getName()))
                 .map(GUIParameter::getValue).findFirst().orElse(null));
+
+        // Healdan: ProtocolsPanel reads both and fails without them
+        List<String> names = settings.stream().map(GUIParameter::getName).toList();
+        assertTrue(names.contains("ftp.passive.ports"));
+        assertTrue(names.contains("ftp.passive.address"));
     }
 
     @Test

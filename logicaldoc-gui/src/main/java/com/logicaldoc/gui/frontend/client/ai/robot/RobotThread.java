@@ -2,6 +2,7 @@ package com.logicaldoc.gui.frontend.client.ai.robot;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -113,14 +114,17 @@ public class RobotThread extends Window {
         question.clearValue();
     }
 
-    public void appendMessage(String message, String role) {
-        lastMessage = new MessageBox(message, role, "robot".equals(role) ? robot.getAvatar() : null);
+    public MessageBox appendMessage(String message, String role) {
+        lastMessage = new MessageBox(message, role, "robot".equals(role) ? robot.getAvatar() : null,
+                GUIRobot.TYPE_LLM.equals(robot.getType()));
         messagesBoard.addMember(lastMessage);
         scrollToLastMessage();
+        return lastMessage;
     }
 
-    private void updateLastMessage(String message) {
-        lastMessage.updateMessage(message);
+    // Updates the box of the question being answered, not the latest one
+    private void updateMessage(MessageBox box, String message) {
+        box.updateMessage(message);
         scrollToLastMessage();
     }
 
@@ -169,7 +173,7 @@ public class RobotThread extends Window {
         initGUI();
 
         appendMessage(question, "user");
-        appendMessage("", "robot");
+        MessageBox answerBox = appendMessage("", "robot");
 
         List<Long> docIds = new ArrayList<>();
         for (GUIDocument doc : DocumentController.get().getCurrentSelection())
@@ -177,43 +181,44 @@ public class RobotThread extends Window {
 
         /*
          * LLM robot with a new selection of documents: attach them first (this
-         * restarts the conversation), then ask. With the same selection, the
-         * conversation simply goes on
+         * restarts the conversation), then ask. With the same selection, in
+         * any order, the conversation simply goes on. An empty selection
+         * detaches the documents sent before
          */
-        if (GUIRobot.TYPE_LLM.equals(robot.getType()) && !docIds.isEmpty() && !docIds.equals(sentDocIds)) {
+        if (GUIRobot.TYPE_LLM.equals(robot.getType()) && !new HashSet<>(docIds).equals(new HashSet<>(sentDocIds))) {
             RobotService.Instance.get().setDocuments(robot.getId(), docIds, new DefaultAsyncCallback<>() {
 
                 @Override
                 public void onFailure(Throwable caught) {
                     super.onFailure(caught);
-                    updateLastMessage(I18N.message("error"));
+                    updateMessage(answerBox, I18N.message("error"));
                 }
 
                 @Override
                 public void handleSuccess(Void result) {
                     sentDocIds = docIds;
-                    requestAnswer(question);
+                    requestAnswer(question, answerBox);
                 }
             });
         } else {
-            requestAnswer(question);
+            requestAnswer(question, answerBox);
         }
 
         show();
     }
 
-    private void requestAnswer(String question) {
+    private void requestAnswer(String question, MessageBox answerBox) {
         RobotService.Instance.get().ask(robot.getId(), question, new DefaultAsyncCallback<>() {
 
             @Override
             public void onFailure(Throwable caught) {
                 super.onFailure(caught);
-                updateLastMessage(I18N.message("error"));
+                updateMessage(answerBox, I18N.message("error"));
             }
 
             @Override
             public void handleSuccess(String answer) {
-                updateLastMessage(answer);
+                updateMessage(answerBox, answer);
             }
         });
     }

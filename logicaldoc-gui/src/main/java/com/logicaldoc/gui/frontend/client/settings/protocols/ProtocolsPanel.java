@@ -300,8 +300,8 @@ public class ProtocolsPanel extends AdminPanel {
 
             ProtocolsPanel.this.ftpEnabled.setValue(values.get("ftpEnabled").toString());
             ProtocolsPanel.this.ftpPort.setValue(values.get("ftpPort").toString());
-            ProtocolsPanel.this.ftpPassivePorts.setValue(values.get("ftpPassivePorts").toString());
-            ProtocolsPanel.this.ftpPassiveAddress.setValue(values.get("ftpPassiveAddress").toString());
+            ProtocolsPanel.this.ftpPassivePorts.setValue(valueOrEmpty(values.get("ftpPassivePorts")));
+            ProtocolsPanel.this.ftpPassiveAddress.setValue(valueOrEmpty(values.get("ftpPassiveAddress")));
             ProtocolsPanel.this.ftpSsl.setValue(values.get("ftpSsl").toString());
             ProtocolsPanel.this.ftpKeystoreFile.setValue(values.get("ftpKeystoreFile").toString());
             ProtocolsPanel.this.ftpKeystoreAlias.setValue(values.get("ftpKeystoreAlias").toString());
@@ -336,6 +336,10 @@ public class ProtocolsPanel extends AdminPanel {
                 GuiLog.info(I18N.message("needrestart"), null);
             }
         });
+    }
+
+    private static String valueOrEmpty(Object value) {
+        return value != null ? value.toString() : "";
     }
 
     private void addFtp(Tab ftp) {

@@ -99,7 +99,9 @@ public class TransitionEditor extends Window {
 				TransitionEditor.this.widget.setContents(transitionName);
 				transition.setOnChosen(form.getValueAsString("automation"));
 				transition.setRequiresNote(Boolean.valueOf(form.getValueAsString("requiresNote")));
-				transition.setMinNoteSize((Integer) form.getValue("minnotesize"));
+				// The minimum size is hidden when no note is required: drop it
+				transition.setMinNoteSize(
+						transition.isRequiresNote() ? (Integer) form.getValue("minnotesize") : null);
 
 				destroy();
 			}

@@ -373,8 +373,8 @@ tables on every start, so there's nothing to do by hand. LogicalDOC's tables don
 
 Since LogicalDOC's update of 30 November 2026, an administrator can take the Classic Interface's details panels away from
 a group: the tabs under a folder's documents and under search results that show a document's or a folder's properties.
-People whose groups can see the **Details** menu have them. Anyone else sees "Details panel disabled" there, and the
-list fills the space. Administrators always have them.
+People whose groups can see the **Details** menu have them. Anyone else doesn't: the panels aren't there, and the list
+fills the space. Administrators always have them.
 
 The first start after the upgrade adds the menu where the database lacks it, once, and gives it to every group that
 can see **Documents**, so nobody loses the panels. To take them away from a group, go to
