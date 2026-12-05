@@ -451,6 +451,15 @@ describe('SearchPicker', () => {
     expect(css).toMatch(/\.option:is\(\[data-focused\], \[data-selected\]\) :not\(\.mark\)\s*\{[^}]*color:\s*inherit/)
     expect(css).toMatch(/\.mark\s*\{(?=[^}]*background:\s*var\(--hd-mark\))(?=[^}]*color:\s*var\(--hd-text\))/)
   })
+
+  it('marks the picked option blue and a hovered one with the hover', () => {
+    const { search } = controlled()
+    render(<Example search={search} selectedId="11" />)
+    expect(getComputedStyle(screen.getByRole('option', { name: /Charter Dispute/ })).backgroundColor).toBe('rgb(219, 233, 248)')
+    const hover = /\.option\[data-hovered\]:not\(\[data-selected\]\):not\(\[data-focused\]\)[^{]*\{([^}]*)\}/.exec(pickerCss)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
+  })
 })
 
 describe('Highlight', () => {

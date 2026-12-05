@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useRef } from 'react'
-import { Button, formatDay, formatList, Icon, t } from '@healdan/ui'
+import { Button, formatDay, formatList, IconButton, t } from '@healdan/ui'
 import { typeLabel } from './FiltersPanel'
 import { activeCount, type FilterKind, type Filters } from './useFilters'
 import styles from './filters.module.css'
@@ -55,17 +55,17 @@ export function FilterChips({ filters, authors, clients, matters, onRemove, onCl
       {chips.map(({ kind, name, text }, index) => (
         <span key={kind} className={styles.chip}>
           <span>{t('filters.chip', { name, text })}</span>
-          <Button
+          <IconButton
             ref={(button) => {
               if (button) buttons.current.set(kind, button)
               else buttons.current.delete(kind)
             }}
             variant="quiet"
-            aria-label={t('filters.remove', { name })}
+            size="small"
+            icon="close"
+            label={t('filters.remove', { name })}
             onPress={() => drop(index)}
-          >
-            <Icon name="close" size={14} />
-          </Button>
+          />
         </span>
       ))}
       <Button

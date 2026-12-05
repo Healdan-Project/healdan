@@ -4,6 +4,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach } from 'vitest'
 import { clearToasts, toast, toastWithAction, ToastRegion } from './Toast'
@@ -150,5 +151,13 @@ describe('Toast', () => {
     act(() => toast('Moved 2 documents'))
     await screen.findByRole('status')
     await expectNoAxeViolations(container)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    render(<ToastRegion />)
+    act(() => toast('Saved'))
+    await screen.findByRole('status')
+    expect(await tooltipOf(screen.getByRole('button', { name: 'Dismiss' }))).toBe('Dismiss')
   })
 })

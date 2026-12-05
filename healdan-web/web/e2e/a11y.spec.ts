@@ -250,11 +250,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto(`/app/folders/${workFolder}?sort=title&order=asc`)
       // A document selected, so the toolbar's More acts on it
       await main().getByRole('row', { name: escape(TEXT) }).getByRole('rowheader').click()
-      // The Columns button, at the end of the headings, has the face of the toolbar's icon button (More's) in this theme
+      // The Columns button, at the end of the headings, has the face of the toolbar's icon button (More's) in this theme.
+      // More ends the toolbar's joined group, whose inner corners are square, so its end corner is the one compared.
       const face = (button: Locator) =>
         button.evaluate((one) => {
           const style = getComputedStyle(one)
-          return { background: style.backgroundColor, border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`, radius: style.borderTopLeftRadius, colour: style.color }
+          return { background: style.backgroundColor, border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`, radius: style.borderTopRightRadius, colour: style.color }
         })
       const columns = main().getByRole('button', { name: 'Columns', exact: true })
       const more = main().getByRole('toolbar').first().getByRole('button', { name: 'More', exact: true })

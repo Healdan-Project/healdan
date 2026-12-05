@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { Button, Icon, formatDateTime, formatVersion, plural, t, type StringKey } from '@healdan/ui'
+import { Button, Icon, IconButton, formatDateTime, formatVersion, initials, plural, t, type StringKey } from '@healdan/ui'
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import styles from './details.module.css'
 import { groupVersions, isComplete, isSave, type VersionGroup } from './versionGroups'
@@ -36,7 +36,9 @@ const KEPT_FILE: Record<string, StringKey> = {
  * A document's timeline, newest first as the server gives it, grouped by version (#303): each version's newest row, with a
  * disclosure that opens its earlier rows under it. The Versions tab names it (DetailsPanel). A # that names an earlier row
  * opens its version. While more are to load, a version whose first row (`2.0`) hasn't come may have earlier rows still to
- * come: its count says so, and opening it loads them.
+ * come: its count says so, and opening it loads them. Drawn as a timeline (web polish spec 7): a line with a dot per
+ * version, the newest filled and tagged Current; who as initials and a name, with when under it; a row that kept the
+ * file tagged; a comment as a note; and each row's Preview and Download as small icons named by the row.
  */
 export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true }: VersionsProps) {
   const groups = useMemo(() => groupVersions(versions), [versions])
@@ -86,25 +88,42 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
 
   const row = (version: Row, name: string, beside?: ReactNode) => (
     <>
-      <span className={styles.versionName}>{name}</span>
-      {beside}
-      {version.date && <span className={styles.versionMeta}>{formatDateTime(version.date)}</span>}
-      {version.by?.name && <span className={styles.versionMeta}>{version.by.name}</span>}
-      {!isSave(version) && <span className={styles.versionKind}>{keptFile(version)}</span>}
-      {(onPreview || onDownload) && (
-        <span className={styles.versionActions}>
-          {onPreview && (
-            <Button variant="quiet" aria-label={t('details.versionPreview', { version: formatVersion(version.version) })} onPress={() => onPreview(version.version)}>
-              {t('details.preview')}
-            </Button>
+      <span className={styles.versionLine}>
+        <span className={styles.versionName}>{name}</span>
+        {beside}
+        {(onPreview || onDownload) && (
+          <span className={styles.versionActions}>
+            {onPreview && (
+              <IconButton size="small" variant="quiet" icon="eye" label={t('details.versionPreview', { version: formatVersion(version.version) })} onPress={() => onPreview(version.version)} />
+            )}
+            {onDownload && (
+              <IconButton
+                size="small"
+                variant="quiet"
+                icon="download"
+                label={t('details.versionDownload', { version: formatVersion(version.version) })}
+                isDisabled={!canOpen}
+                onPress={() => onDownload(version.version)}
+              />
+            )}
+          </span>
+        )}
+      </span>
+      {(version.by?.name || version.date) && (
+        <span className={styles.versionWho}>
+          {/* No name, no circle */}
+          {version.by?.name && (
+            <span className={styles.versionAvatar} aria-hidden="true">
+              {initials(version.by.name)}
+            </span>
           )}
-          {onDownload && (
-            <Button variant="quiet" isDisabled={!canOpen} aria-label={t('details.versionDownload', { version: formatVersion(version.version) })} onPress={() => onDownload(version.version)}>
-              {t('details.download')}
-            </Button>
-          )}
+          <span className={styles.versionWhoText}>
+            {version.by?.name && <span>{version.by.name}</span>}
+            {version.date && <span className={styles.versionMeta}>{formatDateTime(version.date)}</span>}
+          </span>
         </span>
       )}
+      {!isSave(version) && <span className={styles.versionKind}>{keptFile(version)}</span>}
       {version.comment && <span className={styles.versionComment}>{version.comment}</span>}
     </>
   )
@@ -115,11 +134,20 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
         <p className={styles.note}>{t('details.noVersions')}</p>
       ) : (
         <ul ref={list} className={styles.versions}>
-          {groups.map((group) => {
+          {groups.map((group, index) => {
             // While more are to load, a version whose first row hasn't come may have earlier rows on the pages to come
             const partial = onShowMore !== undefined && !isComplete(group)
             return (
-              <Group key={group.major} group={group} partial={partial} isOpen={open.has(group.major)} onToggle={() => toggle(group, partial)} selected={selected} row={row} />
+              <Group
+                key={group.major}
+                group={group}
+                newest={index === 0}
+                partial={partial}
+                isOpen={open.has(group.major)}
+                onToggle={() => toggle(group, partial)}
+                selected={selected}
+                row={row}
+              />
             )
           })}
         </ul>
@@ -139,6 +167,8 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
 
 interface GroupProps {
   group: VersionGroup
+  /** The document's newest version, the current one: its dot is filled and it's tagged Current */
+  newest: boolean
   partial: boolean
   isOpen: boolean
   onToggle: () => void
@@ -146,7 +176,7 @@ interface GroupProps {
   row: (version: Row, name: string, beside?: ReactNode) => ReactNode
 }
 
-function Group({ group, partial, isOpen, onToggle, selected, row }: GroupProps) {
+function Group({ group, newest, partial, isOpen, onToggle, selected, row }: GroupProps) {
   const earlierId = useId()
   const { latest, earlier } = group
   const versionName = formatVersion(`${group.major}.0`)
@@ -167,12 +197,15 @@ function Group({ group, partial, isOpen, onToggle, selected, row }: GroupProps) 
   }, [])
 
   return (
-    <li className={styles.versionGroup}>
+    <li className={newest ? `${styles.versionGroup} ${styles.versionNewest}` : styles.versionGroup}>
       <div ref={versionRow} tabIndex={-1} data-major={group.major} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
         {row(
           latest,
           t('details.version', { version: versionName }),
-          latest.version !== `${group.major}.0` && <span className={styles.versionLatest}>{t('details.versionLatest', { version: formatVersion(latest.version) })}</span>,
+          <>
+            {latest.version !== `${group.major}.0` && <span className={styles.versionLatest}>{t('details.versionLatest', { version: formatVersion(latest.version) })}</span>}
+            {newest && <span className={styles.versionCurrent}>{t('details.versionCurrent')}</span>}
+          </>,
         )}
         {hasDisclosure && (
           <span ref={disclosure} className={styles.versionDisclosure}>

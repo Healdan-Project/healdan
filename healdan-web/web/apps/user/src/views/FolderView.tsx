@@ -20,6 +20,7 @@ import { SelectionActions } from '../actions/SelectionActions'
 import { useOpenKey } from '../actions/useOpenKey'
 import { placeOf } from '../filing/dropTargets'
 import { FolderChangeItems } from '../menus/ContextMenus'
+import { folderIcon } from '../kindIcons'
 import { NewFolderButton } from '../organising/NewFolder'
 import { useOrganising } from '../organising/OrganisingProvider'
 import { FolderName } from '../organising/RenameField'
@@ -150,6 +151,8 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
         <Breadcrumb folder={view} />
         <div className={styles.heading}>
           <h1 id={headingId} className={styles.title}>
+            {/* The folder's kind: a folder, a search folder, or a matter's briefcase (web polish spec 4.3) */}
+            <Icon {...folderIcon(view.kind)} size={22} />
             <FolderName folder={view} place="heading" />
           </h1>
           {/* A matter goes in My Matters (the + in the left pane), not in Favorites */}
@@ -157,7 +160,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
           {/* Rename is greyed out where the server says it can't be done: a matter's own folder, a top-level folder for someone who isn't an admin. Move To… and Delete aren't offered for a matter's own folder at all */}
           {!store && (
             <span data-rename-menu={`f${view.id}`}>
-              <Menu variant="quiet" label={<Icon name="dots" />} aria-label={t('folder.more', { name: view.name })}>
+              <Menu variant="quiet" icon="dots" aria-label={t('folder.more', { name: view.name })}>
                 <MenuItem id="rename" icon="edit" isDisabled={!view.canRename} onAction={() => startRename(`f${view.id}`, 'heading')}>
                   {t('rename.menu')}
                 </MenuItem>
@@ -179,6 +182,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
             >
               <UploadButton place={place} />
               <NewFolderButton place={place} />
+              <span className={styles.separator} aria-hidden="true" />
               <SelectionActions document={selectedRow?.type === 'document' ? selectedRow : undefined} selected={organising.selected} folders={organising.folders} />
             </Toolbar>
             <FilterChips filters={filters} authors={authors} clients={clients} matters={matters} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />

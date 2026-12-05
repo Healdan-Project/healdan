@@ -4,7 +4,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Highlight, Icon, SearchPicker } from '@healdan/ui'
+import { Highlight, Icon, IconButton, SearchPicker } from '@healdan/ui'
 import { routes } from '../addresses'
 import { t } from '../strings'
 import { useGroupPicker } from './useGroupPicker'
@@ -123,18 +123,18 @@ export function GroupsField({ label, listLabel, items, empty, onAdd, onRemove, h
                 {item.locked !== undefined ? (
                   <span className={styles.locked}>{item.locked}</span>
                 ) : (
-                  <Button
+                  <IconButton
                     variant="quiet"
                     isDisabled={isDisabled}
-                    aria-label={t('admin.groupsField.remove', { name: item.name })}
+                    size="small"
+                    icon="close"
+                    label={t('admin.groupsField.remove', { name: item.name })}
                     ref={(button) => {
                       if (button) removeButtons.current.set(item.id, button)
                       else removeButtons.current.delete(item.id)
                     }}
                     onPress={() => remove(item)}
-                  >
-                    <Icon name="close" size={14} />
-                  </Button>
+                  />
                 )}
               </li>
             ))}

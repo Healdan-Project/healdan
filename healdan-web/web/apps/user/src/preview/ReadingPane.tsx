@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react'
 import type { components } from '@healdan/api'
-import { Button, Icon, t } from '@healdan/ui'
+import { IconButton, t } from '@healdan/ui'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { useRightRegion } from '../frame/RightRegion'
 import { useDocument } from '../queries'
@@ -45,9 +45,7 @@ export function ReadingPane({ docNumber, row }: ReadingPaneProps) {
     <div className={styles.pane}>
       <div className={styles.bar}>
         <h2 className={styles.title}>{docNumber === undefined ? t('preview.region') : (row?.name ?? t('preview.region'))}</h2>
-        <Button variant="quiet" aria-label={t('preview.closePane')} onPress={region.close}>
-          <Icon name="close" size={18} />
-        </Button>
+        <IconButton variant="quiet" icon="close" label={t('preview.closePane')} onPress={region.close} />
       </div>
       {docNumber === undefined ? (
         <p className={styles.hint}>{t('preview.paneHint')}</p>

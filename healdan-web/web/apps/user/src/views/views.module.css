@@ -92,14 +92,15 @@
   margin-inline-end: var(--hd-space-2);
 }
 
+/* A crumb that is a link (a matter, a folder) is the accent; the client, which has no page, stays secondary text, so nothing
+   blue is unclickable (web polish spec 4.3) */
 .breadcrumb a {
   border-radius: var(--hd-radius-small);
-  color: var(--hd-text-secondary);
+  color: var(--hd-accent-text);
   text-decoration: none;
 }
 
 .breadcrumb a:hover {
-  color: var(--hd-text);
   text-decoration: underline;
 }
 
@@ -121,6 +122,10 @@
 }
 
 .heading .title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-3);
+  min-width: 0;
   margin: 0;
 }
 
@@ -132,6 +137,15 @@
   min-height: 28px;
   padding-bottom: var(--hd-space-3);
   border-bottom: 1px solid var(--hd-line);
+}
+
+/* Between the folder's own buttons (Upload, New Folder) and the document's group */
+.separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin-inline: var(--hd-space-2);
+  background: var(--hd-line);
 }
 
 .count {

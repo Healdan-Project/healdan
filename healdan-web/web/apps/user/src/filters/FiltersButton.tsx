@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { Ref } from 'react'
-import { Button, Icon, t } from '@healdan/ui'
+import { IconButton, t } from '@healdan/ui'
 import styles from './filters.module.css'
 
 export interface FiltersButtonProps {
@@ -14,21 +14,21 @@ export interface FiltersButtonProps {
   ref?: Ref<HTMLButtonElement>
 }
 
-/** The funnel at the toolbar's right end. Its badge counts the filters in use, so they show even with the panel closed. */
+/**
+ * The funnel at the toolbar's right end, named Filters in its tooltip (web polish spec 5.2). Its badge counts the filters
+ * in use, so they show even with the panel closed; its name then reads "Filters 2 in Use", which holds the number the eye
+ * sees (WCAG 2.5.3).
+ */
 export function FiltersButton({ open, active, onPress, ref }: FiltersButtonProps) {
   return (
-    <Button ref={ref} aria-pressed={open} aria-label={active > 0 ? t('filters.buttonInUse', { n: active }) : t('filters.button')} onPress={onPress}>
-      <span className={styles.funnel}>
-        <Icon name="filter" />
-        {t('filters.button')}
-        {/* The name reads "Filters 2 in Use", which holds the words and the number the eye sees (WCAG 2.5.3) */}
-        {active > 0 && (
-          <>
-            {' '}
-            <span className={styles.badge}>{active}</span>
-          </>
-        )}
-      </span>
-    </Button>
+    <IconButton
+      ref={ref}
+      icon="filter"
+      label={t('filters.button')}
+      name={active > 0 ? t('filters.buttonInUse', { n: active }) : undefined}
+      aria-pressed={open}
+      badge={active > 0 ? <span className={styles.badge}>{active}</span> : undefined}
+      onPress={onPress}
+    />
   )
 }

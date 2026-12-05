@@ -3,7 +3,10 @@
 
 import { render, screen } from '@testing-library/react'
 import { fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import '../tokens.css'
+import { Icon } from '../icons'
 import { expectNoAxeViolations } from '../test/axe'
 import buttonCss from './Button.module.css?raw'
 import { Button } from './Button'
@@ -94,6 +97,56 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Remove' })
     expect(getComputedStyle(button).backgroundColor).toBe('rgb(196, 43, 28)')
     expect(getComputedStyle(button).color).toBe('rgb(255, 255, 255)')
+  })
+
+  // The edge is read from the stylesheet, as jsdom doesn't resolve a token inside a shadow
+  it('gives a secondary and a quiet button the hover fill and edge, and the accent and red ones a darker face', async () => {
+    render(
+      <>
+        <Button>Cancel</Button>
+        <Button variant="quiet" aria-label="More">⋯</Button>
+        <Button isPending aria-label="Saving">Saving</Button>
+        <Button isDisabled>Later</Button>
+      </>,
+    )
+    const face = (name: string) => getComputedStyle(screen.getByRole('button', { name })).backgroundColor
+    await userEvent.hover(screen.getByRole('button', { name: 'Cancel' }))
+    expect(face('Cancel')).toBe('rgb(245, 249, 253)')
+    await userEvent.hover(screen.getByRole('button', { name: 'More' }))
+    expect(face('More')).toBe('rgb(245, 249, 253)')
+    // A pending or disabled button shows no hover
+    await userEvent.hover(screen.getByRole('button', { name: 'Saving Working…' }))
+    expect(face('Saving Working…')).toBe('rgb(255, 255, 255)')
+    await userEvent.hover(screen.getByRole('button', { name: 'Later' }))
+    expect(face('Later')).toBe('rgb(255, 255, 255)')
+    const hover = /\.button:not\(\.default\):not\(\.danger\)[^{,]*\[data-hovered\][^{]*\{([^}]*)\}/.exec(buttonCss)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).toMatch(/inset 0 0 0 1px var\(--hd-hover-edge\)/)
+    expect(buttonCss).toMatch(/\.button\.default\[data-hovered\][^{]*,\s*\.button\.danger\[data-hovered\][^{]*\{[^}]*filter:\s*brightness\(0\.95\)/)
+    // Pressing still darkens more than the hover: a press is a hover too, and the hover's selector outweighs the press's,
+    // so the hover leaves a pressed button alone (jsdom doesn't weigh selectors, so it's read from the stylesheet)
+    expect(buttonCss).toMatch(/\[data-pressed\][^{]*\{[^}]*brightness\(0\.92\)/)
+    for (const kind of ['default', 'danger']) {
+      expect(buttonCss).toMatch(new RegExp(`\\.button\\.${kind}\\[data-hovered\\][^,{]*:not\\(\\[data-pressed\\]\\)[^,{]*[,{]`))
+    }
+  })
+
+  it("draws a secondary button's icon in the accent and its label in the text colour", () => {
+    render(
+      <>
+        <Button><Icon name="download" /> Download</Button>
+        <Button isDisabled><Icon name="download" /> Later</Button>
+        <Button><Icon name="filePdf" kind="pdf" /> Report</Button>
+        <Button variant="quiet" aria-label="More"><Icon name="dots" /></Button>
+      </>,
+    )
+    const icon = (name: string) => getComputedStyle(screen.getByRole('button', { name }).querySelector('svg')!).color
+    expect(icon('Download')).toBe('rgb(12, 105, 192)')
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Download' })).color).toBe('rgb(29, 29, 31)')
+    expect(icon('Later')).toBe('rgb(142, 142, 147)')
+    // A kind's icon keeps its kind's colour, and a quiet button's icon the colour of what it sits on
+    expect(icon('Report')).toBe('rgb(196, 22, 28)')
+    expect(icon('More')).toBe(getComputedStyle(screen.getByRole('button', { name: 'More' })).color)
   })
 
   it('passes axe', async () => {

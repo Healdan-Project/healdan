@@ -3,17 +3,12 @@
 
 import type { ReactNode } from 'react'
 import { ApiError } from '@healdan/api'
-import { Menu, MenuItem, clearToasts, t, toast } from '@healdan/ui'
+import { Menu, MenuItem, clearToasts, initials, t, toast } from '@healdan/ui'
 import { useMe } from '../queries'
 import { useApi } from '../services'
 import { useMessageFor } from './messages'
 import { goTo } from './navigate'
 import styles from './PersonMenu.module.css'
-
-function initials(name: string): string {
-  const letters = name.split(/\s+/).filter(Boolean).map((part) => [...part][0] ?? '')
-  return (letters.length > 1 ? (letters[0] ?? '') + (letters[letters.length - 1] ?? '') : (letters[0] ?? '')).toUpperCase()
-}
 
 /** The person's menu: their name, the app's own items (`children`), Classic Interface and Sign Out. */
 export function PersonMenu({ children }: { children?: ReactNode }) {
@@ -38,6 +33,7 @@ export function PersonMenu({ children }: { children?: ReactNode }) {
 
   return (
     <Menu
+      tooltip={name || t('person.menu')}
       label={
         <>
           <span className={styles.avatar} aria-hidden="true">

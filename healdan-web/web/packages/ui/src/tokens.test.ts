@@ -35,8 +35,8 @@ function contrast(a: string, b: string): number {
 }
 
 // Which text colours may sit on which surfaces. Some surfaces hold --hd-text only (documented in tokens.css); the other text colours fail AA there, so they are not allowed and the test doesn't ask them to pass.
-const PLAIN = ['window', 'bar', 'sidebar', 'row-alt', 'field', 'field-readonly']
-const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required']
+const PLAIN = ['window', 'bar', 'sidebar', 'row-alt', 'field', 'field-readonly', 'hover', 'header-tint']
+const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required', 'section-text']
 // Pill, Inactive selection and the secondary button's face hold --hd-text only.
 const TEXT_ONLY = ['pill', 'selection-inactive', 'button-secondary']
 
@@ -49,6 +49,15 @@ const PAIRS: [string, string][] = [
   ['--hd-text', '--hd-danger-tint'],
   // The left panes' hovered entries, which hold --hd-text only
   ['--hd-text', '--hd-line'],
+  // The open entry in a left pane or a tree, and a selected tab's or toggle's label
+  ['--hd-current-text', '--hd-current'],
+  ['--hd-text', '--hd-current'],
+  ['--hd-current-text', '--hd-button-secondary'],
+  // The top bar's words, and a tooltip's
+  ['--hd-on-topbar', '--hd-topbar'],
+  ['--hd-on-tooltip', '--hd-tooltip'],
+  // A left pane's section headings and a list's heading row
+  ...['sidebar', 'header-tint', 'window'].map((bg): [string, string] => ['--hd-section-text', `--hd-${bg}`]),
 ]
 
 // The focus edge shows against every surface the outline can touch (it is set off from the control, so the accent
@@ -61,7 +70,7 @@ const FOCUS_SURFACES = [...PLAIN, ...TEXT_ONLY]
 // while the list hasn't the focus (selection-inactive), and the details' thumbnail (field). On the accent fill they take
 // --hd-accent-on-fill, which PAIRS checks.
 const KINDS = Object.keys(lightOwn).filter((name) => name.startsWith('--hd-kind-'))
-const KIND_SURFACES = ['window', 'row-alt', 'sidebar', 'line', 'pill', 'selection-inactive', 'field']
+const KIND_SURFACES = ['window', 'row-alt', 'sidebar', 'line', 'pill', 'selection-inactive', 'field', 'current', 'hover', 'header-tint']
 const KIND_PAIRS = KINDS.flatMap((kind) => KIND_SURFACES.map((bg): [string, string] => [kind, `--hd-${bg}`]))
 
 // StatusDot's dots: ok, attention and off
@@ -97,6 +106,33 @@ describe('tokens.css', () => {
 
     it.each(FOCUS_SURFACES)(`${scheme}: the focus edge shows on --hd-%s`, (bg) => {
       expect(contrast(tokens['--hd-focus-edge']!, tokens[`--hd-${bg}`]!)).toBeGreaterThanOrEqual(3)
+    })
+
+    // The top bar's controls take a focus edge of their own, as the usual one is too close to the bar's blue
+    it(`${scheme}: the bar's focus edge shows on it`, () => {
+      expect(contrast(tokens['--hd-topbar-focus']!, tokens['--hd-topbar']!)).toBeGreaterThanOrEqual(3)
+    })
+
+    // The search box on the bar shows by its face, or by its edge where the face is too close to the bar (WCAG 1.4.11)
+    it(`${scheme}: the search box shows on the bar`, () => {
+      const edge = tokens['--hd-topbar-field-line']!
+      const shown = edge === 'transparent' ? tokens['--hd-field']! : edge
+      expect(contrast(shown, tokens['--hd-topbar']!)).toBeGreaterThanOrEqual(3)
+    })
+
+    // A hovered row's or button's faint fill is set off by its edge (WCAG 1.4.11)
+    it.each(['window', 'sidebar'])(`${scheme}: the hover edge shows on --hd-%s`, (bg) => {
+      expect(contrast(tokens['--hd-hover-edge']!, tokens[`--hd-${bg}`]!)).toBeGreaterThanOrEqual(3)
+    })
+
+    // A selected row's and the open entry's bar at the start shows on their face
+    it.each(['selection-inactive', 'current'])(`${scheme}: the selection edge shows on --hd-%s`, (bg) => {
+      expect(contrast(tokens['--hd-selection-edge']!, tokens[`--hd-${bg}`]!)).toBeGreaterThanOrEqual(3)
+    })
+
+    // A secondary button's icon is the accent, a graphic on the button's face (WCAG 1.4.11)
+    it(`${scheme}: a secondary button's icon shows`, () => {
+      expect(contrast(tokens['--hd-accent-text']!, tokens['--hd-button-secondary']!)).toBeGreaterThanOrEqual(3)
     })
 
     // Counts dim while they are asked for again, in the primary text colour (filters.module.css): still AA on every plain surface

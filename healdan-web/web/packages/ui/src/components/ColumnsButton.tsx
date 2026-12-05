@@ -8,6 +8,7 @@ import { t } from '../strings'
 import { Button } from './Button'
 import menuStyles from './Menu.module.css'
 import styles from './Table.module.css'
+import { Tooltip } from './Tooltip'
 
 interface ColumnsButtonProps {
   placeRef: RefObject<HTMLDivElement | null>
@@ -19,15 +20,17 @@ interface ColumnsButtonProps {
 
 /**
  * A list's Columns button (spec 4.5, 4.9), at the heading row's end: drawn as the toolbar's icon buttons are (More's),
- * named Columns, with its name as its tooltip. The Table puts it after the list, as Tab reaches it, outside every heading: it
+ * named Columns, with its name in the shared tooltip (web polish spec 5.3). The Table puts it after the list, as Tab reaches it, outside every heading: it
  * isn't a column, and nothing drags from it.
  */
 export function ColumnsButton({ placeRef, buttonRef, isOpen, onPress }: ColumnsButtonProps) {
   return (
-    <div ref={placeRef} className={styles.columnsButton} title={t('columns.button')}>
-      <Button ref={buttonRef} aria-label={t('columns.button')} aria-haspopup="dialog" aria-expanded={isOpen} onPress={onPress}>
-        <Icon name="columns" size={14} />
-      </Button>
+    <div ref={placeRef} className={styles.columnsButton}>
+      <Tooltip label={t('columns.button')}>
+        <Button ref={buttonRef} aria-label={t('columns.button')} aria-haspopup="dialog" aria-expanded={isOpen} onPress={onPress}>
+          <Icon name="columns" size={14} />
+        </Button>
+      </Tooltip>
     </div>
   )
 }

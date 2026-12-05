@@ -12,24 +12,44 @@ import {
 } from 'react-aria-components'
 import { Icon, type IconName } from '../icons'
 import { Button, type ButtonProps } from './Button'
+import { IconButton } from './IconButton'
 import styles from './Menu.module.css'
+import { Tooltip } from './Tooltip'
 
 export interface MenuProps {
-  /** What the button that opens the menu shows. */
-  label: ReactNode
+  /** What the button that opens the menu shows, unless it is an icon button (`icon`) */
+  label?: ReactNode
+  /** The button is an icon button with this icon, named by `tooltip` (or `aria-label`), as a toolbar's More */
+  icon?: IconName
+  /** An icon button's size: small is a row's, as a tree row's ⋯ */
+  size?: 'regular' | 'small'
   /** The button's accessible name, when its label is only an icon. */
   'aria-label'?: string
   /** The button's face (Button's variants) */
   variant?: ButtonProps['variant']
   /** The button doesn't open the menu */
   isDisabled?: boolean
+  /** A tooltip on the button, for one that is only an icon: its words are the button's name, as a rule */
+  tooltip?: string
+  /** The key that does the same, shown in the tooltip */
+  keys?: string
   children: ReactNode
 }
 
-export function Menu({ label, children, ...rest }: MenuProps) {
+export function Menu({ label, icon, size, children, tooltip, keys, ...rest }: MenuProps) {
+  const name = rest['aria-label']
+  const trigger = icon ? (
+    <IconButton icon={icon} size={size} label={tooltip ?? name ?? ''} name={name} keys={keys} variant={rest.variant} isDisabled={rest.isDisabled} />
+  ) : tooltip ? (
+    <Tooltip label={tooltip} keys={keys}>
+      <Button {...rest}>{label}</Button>
+    </Tooltip>
+  ) : (
+    <Button {...rest}>{label}</Button>
+  )
   return (
     <MenuTrigger>
-      <Button {...rest}>{label}</Button>
+      {trigger}
       <Popover className={styles.popover}>
         <AriaMenu className={styles.menu}>{children}</AriaMenu>
       </Popover>

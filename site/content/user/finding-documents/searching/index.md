@@ -43,7 +43,7 @@ you're allowed to read. Suggested documents come from the same index as a search
 Search](#full-text-search)), so a document filed moments ago may not be suggested until the Indexer has read it, which
 can be up to 30 minutes by default. Matters are suggested at once.
 
-![The search box with "lease" typed in the Documents scope and its suggestions open: the matter 1002.1 – Commercial Lease with its client Brightwell Bakeries Ltd; five documents, among them Report on Lease – Unit 4 Weir Lane.odt, # 35 · 1002.1, and Lease – Draft for Client.docx, # 4 · 1002.1; and Search Documents for "lease" at the end](suggestions.png)
+![The search box on the blue top bar with "lease" typed in the Documents scope and its suggestions open: the matter 1002.1 – Commercial Lease with its client Brightwell Bakeries Ltd; five documents, among them Report on Lease – Unit 4 Weir Lane.odt, # 35 · 1002.1, and Lease – Draft for Client.docx, # 4 · 1002.1; and Search Documents for "lease" at the end](suggestions.png)
 
 ## `#` in the Box {#in-the-box}
 
@@ -152,4 +152,4 @@ document saved late in the evening counts as that day's, wherever the server is.
   panel. The filters stay set, and the button brings the panel back.
 - **The filters are in the page's address,** so Back, bookmarks and a copied link keep them.
 
-![Search results for "lease" in Documents, by relevance, with Filters open at the right and the File Type filter set to Word and PDF: the chip "File Type: Word, PDF" above eight documents with their doc #s, versions, matters, authors and Edit Dates, such as # 48 on 7 Nov 2026 and # 62 on 18 Nov 2026, where long titles, the matters 1002.1 – Commercial Lease and 1003.1 – Series A Investment and the authors' names end in an ellipsis, and the Columns button at the end of the headings; and the filters' groups, with File Type counts of Word 5 and PDF 3, then Author](results-filters.png)
+![Search results for "lease" in Documents, by relevance, with Filters open at the right and the File Type filter set to Word and PDF: the toolbar's icons, the Filters funnel pressed with its badge, 1, the chip "File Type: Word, PDF" above eight documents with their doc #s, versions, matters, authors and Edit Dates, such as # 48 on 22 Nov 2026 and # 62 on 3 Dec 2026, where long titles, the matters 1002.1 – Commercial Lease and 1003.1 – Series A Investment and the authors' names end in an ellipsis, and the Columns button at the end of the headings; and the filters' groups, with File Type counts of Word 5 and PDF 3, then Author](results-filters.png)

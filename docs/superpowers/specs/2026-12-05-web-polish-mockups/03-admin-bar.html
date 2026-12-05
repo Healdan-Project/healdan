@@ -1,0 +1,161 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Web polish mockup: the Admin app's top bar</title>
+<style>
+:root{--border:#d1d1d6;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--bg-secondary:#fff;--bg-tertiary:#e5e5e7;--accent:#0071e3;--selected-border:#0071e3;--selected-bg:#e8f4fd}
+body{margin:24px auto;max-width:1600px;padding:0 24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.5;color:var(--text-primary);background:#f5f5f7}
+h2{font-size:1.5rem;font-weight:600;margin:0 0 .5rem}h3{font-size:1.1rem;font-weight:600;margin:0 0 .25rem}p{margin:0}
+.subtitle{color:var(--text-secondary);margin-bottom:1.5rem}
+.options{display:flex;flex-direction:column;gap:.75rem}
+.option{display:flex;gap:1rem;align-items:flex-start;background:#fff;border:2px solid var(--border);border-radius:12px;padding:1rem 1.25rem}
+.option.selected{background:var(--selected-bg);border-color:var(--selected-border)}
+.option .letter{flex:none;width:1.75rem;height:1.75rem;border-radius:6px;background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem}
+.option .content{flex:1}.option .content h3{font-size:.95rem}.option .content p{color:var(--text-secondary);font-size:.85rem}
+</style>
+<script>window.toggleSelect=function(el){const c=el.closest('.options');if(c)c.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));el.classList.add('selected')}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<style>
+  .intro { max-width: 900px; }
+  .themes { display: inline-flex; margin: .25rem 0 1.25rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .themes button { border: 0; padding: .35rem .9rem; background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: .85rem; cursor: pointer; }
+  .themes button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .ref { margin-bottom: 1.5rem; }
+  .ref h3 { margin-bottom: .4rem; }
+  .option .content { min-width: 0; }
+  .option .content p { margin-bottom: .6rem !important; }
+  .strip { width: 100%; overflow: hidden; border-radius: 8px; border: 1px solid var(--border); }
+  .bar { width: 1280px; transform-origin: 0 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  .bar i.ti { font-size: 16px; line-height: 1; }
+  .top { display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 16px; background: var(--top); }
+  .brand { display: flex; align-items: center; gap: 8px; width: 216px; color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .mk { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: #fff; }
+  .tag { padding: 0 6px; border-radius: 4px; border: 1px solid var(--tagline); background: var(--tagbg); color: var(--tagfg); font-size: 12px; font-weight: 500; }
+  .search { display: flex; flex: 1; max-width: 640px; height: 34px; border-radius: 8px; overflow: hidden; background: var(--search); }
+  .scope { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 12px; background: var(--scope); color: var(--text); font-weight: 500; white-space: nowrap; }
+  .q { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #8e8e93; }
+  .tr { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .lnk { display: inline-flex; align-items: center; gap: 4px; color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+  .ib { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; border: 1px solid rgb(255 255 255 / 30%); border-radius: 6px; background: rgb(255 255 255 / 14%); color: #fff; }
+  .av { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 4px; border: 1px solid rgb(255 255 255 / 30%); border-radius: 6px; background: rgb(255 255 255 / 14%); }
+  .av span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 11px; background: #fff; color: var(--top); font-size: 11px; font-weight: 600; }
+  .below { display: flex; height: 36px; }
+  .below .l { width: 248px; background: var(--side); border-right: 1px solid var(--line); }
+  .below .r { flex: 1; background: var(--win); }
+</style>
+
+<div class="intro">
+  <h2>The Admin app's top bar under C</h2>
+  <p class="subtitle">The User app's bar for comparison, then three ways the Admin app's could look. Its "Admin" tag is blue on white today, so on a blue bar it has to change either way.</p>
+  <div class="themes" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<div class="ref">
+  <h3>User app (C)</h3>
+  <div class="strip" data-v="user"></div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="same" onclick="toggleSelect(this)">
+    <div class="letter">1</div>
+    <div class="content">
+      <h3>Same Bar</h3>
+      <p>One look for every Healdan app. The tag turns white and is what tells you you're in the Admin app.</p>
+      <div class="strip" data-v="same"></div>
+    </div>
+  </div>
+  <div class="option" data-choice="darker" onclick="toggleSelect(this)">
+    <div class="letter">2</div>
+    <div class="content">
+      <h3>Darker Bar</h3>
+      <p>The same family, a deep navy instead of the mark's blue, so two tabs side by side are told apart at a glance.</p>
+      <div class="strip" data-v="darker"></div>
+    </div>
+  </div>
+  <div class="option" data-choice="amber" onclick="toggleSelect(this)">
+    <div class="letter">3</div>
+    <div class="content">
+      <h3>Same Bar, Amber Tag</h3>
+      <p>The User app's bar, with the tag filled in Healdan's caution amber, as a standing "careful, you're in Admin".</p>
+      <div class="strip" data-v="amber"></div>
+    </div>
+  </div>
+</div>
+
+<template id="bar">
+  <div class="bar">
+    <div class="top">
+      <div class="brand">
+        <span class="mk"><svg viewBox="0 0 260 260" width="22" height="22" aria-hidden="true"><g transform="translate(22,5)"><defs><clipPath id="m0"><polygon points="34,59.65 135,93.69 135,210.35 34,172.31"/></clipPath><clipPath id="m1"><polygon points="58,43.65 159,77.69 159,194.35 58,156.31"/></clipPath></defs><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/><polygon points="88,36 177,66 177,170 88,136" fill="#fff"/><g clip-path="url(#m1)"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/></g><polygon points="64,52 153,82 153,186 64,152" fill="#fff"/><g clip-path="url(#m0)"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/></g><polygon points="40,68 129,98 129,202 40,168" fill="#fff"/></g></svg></span>
+        Healdan <span class="tag">Admin</span>
+      </div>
+      <div class="search"><div class="scope"><i class="ti ti-file-text"></i>Documents<i class="ti ti-chevron-down" style="font-size:13px"></i></div><div class="q">Search, or type # and a number</div></div>
+      <div class="tr">
+        <span class="lnk"><i class="ti ti-arrow-up-right"></i>Open Healdan</span>
+        <span class="ib"><i class="ti ti-help"></i></span>
+        <span class="av"><span>SO</span></span>
+      </div>
+    </div>
+    <div class="below"><div class="l"></div><div class="r"></div></div>
+  </div>
+</template>
+
+<script>
+(function () {
+  const LIGHT = {
+    base: { '--top': '#0b5dab', '--search': '#ffffff', '--scope': '#e6eef7', '--text': '#1d1d1f', '--side': '#edf2f8', '--line': '#e5e5ea', '--win': '#ffffff',
+            '--tagbg': 'transparent', '--tagline': 'rgb(255 255 255 / 70%)', '--tagfg': '#ffffff' },
+    user: {}, same: {},
+    darker: { '--top': '#123250' },
+    amber: { '--tagbg': '#f5b83d', '--tagline': '#f5b83d', '--tagfg': '#1d1d1f' },
+  }
+  const DARK = {
+    base: { '--top': '#0d3a66', '--search': '#1e1e1e', '--scope': '#26313d', '--text': '#f2f2f7', '--side': '#1d2530', '--line': '#38383a', '--win': '#1e1e1e',
+            '--tagbg': 'transparent', '--tagline': 'rgb(255 255 255 / 70%)', '--tagfg': '#ffffff' },
+    user: {}, same: {},
+    darker: { '--top': '#16202c' },
+    amber: { '--tagbg': '#f5b83d', '--tagline': '#f5b83d', '--tagfg': '#1d1d1f' },
+  }
+  const tpl = document.getElementById('bar')
+  const strips = [...document.querySelectorAll('.strip[data-v]')]
+  strips.forEach((strip) => {
+    strip.appendChild(tpl.content.cloneNode(true))
+    if (strip.dataset.v === 'user') {
+      strip.querySelector('.tag').remove()
+      strip.querySelector('.lnk').remove()
+      strip.querySelector('.av span').textContent = 'PN'
+    } else {
+      strip.querySelector('.search').innerHTML = '<div class="q"><i class="ti ti-search"></i>Find a client, matter or person</div>'
+    }
+  })
+  function paint(theme) {
+    const table = theme === 'dark' ? DARK : LIGHT
+    strips.forEach((strip) => {
+      const vars = Object.assign({}, table.base, table[strip.dataset.v])
+      const bar = strip.querySelector('.bar')
+      for (const [name, value] of Object.entries(vars)) bar.style.setProperty(name, value)
+    })
+  }
+  function fit() {
+    strips.forEach((strip) => {
+      const bar = strip.querySelector('.bar')
+      const scale = Math.min(1, strip.clientWidth / 1280)
+      bar.style.width = `${Math.max(1280, strip.clientWidth)}px`
+      bar.style.transform = `scale(${scale})`
+      strip.style.height = `${88 * scale}px`
+    })
+  }
+  document.querySelectorAll('.themes button').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.themes button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+      paint(button.dataset.theme)
+    })
+  })
+  paint('light')
+  fit()
+  window.addEventListener('resize', fit)
+  new ResizeObserver(fit).observe(document.body)
+})()
+</script>

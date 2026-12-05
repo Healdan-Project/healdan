@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { formatDateTime } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
 import { versionRow } from '../test/fakeApi'
+import detailsCss from './details.module.css?raw'
 import { Versions } from './Versions'
 
 const row = (version: string, over: Parameters<typeof versionRow>[0] = {}) =>
@@ -234,6 +236,100 @@ describe('Versions', () => {
     render(<Versions versions={[]} />)
 
     expect(screen.getByText('No versions yet.')).toBeTruthy()
+  })
+
+  // Web polish spec 7: the same rows drawn as a timeline
+  it('tags the newest version Current, and no other', () => {
+    render(<Versions versions={rows} />)
+    const current = within(groups()[0]!).getByText('Current')
+    expect(getComputedStyle(current).backgroundColor).toBe('rgb(211, 228, 246)')
+    expect(getComputedStyle(current).color).toBe('rgb(10, 79, 148)')
+    expect(within(groups()[1]!).queryByText('Current')).toBeNull()
+  })
+
+  it("keeps Latest n.m beside a version whose newest row isn't n.0", () => {
+    render(<Versions versions={rows} />)
+    expect(within(groups()[0]!).getByText('Latest 2.3')).toBeTruthy()
+    expect(within(groups()[1]!).queryByText(/^Latest/)).toBeNull()
+  })
+
+  it('shows who as initials and a name, and when on the line below', () => {
+    render(<Versions versions={[row('1.0', { by: { id: 7, name: 'Helen Ashcombe' } })]} />)
+    const item = groups()[0]!
+    const circle = within(item).getByText('HA')
+    expect(circle.getAttribute('aria-hidden')).toBe('true')
+    expect(getComputedStyle(circle).backgroundColor).toBe('rgb(211, 228, 246)')
+    const name = within(item).getByText('Helen Ashcombe')
+    const when = within(item).getByText(formatDateTime('2026-09-29T09:40:00Z'))
+    // The date is under the name, in the same block beside the circle
+    expect(name.parentElement).toBe(when.parentElement)
+    expect(name.nextElementSibling).toBe(when)
+    expect(getComputedStyle(when).color).toBe('rgb(110, 110, 115)')
+  })
+
+  it('draws no circle for a row with no person', () => {
+    render(<Versions versions={[row('1.0', { by: null })]} />)
+    expect(groups()[0]!.querySelector('[aria-hidden="true"][class*="versionAvatar"]')).toBeNull()
+    expect(within(groups()[0]!).getByText(formatDateTime('2026-09-29T09:40:00Z'))).toBeTruthy()
+  })
+
+  it('tags a row that kept the file', () => {
+    render(<Versions versions={rows} />)
+    const tag = within(groups()[0]!).getByText('Renamed')
+    expect(getComputedStyle(tag).fontStyle).toBe('normal')
+    expect(getComputedStyle(tag).backgroundColor).toBe('rgb(221, 231, 242)')
+    expect(getComputedStyle(tag).color).toBe('rgb(29, 29, 31)')
+  })
+
+  it('names its Preview and Download icons by the row', async () => {
+    const user = userEvent.setup()
+    render(<Versions versions={rows} onPreview={vi.fn()} onDownload={vi.fn()} canOpen={false} />)
+    const preview = within(groups()[0]!).getByRole('button', { name: 'Preview Version 2.3' })
+    expect(preview.textContent).toBe('')
+    expect(preview.querySelector('.tabler-icon-eye')).toBeTruthy()
+    await user.hover(preview)
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe('Preview Version 2.3')
+    await user.unhover(preview)
+    const download = within(groups()[0]!).getByRole('button', { name: 'Download Version 2.3' })
+    expect(download.hasAttribute('disabled')).toBe(true)
+    await user.hover(download.parentElement!)
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('Download Version 2.3'), { timeout: 2000 })
+  })
+
+  it('shows a comment as a note', () => {
+    render(<Versions versions={rows} />)
+    const note = within(groups()[0]!).getByText('New name')
+    expect(getComputedStyle(note).backgroundColor).toBe('rgb(245, 248, 252)')
+    expect(detailsCss).toMatch(/\.versionComment\s*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--hd-hover-edge\)/)
+  })
+
+  it("marks the row a # named with the selection's colours", async () => {
+    const { unmount } = render(<Versions versions={rows} selected="2.1" />)
+    expect(getComputedStyle(marked()[0]!).backgroundColor).toBe('rgb(219, 233, 248)')
+    expect(detailsCss).toMatch(/\.version\[aria-current='true'\]\s*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--hd-selection-edge\)/)
+    // While its version is closed, on the version's own row
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+    expect(getComputedStyle(marked()[0]!).backgroundColor).toBe('rgb(219, 233, 248)')
+    unmount()
+  })
+
+  it('draws the disclosure in the accent', () => {
+    render(<Versions versions={rows} />)
+    expect(getComputedStyle(disclosure('3 Earlier in Version 2')).color).toBe('rgb(12, 105, 192)')
+  })
+
+  // The selection's face holds --hd-text only (tokens.css): on the row a # named, the disclosure takes it
+  it('draws the disclosure in the text colour on the row a # named', () => {
+    render(<Versions versions={rows} selected="2.3" />)
+    expect(getComputedStyle(disclosure('3 Earlier in Version 2')).color).toBe('rgb(29, 29, 31)')
+  })
+
+  it("fills the newest version's dot", () => {
+    expect(detailsCss).toMatch(/\.versionGroup::before\s*\{(?=[^}]*border:\s*2px solid var\(--hd-accent-text\))(?=[^}]*border-radius:\s*50%)/)
+    expect(detailsCss).toMatch(/\.versionNewest::before\s*\{[^}]*background:\s*var\(--hd-accent-text\)/)
+    render(<Versions versions={rows} />)
+    expect(groups()[0]!.className).toContain('versionNewest')
+    expect(groups()[1]!.className).not.toContain('versionNewest')
   })
 
   it('passes axe, open and closed', async () => {

@@ -10,9 +10,9 @@ import {
   type QueuedToast,
 } from 'react-aria-components'
 import { useSyncExternalStore } from 'react'
-import { Icon } from '../icons'
 import { t } from '../strings'
 import { Button } from './Button'
+import { IconButton } from './IconButton'
 import styles from './Toast.module.css'
 
 interface ToastMessage {
@@ -91,9 +91,7 @@ export function Toast({ toast: item }: { toast: QueuedToast<ToastMessage> }) {
           {item.content.action.label}
         </Button>
       )}
-      <Button slot="close" aria-label={t('toast.dismiss')}>
-        <Icon name="close" />
-      </Button>
+      <IconButton slot="close" icon="close" label={t('toast.dismiss')} />
     </AriaToast>
   )
 }

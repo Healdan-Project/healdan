@@ -8,8 +8,9 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--hd-pill);
-  color: var(--hd-text);
+  /* The top bar draws it white with its blue initials (the apps' TopBar.module.css) */
+  background: var(--hd-avatar, var(--hd-pill));
+  color: var(--hd-on-avatar, var(--hd-text));
   font-size: var(--hd-font-size-small);
   font-weight: var(--hd-weight-bold);
 }

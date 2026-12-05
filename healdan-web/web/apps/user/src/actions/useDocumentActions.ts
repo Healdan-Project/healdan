@@ -114,7 +114,7 @@ export function useDocumentActions({ document, documents, folders = [], preview 
         ? {
             id: 'checkIn',
             label: t('checkout.checkIn'),
-            icon: 'upload',
+            icon: 'pencilCheck',
             isDisabled: checkout.busy,
             perform: () =>
               void pickFile({ accept: checkInAccept(document.name), label: t('checkout.file') }).then((file) => file && checkout.checkIn(file)),
@@ -135,7 +135,7 @@ export function useDocumentActions({ document, documents, folders = [], preview 
     // in Refusals while the rest is moved or deleted (folders and Trash spec 7.5)
     move: { id: 'move', label: t('move.menu'), icon: 'folderSymlink', isDisabled: none || !anyMovable({ documents, folders }), perform: () => organising.askMove({ documents, folders }) },
     delete: { id: 'delete', label: t('delete.menu'), icon: 'trash', isDisabled: !anyDeletable({ documents, folders }), perform: () => organising.askDelete({ documents, folders }) },
-    copyLink: { id: 'copyLink', label: t('details.copyLink'), icon: 'copy', isDisabled: !one, perform: () => one && void copyLink(one.docNumber) },
+    copyLink: { id: 'copyLink', label: t('details.copyLink'), icon: 'link', isDisabled: !one, perform: () => one && void copyLink(one.docNumber) },
   }
 }
 

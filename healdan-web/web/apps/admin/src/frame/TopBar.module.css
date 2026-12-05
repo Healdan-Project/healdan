@@ -2,13 +2,18 @@
    SPDX-License-Identifier: LGPL-3.0-only */
 
 /* As the User app's top bar (its TopBar.module.css) */
+/* In the mark's blue (web polish spec 4.3). Whatever takes the focus on it draws its edge in white, as the usual edge is
+   1.3:1 on the blue; the outline is a token made of the edge on :root, so it is set again here too. The search box keeps
+   its own face, with an edge of its own where that face is too close to the bar. */
 .bar {
   display: flex;
   align-items: center;
   gap: var(--hd-space-5);
   padding: 0 var(--hd-space-5);
-  border-bottom: 1px solid var(--hd-line);
-  background: var(--hd-window);
+  background: var(--hd-topbar);
+  color: var(--hd-on-topbar);
+  --hd-focus-edge: var(--hd-topbar-focus);
+  --hd-focus-outline: 2px solid var(--hd-topbar-focus);
 }
 
 /* As wide as the left pane, less the bar's padding and the gap after it, so the find starts where the main area does */
@@ -18,7 +23,7 @@
   align-items: center;
   gap: var(--hd-space-3);
   width: calc(var(--admin-left-width) - 2 * var(--hd-space-5));
-  color: var(--hd-text);
+  color: var(--hd-on-topbar);
   font-size: 15px;
   font-weight: var(--hd-weight-bold);
   text-decoration: none;
@@ -30,15 +35,44 @@
   box-shadow: 0 0 0 5px var(--hd-focus-ring);
 }
 
-/* The Admin tag: the accent's words in its outline, on the bar's own surface, which they reach AA on */
-.tag {
+/* The Admin tag: white words in a white edge, no face (web polish spec 4.3) */
+.adminTag {
   padding: 0 var(--hd-space-2);
-  border: 1px solid var(--hd-accent-text);
+  border: 1px solid var(--hd-topbar-tag-line);
   border-radius: var(--hd-radius-small);
-  background: var(--hd-window);
-  color: var(--hd-accent-text);
+  background: transparent;
+  color: var(--hd-on-topbar);
   font-size: var(--hd-font-size-small);
   font-weight: var(--hd-weight-medium);
+}
+
+/* The buttons on the bar (the narrow window's two, Help and the person's menu), and they alone: white words and icons on a
+   white face and edge at the bar's opacities, a hover of the same, and the person's avatar a white circle with the bar's
+   blue initials. Their menus open outside the bar, in their own colours. */
+.controls {
+  display: flex;
+  align-items: center;
+  color: var(--hd-on-topbar);
+  --hd-text: var(--hd-on-topbar);
+  --hd-accent-text: var(--hd-on-topbar);
+  --hd-button-secondary: var(--hd-topbar-control);
+  --hd-button-secondary-line: var(--hd-topbar-control-line);
+  --hd-hover: var(--hd-topbar-hover);
+  --hd-hover-edge: var(--hd-topbar-hover-edge);
+  --hd-avatar: var(--hd-on-topbar);
+  --hd-on-avatar: var(--hd-topbar);
+}
+
+/* The mark on a white tile, white in both themes, as its own blue is the bar's */
+.markTile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--hd-on-topbar);
 }
 
 .right {

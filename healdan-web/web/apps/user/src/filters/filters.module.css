@@ -39,11 +39,6 @@
   font-size: var(--hd-font-size-small);
 }
 
-.funnel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hd-space-3);
-}
 
 .badge {
   display: inline-flex;

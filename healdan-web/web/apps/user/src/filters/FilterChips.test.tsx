@@ -5,6 +5,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { FilterChips } from './FilterChips'
 import { noFilters } from './useFilters'
 
@@ -62,6 +63,8 @@ describe('FilterChips', () => {
     const onClear = vi.fn()
     const onEmpty = vi.fn()
     const { container } = render(<FilterChips filters={{ ...noFilters, type: ['pdf'], from: '2026-11-01' }} onRemove={onRemove} onClear={onClear} onEmpty={onEmpty} />)
+    // The × is an icon alone, named in its tooltip
+    expect(await tooltipOf(screen.getByRole('button', { name: 'Remove File Type Filter' }))).toBe('Remove File Type Filter')
     await userEvent.click(screen.getByRole('button', { name: 'Remove File Type Filter' }))
     expect(onRemove).toHaveBeenCalledWith('type')
     await userEvent.click(screen.getByRole('button', { name: 'Remove Edit Date Filter' }))

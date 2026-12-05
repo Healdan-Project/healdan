@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { routes, select } from '../organising/testing'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { renderApp } from '../test/renderApp'
 import { resize, setViewport } from '../test/viewport'
 
@@ -111,6 +112,27 @@ describe('the frame at a tablet width', () => {
     expect(screen.queryByRole('button', { name: 'Navigation' })).toBeNull()
   })
 
+  // Web polish spec 4.3: the fold buttons sit on the blue bar, in white
+  it("draws the narrow window's buttons on the bar", async () => {
+    setViewport(768)
+    await renderApp('/folders/7', routes().all)
+    expect(getComputedStyle(await navButton()).color).toBe('rgb(255, 255, 255)')
+    expect(getComputedStyle(await sideButton()).color).toBe('rgb(255, 255, 255)')
+    // On the bar's white face, as Help and the person's menu are: the secondary face, which the bar's controls set to its
+    // white (jsdom can't read the face's colour, as it has an alpha)
+    const help = screen.getByRole('button', { name: 'Help' }).className
+    expect(help).toContain('secondary')
+    expect((await navButton()).className).toBe(help)
+    expect((await sideButton()).className).toBe(help)
+  })
+
+  it("keeps the pane's tint when it opens over the list", async () => {
+    setViewport(768)
+    await renderApp('/folders/7', routes().all)
+    await userEvent.click(await navButton())
+    expect(getComputedStyle(await screen.findByRole('navigation', { name: 'Navigation' })).backgroundColor).toBe('rgb(237, 242, 248)')
+  })
+
   it('passes axe with the pane open', async () => {
     setViewport(768)
     await renderApp('/folders/7', routes().all)
@@ -148,5 +170,13 @@ describe('the frame at a tablet width', () => {
       await userEvent.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull())
     })
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    setViewport(768)
+    await renderApp('/folders/7', routes().all)
+    expect(await tooltipOf(await navButton())).toBe('Navigation')
+    expect(await tooltipOf(await sideButton())).toBe('Details and Filters')
   })
 })

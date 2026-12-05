@@ -1,19 +1,16 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { Button, Icon, MenuItem } from '@healdan/ui'
+import { IconButton, MenuItem } from '@healdan/ui'
 import type { DocumentAction, LinkAction } from './useDocumentActions'
 
 /**
- * A toolbar's button for an action: its icon and label, disabled by the action's own rule, and pending while it runs, so
- * the focus stays on it (a disabled button loses the focus in Chromium)
+ * A toolbar's or the details' icon button for an action (web polish spec 5.2): its icon, named by its label in a tooltip,
+ * with the key that does the same, disabled by the action's own rule, and pending while it runs, so the focus stays on it
+ * (a disabled button loses the focus in Chromium)
  */
-export function ActionButton({ action }: { action: DocumentAction }) {
-  return (
-    <Button isDisabled={action.isDisabled} isPending={action.isPending} onPress={action.perform}>
-      {action.icon && <Icon name={action.icon} size={14} />} {action.label}
-    </Button>
-  )
+export function ActionIconButton({ action, keys }: { action: DocumentAction; keys?: string }) {
+  return <IconButton icon={action.icon ?? 'document'} label={action.label} keys={keys} isDisabled={action.isDisabled} isPending={action.isPending} onPress={action.perform} />
 }
 
 /**

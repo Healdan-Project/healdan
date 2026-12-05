@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, SelectField, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, Icon, IconButton, SelectField, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { plural, t } from '../strings'
 import { AddPersonOrGroup } from './AddPersonOrGroup'
@@ -236,18 +236,18 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
                         />
                       </td>
                       <td className={styles.removeCell}>
-                        <Button
+                        <IconButton
                           variant="quiet"
                           isDisabled={busy}
-                          aria-label={t('admin.access.remove', { name: row.name })}
+                          size="small"
+                          icon="close"
+                          label={t('admin.access.remove', { name: row.name })}
                           ref={(button) => {
                             if (button) removeButtons.current.set(row.key, button)
                             else removeButtons.current.delete(row.key)
                           }}
                           onPress={() => remove(row)}
-                        >
-                          <Icon name="close" size={14} />
-                        </Button>
+                        />
                       </td>
                     </>
                   ) : (

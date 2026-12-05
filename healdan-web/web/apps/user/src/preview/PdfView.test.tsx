@@ -4,6 +4,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { document, problem } from '../test/fakeApi'
 import { pdf, resetPdf } from '../test/fakePdf'
 import { pdfResponse, pendingResponse, renderPreview } from '../test/renderPreview'
@@ -183,5 +184,14 @@ describe('PdfView', () => {
     const { container } = renderPreview(<PdfView document={letter} />, { [path]: () => pdfResponse() })
     await screen.findByText('Page 1 of 3')
     await expectNoAxeViolations(container)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    renderPreview(<PdfView document={letter} />, { [path]: () => pdfResponse() })
+    await screen.findByText('Page 1 of 3')
+    for (const name of ['Previous Page', 'Next Page', 'Zoom Out', 'Zoom In']) {
+      expect(await tooltipOf(screen.getByRole('button', { name }))).toBe(name)
+    }
   })
 })

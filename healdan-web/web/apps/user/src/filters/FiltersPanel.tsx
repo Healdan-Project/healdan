@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { Button, CheckGroup, DatePicker, Icon, RadioChoices, t, type Choice, type StringKey } from '@healdan/ui'
+import { CheckGroup, DatePicker, IconButton, RadioChoices, t, type Choice, type StringKey } from '@healdan/ui'
 import { datePresets, fileTypes, type Filters, type MultiFilter } from './useFilters'
 import styles from './filters.module.css'
 
@@ -107,9 +107,7 @@ export function FiltersPanel({ filters, facets, unavailable, busy, context, clie
     <div className={styles.panel}>
       <div className={styles.head}>
         <h2 className={styles.title}>{t('filters.title')}</h2>
-        <Button variant="quiet" aria-label={t('filters.close')} onPress={onClose}>
-          <Icon name="close" />
-        </Button>
+        <IconButton variant="quiet" icon="close" label={t('filters.close')} onPress={onClose} />
       </div>
       {facets?.partial && <p className={styles.note}>{t('filters.partial')}</p>}
       <div className={styles.group}>

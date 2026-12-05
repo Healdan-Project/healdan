@@ -11,6 +11,7 @@ import type { ReindexKind } from '../addresses'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 import { problemLookup } from '../strings'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { fakeApi, problem, reindexJobOf, reindexRoutes, searchIndexRoutes, workspaceRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { slowAnswer } from '../test/slowAnswer'
@@ -613,5 +614,13 @@ describe('Reindex on the Search Index page', () => {
     await waitFor(() => expect(api.callsTo('GET /v1/admin/reindex').length).toBeGreaterThan(reads))
     await pause()
     expect(screen.getByText('Waiting to Reindex Matter 1001.1 Charter Dispute – MV Northern Star')).toBeTruthy()
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    renderDialog({ kind: 'folder', id: 114, matter: 11 })
+    await waitFor(() => expect(isDisabled(start())).toBe(false))
+    const other = within(dialog()).getByRole('button', { name: 'Choose Another Matter' })
+    expect(await tooltipOf(other)).toBe('Choose Another Matter')
   })
 })

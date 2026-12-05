@@ -32,8 +32,9 @@ A check-out from the app or the Classic Interface belongs to no computer: it's y
 ## In the App
 
 Select a document, and while someone has it checked out or locked, its details show a shaded box above the
-**Properties** and **Versions** tabs, so it's there on both. **Check Out** is in the details, under that box, and in
-the toolbar above the list.
+**Properties** and **Versions** tabs, so it's there on both. **Check Out**, an icon of a pencil, is at the end of the
+details' buttons while no one has the document, and in the toolbar above the list. **Check In** and **Release** are
+under the box, with their names on them.
 
 ### In the Lists
 
@@ -56,7 +57,7 @@ wherever you checked it out: in the app, in the Classic Interface, or on any of 
 [Healdan Helper](../../office/). It's the place to look for work still in progress, or for a document you forgot to
 check in. Beside it, a count says how many there are, once there's at least one.
 
-![Checked Out to Me open in the main area, its entry highlighted at the top of the left pane with 4 beside it. Its list, sorted by Checked Out with the arrow on that heading and the Columns button at the end of the headings, shows three documents on MacBook, each with its matter by number and name and its app beside the computer's name, LibreOffice cut short with an ellipsis, then one on Web Page, the latest check-out first](checked-out-to-me.png)
+![Checked Out to Me open in the main area, its entry marked in the left pane with 4 beside it. Its list, sorted by Checked Out with the arrow on that heading and the Columns button at the end of the headings, shows three documents on MacBook, each with its matter by number and name and its app beside the computer's name, LibreOffice cut short with an ellipsis, then one on Web Page, the latest check-out first](checked-out-to-me.png)
 
 | Column | What it shows |
 |---|---|
@@ -101,7 +102,7 @@ the **User**. It doesn't download anything: to edit the file, use **Open** (see
 [Opening Documents](../../office/opening-documents/)), or **Download** it (see
 [Downloading Documents](../downloading-documents/)).
 
-![The details of Lease – Draft for Client.docx, # 4, after Check Out: Check-Out Info, with User Priya Nair (You) and Check-Out Time 14 Nov 2026, 17:23, and the Check In and Release buttons under it, below its name and Favorites star and Open, Download and Copy Link](checked-out-by-you.png)
+![The details of Lease – Draft for Client.docx, # 4, after Check Out: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Check-Out Info, with User Priya Nair (You) and Check-Out Time, and the Check In and Release buttons under it](checked-out-by-you.png)
 
 You need permission to write the document. **Check Out** is greyed out while someone else has the document checked out
 or locked, and for a document you can't write.
@@ -139,7 +140,7 @@ document there. When you can't, because the computer was lost or stolen, or it's
 **Release…** instead: under the **Check-Out Info**, in the toolbar in place of **Check Out**, or in the document's
 right-click menu.
 
-![The details of Lease – Engrossment.docx, # 48, held on a computer: Check-Out Info, with User Priya Nair (You), Check-Out Time 17 Nov 2026, 15:19, Application Word and Computer Healdan Helper on MacBook, and the Release… button under it, below its name and Favorites star and Open, Download and Copy Link](checked-out-on-computer.png)
+![The details of Lease – Engrossment.docx, # 48, held on a computer: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Check-Out Info, with User Priya Nair (You), Check-Out Time 5 Dec 2026, 21:22, Application Word and Computer Healdan Helper on MacBook, and the Release… button under it](checked-out-on-computer.png)
 
 Releasing it throws away whatever was done on that computer since its last save to Healdan, so Healdan asks first,
 naming the computer:

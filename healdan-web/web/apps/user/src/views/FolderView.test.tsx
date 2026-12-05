@@ -12,6 +12,7 @@ import { children, document, favorite, folder, page, problem, zone, type Routes 
 import { bringObservedIntoView } from '../test/intersection'
 import { setListSize } from '../test/listSize'
 import { renderApp } from '../test/renderApp'
+import { tooltipOf } from '../test/tooltip'
 import actionsCss from '../actions/actions.module.css?raw'
 
 type S = components['schemas']
@@ -512,6 +513,75 @@ describe('FolderView', () => {
     expect(api.callsTo('GET /v1/folders/7/children')).toHaveLength(2)
   })
 
+  // Web polish spec 5.2: Upload (the accent), New Folder, then one joined group of the document's buttons, all icons
+  it("lays the toolbar out as icons: Upload, New Folder, then the document's group", async () => {
+    await renderApp('/folders/7', routes())
+    await findRow(/Drafts/)
+    const toolbar = within(main()).getByRole('toolbar', { name: 'Folder Actions' })
+    const named = (buttons: HTMLElement[]) => buttons.map((button) => button.getAttribute('aria-label'))
+    expect(named(within(toolbar).getAllByRole('button'))).toEqual(['Upload', 'New Folder', 'Open', 'Preview', 'Download', 'Check Out', 'More', 'Filters'])
+    const group = within(toolbar).getByRole('group')
+    expect(named(within(group).getAllByRole('button'))).toEqual(['Open', 'Preview', 'Download', 'Check Out', 'More'])
+    // None shows its label as text: its tooltip does
+    for (const button of within(toolbar).getAllByRole('button')) expect(button.textContent, button.getAttribute('aria-label')!).toBe('')
+    expect(getComputedStyle(within(toolbar).getByRole('button', { name: 'Upload' })).backgroundColor).toBe('rgb(12, 105, 192)')
+  })
+
+  it('names every button in a tooltip, with Enter for Open and Space for Preview', async () => {
+    const user = userEvent.setup()
+    await renderApp('/folders/7?sel=10388', routes())
+    await findRow(/Letter from Dunmere Pryce/)
+    const toolbar = within(main()).getByRole('toolbar', { name: 'Folder Actions' })
+    const tip = async (name: string) => {
+      await user.hover(within(toolbar).getByRole('button', { name }))
+      const shown = await screen.findByRole('tooltip', {}, { timeout: 2000 })
+      const text = shown.textContent
+      await user.unhover(within(toolbar).getByRole('button', { name }))
+      await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+      return text
+    }
+    expect(await tip('Open')).toBe('Open Enter')
+    expect(await tip('Preview')).toBe('Preview Space')
+    expect(await tip('Upload')).toBe('Upload')
+    expect(await tip('More')).toBe('More')
+  })
+
+  it("shows each disabled button's name with nothing selected", async () => {
+    const user = userEvent.setup()
+    await renderApp('/folders/7', routes())
+    await findRow(/Drafts/)
+    const download = within(within(main()).getByRole('toolbar', { name: 'Folder Actions' })).getByRole('button', { name: 'Download' })
+    expect(download.hasAttribute('disabled')).toBe(true)
+    await user.hover(download.parentElement!)
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe('Download')
+  })
+
+  // Web polish spec 4.3: the folder's kind icon before its name, at 22 pixels
+  it("puts the folder's icon before its name", async () => {
+    await renderApp('/folders/7', routes())
+    const heading = await within(main()).findByRole('heading', { level: 1, name: 'Correspondence' })
+    const icon = heading.querySelector('svg')!
+    expect(icon.classList.contains('tabler-icon-folder')).toBe(true)
+    expect(icon.getAttribute('width')).toBe('22')
+    expect(icon.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it("puts a matter's briefcase before its own folder's name", async () => {
+    const top = folder({ id: 110, name: '1001.1 – Charter Dispute', kind: 'matter', canFile: false, path: [store, workspace] })
+    await renderApp('/folders/110', routes({ 'GET /v1/folders/110': top, 'GET /v1/folders/110/children': children([correspondence]) }))
+    const heading = await within(main()).findByRole('heading', { level: 1, name: '1001.1 – Charter Dispute' })
+    expect(heading.querySelector('svg')!.classList.contains('tabler-icon-briefcase')).toBe(true)
+  })
+
+  it("draws the breadcrumb's links blue and the client grey", async () => {
+    await renderApp('/folders/8', routes({ 'GET /v1/folders/8': drafts, 'GET /v1/folders/8/children': children([]) }))
+    const crumbs = await within(main()).findByRole('navigation', { name: 'Breadcrumb' })
+    expect(getComputedStyle(within(crumbs).getByRole('link', { name: '1001.1 – Charter Dispute' })).color).toBe('rgb(12, 105, 192)')
+    expect(getComputedStyle(within(crumbs).getByRole('link', { name: 'Correspondence' })).color).toBe('rgb(12, 105, 192)')
+    expect(getComputedStyle(within(crumbs).getByText('Saltmarsh Shipping Ltd')).color).toBe('rgb(110, 110, 115)')
+    expect(getComputedStyle(within(crumbs).getByText('Drafts')).color).toBe('rgb(29, 29, 31)')
+  })
+
   it('passes axe', async () => {
     await renderApp('/folders/7?sel=10388', routes())
     await findRow(/Drafts/)
@@ -584,5 +654,13 @@ describe("The open folder's heading", () => {
     await renderApp('/folders/2', { 'GET /v1/folders/2': folder({ id: 2, name: 'Smoke', kind: 'store', matter: null, canRename: false, canFile: false, path: [store] }) })
     await within(main()).findByRole('heading', { level: 1, name: 'Smoke' })
     expect(within(main()).queryByRole('button', { name: 'More for Smoke' })).toBeNull()
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip: the heading's ⋯ and the star
+  it('names its icon buttons in tooltips', async () => {
+    await renderApp('/folders/7', routes())
+    await within(main()).findByRole('heading', { level: 1, name: 'Correspondence' })
+    expect(await tooltipOf(within(main()).getByRole('button', { name: 'More for Correspondence' }))).toBe('More for Correspondence')
+    expect(await tooltipOf(await within(main()).findByRole('button', { name: 'Add to Favorites' }))).toBe('Add to Favorites')
   })
 })

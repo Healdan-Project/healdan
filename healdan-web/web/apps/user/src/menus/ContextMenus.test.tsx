@@ -160,7 +160,8 @@ describe("a document row's menu", () => {
     await renderApp('/folders/7?sel=10432', all)
     await row(/Lease/)
     await userEvent.click(within(await toolbar()).getByRole('button', { name: 'Check Out' }))
-    await waitFor(async () => expect(within(await toolbar()).getByRole('button', { name: 'Check Out' }).getAttribute('aria-disabled')).toBe('true'))
+    // Pending, an icon button's name says it's working: "Check Out Working…"
+    await waitFor(async () => expect(within(await toolbar()).getByRole('button', { name: /^Check Out/ }).getAttribute('aria-disabled')).toBe('true'))
     fireEvent.contextMenu(await row(/Lease/))
     expect((await item('Check Out')).getAttribute('aria-disabled')).toBe('true')
     finish(doc({ ...lease, hold: { kind: 'checkout', by: { id: 5, name: 'Priya Nair' }, since: '2026-11-03T10:00:00Z', device: null, heldOn: null } }))

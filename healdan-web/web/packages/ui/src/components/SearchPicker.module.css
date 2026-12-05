@@ -54,8 +54,9 @@
   cursor: default;
 }
 
-.option[data-hovered] {
-  background: var(--hd-row-alt);
+.option[data-hovered]:not([data-selected]):not([data-focused]):not([data-focus-visible]) {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
 }
 
 /* The row picked: Inactive selection holds --hd-text only (tokens.css) */

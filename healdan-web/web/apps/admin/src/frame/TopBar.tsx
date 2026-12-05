@@ -3,7 +3,7 @@
 
 import { Link } from '@tanstack/react-router'
 import { HelpMenu, Mark, PersonMenu } from '@healdan/shell'
-import { Button, Icon, MenuItem } from '@healdan/ui'
+import { IconButton, MenuItem } from '@healdan/ui'
 import { t } from '../strings'
 import { FindBox } from './FindBox'
 import styles from './TopBar.module.css'
@@ -29,16 +29,18 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
   return (
     <header className={styles.bar}>
       {navigation && (
-        <Button variant="quiet" aria-label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }}>
-          <Icon name="menu" size={18} />
-        </Button>
+        <span className={styles.controls}>
+          <IconButton icon="menu" label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }} />
+        </span>
       )}
       <Link className={styles.brand} to="/">
-        <Mark />
-        <span>{t('app.name')}</span> <span className={styles.tag}>{t('admin.app.tag')}</span>
+        <span className={styles.markTile}>
+          <Mark />
+        </span>
+        <span>{t('app.name')}</span> <span className={styles.adminTag}>{t('admin.app.tag')}</span>
       </Link>
       <FindBox />
-      <div className={styles.right}>
+      <div className={`${styles.right} ${styles.controls}`}>
         <HelpMenu guide={ADMIN_GUIDE} label={t('admin.help.guide')} />
         <PersonMenu>
           <MenuItem id="openHealdan" icon="arrowUpRight" href="/app/">

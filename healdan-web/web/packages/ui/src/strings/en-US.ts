@@ -52,6 +52,10 @@ export const enUS = {
   'preview.close': 'Close Quick Look',
   'preview.previous': 'Previous Document',
   'preview.next': 'Next Document',
+  // A date field's icon buttons, named in their tooltips: the one that opens its calendar, and the calendar's months
+  'datePicker.calendar': 'Calendar',
+  'datePicker.previous': 'Previous',
+  'datePicker.next': 'Next',
   'preview.position': '{n} of {total}',
   'preview.number': '# {n}',
   'preview.dock': 'Open as Reading Pane',
@@ -131,6 +135,8 @@ export const enUS = {
   // ({earlier} is its count, as versionsEarlier gives it), its count before the next page says, and what a row that kept
   // the file did, by its event
   'details.versionLatest': 'Latest {version}',
+  // The tag on the document's newest version, in the Versions timeline (web polish spec 7)
+  'details.versionCurrent': 'Current',
   'details.versionsEarlierOf': '{earlier} in Version {version}',
   'details.versionsEarlierUnknown': 'Earlier',
   'details.versionChanged': 'Properties Changed',
@@ -201,6 +207,9 @@ export const enUS = {
   'doc.actions': 'Document Actions',
   'doc.notFound': 'No document # {n} that you can see.',
   'matters.title': '{matters}',
+  // A key that does what a button does, shown in its tooltip (web polish spec §5.3)
+  'keys.enter': 'Enter',
+  'keys.space': 'Space',
   'common.loading': 'Loading…',
   'common.working': 'Working…',
   'common.tryAgain': 'Try Again',

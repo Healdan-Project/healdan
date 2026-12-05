@@ -1,20 +1,50 @@
 /* SPDX-FileCopyrightText: 2026 The Healdan Project
    SPDX-License-Identifier: LGPL-3.0-only */
 
-/* The Healdan Helper's palette (docs/superpowers/specs/2026-10-27-helper-ui-polish-design.md, section 4.1).
+/* The web apps' palette. It began as the Healdan Helper's (docs/superpowers/specs/2026-10-27-helper-ui-polish-design.md,
+   section 4.1) and adds the frame, selection, hover and tooltip tokens of
+   docs/superpowers/specs/2026-12-05-web-polish-design.md (section 4.2), until the helper follows.
    Light is the default; dark follows the browser. Muted is for placeholders and disabled text only: it fails AA.
    Pill, Inactive selection and the secondary button's face are backgrounds for --hd-text only: the other text colours fail AA on them (tokens.test.ts
-   lists what may sit where), so a selected row's secondary text, links and status text take --hd-text there. */
+   lists what may sit where), so a selected row's secondary text, links and status text take --hd-text there. The open
+   entry's face (--hd-current) holds --hd-text and --hd-current-text only. */
 :root {
   color-scheme: light dark;
 
   --hd-window: #ffffff;
   --hd-bar: #f6f6f6;
-  --hd-sidebar: #f5f5f7;
+  --hd-sidebar: #edf2f8;
   --hd-line: #e5e5ea;
   --hd-row-alt: #f4f5f5;
-  --hd-pill: #e1e1e6;
-  --hd-selection-inactive: #dcdcdc;
+  --hd-pill: #dde7f2;
+  --hd-selection-inactive: #dbe9f8;
+  /* The 3-pixel bar at a selected row's start and the open entry's, 3:1 on both faces */
+  --hd-selection-edge: #0c69c0;
+  /* The open entry in a left pane or a tree, and the words on it; a selected tab's or toggle's label is --hd-current-text too */
+  --hd-current: #d3e4f6;
+  --hd-current-text: #0a4f94;
+  /* A hovered row, entry or button: a faint face, set off by a 1-pixel inset edge that is 3:1 on the window and the pane */
+  --hd-hover: #f5f9fd;
+  --hd-hover-edge: #6488b1;
+  /* The list's heading row, the details' header and a version's comment, and the words of the left pane's section headings
+     and the list's heading labels */
+  --hd-header-tint: #f5f8fc;
+  --hd-section-text: #3f5f80;
+  /* The top bar, in the mark's blue. Its controls take a white face and edge at these opacities, and a white focus edge,
+     as --hd-focus-edge is too close to the bar to show; the search box shows by its face, or in dark by its edge. */
+  --hd-topbar: #0b5dab;
+  --hd-on-topbar: #ffffff;
+  --hd-topbar-control: rgb(255 255 255 / 14%);
+  --hd-topbar-control-line: rgb(255 255 255 / 30%);
+  --hd-topbar-focus: #ffffff;
+  --hd-topbar-field-line: transparent;
+  /* A control's hover on the bar, and the Admin app's tag's edge: white at these opacities, in both themes */
+  --hd-topbar-hover: rgb(255 255 255 / 22%);
+  --hd-topbar-hover-edge: rgb(255 255 255 / 60%);
+  --hd-topbar-tag-line: rgb(255 255 255 / 70%);
+  /* A tooltip's face and its words */
+  --hd-tooltip: #1d1d1f;
+  --hd-on-tooltip: #ffffff;
   /* A pressed (toggled on) button: a face for --hd-text, and an edge that shows on the surface and on the face */
   --hd-pressed: #dcdcdc;
   --hd-pressed-edge: #6e6e73;
@@ -107,11 +137,24 @@
   :root {
     --hd-window: #1e1e1e;
     --hd-bar: #2a2a2c;
-    --hd-sidebar: #262628;
+    --hd-sidebar: #1d2530;
     --hd-line: #38383a;
     --hd-row-alt: #232325;
-    --hd-pill: #3a3a3c;
-    --hd-selection-inactive: #464646;
+    --hd-pill: #2f3a47;
+    --hd-selection-inactive: #204a75;
+    --hd-selection-edge: #5cb3f0;
+    --hd-current: #22507f;
+    --hd-current-text: #d3e9fb;
+    --hd-hover: #26313e;
+    --hd-hover-edge: #5a7ba0;
+    --hd-header-tint: #1b222b;
+    --hd-section-text: #93b4d6;
+    --hd-topbar: #0d3a66;
+    --hd-topbar-control: rgb(255 255 255 / 12%);
+    --hd-topbar-control-line: rgb(255 255 255 / 25%);
+    --hd-topbar-field-line: #7f99b8;
+    --hd-tooltip: #e5e5ea;
+    --hd-on-tooltip: #1d1d1f;
     --hd-pressed: #464646;
     --hd-pressed-edge: #aeaeb2;
 

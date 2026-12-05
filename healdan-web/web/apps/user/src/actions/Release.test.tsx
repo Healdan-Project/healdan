@@ -63,6 +63,18 @@ const toolbarButton = async (name: string) => within(await toolbar()).findByRole
 const menuNames = async () => within(await screen.findByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)
 
 describe('Release', () => {
+  // Web polish spec 5.2: an icon in Check Out's place in the toolbar's group
+  it("puts Release in Check Out's place for the person's own check-outs", async () => {
+    const { all } = checkouts()
+    await renderApp('/checked-out', all)
+    await select(/Cap Table/)
+    const group = within(await toolbar()).getByRole('group')
+    expect(within(group).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Open', 'Preview', 'Download', 'Release', 'More'])
+    const release = within(group).getByRole('button', { name: 'Release' })
+    expect(release.textContent).toBe('')
+    expect(release.querySelector('.tabler-icon-lock-open')).toBeTruthy()
+  })
+
   it("releases a browser's check-out at once", async () => {
     const { all, released } = checkouts()
     const { api } = await renderApp('/checked-out', all)
@@ -177,7 +189,7 @@ describe('Release', () => {
 
     // The same button, which offers Check Out now the document is free, still has it
     expect(await screen.findByText('Released 1 document')).toBeTruthy()
-    await waitFor(() => expect(button.textContent).toContain('Check Out'))
+    await waitFor(() => expect(button.getAttribute('aria-label')).toBe('Check Out'))
     await waitFor(() => expect(button.getAttribute('aria-disabled')).toBeNull())
     expect(globalThis.document.activeElement).toBe(button)
   })

@@ -5,6 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { dashboard, problem } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { setViewport } from '../test/viewport'
@@ -113,5 +114,17 @@ describe('The frame at a tablet width', () => {
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull())
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(button)
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    setViewport(768)
+    await renderApp('/')
+    const navigation = await screen.findByRole('button', { name: 'Navigation' })
+    // On the bar's white face, as Help and the person's menu are (web polish spec 4.3): the secondary face, which the bar's
+    // controls set to its white (jsdom can't read the face's colour, as it has an alpha)
+    expect(navigation.className).toContain('secondary')
+    expect(navigation.className).toBe(screen.getByRole('button', { name: 'Help' }).className)
+    expect(await tooltipOf(navigation)).toBe('Navigation')
   })
 })

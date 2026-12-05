@@ -3,8 +3,12 @@ title: Getting Around
 weight: 2
 ---
 
-Healdan's web page has a top bar across the top, a left pane down the left side and the main area beside it. The
-colours follow your browser's light or dark setting.
+Healdan's web page has a top bar across the top, in Healdan's blue, a left pane down the left side, in a pale blue,
+and the main area beside it. What's selected or open is blue too. The colours follow your browser's light or dark
+setting.
+
+Many buttons are icons alone. Point at one, or move to it with Tab, and its name shows under it, with the key that does
+the same where there is one. A greyed-out button shows its name too.
 
 Each kind of item has its own icon, drawn in its kind's colour: a matter's briefcase is amber, a client's building
 indigo and a folder blue, and among documents, word-processing documents are blue, spreadsheets green, presentations
@@ -12,7 +16,7 @@ orange-red, PDFs red, emails blue and pictures purple. Some kinds share a blue, 
 LibreOffice's text documents, spreadsheets and presentations take the colours of their Microsoft Office counterparts,
 and any other kind of file, such as a drawing, has the plain document icon in the colour of the text beside it.
 
-![Healdan's web page in the Due Diligence folder of matter 1002.1 – Commercial Lease: the top bar with the Healdan name, the Documents search box, the ? button and the PN menu; the left pane with Checked Out to Me and its count, 4, at the top, then Recent, Recent Matters, My Matters opened to the matter's folders, and the My Favorites heading at the bottom; the folder's two documents, Service Charge Budget 2026–27.xlsx and Site Plan – Unit 4 Weir Lane.odg, with the second selected and the Columns button at the end of the headings; and its details at the right, with the thumbnail of the plan, its name with the Favorites star beside it, Open, Download, Copy Link and Check Out, then the Properties and Versions (1) tabs, with Properties showing Edit Properties and the plan's properties](whole-window.png)
+![Healdan's web page in the Due Diligence folder of matter 1002.1 – Commercial Lease: the blue top bar with the Healdan name, the Documents search box, the ? button and the PN menu; the pale blue left pane with Checked Out to Me and its count, 4, at the top, then Recent, Recent Matters, My Matters opened to the matter's folders with Due Diligence marked as the open one, and the My Favorites heading at the bottom; the folder's name with its icon under a path whose links are blue, the toolbar of icons with Upload in blue, and the folder's two documents, Service Charge Budget 2026–27.xlsx and Site Plan – Unit 4 Weir Lane.odg, with the second selected in blue and the Columns button at the end of the tinted headings; and its details at the right, in a tinted header with the thumbnail of the plan, its name with the Favorites star beside it, and the Preview, Open, Download, Copy Link and Check Out icons, then the Properties and Versions (1) tabs, with Properties showing the Edit Properties icon and the plan's properties](whole-window.png)
 
 ## The Top Bar
 
@@ -27,7 +31,7 @@ and any other kind of file, such as a drawing, has the plain document icon in th
   ends your session. An administrator's menu also has **Admin**, just above Classic Interface: it opens the Admin app,
   where they run Healdan. See the Admin Guide's [The Admin App](../../../admin/the-admin-app/).
 
-![Priya Nair's menu open under the PN button at the right of the top bar, showing her name, Signed-in Devices, Classic Interface and Sign Out](your-menu.png)
+![Priya Nair's menu open under the PN button, a white circle with her initials, at the right of the blue top bar beside the ? button, showing her name, Signed-in Devices, Classic Interface and Sign Out](your-menu.png)
 
 ## The Left Pane
 
@@ -81,8 +85,14 @@ out, and a padlock that it's locked: point at it to see who has it (see
 page's address, so the link you copy takes someone to the same place, and Back and Reload keep it. See
 [Recent](../../finding-documents/my-matters-and-recent-matters/#recent).
 
-Open a matter or a folder from the left pane, and the main area lists what's in it: see [Opening a
-Matter](../../working-with-matters/stores-and-matter-workspaces/#opening-a-matter).
+Open a matter or a folder from the left pane, and the main area lists what's in it, under the folder's name with its
+icon: see [Opening a Matter](../../working-with-matters/stores-and-matter-workspaces/#opening-a-matter). The path
+above the name links back to the matter and each folder in it.
+
+Above every list of documents is its toolbar, of icons. In a folder it starts with **Upload**, the blue one, and **New
+Folder**. Then come the selected document's **Open** (its key is Enter), **Preview** (Space), **Download**, **Check
+Out**, or **Release** when it's checked out to you, and **⋯** (More), joined in one group. They're greyed out until you
+select one document; **⋯** works for several too. At the right end are the count and **Filters**, the funnel.
 
 ## The List's Columns
 
@@ -144,27 +154,30 @@ Select a document in a folder's list, in search results, in a Recent list or in 
 whichever tab is showing, they have:
 
 - **A thumbnail** of the first page, when the document has one. Without one, the icon for the kind of file shows
-  instead.
+  instead. Click it to preview the document in Quick Look.
 - **The name,** with a star beside it that adds the document to **My Favorites** and takes it off again, and under it
   the doc #, the version and the size: `# 10388 · Version 2 · 209 KB`.
-- **Open** opens the document in its app through the Healdan Helper, or downloads it when the helper doesn't open that kind
-  of file: see [Opening Documents](../../office/opening-documents/#from-the-app-open). **Download** saves a copy of its file: see
-  [Downloading Documents](../../documents/downloading-documents/#one-document-in-the-app). **Copy Link**
-  puts the document's address on your clipboard: see [Copying a Link](../../finding-documents/finding-by-doc-number/#copying-a-link).
+- **Its buttons,** as icons in one group: **Preview** opens [Quick Look](../../documents/previews/). **Open** opens the
+  document in its app through the Healdan Helper, or downloads it when the helper doesn't open that kind of file: see
+  [Opening Documents](../../office/opening-documents/#from-the-app-open). **Download** saves a copy of its file: see
+  [Downloading Documents](../../documents/downloading-documents/#one-document-in-the-app). **Copy Link** puts the
+  document's address on your clipboard: see [Copying a Link](../../finding-documents/finding-by-doc-number/#copying-a-link).
+  **Check Out** ends the group while no one has the document checked out or locked.
 - **Check-Out Info** or **Lock Info,** in a shaded box, while someone has the document checked out or locked: who has
-  it and since when. Then **Check Out** and, once it's checked out to you, **Check In** and **Release**, or only
-  **Release…** when it's checked out to you on one of your computers: see
+  it and since when. Under it, once it's checked out to you, **Check In** and **Release**, or only **Release…** when
+  it's checked out to you on one of your computers, with their names on them: see
   [Checking Out and Checking In](../../documents/checking-out-and-checking-in/#in-the-app).
 
 Under them are two tabs, **Properties** and **Versions**:
 
 - **Properties:** Client, Matter, Class, Subclass, Author, Typist and Date Filed, and, for an email, From, To, Sent
   and Received. In search results, Recent lists and a document's own page (`/app/doc/` and its doc #) there is also
-  **Location**, the document's folder, which you can click. Choose **Edit Properties**, at the top of the tab, to
+  **Location**, the document's folder, which you can click. Choose **Edit Properties**, the icon at the top right of the tab, to
   change the ones you can, such as Class, Subclass, Author and Typist: see
   [Properties](../../working-with-matters/properties/#editing-in-the-app).
 - **Versions,** with how many there are in brackets: the document's timeline, newest first, each version once with
-  its earlier snapshots folded under it, and who saved each and when: see [Versions](../../documents/versions/).
+  its earlier snapshots folded under it, the newest tagged **Current**, and who saved each and when: see
+  [Versions](../../documents/versions/).
 
 The arrow keys move between the tabs once one has the keyboard's focus. Click another document to see its details
 instead, on the same tab, or select several and the details close. The details start on **Properties** each time you
@@ -298,7 +311,7 @@ Filters) button, open them over the list, and Esc or choosing a link closes them
 widths and can't be resized there; the widths you chose come back when the window is wider again. A phone's screen is
 too small for the app.
 
-![The web page in a window 768 pixels wide: the left pane open over the folder's list, with Checked Out to Me and its count, 4, at the top, then Recent, Recent Matters, My Matters opened to 1002.1 – Commercial Lease's folders, My Favorites, and Trash at its foot, below a top bar that has the ☰ (Navigation) and panel-icon (Details and Filters) buttons](narrow-window.png)
+![The web page in a window 768 pixels wide: the left pane open over the folder's list, with Checked Out to Me and its count, 4, at the top, then Recent, Recent Matters, My Matters opened to 1002.1 – Commercial Lease's folders, My Favorites, and Trash at its foot, below the blue top bar that has the ☰ (Navigation) and panel-icon (Details and Filters) buttons](narrow-window.png)
 
 ## When Something Goes Wrong
 

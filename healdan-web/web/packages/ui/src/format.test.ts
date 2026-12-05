@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDate, formatDateTime, formatDay, formatSize, formatVersion } from './format'
+import { formatCount, formatDate, formatDateTime, formatDay, formatSize, formatVersion, initials } from './format'
 
 describe('formatDate', () => {
   it("shows today's time", () => {
@@ -80,5 +80,15 @@ describe('formatSize', () => {
   it('shows nothing for what is not a size', () => {
     expect(formatSize(-1)).toBe('')
     expect(formatSize(Number.NaN)).toBe('')
+  })
+})
+
+describe('initials', () => {
+  it("gives a name's initials: the first letters of its first and last words", () => {
+    expect(initials('Helen Ashcombe')).toBe('HA')
+    expect(initials('Mary Jane Watson')).toBe('MW')
+    expect(initials('Priya')).toBe('P')
+    expect(initials('priya nair')).toBe('PN')
+    expect(initials(' ')).toBe('')
   })
 })

@@ -10,6 +10,8 @@ import { expectNoAxeViolations } from '../test/axe'
 import { comeBack, settle } from '../test/comeBack'
 import { document as documentView, favorite, folder, matter, page, problem } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { tooltipOf } from '../test/tooltip'
+import paneCss from './LeftPane.module.css?raw'
 
 type S = components['schemas']
 
@@ -421,6 +423,45 @@ describe('LeftPane', () => {
     await waitFor(() => expect(within(pane()).getByRole('link', { name: 'Trash' }).getAttribute('aria-current')).toBe('page'))
   })
 
+  // Web polish spec 4.3: a tinted pane, blue-grey headings, the open entry in the current colours with a bar at its start
+  it('tints the pane and its headings', async () => {
+    await renderApp('/folders/1')
+    expect(getComputedStyle(pane()).backgroundColor).toBe('rgb(237, 242, 248)')
+    expect(getComputedStyle(within(pane()).getByRole('heading', { name: 'Recent' })).color).toBe('rgb(63, 95, 128)')
+  })
+
+  it('marks the open entry in the current colours, with an edge', async () => {
+    await renderApp('/recent/emails')
+    const open = await within(pane()).findByRole('link', { name: 'Emails' })
+    expect(open.getAttribute('aria-current')).toBe('page')
+    expect(getComputedStyle(open).backgroundColor).toBe('rgb(211, 228, 246)')
+    expect(getComputedStyle(open).color).toBe('rgb(10, 79, 148)')
+    const bar = /\.entry\[aria-current='page'\]::before\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    expect(bar).toMatch(/width:\s*3px/)
+    expect(bar).toMatch(/inset-block:\s*6px/)
+    expect(bar).toMatch(/background:\s*var\(--hd-selection-edge\)/)
+    // The muted client beside an open matter takes the open entry's colour
+    expect(paneCss).toMatch(/\.entry\[aria-current='page'\] \.client,\s*\[data-current='true'\] \.client\s*\{[^}]*color:\s*var\(--hd-current-text\)/)
+  })
+
+  it("fills Checked Out to Me's count with the accent", async () => {
+    const checkouts = { 'GET /v1/me/checkouts': page([documentView({ docNumber: 1 })]) }
+    const { unmount } = (await renderApp('/folders/1', checkouts)).view
+    const badge = (await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })).querySelector('[class*="badge"]')!
+    expect(getComputedStyle(badge).backgroundColor).toBe('rgb(12, 105, 192)')
+    expect(getComputedStyle(badge).color).toBe('rgb(255, 255, 255)')
+    unmount()
+    await renderApp('/checked-out', checkouts)
+    const open = (await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })).querySelector('[class*="badge"]')!
+    expect(getComputedStyle(open).backgroundColor).toBe('rgb(12, 105, 192)')
+  })
+
+  it('draws a hovered entry with the hover fill and edge', () => {
+    const hover = /\.entry:hover:not\(\[aria-current='page'\]\)\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
+  })
+
   it('passes axe, with a check-out showing in the entry', async () => {
     await renderApp('/checked-out', { 'GET /v1/me/checkouts': page([documentView({ docNumber: 1 })]) })
     await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })
@@ -433,5 +474,19 @@ describe('LeftPane', () => {
     fireEvent.click(within(tree).getByRole('button', { name: /expand/i }))
     await within(tree).findByRole('row', { name: /Correspondence/ })
     await expectNoAxeViolations(pane())
+  })
+
+  // Web polish spec 5.3: every icon-only button is named in a tooltip: My Matters' +, and each tree row's ⋯
+  it('names its icon buttons in tooltips', async () => {
+    await renderApp('/folders/111', { 'GET /v1/folders/111': correspondence, 'GET /v1/matters/mine': () => page([]) })
+    const add = await within(pane()).findByRole('button', { name: 'Add This Matter to My Matters' })
+    expect(await tooltipOf(add)).toBe('Add This Matter to My Matters')
+  })
+
+  it("names a tree row's ⋯ in a tooltip", async () => {
+    await renderApp('/folders/1')
+    const tree = await screen.findByRole('treegrid', { name: 'My Matters' })
+    const more = within(tree).getByRole('button', { name: 'More for 1001.1 – Charter Dispute' })
+    expect(await tooltipOf(more)).toBe('More for 1001.1 – Charter Dispute')
   })
 })

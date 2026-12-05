@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, type Api } from '@healdan/api'
-import { Button, Icon, t } from '@healdan/ui'
+import { IconButton, t } from '@healdan/ui'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { useApi } from '../services'
 import { NoPreview } from './NoPreview'
@@ -152,23 +152,15 @@ export function PdfView({ document, version, showActions, source }: PreviewProps
   return (
     <div className={styles.view}>
       <div role="group" aria-label={t('preview.toolbar')} className={styles.controls}>
-        <Button variant="quiet" aria-label={t('preview.previousPage')} isDisabled={page <= 1} onPress={() => setPage(page - 1)}>
-          <Icon name="chevronUp" size={18} />
-        </Button>
+        <IconButton variant="quiet" icon="chevronUp" label={t('preview.previousPage')} isDisabled={page <= 1} onPress={() => setPage(page - 1)} />
         <span role="status" className={styles.status}>
           {t('preview.page', { page, pages: file.pages })}
         </span>
-        <Button variant="quiet" aria-label={t('preview.nextPage')} isDisabled={page >= file.pages} onPress={() => setPage(page + 1)}>
-          <Icon name="chevronDown" size={18} />
-        </Button>
+        <IconButton variant="quiet" icon="chevronDown" label={t('preview.nextPage')} isDisabled={page >= file.pages} onPress={() => setPage(page + 1)} />
         <span className={styles.spacer} />
-        <Button variant="quiet" aria-label={t('preview.zoomOut')} isDisabled={zoom <= 0} onPress={() => setZoom(zoom - 1)}>
-          <Icon name="zoomOut" size={18} />
-        </Button>
+        <IconButton variant="quiet" icon="zoomOut" label={t('preview.zoomOut')} isDisabled={zoom <= 0} onPress={() => setZoom(zoom - 1)} />
         <span className={styles.zoom}>{t('preview.zoom', { percent: Math.round((ZOOMS[zoom] ?? 1) * 100) })}</span>
-        <Button variant="quiet" aria-label={t('preview.zoomIn')} isDisabled={zoom >= ZOOMS.length - 1} onPress={() => setZoom(zoom + 1)}>
-          <Icon name="zoomIn" size={18} />
-        </Button>
+        <IconButton variant="quiet" icon="zoomIn" label={t('preview.zoomIn')} isDisabled={zoom >= ZOOMS.length - 1} onPress={() => setZoom(zoom + 1)} />
       </div>
       {/* Focusable, so the keyboard can scroll a page that's bigger than the room; the arrow keys scroll it there, not walk the list */}
       <div ref={scroller} className={styles.scroller} role="region" aria-label={t('preview.scroll')} tabIndex={0} data-scrolls>

@@ -123,7 +123,7 @@ CE's `UrlRewriteFilter` isn't anchored at the start of the path, and `login.jsp`
 
 ### 7.1 Layout
 
-- **Top bar:** Healdan's mark, **Healdan** and an **Admin** tag; **Find a client, matter or person**; Help and the person's menu. (changed after the first version: **Open Healdan** was in the top bar, before Help, #342.)
+- **Top bar:** Healdan's mark, **Healdan** and an **Admin** tag; **Find a client, matter or person**; Help and the person's menu. (changed after the first version: **Open Healdan** was in the top bar, before Help, #342; and the bar is the User app's brand blue, the mark on a white tile and the Admin tag white words in a white edge, [the web polish spec](2026-12-05-web-polish-design.md) §4.3.)
 - **Left pane,** in groups, each screen one click away, with a count where something needs attention:
   - **Dashboard**
   - **Firm:** Clients, Matters, Workspace Templates

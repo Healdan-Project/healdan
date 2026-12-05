@@ -26,6 +26,15 @@ describe('The top bar', () => {
     await expectNoAxeViolations(view.container)
   })
 
+  // Web polish spec 4.3: the same bar as the User app's, the tag in white with a white edge and no face
+  it('draws the Admin tag in white on the bar', async () => {
+    await renderApp('/no-such-page')
+    expect(getComputedStyle(bar()).backgroundColor).toBe('rgb(11, 93, 171)')
+    const tag = within(within(bar()).getByRole('link', { name: 'Healdan Admin' })).getByText('Admin')
+    expect(getComputedStyle(tag).color).toBe('rgb(255, 255, 255)')
+    expect(['rgba(0, 0, 0, 0)', 'transparent', '']).toContain(getComputedStyle(tag).backgroundColor)
+  })
+
   it('has the find, named for what it finds', async () => {
     await renderApp('/')
     const find = within(bar()).getByRole('combobox', { name: 'Find a client, matter or person' })

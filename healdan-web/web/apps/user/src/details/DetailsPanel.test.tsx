@@ -60,6 +60,78 @@ describe('DetailsPanel', () => {
     expect(within(panel).queryByRole('button', { name: 'Edit' })).toBeNull()
   })
 
+  // Web polish spec 5.2 and 6: the details' buttons as one group of icons, Preview first, and nothing on the thumbnail
+  it('groups Preview, Open, Download, Copy Link and Check Out as icons', async () => {
+    const user = userEvent.setup()
+    await renderApp('/folders/7?sel=10388', routes())
+    const panel = await details()
+    const group = await within(panel).findByRole('group', { name: 'Document Actions' })
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Preview', 'Open', 'Download', 'Copy Link', 'Check Out'])
+    for (const button of buttons) expect(button.textContent).toBe('')
+    expect(within(group).getByRole('button', { name: 'Copy Link' }).querySelector('.tabler-icon-link')).toBeTruthy()
+    await user.hover(within(group).getByRole('button', { name: 'Preview' }))
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe('Preview Space')
+    await user.hover(within(group).getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('Open Enter'), { timeout: 2000 })
+  })
+
+  it('tints the header', async () => {
+    await renderApp('/folders/7?sel=10388', routes())
+    const panel = await details()
+    const heading = await within(panel).findByRole('heading', { level: 2, name: 'Letter from Dunmere Pryce.pdf' })
+    const header = heading.closest('[class*="detailsHeader"]')!
+    expect(header.contains(panel.querySelector('.thumb'))).toBe(true)
+    expect(getComputedStyle(header).backgroundColor).toBe('rgb(245, 248, 252)')
+    // The tabs come after it, outside it
+    expect(header.contains(within(panel).getByRole('tablist'))).toBe(false)
+  })
+
+  it('puts no button on the thumbnail, and opens Quick Look on a click', async () => {
+    await renderApp('/folders/7?sel=10388', routes())
+    const panel = await details()
+    const thumb = await waitFor(() => {
+      const found = panel.querySelector<HTMLElement>('.thumb')
+      expect(found?.querySelector('img')).toBeTruthy()
+      return found!
+    })
+    expect(within(thumb).queryByRole('button')).toBeNull()
+    // Not a Tab stop: the group's Preview is the keyboard's way
+    expect(thumb.tabIndex).toBe(-1)
+    expect(thumb.hasAttribute('tabindex')).toBe(false)
+    await userEvent.click(thumb.querySelector('img')!)
+    expect(await screen.findByRole('dialog', { name: 'Quick Look: Letter from Dunmere Pryce.pdf' })).toBeTruthy()
+  })
+
+  it("opens Quick Look from the kind's icon when there's no thumbnail", async () => {
+    await renderApp('/folders/7?sel=10388', routes())
+    const panel = await details()
+    const img = await waitFor(() => {
+      const found = panel.querySelector('img')
+      expect(found).toBeTruthy()
+      return found!
+    })
+    fireEvent.error(img)
+    const icon = await waitFor(() => {
+      const found = panel.querySelector('.thumb svg')
+      expect(found).toBeTruthy()
+      return found!
+    })
+    await userEvent.click(icon)
+    expect(await screen.findByRole('dialog', { name: 'Quick Look: Letter from Dunmere Pryce.pdf' })).toBeTruthy()
+  })
+
+  it('makes Edit Properties an icon at the top right of Properties', async () => {
+    const user = userEvent.setup()
+    await renderApp('/folders/7?sel=10388', routes())
+    const properties = await propertiesOf(await details())
+    const edit = within(properties).getByRole('button', { name: 'Edit Properties' })
+    expect(edit.textContent).toBe('')
+    expect(edit.querySelector('.tabler-icon-adjustments-horizontal')).toBeTruthy()
+    await user.hover(edit.parentElement!)
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe('Edit Properties')
+  })
+
   it('adds the document to Favorites with the star by its name, which Tab reaches, and takes it out again', async () => {
     let favorites: S['FavoriteView'][] = []
     const sent: unknown[] = []
@@ -81,9 +153,9 @@ describe('DetailsPanel', () => {
     const panel = await details()
     const add = await within(panel).findByRole('button', { name: 'Add Document to Favorites' })
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false))
-    // After the thumbnail's Preview, Tab comes to the star
+    // The star comes just before the group's Preview, the thumbnail being no Tab stop (web polish spec 6)
     within(panel).getByRole('button', { name: 'Preview' }).focus()
-    await userEvent.tab()
+    await userEvent.tab({ shift: true })
     expect(globalThis.document.activeElement).toBe(add)
 
     await userEvent.keyboard('{Enter}')
@@ -392,6 +464,17 @@ describe('Check-Out Info', () => {
   it("shows an administrator where someone else's check-out is held, from heldOn alone", async () => {
     const section = await sectionOf(held({ by: { id: 9, name: 'Alex Marsh' }, heldOn: onMac }))
     expect(rows(section)).toEqual({ User: 'Alex Marsh', 'Check-Out Time': formatDateTime(since), Application: 'Excel', Computer: 'Healdan Helper on MacBook' })
+  })
+
+  // Web polish spec 5.2: the group ends at Copy Link while it's held; the hold's own actions keep their words
+  it('ends the group at Copy Link while the document is held, with Check-Out Info and its labelled actions after it', async () => {
+    const section = await sectionOf(held({}))
+    const panel = await details()
+    const group = within(panel).getByRole('group', { name: 'Document Actions' })
+    expect(within(group).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Preview', 'Open', 'Download', 'Copy Link'])
+    expect(group.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Check In' }).textContent).toBe('Check In')
+    expect(within(panel).getByRole('button', { name: 'Release' }).textContent).toBe('Release')
   })
 
   it('shows your own check-out from the web page with User and Check-Out Time, over Check In and Release', async () => {

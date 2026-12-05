@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { components } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { children, document, folder, problem, type Routes } from '../test/fakeApi'
 import { detailsRoutes } from '../test/details'
 import { renderApp } from '../test/renderApp'
@@ -397,5 +398,12 @@ describe('Filters in a folder', () => {
     await within(await screen.findByRole('region', { name: 'Filters' })).findByRole('checkbox', { name: 'Word, 4' })
     await expectNoAxeViolations(view.container)
   })
-})
 
+  // Web polish spec 5.3: every icon-only button is named in a tooltip
+  it('names its icon buttons in tooltips', async () => {
+    await open()
+    await userEvent.click(funnel())
+    const region = await screen.findByRole('region', { name: 'Filters' })
+    expect(await tooltipOf(within(region).getByRole('button', { name: 'Close Filters' }))).toBe('Close Filters')
+  })
+})

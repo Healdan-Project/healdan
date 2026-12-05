@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useState, type ReactNode } from 'react'
-import { Icon } from '../icons'
 import { Button } from './Button'
+import { IconButton } from './IconButton'
 import styles from './Tray.module.css'
 
 export type TrayState = 'waiting' | 'uploading' | 'filed' | 'refused'
@@ -58,9 +58,14 @@ export function Tray({ label, summary, items, onDismiss, dismissLabel, onClear, 
             {clearLabel}
           </Button>
         )}
-        <Button variant="quiet" aria-expanded={!collapsed} aria-label={collapsed ? expandLabel : collapseLabel} onPress={() => setCollapsed(!collapsed)}>
-          <Icon name={collapsed ? 'chevronUp' : 'chevronDown'} size={14} />
-        </Button>
+        <IconButton
+          variant="quiet"
+          size="small"
+          icon={collapsed ? 'chevronUp' : 'chevronDown'}
+          aria-expanded={!collapsed}
+          label={collapsed ? expandLabel : collapseLabel}
+          onPress={() => setCollapsed(!collapsed)}
+        />
       </div>
       {!collapsed && (
         <ul className={styles.list}>
@@ -74,9 +79,7 @@ export function Tray({ label, summary, items, onDismiss, dismissLabel, onClear, 
               <span className={styles.actions}>
                 {item.actions}
                 {(item.state === 'filed' || item.state === 'refused') && (
-                  <Button variant="quiet" aria-label={dismissLabel(item.name)} onPress={() => onDismiss(item.id)}>
-                    <Icon name="close" size={14} />
-                  </Button>
+                  <IconButton variant="quiet" size="small" icon="close" label={dismissLabel(item.name)} onPress={() => onDismiss(item.id)} />
                 )}
               </span>
             </li>

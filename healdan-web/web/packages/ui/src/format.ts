@@ -66,3 +66,9 @@ export function formatSize(bytes: number): string {
   const digits = unit === 0 || value >= 10 ? 0 : 1
   return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(value)} ${sizeUnits[unit]}`
 }
+
+/** A person's initials, as their avatar shows them: the first letters of their name's first and last words ("HA") */
+export function initials(name: string): string {
+  const letters = name.split(/\s+/).filter(Boolean).map((part) => [...part][0] ?? '')
+  return (letters.length > 1 ? (letters[0] ?? '') + (letters[letters.length - 1] ?? '') : (letters[0] ?? '')).toUpperCase()
+}

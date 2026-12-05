@@ -11,6 +11,7 @@ import { expectNoAxeViolations } from '../test/axe'
 import { dashboard, fakeApi, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { LeftPane, NAV, screenAt, type NavGroup } from './LeftPane'
+import paneCss from './LeftPane.module.css?raw'
 
 const pane = () => screen.getByRole('navigation', { name: 'Navigation' })
 
@@ -102,6 +103,23 @@ describe('The left pane', () => {
     await renderApp('/')
     expect(within(pane()).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
     expect(within(pane()).getByRole('link', { name: 'Classic Interface' }).getAttribute('aria-current')).toBeNull()
+  })
+
+  // Web polish spec 4.3: as the User app's pane
+  it('tints the pane and marks the open screen in the current colours, with an edge', async () => {
+    await renderApp('/')
+    expect(getComputedStyle(pane()).backgroundColor).toBe('rgb(237, 242, 248)')
+    const open = within(pane()).getByRole('link', { name: 'Dashboard' })
+    expect(getComputedStyle(open).backgroundColor).toBe('rgb(211, 228, 246)')
+    expect(getComputedStyle(open).color).toBe('rgb(10, 79, 148)')
+    expect(paneCss).toMatch(/\.entry\[aria-current='page'\]::before\s*\{(?=[^}]*width:\s*3px)(?=[^}]*background:\s*var\(--hd-selection-edge\))/)
+    expect(paneCss).toMatch(/\.heading\s*\{[^}]*color:\s*var\(--hd-section-text\)/)
+  })
+
+  it('draws a hovered entry with the hover fill and edge', () => {
+    const hover = /\.entry:hover:not\(\[aria-current='page'\]\)\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
   })
 
   it('asks nothing for counts while no screen it shows has one', async () => {

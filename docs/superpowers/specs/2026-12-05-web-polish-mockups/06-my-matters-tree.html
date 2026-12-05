@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Web polish mockup: the My Matters tree</title>
+<style>
+:root{--border:#d1d1d6;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--bg-secondary:#fff;--bg-tertiary:#e5e5e7;--accent:#0071e3;--selected-border:#0071e3;--selected-bg:#e8f4fd}
+body{margin:24px auto;max-width:1600px;padding:0 24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.5;color:var(--text-primary);background:#f5f5f7}
+h2{font-size:1.5rem;font-weight:600;margin:0 0 .5rem}h3{font-size:1.1rem;font-weight:600;margin:0 0 .25rem}p{margin:0}
+.subtitle{color:var(--text-secondary);margin-bottom:1.5rem}
+.options{display:flex;flex-direction:column;gap:.75rem}
+.option{display:flex;gap:1rem;align-items:flex-start;background:#fff;border:2px solid var(--border);border-radius:12px;padding:1rem 1.25rem}
+.option.selected{background:var(--selected-bg);border-color:var(--selected-border)}
+.option .letter{flex:none;width:1.75rem;height:1.75rem;border-radius:6px;background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem}
+.option .content{flex:1}.option .content h3{font-size:.95rem}.option .content p{color:var(--text-secondary);font-size:.85rem}
+</style>
+<script>window.toggleSelect=function(el){const c=el.closest('.options');if(c)c.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));el.classList.add('selected')}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<style>
+  .intro { max-width: 980px; }
+  .themes { display: inline-flex; margin: .25rem 0 1.25rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .themes button { border: 0; padding: .35rem .9rem; background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: .85rem; cursor: pointer; }
+  .themes button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .row-of { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .opt { width: 248px; flex: none; border: 2px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg-secondary); cursor: pointer; }
+  .opt:hover { border-color: var(--accent); }
+  .opt.selected { border-color: var(--selected-border); }
+  .opt.ref { cursor: default; } .opt.ref:hover { border-color: var(--border); }
+  .opt .cap { min-height: 10rem; box-sizing: border-box; padding: .6rem .8rem; }
+  .opt .cap h3 { font-size: .95rem; margin-bottom: .15rem; }
+  .opt .cap p { color: var(--text-secondary); font-size: .8rem; line-height: 1.4; }
+  .opt .cap .k { display: inline-block; min-width: 1.4rem; margin-right: .35rem; padding: 0 .3rem; border-radius: 5px; background: var(--bg-tertiary); font-size: .75rem; font-weight: 600; text-align: center; }
+  .opt .cap .m { margin-top: .35rem; font-size: .75rem; color: var(--text-secondary); }
+
+  /* The left pane at actual size */
+  .nav { width: 248px; box-sizing: border-box; padding: 4px 8px 12px; border-top: 1px solid var(--border); background: var(--side); color: var(--text); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; cursor: default; }
+  .nav i.ti { font-size: 16px; line-height: 1; }
+  .sec { display: flex; align-items: center; justify-content: space-between; margin: 12px 8px 4px; color: var(--sec); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .sec i { font-size: 14px !important; color: var(--text2); }
+  .ent { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; }
+  .ent .c { margin-left: 3px; color: var(--text2); font-size: 12px; }
+  .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .k-folder { color: var(--k-folder); } .k-matter { color: var(--k-matter); }
+
+  /* The tree: each option sets --indent, --chev, --gap1 (chevron to icon), --gap2 (icon to name) and --guide */
+  .tree { position: relative; }
+  .tr { position: relative; display: flex; align-items: center; min-height: 26px; box-sizing: border-box; padding: 4px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; }
+  .tr .ch { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--chev); margin-right: var(--gap1); color: var(--text2); }
+  .tr .ch i { font-size: 12px !important; }
+  .tr .ic { flex: none; margin-right: var(--gap2); }
+  .kids { position: relative; margin-left: var(--indent); }
+  .kids::before { content: ""; display: var(--guide); position: absolute; top: 0; bottom: 4px; left: calc(8px + var(--chev) / 2 - var(--indent)); width: 1px; background: var(--guideline); }
+  .tr.hov { background: var(--hover); box-shadow: inset 0 0 0 1px var(--hoveredge); }
+  .tr.cur { background: var(--current); color: var(--currenttext); font-weight: 600; }
+  .tr.cur::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--selbar); }
+  .tr .dots { position: absolute; right: 6px; color: var(--text2); }
+</style>
+
+<div class="intro">
+  <h2>My Matters: less space before each name</h2>
+  <p class="subtitle">The left pane at actual size (248 pixels, its default), three levels deep, in C's colours. Today every level indents 24 pixels, and the arrow, the icon and the gaps between them take 56 more before a name starts. Correspondence's own folders are open to show the third level; Due Diligence is open, and Drafts is pointed at.</p>
+  <div class="themes" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<div class="row-of">
+  <div class="opt ref" data-v="today">
+    <div class="cap"><h3>Today</h3><p>Indent 24 per level; a 16-pixel arrow, then 8, the icon, then 8.</p><p class="m">A name starts 64, 88 and 112 pixels in.</p></div>
+  </div>
+  <div class="opt" data-v="tight" data-choice="tree-tight" onclick="pick(this)">
+    <div class="cap"><h3><span class="k">N1</span>Tighter</h3><p>Indent 16, so each folder's arrow sits under its parent's icon; a 12-pixel arrow, then 4, the icon, then 6.</p><p class="m">A name starts 54, 70 and 86 pixels in: 18 more for a folder, 26 for its folders.</p></div>
+  </div>
+  <div class="opt" data-v="guides" data-choice="tree-guides" onclick="pick(this)">
+    <div class="cap"><h3><span class="k">N2</span>Tighter, with Guides</h3><p>Indent 12, with a faint line down from each open folder's arrow to its last folder, so the levels stay easy to follow.</p><p class="m">A name starts 52, 64 and 76 pixels in: 24 more for a folder, 36 for its folders.</p></div>
+  </div>
+</div>
+
+<template id="pane">
+  <div class="nav">
+    <div class="sec">Recent Matters</div>
+    <div class="ent"><i class="ti ti-briefcase k-matter"></i><span class="tx">1003.1 – Series A Investment <span class="c">Kestrel</span></span></div>
+    <div class="ent"><i class="ti ti-briefcase k-matter"></i><span class="tx">1002.1 – Commercial Lease <span class="c">Brightwell</span></span></div>
+    <div class="sec">My Matters <i class="ti ti-plus"></i></div>
+    <div class="tree">
+      <div class="tr"><span class="ch"><i class="ti ti-chevron-right"></i></span><i class="ti ti-briefcase k-matter ic"></i><span class="tx">1001.1 – Charter Dispute – Meridian Shipping</span></div>
+      <div class="tr"><span class="ch"><i class="ti ti-chevron-down"></i></span><i class="ti ti-briefcase k-matter ic"></i><span class="tx">1002.1 – Commercial Lease</span></div>
+      <div class="kids">
+        <div class="tr"><span class="ch"><i class="ti ti-chevron-down"></i></span><i class="ti ti-folder k-folder ic"></i><span class="tx">Correspondence</span></div>
+        <div class="kids">
+          <div class="tr"><span class="ch"></span><i class="ti ti-folder k-folder ic"></i><span class="tx">From the Landlord's Solicitors</span></div>
+          <div class="tr"><span class="ch"></span><i class="ti ti-folder k-folder ic"></i><span class="tx">With the Client</span></div>
+        </div>
+        <div class="tr hov"><span class="ch"><i class="ti ti-chevron-right"></i></span><i class="ti ti-folder k-folder ic"></i><span class="tx">Drafts</span><i class="ti ti-dots dots"></i></div>
+        <div class="tr cur"><span class="ch"><i class="ti ti-chevron-right"></i></span><i class="ti ti-folder k-folder ic"></i><span class="tx">Due Diligence</span></div>
+        <div class="tr"><span class="ch"><i class="ti ti-chevron-right"></i></span><i class="ti ti-folder k-folder ic"></i><span class="tx">Emails</span></div>
+        <div class="tr"><span class="ch"></span><i class="ti ti-folder-search k-folder ic"></i><span class="tx">Emails in This Matter</span></div>
+        <div class="tr"><span class="ch"><i class="ti ti-chevron-right"></i></span><i class="ti ti-folder k-folder ic"></i><span class="tx">Executed</span></div>
+      </div>
+      <div class="tr"><span class="ch"><i class="ti ti-chevron-right"></i></span><i class="ti ti-briefcase k-matter ic"></i><span class="tx">1003.1 – Series A Investment</span></div>
+    </div>
+  </div>
+</template>
+
+<script>
+(function () {
+  const LIGHT = { '--side': '#edf2f8', '--text': '#1d1d1f', '--text2': '#6e6e73', '--sec': '#3f5f80', '--hover': '#f5f9fd', '--hoveredge': '#6488b1',
+    '--current': '#d3e4f6', '--currenttext': '#0a4f94', '--selbar': '#0c69c0', '--guideline': '#c9d6e4', '--k-folder': '#0c69c0', '--k-matter': '#8a5a00' }
+  const DARK = { '--side': '#1d2530', '--text': '#f2f2f7', '--text2': '#aeaeb2', '--sec': '#93b4d6', '--hover': '#26313e', '--hoveredge': '#5a7ba0',
+    '--current': '#22507f', '--currenttext': '#d3e9fb', '--selbar': '#5cb3f0', '--guideline': '#3a4757', '--k-folder': '#5cb3f0', '--k-matter': '#e0a84a' }
+  const SPACING = {
+    today: { '--indent': '24px', '--chev': '16px', '--gap1': '8px', '--gap2': '8px', '--guide': 'none' },
+    tight: { '--indent': '16px', '--chev': '12px', '--gap1': '4px', '--gap2': '6px', '--guide': 'none' },
+    guides: { '--indent': '12px', '--chev': '12px', '--gap1': '2px', '--gap2': '6px', '--guide': 'block' },
+  }
+  window.pick = (el) => el.closest('.row-of').querySelectorAll('.opt').forEach((o) => o.classList.toggle('selected', o === el))
+  const tpl = document.getElementById('pane')
+  const opts = [...document.querySelectorAll('.opt[data-v]')]
+  opts.forEach((opt) => {
+    opt.appendChild(tpl.content.cloneNode(true))
+    const nav = opt.querySelector('.nav')
+    for (const [k, v] of Object.entries(SPACING[opt.dataset.v])) nav.style.setProperty(k, v)
+  })
+  function paint(theme) {
+    const vars = theme === 'dark' ? DARK : LIGHT
+    opts.forEach((opt) => { const nav = opt.querySelector('.nav'); for (const [k, v] of Object.entries(vars)) nav.style.setProperty(k, v) })
+  }
+  document.querySelectorAll('.themes button').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.themes button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+      paint(button.dataset.theme)
+    })
+  })
+  paint('light')
+})()
+</script>

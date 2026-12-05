@@ -721,9 +721,11 @@ adds Client and Matter.
 `details/DetailsPanel.tsx` is the region's details: `<DetailsPanel docNumber row version context />` asks for the
 document, its properties and its versions (`useDocument`, `useProperties` and `useVersions` in `queries.ts`; the
 list's row shows at once as the placeholder) and renders a fixed header, with the thumbnail, the name,
-`# n · Version v · size` (`formatSize` in `@healdan/ui`), the actions, and a held document's `HoldInfo` and
-`CheckoutControls`, then `@healdan/ui`'s `Tabs` (React Aria's tabs, drawn as the helper's segmented control): **Properties**,
-with **Edit Properties** at its top and `Properties` or the form under it, and **Versions**, with `useVersions`'s
+`# n · Version v · size` (`formatSize` in `@healdan/ui`), the actions as one `ButtonGroup` of icons (Preview, Open,
+Download, Copy Link and, while the document is free, Check Out, from `useDocumentActions`), and a held document's
+`HoldInfo` and `CheckoutControls`, its labelled Check In and Release, all in a tinted header; then `@healdan/ui`'s `Tabs`
+(React Aria's tabs, drawn as the helper's segmented control): **Properties**, with **Edit Properties**, an icon, at its
+top right and `Properties` or the form under it, and **Versions**, with `useVersions`'s
 `total` in brackets once it's known. Only the selected tab's panel is drawn, except Properties while its form is open: `Tabs`' `keepMounted`
 keeps it mounted, hidden and inert, so what's typed in it stays while the person looks at Versions. The tab is `details/DetailsTab.tsx`'s,
 a context in the frame, so it stays as the person left it while each document's panel comes and goes, and a page
@@ -734,7 +736,7 @@ is an `<img>` on `/api/v1/documents/{n}/thumbnail`, which the web session's cook
 file's kind (`kindIcons.ts`) shows when there's none or the person can't open the document. Properties come from the
 list the server gives, by name; an email's From, To, Sent and Received show when any of them has a value, as the
 server fills them from the message and the browser never parses a file. **Preview** opens Quick Look (see Previews,
-below), and **Copy Link** (`actions/copyLink.ts`) writes `location.origin + '/app/doc/' + n` with the Clipboard API
+below), as a click on the thumbnail does, which is no Tab stop, and **Copy Link** (`actions/copyLink.ts`) writes `location.origin + '/app/doc/' + n` with the Clipboard API
 and shows a Toast, either way. The other actions are in "Working with a Document", next.
 
 `/app/doc/10388`, `/app/doc/10388.2` and the other forms of the lookup are `views/DocResult.tsx`: it asks
@@ -1163,8 +1165,9 @@ the list takes the rest.
 ## The Look in the Dark
 
 Both themes are defined as custom properties in `tokens.css` and chosen by the browser's `prefers-color-scheme`.
-Anything that isn't a custom property is on purpose: the brand mark's blues (`@healdan/shell`'s `frame/Mark.tsx`) and
-the white paper a PDF page or a sender's email is drawn on (`preview/preview.module.css`, `preview/email.module.css`), which keep their own
+Anything that isn't a custom property is on purpose: the brand mark's blues (`@healdan/shell`'s `frame/Mark.tsx`),
+which sit on a white tile on the top bar in both themes, as the mark's own deep blue is the bar's, and the white paper a
+PDF page or a sender's email is drawn on (`preview/preview.module.css`, `preview/email.module.css`), which keep their own
 colours so a document reads as it was made. `tokens.test.ts` checks every text colour on every background it may sit
 on, and every kind colour on every surface its icons sit on, in both themes. jsdom draws no colours, so `e2e/a11y.spec.ts` runs axe in a real browser in both, where contrast is
 checked on what is drawn.
@@ -1199,7 +1202,29 @@ asks an app's catalogue for a problem's message before the shared one.
 They are CSS custom properties, prefixed `--hd-`, in `packages/ui/src/tokens.css`, and every component's CSS uses
 them, never a colour of its own. Light and dark are both defined there, and follow the browser's setting. A test
 checks the contrast of every text colour on every background it may sit on, so a new colour goes into that test's
-lists as well.
+lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules.
+
+The palette began as the Healdan Helper's and adds the frame's, the selection's, the hover's and the tooltips' colours
+(the web polish design, `docs/superpowers/specs/2026-12-05-web-polish-design.md`):
+
+- **The top bar** is `--hd-topbar`, its words and icons `--hd-on-topbar`. Its buttons take white faces and edges at
+  `--hd-topbar-control` and `--hd-topbar-control-line`, and a hover of `--hd-topbar-hover` and
+  `--hd-topbar-hover-edge`: each app's `TopBar.module.css` sets the shared tokens to these inside its `.controls`, so
+  `Button` and `Menu` need no variant of their own. Anything that takes the focus on the bar draws its edge in
+  `--hd-topbar-focus`, as `--hd-focus-edge` is 1.3:1 on the blue: the bar sets `--hd-focus-outline` again, as that
+  token is made of the edge on `:root`. The search box keeps `--hd-field`, edged in `--hd-topbar-field-line` (none in
+  light; one in dark, where the field alone is too close to the bar).
+- **The left pane** is `--hd-sidebar`, its headings `--hd-section-text`. The open entry, and a tree's open item, is
+  `--hd-current` with `--hd-current-text` and a 3-pixel `--hd-selection-edge` bar at its start.
+- **Selection:** a list's selected row is the accent fill while the list has the focus, and `--hd-selection-inactive`
+  with the `--hd-selection-edge` bar once it hasn't.
+- **Hover** is `--hd-hover` with a 1-pixel inset `--hd-hover-edge`, which is 3:1 on the window and the pane, on a
+  list's, a tree's and a pane's rows, a picker's options and every secondary or quiet button; the accent and red
+  buttons darken a little instead. A selected, open or dropping row, a pressed or open button, and one with the
+  keyboard's ring keep their own look.
+- **The heading row** of a list, the details' header and a version's comment are `--hd-header-tint`.
+- **A secondary button's icon** is the accent; a kind's icon keeps its colour.
+- **A tooltip** is `--hd-tooltip` with `--hd-on-tooltip` words.
 
 ### Kind Colours
 
@@ -1229,10 +1254,35 @@ the item or option the keys are on in a menu or the search box's suggestions (`M
 
 The kind colours are icons, not text, so `tokens.test.ts` asks each for the 3:1 of WCAG 1.4.11, not text's 4.5:1, on
 every surface such an icon sits on, in both themes: `--hd-window`, `--hd-row-alt`, `--hd-sidebar`, `--hd-line`,
-`--hd-pill`, `--hd-selection-inactive` and `--hd-field`. A new kind needs its token, light and dark, its class in
+`--hd-pill`, `--hd-selection-inactive`, `--hd-field`, `--hd-current`, `--hd-hover` and `--hd-header-tint`. A new kind needs its token, light and dark, its class in
 `icons.module.css`, its name in `iconKinds` and, if it sits on a new surface, that surface in the test's list. jsdom
 works out a computed colour from the stylesheets and the tokens, so a component test can check what colour an icon
 takes (`Table.test.tsx`, `Menu.test.tsx`, `ComboBox.test.tsx`), though only a real browser draws it.
+
+## Icon Buttons and Tooltips
+
+A button that is an icon alone is `@healdan/ui`'s `IconButton`: an `icon`, and a `label` that is its accessible name
+and its tooltip (`name` when the name differs, as Filters' "Filters 2 in Use"), with `keys` for the key that does the
+same (Open's Enter, Preview's Space, as `keys.enter` and `keys.space`), a `badge` after the icon, and `size="small"` for
+a row's. A menu whose trigger is an icon is `Menu` with `icon` (and `tooltip` when its words differ from its name); a
+button with a face of its own, as the Favorites star, the Columns button and a date field's Calendar, Previous and
+Next, goes inside `Tooltip`. A tree's chevron is the one without: it's no Tab stop, and React Aria names it by its
+row. Screens never use React Aria's tooltip directly. `ButtonGroup` joins buttons into one outlined bar, each still a Tab stop: the list's
+toolbar's Open, Preview, Download, Check Out and More, and the details' Preview, Open, Download, Copy Link and Check
+Out.
+
+A tooltip shows 500 ms after the pointer rests on its button, and at once on the keyboard's focus; once one has shown,
+the next shows at once. It's built from React Aria's tooltip state and hover, not its `TooltipTrigger`, whose Esc stops
+the key: Esc closes the tooltip and goes on, so a dialog or Quick Look round the button closes in the same press. A press
+closes it, heard as the event goes down to the button, as React Aria's press stops it coming back up. A disabled
+button takes no pointer in some browsers, so the tooltip's box round it does: with nothing selected, every document
+button still shows its name. Inside a modal the tooltip is hidden from a screen reader with the rest of the page outside
+it, as React Aria's own is; its words are the button's name anyway, and a button with `keys` is described by it while
+it shows.
+
+Buttons whose words say what they do keep them: the Trash's **Restore**, **Remove…** and **Empty Trash…**, Quick Look's
+**Open** and **Download** (`OpenDownload`), the held document's **Check In**, **Release** and **Release…**, and the Admin
+app's buttons.
 
 ## The Dependency Rules
 

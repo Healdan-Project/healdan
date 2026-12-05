@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
+import { ButtonGroup, t } from '@healdan/ui'
 import type { MovingFolder } from './folders'
 import { useSelection } from '../selection'
-import { ActionButton } from './ActionControls'
+import { ActionIconButton } from './ActionControls'
 import { MoreMenu } from './MoreMenu'
 import { useDocumentActions } from './useDocumentActions'
 
 /**
- * The toolbar's buttons for the selected document (spec 6.1): Open, Preview, Download and Check Out, all disabled with
- * none or several selected, then More (⋯), which acts on `selected` (the one document by default) and the folders
- * selected with them. Release takes Check Out's place when everything selected is the person's own check-out. A row's
+ * The toolbar's buttons for the selected document (spec 6.1), icons joined in one group (web polish spec 5.2): Open
+ * (Enter), Preview (Space), Download and Check Out, all disabled with none or several selected, then More (⋯), which acts
+ * on `selected` (the one document by default) and the folders selected with them. Release takes Check Out's place when everything selected is the person's own check-out. A row's
  * right-click menu offers the same actions, from the same rules (useDocumentActions).
  */
 export function SelectionActions({
@@ -27,12 +28,12 @@ export function SelectionActions({
   const { selected: inAddress } = useSelection()
   const actions = useDocumentActions({ document, documents: selected, folders, preview: inAddress })
   return (
-    <>
-      <ActionButton action={actions.open} />
-      <ActionButton action={actions.preview} />
-      <ActionButton action={actions.download} />
-      <ActionButton action={actions.release ?? actions.checkOut} />
+    <ButtonGroup>
+      <ActionIconButton action={actions.open} keys={t('keys.enter')} />
+      <ActionIconButton action={actions.preview} keys={t('keys.space')} />
+      <ActionIconButton action={actions.download} />
+      <ActionIconButton action={actions.release ?? actions.checkOut} />
       <MoreMenu actions={actions} isDisabled={selected.length + folders.length === 0} />
-    </>
+    </ButtonGroup>
   )
 }

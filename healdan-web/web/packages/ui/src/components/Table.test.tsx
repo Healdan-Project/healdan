@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Heading } from 'react-aria-components'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { bringObservedIntoView } from '../test/intersection'
 import '../tokens.css'
 import { Icon } from '../icons'
@@ -434,6 +435,38 @@ describe('Table highlights', () => {
     expect(colours(/Letter 2/)).toEqual([pdf, secondary])
   })
 
+  it('marks a selected row blue with an edge once the list loses the focus', () => {
+    render(
+      <>
+        <Harness initial={['d1']} />
+        <button>Elsewhere</button>
+      </>,
+    )
+    act(() => row(/Letter 1/).focus())
+    expect(getComputedStyle(row(/Letter 1/)).backgroundColor).toBe('rgb(12, 105, 192)')
+    act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus())
+    expect(getComputedStyle(row(/Letter 1/)).backgroundColor).toBe('rgb(219, 233, 248)')
+    // The edge is an inset shadow, so the row's width doesn't change; jsdom doesn't resolve a token inside one
+    expect(tableCss).toMatch(/\.row\[data-selected\][^{]*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--hd-selection-edge\)/)
+  })
+
+  it('draws a hovered row with the hover fill and edge, but not a selected or dropping one', () => {
+    const hover = /\.row\[data-hovered\]:not\(\[data-selected\]\):not\(\[data-dropping\]\)[^{]*\{([^}]*)\}/.exec(tableCss)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
+    expect(tableCss).not.toMatch(/\.row\[data-hovered\]\s*\{[^}]*--hd-row-alt/)
+  })
+
+  it('tints the heading row', () => {
+    render(<Harness sort={{ column: 'title', direction: 'ascending' }} />)
+    const heading = screen.getByRole('columnheader', { name: /Doc #/ })
+    expect(getComputedStyle(heading).backgroundColor).toBe('rgb(245, 248, 252)')
+    expect(getComputedStyle(heading).color).toBe('rgb(63, 95, 128)')
+    expect(getComputedStyle(screen.getByRole('columnheader', { name: /Title/ })).color).toBe('rgb(29, 29, 31)')
+    // The Columns button's square sits on the headings' surface
+    expect(tableCss).toMatch(/\.columnsButton\s*\{[^}]*background:\s*var\(--hd-header-tint\)/)
+  })
+
   it('puts a text cell in a box that ends in an ellipsis, with the whole text still in it', () => {
     render(<Harness rows={[{ id: 'd1', textValue: 'A long name', name: 'A very long name that will not fit in its cell' }]} />)
     const text = screen.getByText('A very long name that will not fit in its cell')
@@ -525,8 +558,8 @@ describe('Table resizing', () => {
   it('keeps a heading\'s hover style off while the pointer is on its edge, where a click doesn\'t sort', async () => {
     const user = userEvent.setup()
     render(<Harness resizing={resizing()} onSort={vi.fn()} />)
-    // jsdom works the colours out from the stylesheets and tokens.css (light)
-    const secondary = 'rgb(110, 110, 115)'
+    // jsdom works the colours out from the stylesheets and tokens.css (light): a heading's words are --hd-section-text
+    const secondary = 'rgb(63, 95, 128)'
     const text = 'rgb(29, 29, 31)'
     expect(getComputedStyle(header('Doc #')).color).toBe(secondary)
     await user.hover(edge('Doc #'))
@@ -1835,7 +1868,9 @@ describe('Table Columns button and panel', () => {
     // Not a column of the list, nor in a heading or a row
     expect(button.closest('[data-column-key], [role="grid"], [role="row"]')).toBeNull()
     expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Title', 'Author', 'Doc #', 'Note'])
-    expect(button.closest('[title]')?.getAttribute('title')).toBe('Columns')
+    // Named in the shared tooltip (web polish spec 5.3), which takes the place of the box's title
+    expect(button.closest('[title]')).toBeNull()
+    expect(await tooltipOf(button)).toBe('Columns')
     // A right-click on it keeps the browser's menu
     expect(fireEvent.contextMenu(button)).toBe(true)
     expect(screen.queryByRole('menu')).toBeNull()
@@ -1871,7 +1906,7 @@ describe('Table Columns button and panel', () => {
     Object.defineProperty(grid, 'clientWidth', { configurable: true, value: list })
     Object.defineProperty(grid, 'offsetWidth', { configurable: true, value: list + scrollbar })
     Object.defineProperty(grid.firstElementChild!, 'offsetWidth', { configurable: true, value: content })
-    Object.defineProperty(columnsButton().parentElement!, 'offsetWidth', { configurable: true, value: 34 })
+    Object.defineProperty(columnsButton().closest<HTMLElement>('.columnsButton')!, 'offsetWidth', { configurable: true, value: 34 })
   }
 
   const resizable = () => ({ widths: {}, onResizeEnd: vi.fn(), onReset: vi.fn() })
@@ -1881,7 +1916,7 @@ describe('Table Columns button and panel', () => {
     const measured = observeByHand()
     try {
       render(<Chosen resizing={resizable()} />)
-      const place = columnsButton().parentElement!
+      const place = columnsButton().closest<HTMLElement>('.columnsButton')!
       expect(place.className).toBe('columnsButton')
       // A scrollbar 15 pixels wide, beside the heading row as beside the rows, and then none
       lay({ list: 800, content: 800, scrollbar: 15 })
@@ -1893,7 +1928,7 @@ describe('Table Columns button and panel', () => {
     } finally {
       vi.unstubAllGlobals()
     }
-    expect(tableCss).toMatch(/\.columnsButton \{[^}]*position: absolute;[^}]*inset-block-start: 0;[^}]*inset-inline-end: 0;[^}]*width: var\(--row-height\);[^}]*height: var\(--row-height\);[^}]*border-bottom: 1px solid var\(--hd-line\);[^}]*background: var\(--hd-window\)/)
+    expect(tableCss).toMatch(/\.columnsButton \{[^}]*position: absolute;[^}]*inset-block-start: 0;[^}]*inset-inline-end: 0;[^}]*width: var\(--row-height\);[^}]*height: var\(--row-height\);[^}]*border-bottom: 1px solid var\(--hd-line\);[^}]*background: var\(--hd-header-tint\)/)
   })
 
   it('makes room for the button only while the last heading reaches it, and keeps the last edge still while a resize lasts', async () => {
@@ -1945,7 +1980,7 @@ describe('Table Columns button and panel', () => {
     render(<Chosen />)
     const button = columnsButton()
     // The secondary face (More's), not the quiet one, with its icon alone
-    expect(button.className.split(' ').filter(Boolean)).toEqual(['button'])
+    expect(button.className.split(' ').filter(Boolean)).toEqual(['button', 'secondary'])
     expect(button.querySelectorAll('svg')).toHaveLength(1)
     expect(button.textContent).toBe('')
     // jsdom works the colours out from the stylesheets and tokens.css (light): the secondary face, with the text's colour
@@ -1956,8 +1991,8 @@ describe('Table Columns button and panel', () => {
     // Pressed while open
     expect(getComputedStyle(button).backgroundColor).toBe('rgb(220, 220, 220)')
     // Square, 26 pixels, to fit the 34 of the heading row, with the plain button's own padding at either side of its icon
-    expect(tableCss).toMatch(/\.columnsButton > button \{[^}]*width: 26px;[^}]*height: 26px;[^}]*padding: 0 var\(--hd-space-2\)/)
-    expect(tableCss).toMatch(/\.columnsButton > button\[aria-expanded='true'\] \{[^}]*border-color: var\(--hd-pressed-edge\);[^}]*background: var\(--hd-pressed\);[^}]*color: var\(--hd-text\)/)
+    expect(tableCss).toMatch(/\.columnsButton button \{[^}]*width: 26px;[^}]*height: 26px;[^}]*padding: 0 var\(--hd-space-2\)/)
+    expect(tableCss).toMatch(/\.columnsButton button\[aria-expanded='true'\] \{[^}]*border-color: var\(--hd-pressed-edge\);[^}]*background: var\(--hd-pressed\);[^}]*color: var\(--hd-text\)/)
   })
 
   it('takes Tab from the list to the button and on, and Shift+Tab back, on a list whose columns resize, as the views draw it', async () => {
