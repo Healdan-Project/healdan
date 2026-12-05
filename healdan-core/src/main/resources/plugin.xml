@@ -200,6 +200,12 @@
 		<parameter id="class" value="com.logicaldoc.healdan.preview.PreviewDocumentListener" />
 	</extension>
 
+	<!-- Once CE's index has stored a document indexed: records whether Healdan's reader could read its text (#336); never refuses a save -->
+	<extension plugin-id="logicaldoc-core" point-id="DocumentListener" id="healdanUnreadableText">
+		<parameter id="position" value="155" />
+		<parameter id="class" value="com.logicaldoc.healdan.parser.UnreadableTextListener" />
+	</extension>
+
 	<!-- Last, once every listener that could refuse the store has let it through: favorites that still have the document's old name take its new one; never refuses a save -->
 	<extension plugin-id="logicaldoc-core" point-id="DocumentListener" id="healdanFavoriteNames">
 		<parameter id="position" value="160" />
@@ -305,6 +311,12 @@
 	<extension plugin-id="logicaldoc-core" point-id="Parser" id="healdanParserMsg">
 		<parameter id="extension" value="msg" />
 		<parameter id="class" value="com.logicaldoc.healdan.parser.EmailParser" />
+	</extension>
+
+	<!-- In place of CE's: the same text, but a file it can't read is logged naming the document and recorded (#336) -->
+	<extension plugin-id="logicaldoc-core" point-id="Parser" id="healdanParserPdf">
+		<parameter id="extension" value="pdf" />
+		<parameter id="class" value="com.logicaldoc.healdan.parser.PdfParser" />
 	</extension>
 
 	<!-- Office files become PDFs through a headless LibreOffice (M1.5 spec section 5) -->

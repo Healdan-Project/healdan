@@ -19,13 +19,15 @@ final class Interrupts {
 	/**
 	 * @param t what the parser caught; the thread is interrupted again if an
 	 *        interruption caused it
+	 * @return whether an interruption caused it
 	 */
-	static void keep(Throwable t) {
+	static boolean keep(Throwable t) {
 		for (Throwable cause = t; cause != null; cause = cause.getCause())
 			if (cause instanceof InterruptedException || cause instanceof InterruptedIOException
 					|| cause instanceof ClosedByInterruptException) {
 				Thread.currentThread().interrupt();
-				return;
+				return true;
 			}
+		return false;
 	}
 }

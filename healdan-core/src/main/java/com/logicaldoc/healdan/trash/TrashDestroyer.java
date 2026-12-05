@@ -340,9 +340,9 @@ public class TrashDestroyer {
 
 	/**
 	 * Destroys one document in a transaction of its own: its members' state
-	 * first, then its {@code hd_local_value} and {@code hd_preview_job} rows,
-	 * and last CE's destroy, whose store delete holds its files, so that only
-	 * the commit follows the hold
+	 * first, then its {@code hd_local_value}, {@code hd_preview_job} and
+	 * {@code hd_unreadable_text} rows, and last CE's destroy, whose store
+	 * delete holds its files, so that only the commit follows the hold
 	 *
 	 * @param begun set once CE's destroy has begun
 	 * @return how many members it marked destroyed
@@ -356,6 +356,7 @@ public class TrashDestroyer {
 			jdbc.update("delete from hd_local_value where hd_objecttype = ? and hd_objectid = ?",
 					String.valueOf(LocalValueDAO.DOCUMENT), docId);
 			jdbc.update("delete from hd_preview_job where hd_docid = ?", docId);
+			jdbc.update("delete from hd_unreadable_text where hd_docid = ?", docId);
 			begun[0] = true;
 			try {
 				DocumentManager.get().destroyDocument(docId, history(system));

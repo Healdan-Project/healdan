@@ -1579,18 +1579,37 @@ export const searchIndexFailures: A['IndexFailure'][] = [
   },
 ]
 
+/** The three documents whose text couldn't be read, the latest failure first, as the #336 mock-up has them */
+export const searchIndexUnreadable: A['IndexFailure'][] = [
+  {
+    document: searchIndexDocument({ id: 60, docNumber: 60, fileName: 'Broken Test File.pdf' }),
+    reason: "The file isn't a PDF the reader understands: End-of-File, expected line at offset 89",
+    when: '2026-11-19T09:14:00Z',
+  },
+  { document: searchIndexDocument({ id: 5413, docNumber: 10413, fileName: 'Witness Statement 2.pdf' }), reason: 'The file needs a password to open.', when: '2026-11-19T08:31:00Z' },
+  {
+    document: searchIndexDocument({ id: 5399, docNumber: 10399, fileName: 'Heads of Terms.docx', matter: { id: 31, number: '1003.1', name: 'Series A Investment' } }),
+    reason: 'The file is damaged: Zip end header not found',
+    when: '2026-11-18T17:02:00Z',
+  },
+]
+
 /** Five documents waiting for the Indexer, in the order they were filed */
 export const searchIndexWaiting: A['IndexWaiting'][] = [10420, 10421, 10422, 10423, 10424].map((docNumber, i) => ({
   document: searchIndexDocument({ id: 5420 + i, docNumber, fileName: `Exhibit ${i + 1}.pdf` }),
   lastChanged: `2026-11-19T10:${String(35 + i)}:00Z`,
 }))
 
-/** GET /v1/admin/search-index: 1,277 indexed, 5 waiting and 2 that couldn't be, the Indexer idle and free to run */
+/**
+ * GET /v1/admin/search-index: 1,277 indexed, 5 waiting, 2 that couldn't be and 3 whose text couldn't be read, the Indexer
+ * idle and free to run
+ */
 export function searchIndexOf(over: Partial<A['SearchIndex']> = {}): A['SearchIndex'] {
   return {
     indexed: 1277,
     waiting: 5,
     failed: 2,
+    unreadable: 3,
     entries: 1290,
     bytes: 412 * MB,
     health: { status: 'attention', detail: '5 waiting, 2 failed' },
@@ -1688,12 +1707,16 @@ function searchIndexPage<T>(rows: T[], query?: Record<string, unknown>) {
 export interface SearchIndexRoutesOptions {
   index?: A['SearchIndex']
   failures?: A['IndexFailure'][]
+  /** The documents whose text couldn't be read */
+  unreadable?: A['IndexFailure'][]
   waiting?: A['IndexWaiting'][]
   /** Every reindex, the newest first; those waiting or running are the active ones */
   jobs?: A['ReindexJob'][]
   events?: A['IndexEvent'][]
   /** How Try Again goes for a doc #: indexed by default */
   retry?: (docNumber: number) => A['IndexRetry'] | ApiError
+  /** How Try Again goes for a doc # whose text couldn't be read: read by default */
+  reread?: (docNumber: number) => A['TextRetry'] | ApiError
 }
 
 /**
@@ -1701,10 +1724,12 @@ export interface SearchIndexRoutesOptions {
  * Try Again takes an indexed document out of the failures, as the server would, and Skip takes it out too, each answering
  * a document that isn't there any more `409 refused` and a doc # none has `404`; Run Indexer Now runs the Indexer, or is
  * refused with its reason; Cancel cancels a waiting reindex at once and asks a running one to stop. The counts follow.
+ * Text Couldn't Be Read's Try Again takes a document read out of its list, and answers one no longer on it `409 refused`.
  */
 export function searchIndexRoutes(options: SearchIndexRoutesOptions = {}) {
   let index = options.index ?? searchIndexOf()
   let failures = [...(options.failures ?? searchIndexFailures)]
+  let unreadable = [...(options.unreadable ?? searchIndexUnreadable)]
   const waiting = [...(options.waiting ?? searchIndexWaiting)]
   const jobs = new Map((options.jobs ?? [searchIndexWaitingJob, searchIndexJob(), searchIndexDoneJob]).map((job) => [job.id, { ...job }]))
   const events = options.events ?? searchIndexEvents
@@ -1725,6 +1750,22 @@ export function searchIndexRoutes(options: SearchIndexRoutesOptions = {}) {
   const routes = {
     'GET /v1/admin/search-index': () => index,
     'GET /v1/admin/search-index/failed': ({ query }: { query?: Record<string, unknown> }) => searchIndexPage(failures, query) satisfies A['IndexFailureList'],
+    'GET /v1/admin/search-index/unreadable': ({ query }: { query?: Record<string, unknown> }) => searchIndexPage(unreadable, query) satisfies A['UnreadableTextList'],
+    'POST /v1/admin/search-index/unreadable/*/retry': ({ params }: { params: string[] }) => {
+      const docNumber = Number(params[0])
+      const row = unreadable.find((one) => one.document.docNumber === docNumber)
+      if (row === undefined) {
+        const known = searchIndexUnreadable.some((one) => one.document.docNumber === docNumber)
+        return known ? refused("This document's text has been read since, or it's no longer indexed.") : notFound()
+      }
+      const outcome = options.reread?.(docNumber) ?? ({ outcome: 'read', reason: null } satisfies A['TextRetry'])
+      if (outcome instanceof ApiError) return outcome
+      if (outcome.outcome === 'read') {
+        unreadable = unreadable.filter((one) => one !== row)
+        index = { ...index, unreadable: unreadable.length }
+      } else if (outcome.outcome === 'unreadable') unreadable = unreadable.map((one) => (one === row ? { ...one, reason: outcome.reason, when: '2026-11-19T10:45:00Z' } : one))
+      return outcome
+    },
     'GET /v1/admin/search-index/waiting': ({ query }: { query?: Record<string, unknown> }) => searchIndexPage(waiting, query) satisfies A['IndexWaitingList'],
     'GET /v1/admin/search-index/history': () => searchIndexEventPage(events),
     'POST /v1/admin/search-index/run': () => {

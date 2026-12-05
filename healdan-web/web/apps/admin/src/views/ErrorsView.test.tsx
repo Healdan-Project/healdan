@@ -9,6 +9,7 @@ import { formatDateTime } from '@healdan/ui'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 import { expectNoAxeViolations } from '../test/axe'
 import { errorDetailOf, errorDetails, errorList, errorRoutes, errorRow, errorRows, problem, type Routes } from '../test/fakeApi'
+import { hidePage } from '../test/visibility'
 import { bringObservedIntoView } from '../test/intersection'
 import { renderApp } from '../test/renderApp'
 import { slowAnswer } from '../test/slowAnswer'
@@ -465,5 +466,37 @@ describe('Copy Details', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+  it("asks again for the list, the open fault and the left pane's counts every 30 seconds while the page is visible, and not while it's hidden", async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    const waitSeconds = async (seconds: number) => {
+      await act(async () => void vi.advanceTimersByTime(seconds * 1000))
+      await settle()
+    }
+    let seen = false
+    const routes = errorRoutes()
+    const list = routes['GET /v1/admin/errors'] as (call: { query?: Record<string, unknown> }) => A['ErrorList']
+    const { api } = await openErrors('/errors?id=14', {
+      // A fault the server logs after the page opened
+      'GET /v1/admin/errors': (call: { query?: Record<string, unknown> }) =>
+        seen ? errorList(call.query, [errorRow({ id: 16, message: 'Couldn\'t read the text of document 60 "Broken Test File.pdf": End-of-File', area: 'Search Index', lastSeen: '2026-11-19T10:44:00Z' }), ...errorRows]) : list(call),
+    })
+    await settle()
+    const lists = () => api.callsTo('GET /v1/admin/errors').length
+    const faults = () => api.callsTo('GET /v1/admin/errors/14').length
+    const counts = () => api.callsTo('GET /v1/admin/dashboard').length
+    const before = [lists(), faults(), counts()]
+
+    seen = true
+    await waitSeconds(29)
+    expect([lists(), faults(), counts()]).toEqual(before)
+    await waitSeconds(1)
+    expect([lists(), faults(), counts()]).toEqual(before.map((n) => n + 1))
+    await waitFor(() => expect(messages()[0]).toContain('Broken Test File.pdf'))
+
+    hidePage()
+    await waitSeconds(90)
+    expect(lists()).toBe(before[0]! + 1)
   })
 })

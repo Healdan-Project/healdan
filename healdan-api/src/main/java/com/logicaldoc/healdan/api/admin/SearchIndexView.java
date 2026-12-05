@@ -24,12 +24,12 @@ final class SearchIndexView {
 	}
 
 	/** {@code SearchIndex}: the heading */
-	record SearchIndex(long indexed, long waiting, long failed, Long entries, Long bytes, IndexHealth health,
-			Indexer indexer) {
+	record SearchIndex(long indexed, long waiting, long failed, long unreadable, Long entries, Long bytes,
+			IndexHealth health, Indexer indexer) {
 
 		static SearchIndex of(SearchIndexSummary summary) {
 			return new SearchIndex(summary.counts().indexed(), summary.counts().waiting(), summary.counts().failed(),
-					summary.entries(), summary.sizeBytes(),
+					summary.unreadable(), summary.entries(), summary.sizeBytes(),
 					new IndexHealth(summary.health().status(), summary.health().detail()),
 					Indexer.of(summary.indexer(), summary.runRefusal()));
 		}
@@ -110,6 +110,10 @@ final class SearchIndexView {
 
 	/** {@code IndexRetry} */
 	record IndexRetry(String outcome, String reason) {
+	}
+
+	/** {@code TextRetry}: Try Again's outcome for a document whose text couldn't be read */
+	record TextRetry(String outcome, String reason) {
 	}
 
 	/** @return a doc # kept as text, as a number; null when there's none or it isn't one */

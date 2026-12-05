@@ -5,8 +5,8 @@ weight: 3
 
 Full-text search reads from an index of the words in every document. **Search Index**, under **Search** in
 [the Admin app](../../the-admin-app/)'s left pane, at `/admin/search-index`, shows how the index is doing: how many
-documents are indexed, how many wait and how many couldn't be indexed, with those that couldn't and why, and the
-reindexes, which it starts, follows and cancels. The index's settings stay in the Classic Interface, under
+documents are indexed, how many wait and how many couldn't be indexed, with those that couldn't and why, the
+documents whose text couldn't be read, and the reindexes, which it starts, follows and cancels. The index's settings stay in the Classic Interface, under
 **Administration → Settings → Search and Indexing** (see [In the Classic Interface](#in-the-classic-interface)).
 
 ## How a Document Gets Indexed
@@ -19,11 +19,31 @@ begin with, so a document's words can be searched for after its first run since 
 |---|---|
 | Word, Excel and PowerPoint (`.docx`, `.docm`, `.dotx`, `.xlsx`, `.xlsm`, `.pptx`, `.ppsx`) | by Healdan's own readers: a document's text, a workbook's cells, a presentation's slides |
 | Emails (`.eml`, `.msg`) | by Healdan's own reader: From, To, CC, Subject, the date, the message's text and the attachments' names. What's in an attachment isn't indexed |
-| PDFs, OpenDocument files, older Office formats, text, HTML and others | by LogicalDOC's readers |
+| PDFs | by Healdan's own reader, which reads the same text as LogicalDOC's: each page's, then a form's fields. It also reads a PDF that has only an owner's password, which restricts what may be done with it, where LogicalDOC's read nothing |
+| OpenDocument files, older Office formats, text, HTML and others | by LogicalDOC's readers |
 | Other Office files: `.dotm`, `.xltx`, `.xltm`, `.pptm`, `.potx` and `.odg` drawings | converted to PDF with LibreOffice, then read |
 
-A file whose text can't be read, such as a password-protected one, is indexed without it, so it's found only by its
-properties.
+### When a File's Text Can't Be Read
+
+A file Healdan's readers can't read, as a damaged one, one that isn't what its name says, or one that needs a
+password to open, is still indexed, with its text partly or wholly missing: search finds it by its name, doc # and
+properties, and by any words that were read (a PDF keeps the pages that could be read, an email its headers), but not
+by the rest. Healdan then:
+
+- logs one error naming the document, as `Couldn't read the text of document 60 "Broken Test File.pdf": End-of-File,
+  expected line at offset 89`, which [Errors](../../monitoring/errors/) lists, with the document under **Documents
+  Named**. The same failure on several documents is one fault there, which names the latest;
+- lists it on the Search Index's [Text Couldn't Be Read](#text-couldnt-be-read) tab, with the reader's reason, once
+  the index has taken what could be read.
+
+A password the file needs, or an Office file in an older format than its name says, is logged without the reader's
+stack, as nothing more is to be learnt from it. A file whose storage can't be reached partway through its read isn't a
+failure of the file: it's treated as the storage being away, as when its file can't be opened at all, and it isn't
+listed.
+
+A file that reads cleanly with nothing in it to read, as a scanned PDF with no text layer, isn't a failure: it's
+indexed by its properties, as its text is empty, and nothing is logged or listed. LogicalDOC's readers, for the other
+formats, don't say when they fail, so such a file is indexed by its properties with nothing listed.
 
 The documents the Search Index counts are the live ones: not shortcuts, and not in the Trash. Each is in one of three
 states, or in none of them while it's set to Skip:
@@ -36,8 +56,8 @@ states, or in none of them while it's set to Skip:
 
 ## The Search Index
 
-At the top of the page are **Run Indexer Now** and **Reindex…**, then the three counts, **Indexed**, **Waiting** and
-**Couldn't Be Indexed**, the last in the caution colour while it's above 0, and:
+At the top of the page are **Run Indexer Now** and **Reindex…**, then the four counts, **Indexed**, **Waiting**,
+**Couldn't Be Indexed** and **Text Couldn't Be Read**, the last two in the caution colour while they're above 0, and:
 
 - **under Indexed,** how many entries the index holds, for documents and shortcuts alike, so it can differ from the
   count, and the size of the index's folder on the server's disk, each where it can be read;
@@ -47,7 +67,7 @@ At the top of the page are **Run Indexer Now** and **Reindex…**, then the thre
 - **the Indexer's runs:** when it last ran and when it runs next, or that it's running and since when.
 
 The tabs carry their counts, as in "Couldn't Be Indexed (2)", and the tab that's open is in the page's address. The
-server keeps one count of the three for up to 10 seconds, shared by the page and its lists, and counts again at once
+server keeps one count of the first three for up to 10 seconds, shared by the page and its lists, and counts again at once
 after **Try Again**, **Skip**, a reindex's end or a waiting one cancelled, and once a run of the Indexer has ended.
 
 **Run Indexer Now** runs the Indexer at once, as **Run Now** on [Background Jobs](../../monitoring/background-jobs/)
@@ -109,6 +129,32 @@ waiting after an error." in its row, and the row goes at the list's next read.
 
 A document with no doc #, filed before Healdan gave documents their numbers, is listed as "No doc #", with **Try Again**
 and **Skip** greyed out: reindex its folder to try it again.
+
+### Text Couldn't Be Read
+
+Each document indexed though its file couldn't be read (see [When a File's Text Can't Be
+Read](#when-a-files-text-cant-be-read)), the latest first: its **Doc #**, its file name under **Title**, its matter,
+the reader's **Reason** and **When** it last failed. These documents are counted as indexed too, and they aren't in the
+left pane's count or the Dashboard's Needs Attention, which count only those that couldn't be indexed: nothing waits on
+them, so there's no **Skip**.
+
+- **Try Again** reads the file again now and indexes the document, while you wait. Read, its text is searchable and it
+  leaves the list: "Indexed again, and off this list." If its text still couldn't be read, it stays, indexed again with
+  what could be read, with the new reason. If the index couldn't take it for another reason, the row says so and the
+  document stays as it was, on the list. When the file's storage can't be reached, or the index can't be written,
+  Healdan says so, as **Try Again** on Couldn't Be Indexed does, and changes nothing. **Try Again** follows the
+  patterns (see [The Settings](#the-settings)) as they are now: a kind of file they now index by its properties alone is indexed so, its
+  file not read, and leaves the list; one they now leave out of the index is refused, "The server's settings now leave
+  this kind of file out of the index, so its text isn't read again.", and nothing changes.
+- **A row goes by itself** when the document is indexed with its text read, by a reindex or the Indexer, whichever
+  reader read it (so renaming a `.docx` that's really an older `.doc` and reading it again takes it off), or by its
+  properties alone as the patterns say, when a new version is filed or it's marked to be indexed again (it's read
+  afresh then, and comes back if it still can't be), and when it's deleted. A read that isn't an index, as when
+  LogicalDOC fills properties from a file, changes nothing here.
+
+If the document's text has been read since the list was read, Healdan says "This document's text has been read since,
+or it's no longer indexed." in its row, and the row goes at the list's next read. A document with no doc # has **Try
+Again** greyed out: reindex its folder to read it again.
 
 ### Waiting
 
@@ -245,7 +291,9 @@ Healdan records, in the [Audit Trail](../../monitoring/audit-trail/), with who d
 - **a reindex cancelled,** as "Cancelled a reindex";
 - **Try Again,** as "Tried to index a document again", named by the document's doc # and file name, as in
   `# 10412 Witness Statement.pdf`, with whether it was indexed or failed;
-- **Skip,** as "Set a document not to be indexed", named the same way.
+- **Skip,** as "Set a document not to be indexed", named the same way;
+- **Try Again on Text Couldn't Be Read,** as "Tried to read a document's text again", named the same way, with whether
+  its text was read, still couldn't be, or the document couldn't be indexed.
 
 **Run Indexer Now** is recorded as Background Jobs' **Run Now** is: "Asked a job to run". A reindex of a matter, or of
 a folder in it, is on the matter's **Activity** tab too. A change that changes nothing isn't recorded, and nor is
@@ -265,8 +313,8 @@ buttons and tabs still work beside the Admin app's Search Index.
 |---|---|
 | Include patterns, Exclude patterns | which files have their text indexed, by name, such as `*.iso`. `*.exe`, `*.bin` and `*.iso` are left out to begin with |
 | Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are indexed by their properties only, without their text; the rest aren't indexed at all. A reindex and **Try Again** follow both pairs too |
-| On error, mark unindexable | gives up on a file whose text can't be read, instead of trying again at each run |
-| Ignore content error | indexes a file without its text when the text can't be read, instead of trying again at each run |
+| On error, mark unindexable | gives up on a file that couldn't be indexed, instead of trying again at each run |
+| Ignore content error | indexes a file without its text when LogicalDOC can't read the text, instead of trying again at each run. A file Healdan's readers can't read is indexed without its text whatever this says, and listed on **Text Couldn't Be Read** |
 | Sorting | which documents the Indexer takes first, such as the most recent. **none** to begin with |
 | Threads | how many documents are indexed at once. 2 to begin with |
 | Batch | how many documents one run of the Indexer takes. 500 to begin with |

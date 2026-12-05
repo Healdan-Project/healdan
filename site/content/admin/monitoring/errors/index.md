@@ -56,7 +56,9 @@ With no faults in the window, the list says so, as in "No errors in the last 24 
 filters keep, "No errors match these filters."
 
 The page's address keeps the window, the filters and the fault that's open, so a reload or a copied link shows the
-same. The list and the open fault are asked for again each time you come back to the window. If Healdan can't be read
+same. The list, the open fault and the left pane's counts are asked for again every 30 seconds while the page is
+showing, so a fault logged meanwhile appears without a reload, and each time you come back to the window. The left
+pane's Errors count can follow a minute behind, as the server works it out once a minute. If Healdan can't be read
 then, the page keeps what it showed, with "Couldn't refresh this, so it shows what was read last." and **Try Again**.
 
 ## A Fault's Details
@@ -72,7 +74,9 @@ fault's row. They show:
 - **Documents Named:** the documents its latest message names, each by its doc # and file name, such as
   "# 10412 Witness Statement.docx"; by its file name and the id the message gives, such as
   "Board Minutes.xlsx (id 5013)", for one with no doc #; or as "Id 4999, no longer there" for one Healdan no longer
-  has. It says "None" when the message names none.
+  has. It says "None" when the message names none. A file whose text Healdan's readers couldn't read is named this
+  way, as `Couldn't read the text of document 60 "Broken Test File.pdf": …`, and is on the Search Index's
+  [Text Couldn't Be Read](../../system/search-and-indexing/#text-couldnt-be-read) tab too.
 - **Latest Message** and **Stack**, each as it was logged, or "It was logged with no stack."
 
 Under them are:

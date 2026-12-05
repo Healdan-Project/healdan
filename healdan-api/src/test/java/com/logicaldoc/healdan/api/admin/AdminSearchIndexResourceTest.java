@@ -4,9 +4,11 @@
 package com.logicaldoc.healdan.api.admin;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,14 +26,18 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentHistoryDAO;
+import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.parser.ParserFactory;
 import com.logicaldoc.core.searchengine.IndexException;
 import com.logicaldoc.core.searchengine.SearchEngine;
 import com.logicaldoc.core.searchengine.indexer.IndexerTask;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.store.Store;
+import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.admin.PersonNames;
 import com.logicaldoc.healdan.admin.index.IndexCounts;
 import com.logicaldoc.healdan.admin.index.IndexReview;
@@ -44,6 +50,7 @@ import com.logicaldoc.healdan.api.ApiTestCase;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.support.AdminRecord;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.support.OfficeFiles;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 
 /**
@@ -115,6 +122,23 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 		return document;
 	}
 
+	/** A document indexed though its file isn't the PDF its name says, as CE's Indexer indexes it */
+	private Document unreadable(String name) throws Exception {
+		ParserFactory.init();
+		Document document = fx.upload(folder, name, "Not a PDF at all", fx.admin());
+		HealdanFixtures.awaitVersionSaves();
+		// As CE's Indexer indexes it, with a history, whose store records what the reader found
+		DocumentHistory transaction = new DocumentHistory();
+		transaction.setUser(fx.admin());
+		DocumentManager.get().index(document.getId(), null, transaction);
+		return document;
+	}
+
+	private String unreadableReason(Document document) {
+		return jdbc().queryForObject("select hd_reason from hd_unreadable_text where hd_docid = ?", String.class,
+				document.getId());
+	}
+
 	private static long docNumber(Document document) {
 		return Long.parseLong(document.getCustomId());
 	}
@@ -171,6 +195,116 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testTheUnreadableGiveTheDocumentItsMatterAndTheReaderReason() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		document("indexed.txt", IndexingStatus.INDEXED);
+
+		ApiResponse heading = get(INDEX).webSession(web).send();
+		assertEquals(heading.toString(), 200, heading.status());
+		assertEquals(1, heading.json().path("unreadable").longValue());
+		// It's indexed, by its properties
+		assertEquals(2, heading.json().path("indexed").longValue());
+
+		ApiResponse response = get(INDEX + "/unreadable").webSession(web).send();
+		assertEquals(response.toString(), 200, response.status());
+		JsonNode page = response.json();
+		assertEquals(1, page.path("total").longValue());
+		JsonNode row = page.path("items").get(0);
+		assertEquals(document.getId(), row.path("document").path("id").longValue());
+		assertEquals(docNumber(document), row.path("document").path("docNumber").longValue());
+		assertEquals("Broken Test File.pdf", row.path("document").path("fileName").textValue());
+		assertEquals("1001.1", row.path("document").path("matter").path("number").textValue());
+		assertFalse(row.path("reason").textValue().isBlank());
+		assertTrue(row.path("when").isTextual());
+		assertEquals(List.of(), records());
+
+		ApiResponse paged = get(INDEX + "/unreadable?limit=201").webSession(web).send();
+		assertEquals(paged.toString(), 400, paged.status());
+	}
+
+	@Test
+	public void testTryAgainOnTextThatCantBeRead() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+
+		ApiResponse still = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+		assertEquals(still.toString(), 200, still.status());
+		assertEquals("unreadable", still.json().path("outcome").textValue());
+		assertFalse(still.json().path("reason").textValue().isBlank());
+
+		Store.get().store(new ByteArrayInputStream(OfficeFiles.textPdf("zqxwitness")),
+				StoreResource.builder().docId(document.getId()).fileVersion(document.getFileVersion()).build());
+		ApiResponse read = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+		assertEquals(read.toString(), 200, read.status());
+		assertEquals("read", read.json().path("outcome").textValue());
+		assertTrue(read.json().path("reason").isNull());
+
+		// It's no longer among them
+		ApiResponse refused = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+		assertEquals(refused.toString(), 409, refused.status());
+		assertEquals("refused", refused.code());
+		assertEquals(IndexReview.NOT_UNREADABLE, refused.json().path("detail").textValue());
+		assertEquals(0, get(INDEX + "/unreadable").webSession(web).send().json().path("total").longValue());
+
+		assertEquals(2, records().size());
+		assertTrue(records().get(0), records().get(0).contains(" SEARCH_INDEX index.reread document "
+				+ document.getId() + " # " + document.getCustomId() + " Broken Test File.pdf "
+				+ "{\"outcome\":{\"before\":null,\"after\":\"unreadable\"}}"));
+		assertTrue(records().get(1), records().get(1).endsWith("{\"outcome\":{\"before\":null,\"after\":\"read\"}}"));
+	}
+
+	// Review of #339, finding 8: an index that fails after the read answers failed and keeps the row
+	@Test
+	public void testTryAgainOnTextWhoseIndexFails() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		String before = unreadableReason(document);
+		Store.get().store(new ByteArrayInputStream(OfficeFiles.textPdf("zqxwitness")),
+				StoreResource.builder().docId(document.getId()).fileVersion(document.getFileVersion()).build());
+		IndexTestHooks.failAfterRead(new IllegalStateException("Solr went away for a moment"));
+
+		ApiResponse retry = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+
+		assertEquals(retry.toString(), 200, retry.status());
+		assertEquals("failed", retry.json().path("outcome").textValue());
+		assertTrue(retry.json().path("reason").textValue(),
+				retry.json().path("reason").textValue().contains("Solr went away for a moment"));
+		assertEquals(before, unreadableReason(document));
+		assertEquals(1, get(INDEX + "/unreadable").webSession(web).send().json().path("total").longValue());
+		assertEquals(1, records().size());
+		assertTrue(records().get(0), records().get(0).endsWith("{\"outcome\":{\"before\":null,\"after\":\"failed\"}}"));
+	}
+
+	@Test
+	public void testTryAgainOnTextWhoseStorageCantBeReached() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		String before = unreadableReason(document);
+		IndexTestHooks.failIndexing(new StorageUnreachableException("Cloud", true, null));
+
+		ApiResponse retry = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+
+		assertEquals(retry.toString(), 503, retry.status());
+		assertEquals("storage-unreachable", retry.code());
+		assertEquals(StorageUnreachableException.message("Cloud", true), retry.json().path("detail").textValue());
+		assertEquals(before, unreadableReason(document));
+		assertEquals(List.of(), records());
+	}
+
+	@Test
+	public void testTryAgainOnTextWhileTheIndexCantBeWritten() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		String before = unreadableReason(document);
+		IndexTestHooks.failIndexing(new IndexException("The index is locked"));
+		IndexTestHooks.indexDown();
+
+		ApiResponse retry = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+
+		assertEquals(retry.toString(), 409, retry.status());
+		assertEquals("refused", retry.code());
+		assertEquals(IndexReview.INDEX_UNWRITABLE, retry.json().path("detail").textValue());
+		assertEquals(before, unreadableReason(document));
+		assertEquals(List.of(), records());
+	}
+
+	@Test
 	public void testTheWaitingLeaveTheFailedOut() throws Exception {
 		Document first = document("first.txt", IndexingStatus.TO_INDEX);
 		failed("failed.pdf");
@@ -194,7 +328,7 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 
 	@Test
 	public void testTheListsPaging() throws Exception {
-		for (String list : List.of("/failed", "/waiting"))
+		for (String list : List.of("/failed", "/waiting", "/unreadable"))
 			for (String query : List.of("?offset=-1", "?limit=0", "?limit=201")) {
 				ApiResponse response = get(INDEX + list + query).webSession(web).send();
 				assertEquals(list + query, 400, response.status());
@@ -366,6 +500,11 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 				assertEquals(number + action, 404, response.status());
 				assertEquals("not-found", response.code());
 			}
+		for (String number : List.of(String.valueOf(docNumber(trashed)), "987654", "abc", "-1")) {
+			ApiResponse response = post(INDEX + "/unreadable/" + number + "/retry").webSession(web).send();
+			assertEquals(number, 404, response.status());
+			assertEquals("not-found", response.code());
+		}
 		// Digits too many for a doc # are malformed, as the public API's doc # path takes them
 		for (String action : List.of("/retry", "/skip")) {
 			ApiResponse response = post(INDEX + "/failed/99999999999999999999" + action).webSession(web).send();
@@ -384,7 +523,9 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 				new String[] { "GET", INDEX + "/waiting" }, new String[] { "GET", INDEX + "/history" },
 				new String[] { "POST", INDEX + "/run" },
 				new String[] { "POST", INDEX + "/failed/" + docNumber(document) + "/retry" },
-				new String[] { "POST", INDEX + "/failed/" + docNumber(document) + "/skip" });
+				new String[] { "POST", INDEX + "/failed/" + docNumber(document) + "/skip" },
+				new String[] { "GET", INDEX + "/unreadable" },
+				new String[] { "POST", INDEX + "/unreadable/" + docNumber(document) + "/retry" });
 		for (String[] route : routes) {
 			ApiResponse refused = (route[0].equals("GET") ? get(route[1]) : post(route[1])).webSession(clerk).send();
 			assertEquals(route[1], 403, refused.status());

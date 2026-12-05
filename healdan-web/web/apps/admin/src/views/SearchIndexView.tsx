@@ -16,6 +16,7 @@ import { IndexHistory } from '../index/IndexHistory'
 import { indexChanged, indexerAnswered, indexerEnded, indexerRunning, indexKeys, isOutOfDate, runIndexer, useActiveReindexes, useReindexEnds, useSearchIndex } from '../index/queries'
 import { ReindexDialog } from '../index/ReindexDialog'
 import { ReindexJobs } from '../index/ReindexJobCard'
+import { UnreadableList } from '../index/UnreadableList'
 import { WaitingList } from '../index/WaitingList'
 import { StaleNote } from '../people/StaleNote'
 import { plural, t } from '../strings'
@@ -57,7 +58,10 @@ function indexedDetail(index: A['SearchIndex']): string | undefined {
   return known.length === 0 ? undefined : known.join(' · ')
 }
 
-/** The heading's figures: Indexed, Waiting and Couldn't Be Indexed, then the index's health and the Indexer's runs */
+/**
+ * The heading's figures: Indexed, Waiting, Couldn't Be Indexed and Text Couldn't Be Read (issue #336), then the index's
+ * health and the Indexer's runs
+ */
 function Figures({ index }: { index: A['SearchIndex'] }) {
   const detail = indexedDetail(index)
   return (
@@ -76,6 +80,10 @@ function Figures({ index }: { index: A['SearchIndex'] }) {
         <span className={styles.muted}>{t('admin.searchIndex.failed')}</span>
       </li>
       <li className={styles.tile}>
+        <span className={index.unreadable > 0 ? `${styles.big} ${styles.caution}` : styles.big}>{formatCount(index.unreadable)}</span>
+        <span className={styles.muted}>{t('admin.searchIndex.unreadable')}</span>
+      </li>
+      <li className={styles.tile}>
         <StatusDot status={index.health.status}>{t(index.health.status === 'ok' ? 'admin.searchIndex.healthy' : 'admin.searchIndex.attention')}</StatusDot>
         {/* Why it needs attention, as the Dashboard's tile says it */}
         {index.health.status !== 'ok' && <span className={styles.small}>{index.health.detail}</span>}
@@ -90,7 +98,7 @@ function Figures({ index }: { index: A['SearchIndex'] }) {
  * indexed, with the index's entries and size, its health and the Indexer's last and next run; Run Indexer Now, greyed out
  * with the server's reason while it can't run (P6-R12); Reindex…, which opens the Reindex dialog by the address (P6-R18);
  * the reindexes waiting or running, and those that ended while the page was open, above the tabs; and the tabs, Couldn't Be
- * Indexed, Waiting and History, the one open in the address. While a reindex waits or runs, the reindexes are asked for
+ * Indexed, Text Couldn't Be Read (issue #336), Waiting and History, the one open in the address. While a reindex waits or runs, the reindexes are asked for
  * every 5 seconds and the counts and the open tab every 30, while the page is visible; while the Indexer runs, the
  * heading every 5, and once 2 seconds after Run Indexer Now; otherwise at each return to the window (P6-R19, amended). A
  * reindex's end, the Indexer's, Try Again, Skip and Run Indexer Now ask for the counts, the tabs and the Dashboard again
@@ -248,9 +256,12 @@ export function SearchIndexView({ search }: { search: SearchIndexSearch }) {
         label={t('admin.searchIndex.tabs')}
         selected={tab}
         // A tab isn't a step of its own; the dialog's parameters stay as they are
-        onSelect={(next) => void navigate({ to: routes.searchIndex, search: (prev) => ({ ...prev, tab: next === 'waiting' || next === 'history' ? next : undefined }), replace: true })}
+        onSelect={(next) =>
+          void navigate({ to: routes.searchIndex, search: (prev) => ({ ...prev, tab: next === 'unreadable' || next === 'waiting' || next === 'history' ? next : undefined }), replace: true })
+        }
         tabs={[
           { id: 'failed', label: counted(t('admin.searchIndex.tab.failed'), data?.failed), content: <FailedList poll={running} /> },
+          { id: 'unreadable', label: counted(t('admin.searchIndex.tab.unreadable'), data?.unreadable), content: <UnreadableList poll={running} /> },
           { id: 'waiting', label: counted(t('admin.searchIndex.tab.waiting'), data?.waiting), content: <WaitingList poll={running} /> },
           { id: 'history', label: t('admin.searchIndex.tab.history'), content: <IndexHistory poll={running} /> },
         ]}

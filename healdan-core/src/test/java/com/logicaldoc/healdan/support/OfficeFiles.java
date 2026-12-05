@@ -16,6 +16,10 @@ import java.util.zip.ZipOutputStream;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.poi.ss.usermodel.SheetVisibility;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
 import org.apache.poi.xslf.usermodel.XSLFSlide;
@@ -191,6 +195,45 @@ public final class OfficeFiles {
 		try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 			for (int i = 0; i < pages; i++)
 				doc.addPage(new PDPage());
+			doc.save(out);
+			return out.toByteArray();
+		}
+	}
+
+	/**
+	 * @param lines the text of each page, one page a line
+	 * @return a PDF with that text on its pages
+	 * @throws IOException if the file can't be written
+	 */
+	public static byte[] textPdf(String... lines) throws IOException {
+		return protectedPdf(null, null, lines);
+	}
+
+	/**
+	 * @param owner the owner's password, which restricts what a reader may do; null for no protection
+	 * @param user the password needed to open it; empty for none
+	 * @param lines the text of each page, one page a line
+	 * @return a PDF with that text on its pages, encrypted when an owner's password is given
+	 * @throws IOException if the file can't be written
+	 */
+	public static byte[] protectedPdf(String owner, String user, String... lines) throws IOException {
+		try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+			for (String line : lines) {
+				PDPage page = new PDPage();
+				doc.addPage(page);
+				try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
+					content.beginText();
+					content.setFont(PDType1Font.HELVETICA, 12);
+					content.newLineAtOffset(72, 700);
+					content.showText(line);
+					content.endText();
+				}
+			}
+			if (owner != null) {
+				AccessPermission permissions = new AccessPermission();
+				permissions.setCanExtractContent(false);
+				doc.protect(new StandardProtectionPolicy(owner, user, permissions));
+			}
 			doc.save(out);
 			return out.toByteArray();
 		}

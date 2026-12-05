@@ -42,7 +42,7 @@ export function searchId(value: unknown): number | undefined {
 }
 
 /** The Search Index's tabs (spec 8.9): Couldn't Be Indexed, the one it opens on, Waiting and History */
-export type IndexTab = 'failed' | 'waiting' | 'history'
+export type IndexTab = 'failed' | 'unreadable' | 'waiting' | 'history'
 
 /** What a reindex covers, as the Reindex dialog's choices and `ReindexScope.kind` name it */
 export type ReindexKind = 'documents' | 'folder' | 'matter' | 'store' | 'everything'
@@ -66,7 +66,7 @@ export interface SearchIndexSearch {
  * and Couldn't Be Indexed is the tab when it names none. The ids may come as numbers, as the router validated them before.
  */
 export function searchIndexSearch(search: Record<string, unknown>): SearchIndexSearch {
-  const tab = search.tab === 'waiting' || search.tab === 'history' ? search.tab : undefined
+  const tab = search.tab === 'unreadable' || search.tab === 'waiting' || search.tab === 'history' ? search.tab : undefined
   return { tab, reindex: reindexKinds.find((kind) => kind === search.reindex), id: searchId(search.id), matter: searchId(search.matter) }
 }
 

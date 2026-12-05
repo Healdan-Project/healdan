@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.admin.index;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -38,6 +39,9 @@ final class IndexFilesFail {
 	/** The documents whose files are read as empty ones */
 	private static final Set<Long> EMPTY = ConcurrentHashMap.newKeySet();
 
+	/** The documents whose files open, then fail partway through, with what */
+	private static final Map<Long, IOException> PARTWAY = new ConcurrentHashMap<>();
+
 	private IndexFilesFail() {
 	}
 
@@ -61,6 +65,9 @@ final class IndexFilesFail {
 							throw failures.get(resource.getDocId());
 						if (EMPTY.contains(resource.getDocId()))
 							return new ByteArrayInputStream(new byte[0]);
+						IOException partway = PARTWAY.get(resource.getDocId());
+						if (partway != null)
+							return failingAfter(16, partway);
 					}
 					try {
 						return method.invoke(real, args);
@@ -81,6 +88,32 @@ final class IndexFilesFail {
 	}
 
 	/**
+	 * The document's file opens, then fails partway through its read with the failure given, as a storage backend
+	 * gone in the middle of a download, until {@link #reset}; after {@link #when}.
+	 *
+	 * @param docId the document
+	 * @param failure what reading it fails with
+	 */
+	static void failsPartway(long docId, IOException failure) {
+		PARTWAY.put(docId, failure);
+	}
+
+	/** @return a stream of so many bytes, then the failure */
+	private static InputStream failingAfter(int bytes, IOException failure) {
+		return new InputStream() {
+
+			private int read;
+
+			@Override
+			public int read() throws IOException {
+				if (read++ >= bytes)
+					throw failure;
+				return '%';
+			}
+		};
+	}
+
+	/**
 	 * @param docId a document
 	 * @return how many times its file has been asked for since {@link #when}
 	 */
@@ -93,6 +126,7 @@ final class IndexFilesFail {
 	static synchronized void reset() throws Exception {
 		READS.clear();
 		EMPTY.clear();
+		PARTWAY.clear();
 		if (kept == null)
 			return;
 		field().set(target(), kept);

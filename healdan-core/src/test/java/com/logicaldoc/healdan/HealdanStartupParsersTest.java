@@ -22,13 +22,13 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.Test;
 
-import com.logicaldoc.core.parser.PDFParser;
 import com.logicaldoc.core.parser.Parser;
 import com.logicaldoc.core.parser.ParserFactory;
 import com.logicaldoc.healdan.admin.errors.ErrorCapture;
 import com.logicaldoc.healdan.db.HealdanMigrator;
 import com.logicaldoc.healdan.email.EmailIndexWorker;
 import com.logicaldoc.healdan.parser.EmailParser;
+import com.logicaldoc.healdan.parser.PdfParser;
 import com.logicaldoc.healdan.parser.WordParser;
 import com.logicaldoc.healdan.preview.PreviewWorker;
 import com.logicaldoc.healdan.seed.SeedRunner;
@@ -95,7 +95,7 @@ public class HealdanStartupParsersTest extends AbstractHealdanTestCase {
 
 		Map<String, Parser> atStart = worker.atStart;
 		assertNotNull("the preview worker started", atStart);
-		assertTrue("CE's own: " + atStart.keySet(), atStart.get("pdf") instanceof PDFParser);
+		assertTrue("Healdan's, in place of CE's own: " + atStart.keySet(), atStart.get("pdf") instanceof PdfParser);
 		assertTrue("Healdan's Parser extensions: " + atStart.keySet(), atStart.get("docx") instanceof WordParser);
 		assertTrue(atStart.keySet().toString(), atStart.get("eml") instanceof EmailParser);
 		assertTrue(atStart.keySet().toString(), atStart.get("msg") instanceof EmailParser);
@@ -107,7 +107,7 @@ public class HealdanStartupParsersTest extends AbstractHealdanTestCase {
 		start(startup(new RecordingWorker()));
 		Map<String, Parser> filled = factory();
 		Parser pdf = filled.get("pdf");
-		assertTrue("the start filled the parsers: " + filled.keySet(), pdf instanceof PDFParser);
+		assertTrue("the start filled the parsers: " + filled.keySet(), pdf instanceof PdfParser);
 		int size = filled.size();
 
 		// As the Indexer's threads do after a start, and many more of them; init() again would make new parsers

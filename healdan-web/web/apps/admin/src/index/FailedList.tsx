@@ -51,7 +51,7 @@ function stillSaid(said: Said | undefined, failure: A['IndexFailure']): Said | u
  * A refusal, said as the app says them (forms/Refusal); the storage that keeps the document's file can't be reached is said
  * in the server's own sentence, which names the Store and is written to be shown as it is (the contract's Try Again)
  */
-function RowRefusal({ failure }: { failure: unknown }) {
+export function RowRefusal({ failure }: { failure: unknown }) {
   const sentence = isStorageUnreachable(failure) && failure instanceof ApiError && failure.detail.trim() !== '' ? failure.detail : undefined
   return <Refusal failure={failure}>{sentence}</Refusal>
 }
