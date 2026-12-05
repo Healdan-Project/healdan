@@ -15,7 +15,7 @@ async function openMenu(name: string) {
   return screen.findByRole('menu')
 }
 
-// Spec 7.1: Healdan's mark, Healdan and an Admin tag; the find; Open Healdan, Help and the person's menu
+// Spec 7.1: Healdan's mark, Healdan and an Admin tag; the find; Help and the person's menu, with Open Healdan (#342)
 describe('The top bar', () => {
   it('names the app, with its Admin tag, as a link to the Dashboard', async () => {
     const { view } = await renderApp('/no-such-page')
@@ -33,11 +33,6 @@ describe('The top bar', () => {
     expect(within(bar()).getByRole('search')).toBeTruthy()
   })
 
-  it('opens Healdan, the User app', async () => {
-    await renderApp('/')
-    expect(within(bar()).getByRole('link', { name: 'Open Healdan' }).getAttribute('href')).toBe('/app/')
-  })
-
   it('has Help, with the Admin Guide and the notices, each in a new window', async () => {
     await renderApp('/')
     await openMenu('Help')
@@ -51,10 +46,13 @@ describe('The top bar', () => {
     await expectNoAxeViolations(document.body)
   })
 
-  it("has the person's menu: their name, Classic Interface and Sign Out, and no Admin, which is where they are", async () => {
+  it("has the person's menu: their name, Open Healdan, Classic Interface and Sign Out, and no Admin, which is where they are", async () => {
     await renderApp('/')
+    expect(within(bar()).queryByRole('link', { name: 'Open Healdan' })).toBeNull()
     const menu = await openMenu('Alex Morgan')
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Alex Morgan', 'Classic Interface', 'Sign Out'])
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Alex Morgan', 'Open Healdan', 'Classic Interface', 'Sign Out'])
+    expect(screen.getByRole('menuitem', { name: 'Open Healdan' }).getAttribute('href')).toBe('/app/')
     expect(screen.getByRole('menuitem', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
+    await expectNoAxeViolations(document.body)
   })
 })

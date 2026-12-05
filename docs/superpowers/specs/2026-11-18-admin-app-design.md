@@ -116,14 +116,14 @@ CE's `UrlRewriteFilter` isn't anchored at the start of the path, and `login.jsp`
 ### 6.4 Between the apps
 
 - **User app → Admin:** an **Admin** item in the person menu, for administrators, before **Classic Interface** (owner). On a matter's right-click menu, **Manage in Admin** (call, §13).
-- **Admin → User app:** **Open Healdan** in the top bar, and **Open in Healdan** on a matter's page.
+- **Admin → User app:** **Open Healdan** in the top bar, and **Open in Healdan** on a matter's page. (changed after the first version: **Open Healdan** is in the person's menu, just before Classic Interface, as the User app's has **Admin** there; [Healdan-Project/healdan#342](https://github.com/Healdan-Project/healdan/issues/342).)
 - **Admin → Classic Interface:** a **Classic Interface** entry at the foot of the left pane, for what isn't here yet.
 
 ## 7. The Frame (owner: A, the left pane)
 
 ### 7.1 Layout
 
-- **Top bar:** Healdan's mark, **Healdan** and an **Admin** tag; **Find a client, matter or person**; **Open Healdan**, Help and the person's menu.
+- **Top bar:** Healdan's mark, **Healdan** and an **Admin** tag; **Find a client, matter or person**; **Open Healdan**, Help and the person's menu. (changed after the first version: **Open Healdan** moved into the person's menu, #342.)
 - **Left pane,** in groups, each screen one click away, with a count where something needs attention:
   - **Dashboard**
   - **Firm:** Clients, Matters, Workspace Templates

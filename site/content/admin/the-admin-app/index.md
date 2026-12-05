@@ -59,10 +59,10 @@ Interface. See [Reverse Proxy](../../install/reverse-proxy/).
   and Enter alone chooses the first. A client opens [its page](../clients-and-matters/#a-clients-page), a matter
   [its page](../clients-and-matters/#a-matters-page) and a person [their page](../users-and-groups/#a-persons-page),
   here in the Admin app.
-- **Open Healdan** opens the User app.
 - **The ? (Help) button** opens a menu with **Admin Guide**, which opens this page, and **Open-Source Notices**; each
   opens in a new window.
-- **Your menu,** under your initials, shows your name and has **Classic Interface** and **Sign Out**.
+- **Your menu,** under your initials, shows your name and has **Open Healdan**, which opens the User app, **Classic
+  Interface** and **Sign Out**.
 
 ### The Left Pane
 
