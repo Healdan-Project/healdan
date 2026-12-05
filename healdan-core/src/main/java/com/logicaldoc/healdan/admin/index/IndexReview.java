@@ -344,6 +344,8 @@ public class IndexReview {
 				reread = new Reread(FAILED, IndexFaults.reason(e));
 				return reread;
 			}
+			// Indexed, so recorded even if reading its row again fails: as it was listed, until the row says otherwise
+			reread = new Reread(UNREADABLE, unreadable.reason());
 			FailedDocument still = counts.unreadable(docId, actor.getTenantId());
 			reread = still == null ? new Reread(READ, null) : new Reread(UNREADABLE, still.reason());
 			IndexEventRows.indexed(docId, actor, IndexingStatus.INDEXED, sessionId);

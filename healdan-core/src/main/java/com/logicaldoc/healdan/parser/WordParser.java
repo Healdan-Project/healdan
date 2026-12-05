@@ -30,6 +30,7 @@ public class WordParser extends AbstractParser {
 	@Override
 	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output)
 			throws ParsingException {
+		TextReads.begin(parameters);
 		boolean read = false;
 		try (XWPFDocument document = new XWPFDocument(is); XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
 			output.append(ParsedText.clean(extractor.getText()));

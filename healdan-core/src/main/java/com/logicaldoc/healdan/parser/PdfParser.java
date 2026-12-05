@@ -41,6 +41,7 @@ public class PdfParser extends PDFParser {
 	@Override
 	public void internalParse(InputStream input, ParseParameters parameters, StringBuilder content)
 			throws ParsingException {
+		TextReads.begin(parameters);
 		boolean read = false;
 		try (PDDocument pdf = PDDocument.load(input)) {
 			IOException page = readPages(pdf, content);

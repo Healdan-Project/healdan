@@ -1428,10 +1428,10 @@ export const adminEnUS = {
     "Each document whose file couldn't be read, the latest first. Its text is partly or wholly missing from the index: search still finds it by its name, doc # and properties, and by any words that were read, but not by the rest. Try Again reads it now; a new version, or a read that succeeds in a reindex, takes it off this list, and so does deleting it.",
   'admin.searchIndex.unreadable.none': "No indexed document has a file that couldn't be read.",
   'admin.searchIndex.noDocNumberText': "This document has no doc #, so it can't be read again from here. Reindex its folder to read it again.",
-  'admin.searchIndex.reread.read': 'Read now: its text is searchable.',
+  'admin.searchIndex.reread.read': 'Indexed again, and off this list.',
   'admin.searchIndex.reread.unreadable': "Still couldn't be read: {reason}",
   'admin.searchIndex.reread.failed': "Couldn't be indexed: {reason}",
-  'admin.searchIndex.readToast': 'Read the text of {name}',
+  'admin.searchIndex.readToast': 'Indexed {name} again',
   'admin.searchIndex.stillUnreadableToast': "{name}'s text still couldn't be read",
   'admin.searchIndex.notIndexedToast': "{name} couldn't be indexed",
   // Waiting

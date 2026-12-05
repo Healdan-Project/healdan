@@ -31,6 +31,9 @@ public class UnreadableTextListener implements DocumentListener {
 				|| !DocumentEvent.INDEXED.toKey().equals(transaction.getEvent())
 				|| document.getIndexed() != IndexingStatus.INDEXED)
 			return;
+		// CE's index keeps the status before as the reason: one indexed by its properties alone had no file read
+		if (Integer.toString(IndexingStatus.TO_INDEX_METADATA.ordinal()).equals(transaction.getReason()))
+			UnreadableTexts.noFileRead(document.getId(), document.getFileVersion());
 		UnreadableTexts.indexed(document.getId(), document.getTenantId(), document.getFileVersion(), false);
 	}
 

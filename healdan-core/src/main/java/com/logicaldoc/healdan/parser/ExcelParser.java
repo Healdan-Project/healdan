@@ -29,6 +29,7 @@ public class ExcelParser extends AbstractParser {
 	@Override
 	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output)
 			throws ParsingException {
+		TextReads.begin(parameters);
 		boolean read = false;
 		try (XSSFWorkbook workbook = new XSSFWorkbook(is); XSSFExcelExtractor extractor = new XSSFExcelExtractor(workbook)) {
 			output.append(ParsedText.clean(extractor.getText()));

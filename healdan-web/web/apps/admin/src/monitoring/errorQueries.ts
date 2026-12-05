@@ -58,7 +58,8 @@ export function useErrorDetail(id: number | undefined) {
     queryKey: errorKeys.error(id ?? -1),
     queryFn: ({ signal }) => api.get<A['ErrorDetail']>(apiPath`/v1/admin/errors/${id ?? -1}`, undefined, { signal }),
     enabled: id !== undefined,
-    refetchInterval: POLL_MS,
+    // No re-read brings back a fault that has gone
+    refetchInterval: (query) => (isGone(query.state.error) ? false : POLL_MS),
     refetchIntervalInBackground: false,
     meta: ASK_ON_RETURN,
   })

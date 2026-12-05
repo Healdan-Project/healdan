@@ -114,7 +114,7 @@ describe("Text Couldn't Be Read's Try Again", () => {
     await userEvent.keyboard('{Enter}')
     expect(api.callsTo('POST /v1/admin/search-index/unreadable/60/retry')).toHaveLength(1)
     await act(async () => slow.answer({ outcome: 'read', reason: null }))
-    expect(await screen.findByText('Read the text of # 60 Broken Test File.pdf')).toBeTruthy()
+    expect(await screen.findByText('Indexed # 60 Broken Test File.pdf again')).toBeTruthy()
     await waitFor(() => expect(docNumbers()).toEqual(['# 10413', '# 10399']))
     expect(await screen.findByRole('tab', { name: "Text Couldn't Be Read (2)" })).toBeTruthy()
     expect(api.callsTo('GET /v1/admin/dashboard').length).toBeGreaterThan(before.dashboard)

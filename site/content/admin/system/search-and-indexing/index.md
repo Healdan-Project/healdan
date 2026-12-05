@@ -139,7 +139,7 @@ left pane's count or the Dashboard's Needs Attention, which count only those tha
 them, so there's no **Skip**.
 
 - **Try Again** reads the file again now and indexes the document, while you wait. Read, its text is searchable and it
-  leaves the list: "Read now: its text is searchable." If its text still couldn't be read, it stays, indexed again with
+  leaves the list: "Indexed again, and off this list." If its text still couldn't be read, it stays, indexed again with
   what could be read, with the new reason. If the index couldn't take it for another reason, the row says so and the
   document stays as it was, on the list. When the file's storage can't be reached, or the index can't be written,
   Healdan says so, as **Try Again** on Couldn't Be Indexed does, and changes nothing. **Try Again** follows the

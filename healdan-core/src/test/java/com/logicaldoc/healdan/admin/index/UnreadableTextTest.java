@@ -382,6 +382,55 @@ public class UnreadableTextTest extends AbstractHealdanTestCase {
 		assertEquals(0, rows());
 	}
 
+	// Second review of #339, finding 7: as on a server, where CE's timeout runs the reader on a thread of its own and
+	// passes on only a failure's message
+	@Test
+	public void testOnCEsParseThreadAnOutageIsStillAnOutage() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		String before = reason(document);
+		IndexFilesFail.when(Map.of());
+		try (TenantSetting timeout = TenantSetting.set("parser.timeout", "30")) {
+			IndexFilesFail.failsPartway(document.getId(), new StorageUnreachableException("Cloud", true, null));
+
+			UncheckedIOException outage = assertThrows(UncheckedIOException.class,
+					() -> IndexReview.get().reread(document.getId(), boss, null));
+
+			assertTrue(outage.getCause() instanceof StorageUnreachableException);
+		} finally {
+			IndexFilesFail.reset();
+		}
+		assertEquals(before, reason(document));
+		assertEquals(List.of(), AdminRecord.eventsSince(recorded));
+	}
+
+	@Test
+	public void testOnCEsParseThreadAFailureIsListedAndAReadTakesItOut() throws Exception {
+		try (TenantSetting timeout = TenantSetting.set("parser.timeout", "30")) {
+			Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+			assertEquals(1, IndexCounts.get().unreadableCount());
+			assertEquals(IndexReview.UNREADABLE, IndexReview.get().reread(document.getId(), boss, null).outcome());
+
+			replaceFile(document, OfficeFiles.textPdf("zqxwitness statement"));
+			assertEquals(IndexReview.READ, IndexReview.get().reread(document.getId(), boss, null).outcome());
+			assertEquals(0, rows());
+		}
+	}
+
+	// Finding 2: a note no index took isn't taken for a later index that reads no file
+	@Test
+	public void testALeftoverNoteIsntAnIndexByPropertiesAlones() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		// Read outside indexing, as CE's index of a shortcut reads its target: the failure is noted, and no index takes it
+		DocumentManager.get().parseDocument(DocumentDAO.get().findById(document.getId()), null);
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id = ?",
+				IndexingStatus.TO_INDEX_METADATA.ordinal(), document.getId());
+		CacheEvictor.get().evictDocuments(List.of(document.getId()));
+
+		indexAsTheIndexer(document);
+
+		assertEquals(0, rows());
+	}
+
 	// Finding 4: an index of the file version by another reader, or by its properties, takes the row out
 	@Test
 	public void testAFileReadByAnotherReaderLeavesTheList() throws Exception {

@@ -70,8 +70,10 @@ final class DocumentIndexing {
 			// CE's own answer for a document gone, and a metadata-only one's index, which reads no file
 			beforeIndex.run(docId);
 			manager.index(docId, null, null);
-			if (document != null)
+			if (document != null) {
+				UnreadableTexts.noFileRead(docId, document.getFileVersion());
 				UnreadableTexts.indexed(docId, document.getTenantId(), document.getFileVersion(), false);
+			}
 			return;
 		}
 		String version = document.getFileVersion();

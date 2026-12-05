@@ -59,6 +59,7 @@ public class EmailParser extends AbstractParser {
 	@Override
 	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output)
 			throws ParsingException {
+		TextReads.begin(parameters);
 		boolean whole;
 		try {
 			String extension = FilenameUtils.getExtension(StringUtils.defaultString(parameters.getFileName()))

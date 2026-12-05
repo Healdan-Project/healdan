@@ -30,6 +30,7 @@ public class PowerPointParser extends AbstractParser {
 	@Override
 	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output)
 			throws ParsingException {
+		TextReads.begin(parameters);
 		boolean read = false;
 		try (XMLSlideShow show = new XMLSlideShow(is); XSLFPowerPointExtractor extractor = new XSLFPowerPointExtractor(show)) {
 			output.append(ParsedText.clean(extractor.getText()));

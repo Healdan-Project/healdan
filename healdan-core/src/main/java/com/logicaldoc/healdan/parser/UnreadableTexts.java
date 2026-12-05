@@ -92,7 +92,18 @@ public class UnreadableTexts implements SmartInitializingSingleton, DisposableBe
 	 * @param fileVersion the file version read
 	 */
 	public static void notIndexed(long docId, String fileVersion) {
-		TextReads.take(docId, fileVersion);
+		TextReads.drop(docId, fileVersion);
+	}
+
+	/**
+	 * A document's file version is indexed with no file read, as by its properties alone: a note left of an earlier
+	 * read of it, which no index took, is dropped, so it isn't taken for this index's.
+	 *
+	 * @param docId the document
+	 * @param fileVersion the file version
+	 */
+	public static void noFileRead(long docId, String fileVersion) {
+		TextReads.drop(docId, fileVersion);
 	}
 
 	/**
@@ -107,8 +118,9 @@ public class UnreadableTexts implements SmartInitializingSingleton, DisposableBe
 	 */
 	public static void indexed(long docId, long tenantId, String fileVersion, boolean readFailed) {
 		TextReads.Outcome read = TextReads.take(docId, fileVersion);
-		// An outage was no read; a failure of another reader says nothing new
-		if (read != null && read.outage() != null || read == null && readFailed)
+		// An outage was no read, nor one that hasn't ended, as after CE's timeout; a failure of another reader says
+		// nothing new
+		if (read != null && (read.outage() != null || read.pending()) || read == null && readFailed)
 			return;
 		UnreadableTexts texts = find();
 		if (texts == null)

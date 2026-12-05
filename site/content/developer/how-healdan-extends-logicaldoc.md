@@ -863,14 +863,19 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     as a document the error names, with the file name in double quotes (a double quote in the name logged as a single
     one), which the fingerprint leaves out and in which it finds no document; the stack is left out for a password the
     file needs and an older Office format. A reader touches no database: for the document's current file version it
-    notes what it found in memory (`TextReads`, at most 10,000 notes), and whoever indexes the document takes the note
+    notes in memory that it started and then what it found (`TextReads`, at most 10,000 notes, each dropped after an
+    hour), but only when the file name it's given is the document's own, so an entry of an archive, which LogicalDOC
+    hands over under a temporary name, is logged with the archive's name and never listed. Whoever indexes the
+    document takes the note
     once the index has taken the text, `DocumentIndexing` (Try Again, the reindex worker) and
     `UnreadableTextListener` (`healdanUnreadableText`, on the store of LogicalDOC's index given a history, as its
     Indexer's, with `event.indexed`), and only then writes the row in `hd_unreadable_text` (`V15__unreadable_text.sql`:
     the document, its tenant, the file version, the reason, cut to 1,000 characters, and when), put with
     `on conflict (hd_docid)` inside a savepoint (`UnreadableTexts.indexed`), or, for a file version read by any reader
     or indexed by its properties alone, deletes that version's row. An index that fails changes no row, nor does a read
-    outside indexing. An interruption, LogicalDOC's timeout on a reader, is a warn and no note. A file whose storage
+    outside indexing, nor an index whose reader hasn't finished (LogicalDOC's timeout passed, the note still says
+    started). An index that reads no file drops the document's note first (`UnreadableTexts.noFileRead`), as a
+    shortcut's index or a late reader can leave one. An interruption is a warn, and the note stays as started. A file whose storage
     can't be reached partway through its read is noted as an outage and thrown, so it's never indexed empty, and
     `DocumentIndexing` throws it as the outage, as LogicalDOC's reader thread passes on only its message.
     `UnreadableTexts.find()` is the bean once every singleton is made, never a lookup. `IndexCounts.unreadable` lists a row only while its
