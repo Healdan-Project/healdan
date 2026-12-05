@@ -18,7 +18,7 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
  * React Aria adds to the name of a button labelled by `aria-label`, so a screen reader says it's working.
  */
 export function Button({ variant = 'secondary', children, ...props }: ButtonProps) {
-  const face = variant === 'default' ? styles.default : variant === 'quiet' ? styles.quiet : variant === 'danger' ? styles.danger : ''
+  const face = variant === 'default' ? styles.default : variant === 'quiet' ? styles.quiet : variant === 'danger' ? styles.danger : styles.secondary
   return (
     <AriaButton {...props} className={`${styles.button} ${face}`}>
       {(values) => (

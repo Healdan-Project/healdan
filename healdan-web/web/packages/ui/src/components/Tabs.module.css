@@ -2,8 +2,9 @@
    SPDX-License-Identifier: LGPL-3.0-only */
 
 /* The helper's segmented control: equal segments on a Pill track, the selected one raised on the secondary button's face
-   with its edge. Pill and that face hold --hd-text only (tokens.test.ts), which every label is. The selected label is
-   bolder as well, so the state doesn't rest on the faces' small difference in lightness. */
+   with its edge. Pill holds --hd-text only (tokens.test.ts), which every other label is; the selected label is
+   --hd-current-text, which that face holds too, and bolder, so the state doesn't rest on the faces' small difference in
+   lightness. */
 .tabs {
   display: flex;
   flex-direction: column;
@@ -37,11 +38,12 @@
   border-color: var(--hd-button-secondary-line);
   background: var(--hd-button-secondary);
   box-shadow: 0 1px 2px var(--hd-scrim);
+  color: var(--hd-current-text);
   font-weight: var(--hd-weight-bold);
 }
 
 .tab[data-hovered]:not([data-selected]) {
-  background: var(--hd-selection-inactive);
+  background: var(--hd-hover);
 }
 
 .tab[data-focus-visible] {

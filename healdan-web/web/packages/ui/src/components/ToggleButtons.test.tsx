@@ -4,8 +4,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import '../tokens.css'
 import { expectNoAxeViolations } from '../test/axe'
 import { ToggleButtons } from './ToggleButtons'
+import css from './ToggleButtons.module.css?raw'
 
 const choices = [
   { value: 'mine', label: 'Mine' },
@@ -64,5 +66,14 @@ describe('ToggleButtons', () => {
     await userEvent.keyboard('{ArrowLeft}')
     expect(document.activeElement?.textContent).toBe('Mine')
     expect(screen.getAllByRole('radio').map((one) => one.tabIndex)).toEqual([-1, 0, -1])
+  })
+
+  it('names the selected one in the current text colour', () => {
+    render(<ToggleButtons label="Show" choices={choices} value="mine" onChange={() => {}} />)
+    expect(getComputedStyle(screen.getByRole('radio', { name: 'Mine' })).color).toBe('rgb(10, 79, 148)')
+    expect(getComputedStyle(screen.getByRole('radio', { name: 'Removed' })).color).toBe('rgb(29, 29, 31)')
+    const hover = /\.button\[data-hovered\]:not\(\[data-selected\]\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).not.toMatch(/selection-inactive/)
   })
 })

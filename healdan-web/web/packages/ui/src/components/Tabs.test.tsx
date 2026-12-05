@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import '../tokens.css'
 import { expectNoAxeViolations } from '../test/axe'
 import { Button } from './Button'
 import { Tabs } from './Tabs'
@@ -102,6 +103,15 @@ describe('Tabs', () => {
     const selected = /\.tab\[data-selected\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(selected).toMatch(/background:\s*var\(--hd-button-secondary\)/)
     expect(selected).toMatch(/font-weight:\s*var\(--hd-weight-bold\)/)
+  })
+
+  it('names the selected one in the current text colour', () => {
+    render(<Harness />)
+    expect(getComputedStyle(screen.getByRole('tab', { name: 'Properties' })).color).toBe('rgb(10, 79, 148)')
+    expect(getComputedStyle(screen.getByRole('tab', { name: 'Versions (3)' })).color).toBe('rgb(29, 29, 31)')
+    const hover = /\.tab\[data-hovered\]:not\(\[data-selected\]\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
+    expect(hover).not.toMatch(/selection-inactive/)
   })
 
   it('passes axe', async () => {

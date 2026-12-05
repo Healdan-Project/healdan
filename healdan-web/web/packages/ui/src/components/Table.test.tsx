@@ -1945,7 +1945,7 @@ describe('Table Columns button and panel', () => {
     render(<Chosen />)
     const button = columnsButton()
     // The secondary face (More's), not the quiet one, with its icon alone
-    expect(button.className.split(' ').filter(Boolean)).toEqual(['button'])
+    expect(button.className.split(' ').filter(Boolean)).toEqual(['button', 'secondary'])
     expect(button.querySelectorAll('svg')).toHaveLength(1)
     expect(button.textContent).toBe('')
     // jsdom works the colours out from the stylesheets and tokens.css (light): the secondary face, with the text's colour

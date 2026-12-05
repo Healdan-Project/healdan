@@ -42,19 +42,42 @@
   color: inherit;
 }
 
+/* A secondary button's icon is the accent, its label the text colour; a kind's icon keeps its kind's colour, and a
+   quiet button's icon the colour of what it sits on, as a selected row's fill holds only that (web polish spec §4.5) */
+.button.secondary svg:not([data-kind]) {
+  color: var(--hd-accent-text);
+}
+
+/* A hover: a faint face and a 1-pixel edge inside on the plain and quiet buttons, a little darker on the accent and red
+   ones, less than a press. A pressed (toggled on) button, one whose panel is open, and a disabled or pending one keep
+   their own look (spec §4.4). */
+.button:not(.default):not(.danger):not([aria-pressed='true']):not([aria-expanded='true']):not([data-disabled]):not([data-pending])[data-hovered] {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
+}
+
+.button.default[data-hovered]:not([data-disabled]):not([data-pending]),
+.button.danger[data-hovered]:not([data-disabled]):not([data-pending]) {
+  filter: brightness(0.95);
+}
+
 /* Not the accent or red button, whose face already says it is a button */
 .button:not(.default):not(.danger)[aria-pressed='true'] {
   border-color: var(--hd-pressed-edge);
   background: var(--hd-pressed);
 }
 
-.button[data-pressed] {
+.button[data-pressed],
+.button.default[data-pressed],
+.button.danger[data-pressed] {
   filter: brightness(0.92);
 }
 
 /* Pending (a change under way) takes no press but keeps the focus, and looks disabled */
 .button[data-disabled],
-.button[data-pending] {
+.button[data-pending],
+.button[data-disabled] svg:not([data-kind]),
+.button[data-pending] svg:not([data-kind]) {
   color: var(--hd-text-muted);
 }
 
