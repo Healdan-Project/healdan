@@ -31,7 +31,7 @@ open it in the main area.
   right arrow: the first press opens the matter, the next moves to **⋯**, and Enter opens its menu; or press
   Shift-F10 on the row. See [Right-Click Menus](../../getting-started/getting-around/#right-click-menus).
 
-![The left pane, from Checked Out to Me at its top, with My Matters opened to the folders of 1002.1 – Commercial Lease, and the menu of 1001.1 – Charter Dispute open beside it, offering Rename, greyed out, and Remove from My Matters](my-matters-menu.png)
+![The left pane, from Checked Out to Me at its top, with My Matters opened to the folders of 1002.1 – Commercial Lease, Due Diligence marked as the open one, and the menu of 1001.1 – Charter Dispute open beside its ⋯ button, offering Rename, greyed out, and Remove from My Matters](my-matters-menu.png)
 
 My Matters are kept as bookmarks, so a matter you add also shows in the Classic Interface's **Bookmarks** section,
 and removing that bookmark there removes it from My Matters.

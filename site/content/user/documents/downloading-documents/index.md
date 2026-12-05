@@ -16,7 +16,7 @@ Select the document and choose **Download**, in the toolbar above the list or in
 Your browser saves the file under the document's name, as it does any file it downloads. Healdan doesn't open the
 file in the page or keep a copy of it there.
 
-![The web page in the Due Diligence folder of matter 1002.1 – Commercial Lease, with Site Plan – Unit 4 Weir Lane.odg selected: the toolbar above the list, with Upload, New Folder, Open, Preview, Download, Check Out and the ⋯ (More) button, the document count and Filters below it, and the document's details at the right, with its name and Favorites star above Open, Download and Copy Link, then Check Out and the Properties and Versions (1) tabs](download-toolbar.png)
+![The web page in the Due Diligence folder of matter 1002.1 – Commercial Lease, with Site Plan – Unit 4 Weir Lane.odg selected: the toolbar above the list, of icons, with Upload in blue and New Folder, then Open, Preview, Download, Check Out and ⋯ (More) joined in one group, the document count and the Filters funnel at its right end, and the document's details at the right, in a tinted header with the thumbnail, its name and Favorites star, and the Preview, Open, Download, Copy Link and Check Out icons, above the Properties and Versions (1) tabs](download-toolbar.png)
 
 If the file can't be reached right now, because it's in cloud storage or on a share that's down, nothing is saved and
 the app says "Files are unavailable for now. Try again in a few minutes." If you've been signed out since you opened

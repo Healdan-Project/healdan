@@ -25,10 +25,11 @@ Your administrator can add more properties.
 
 ## Editing in the App
 
-Choose **Edit Properties**, at the top of the **Properties** tab in a document's details. The properties become a
+Choose **Edit Properties**, the icon at the top right of the **Properties** tab in a document's details (point at it to
+see its name). The properties become a
 form, made from the profile, so your firm's own properties are in it.
 
-![The details of Service Charge Budget 2026–27.xlsx, # 30, on the Properties tab after Edit Properties, which is greyed out while its properties are a form: Client and Matter as text; Author with "Pri" typed and its list open, offering Jamie Clarke, the person it has now, first, then Priya Nair; Class (required) Finance, Subclass Statement, Comments and Legacy doc # as fields; and the Save and Cancel buttons](edit-properties.png)
+![The details of Service Charge Budget 2026–27.xlsx, # 30, on the Properties tab after Edit Properties, whose icon at the top right is greyed out while its properties are a form: Client and Matter as text; Author with "Pri" typed and its list open, offering Jamie Clarke, the person it has now, first, then Priya Nair; then Class (required) Finance and Subclass Statement](edit-properties.png)
 
 - **A required property has a \* after its name.** Class is required.
 - **A property picked from a list offers only its options.** A Subclass offers only the ones that belong to the Class

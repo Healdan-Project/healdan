@@ -18,8 +18,8 @@ over the page, as Finder's Quick Look does. Nothing behind it moves.
 - **Move through the list** with ‹ and ›, or the arrow keys, except while the page itself has the focus (see below). The row behind Quick Look moves with you, so when you
   close it, you're on the document you ended on. Past the last document loaded, › loads the next page of the list.
 - **Close it** with Space or **Esc**. The focus goes back to the row.
-- **Other ways in:** the **Preview** button in the toolbar above the list, and the one on the thumbnail in the
-  document's details.
+- **Other ways in:** the **Preview** button (an eye) in the toolbar above the list or in the document's details, or
+  a click on the thumbnail in the details.
 
 ![Quick Look on Lease – Draft for Client.docx, # 4, 1 of 2: the bar with the previous and next buttons, the name, the dock button, Open, Download and Close, the page controls, "Page 1 of 3" and 100% zoom, and the top of the lease's first page](quick-look.png)
 
