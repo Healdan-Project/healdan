@@ -7,7 +7,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -380,6 +382,38 @@ public class S3BackendTest extends BackendContract {
 		assertEquals(1, fake.requests(Op.ABORT_UPLOAD).size());
 		assertEquals(lastPart, fake.requests(Op.UPLOAD_PART).stream().mapToInt(Request::partNumber).max().orElse(0));
 		assertTrue(fake.object(BUCKET, "1/2/doc/big").isEmpty());
+	}
+
+	/**
+	 * A read, a listing and an error answer leave nothing of the SDK's behind them: no timer thread for a first byte,
+	 * and no XML factory in the thread's {@code ThreadLocal}, which Tomcat's check for leaks reported at its shutdown
+	 */
+	@Test
+	public void testTheSdkLeavesNothingBehind() throws IOException {
+		ThreadLocal<?> factory = SdkThreadState.xmlFactory();
+		assertNotNull("the SDK's XML parser keeps its factory elsewhere", factory);
+		try {
+			Object before = factory.get();
+			byte[] data = bytes(4096);
+			backend.put("1/2/doc/1.0", source(data), md5(data));
+			assertArrayEquals(data, read("1/2/doc/1.0"));
+			try (SeekableByteChannel channel = backend.open("1/2/doc/1.0")) {
+				channel.position(100);
+				assertEquals(10, channel.read(ByteBuffer.allocate(10)));
+			}
+			assertEquals(List.of("1/2/doc/1.0"), backend.list("1/", 10));
+			try (InputStream in = backend.get("1/2/doc/missing")) {
+				fail("get of a missing key returned " + in);
+			} catch (FileNotFoundException expected) {
+				// S3's answer is XML
+			}
+			assertNotSame("the SDK's XML factory stayed in the thread", before, factory.get());
+		} finally {
+			factory.remove();
+		}
+		for (Thread thread : Thread.getAllStackTraces().keySet())
+			assertNotEquals("the SDK started a timer for the first byte", "response-input-stream-timeout-scheduler",
+					thread.getName());
 	}
 
 	@Test
