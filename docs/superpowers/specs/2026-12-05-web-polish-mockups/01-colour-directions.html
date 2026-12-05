@@ -1,0 +1,395 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Web polish mockup: three colour directions</title>
+<style>
+:root{--border:#d1d1d6;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--bg-secondary:#fff;--bg-tertiary:#e5e5e7;--accent:#0071e3;--selected-border:#0071e3;--selected-bg:#e8f4fd}
+body{margin:24px auto;max-width:1600px;padding:0 24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.5;color:var(--text-primary);background:#f5f5f7}
+h2{font-size:1.5rem;font-weight:600;margin:0 0 .5rem}h3{font-size:1.1rem;font-weight:600;margin:0 0 .25rem}p{margin:0}
+.subtitle{color:var(--text-secondary);margin-bottom:1.5rem}
+.options{display:flex;flex-direction:column;gap:.75rem}
+.option{display:flex;gap:1rem;align-items:flex-start;background:#fff;border:2px solid var(--border);border-radius:12px;padding:1rem 1.25rem}
+.option.selected{background:var(--selected-bg);border-color:var(--selected-border)}
+.option .letter{flex:none;width:1.75rem;height:1.75rem;border-radius:6px;background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem}
+.option .content{flex:1}.option .content h3{font-size:.95rem}.option .content p{color:var(--text-secondary);font-size:.85rem}
+</style>
+<script>window.toggleSelect=function(el){const c=el.closest('.options');if(c)c.querySelectorAll('.option').forEach(o=>o.classList.remove('selected'));el.classList.add('selected')}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<style>
+  .intro { max-width: 900px; }
+  .intro p { margin-bottom: .5rem; }
+  .themes { display: inline-flex; gap: 0; margin: .25rem 0 1.25rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .themes button { border: 0; padding: .35rem .9rem; background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: .85rem; cursor: pointer; }
+  .themes button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .ref { margin-bottom: 1.5rem; }
+  .ref h3 { margin-bottom: .15rem; }
+  .ref p { color: var(--text-secondary); font-size: .85rem; margin-bottom: .6rem; }
+  .option .content { min-width: 0; }
+  .option .content p { margin-bottom: .6rem !important; }
+  .option ul { margin: 0 0 .7rem 1.1rem; color: var(--text-secondary); font-size: .85rem; }
+  .shot { width: 100%; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); }
+
+  /* The app, drawn at 1280 x 800 and scaled to fit */
+  .app { width: 1280px; height: 800px; transform-origin: 0 0; display: grid; grid-template-rows: 52px 1fr; grid-template-columns: 248px 1fr 300px;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--win); cursor: default; }
+  .app i.ti { font-size: 16px; line-height: 1; }
+  .k-docx { color: var(--k-docx); } .k-xls { color: var(--k-xls); } .k-pdf { color: var(--k-pdf); } .k-email { color: var(--k-email); }
+  .k-folder { color: var(--k-folder); } .k-matter { color: var(--k-matter); } .k-client { color: var(--k-client); }
+
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--top); border-bottom: 1px solid var(--topline); }
+  .brand { display: flex; align-items: center; gap: 8px; width: 216px; color: var(--brand); font-size: 15px; font-weight: 600; }
+  .mk { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: var(--mktile); }
+  .search { display: flex; flex: 1; max-width: 640px; height: 34px; border: 1px solid var(--searchline); border-radius: 8px; overflow: hidden; background: var(--search); }
+  .scope { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 12px; background: var(--scope); border-right: 1px solid var(--searchline); color: var(--text); font-weight: 500; white-space: nowrap; }
+  .q { display: flex; align-items: center; padding: 0 12px; color: var(--qfg); }
+  .tr { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .ib { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; border: 1px solid var(--ibline); border-radius: 6px; background: var(--ibbg); color: var(--ibfg); }
+  .av { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 4px; border: 1px solid var(--avline); border-radius: 6px; background: var(--ibbg); }
+  .av span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 11px; background: var(--avbg); color: var(--avfg); font-size: 11px; font-weight: 600; }
+
+  .nav { background: var(--side); border-right: 1px solid var(--line); padding: 8px 8px; overflow: hidden; }
+  .sec { margin: 14px 8px 4px; color: var(--sec); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .ni { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; color: var(--text); white-space: nowrap; overflow: hidden; }
+  .ni > i { color: var(--navic); }
+  .ni .t { overflow: hidden; text-overflow: ellipsis; }
+  .ni .c { margin-left: 3px; color: var(--text2); font-size: 12px; }
+  .ni.hov { background: var(--hover); }
+  .ni.open { position: relative; background: var(--open); color: var(--openfg); font-weight: var(--openw); }
+  .ni.open::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--openbar); }
+  .ni.open .c { color: var(--openfg); }
+  .badge { margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--badge); color: var(--badgefg); font-size: 12px; }
+  .chev { width: 12px; color: var(--text2) !important; font-size: 12px !important; }
+  .l2 { padding-left: 24px; } .l2b { padding-left: 44px; }
+
+  .main { display: flex; flex-direction: column; min-width: 0; padding: 0 24px; border-right: 1px solid var(--line); }
+  .crumbs { display: flex; align-items: center; gap: 6px; padding-top: 16px; color: var(--crumb); font-size: 12px; }
+  .crumbs b { color: var(--crumbcur); font-weight: 500; }
+  .crumbs i { font-size: 12px !important; color: var(--text2); }
+  .title { display: flex; align-items: center; gap: 10px; padding: 6px 0 12px; }
+  .title h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .titleic { display: var(--titleic); color: var(--k-folder); }
+  .titleic i { font-size: 22px !important; }
+  .title > i { color: var(--text2); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 10px; }
+  .barend { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 1px solid var(--btnline); border-radius: 6px; background: var(--btn); color: var(--text); white-space: nowrap; }
+  .btn i { color: var(--btnic); font-size: 15px !important; }
+  .btn.pri { border-color: var(--priline); background: var(--pri); color: var(--prifg); }
+  .btn.pri i { color: var(--prifg); }
+  .count { color: var(--text2); font-size: 12px; white-space: nowrap; }
+  .tbl { border-top: 1px solid var(--line); }
+  .tr2 { display: grid; grid-template-columns: 1fr 64px 64px 120px 108px; align-items: center; height: 34px; border-bottom: 1px solid var(--rowline); }
+  .tr2 > div { padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr2 .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .th { height: 34px; background: var(--thead); color: var(--theadfg); font-size: 12px; font-weight: 500; }
+  .th .s { color: var(--text); }
+  .fi { display: flex; align-items: center; gap: 8px; }
+  .fi i { font-size: 17px !important; }
+  .tr2.hov { background: var(--rowhover); }
+  .tr2.sel { position: relative; background: var(--sel); color: var(--selfg); }
+  .tr2.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--selbar); }
+  .tr2.sel .hm { color: var(--selfg); }
+  .hm { color: var(--text2); font-size: 14px !important; }
+
+  .det { display: flex; flex-direction: column; min-width: 0; background: var(--win); }
+  .dethead { padding: 16px 16px 12px; background: var(--dethead); border-bottom: 1px solid var(--detline); }
+  .thumb { position: relative; height: 150px; border: 1px solid var(--line); border-radius: 6px; background: #fff; overflow: hidden; }
+  .plan { position: absolute; inset: 10px 70px 10px 30px; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: 1fr 1fr .6fr .8fr; gap: 3px; }
+  .plan div { border: 1px solid #b8b8be; }
+  .plan .hl { border-color: #d22; border-width: 2px; }
+  .plan .g { background: #e4efe0; grid-column: 1 / -1; }
+  .key { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 52px; border-left: 1px solid #b8b8be; display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+  .key div { height: 3px; background: #dadade; }
+  .thumb .pv { position: absolute; right: 8px; bottom: 8px; }
+  .dn { display: flex; gap: 8px; margin-top: 12px; font-size: 17px; font-weight: 600; line-height: 1.35; }
+  .dn i { margin-left: auto; color: var(--text2); font-size: 18px !important; }
+  .dm { margin: 4px 0 10px; color: var(--text2); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .detbody { padding: 12px 16px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 7px; background: var(--segtrack); }
+  .seg div { padding: 4px 0; border-radius: 6px; text-align: center; color: var(--text); }
+  .seg .on { background: var(--segon); color: var(--segonfg); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+  .ep { display: flex; justify-content: flex-end; margin: 10px 0 8px; }
+  .kv { display: grid; grid-template-columns: 100px 1fr; row-gap: 9px; }
+  .kv .k { color: var(--text2); }
+</style>
+
+<div class="intro">
+  <h2>More colour: three directions</h2>
+  <p class="subtitle">Each one keeps Healdan's own blues (the accent and the mark's) and adds more of them. Each builds on the one before, so B has everything in A, and C everything in B.</p>
+  <div class="themes" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<div class="ref">
+  <h3>Today</h3>
+  <p>The Due Diligence folder with Site Plan selected, while you work in its details: the row goes grey whenever the list hasn't got the focus.</p>
+  <div class="shot" data-v="today"></div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Colour Where You Act</h3>
+      <p>The lightest touch: colour marks what's selected, where you are, and the main button. Nothing else changes.</p>
+      <ul>
+        <li>A selected row stays blue (a light tint with a bar on its edge) after you click elsewhere, instead of going grey. While the list has the focus it's the solid blue it is today.</li>
+        <li>The open entry in the left pane is tinted blue, with a bar.</li>
+        <li>Upload and Open are filled blue, as the main buttons of the toolbar and the details.</li>
+        <li>Your initials, the Checked Out count and the open tab take the blue.</li>
+      </ul>
+      <div class="shot" data-v="a"></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Tinted Panes</h3>
+      <p>A, plus a cool blue tint through the frame, so the whole window reads as Healdan's.</p>
+      <ul>
+        <li>The left pane is a pale blue-grey instead of neutral grey, with blue-slate section headings.</li>
+        <li>The list's heading row and the details' header share a faint tint.</li>
+        <li>The toolbar's icons are blue, the folder's own icon sits beside its name, and the breadcrumb's links are blue.</li>
+      </ul>
+      <div class="shot" data-v="b"></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Brand Bar</h3>
+      <p>B, plus a top bar in the mark's deep blue, so the app has an unmistakable header.</p>
+      <ul>
+        <li>The top bar is the mark's darker blue, with the name in white and the mark on a white tile.</li>
+        <li>The search box is white on the bar; Help and your initials sit on it in white.</li>
+      </ul>
+      <div class="shot" data-v="c"></div>
+    </div>
+  </div>
+</div>
+
+<template id="app">
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <span class="mk"><svg viewBox="0 0 260 260" width="22" height="22" aria-hidden="true"><g transform="translate(22,5)"><defs><clipPath id="m0"><polygon points="34,59.65 135,93.69 135,210.35 34,172.31"/></clipPath><clipPath id="m1"><polygon points="58,43.65 159,77.69 159,194.35 58,156.31"/></clipPath></defs><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/><polygon points="88,36 177,66 177,170 88,136" fill="#fff"/><g clip-path="url(#m1)"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/></g><polygon points="64,52 153,82 153,186 64,152" fill="#fff"/><g clip-path="url(#m0)"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/></g><polygon points="40,68 129,98 129,202 40,168" fill="#fff"/></g></svg></span>
+        Healdan
+      </div>
+      <div class="search">
+        <div class="scope"><i class="ti ti-file-text"></i>Documents<i class="ti ti-chevron-down" style="font-size:13px"></i></div>
+        <div class="q">Search, or type # and a number</div>
+      </div>
+      <div class="tr">
+        <span class="ib"><i class="ti ti-help"></i></span>
+        <span class="av"><span>PN</span></span>
+      </div>
+    </header>
+
+    <nav class="nav">
+      <div class="ni"><i class="ti ti-pencil"></i><span class="t">Checked Out to Me</span><span class="badge">4</span></div>
+      <div class="sec">Recent</div>
+      <div class="ni"><i class="ti ti-file-text"></i><span class="t">Documents</span></div>
+      <div class="ni"><i class="ti ti-mail k-email"></i><span class="t">Emails</span></div>
+      <div class="ni"><i class="ti ti-folder k-folder"></i><span class="t">Folders</span></div>
+      <div class="ni"><i class="ti ti-building k-client"></i><span class="t">Clients</span></div>
+      <div class="sec">Recent Matters</div>
+      <div class="ni"><i class="ti ti-briefcase k-matter"></i><span class="t">1003.1 – Series A Investment <span class="c">Kestrel</span></span></div>
+      <div class="ni hov"><i class="ti ti-briefcase k-matter"></i><span class="t">1002.1 – Commercial Lease <span class="c">Brightwell</span></span></div>
+      <div class="ni"><i class="ti ti-briefcase k-matter"></i><span class="t">1001.1 – Charter Dispute <span class="c">Meridian</span></span></div>
+      <div class="ni"><i class="ti ti-briefcase k-matter"></i><span class="t">1003.2 – Licence Review <span class="c">Kestrel</span></span></div>
+      <div class="sec">My Matters</div>
+      <div class="ni"><i class="ti ti-chevron-right chev"></i><i class="ti ti-briefcase k-matter"></i><span class="t">1001.1 – Charter Dispute</span></div>
+      <div class="ni"><i class="ti ti-chevron-down chev"></i><i class="ti ti-briefcase k-matter"></i><span class="t">1002.1 – Commercial Lease</span></div>
+      <div class="ni l2"><i class="ti ti-chevron-right chev"></i><i class="ti ti-folder k-folder"></i><span class="t">Correspondence</span></div>
+      <div class="ni l2"><i class="ti ti-chevron-right chev"></i><i class="ti ti-folder k-folder"></i><span class="t">Drafts</span></div>
+      <div class="ni l2 open"><i class="ti ti-chevron-right chev"></i><i class="ti ti-folder k-folder"></i><span class="t">Due Diligence</span></div>
+      <div class="ni l2"><i class="ti ti-chevron-right chev"></i><i class="ti ti-folder k-folder"></i><span class="t">Emails</span></div>
+      <div class="ni l2b"><i class="ti ti-folder-search k-folder"></i><span class="t">Emails in This Matter</span></div>
+      <div class="ni l2"><i class="ti ti-chevron-right chev"></i><i class="ti ti-folder k-folder"></i><span class="t">Executed</span></div>
+      <div class="ni"><i class="ti ti-chevron-right chev"></i><i class="ti ti-briefcase k-matter"></i><span class="t">1003.1 – Series A Investment</span></div>
+      <div class="sec">My Favorites</div>
+      <div class="ni"><i class="ti ti-folder k-folder"></i><span class="t">Brightwell Lease Docs</span></div>
+    </nav>
+
+    <main class="main">
+      <div class="crumbs"><span>Brightwell Bakeries Ltd</span><i class="ti ti-chevron-right"></i><span>1002.1 – Commercial Lease</span><i class="ti ti-chevron-right"></i><b>Due Diligence</b></div>
+      <div class="title"><span class="titleic"><i class="ti ti-folder"></i></span><h1>Due Diligence</h1><i class="ti ti-star"></i><i class="ti ti-dots"></i></div>
+      <div class="bar">
+        <span class="btn pri"><i class="ti ti-upload"></i>Upload</span>
+        <span class="btn"><i class="ti ti-folder-plus"></i>New Folder</span>
+        <span class="btn"><i class="ti ti-external-link"></i>Open</span>
+        <span class="btn"><i class="ti ti-eye"></i>Preview</span>
+        <span class="btn"><i class="ti ti-download"></i>Download</span>
+        <span class="btn"><i class="ti ti-pencil"></i>Check Out</span>
+        <span class="btn"><i class="ti ti-dots"></i></span>
+        <span class="barend"><span class="count">7 documents</span><span class="btn"><i class="ti ti-filter"></i>Filters</span></span>
+      </div>
+      <div class="tbl">
+        <div class="tr2 th"><div class="s">Title <i class="ti ti-arrow-up" style="font-size:12px"></i></div><div class="n">Doc #</div><div class="n">Version</div><div>Author</div><div>Edit Date</div></div>
+        <div class="tr2"><div class="fi"><i class="ti ti-file-type-docx k-docx"></i>Heads of Terms – Unit 4 Weir Lane.docx</div><div class="n">1</div><div class="n">1</div><div>Chris Doyle</div><div>9 Oct 2026</div></div>
+        <div class="tr2"><div class="fi"><i class="ti ti-file-type-pdf k-pdf"></i>Lease – Counterpart Signed.pdf</div><div class="n">62</div><div class="n">1</div><div>Priya Nair</div><div>18 Nov 2026</div></div>
+        <div class="tr2"><div class="fi"><i class="ti ti-file-type-docx k-docx"></i>Lease – Draft for Client.docx</div><div class="n">4</div><div class="n">1</div><div>Helen Ashcombe</div><div>10 Oct 2026</div></div>
+        <div class="tr2 hov"><div class="fi"><i class="ti ti-file-type-docx k-docx"></i>Lease – Engrossment.docx <i class="ti ti-pencil hm"></i></div><div class="n">48</div><div class="n">1</div><div>Helen Ashcombe</div><div>7 Nov 2026</div></div>
+        <div class="tr2"><div class="fi"><i class="ti ti-file-type-pdf k-pdf"></i>Letter from Cardew Hollis.pdf</div><div class="n">17</div><div class="n">1</div><div>Chris Doyle</div><div>17 Oct 2026</div></div>
+        <div class="tr2"><div class="fi"><i class="ti ti-file-type-xls k-xls"></i>Service Charge Budget 2026–27.xlsx</div><div class="n">30</div><div class="n">1</div><div>Jamie Clarke</div><div>24 Oct 2026</div></div>
+        <div class="tr2 sel"><div class="fi"><i class="ti ti-file"></i>Site Plan – Unit 4 Weir Lane.odg</div><div class="n">22</div><div class="n">1</div><div>Chris Doyle</div><div>21 Oct 2026</div></div>
+      </div>
+    </main>
+
+    <aside class="det">
+      <div class="dethead">
+        <div class="thumb">
+          <div class="plan"><div></div><div></div><div></div><div class="hl"></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="g"></div><div></div><div></div><div></div><div class="hl" style="background:#cfe0f0"></div><div></div><div></div></div>
+          <div class="key"><div></div><div></div><div></div><div></div><div></div><div></div></div>
+          <span class="btn pv">Preview</span>
+        </div>
+        <div class="dn">Site Plan – Unit 4 Weir Lane.odg<i class="ti ti-star"></i></div>
+        <div class="dm"># 22 · Version 1 · 31 KB</div>
+        <div class="acts">
+          <span class="btn pri det-open">Open</span>
+          <span class="btn">Download</span>
+          <span class="btn">Copy Link</span>
+          <span class="btn">Check Out</span>
+        </div>
+      </div>
+      <div class="detbody">
+        <div class="seg"><div class="on">Properties</div><div>Versions (1)</div></div>
+        <div class="ep"><span class="btn">Edit Properties</span></div>
+        <div class="kv">
+          <div class="k">Client</div><div>1002 – Brightwell Bakeries Ltd</div>
+          <div class="k">Matter</div><div>1002.1 – Commercial Lease</div>
+          <div class="k">Class</div><div>Docs</div>
+          <div class="k">Subclass</div><div>None</div>
+          <div class="k">Author</div><div>Chris Doyle</div>
+          <div class="k">Typist</div><div>Chris Doyle</div>
+          <div class="k">Date Filed</div><div>21 Oct 2026</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</template>
+
+<script>
+(function () {
+  // Each direction lists only what it changes; each builds on the one before (today -> a -> b -> c).
+  const LIGHT = {
+    today: {
+      '--win': '#ffffff', '--text': '#1d1d1f', '--text2': '#6e6e73', '--line': '#e5e5ea', '--rowline': '#f0f0f2',
+      '--top': '#ffffff', '--topline': '#e5e5ea', '--brand': '#1d1d1f', '--mktile': 'transparent',
+      '--search': '#ffffff', '--searchline': '#c7c7cc', '--scope': '#f6f6f6', '--qfg': '#8e8e93',
+      '--ibbg': '#ffffff', '--ibline': '#c7c7cc', '--ibfg': '#1d1d1f', '--avbg': '#e1e1e6', '--avfg': '#1d1d1f', '--avline': '#c7c7cc',
+      '--side': '#f5f5f7', '--sec': '#6e6e73', '--navic': '#1d1d1f', '--hover': '#e5e5ea',
+      '--open': '#e1e1e6', '--openfg': '#1d1d1f', '--openw': '500', '--openbar': 'transparent',
+      '--badge': '#e1e1e6', '--badgefg': '#1d1d1f',
+      '--crumb': '#6e6e73', '--crumbcur': '#1d1d1f', '--titleic': 'none',
+      '--btn': '#ffffff', '--btnline': '#c7c7cc', '--btnic': '#1d1d1f',
+      '--pri': '#ffffff', '--prifg': '#1d1d1f', '--priline': '#c7c7cc',
+      '--thead': '#ffffff', '--theadfg': '#6e6e73', '--rowhover': '#f4f5f5',
+      '--sel': '#dcdcdc', '--selfg': '#1d1d1f', '--selbar': 'transparent',
+      '--dethead': '#ffffff', '--detline': 'transparent',
+      '--segtrack': '#e1e1e6', '--segon': '#ffffff', '--segonfg': '#1d1d1f',
+      '--k-docx': '#2b579a', '--k-xls': '#1d7044', '--k-pdf': '#c4161c', '--k-email': '#0f6cbd',
+      '--k-folder': '#0c69c0', '--k-matter': '#8a5a00', '--k-client': '#5b5fc7',
+    },
+    a: {
+      '--sel': '#dbe9f8', '--selbar': '#0c69c0', '--rowhover': '#f1f6fc',
+      '--open': '#dbe9f8', '--openfg': '#0a4f94', '--openw': '600', '--openbar': '#0c69c0', '--hover': '#e6eef7',
+      '--pri': '#0c69c0', '--prifg': '#ffffff', '--priline': '#0c69c0',
+      '--avbg': '#dbe9f8', '--avfg': '#0a4f94', '--avline': '#b5d3f0',
+      '--badge': '#0c69c0', '--badgefg': '#ffffff', '--segonfg': '#0a4f94',
+    },
+    b: {
+      '--side': '#edf2f8', '--sec': '#3f5f80', '--hover': '#dde7f2', '--open': '#d3e4f6',
+      '--thead': '#f5f8fc', '--theadfg': '#3f5f80', '--btnic': '#0c69c0', '--titleic': 'inline-flex',
+      '--crumb': '#0c69c0', '--scope': '#edf2f8', '--dethead': '#f5f8fc', '--detline': '#e3eaf2', '--segtrack': '#dde7f2',
+    },
+    c: {
+      '--top': '#0b5dab', '--topline': '#0b5dab', '--brand': '#ffffff', '--mktile': '#ffffff',
+      '--search': '#ffffff', '--searchline': '#ffffff', '--scope': '#e6eef7',
+      '--ibbg': 'rgb(255 255 255 / 14%)', '--ibline': 'rgb(255 255 255 / 30%)', '--ibfg': '#ffffff',
+      '--avbg': '#ffffff', '--avfg': '#0b5dab', '--avline': 'rgb(255 255 255 / 30%)',
+    },
+  }
+  const DARK = {
+    today: {
+      '--win': '#1e1e1e', '--text': '#f2f2f7', '--text2': '#aeaeb2', '--line': '#38383a', '--rowline': '#2a2a2c',
+      '--top': '#1e1e1e', '--topline': '#38383a', '--brand': '#f2f2f7', '--mktile': 'transparent',
+      '--search': '#2c2c2e', '--searchline': '#48484a', '--scope': '#2a2a2c', '--qfg': '#8e8e93',
+      '--ibbg': '#4a4a4d', '--ibline': '#4a4a4d', '--ibfg': '#f2f2f7', '--avbg': '#3a3a3c', '--avfg': '#f2f2f7', '--avline': '#4a4a4d',
+      '--side': '#262628', '--sec': '#aeaeb2', '--navic': '#f2f2f7', '--hover': '#38383a',
+      '--open': '#3a3a3c', '--openfg': '#f2f2f7', '--openw': '500', '--openbar': 'transparent',
+      '--badge': '#3a3a3c', '--badgefg': '#f2f2f7',
+      '--crumb': '#aeaeb2', '--crumbcur': '#f2f2f7', '--titleic': 'none',
+      '--btn': '#4a4a4d', '--btnline': '#4a4a4d', '--btnic': '#f2f2f7',
+      '--pri': '#4a4a4d', '--prifg': '#f2f2f7', '--priline': '#4a4a4d',
+      '--thead': '#1e1e1e', '--theadfg': '#aeaeb2', '--rowhover': '#232325',
+      '--sel': '#464646', '--selfg': '#f2f2f7', '--selbar': 'transparent',
+      '--dethead': '#1e1e1e', '--detline': 'transparent',
+      '--segtrack': '#3a3a3c', '--segon': '#5a5a5e', '--segonfg': '#f2f2f7',
+      '--k-docx': '#7aa7ec', '--k-xls': '#5cc489', '--k-pdf': '#ff7a70', '--k-email': '#4fb0ff',
+      '--k-folder': '#5cb3f0', '--k-matter': '#e0a84a', '--k-client': '#a3a6ff',
+    },
+    a: {
+      '--sel': '#1c3a5c', '--selbar': '#5cb3f0', '--rowhover': '#1f2833',
+      '--open': '#1c3a5c', '--openfg': '#d3e9fb', '--openw': '600', '--openbar': '#5cb3f0', '--hover': '#26323f',
+      '--pri': '#1a74c4', '--prifg': '#ffffff', '--priline': '#1a74c4',
+      '--avbg': '#1c3a5c', '--avfg': '#d3e9fb', '--avline': '#2b5480',
+      '--badge': '#1a74c4', '--badgefg': '#ffffff', '--segonfg': '#a9d6f7',
+    },
+    b: {
+      '--side': '#1d2530', '--sec': '#93b4d6', '--hover': '#283545', '--open': '#1f4166',
+      '--thead': '#1b222b', '--theadfg': '#93b4d6', '--btnic': '#5cb3f0', '--titleic': 'inline-flex',
+      '--crumb': '#5cb3f0', '--scope': '#1d2530', '--dethead': '#1b222b', '--detline': '#2a3440', '--segtrack': '#26313d',
+    },
+    c: {
+      '--top': '#0d3a66', '--topline': '#0d3a66', '--brand': '#ffffff', '--mktile': '#ffffff',
+      '--search': '#1e1e1e', '--searchline': '#1e1e1e', '--scope': '#26313d',
+      '--ibbg': 'rgb(255 255 255 / 12%)', '--ibline': 'rgb(255 255 255 / 25%)', '--ibfg': '#ffffff',
+      '--avbg': '#ffffff', '--avfg': '#0d3a66', '--avline': 'rgb(255 255 255 / 25%)',
+    },
+  }
+  const ORDER = ['today', 'a', 'b', 'c']
+  const tpl = document.getElementById('app')
+  const shots = [...document.querySelectorAll('.shot[data-v]')]
+  shots.forEach((shot) => {
+    shot.appendChild(tpl.content.cloneNode(true))
+    if (shot.dataset.v === 'today') {
+      shot.querySelector('.det-open').classList.remove('pri')
+    }
+  })
+
+  function paint(theme) {
+    const table = theme === 'dark' ? DARK : LIGHT
+    shots.forEach((shot) => {
+      const upTo = ORDER.indexOf(shot.dataset.v)
+      const vars = Object.assign({}, ...ORDER.slice(0, upTo + 1).map((v) => table[v]))
+      const app = shot.querySelector('.app')
+      for (const [name, value] of Object.entries(vars)) app.style.setProperty(name, value)
+    })
+  }
+
+  function fit() {
+    shots.forEach((shot) => {
+      const app = shot.querySelector('.app')
+      const scale = shot.clientWidth / 1280
+      app.style.transform = `scale(${scale})`
+      shot.style.height = `${800 * scale}px`
+    })
+  }
+
+  document.querySelectorAll('.themes button').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.themes button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+      paint(button.dataset.theme)
+    })
+  })
+  paint('light')
+  fit()
+  window.addEventListener('resize', fit)
+  new ResizeObserver(fit).observe(document.body)
+})()
+</script>
