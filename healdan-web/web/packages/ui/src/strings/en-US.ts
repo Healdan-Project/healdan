@@ -131,6 +131,8 @@ export const enUS = {
   // ({earlier} is its count, as versionsEarlier gives it), its count before the next page says, and what a row that kept
   // the file did, by its event
   'details.versionLatest': 'Latest {version}',
+  // The tag on the document's newest version, in the Versions timeline (web polish spec 7)
+  'details.versionCurrent': 'Current',
   'details.versionsEarlierOf': '{earlier} in Version {version}',
   'details.versionsEarlierUnknown': 'Earlier',
   'details.versionChanged': 'Properties Changed',

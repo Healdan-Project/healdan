@@ -129,23 +129,78 @@
 }
 
 .versions {
+  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.version {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--hd-space-3);
-  padding: var(--hd-space-2) var(--hd-space-2);
-  border-bottom: 1px solid var(--hd-line);
+/* The timeline (web polish spec 7): a 2-pixel line down the left, from the first dot to the last */
+.versions::before {
+  content: '';
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: 4px;
+  width: 2px;
+  background: var(--hd-line);
 }
 
-/* The version a # named */
+/* A version on the line, with its dot: a ring in the accent, filled for the newest */
+.versionGroup {
+  position: relative;
+  padding-inline-start: 18px;
+}
+
+.versionGroup::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--hd-accent-text);
+  border-radius: 50%;
+  background: var(--hd-window);
+}
+
+.versionNewest::before {
+  background: var(--hd-accent-text);
+}
+
+.version {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hd-space-2);
+  padding: var(--hd-space-2) var(--hd-space-3);
+  border-radius: var(--hd-radius);
+}
+
+/* Pointed at: a faint face and an edge inside it (web polish spec 4.4); the row a # named keeps its own */
+.version:hover:not([aria-current='true']) {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
+}
+
+/* The row a # named, as a selected row: Inactive selection holds --hd-text only, so its muted words take it */
 .version[aria-current='true'] {
-  background: var(--hd-row-alt);
-  box-shadow: inset 3px 0 0 var(--hd-accent-fill);
+  background: var(--hd-selection-inactive);
+  box-shadow: inset 3px 0 0 var(--hd-selection-edge);
+}
+
+.version[aria-current='true'] :is(.versionMeta, .versionLatest) {
+  color: var(--hd-text);
+}
+
+/* The first line: the version, Latest, Current, and its two icons at the end */
+.versionLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-1) var(--hd-space-3);
+  align-self: stretch;
+  min-height: 24px;
 }
 
 .versionName {
@@ -156,43 +211,81 @@
   color: var(--hd-text-secondary);
 }
 
-.versionComment {
-  flex-basis: 100%;
-  overflow-wrap: anywhere;
-}
-
-/* A version's newest row, and its earlier rows under it (#303) */
-.versionGroup {
-  border-bottom: 1px solid var(--hd-line);
-}
-
-.versionGroup > .version {
-  border-bottom: 0;
-}
-
-.versionLatest,
-.versionKind {
+.versionLatest {
   color: var(--hd-text-secondary);
 }
 
-.versionKind {
-  font-style: italic;
+.versionCurrent {
+  padding: 0 var(--hd-space-2);
+  border-radius: var(--hd-radius-small);
+  background: var(--hd-current);
+  color: var(--hd-current-text);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
 }
 
+/* Who and when: an 18-pixel circle of the person's initials, the name, and the date under it */
+.versionWho {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hd-space-3);
+}
+
+.versionAvatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--hd-current);
+  color: var(--hd-current-text);
+  font-size: 9px;
+  font-weight: var(--hd-weight-bold);
+}
+
+.versionWhoText {
+  display: flex;
+  flex-direction: column;
+}
+
+/* What a row that kept the file did: a tag, not italics */
+.versionKind {
+  padding: 0 var(--hd-space-2);
+  border-radius: var(--hd-radius-small);
+  background: var(--hd-pill);
+  color: var(--hd-text);
+  font-size: var(--hd-font-size-small);
+}
+
+/* A comment: a note with a bar at its start */
+.versionComment {
+  align-self: stretch;
+  padding: var(--hd-space-2) var(--hd-space-3);
+  border-radius: var(--hd-radius-small);
+  background: var(--hd-header-tint);
+  box-shadow: inset 3px 0 0 var(--hd-hover-edge);
+  overflow-wrap: anywhere;
+}
+
+/* The disclosure: a quiet button in the accent, with its chevron */
 .versionDisclosure {
-  flex-basis: 100%;
   margin-inline-start: calc(-1 * var(--hd-space-2));
 }
 
-.versionsEarlier {
-  margin: 0 0 var(--hd-space-2) var(--hd-space-5);
-  padding: 0;
-  list-style: none;
-  border-inline-start: 2px solid var(--hd-line);
+.versionDisclosure button {
+  gap: var(--hd-space-2);
+  color: var(--hd-accent-text);
 }
 
-.versionsEarlier > .version:last-child {
-  border-bottom: 0;
+/* A version's earlier rows, on a dotted branch under it (#303) */
+.versionsEarlier {
+  margin: 0 0 var(--hd-space-2) var(--hd-space-3);
+  padding: 0 0 0 var(--hd-space-3);
+  list-style: none;
+  border-inline-start: 2px dotted var(--hd-line);
 }
 
 /* A version's row has the focus when its disclosure went while it had it */
@@ -259,6 +352,6 @@
 
 .versionActions {
   display: flex;
-  gap: var(--hd-space-2);
+  gap: var(--hd-space-1);
   margin-inline-start: auto;
 }
