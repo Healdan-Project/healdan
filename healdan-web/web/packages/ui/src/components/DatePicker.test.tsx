@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
+import { tooltipOf } from '../test/tooltip'
 import { DatePicker } from './DatePicker'
 
 describe('DatePicker', () => {
@@ -61,6 +62,17 @@ describe('DatePicker', () => {
     await userEvent.click(screen.getByRole('button', { name: /calendar/i }))
     await userEvent.click(await screen.findByRole('button', { name: /November 10, 2026/ }))
     expect(onChange).toHaveBeenLastCalledWith('2026-11-10')
+  })
+
+  it('names its icon buttons in tooltips', async () => {
+    render(<DatePicker label="From" value="2026-11-02" onChange={() => {}} />)
+    const open = screen.getByRole('button', { name: /calendar/i })
+    expect(await tooltipOf(open)).toBe('Calendar')
+    await userEvent.click(open)
+    const previous = await screen.findByRole('button', { name: 'Previous' })
+    expect(await tooltipOf(previous)).toBe('Previous')
+    // The month's Next, beside the heading: React Aria keeps a hidden one of its own after the days
+    expect(await tooltipOf(within(previous.closest('header')!).getByRole('button', { name: 'Next' }))).toBe('Next')
   })
 
   it('passes axe', async () => {

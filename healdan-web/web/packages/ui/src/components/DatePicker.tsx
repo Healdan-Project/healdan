@@ -19,7 +19,9 @@ import {
   Popover,
 } from 'react-aria-components'
 import { Icon } from '../icons'
+import { t } from '../strings'
 import styles from './DatePicker.module.css'
+import { Tooltip } from './Tooltip'
 
 export interface DatePickerProps {
   label: string
@@ -79,22 +81,29 @@ export function DatePicker({ label, value, onChange, min, max, required, error, 
       </Label>
       <Group className={styles.group}>
         <DateInput className={styles.input}>{(segment) => <DateSegment className={styles.segment} segment={segment} />}</DateInput>
-        <AriaButton className={styles.open}>
-          <Icon name="calendar" />
-        </AriaButton>
+        {/* Its own face, named in a tooltip with the words of its name, which the field's label follows (React Aria's) */}
+        <Tooltip label={t('datePicker.calendar')}>
+          <AriaButton className={styles.open} aria-label={t('datePicker.calendar')}>
+            <Icon name="calendar" />
+          </AriaButton>
+        </Tooltip>
       </Group>
       <FieldError className={styles.error}>{error}</FieldError>
       <Popover className={styles.popover}>
         <Dialog className={styles.dialog}>
           <Calendar>
             <header className={styles.header}>
-              <AriaButton slot="previous" className={styles.step}>
-                <Icon name="chevronLeft" />
-              </AriaButton>
+              <Tooltip label={t('datePicker.previous')}>
+                <AriaButton slot="previous" className={styles.step} aria-label={t('datePicker.previous')}>
+                  <Icon name="chevronLeft" />
+                </AriaButton>
+              </Tooltip>
               <Heading className={styles.heading} />
-              <AriaButton slot="next" className={styles.step}>
-                <Icon name="chevronRight" />
-              </AriaButton>
+              <Tooltip label={t('datePicker.next')}>
+                <AriaButton slot="next" className={styles.step} aria-label={t('datePicker.next')}>
+                  <Icon name="chevronRight" />
+                </AriaButton>
+              </Tooltip>
             </header>
             <CalendarGrid className={styles.grid}>{(date) => <CalendarCell className={styles.cell} date={date} />}</CalendarGrid>
           </Calendar>

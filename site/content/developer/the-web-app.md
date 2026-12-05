@@ -1265,8 +1265,9 @@ A button that is an icon alone is `@healdan/ui`'s `IconButton`: an `icon`, and a
 and its tooltip (`name` when the name differs, as Filters' "Filters 2 in Use"), with `keys` for the key that does the
 same (Open's Enter, Preview's Space, as `keys.enter` and `keys.space`), a `badge` after the icon, and `size="small"` for
 a row's. A menu whose trigger is an icon is `Menu` with `icon` (and `tooltip` when its words differ from its name); a
-button with a face of its own, as the Favorites star and the Columns button, goes inside `Tooltip`. Screens never use
-React Aria's tooltip directly. `ButtonGroup` joins buttons into one outlined bar, each still a Tab stop: the list's
+button with a face of its own, as the Favorites star, the Columns button and a date field's Calendar, Previous and
+Next, goes inside `Tooltip`. A tree's chevron is the one without: it's no Tab stop, and React Aria names it by its
+row. Screens never use React Aria's tooltip directly. `ButtonGroup` joins buttons into one outlined bar, each still a Tab stop: the list's
 toolbar's Open, Preview, Download, Check Out and More, and the details' Preview, Open, Download, Copy Link and Check
 Out.
 

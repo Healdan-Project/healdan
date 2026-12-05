@@ -123,8 +123,12 @@ describe('Button', () => {
     expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
     expect(hover).toMatch(/inset 0 0 0 1px var\(--hd-hover-edge\)/)
     expect(buttonCss).toMatch(/\.button\.default\[data-hovered\][^{]*,\s*\.button\.danger\[data-hovered\][^{]*\{[^}]*filter:\s*brightness\(0\.95\)/)
-    // Pressing still darkens more than the hover
+    // Pressing still darkens more than the hover: a press is a hover too, and the hover's selector outweighs the press's,
+    // so the hover leaves a pressed button alone (jsdom doesn't weigh selectors, so it's read from the stylesheet)
     expect(buttonCss).toMatch(/\[data-pressed\][^{]*\{[^}]*brightness\(0\.92\)/)
+    for (const kind of ['default', 'danger']) {
+      expect(buttonCss).toMatch(new RegExp(`\\.button\\.${kind}\\[data-hovered\\][^,{]*:not\\(\\[data-pressed\\]\\)[^,{]*[,{]`))
+    }
   })
 
   it("draws a secondary button's icon in the accent and its label in the text colour", () => {

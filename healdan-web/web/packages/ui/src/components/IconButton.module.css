@@ -12,7 +12,8 @@
   min-height: 0;
 }
 
-.regular > button {
+/* The class twice, so a quiet one takes this width too: Button's `.button.quiet` (two classes) sets a narrower one */
+.regular.regular > button {
   min-width: 30px;
   height: 28px;
   padding: 0 6px;

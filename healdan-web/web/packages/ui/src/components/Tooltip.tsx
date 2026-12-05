@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { useFocusVisible, useHover } from 'react-aria'
 import { OverlayArrow, Tooltip as AriaTooltip, TooltipTriggerStateContext } from 'react-aria-components'
 import { useTooltipTriggerState } from 'react-stately'
@@ -30,24 +30,23 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
   const hovered = useRef(false)
   // Shown for the keyboard's focus: it stays while the pointer comes and goes. A click's focus shows nothing by itself.
   const forKeyboard = useRef(false)
-  const [focused, setFocused] = useState(false)
+  // Counts the focus's arrivals, so each one is judged, even one after a loss of the focus that sent no blur
+  const [arrivals, setArrivals] = useState(0)
   const { isFocusVisible } = useFocusVisible()
 
   // The keyboard's focus shows it at once. React Aria's modality is set by the key before the focus moves, so it is
-  // read once both have rendered, and only as either changes: Esc closes it, and it stays closed while the focus stays.
-  // Only while the button still holds the focus: Chrome moves it off a button disabled while it has it with no blur, as
-  // Edit Properties is when it opens its form, and the next key would otherwise show this.
+  // read once both have rendered, and only as the focus arrives: a key pressed on a button a click focused turns the
+  // modality to the keyboard's but shows nothing, and Esc closes it, which stays closed while the focus stays. Only while
+  // the button still holds the focus: Chrome moves it off a button disabled while it has it with no blur, as Edit
+  // Properties is when it opens its form.
   const openNow = useEffectEvent(() => {
-    if (!target.current?.contains(target.current.ownerDocument.activeElement)) {
-      setFocused(false)
-      return
-    }
+    if (!isFocusVisible || !target.current?.contains(target.current.ownerDocument.activeElement)) return
     forKeyboard.current = true
     state.open(true)
   })
   useEffect(() => {
-    if (focused && isFocusVisible) openNow()
-  }, [focused, isFocusVisible])
+    if (arrivals > 0) openNow()
+  }, [arrivals])
 
   // Esc closes it and goes on to whatever is round it, so a dialog or a pane closes in the same press. React Aria's own
   // trigger stops the key, which would take two presses.
@@ -85,9 +84,8 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
   const targetProps = {
     ...hoverProps,
     className: styles.target,
-    onFocus: () => setFocused(true),
+    onFocus: () => setArrivals((count) => count + 1),
     onBlur: () => {
-      setFocused(false)
       forKeyboard.current = false
       if (!hovered.current) state.close(true)
     },
@@ -128,11 +126,21 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
  * through IconButton, or Menu's `tooltip`; never React Aria's tooltip directly.
  */
 export function Tooltip({ label, keys, children }: TooltipProps) {
-  const { targetProps, targetRef, tooltip } = useTooltip({ label, keys })
+  const { targetProps, targetRef, tooltip, describedBy } = useTooltip({ label, keys })
+  // A button with keys is described by them while they show, as IconButton's is
+  const button =
+    describedBy && isValidElement<{ 'aria-describedby'?: string }>(children)
+      ? cloneElement(children, { 'aria-describedby': describedByWith(children.props['aria-describedby'], describedBy) })
+      : children
   return (
     <span {...targetProps} ref={targetRef}>
-      {children}
+      {button}
       {tooltip}
     </span>
   )
+}
+
+/** A button's own description, if it has one, and its tooltip's, while it shows keys */
+export function describedByWith(own: string | undefined, tooltip: string | undefined): string | undefined {
+  return [own, tooltip].filter(Boolean).join(' ') || undefined
 }

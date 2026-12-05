@@ -90,6 +90,7 @@ describe('IconButton', () => {
     render(
       <>
         <IconButton icon="download" label="Download" />
+        <IconButton icon="close" label="Close" variant="quiet" />
         <IconButton icon="download" label="Download Version" size="small" variant="quiet" />
       </>,
     )
@@ -97,11 +98,30 @@ describe('IconButton', () => {
     const small = screen.getByRole('button', { name: 'Download Version' })
     expect(getComputedStyle(regular).minWidth).toBe('30px')
     expect(getComputedStyle(regular).height).toBe('28px')
+    // A quiet one too, though Button's quiet face sets a width of its own
+    const quiet = screen.getByRole('button', { name: 'Close' })
+    expect(getComputedStyle(quiet).minWidth).toBe('30px')
+    expect(getComputedStyle(quiet).paddingLeft).toBe('6px')
     expect(regular.querySelector('svg')!.getAttribute('width')).toBe('16')
     expect(getComputedStyle(small).minWidth).toBe('26px')
     expect(getComputedStyle(small).height).toBe('24px')
     expect(small.querySelector('svg')!.getAttribute('width')).toBe('15')
     expect(small.className).toContain('quiet')
+  })
+
+  it("keeps a description it's given, beside its tooltip's", async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <IconButton icon="download" label="Retry" aria-describedby="why" />
+        <IconButton icon="external" label="Open" keys="Enter" aria-describedby="why" />
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Retry' }).getAttribute('aria-describedby')).toBe('why')
+    await user.tab()
+    await user.tab()
+    const tooltip = await shown()
+    expect(screen.getByRole('button', { name: 'Open' }).getAttribute('aria-describedby')).toBe(`why ${tooltip.id}`)
   })
 
   it('draws its tooltip in the tooltip colours, below it, with an arrow', async () => {

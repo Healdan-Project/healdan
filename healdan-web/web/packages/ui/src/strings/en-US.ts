@@ -52,6 +52,10 @@ export const enUS = {
   'preview.close': 'Close Quick Look',
   'preview.previous': 'Previous Document',
   'preview.next': 'Next Document',
+  // A date field's icon buttons, named in their tooltips: the one that opens its calendar, and the calendar's months
+  'datePicker.calendar': 'Calendar',
+  'datePicker.previous': 'Previous',
+  'datePicker.next': 'Next',
   'preview.position': '{n} of {total}',
   'preview.number': '# {n}',
   'preview.dock': 'Open as Reading Pane',
