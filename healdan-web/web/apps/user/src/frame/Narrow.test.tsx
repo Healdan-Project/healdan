@@ -111,6 +111,14 @@ describe('the frame at a tablet width', () => {
     expect(screen.queryByRole('button', { name: 'Navigation' })).toBeNull()
   })
 
+  // Web polish spec 4.3: the fold buttons sit on the blue bar, in white
+  it("draws the narrow window's buttons on the bar", async () => {
+    setViewport(768)
+    await renderApp('/folders/7', routes().all)
+    expect(getComputedStyle(await navButton()).color).toBe('rgb(255, 255, 255)')
+    expect(getComputedStyle(await sideButton()).color).toBe('rgb(255, 255, 255)')
+  })
+
   it('passes axe with the pane open', async () => {
     setViewport(768)
     await renderApp('/folders/7', routes().all)

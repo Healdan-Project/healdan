@@ -38,6 +38,7 @@ export function PersonMenu({ children }: { children?: ReactNode }) {
 
   return (
     <Menu
+      tooltip={name || t('person.menu')}
       label={
         <>
           <span className={styles.avatar} aria-hidden="true">

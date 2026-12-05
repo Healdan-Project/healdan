@@ -7,7 +7,9 @@
   flex: 1;
   max-width: 640px;
   height: 34px;
-  border: 1px solid var(--hd-field-line);
+  /* On the top bar's blue: none in light, where the white field shows by itself, and in dark an edge that does (web
+     polish spec 4.3) */
+  border: 1px solid var(--hd-topbar-field-line);
   border-radius: var(--hd-radius-large);
   background: var(--hd-field);
 }

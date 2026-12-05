@@ -26,16 +26,20 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
   return (
     <header className={styles.bar}>
       {navigation && (
-        <Button variant="quiet" aria-label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }}>
-          <Icon name="menu" size={18} />
-        </Button>
+        <span className={styles.controls}>
+          <Button variant="quiet" aria-label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }}>
+            <Icon name="menu" size={18} />
+          </Button>
+        </span>
       )}
       <Link className={styles.brand} to="/">
-        <Mark />
+        <span className={styles.markTile}>
+          <Mark />
+        </span>
         <span>{t('app.name')}</span>
       </Link>
       <SearchBox />
-      <div className={styles.right}>
+      <div className={`${styles.right} ${styles.controls}`}>
         <HelpMenu guide="https://docs.healdan.com/user/" />
         {region.narrow && (
           <Button variant="quiet" aria-label={t('frame.side')} aria-expanded={region.narrowOpen} onPress={() => region.setNarrowOpen(!region.narrowOpen)} {...{ [REGION_BUTTON]: true }}>
