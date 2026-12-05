@@ -137,10 +137,10 @@ catalogue's (`reindex.*`), and its toast's **View Progress** opens `/admin/searc
 does Esc, which puts the focus back on the button (the shell's `openLayer` and `isInnermost`, so a menu in the pane
 takes Esc first).
 
-- **The top bar** has the mark, **Healdan** and the **Admin** tag, which link to the Dashboard; the find; **Open
-  Healdan**, a link to `/app/`; the shell's `HelpMenu`, whose guide is `ADMIN_GUIDE`, the Admin Guide's
-  [The Admin App](../../admin/the-admin-app/) (moving that page breaks Help's link); and the shell's `PersonMenu`,
-  with no items of its own.
+- **The top bar** has the mark, **Healdan** and the **Admin** tag, which link to the Dashboard; the find; the shell's
+  `HelpMenu`, whose guide is `ADMIN_GUIDE`, the Admin Guide's [The Admin App](../../admin/the-admin-app/) (moving
+  that page breaks Help's link); and the shell's `PersonMenu`, with one item of the Admin app's own, **Open
+  Healdan**, a link to `/app/`, just before **Classic Interface**, as the User app's has **Admin** there.
 - **The find** (`FindBox.tsx`) is `@healdan/ui`'s `ComboBox`, as the User app's search box is. It asks
   `GET /v1/admin/find` once the typing has paused for 150 ms (`FIND_DELAY_MS`), from two characters, or a number of any
   length, as a client's is, sending at most 100 (`FIND_MAX`), and keeps the last answer on screen while the next comes.

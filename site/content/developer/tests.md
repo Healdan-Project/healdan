@@ -1217,11 +1217,12 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     `/admin/?x=1` signed out, signs in as the smoke stack's `admin` (`ADMIN_PASSWORD`) and checks it comes back to that
     address, with the Dashboard; reads the build's entry script from that page, under `/admin/assets/`, and checks
     the administrator gets it with `Cache-Control: private`; finds **Admin** just above **Classic Interface** in
-    `admin`'s person menu in the User app, which opens the Dashboard, and not in `webuser`'s; checks that `webuser`
-    gets `403` at `/admin/` and the no-access page, with **Open Healdan** to `/app/`, passing axe, and for the real
-    script, asked with `webuser`'s own session (`page.request`), a `403`, `no-store`, without the file's bytes; and
-    that a request for it with no session isn't `200`, and holds none of its bytes either. It changes nothing on the
-    stack.
+    `admin`'s person menu in the User app, which opens the Dashboard, and not in `webuser`'s; finds **Open Healdan**
+    just above **Classic Interface** in `admin`'s person menu in the Admin app, which opens the User app; checks that
+    `webuser` gets `403` at `/admin/` and the no-access page, with **Open Healdan** to `/app/`, passing axe, and for
+    the real script, asked with `webuser`'s own session (`page.request`), a `403`, `no-store`, without the file's
+    bytes; and that a request for it with no session isn't `200`, and holds none of its bytes either. It changes
+    nothing on the stack.
   - `admin-matters.spec.ts` takes a matter from nothing to the User app (Admin app spec §17.1). As `admin`, with names
     of its own run, it makes a Store that Everyone can see, a workspace template with a folder and a restricted
     subfolder, a client, and a matter from the template; edits the matter; and changes a folder's access in the

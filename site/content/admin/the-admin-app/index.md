@@ -61,8 +61,8 @@ Interface. See [Reverse Proxy](../../install/reverse-proxy/).
   here in the Admin app.
 - **The ? (Help) button** opens a menu with **Admin Guide**, which opens this page, and **Open-Source Notices**; each
   opens in a new window.
-- **Your menu,** under your initials, shows your name and has **Open Healdan**, which opens the User app, **Classic
-  Interface** and **Sign Out**.
+- **Your menu,** under your initials, shows your name and has **Open Healdan**, **Classic Interface** and **Sign
+  Out**. **Open Healdan** opens the User app.
 
 ### The Left Pane
 
