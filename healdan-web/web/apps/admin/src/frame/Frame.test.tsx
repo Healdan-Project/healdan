@@ -120,6 +120,11 @@ describe('The frame at a tablet width', () => {
   it('names its icon buttons in tooltips', async () => {
     setViewport(768)
     await renderApp('/')
-    expect(await tooltipOf(await screen.findByRole('button', { name: 'Navigation' }))).toBe('Navigation')
+    const navigation = await screen.findByRole('button', { name: 'Navigation' })
+    // On the bar's white face, as Help and the person's menu are (web polish spec 4.3): the secondary face, which the bar's
+    // controls set to its white (jsdom can't read the face's colour, as it has an alpha)
+    expect(navigation.className).toContain('secondary')
+    expect(navigation.className).toBe(screen.getByRole('button', { name: 'Help' }).className)
+    expect(await tooltipOf(navigation)).toBe('Navigation')
   })
 })

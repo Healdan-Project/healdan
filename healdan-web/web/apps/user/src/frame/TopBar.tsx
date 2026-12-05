@@ -27,7 +27,7 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
     <header className={styles.bar}>
       {navigation && (
         <span className={styles.controls}>
-          <IconButton variant="quiet" icon="menu" label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }} />
+          <IconButton icon="menu" label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }} />
         </span>
       )}
       <Link className={styles.brand} to="/">
@@ -40,7 +40,7 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
       <div className={`${styles.right} ${styles.controls}`}>
         <HelpMenu guide="https://docs.healdan.com/user/" />
         {region.narrow && (
-          <IconButton variant="quiet" icon="dock" label={t('frame.side')} aria-expanded={region.narrowOpen} onPress={() => region.setNarrowOpen(!region.narrowOpen)} {...{ [REGION_BUTTON]: true }} />
+          <IconButton icon="dock" label={t('frame.side')} aria-expanded={region.narrowOpen} onPress={() => region.setNarrowOpen(!region.narrowOpen)} {...{ [REGION_BUTTON]: true }} />
         )}
         <PersonMenu />
       </div>

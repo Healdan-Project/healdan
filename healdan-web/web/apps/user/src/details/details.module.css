@@ -189,7 +189,7 @@
   box-shadow: inset 3px 0 0 var(--hd-selection-edge);
 }
 
-.version[aria-current='true'] :is(.versionMeta, .versionLatest) {
+.version[aria-current='true'] :is(.versionMeta, .versionLatest, .versionDisclosure) {
   color: var(--hd-text);
 }
 

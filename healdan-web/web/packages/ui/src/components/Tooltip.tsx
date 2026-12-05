@@ -28,12 +28,17 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
   const target = useRef<HTMLSpanElement>(null)
   const id = useId()
   const hovered = useRef(false)
+  // Shown for the keyboard's focus: it stays while the pointer comes and goes. A click's focus shows nothing by itself.
+  const forKeyboard = useRef(false)
   const [focused, setFocused] = useState(false)
   const { isFocusVisible } = useFocusVisible()
 
   // The keyboard's focus shows it at once. React Aria's modality is set by the key before the focus moves, so it is
   // read once both have rendered, and only as either changes: Esc closes it, and it stays closed while the focus stays.
-  const openNow = useEffectEvent(() => state.open(true))
+  const openNow = useEffectEvent(() => {
+    forKeyboard.current = true
+    state.open(true)
+  })
   useEffect(() => {
     if (focused && isFocusVisible) openNow()
   }, [focused, isFocusVisible])
@@ -57,7 +62,7 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
     },
     onHoverEnd: () => {
       hovered.current = false
-      if (!focused) state.close()
+      if (!forKeyboard.current) state.close()
     },
   })
 
@@ -65,6 +70,7 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
   // coming back up.
   const closeOnPress = () => {
     hovered.current = false
+    forKeyboard.current = false
     state.close(true)
   }
 
@@ -76,6 +82,7 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
     onFocus: () => setFocused(true),
     onBlur: () => {
       setFocused(false)
+      forKeyboard.current = false
       if (!hovered.current) state.close(true)
     },
     onPointerDownCapture: closeOnPress,
@@ -85,7 +92,9 @@ export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
   // The tooltip's id, which a button with keys is described by; React Aria's types leave it out, though it passes it on
   const tooltipDom = { id }
 
-  const tooltip = (
+  // Drawn only while open: it has no exit animation, and React Aria's wait for one never ends when it opens and closes
+  // before its box is placed (as when another tooltip opening closes it), which left it on the page.
+  const tooltip = state.isOpen && (
     <TooltipTriggerStateContext.Provider value={state}>
       <AriaTooltip {...tooltipDom} triggerRef={target} placement="bottom" offset={6} className={styles.tooltip}>
         <OverlayArrow className={styles.arrow}>

@@ -30,7 +30,7 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
     <header className={styles.bar}>
       {navigation && (
         <span className={styles.controls}>
-          <IconButton variant="quiet" icon="menu" label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }} />
+          <IconButton icon="menu" label={t('frame.navigation')} aria-expanded={navigation.open} onPress={navigation.onToggle} {...{ [NAVIGATION_BUTTON]: true }} />
         </span>
       )}
       <Link className={styles.brand} to="/">

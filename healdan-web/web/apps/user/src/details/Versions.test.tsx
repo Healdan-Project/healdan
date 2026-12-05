@@ -318,6 +318,12 @@ describe('Versions', () => {
     expect(getComputedStyle(disclosure('3 Earlier in Version 2')).color).toBe('rgb(12, 105, 192)')
   })
 
+  // The selection's face holds --hd-text only (tokens.css): on the row a # named, the disclosure takes it
+  it('draws the disclosure in the text colour on the row a # named', () => {
+    render(<Versions versions={rows} selected="2.3" />)
+    expect(getComputedStyle(disclosure('3 Earlier in Version 2')).color).toBe('rgb(29, 29, 31)')
+  })
+
   it("fills the newest version's dot", () => {
     expect(detailsCss).toMatch(/\.versionGroup::before\s*\{(?=[^}]*border:\s*2px solid var\(--hd-accent-text\))(?=[^}]*border-radius:\s*50%)/)
     expect(detailsCss).toMatch(/\.versionNewest::before\s*\{[^}]*background:\s*var\(--hd-accent-text\)/)
