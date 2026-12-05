@@ -4,6 +4,7 @@
 // Only the icons the screens use, so the bundle holds only those (tabler's barrel is tree-shaken by name).
 import { createElement, type SVGAttributes } from 'react'
 import {
+  IconAdjustmentsHorizontal,
   IconArchive,
   IconArrowsHorizontal,
   IconArrowDown,
@@ -53,11 +54,13 @@ import {
   IconLock,
   IconLockOpen,
   IconLogout,
+  IconLink,
   IconListSearch,
   IconMenu2,
   IconMail,
   IconMinus,
   IconPencil,
+  IconPencilCheck,
   IconPhoto,
   IconPlus,
   IconPresentation,
@@ -82,6 +85,7 @@ import {
 import styles from './icons.module.css'
 
 export const icons = {
+  adjustments: IconAdjustmentsHorizontal,
   archive: IconArchive,
   arrowDown: IconArrowDown,
   arrowLeft: IconArrowLeft,
@@ -128,6 +132,7 @@ export const icons = {
   history: IconHistory,
   key: IconKey,
   dock: IconLayoutSidebarRight,
+  link: IconLink,
   listSearch: IconListSearch,
   lock: IconLock,
   lockOpen: IconLockOpen,
@@ -136,6 +141,7 @@ export const icons = {
   menu: IconMenu2,
   minus: IconMinus,
   pencil: IconPencil,
+  pencilCheck: IconPencilCheck,
   picture: IconPhoto,
   plus: IconPlus,
   presentation: IconPresentation,

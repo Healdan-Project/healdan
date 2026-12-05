@@ -13,6 +13,7 @@ import {
 import { Icon, type IconName } from '../icons'
 import { Button, type ButtonProps } from './Button'
 import styles from './Menu.module.css'
+import { Tooltip } from './Tooltip'
 
 export interface MenuProps {
   /** What the button that opens the menu shows. */
@@ -23,13 +24,18 @@ export interface MenuProps {
   variant?: ButtonProps['variant']
   /** The button doesn't open the menu */
   isDisabled?: boolean
+  /** A tooltip on the button, for one that is only an icon: its words are the button's name, as a rule */
+  tooltip?: string
+  /** The key that does the same, shown in the tooltip */
+  keys?: string
   children: ReactNode
 }
 
-export function Menu({ label, children, ...rest }: MenuProps) {
+export function Menu({ label, children, tooltip, keys, ...rest }: MenuProps) {
+  const trigger = <Button {...rest}>{label}</Button>
   return (
     <MenuTrigger>
-      <Button {...rest}>{label}</Button>
+      {tooltip ? <Tooltip label={tooltip} keys={keys}>{trigger}</Tooltip> : trigger}
       <Popover className={styles.popover}>
         <AriaMenu className={styles.menu}>{children}</AriaMenu>
       </Popover>

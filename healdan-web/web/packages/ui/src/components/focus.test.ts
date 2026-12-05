@@ -11,6 +11,7 @@ describe('focus style', () => {
   it('finds the components stylesheets', () => {
     expect(Object.keys(sheets).sort()).toEqual([
       './Button.module.css',
+      './ButtonGroup.module.css',
       './Choices.module.css',
       './ColumnsPanel.module.css',
       './ComboBox.module.css',
@@ -18,6 +19,7 @@ describe('focus style', () => {
       './Dialog.module.css',
       './Fields.module.css',
       './GroupChip.module.css',
+      './IconButton.module.css',
       './Menu.module.css',
       './Overlay.module.css',
       './ProgressBar.module.css',
@@ -28,6 +30,7 @@ describe('focus style', () => {
       './Tabs.module.css',
       './Toast.module.css',
       './ToggleButtons.module.css',
+      './Tooltip.module.css',
       './Tray.module.css',
       './Tree.module.css',
       './VisuallyHidden.module.css',
@@ -38,7 +41,8 @@ describe('focus style', () => {
     it(`${file} uses the shared focus outline on focus-visible`, () => {
       // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
       const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
-      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip'].map((name) => `./${name}.module.css`)
+      // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus
+      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a
         // group's chip are never focused

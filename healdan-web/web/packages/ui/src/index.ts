@@ -4,6 +4,9 @@
 import './tokens.css'
 
 export { Button, type ButtonProps } from './components/Button'
+export { ButtonGroup, type ButtonGroupProps } from './components/ButtonGroup'
+export { IconButton, type IconButtonProps } from './components/IconButton'
+export { TOOLTIP_DELAY, Tooltip, type TooltipProps } from './components/Tooltip'
 export { Menu, MenuItem, MenuSeparator, type MenuProps } from './components/Menu'
 export { ContextMenu, ItemContextMenu, type ContextMenuProps, type ItemMenu } from './components/ContextMenu'
 export { Tree, type TreeNode, type TreeProps } from './components/Tree'

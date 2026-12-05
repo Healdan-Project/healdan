@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import '../tokens.css'
@@ -118,5 +119,21 @@ describe('Menu', () => {
     expect(linkStyle.color).toBe(plainStyle.color)
     // jsdom has no :visited, so the rule is read: a visited link keeps the item's colour, however the rule is laid out
     expect(menuCss).toMatch(/\.item:visited\s*\{[^}]*\bcolor:\s*var\(--hd-text\)/)
+  })
+
+  it('shows a tooltip on its trigger when given one, and still opens', async () => {
+    const user = userEvent.setup()
+    render(
+      <Menu label={<Icon name="dots" />} aria-label="More" tooltip="More">
+        <MenuItem id="rename">Rename</MenuItem>
+      </Menu>,
+    )
+    const trigger = screen.getByRole('button', { name: 'More' })
+    await user.hover(trigger)
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe('More')
+    await user.click(trigger)
+    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeTruthy()
+    // A press closes the tooltip
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

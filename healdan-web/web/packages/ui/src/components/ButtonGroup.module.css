@@ -1,0 +1,38 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* One outlined bar: the buttons' edges overlap by a pixel, so each divider is one line of the secondary button's edge, and
+   only the ends are rounded. A button may sit in the box its tooltip wraps it in (Tooltip.module.css). */
+.group {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.group > button,
+.group > * > button {
+  border-radius: 0;
+}
+
+.group > :not(:first-child) > button,
+.group > button:not(:first-child) {
+  margin-inline-start: -1px;
+}
+
+.group > :first-child > button,
+.group > button:first-child {
+  border-start-start-radius: var(--hd-radius);
+  border-end-start-radius: var(--hd-radius);
+}
+
+.group > :last-child > button,
+.group > button:last-child {
+  border-start-end-radius: var(--hd-radius);
+  border-end-end-radius: var(--hd-radius);
+}
+
+/* The one pointed at or focused draws over its neighbours, so its whole edge and ring show */
+.group > :hover,
+.group > :focus-within {
+  position: relative;
+  z-index: 1;
+}

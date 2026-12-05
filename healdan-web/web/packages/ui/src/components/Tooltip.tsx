@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
+import { useFocusVisible, useHover } from 'react-aria'
+import { OverlayArrow, Tooltip as AriaTooltip, TooltipTriggerStateContext } from 'react-aria-components'
+import { useTooltipTriggerState } from 'react-stately'
+import styles from './Tooltip.module.css'
+
+/** How long the pointer rests on a button before its name shows; once one has shown, the next shows at once */
+export const TOOLTIP_DELAY = 500
+
+export interface TooltipProps {
+  /** The words it shows: the button's name, as a rule */
+  label: string
+  /** The key that does the same, shown after the label as a chip: "Enter", "Space" */
+  keys?: string
+  /** The button it names: a Button, or a menu's trigger */
+  children: ReactNode
+}
+
+/**
+ * What a tooltip's button and its box need: the box takes the pointer (a disabled button takes none in some browsers) and
+ * the focus as it bubbles; `describedBy` is the tooltip's id while it shows keys.
+ */
+export function useTooltip({ label, keys }: Omit<TooltipProps, 'children'>) {
+  const state = useTooltipTriggerState({ delay: TOOLTIP_DELAY })
+  const target = useRef<HTMLSpanElement>(null)
+  const id = useId()
+  const hovered = useRef(false)
+  const [focused, setFocused] = useState(false)
+  const { isFocusVisible } = useFocusVisible()
+
+  // The keyboard's focus shows it at once. React Aria's modality is set by the key before the focus moves, so it is
+  // read once both have rendered, and only as either changes: Esc closes it, and it stays closed while the focus stays.
+  const openNow = useEffectEvent(() => state.open(true))
+  useEffect(() => {
+    if (focused && isFocusVisible) openNow()
+  }, [focused, isFocusVisible])
+
+  // Esc closes it and goes on to whatever is round it, so a dialog or a pane closes in the same press. React Aria's own
+  // trigger stops the key, which would take two presses.
+  const closeNow = useEffectEvent(() => state.close(true))
+  useEffect(() => {
+    if (!state.isOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeNow()
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [state.isOpen])
+
+  const { hoverProps } = useHover({
+    onHoverStart: () => {
+      hovered.current = true
+      state.open(false)
+    },
+    onHoverEnd: () => {
+      hovered.current = false
+      if (!focused) state.close()
+    },
+  })
+
+  // A press closes it, by the pointer or the keys
+  const closeOnPress = () => {
+    hovered.current = false
+    state.close(true)
+  }
+
+  // The box's props, but its ref, which the box takes as `targetRef`. The hover's are the pointer's enter and leave alone,
+  // so none is overwritten.
+  const targetProps = {
+    ...hoverProps,
+    className: styles.target,
+    onFocus: () => setFocused(true),
+    onBlur: () => {
+      setFocused(false)
+      if (!hovered.current) state.close(true)
+    },
+    onPointerDown: closeOnPress,
+    onKeyDown: closeOnPress,
+  }
+
+  // The tooltip's id, which a button with keys is described by; React Aria's types leave it out, though it passes it on
+  const tooltipDom = { id }
+
+  const tooltip = (
+    <TooltipTriggerStateContext.Provider value={state}>
+      <AriaTooltip {...tooltipDom} triggerRef={target} placement="bottom" offset={6} className={styles.tooltip}>
+        <OverlayArrow className={styles.arrow}>
+          <svg width={10} height={5} viewBox="0 0 10 5" aria-hidden="true">
+            <path d="M0 5 L5 0 L10 5 Z" />
+          </svg>
+        </OverlayArrow>
+        {label}
+        {keys && (
+          <>
+            {' '}
+            <kbd className={styles.keys}>{keys}</kbd>
+          </>
+        )}
+      </AriaTooltip>
+    </TooltipTriggerStateContext.Provider>
+  )
+
+  return { targetProps, targetRef: target, tooltip, describedBy: keys && state.isOpen ? id : undefined }
+}
+
+/**
+ * A button's name in a small dark box below it: after the pointer rests on it for half a second, at once on the keyboard's
+ * focus. It wraps a button in a box that takes the pointer, so a disabled button still shows its name. Screens use it
+ * through IconButton, or Menu's `tooltip`; never React Aria's tooltip directly.
+ */
+export function Tooltip({ label, keys, children }: TooltipProps) {
+  const { targetProps, targetRef, tooltip } = useTooltip({ label, keys })
+  return (
+    <span {...targetProps} ref={targetRef}>
+      {children}
+      {tooltip}
+    </span>
+  )
+}

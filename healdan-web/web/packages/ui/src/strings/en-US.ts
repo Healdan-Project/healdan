@@ -201,6 +201,9 @@ export const enUS = {
   'doc.actions': 'Document Actions',
   'doc.notFound': 'No document # {n} that you can see.',
   'matters.title': '{matters}',
+  // A key that does what a button does, shown in its tooltip (web polish spec §5.3)
+  'keys.enter': 'Enter',
+  'keys.space': 'Space',
   'common.loading': 'Loading…',
   'common.working': 'Working…',
   'common.tryAgain': 'Try Again',

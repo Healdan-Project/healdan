@@ -1,0 +1,26 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* An icon button: Button's faces, sized for an icon alone, or an icon and a badge (web polish spec §5.3) */
+.regular > button,
+.small > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hd-space-2);
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+.regular > button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+}
+
+/* A row's, as the Versions rows' */
+.small > button {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 var(--hd-space-2);
+}

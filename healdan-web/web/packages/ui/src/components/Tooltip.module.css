@@ -1,0 +1,45 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The box round a button with a tooltip: it takes the pointer for the button, which a disabled button doesn't in some
+   browsers, so the tooltip still shows (web polish spec §5.3) */
+.target {
+  display: inline-flex;
+}
+
+.target > button[data-disabled] {
+  pointer-events: none;
+}
+
+/* A small dark box below the button, with an arrow to it (web polish spec §5.3) */
+.tooltip {
+  z-index: 300;
+  max-width: 280px;
+  padding: var(--hd-space-2) var(--hd-space-3);
+  border-radius: 5px;
+  background: var(--hd-tooltip);
+  color: var(--hd-on-tooltip);
+  font-size: var(--hd-font-size-small);
+  line-height: var(--hd-line-height);
+  box-shadow: 0 2px 8px var(--hd-scrim);
+  pointer-events: none;
+}
+
+.arrow svg {
+  display: block;
+  fill: var(--hd-tooltip);
+}
+
+.tooltip[data-placement='top'] .arrow svg {
+  transform: rotate(180deg);
+}
+
+/* The key that does the same: a chip on the tooltip in its own text's colour */
+.keys {
+  margin-inline-start: var(--hd-space-1);
+  padding: 0 var(--hd-space-2);
+  border: 1px solid color-mix(in srgb, var(--hd-on-tooltip) 40%, transparent);
+  border-radius: var(--hd-radius-small);
+  background: color-mix(in srgb, var(--hd-on-tooltip) 15%, transparent);
+  font: inherit;
+}
