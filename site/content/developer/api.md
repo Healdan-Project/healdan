@@ -1751,11 +1751,16 @@ as in the public API (`IndexDocument`: `id`, `docNumber`, `fileName` and `matter
   a reindex's end and a waiting reindex's cancel, and once a run of LogicalDOC's Indexer has ended; `entries`, the index's entries, documents' and shortcuts' alike, and
   `bytes`, the size of its folder, each null where it can't be read; `health`, as the Dashboard's Search Index tile
   gives it (`ok` or `attention`, with its `detail`); and `indexer`, LogicalDOC's Indexer as `GET /v1/admin/jobs` gives
-  it, with `runRefusal`, the sentence `POST /v1/admin/search-index/run` would refuse with now, or null.
+  it, with `runRefusal`, the sentence `POST /v1/admin/search-index/run` would refuse with now, or null. Beside them,
+  `unreadable` is how many of the indexed had text that couldn't be read, counted at each request.
 - **`GET /v1/admin/search-index/failed`** and **`/waiting`** are pages (`offset`, `limit`, `total`) of the documents
   that couldn't be indexed, the latest error first, each with its `reason` and `when`, and of those waiting, by id,
   the order they were filed in, each with `lastChanged`, when the document last changed, which a bulk mark to index
   doesn't move.
+- **`GET /v1/admin/search-index/unreadable`** is a page of the documents indexed though Healdan's readers (PDF, Word,
+  Excel, PowerPoint and email) couldn't read their current file version, the latest failure first, each an
+  `IndexFailure` with the reader's `reason` and `when`. A document leaves it when its file is read, when it gets a new
+  version or is marked to be indexed again, and when it's deleted. A file that reads cleanly with no text isn't one.
 - **`GET /v1/admin/search-index/history`** is a page of the index's events (`IndexHistoryPage`: `items`,
   `nextCursor` and `readBackTo`), newest first: each `event.indexed` (`indexed`) and `event.indexed.error` (`failed`)
   row of LogicalDOC's document history, whoever wrote it, with the document, the `reason` for `failed` only (an
@@ -1781,6 +1786,12 @@ as in the public API (`IndexDocument`: `id`, `docNumber`, `fileName` and `matter
   index doesn't answer a write check), it's `409 refused`, "The search index can't be written just now. Try again
   later.". Either way nothing is written, set to Skip, counted or recorded, and the document stays as it was. Any other
   failure is the document's own, `failed`, never a `500`.
+- **`POST /v1/admin/search-index/unreadable/{docNumber}/retry`** is **Try Again** on Text Couldn't Be Read: it reads the
+  file again and indexes the document while the request waits, answering `TextRetry`, `outcome` `read`, `unreadable`
+  with the reader's new `reason`, or `failed` when the index couldn't take it, with why, `200` whichever way, and for
+  `read` and `unreadable` writes the History tab's `indexed` row as the caller. A document that isn't among those whose
+  text couldn't be read is `409 refused`, "This document's text has been read since, or it's no longer indexed.", and
+  the `404`, `503 storage-unreachable` and index's `409` are Couldn't Be Indexed's Try Again's.
 - **`POST /v1/admin/reindex/preview`** takes the body `POST /v1/admin/reindex` takes (`ReindexScope`), checks it as
   that route does, and changes nothing. It answers `ReindexPreview`: the `name` the reindex would have, as
   `Matter 1001.1 Charter Dispute`, `Folder Pleadings in 1001.1 Charter Dispute`, `Store Client Work`,
@@ -1817,8 +1828,8 @@ as in the public API (`IndexDocument`: `id`, `docNumber`, `fileName` and `matter
   ended is `409 refused`, "This reindex has ended.", and an id no reindex of the caller's tenant has is `404`.
 - **What's recorded:** `reindex.started` in the start's transaction, aimed at the matter, folder or Store by its id,
   or at `documents` or `everything` with none, named by the reindex's name, with `kind`, `documents` (its total) and
-  `emptyFirst`; `reindex.cancelled`, `index.retried` (with its `outcome`) and `index.skipped` straight after each,
-  the last two aimed at the document, named as `# 10412 Witness Statement.pdf`. The Dashboard's index counts, and so
+  `emptyFirst`; `reindex.cancelled`, `index.retried` (with its `outcome`), `index.reread` (with its `outcome`) and
+  `index.skipped` straight after each, the last three aimed at the document, named as `# 10412 Witness Statement.pdf`. The Dashboard's index counts, and so
   the Admin app's left pane, follow Try Again, Skip and a reindex's end at their next read.
 
 ## Healdan's Own Client

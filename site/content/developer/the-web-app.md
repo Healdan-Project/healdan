@@ -168,8 +168,9 @@ Errors, Server Log, Audit Trail and Background Jobs, so far. **Classic Interface
    has `backend-unreachable`, **Errors** `errors`, and **Background Jobs** `job-failed` and `job-overdue`. The pane
    reads them with `useDashboardCounts` (`queries.ts`), only while an entry it
    shows has a `count`: the Dashboard's own query, under its key, asked as the frame loads and at each return to the
-   window, with no timer of its own, so the counts come every 30 seconds only while the Dashboard is open and polls
-   (the spec's section 7.2 keeps the 30-second asks to the Dashboard and running jobs). `aria-current="page"` marks
+   window, with no timer of its own, so the counts come every 30 seconds only while the Dashboard or Errors is open
+   and polls (the spec's section 7.2 keeps the 30-second asks to the Dashboard and running jobs; issue #336 added
+   Errors). `aria-current="page"` marks
    the open entry:
    the Dashboard at `/` only, and any other at its address and the pages under it.
 4. Point what led to the Classic Interface at it: the Dashboard's links, which the server gives (`AttentionItem.link`
@@ -370,7 +371,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
     `?id=`. **Mark Resolved** and **Reopen** are one button whose words follow the fault, so the focus stays on it, and
     `errorChanged` puts the answer in place and invalidates the list and the Dashboard's query, which the left pane's
     count reads. A `404` on either makes the fault's own query stale, so its details say it has gone, and the focus
-    the button had goes to them.
+    the button had goes to them. The list, the open fault and, through `useErrorCounts`, the Dashboard's query are
+    asked every 30 seconds (`POLL_MS`) while the page is visible (issue #336).
   - **The Server Log** (`useLogLines.ts`, `LogLines.tsx`, `logQueries.ts`): `useLogLines(name, level, q)` reads the
     newest entries, then, while following, the page is visible and the person hasn't paused, what's new every
     `FOLLOW_MS` (3 seconds) from the last answer's `after`, at once again while an answer isn't `atEnd`, `QUICK_READS`
@@ -427,7 +429,7 @@ What the screens from Phase 2 on share (the spec's section 7.2):
     own (`errorRoutes`, `logRoutes`, `auditRoutes`, `jobRoutes`) that its tests spread, never in `defaultRoutes()`, so
     screens built side by side merge without a conflict.
 - **The Search Index** is `views/SearchIndexView.tsx` and `index/`, at `/admin/search-index`, the open tab
-  (`?tab=waiting` or `?tab=history`; Couldn't Be Indexed without one) and the Reindex dialog in the address's search
+  (`?tab=unreadable`, `?tab=waiting` or `?tab=history`; Couldn't Be Indexed without one) and the Reindex dialog in the address's search
   (`SearchIndexSearch`, `searchIndexSearch` in `addresses.ts`).
   - **The heading** (`useSearchIndex(poll, askedAt)`) draws the counts, the health and the Indexer's runs. It's asked
     every `INDEXER_POLL_MS` (5 seconds) while the Indexer runs (`indexerRunning`: `job.running`, or `runRefusal` set
@@ -457,7 +459,9 @@ What the screens from Phase 2 on share (the spec's section 7.2):
     table wider than its box is in a `lists/SidewaysBox`, which while it scrolls sideways is a named region and a Tab
     stop ("Waiting (Scrolls Sideways)"), checked after each render and through a `ResizeObserver`, the vertical rule
     `SearchPicker` follows turned sideways. Each Couldn't Be Indexed row's line keeps the row as it was when its button
-    was pressed, so it goes once a later read gives the row another reason or time.
+    was pressed, so it goes once a later read gives the row another reason or time. **Text Couldn't Be Read**
+    (`UnreadableList.tsx`, issue #336) is the same kind of table with Try Again alone (`retryText`), its outcome
+    `read`, `unreadable` or `failed` said in the row and a toast, its refusal through `FailedList`'s `RowRefusal`.
   - **The Reindex dialog** (`ReindexDialog.tsx`, `ReindexChoices.tsx`, `reindexQueries.ts`, `reindexText.ts`) is drawn
     by the page while the address has `reindex` (`documents`, `folder`, `matter`, `store` or `everything`), with `id`
     and, for a folder, `matter`, and keyed by them, so another address opens it afresh. `reindexHref(kind, id?,

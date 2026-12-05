@@ -855,6 +855,21 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     document still couldn't be indexed, and evicts the document from the second-level cache. Both are recorded with
     `recordAfter`, `index.retried` with its `outcome` and `index.skipped`, aimed at `document` by its id and named `#
     10412 Witness Statement.pdf`.
+  - **Text that couldn't be read** (issue #336). Healdan's readers, `parser.PdfParser` (in place of LogicalDOC's
+    `PDFParser` for `pdf`, through the `Parser` extension `healdanParserPdf`; the same text on success, and it loads
+    the file once, so a PDF with only an owner's password is read), `WordParser`, `ExcelParser`, `PowerPointParser` and
+    `EmailParser`, answer no text for a file they can't read, as before, but go through `TextReads`: one error naming
+    the document, `Couldn't read the text of document <id> "<file name>": <reason>`, which `ErrorFingerprint` finds
+    as a document the error names, with the file name in double quotes, which the fingerprint leaves out; then, for the
+    document's current file version, a row in `hd_unreadable_text` (`V15__unreadable_text.sql`: the document, its
+    tenant, the file version, the reason, cut to 1,000 characters, and when), put with `on conflict (hd_docid)` inside
+    a savepoint (`UnreadableTexts`). A read of the current version that succeeds deletes the row. An interruption,
+    LogicalDOC's timeout on a reader, is a warn and no row. `IndexCounts.unreadable` lists a row only while its
+    document is live, indexed, not archived and at the row's file version, so a new version, a mark to index again and
+    the Trash take it off the list by themselves; `TrashDestroyer` deletes the row with the document.
+    `IndexReview.reread` is Try Again for one: `DocumentIndexing.index`, then `read` or `unreadable` by whether the
+    row is still there, `IndexEventRows.indexed`, and `index.reread` recorded with `recordAfter`, with Try Again's
+    handling of a storage outage and an index that can't be written.
   - **`IndexEventRows`** writes `event.indexed` and `event.indexed.error` (with the failure's message as its
     comment) as `DocumentManager.recordIndexingError` writes its own row, with the folder's path, in the caller's
     transaction, and, for a session this node has open, its address and device; a document that no longer exists gets

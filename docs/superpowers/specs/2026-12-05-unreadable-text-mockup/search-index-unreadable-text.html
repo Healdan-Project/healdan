@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Admin app mockup: Text Couldn't Be Read</title>
+<style>:root{--border:#d1d1d6;--text-secondary:#6e6e73;--bg-secondary:#fff;--bg-tertiary:#e5e5e7}body{margin:24px auto;max-width:1340px;padding:0 24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#1d1d1f;background:#f5f5f7}.subtitle{color:var(--text-secondary)}.options{display:flex;flex-direction:column;gap:.75rem}.option{display:flex;gap:1rem;align-items:flex-start;background:#fff;border:1px solid var(--border);border-radius:10px;padding:1rem}.option .letter{flex:none;width:28px;height:28px;border-radius:6px;background:var(--bg-tertiary);display:flex;align-items:center;justify-content:center;font-weight:600}.option h3{margin:0 0 .25rem;font-size:1rem}.option p{margin:0;color:var(--text-secondary);font-size:.9rem}</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<style>
+.hd-wrap{width:100%;overflow:hidden;border-radius:10px;border:1px solid var(--border);margin:.5rem 0 1.75rem;background:#fff}
+.hd-app{position:relative;width:1280px;transform-origin:0 0;font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#1D1D1F;background:#fff;
+--a:#0C69C0;--a-soft:#E6F0FA;--side:#F5F5F7;--line:#E5E5EA;--second:#6E6E73;--third:#8E8E93;--ok:#1E7B34;--ok-bg:#E8F5EC;--warn:#9A5B00;--warn-bg:#FFF6E5;--bad:#9B1C11;--bad-bg:#FDF0EE;--matter:#8A5A00;--client:#5B5FC7}
+.hd-app *{box-sizing:border-box}
+.hd-app i.ti{font-size:16px;line-height:1}
+.hd-app h1,.hd-app h2,.hd-app h3,.hd-app h4,.hd-app p{margin:0;padding:0;color:inherit;font:inherit}
+.top{display:flex;align-items:center;gap:16px;height:52px;padding:0 16px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;width:216px;font-weight:600;font-size:15px}
+.brand small{font-size:12px;font-weight:500;color:var(--a);background:var(--a-soft);border-radius:4px;padding:1px 6px}
+.mark{width:20px;height:22px}
+.find{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid #C7C7CC;border-radius:8px;color:var(--third)}
+.right{margin-left:auto;display:flex;align-items:center;gap:16px;color:var(--second);font-size:12.5px}
+.right span{display:flex;align-items:center;gap:5px}
+.avatar{width:28px;height:28px;border-radius:50%;background:#D9E7F7;color:var(--a);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px}
+.body{display:grid;grid-template-columns:232px 1fr}
+.nav{background:var(--side);border-right:1px solid var(--line);padding:10px 8px}
+.sec{font-size:11px;font-weight:600;color:var(--second);text-transform:uppercase;letter-spacing:.04em;margin:14px 8px 4px}
+.ni{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px}
+.ni i{color:var(--second)}
+.ni.on{background:var(--a-soft);color:var(--a);font-weight:500}.ni.on i{color:var(--a)}
+.ni b{margin-left:auto;font-size:11px;font-weight:600;color:var(--warn);background:var(--warn-bg);border-radius:9px;padding:0 6px}
+.page{padding:16px 24px 24px;min-width:0}
+.crumb{color:var(--second);font-size:12px;margin-bottom:2px}.crumb b{color:var(--a);font-weight:400}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.head h1{font-size:20px;font-weight:600}
+.head>span{color:var(--second)}
+.push{margin-left:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid #C7C7CC;font-size:12.5px;background:#fff;white-space:nowrap}
+.btn.pri{background:var(--a);border-color:var(--a);color:#fff}.btn.pri i{color:#fff}
+.btn.dan{color:var(--bad)}.btn.dan i{color:var(--bad)}
+.bar2{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.fld{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:1px solid #C7C7CC;border-radius:6px;font-size:12.5px;color:var(--second);background:#fff;white-space:nowrap}
+.fld.w{width:240px}
+.hd-app table{width:100%;border-collapse:collapse;table-layout:auto}
+.hd-app th{font-size:11.5px;font-weight:500;color:var(--second);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.hd-app td{padding:0 8px;height:32px;border-bottom:1px solid #F2F2F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.hd-app td.n,.hd-app th.n{text-align:right;font-variant-numeric:tabular-nums}
+.hd-app td.m{color:var(--second)}
+.hd-app tr.sel td{background:#DCEAF8}
+.num{display:inline-flex;align-items:center;gap:6px;font-weight:500}.num i{color:var(--matter)}
+.tabsl{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tl{padding:7px 12px;color:var(--second);font-weight:500;border-bottom:2px solid transparent}
+.tl.on{color:var(--a);border-color:var(--a)}
+.lab{font-size:11px;font-weight:600;color:var(--second);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+.c{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px}.kv span:nth-child(odd){color:var(--second)}
+.note{display:flex;gap:7px;align-items:flex-start;padding:8px 10px;border-radius:7px;background:var(--side);color:var(--second);font-size:12px}
+.note.w{background:var(--warn-bg);color:var(--warn)}.note i{margin-top:1px}
+.tn{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px}
+.tn i{color:var(--a)}.tn.s i{color:var(--second)}.tn.mat i{color:var(--matter)}
+.tn.sel{background:#DCEAF8}
+.tn em{margin-left:auto;font-style:normal;font-size:11px;color:var(--second)}
+.tn .ti-lock{color:var(--warn);font-size:13px}
+.pick{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:122px;height:26px;padding:0 8px;border:1px solid #C7C7CC;border-radius:6px;background:#fff}
+.chip{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--side);color:var(--second)}
+.scrim{position:absolute;inset:0;background:rgb(0 0 0 / 30%)}
+.dlg{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:760px;background:#fff;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0 / 25%);padding:18px 20px}
+.dlg h2{font-size:17px;font-weight:600;margin-bottom:12px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.f label{display:block;font-size:12px;color:var(--second);margin-bottom:3px}
+.f div{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 9px;border:1px solid #C7C7CC;border-radius:6px}
+.f.t div{height:52px;align-items:flex-start;padding-top:6px}
+.span{grid-column:1 / -1}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 1.5rem}
+.cols h3{margin:0 0 .35rem}.cols ul{margin:0;padding-left:1.1rem}.cols li{margin:.2rem 0}
+</style><style>
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.big{font-size:21px;font-weight:600}.c small{display:block;color:var(--second);font-size:12px;margin-top:1px}
+.prog{height:6px;background:#EDEDF0;border-radius:3px;overflow:hidden;margin:7px 0 5px}.prog u{display:block;height:100%;background:var(--a)}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px}.st:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.st.w{color:var(--warn)}.st.w:before{background:#C77700}.st.o{color:var(--second)}.st.o:before{background:#AEAEB2}
+.radio{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px}.radio i{color:var(--second)}
+.radio.on{background:var(--a-soft)}.radio.on i{color:var(--a)}
+.radio em{margin-left:auto;font-style:normal;color:var(--second);font-size:12px}
+.gchip{display:inline-block;margin:0 4px 4px 0;padding:2px 8px;border-radius:10px;background:var(--side)}
+.gchip.ad{background:var(--bad-bg);color:var(--bad)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bk{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.bkh{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px}.bkh i{color:var(--second)}
+.acts{display:flex;gap:6px;margin-top:9px}
+</style>
+<style>
+.tiles{grid-template-columns:repeat(5,1fr)}
+.lvl{display:inline-block;min-width:44px;text-align:center;font-size:11px;font-weight:600;border-radius:4px;padding:1px 5px}
+.lvl.e{color:var(--bad);background:var(--bad-bg)}
+.det{border:1px solid var(--line);border-top:0;background:#FAFAFB;padding:10px 12px}
+.det pre{margin:6px 0 8px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:6px;font:11.5px/1.45 ui-monospace,Menlo,monospace;overflow:hidden;white-space:pre-wrap}
+.about{color:var(--second);margin:0 0 10px;max-width:900px}
+.rowline td{height:auto;padding:4px 8px 8px;color:var(--second);white-space:normal}
+.rowline td b{color:var(--ok);font-weight:500}
+.hd-app td.w{white-space:normal;max-width:360px}
+.new{outline:2px dashed #C77700;outline-offset:3px;border-radius:6px}
+.legend{display:inline-block;width:14px;height:10px;outline:2px dashed #C77700;border-radius:3px;margin:0 4px 0 2px}
+</style>
+<h2>Search Index: documents whose text couldn’t be read (#336)</h2>
+<p class="subtitle">For your OK before I build it. What’s new is outlined in a dashed line <span class="legend"></span>. Numbers are invented; the first row is the walkthrough’s fake PDF.</p>
+<h3>1 · The new tab, with a fifth figure in the heading</h3>
+<div class="hd-wrap"><div class="hd-app"><div class="top"><div class="brand"><svg class="mark" viewBox="0 0 216 250"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/><polygon points="40,68 129,98 129,202 40,168" fill="#fff"/><polygon points="64,52 153,82 153,186 64,152" fill="#fff" opacity=".85"/><polygon points="88,36 177,66 177,170 88,136" fill="#fff" opacity=".7"/></svg>Healdan <small>Admin</small></div><div class="find"><i class="ti ti-search"></i>Find a client, matter or person</div><div class="right"><span><i class="ti ti-arrow-up-right"></i>Open Healdan</span><span><i class="ti ti-help"></i>Help</span><div class="avatar">SO</div></div></div><div class="body"><div class="nav"><div class="ni"><i class="ti ti-layout-dashboard"></i>Dashboard</div><div class="sec">Firm</div><div class="ni"><i class="ti ti-building"></i>Clients</div><div class="ni"><i class="ti ti-briefcase"></i>Matters</div><div class="ni"><i class="ti ti-template"></i>Workspace Templates</div><div class="sec">People</div><div class="ni"><i class="ti ti-user"></i>Users</div><div class="ni"><i class="ti ti-users-group"></i>Groups</div><div class="ni"><i class="ti ti-login-2"></i>Sign-In Providers</div><div class="sec">Storage</div><div class="ni"><i class="ti ti-archive"></i>Stores</div><div class="ni"><i class="ti ti-database"></i>Backends<b>3</b></div><div class="sec">Search</div><div class="ni on"><i class="ti ti-file-search"></i>Search Index<b>2</b></div><div class="sec">Monitoring</div><div class="ni"><i class="ti ti-file-text"></i>Server Log</div><div class="ni"><i class="ti ti-circle-x"></i>Errors<b>14</b></div><div class="ni"><i class="ti ti-history"></i>Audit Trail</div><div class="ni"><i class="ti ti-clock-play"></i>Background Jobs</div><div class="sec">Other</div><div class="ni"><i class="ti ti-settings"></i>Settings</div><div class="ni"><i class="ti ti-external-link"></i>Classic Interface</div></div><div class="page"><div class="head"><h1>Search Index</h1><span class="push" style="display:flex;gap:6px"><span class="btn"><i class="ti ti-clock-play"></i>Run Indexer Now</span><span class="btn"><i class="ti ti-refresh"></i>Reindex…</span></span></div><div class="tiles"><div class="c"><div class="big">1,277</div><small>Indexed · 1,281 entries · 412 MB</small></div><div class="c"><div class="big">5</div><small>Waiting</small></div><div class="c"><div class="big" style="color:var(--warn)">2</div><small>Couldn’t Be Indexed</small></div><div class="c new"><div class="big" style="color:var(--warn)">3</div><small>Text Couldn’t Be Read</small></div><div class="c"><div style="margin-top:3px"><span class="st">Index Healthy</span></div><small style="margin-top:6px">Last run 5 Dec 2026, 10:30 · next 5 Dec 2026, 11:00</small></div></div><div class="tabsl"><div class="tl">Couldn’t Be Indexed (2)</div><div class="tl new on">Text Couldn’t Be Read (3)</div><div class="tl">Waiting (5)</div><div class="tl">History</div></div><p class="about">Each document whose file couldn’t be read, the latest first. It’s indexed by its name, doc # and properties, so search still finds it by those, but not by the words in it. Try Again reads it now; a new version, or a read that succeeds in a reindex, takes it off this list, and so does deleting it.</p><table><tr><th>Doc #</th><th>Title</th><th>Matter</th><th>Reason</th><th>When</th><th></th></tr><tr><td><b style="font-weight:500"># 60</b></td><td>Broken Test File.pdf</td><td class="m">1001.1 Charter Dispute</td><td class="w">The file isn’t a PDF the reader understands: End-of-File, expected line at offset 89</td><td class="m">5 Dec 2026, 09:14</td><td><span class="btn">Try Again</span></td></tr><tr><td><b style="font-weight:500"># 10412</b></td><td>Witness Statement.pdf</td><td class="m">1001.1 Charter Dispute</td><td class="w">The file needs a password to open</td><td class="m">5 Dec 2026, 08:31</td><td><span class="btn">Try Again</span></td></tr><tr><td><b style="font-weight:500"># 10398</b></td><td>Heads of Terms.docx</td><td class="m">1003.1 Share Purchase</td><td class="w">The file is damaged: Zip end header not found</td><td class="m">4 Dec 2026, 17:02</td><td><span class="btn">Try Again</span></td></tr><tr class="rowline"><td colspan="6">Still couldn’t be read: The file is damaged: Zip end header not found</td></tr></table></div></div></div></div>
+<h3>2 · Errors now names the document</h3>
+<div class="hd-wrap"><div class="hd-app"><div class="top"><div class="brand"><svg class="mark" viewBox="0 0 216 250"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/><polygon points="40,68 129,98 129,202 40,168" fill="#fff"/><polygon points="64,52 153,82 153,186 64,152" fill="#fff" opacity=".85"/><polygon points="88,36 177,66 177,170 88,136" fill="#fff" opacity=".7"/></svg>Healdan <small>Admin</small></div><div class="find"><i class="ti ti-search"></i>Find a client, matter or person</div><div class="right"><span><i class="ti ti-arrow-up-right"></i>Open Healdan</span><span><i class="ti ti-help"></i>Help</span><div class="avatar">SO</div></div></div><div class="body"><div class="nav"><div class="ni"><i class="ti ti-layout-dashboard"></i>Dashboard</div><div class="sec">Firm</div><div class="ni"><i class="ti ti-building"></i>Clients</div><div class="ni"><i class="ti ti-briefcase"></i>Matters</div><div class="ni"><i class="ti ti-template"></i>Workspace Templates</div><div class="sec">People</div><div class="ni"><i class="ti ti-user"></i>Users</div><div class="ni"><i class="ti ti-users-group"></i>Groups</div><div class="ni"><i class="ti ti-login-2"></i>Sign-In Providers</div><div class="sec">Storage</div><div class="ni"><i class="ti ti-archive"></i>Stores</div><div class="ni"><i class="ti ti-database"></i>Backends<b>3</b></div><div class="sec">Search</div><div class="ni"><i class="ti ti-file-search"></i>Search Index<b>2</b></div><div class="sec">Monitoring</div><div class="ni"><i class="ti ti-file-text"></i>Server Log</div><div class="ni on"><i class="ti ti-circle-x"></i>Errors<b>14</b></div><div class="ni"><i class="ti ti-history"></i>Audit Trail</div><div class="ni"><i class="ti ti-clock-play"></i>Background Jobs</div><div class="sec">Other</div><div class="ni"><i class="ti ti-settings"></i>Settings</div><div class="ni"><i class="ti ti-external-link"></i>Classic Interface</div></div><div class="page"><div class="head"><h1>Errors</h1><span>3 unresolved in the last 24 hours</span><span class="push" style="display:flex;gap:6px"><span class="btn">Unresolved</span><span class="btn">24 Hours</span></span></div>
+<table><tr><th></th><th>Message</th><th>Area</th><th class="n">Times</th><th>First Seen</th><th>Last Seen</th></tr>
+<tr class="sel"><td style="width:24px"><i class="ti ti-chevron-down"></i></td><td>Couldn’t read the text of document 60 (Broken Test File.pdf): End-of-File, expected line at offset 89</td><td class="m">Search Index</td><td class="n">1</td><td class="m">09:14</td><td class="m">09:14</td></tr>
+<tr><td colspan="6" style="padding:0;height:auto;max-width:none"><div class="det"><div class="kv" style="grid-template-columns:150px 1fr"><span>Level</span><span><span class="lvl e">Error</span></span><span>Logged By</span><span>com.logicaldoc.healdan.parser.PdfParser</span><span>Documents Named</span><span class="new" style="width:max-content"><span style="color:var(--a)"># 60 Broken Test File.pdf</span></span></div><pre>java.io.IOException: Error: End-of-File, expected line at offset 89
+  at org.apache.pdfbox.pdfparser.BaseParser.readLine(BaseParser.java:1145)
+  at org.apache.pdfbox.pdfparser.COSParser.parseHeader(COSParser.java:2734)
+  …</pre><div style="display:flex;gap:6px"><span class="btn"><i class="ti ti-check"></i>Mark Resolved</span><span class="btn"><i class="ti ti-file-text"></i>Show in Server Log</span></div></div></td></tr>
+<tr><td><i class="ti ti-chevron-right"></i></td><td>Couldn’t read the text of document 10412 (Witness Statement.pdf): The file needs a password to open</td><td class="m">Search Index</td><td class="n">1</td><td class="m">08:31</td><td class="m">08:31</td></tr>
+</table><p class="about" style="margin-top:10px"><i class="ti ti-refresh"></i> Asks again every 30 seconds while the page is open and showing, as Background Jobs does.</p></div></div></div></div>
+<script>
+(function(){
+  function fit(){document.querySelectorAll('.hd-wrap').forEach(function(w){var a=w.firstElementChild,s=Math.min(1,w.clientWidth/1280);a.style.transform='scale('+s+')';w.style.height=(a.offsetHeight*s)+'px';});}
+  addEventListener('resize',fit);fit();
+})();
+</script>
+<div class="cols">
+  <div><h3>How it behaves</h3><ul>
+    <li><b>Only a reader’s failure is listed.</b> A scanned PDF with no text in it reads cleanly and isn’t listed, and nothing is logged.</li>
+    <li><b>The document stays findable</b> by its name, doc # and properties, as today. It isn’t moved to Couldn’t Be Indexed.</li>
+    <li><b>Try Again</b> reads the file again now. If it reads, the row goes and a toast says “Read the text of # 10412 Witness Statement.pdf”; if not, the row says “Still couldn’t be read: …”, as row 10398 shows.</li>
+    <li><b>A row goes by itself</b> when a new version is filed (it’s read afresh), when a reindex reads it, or when the document is deleted.</li>
+    <li>Each failure logs one error naming the document, so <b>Errors’ Documents Named</b> links to it, and the Errors list asks again every 30 seconds.</li>
+  </ul></div>
+  <div><h3>What I’ve left out, unless you want it</h3><ul>
+    <li><b>No Skip or Dismiss.</b> Nothing is held back by these documents, so there’s nothing to skip. A file that will never read (like the fake PDF) stays listed until it’s replaced or deleted.</li>
+    <li><b>Not in the left pane’s count or the Dashboard’s Needs Attention</b>, which stay Couldn’t Be Indexed only, so a file that will never read doesn’t nag forever.</li>
+    <li>Readers covered: PDF, Word, Excel, PowerPoint and email (.eml, .msg). Other formats are read by LogicalDOC’s own readers, which don’t report a failure.</li>
+  </ul></div>
+</div>
