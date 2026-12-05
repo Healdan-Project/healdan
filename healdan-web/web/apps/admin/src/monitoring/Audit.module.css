@@ -54,11 +54,17 @@
   border-bottom: 1px solid var(--hd-line);
 }
 
+/* Each filter at the top, so the line To Date's error adds under its box moves none of the others; Clear Filters, with no
+   label, set down to be level with their boxes */
 .fields {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--hd-space-3) var(--hd-space-4);
+}
+
+.fields > button {
+  margin-top: var(--hd-field-box-top);
 }
 
 .filter {
@@ -228,10 +234,11 @@
   gap: var(--hd-space-3) var(--hd-space-5);
 }
 
+/* From Date and To Date at the top, as the Audit Trail's are */
 .activityDays {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--hd-space-3);
 }

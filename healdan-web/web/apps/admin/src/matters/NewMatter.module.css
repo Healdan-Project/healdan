@@ -14,8 +14,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  /* Each field keeps its own height, so a note under one (Number's next free number) doesn't stretch its neighbour, whose
-     field and button sit at the foot of their row and would drop Store's label to the level of Number's box */
+  /* Each field keeps its own height at the top of its row, so a note under one (Number's next free number) moves nothing
+     beside it: Store's label stays level with Number's */
   align-items: start;
   gap: var(--hd-space-4);
 }

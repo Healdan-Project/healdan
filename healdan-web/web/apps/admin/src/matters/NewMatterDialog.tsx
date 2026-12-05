@@ -217,19 +217,19 @@ export function NewMatterDialog({ client: preset, storeId: presetStore, onClose 
                   </div>
                   <Button onPress={() => setMaking('client')}>{t('admin.newMatter.newClient')}</Button>
                 </div>
-                <div className={formStyles.field}>
+                <div>
                   <TextField
                     label={t('admin.newMatter.number')}
                     inputMode="numeric"
                     required
                     value={numberText}
+                    description={client !== null && suggested.data ? t('admin.newMatter.numberNext', { number: suggested.data.number }) : undefined}
                     error={errorOf('number')}
                     onChange={(value) => {
                       setTypedNumber(value)
                       changed()
                     }}
                   />
-                  {client !== null && suggested.data && <p className={formStyles.note}>{t('admin.newMatter.numberNext', { number: suggested.data.number })}</p>}
                 </div>
                 <div className={formStyles.withAction}>
                   <div className={formStyles.grow}>
@@ -288,11 +288,12 @@ export function NewMatterDialog({ client: preset, storeId: presetStore, onClose 
                     }}
                   />
                 </div>
-                <div className={formStyles.field}>
+                <div>
                   <SelectField
                     label={t('admin.newMatter.template')}
                     required
                     value={templateId === undefined ? '' : String(templateId)}
+                    description={templates.data?.length === 0 ? t('admin.newMatter.noTemplates') : undefined}
                     error={errorOf('template')}
                     onChange={(value) => {
                       setTemplateId(idFrom(value))
@@ -300,7 +301,6 @@ export function NewMatterDialog({ client: preset, storeId: presetStore, onClose 
                     }}
                     options={(templates.data ?? []).map((template) => ({ value: String(template.id), label: template.name }))}
                   />
-                  {templates.data?.length === 0 && <p className={formStyles.note}>{t('admin.newMatter.noTemplates')}</p>}
                 </div>
               </div>
               <WillContain templateId={templateId} folderName={folderName} />

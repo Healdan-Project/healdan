@@ -27,6 +27,14 @@ describe('Fields', () => {
     await expectNoAxeViolations(container)
   })
 
+  it('ties a description that comes after the field first draws', () => {
+    const { rerender } = render(<TextField label="Number" value="" onChange={() => {}} />)
+    rerender(<TextField label="Number" value="1" onChange={() => {}} description="The next free number is 1." />)
+    const input = screen.getByRole('textbox', { name: 'Number' })
+    const described = (input.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
+    expect(described).toContain('The next free number is 1.')
+  })
+
   it('hides what is typed in a secret, which the browser neither fills nor keeps', async () => {
     const onChange = vi.fn()
     const { container } = render(<TextField label="Secret" type="password" autoComplete="new-password" value="" onChange={onChange} />)
@@ -96,6 +104,15 @@ describe('Fields', () => {
     const select = screen.getByRole('combobox', { name: 'Class' }) as HTMLSelectElement
     expect(select.value).toBe('Old Class')
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Old Class', 'Letters', 'Invoices'])
+  })
+
+  it("ties a list's description and error to it, as a screen reader reads them after the name", async () => {
+    const options = [{ value: 'Letters', label: 'Letters' }]
+    const { container } = render(<SelectField label="Class" value="" options={options} onChange={() => {}} description="There's no class yet." error="Pick one." />)
+    const select = screen.getByRole('combobox', { name: 'Class' })
+    const described = (select.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
+    expect(described).toEqual(["There's no class yet.", 'Pick one.'])
+    await expectNoAxeViolations(container)
   })
 
   it('hands its list to a ref, so a form can move the focus to it', () => {

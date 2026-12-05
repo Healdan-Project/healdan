@@ -79,6 +79,9 @@
   --hd-font-size-small: 12px;
   --hd-font-size-title: 17px;
   --hd-line-height: 1.4;
+  /* How far below a field's top its box starts: its label's line and the gap under it. A button set beside a field, aligned
+     to the top, takes it as its margin, so it stays level with the box whatever is drawn under the box */
+  --hd-field-box-top: calc(var(--hd-font-size-small) * var(--hd-line-height) + var(--hd-space-2));
   --hd-weight-medium: 500;
   --hd-weight-bold: 600;
 

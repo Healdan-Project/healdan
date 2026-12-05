@@ -329,10 +329,11 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   cache, the address or the browser's storage. The admin catalogue holds the two problem codes only the admin API
   answers (`problems.storage-unavailable`, `problems.secret-key-missing`), and `strings.test.ts` allows a `problems.`
   key there only when the shared catalogue lacks it. `@healdan/ui`'s `TextField` takes `type: 'password'`,
-  `autoComplete` (`off` or `new-password`, which turn spell checking off too) and `description`, `CheckField` a
-  `description` too, drawn under the box (the Path-Style Addressing and Encrypt notes), and `RadioChoices` a choice
-  `disabled`, each `description` tied to its control by `aria-describedby`, with the error's id after it when both
-  show. `BackendDialog` holds its fields in a disabled `<fieldset>` while Test is on its way, as while it saves, so
+  `autoComplete` (`off` or `new-password`, which turn spell checking off too) and `description`, `CheckField` and
+  `SelectField` a `description` too, drawn under the box (the Path-Style Addressing and Encrypt notes, New Matter's next
+  free number and its "no templates" note), and `RadioChoices` a choice `disabled`, each `description` tied to its
+  control by `aria-describedby`, with the error's id after it when both show, a `TextField`'s even when it comes after
+  the field first draws. `BackendDialog` holds its fields in a disabled `<fieldset>` while Test is on its way, as while it saves, so
   what Test says is about the settings shown. A backend's page knows what keeps the backend (`stores`,
   `storesInTrash`, `inUse`), so its **Remove** opens, while anything does, a dialog that says what and how to free it,
   with only **Close**, and the question with **Remove** only when nothing does; the server's refusal still shows in
