@@ -248,6 +248,15 @@ tags:
         listed apart from those waiting, and the Indexer goes on trying each
         on its schedule until it's indexed or set to Skip. One set to Skip is
         counted in none of the three.
+      - A document's text couldn't be read when it's indexed, isn't
+        archived, and the reader of its kind (PDF, Word, Excel, PowerPoint
+        and email, `.eml` and `.msg`) failed on its current file version,
+        as a damaged file, one that isn't what its name says or one that
+        needs a password: it's indexed by its properties alone, so it's
+        counted as indexed too, and listed apart (issue #336). A file that
+        reads cleanly with no text in it, as a scanned PDF does, isn't one.
+        Each such failure is logged as an error naming the document, which
+        the Monitoring tag's errors name.
       - A document is named by its doc #, as in the public API, and by
         LogicalDOC's internal id, which only tells documents apart here.
       - **Try Again** on a document whose file's storage can't be reached
@@ -261,7 +270,7 @@ tags:
       - A reindex's start is recorded inside its transaction, and its
         cancel, **Try Again** and **Skip** straight after each, all in the
         Search Index area: `reindex.started` and `reindex.cancelled`, aimed
-        at what the reindex covers, and `index.retried` and
+        at what the reindex covers, and `index.retried`, `index.reread` and
         `index.skipped`, aimed at the document. **Run Indexer Now** is
         recorded as Background Jobs records Run Now. A change that changes
         nothing isn't recorded, and nothing that reads is, a preview
@@ -5069,8 +5078,9 @@ paths:
         entries the index holds and how big its folder is, where those can
         be read; its health, as the Dashboard's Search Index tile works it
         out; and LogicalDOC's Indexer, with what **Run Indexer Now** would
-        do. A reindex's progress is `GET /v1/admin/reindex`'s, with
-        `active=true`.
+        do; and how many of the indexed had text that couldn't be read,
+        counted at each request. A reindex's progress is
+        `GET /v1/admin/reindex`'s, with `active=true`.
       tags: [Search Index]
       responses:
         '200':
@@ -5114,6 +5124,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IndexFailureList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/search-index/unreadable:
+    get:
+      operationId: adminListUnreadableText
+      summary: The documents whose text couldn't be read
+      description: |
+        The **Text Couldn't Be Read** tab (issue #336): each document
+        indexed though its text couldn't be read, as the Search Index tag
+        defines it, the latest failure first, then by the document's id,
+        the highest first. A page of `limit` from `offset`, with the total,
+        which is `GET /v1/admin/search-index`'s `unreadable`, counted at
+        each request.
+
+        Each is indexed by its properties alone, so search finds it by its
+        name, doc # and properties, but not by the words in its file. Its
+        `reason` is what the reader said, and `when` when it last failed.
+        **Try Again** reads one again now. A document leaves the list when
+        its file is read, as by a reindex or **Try Again**, when a new
+        version is filed or it waits to be indexed again, and when it's
+        deleted.
+
+        A negative `offset` or a `limit` outside 1 to 200 is
+        `400 bad-request`.
+      tags: [Search Index]
+      parameters:
+        - $ref: '#/components/parameters/PageOffset'
+        - $ref: '#/components/parameters/PageLimit'
+      responses:
+        '200':
+          description: A page of the documents whose text couldn't be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadableTextList'
         '400':
           $ref: '#/components/responses/Problem'
         '401':
@@ -5294,6 +5345,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IndexRetry'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/search-index/unreadable/{docNumber}/retry:
+    post:
+      operationId: adminRetryUnreadableText
+      summary: Read a document's text again, now
+      description: |
+        **Try Again** on **Text Couldn't Be Read** (issue #336): reads the
+        document's file again and indexes it now, while the request waits,
+        as LogicalDOC's Indexer would, and answers how that went, `200`
+        whichever way: `read`, its text read and indexed, so it leaves the
+        list; `unreadable`, its text still couldn't be read, with the
+        reader's new reason, and it's indexed by its properties again and
+        stays on the list; `failed`, the index couldn't take it for another
+        reason, given, and it stays as it was. For `read` and `unreadable`
+        the History tab has a row for it, `indexed`, naming the caller. A
+        large or slow file holds the request while it's read. Takes no body.
+
+        - `404 not-found` for a doc # no live document has, as
+          `adminRetryIndexing` answers it.
+        - `409 refused` for a document that isn't among those whose text
+          couldn't be read, as when it has been read or waits to be indexed
+          again meanwhile, with the sentence
+          `This document's text has been read since, or it's no longer indexed.`
+        - `409 refused` when the search index itself can't be written just
+          then, with the sentence
+          `The search index can't be written just now. Try again later.`
+          Nothing is written or recorded.
+        - `503 storage-unreachable` when the storage that keeps the
+          document's file can't be reached right now, as
+          `adminRetryIndexing` answers it. Nothing is written or recorded.
+
+        Recorded as `index.reread`, straight after it, aimed and named as
+        `index.retried` is, with one change, `outcome`, from none to
+        `read`, `unreadable` or `failed`.
+      tags: [Search Index]
+      parameters:
+        - $ref: '#/components/parameters/IndexDocNumber'
+      responses:
+        '200':
+          description: How it went
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TextRetry'
         '401':
           $ref: '#/components/responses/Problem'
         '403':
@@ -9365,7 +9471,7 @@ components:
       type: object
       description: The Search Index's heading
       additionalProperties: false
-      required: [indexed, waiting, failed, entries, bytes, health, indexer]
+      required: [indexed, waiting, failed, unreadable, entries, bytes, health, indexer]
       properties:
         indexed:
           type: integer
@@ -9382,6 +9488,13 @@ components:
           format: int64
           minimum: 0
           description: How many couldn't be indexed
+        unreadable:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many of the indexed had text that couldn't be read, as the
+            Search Index tag defines them, counted at each request
         entries:
           type: [integer, 'null']
           format: int64
@@ -9485,6 +9598,16 @@ components:
           description: When it was last tried; null when that isn't kept
     IndexFailureList:
       description: A page of the documents that couldn't be indexed
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/IndexFailure'
+      unevaluatedProperties: false
+    UnreadableTextList:
+      description: A page of the documents whose text couldn't be read
       allOf:
         - $ref: '#/components/schemas/Page'
         - properties:
@@ -9603,6 +9726,25 @@ components:
           description: |
             For `failed`, why, in English, as `IndexFailure.reason` gives it;
             null for `indexed`
+    TextRetry:
+      type: object
+      description: How **Try Again** went for a document whose text couldn't be read
+      additionalProperties: false
+      required: [outcome, reason]
+      properties:
+        outcome:
+          type: string
+          description: |
+            `read`, its text read and indexed; `unreadable`, its text still
+            couldn't be read, and it's indexed by its properties; `failed`,
+            the index couldn't take it, and it stays as it was
+          enum: [read, unreadable, failed]
+        reason:
+          type: [string, 'null']
+          description: |
+            For `unreadable`, the reader's reason, as `IndexFailure.reason`
+            gives it on **Text Couldn't Be Read**; for `failed`, why the
+            index couldn't take it; null for `read`
     ReindexKind:
       type: string
       description: |

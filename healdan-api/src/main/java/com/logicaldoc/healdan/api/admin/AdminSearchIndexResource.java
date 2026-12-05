@@ -31,6 +31,7 @@ import com.logicaldoc.healdan.api.admin.SearchIndexView.IndexRetry;
 import com.logicaldoc.healdan.api.admin.SearchIndexView.IndexWaiting;
 import com.logicaldoc.healdan.api.admin.SearchIndexView.Indexer;
 import com.logicaldoc.healdan.api.admin.SearchIndexView.SearchIndex;
+import com.logicaldoc.healdan.api.admin.SearchIndexView.TextRetry;
 import com.logicaldoc.healdan.api.model.Page;
 
 import jakarta.ws.rs.GET;
@@ -44,11 +45,12 @@ import jakarta.ws.rs.core.Response;
 
 /**
  * {@code /v1/admin/search-index}: the Search Index (Admin app spec section 8.9; rulings P6-R11 to P6-R14), its
- * heading ({@link IndexOverview}), the documents that couldn't be indexed and those waiting, the index's history
- * ({@link IndexHistory}), Run Indexer Now ({@link JobControl#run} of CE's Indexer, recorded as Background Jobs records
- * it), and Try Again and Skip ({@link IndexReview}, which records each). Each service refuses anyone but an
+ * heading ({@link IndexOverview}), the documents that couldn't be indexed, those whose text couldn't be read (issue
+ * #336) and those waiting, the index's history ({@link IndexHistory}), Run Indexer Now ({@link JobControl#run} of
+ * CE's Indexer, recorded as Background Jobs records it), and Try Again and Skip ({@link IndexReview}, which records
+ * each). Each service refuses anyone but an
  * administrator itself. The checks come in the contract's order: paging and the cursor ({@code 400}), the doc #
- * ({@code 404}), then what the document allows ({@code 409 refused}, with {@link IndexReview#NOT_FAILED}).
+ * ({@code 404}), then what the document allows ({@code 409 refused}, with {@link IndexReview#NOT_FAILED} or {@link IndexReview#NOT_UNREADABLE}).
  */
 @Component
 @Path("/v1/admin/search-index")
@@ -91,6 +93,21 @@ public class AdminSearchIndexResource {
 		com.logicaldoc.healdan.admin.Page<WaitingDocument> page = call(
 				() -> IndexOverview.get().waiting(paging.offset(), paging.limit(), Caller.current().user()));
 		return new Page<>(page.items().stream().map(IndexWaiting::of).toList(), page.offset(), page.limit(),
+				page.total());
+	}
+
+	/**
+	 * @param offset how many to skip
+	 * @param limit the most to return
+	 * @return a page of the documents indexed though their text couldn't be read, with how many there are
+	 */
+	@GET
+	@Path("unreadable")
+	public Page<IndexFailure> unreadable(@QueryParam("offset") Integer offset, @QueryParam("limit") Integer limit) {
+		Paging paging = Paging.of(offset, limit);
+		com.logicaldoc.healdan.admin.Page<FailedDocument> page = call(
+				() -> IndexOverview.get().unreadable(paging.offset(), paging.limit(), Caller.current().user()));
+		return new Page<>(page.items().stream().map(IndexFailure::of).toList(), page.offset(), page.limit(),
 				page.total());
 	}
 
@@ -143,6 +160,22 @@ public class AdminSearchIndexResource {
 		long id = document(docNumber, caller.user());
 		IndexReview.Tried tried = call(() -> IndexReview.get().retry(id, caller.user(), caller.session()));
 		return new IndexRetry(tried.outcome(), tried.reason());
+	}
+
+	/**
+	 * Try Again for a document whose text couldn't be read: reads its file again and indexes it, now, while the
+	 * request waits.
+	 *
+	 * @param docNumber the document's doc #
+	 * @return how it went, {@code 200} whichever way
+	 */
+	@POST
+	@Path("unreadable/{docNumber: [0-9]+}/retry")
+	public TextRetry reread(@PathParam("docNumber") long docNumber) {
+		Caller caller = Caller.current();
+		long id = document(docNumber, caller.user());
+		IndexReview.Reread reread = call(() -> IndexReview.get().reread(id, caller.user(), caller.session()));
+		return new TextRetry(reread.outcome(), reread.reason());
 	}
 
 	/**
