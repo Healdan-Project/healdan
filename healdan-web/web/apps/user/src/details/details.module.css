@@ -270,14 +270,14 @@
   overflow-wrap: anywhere;
 }
 
-/* The disclosure: a quiet button in the accent, with its chevron */
+/* The disclosure: a quiet button in the accent, with its chevron. A quiet button takes the colour of what it sits in. */
 .versionDisclosure {
   margin-inline-start: calc(-1 * var(--hd-space-2));
+  color: var(--hd-accent-text);
 }
 
 .versionDisclosure button {
   gap: var(--hd-space-2);
-  color: var(--hd-accent-text);
 }
 
 /* A version's earlier rows, on a dotted branch under it (#303) */

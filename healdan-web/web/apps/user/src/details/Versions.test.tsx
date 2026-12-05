@@ -313,6 +313,11 @@ describe('Versions', () => {
     unmount()
   })
 
+  it('draws the disclosure in the accent', () => {
+    render(<Versions versions={rows} />)
+    expect(getComputedStyle(disclosure('3 Earlier in Version 2')).color).toBe('rgb(12, 105, 192)')
+  })
+
   it("fills the newest version's dot", () => {
     expect(detailsCss).toMatch(/\.versionGroup::before\s*\{(?=[^}]*border:\s*2px solid var\(--hd-accent-text\))(?=[^}]*border-radius:\s*50%)/)
     expect(detailsCss).toMatch(/\.versionNewest::before\s*\{[^}]*background:\s*var\(--hd-accent-text\)/)
