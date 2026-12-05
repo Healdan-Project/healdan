@@ -71,11 +71,11 @@ export function TextField({ label, value, onChange, type = 'text', inputMode, au
       ) : (
         <Input className={styles.input} inputMode={inputMode} step={type === 'number' ? 'any' : undefined} />
       )}
-      {description !== undefined && (
-        <Text slot="description" className={styles.description}>
-          {description}
-        </Text>
-      )}
+      {/* Always there, hidden while empty: React Aria ties a description to the field only if it's there as the field first
+          draws, and one can come later, as New Matter's next free number does */}
+      <Text slot="description" className={styles.description} hidden={description === undefined}>
+        {description}
+      </Text>
       <FieldError className={styles.error}>{error}</FieldError>
     </AriaTextField>
   )
@@ -91,12 +91,16 @@ export interface SelectFieldProps extends FieldProps {
   labelHidden?: boolean
   /** For moving focus to the list, as when what had it goes */
   ref?: Ref<HTMLSelectElement>
+  /** A line under the list that says more of it, which a screen reader reads after its name, as a text field's does */
+  description?: string
 }
 
 /** A pick from a list: it offers only its options, and `empty` if the field may have none. */
-export function SelectField({ label, value, onChange, options, empty, required, error, labelHidden = false, ref }: SelectFieldProps) {
+export function SelectField({ label, value, onChange, options, empty, required, error, labelHidden = false, ref, description }: SelectFieldProps) {
   const id = useId()
+  const descriptionId = `${id}-description`
   const errorId = `${id}-error`
+  const describedBy = [description !== undefined ? descriptionId : undefined, error ? errorId : undefined].filter((one) => one !== undefined).join(' ')
   // A value the list no longer has stays shown, so it isn't silently replaced by the first option
   const known = value === '' || options.some((option) => option.value === value)
   return (
@@ -112,7 +116,7 @@ export function SelectField({ label, value, onChange, options, empty, required, 
         value={value}
         required={required}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy || undefined}
         onChange={(event) => onChange(event.target.value)}
       >
         {empty !== undefined && <option value="">{empty}</option>}
@@ -124,6 +128,11 @@ export function SelectField({ label, value, onChange, options, empty, required, 
           </option>
         ))}
       </select>
+      {description !== undefined && (
+        <span id={descriptionId} className={styles.description}>
+          {description}
+        </span>
+      )}
       {error && (
         <span id={errorId} className={styles.error}>
           {error}

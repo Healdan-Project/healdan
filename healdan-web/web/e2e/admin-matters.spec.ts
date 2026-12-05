@@ -30,6 +30,8 @@ const tree = (page: Page) => main(page).getByRole('treegrid')
 /** A folder's row in the Workspace Editor's tree: its name, then ", Own Permissions" for one with permissions of its own */
 const node = (page: Page, name: string) => tree(page).getByRole('row', { name: new RegExp(`^${escape(name).source}(, Own Permissions)?$`) })
 const toast = (page: Page, text: string) => expect(page.getByText(text, { exact: true }).first()).toBeVisible()
+/** Where something's top is on the page, to the pixel */
+const top = async (one: Locator) => Math.round((await one.boundingBox())!.y)
 
 /** Opens a folder of the tree in the panel beside it */
 async function choose(page: Page, name: string) {
@@ -142,6 +144,10 @@ test('an administrator makes a template, a client, a Store and a matter, edits t
     // Set to the client whose page it was opened from, its next free number suggested, and the name next to type
     await expect(dialog.getByRole('combobox', { name: 'Client' })).toHaveValue(escape(names.client))
     await expect(dialog.getByRole('textbox', { name: 'Number' })).toHaveValue('1')
+    // The note under Number's box moves neither Store's label nor New Store…, which stays level with Store's box
+    await expect(dialog.getByText('The next free number is 1.', { exact: true })).toBeVisible()
+    expect(await top(dialog.locator('label', { hasText: /^Store\b/ }))).toBe(await top(dialog.locator('label', { hasText: /^Number\b/ })))
+    expect(await top(dialog.getByRole('button', { name: 'New Store…' }))).toBe(await top(dialog.getByRole('combobox', { name: 'Store' })))
     await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused()
     await dialog.getByRole('textbox', { name: 'Name' }).fill(names.matter)
     await dialog.getByRole('textbox', { name: 'Description' }).fill(`Made by admin-matters.spec, ${run}`)

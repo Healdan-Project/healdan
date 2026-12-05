@@ -125,7 +125,9 @@ describe('New Matter', () => {
     await pick(dialog, 'Client', 'marsh', '1004 – Marsh Lane Community Trust')
     await waitFor(() => expect(field(dialog, 'Number').value).toBe('1'))
     expect(api.callsTo('GET /v1/admin/matters/next-number').map((call) => call.query)).toEqual([{ clientId: marshLane.id }])
-    expect(within(dialog).getByText('The next free number is 1.')).toBeTruthy()
+    // Read after Number's name, not only drawn under it
+    const described = () => (field(dialog, 'Number').getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
+    await waitFor(() => expect(described()).toContain('The next free number is 1.'))
     await userEvent.clear(field(dialog, 'Number'))
     await userEvent.type(field(dialog, 'Number'), '7')
     expect(field(dialog, 'Number').value).toBe('7')
@@ -457,7 +459,11 @@ describe('New Matter', () => {
 
   it("says a template is needed when there's none yet", async () => {
     const { dialog } = await openNewMatter({ 'GET /v1/admin/templates': [] })
-    expect(await within(dialog).findByText("There's no workspace template yet. A matter is made from one, so one is needed first.")).toBeTruthy()
+    const said = "There's no workspace template yet. A matter is made from one, so one is needed first."
+    expect(await within(dialog).findByText(said)).toBeTruthy()
+    // Read after Template's name, not only drawn under it
+    const described = (select(dialog, 'Template').getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
+    expect(described).toContain(said)
   })
 
   it('closes with Cancel, making nothing', async () => {
