@@ -119,6 +119,13 @@ describe('the frame at a tablet width', () => {
     expect(getComputedStyle(await sideButton()).color).toBe('rgb(255, 255, 255)')
   })
 
+  it("keeps the pane's tint when it opens over the list", async () => {
+    setViewport(768)
+    await renderApp('/folders/7', routes().all)
+    await userEvent.click(await navButton())
+    expect(getComputedStyle(await screen.findByRole('navigation', { name: 'Navigation' })).backgroundColor).toBe('rgb(237, 242, 248)')
+  })
+
   it('passes axe with the pane open', async () => {
     setViewport(768)
     await renderApp('/folders/7', routes().all)

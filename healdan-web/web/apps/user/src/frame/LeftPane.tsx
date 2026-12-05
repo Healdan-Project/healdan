@@ -99,7 +99,7 @@ function CheckedOutEntry() {
       )}
       {/* With a count the name is one string, "Checked Out to Me, 2 documents", read in place of the drawn words and number */}
       {total >= 1 && (
-        <span className={styles.badge} aria-hidden="true">
+        <span className={styles.badgeCount} aria-hidden="true">
           {total}
         </span>
       )}

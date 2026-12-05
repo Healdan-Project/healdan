@@ -42,7 +42,7 @@
 
 .heading {
   margin: 0;
-  color: var(--hd-text-secondary);
+  color: var(--hd-section-text);
   font-size: 11px;
   font-weight: var(--hd-weight-bold);
   letter-spacing: 0.04em;
@@ -56,6 +56,7 @@
 }
 
 .entry {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--hd-space-3);
@@ -66,14 +67,29 @@
   white-space: nowrap;
 }
 
-.entry:hover {
-  background: var(--hd-line);
+/* Pointed at: a faint face and a 1-pixel edge inside it (web polish spec 4.4); the open entry keeps its own look */
+.entry:hover:not([aria-current='page']) {
+  background: var(--hd-hover);
+  box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
 }
 
-/* The open entry: --hd-pill takes --hd-text only, so the muted client below turns to it too. */
+/* The open entry (web polish spec 4.3): its own face, words in --hd-current-text (the muted client below turns to it too),
+   and a bar at its start */
 .entry[aria-current='page'] {
-  background: var(--hd-pill);
-  font-weight: var(--hd-weight-medium);
+  background: var(--hd-current);
+  color: var(--hd-current-text);
+  font-weight: var(--hd-weight-bold);
+}
+
+/* The open entry's 3-pixel bar at its start, clear of its rounded corners */
+.entry[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--hd-selection-edge);
 }
 
 .entry:focus-visible {
@@ -96,7 +112,7 @@
 
 .entry[aria-current='page'] .client,
 [data-current='true'] .client {
-  color: var(--hd-text);
+  color: var(--hd-current-text);
 }
 
 .none {
@@ -127,18 +143,14 @@
   margin-top: var(--hd-space-2);
 }
 
-.badge {
+/* Checked Out to Me's count: the accent fill whether or not its entry is open (web polish spec 4.3) */
+.badgeCount {
   margin-inline-start: auto;
   padding: 0 var(--hd-space-2);
   border-radius: 999px;
-  background: var(--hd-pill);
-  color: var(--hd-text);
-  font-size: var(--hd-font-size-small);
-  font-variant-numeric: tabular-nums;
-}
-
-/* On the open entry the pill would vanish into its own background */
-.entry[aria-current='page'] .badge {
   background: var(--hd-accent-fill);
   color: var(--hd-accent-on-fill);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+  font-variant-numeric: tabular-nums;
 }
