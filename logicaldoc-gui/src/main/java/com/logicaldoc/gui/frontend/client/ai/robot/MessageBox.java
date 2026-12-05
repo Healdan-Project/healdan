@@ -3,9 +3,7 @@ package com.logicaldoc.gui.frontend.client.ai.robot;
 import com.google.gwt.core.client.UnsafeNativeLong;
 import com.google.gwt.regexp.shared.MatchResult;
 import com.google.gwt.regexp.shared.RegExp;
-import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.logicaldoc.gui.common.client.Session;
-import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.util.AwesomeFactory;
 import com.logicaldoc.gui.common.client.util.Util;
 import com.logicaldoc.gui.frontend.client.document.DocumentsPanel;
@@ -31,19 +29,11 @@ class MessageBox extends Label {
 
     private String role;
 
-    // Answers of LLM robots are text, shown escaped
-    private boolean escapeAnswer;
-
-    // Placeholder for an answer still being generated
-    private boolean pending;
-
-    public MessageBox(String message, String role, String avatar, boolean escapeAnswer) {
+    public MessageBox(String message, String role, String avatar) {
         setAlign(Alignment.LEFT);
         setCanSelectText(true);
 
         this.role = role;
-        this.escapeAnswer = escapeAnswer;
-        this.pending = ROBOT.equals(role) && (message == null || message.isEmpty());
 
         String url = ROBOT.equals(role) ? avatar : Util.avatarUrl(Session.get().getUser().getId());
         avatarIcon = "<img src='" + url
@@ -58,19 +48,13 @@ class MessageBox extends Label {
 
     private String prepareContent(String message) {
         // Robot's answer still being generated: avatar and loading wheel
-        if (pending)
-            return "<table border='0' width='100%'><tr><td style='width:36px; align:center; vertical-align: top;'>"
-                    + avatarIcon + "</td><td>" + AwesomeFactory.getSpinnerIconHtml("pulse", "") + "</td></tr></table>";
-
         if (message == null || message.isEmpty()) {
             if (!isRobotAnswer())
                 return "";
-            message = I18N.message("noresults");
-        }
 
-        // The user's own text, and an LLM's answer, are text, not HTML
-        if (!isRobotAnswer() || escapeAnswer)
-            message = SafeHtmlUtils.htmlEscape(message);
+            return "<table border='0' width='100%'><tr><td style='width:36px; align:center; vertical-align: top;'>"
+                    + avatarIcon + "</td><td>" + AwesomeFactory.getSpinnerIconHtml("pulse", "") + "</td></tr></table>";
+        }
 
         String messageTextElementId = getID() + "_message";
 
@@ -124,18 +108,14 @@ class MessageBox extends Label {
 
     private String processCommand(String[] args) {
         String command = args[0];
-        // Only known commands with a numeric id become links; anything else
-        // stays as text
-        if (("OpenDocument".equals(command) || "OpenFolder".equals(command)) && args.length > 2
-                && args[1].trim().matches("\\d+"))
-            return "<a style='cursor: pointer' onclick='act" + command + "(" + args[1].trim() + ");'>"
-                    + (escapeAnswer ? args[2] : SafeHtmlUtils.htmlEscape(args[2])) + "</a>";
-        String token = ACT_START + String.join("|", args) + ACT_END;
-        return escapeAnswer ? token : SafeHtmlUtils.htmlEscape(token);
+        String link = "<a style='cursor: pointer' onclick='act" + command + "(";
+        if ("OpenDocument".equals(command) || "OpenFolder".equals(command)) {
+            link += args[1] + ");'>" + args[2] + "</a>";
+        }
+        return link;
     }
 
     public void updateMessage(String message) {
-        pending = false;
         setContents(prepareContent(message));
     }
 
