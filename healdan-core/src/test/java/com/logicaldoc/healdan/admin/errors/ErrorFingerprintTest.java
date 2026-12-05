@@ -129,6 +129,14 @@ public class ErrorFingerprintTest {
 		assertEquals(List.of(), ErrorFingerprint.documents(null));
 	}
 
+	// A file's name in double quotes names no document (review of #339, finding 6)
+	@Test
+	public void testANameInDoubleQuotesIsNoDocument() {
+		assertEquals(List.of(60L), ErrorFingerprint.documents(
+				"Couldn't read the text of document 60 \"Doc 12 Claim Form.pdf\": End-of-File"));
+		assertEquals(List.of(), ErrorFingerprint.documents("Couldn't read the text of \"Document 3 - Defence.pdf\": x"));
+	}
+
 	private static String of(String message) {
 		return error(null, LOCATION, message);
 	}

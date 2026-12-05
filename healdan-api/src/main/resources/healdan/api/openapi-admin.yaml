@@ -252,7 +252,9 @@ tags:
         archived, and the reader of its kind (PDF, Word, Excel, PowerPoint
         and email, `.eml` and `.msg`) failed on its current file version,
         as a damaged file, one that isn't what its name says or one that
-        needs a password: it's indexed by its properties alone, so it's
+        needs a password: it's indexed with its text partly or wholly
+        missing (a PDF keeps the pages that could be read, an email its
+        headers), by its properties alone when none was read, so it's
         counted as indexed too, and listed apart (issue #336). A file that
         reads cleanly with no text in it, as a scanned PDF does, isn't one.
         Each such failure is logged as an error naming the document, which
@@ -5144,13 +5146,15 @@ paths:
         which is `GET /v1/admin/search-index`'s `unreadable`, counted at
         each request.
 
-        Each is indexed by its properties alone, so search finds it by its
-        name, doc # and properties, but not by the words in its file. Its
+        Each is indexed with its text partly or wholly missing, so search
+        finds it by its name, doc # and properties, and by any words that
+        were read, but not by the rest of its file. Its
         `reason` is what the reader said, and `when` when it last failed.
         **Try Again** reads one again now. A document leaves the list when
-        its file is read, as by a reindex or **Try Again**, when a new
-        version is filed or it waits to be indexed again, and when it's
-        deleted.
+        its file is indexed with its text read, by any reader, as by a
+        reindex or **Try Again**, or by its properties alone as the index's
+        file rules say, when a new version is filed or it waits to be
+        indexed again, and when it's deleted.
 
         A negative `offset` or a `limit` outside 1 to 200 is
         `400 bad-request`.
@@ -5365,11 +5369,13 @@ paths:
         **Try Again** on **Text Couldn't Be Read** (issue #336): reads the
         document's file again and indexes it now, while the request waits,
         as LogicalDOC's Indexer would, and answers how that went, `200`
-        whichever way: `read`, its text read and indexed, so it leaves the
-        list; `unreadable`, its text still couldn't be read, with the
-        reader's new reason, and it's indexed by its properties again and
-        stays on the list; `failed`, the index couldn't take it for another
-        reason, given, and it stays as it was. For `read` and `unreadable`
+        whichever way: `read`, its text read and indexed, or indexed by its
+        properties alone as the index's file rules now say, its file not
+        read, so it leaves the list; `unreadable`, its text still couldn't
+        be read, with the reader's new reason, and it's indexed again with
+        what could be read and stays on the list; `failed`, the index
+        couldn't take it for another reason, given, and it stays as it was,
+        on the list with its reason. For `read` and `unreadable`
         the History tab has a row for it, `indexed`, naming the caller. A
         large or slow file holds the request while it's read. Takes no body.
 
@@ -5379,6 +5385,10 @@ paths:
           couldn't be read, as when it has been read or waits to be indexed
           again meanwhile, with the sentence
           `This document's text has been read since, or it's no longer indexed.`
+        - `409 refused` when the index's file rules now leave the
+          document's kind of file out of the index, with the sentence
+          `The server's settings now leave this kind of file out of the index, so its text isn't read again.`
+          Nothing is read, written or recorded.
         - `409 refused` when the search index itself can't be written just
           then, with the sentence
           `The search index can't be written just now. Try again later.`
@@ -9735,8 +9745,9 @@ components:
         outcome:
           type: string
           description: |
-            `read`, its text read and indexed; `unreadable`, its text still
-            couldn't be read, and it's indexed by its properties; `failed`,
+            `read`, its text read and indexed, or indexed by its properties
+            alone as the file rules say; `unreadable`, its text still
+            couldn't be read, and it's indexed with what could be; `failed`,
             the index couldn't take it, and it stays as it was
           enum: [read, unreadable, failed]
         reason:

@@ -860,16 +860,27 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     the file once, so a PDF with only an owner's password is read), `WordParser`, `ExcelParser`, `PowerPointParser` and
     `EmailParser`, answer no text for a file they can't read, as before, but go through `TextReads`: one error naming
     the document, `Couldn't read the text of document <id> "<file name>": <reason>`, which `ErrorFingerprint` finds
-    as a document the error names, with the file name in double quotes, which the fingerprint leaves out; then, for the
-    document's current file version, a row in `hd_unreadable_text` (`V15__unreadable_text.sql`: the document, its
-    tenant, the file version, the reason, cut to 1,000 characters, and when), put with `on conflict (hd_docid)` inside
-    a savepoint (`UnreadableTexts`). A read of the current version that succeeds deletes the row. An interruption,
-    LogicalDOC's timeout on a reader, is a warn and no row. `IndexCounts.unreadable` lists a row only while its
+    as a document the error names, with the file name in double quotes (a double quote in the name logged as a single
+    one), which the fingerprint leaves out and in which it finds no document; the stack is left out for a password the
+    file needs and an older Office format. A reader touches no database: for the document's current file version it
+    notes what it found in memory (`TextReads`, at most 10,000 notes), and whoever indexes the document takes the note
+    once the index has taken the text, `DocumentIndexing` (Try Again, the reindex worker) and
+    `UnreadableTextListener` (`healdanUnreadableText`, on the store of LogicalDOC's index given a history, as its
+    Indexer's, with `event.indexed`), and only then writes the row in `hd_unreadable_text` (`V15__unreadable_text.sql`:
+    the document, its tenant, the file version, the reason, cut to 1,000 characters, and when), put with
+    `on conflict (hd_docid)` inside a savepoint (`UnreadableTexts.indexed`), or, for a file version read by any reader
+    or indexed by its properties alone, deletes that version's row. An index that fails changes no row, nor does a read
+    outside indexing. An interruption, LogicalDOC's timeout on a reader, is a warn and no note. A file whose storage
+    can't be reached partway through its read is noted as an outage and thrown, so it's never indexed empty, and
+    `DocumentIndexing` throws it as the outage, as LogicalDOC's reader thread passes on only its message.
+    `UnreadableTexts.find()` is the bean once every singleton is made, never a lookup. `IndexCounts.unreadable` lists a row only while its
     document is live, indexed, not archived and at the row's file version, so a new version, a mark to index again and
     the Trash take it off the list by themselves; `TrashDestroyer` deletes the row with the document.
-    `IndexReview.reread` is Try Again for one: `DocumentIndexing.index`, then `read` or `unreadable` by whether the
-    row is still there, `IndexEventRows.indexed`, and `index.reread` recorded with `recordAfter`, with Try Again's
-    handling of a storage outage and an index that can't be written.
+    `IndexReview.reread` is Try Again for one: the file rules first, as `retry` (`IndexRules`: one they now make
+    metadata-only is set `TO_INDEX_METADATA` and put back on any failure, one they leave out refused,
+    `LEFT_OUT_NOW`), then `DocumentIndexing.index`, then `read` or `unreadable` by whether the row is still there,
+    `IndexEventRows.indexed`, and `index.reread` recorded with `recordAfter`, with Try Again's handling of a storage
+    outage and an index that can't be written.
   - **`IndexEventRows`** writes `event.indexed` and `event.indexed.error` (with the failure's message as its
     comment) as `DocumentManager.recordIndexingError` writes its own row, with the folder's path, in the caller's
     transaction, and, for a session this node has open, its address and device; a document that no longer exists gets

@@ -26,13 +26,20 @@ begin with, so a document's words can be searched for after its first run since 
 ### When a File's Text Can't Be Read
 
 A file Healdan's readers can't read, as a damaged one, one that isn't what its name says, or one that needs a
-password to open, is still indexed, by its name, doc # and properties, so search finds it by those, but not by the
-words in it. Healdan then:
+password to open, is still indexed, with its text partly or wholly missing: search finds it by its name, doc # and
+properties, and by any words that were read (a PDF keeps the pages that could be read, an email its headers), but not
+by the rest. Healdan then:
 
 - logs one error naming the document, as `Couldn't read the text of document 60 "Broken Test File.pdf": End-of-File,
   expected line at offset 89`, which [Errors](../../monitoring/errors/) lists, with the document under **Documents
   Named**. The same failure on several documents is one fault there, which names the latest;
-- lists it on the Search Index's [Text Couldn't Be Read](#text-couldnt-be-read) tab, with the reader's reason.
+- lists it on the Search Index's [Text Couldn't Be Read](#text-couldnt-be-read) tab, with the reader's reason, once
+  the index has taken what could be read.
+
+A password the file needs, or an Office file in an older format than its name says, is logged without the reader's
+stack, as nothing more is to be learnt from it. A file whose storage can't be reached partway through its read isn't a
+failure of the file: it's treated as the storage being away, as when its file can't be opened at all, and it isn't
+listed.
 
 A file that reads cleanly with nothing in it to read, as a scanned PDF with no text layer, isn't a failure: it's
 indexed by its properties, as its text is empty, and nothing is logged or listed. LogicalDOC's readers, for the other
@@ -132,13 +139,18 @@ left pane's count or the Dashboard's Needs Attention, which count only those tha
 them, so there's no **Skip**.
 
 - **Try Again** reads the file again now and indexes the document, while you wait. Read, its text is searchable and it
-  leaves the list: "Read now: its text is searchable." If its text still couldn't be read, it stays, indexed by its
-  properties again, with the new reason. If the index couldn't take it for another reason, the row says so and the
-  document stays as it was. When the file's storage can't be reached, or the index can't be written, Healdan says so,
-  as **Try Again** on Couldn't Be Indexed does, and changes nothing.
-- **A row goes by itself** when the document's text is read, by a reindex or the Indexer, when a new version is filed
-  or it's marked to be indexed again (it's read afresh then, and comes back if it still can't be), and when it's
-  deleted.
+  leaves the list: "Read now: its text is searchable." If its text still couldn't be read, it stays, indexed again with
+  what could be read, with the new reason. If the index couldn't take it for another reason, the row says so and the
+  document stays as it was, on the list. When the file's storage can't be reached, or the index can't be written,
+  Healdan says so, as **Try Again** on Couldn't Be Indexed does, and changes nothing. **Try Again** follows the
+  patterns (see [The Settings](#the-settings)) as they are now: a kind of file they now index by its properties alone is indexed so, its
+  file not read, and leaves the list; one they now leave out of the index is refused, "The server's settings now leave
+  this kind of file out of the index, so its text isn't read again.", and nothing changes.
+- **A row goes by itself** when the document is indexed with its text read, by a reindex or the Indexer, whichever
+  reader read it (so renaming a `.docx` that's really an older `.doc` and reading it again takes it off), or by its
+  properties alone as the patterns say, when a new version is filed or it's marked to be indexed again (it's read
+  afresh then, and comes back if it still can't be), and when it's deleted. A read that isn't an index, as when
+  LogicalDOC fills properties from a file, changes nothing here.
 
 If the document's text has been read since the list was read, Healdan says "This document's text has been read since,
 or it's no longer indexed." in its row, and the row goes at the list's next read. A document with no doc # has **Try

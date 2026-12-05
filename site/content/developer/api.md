@@ -1791,7 +1791,10 @@ as in the public API (`IndexDocument`: `id`, `docNumber`, `fileName` and `matter
   with the reader's new `reason`, or `failed` when the index couldn't take it, with why, `200` whichever way, and for
   `read` and `unreadable` writes the History tab's `indexed` row as the caller. A document that isn't among those whose
   text couldn't be read is `409 refused`, "This document's text has been read since, or it's no longer indexed.", and
-  the `404`, `503 storage-unreachable` and index's `409` are Couldn't Be Indexed's Try Again's.
+  the `404`, `503 storage-unreachable` and index's `409` are Couldn't Be Indexed's Try Again's. It follows the file
+  rules as they are now: a kind they index by its properties alone is indexed so and answers `read`, and one they leave
+  out is `409 refused`, "The server's settings now leave this kind of file out of the index, so its text isn't read
+  again.", with nothing read, written or recorded.
 - **`POST /v1/admin/reindex/preview`** takes the body `POST /v1/admin/reindex` takes (`ReindexScope`), checks it as
   that route does, and changes nothing. It answers `ReindexPreview`: the `name` the reindex would have, as
   `Matter 1001.1 Charter Dispute`, `Folder Pleadings in 1001.1 Charter Dispute`, `Store Client Work`,

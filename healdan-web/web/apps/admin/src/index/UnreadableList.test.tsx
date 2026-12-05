@@ -41,7 +41,7 @@ describe("Text Couldn't Be Read", () => {
       formatDateTime('2026-11-19T09:14:00Z'),
     ])
     expect(within(row('# 60')).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Try Again: # 60 Broken Test File.pdf'])
-    expect(screen.getByText(/It's indexed by its name, doc # and properties, so search still finds it by those/)).toBeTruthy()
+    expect(screen.getByText(/Its text is partly or wholly missing from the index: search still finds it by its name, doc # and properties/)).toBeTruthy()
     await expectNoAxeViolations(view.container)
   })
 

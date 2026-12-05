@@ -100,13 +100,14 @@ public final class ErrorFingerprint {
 	/**
 	 * @param message a log message, or null
 	 * @return the ids of the documents it names, each once, in the order it
-	 *         names them
+	 *         names them; a name in double quotes, such as a file's
+	 *         {@code "Doc 12 Claim Form.pdf"}, names none
 	 */
 	public static List<Long> documents(String message) {
 		if (message == null)
 			return List.of();
 		Set<Long> ids = new LinkedHashSet<>();
-		Matcher matcher = DOCUMENT.matcher(message);
+		Matcher matcher = DOCUMENT.matcher(DOUBLE_QUOTED.matcher(message).replaceAll("\"\""));
 		while (matcher.find()) {
 			String digits = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
 			try {

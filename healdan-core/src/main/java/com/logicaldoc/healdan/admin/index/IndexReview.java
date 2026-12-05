@@ -67,6 +67,13 @@ public class IndexReview {
 	/** The refusal of a document that isn't one indexed though its text couldn't be read (issue #336) */
 	public static final String NOT_UNREADABLE = "This document's text has been read since, or it's no longer indexed.";
 
+	/**
+	 * The refusal of Try Again on a document whose text couldn't be read when the tenant's file-pattern rules now leave
+	 * it out of the index, so its file isn't read
+	 */
+	public static final String LEFT_OUT_NOW = "The server's settings now leave this kind of file out of the index, so"
+			+ " its text isn't read again.";
+
 	/** The action Try Again records for a document whose text couldn't be read */
 	public static final String REREAD = "index.reread";
 
@@ -277,15 +284,20 @@ public class IndexReview {
 	/**
 	 * Try Again for a document indexed though its text couldn't be read (issue #336): reads its file again and indexes
 	 * it, now, on the caller's thread, as {@link #retry} does, through CE's own {@code DocumentManager.index}, and
-	 * writes the {@code event.indexed} row as the actor's. The reader takes the document's row out of
-	 * {@code hd_unreadable_text} when it reads the file, and puts it back with the new reason when it can't
-	 * ({@code parser.TextReads}), so the outcome is {@link #READ} when the row has gone and {@link #UNREADABLE},
-	 * with the row's reason, when it's there. Either way the document is indexed, by its text or by its properties.
-	 * An index that fails otherwise for the document leaves it as it was, indexed, and is {@link #FAILED}, with no
-	 * row written. As with {@link #retry}, a file whose storage can't be reached is thrown as
-	 * {@code UncheckedIOException}, and an index that can't be written is refused {@link #INDEX_UNWRITABLE}, each with
-	 * nothing written, counted or recorded. Once the index has been asked, the counts move on and the change is
-	 * recorded, {@value #REREAD}, with its outcome.
+	 * writes the {@code event.indexed} row as the actor's. Once the index has taken the text, the document's row in
+	 * {@code hd_unreadable_text} goes when the file was read, and is put again with the new reason when it couldn't be
+	 * ({@code parser.UnreadableTexts.indexed}), so the outcome is {@link #READ} when the row has gone and
+	 * {@link #UNREADABLE}, with the row's reason, when it's there. Either way the document is indexed, by its text or
+	 * by its properties. An index that fails otherwise for the document leaves it as it was, indexed, its row
+	 * untouched, and is {@link #FAILED}, with no event row written. As with {@link #retry}, a file whose storage can't
+	 * be reached is thrown as {@code UncheckedIOException}, and an index that can't be written is refused
+	 * {@link #INDEX_UNWRITABLE}, each with nothing written, counted or recorded. Once the index has been asked, the
+	 * counts move on and the change is recorded, {@value #REREAD}, with its outcome.
+	 * <p>
+	 * The tenant's file-pattern rules decide how, as for {@link #retry} ({@link IndexRules}): a document they now have
+	 * indexed by its properties alone is set so first, so CE reads no file of it, and is {@link #READ} once indexed, as
+	 * its row goes with it, and set back as it was on any failure; one they now leave out is refused,
+	 * {@link #LEFT_OUT_NOW}, with nothing read, written or recorded.
 	 *
 	 * @param docId the document's id
 	 * @param actor who asks
@@ -293,7 +305,8 @@ public class IndexReview {
 	 * @return what it did
 	 * @throws PersistenceException {@link #ONLY_ADMINS} for anyone but an administrator, before anything else,
 	 *         {@link #NOT_UNREADABLE} for a document that isn't a live one of the actor's tenant indexed though its
-	 *         text couldn't be read, and {@link #INDEX_UNWRITABLE} while the search index can't be written
+	 *         text couldn't be read, {@link #LEFT_OUT_NOW} for one the tenant's file-pattern rules now leave out, and
+	 *         {@link #INDEX_UNWRITABLE} while the search index can't be written
 	 * @throws UncheckedIOException with the {@link StorageUnreachableException} when the file's storage can't be
 	 *         reached
 	 */
@@ -301,6 +314,13 @@ public class IndexReview {
 		requireAdmin(actor);
 		FailedDocument unreadable = counts.unreadable(docId, actor.getTenantId());
 		if (unreadable == null)
+			throw new HealdanRuleException(NOT_UNREADABLE);
+		IndexingStatus as = IndexRules.of(actor.getTenantId()).statusFor(unreadable.name(), IndexingStatus.INDEXED);
+		if (as == IndexingStatus.SKIP)
+			throw new HealdanRuleException(LEFT_OUT_NOW);
+		boolean marked = as == IndexingStatus.TO_INDEX_METADATA;
+		// CE's index reads no file of a document set to be indexed by its properties
+		if (marked && !setStatus(docId, IndexingStatus.INDEXED, as))
 			throw new HealdanRuleException(NOT_UNREADABLE);
 
 		String sessionId = session != null ? session.getSid() : null;
@@ -311,6 +331,9 @@ public class IndexReview {
 			} catch (VirtualMachineError e) {
 				throw e;
 			} catch (Throwable e) {
+				// As it was, whatever went wrong
+				if (marked)
+					setStatus(docId, as, IndexingStatus.INDEXED);
 				StorageUnreachableException outage = StorageUnreachableException.in(e);
 				if (outage != null)
 					throw new UncheckedIOException(outage);

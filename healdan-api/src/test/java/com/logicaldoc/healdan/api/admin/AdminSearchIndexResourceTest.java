@@ -127,8 +127,16 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 		ParserFactory.init();
 		Document document = fx.upload(folder, name, "Not a PDF at all", fx.admin());
 		HealdanFixtures.awaitVersionSaves();
-		DocumentManager.get().index(document.getId(), null, null);
+		// As CE's Indexer indexes it, with a history, whose store records what the reader found
+		DocumentHistory transaction = new DocumentHistory();
+		transaction.setUser(fx.admin());
+		DocumentManager.get().index(document.getId(), null, transaction);
 		return document;
+	}
+
+	private String unreadableReason(Document document) {
+		return jdbc().queryForObject("select hd_reason from hd_unreadable_text where hd_docid = ?", String.class,
+				document.getId());
 	}
 
 	private static long docNumber(Document document) {
@@ -242,6 +250,58 @@ public class AdminSearchIndexResourceTest extends ApiTestCase {
 				+ document.getId() + " # " + document.getCustomId() + " Broken Test File.pdf "
 				+ "{\"outcome\":{\"before\":null,\"after\":\"unreadable\"}}"));
 		assertTrue(records().get(1), records().get(1).endsWith("{\"outcome\":{\"before\":null,\"after\":\"read\"}}"));
+	}
+
+	// Review of #339, finding 8: an index that fails after the read answers failed and keeps the row
+	@Test
+	public void testTryAgainOnTextWhoseIndexFails() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		String before = unreadableReason(document);
+		Store.get().store(new ByteArrayInputStream(OfficeFiles.textPdf("zqxwitness")),
+				StoreResource.builder().docId(document.getId()).fileVersion(document.getFileVersion()).build());
+		IndexTestHooks.failAfterRead(new IllegalStateException("Solr went away for a moment"));
+
+		ApiResponse retry = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+
+		assertEquals(retry.toString(), 200, retry.status());
+		assertEquals("failed", retry.json().path("outcome").textValue());
+		assertTrue(retry.json().path("reason").textValue(),
+				retry.json().path("reason").textValue().contains("Solr went away for a moment"));
+		assertEquals(before, unreadableReason(document));
+		assertEquals(1, get(INDEX + "/unreadable").webSession(web).send().json().path("total").longValue());
+		assertEquals(1, records().size());
+		assertTrue(records().get(0), records().get(0).endsWith("{\"outcome\":{\"before\":null,\"after\":\"failed\"}}"));
+	}
+
+	@Test
+	public void testTryAgainOnTextWhoseStorageCantBeReached() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		String before = unreadableReason(document);
+		IndexTestHooks.failIndexing(new StorageUnreachableException("Cloud", true, null));
+
+		ApiResponse retry = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+
+		assertEquals(retry.toString(), 503, retry.status());
+		assertEquals("storage-unreachable", retry.code());
+		assertEquals(StorageUnreachableException.message("Cloud", true), retry.json().path("detail").textValue());
+		assertEquals(before, unreadableReason(document));
+		assertEquals(List.of(), records());
+	}
+
+	@Test
+	public void testTryAgainOnTextWhileTheIndexCantBeWritten() throws Exception {
+		Document document = unreadable("Broken Test File.pdf");
+		String before = unreadableReason(document);
+		IndexTestHooks.failIndexing(new IndexException("The index is locked"));
+		IndexTestHooks.indexDown();
+
+		ApiResponse retry = post(INDEX + "/unreadable/" + docNumber(document) + "/retry").webSession(web).send();
+
+		assertEquals(retry.toString(), 409, retry.status());
+		assertEquals("refused", retry.code());
+		assertEquals(IndexReview.INDEX_UNWRITABLE, retry.json().path("detail").textValue());
+		assertEquals(before, unreadableReason(document));
+		assertEquals(List.of(), records());
 	}
 
 	@Test

@@ -1425,7 +1425,7 @@ export const adminEnUS = {
     "It won't be tried again, by LogicalDOC's Indexer or by a reindex, and search won't find its text. If it has an entry in the index, the entry stays.",
   // Text Couldn't Be Read (issue #336)
   'admin.searchIndex.unreadable.about':
-    "Each document whose file couldn't be read, the latest first. It's indexed by its name, doc # and properties, so search still finds it by those, but not by the words in it. Try Again reads it now; a new version, or a read that succeeds in a reindex, takes it off this list, and so does deleting it.",
+    "Each document whose file couldn't be read, the latest first. Its text is partly or wholly missing from the index: search still finds it by its name, doc # and properties, and by any words that were read, but not by the rest. Try Again reads it now; a new version, or a read that succeeds in a reindex, takes it off this list, and so does deleting it.",
   'admin.searchIndex.unreadable.none': "No indexed document has a file that couldn't be read.",
   'admin.searchIndex.noDocNumberText': "This document has no doc #, so it can't be read again from here. Reindex its folder to read it again.",
   'admin.searchIndex.reread.read': 'Read now: its text is searchable.',

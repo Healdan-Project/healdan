@@ -13,6 +13,9 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.io.UncheckedIOException;
+import java.time.Instant;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -24,11 +27,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentEvent;
+import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.parser.ParserFactory;
+import com.logicaldoc.core.parser.ParsingException;
+import com.logicaldoc.core.searchengine.IndexException;
 import com.logicaldoc.core.searchengine.SearchEngine;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
@@ -40,11 +46,14 @@ import com.logicaldoc.healdan.admin.Page;
 import com.logicaldoc.healdan.admin.errors.ErrorFingerprint;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.parser.PdfParser;
+import com.logicaldoc.healdan.parser.UnreadableTexts;
 import com.logicaldoc.healdan.parser.WordParser;
 import com.logicaldoc.healdan.support.AdminRecord;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.support.OfficeFiles;
+import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.healdan.util.StorageUnreachableException;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -100,8 +109,20 @@ public class UnreadableTextTest extends AbstractHealdanTestCase {
 	private Document indexed(String name, byte[] content) throws Exception {
 		Document document = fx.upload(folder, name, content, fx.admin());
 		HealdanFixtures.awaitVersionSaves();
-		DocumentManager.get().index(document.getId(), null, null);
+		indexAsTheIndexer(document);
 		return DocumentDAO.get().findById(document.getId());
+	}
+
+	/** Indexes the document as CE's Indexer does, with a history of the index */
+	private void indexAsTheIndexer(Document document) throws Exception {
+		DocumentHistory transaction = new DocumentHistory();
+		transaction.setUser(fx.admin());
+		DocumentManager.get().index(document.getId(), null, transaction);
+	}
+
+	private String reason(Document document) {
+		return jdbc.queryForObject("select hd_reason from hd_unreadable_text where hd_docid = ?", String.class,
+				document.getId());
 	}
 
 	/** Puts other bytes in place of the document's current file, as a repaired store would */
@@ -181,7 +202,7 @@ public class UnreadableTextTest extends AbstractHealdanTestCase {
 		assertEquals(1, rows());
 
 		replaceFile(document, OfficeFiles.textPdf("zqxwitness statement"));
-		DocumentManager.get().index(document.getId(), null, null);
+		indexAsTheIndexer(document);
 
 		assertEquals(0, rows());
 		assertEquals(0, IndexCounts.get().unreadableCount());
@@ -191,7 +212,7 @@ public class UnreadableTextTest extends AbstractHealdanTestCase {
 	public void testAFailureAgainKeepsOneRowWithTheNewReason() throws Exception {
 		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
 		replaceFile(document, OfficeFiles.protectedPdf("owner", "secret", "zqxwitness"));
-		DocumentManager.get().index(document.getId(), null, null);
+		indexAsTheIndexer(document);
 
 		assertEquals(1, rows());
 		assertEquals("The file needs a password to open.",
@@ -284,5 +305,167 @@ public class UnreadableTextTest extends AbstractHealdanTestCase {
 				() -> IndexReview.get().reread(document.getId(), boss, null));
 		assertEquals(IndexReview.NOT_UNREADABLE, refused.getMessage());
 		assertEquals(List.of(), AdminRecord.eventsSince(recorded));
+	}
+
+	// Review of #339, finding 1: a read whose index then fails changes no record
+	@Test
+	public void testAReadWhoseIndexFailsLeavesTheRow() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		String before = reason(document);
+		replaceFile(document, OfficeFiles.textPdf("zqxwitness statement"));
+		IndexTestHooks.failAfterRead(new IllegalStateException("Solr went away for a moment"));
+
+		IndexReview.Reread failed = IndexReview.get().reread(document.getId(), boss, null);
+
+		assertEquals(IndexReview.FAILED, failed.outcome());
+		assertTrue(failed.reason(), failed.reason().contains("Solr went away for a moment"));
+		assertEquals(1, rows());
+		assertEquals(before, reason(document));
+		assertEquals(1, IndexCounts.get().unreadableCount());
+		assertEquals(IndexingStatus.INDEXED.ordinal(), indexedStatus(document));
+		assertTrue(AdminRecord.eventsSince(recorded).get(0),
+				AdminRecord.eventsSince(recorded).get(0).endsWith("{\"outcome\":{\"before\":null,\"after\":\"failed\"}}"));
+
+		// The next read the index takes takes the row out
+		IndexTestHooks.reset();
+		assertEquals(IndexReview.READ, IndexReview.get().reread(document.getId(), boss, null).outcome());
+		assertEquals(0, rows());
+	}
+
+	@Test
+	public void testAReadWhileTheIndexCantBeWrittenLeavesTheRowAndRecordsNothing() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		replaceFile(document, OfficeFiles.textPdf("zqxwitness statement"));
+		IndexTestHooks.failAfterRead(new IndexException("The index is locked"));
+		IndexTestHooks.indexDown();
+
+		HealdanRuleException refused = assertThrows(HealdanRuleException.class,
+				() -> IndexReview.get().reread(document.getId(), boss, null));
+
+		assertEquals(IndexReview.INDEX_UNWRITABLE, refused.getMessage());
+		assertEquals(1, rows());
+		assertEquals(List.of(), AdminRecord.eventsSince(recorded));
+	}
+
+	// Finding 3: storage gone partway through a read is an outage, not text that couldn't be read
+	@Test
+	public void testStorageGonePartwayThroughIsAnOutage() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		String before = reason(document);
+		IndexFilesFail.when(Map.of());
+		try (LogCapture log = LogCapture.of(PdfParser.class)) {
+			IndexFilesFail.failsPartway(document.getId(), new StorageUnreachableException("Cloud", true, null));
+
+			UncheckedIOException outage = assertThrows(UncheckedIOException.class,
+					() -> IndexReview.get().reread(document.getId(), boss, null));
+
+			assertTrue(outage.getCause() instanceof StorageUnreachableException);
+			assertEquals(List.of(), log.lines());
+		} finally {
+			IndexFilesFail.reset();
+		}
+		assertEquals(before, reason(document));
+		assertEquals(List.of(), AdminRecord.eventsSince(recorded));
+	}
+
+	@Test
+	public void testStorageGonePartwayThroughIsNeverIndexedEmpty() throws Exception {
+		Document document = indexed("Witness Statement.pdf", OfficeFiles.textPdf("zqxwitness statement"));
+		IndexFilesFail.when(Map.of());
+		try {
+			IndexFilesFail.failsPartway(document.getId(), new StorageUnreachableException("Cloud", true, null));
+			ParsingException outage = assertThrows(ParsingException.class, () -> DocumentIndexing.index(document.getId()));
+			assertNotNull(StorageUnreachableException.in(outage));
+		} finally {
+			IndexFilesFail.reset();
+		}
+		assertEquals(0, rows());
+	}
+
+	// Finding 4: an index of the file version by another reader, or by its properties, takes the row out
+	@Test
+	public void testAFileReadByAnotherReaderLeavesTheList() throws Exception {
+		Document document = indexed("Heads of Terms.docx", NOT_A_PDF);
+		assertEquals(1, rows());
+		// Named again as what it is, so CE's text reader reads it
+		jdbc.update("update ld_document set ld_filename = 'Heads of Terms.txt' where ld_id = ?", document.getId());
+		CacheEvictor.get().evictDocuments(List.of(document.getId()));
+
+		assertEquals(IndexReview.READ, IndexReview.get().reread(document.getId(), boss, null).outcome());
+		assertEquals(0, rows());
+	}
+
+	@Test
+	public void testADocumentIndexedByItsPropertiesLeavesTheList() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id = ?",
+				IndexingStatus.TO_INDEX_METADATA.ordinal(), document.getId());
+		CacheEvictor.get().evictDocuments(List.of(document.getId()));
+
+		indexAsTheIndexer(document);
+
+		assertEquals(IndexingStatus.INDEXED.ordinal(), indexedStatus(document));
+		assertEquals(0, rows());
+	}
+
+	// Finding 5: Try Again follows the tenant's file-pattern rules
+	@Test
+	public void testTryAgainFollowsTheTenantsFileRules() throws Exception {
+		Document metadata = indexed("Witness Statement.pdf", NOT_A_PDF);
+		Document out = indexed("Damaged.docx", NOT_A_PDF);
+		IndexFilesFail.when(Map.of());
+		try (TenantSetting excludes = TenantSetting.set("index.excludes", "*.pdf,*.docx");
+				TenantSetting metadataOnly = TenantSetting.set("index.includes.metadata", "*.pdf")) {
+			// Indexed by its properties, its file never read
+			IndexReview.Reread read = IndexReview.get().reread(metadata.getId(), boss, null);
+			assertEquals(IndexReview.READ, read.outcome());
+			assertEquals(0, IndexFilesFail.reads(metadata.getId()));
+			assertEquals(IndexingStatus.INDEXED.ordinal(), indexedStatus(metadata));
+
+			HealdanRuleException refused = assertThrows(HealdanRuleException.class,
+					() -> IndexReview.get().reread(out.getId(), boss, null));
+			assertEquals(IndexReview.LEFT_OUT_NOW, refused.getMessage());
+			assertEquals(0, IndexFilesFail.reads(out.getId()));
+		} finally {
+			IndexFilesFail.reset();
+		}
+		assertEquals(1, rows());
+		assertEquals(1, AdminRecord.eventsSince(recorded).size());
+	}
+
+	@Test
+	public void testAMetadataOnlyTryAgainThatFailsIsPutBack() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		IndexTestHooks.failAfterRead(new IllegalStateException("Solr went away for a moment"));
+		try (TenantSetting excludes = TenantSetting.set("index.excludes", "*.pdf");
+				TenantSetting metadataOnly = TenantSetting.set("index.includes.metadata", "*.pdf")) {
+			assertEquals(IndexReview.FAILED, IndexReview.get().reread(document.getId(), boss, null).outcome());
+		}
+		assertEquals(IndexingStatus.INDEXED.ordinal(), indexedStatus(document));
+		assertEquals(1, rows());
+	}
+
+	// Finding 1: a parse outside indexing, as CE's filler's, changes no record
+	@Test
+	public void testAParseOutsideIndexingChangesNoRecord() throws Exception {
+		Document document = indexed("Witness Statement.pdf", NOT_A_PDF);
+		replaceFile(document, OfficeFiles.textPdf("zqxwitness statement"));
+
+		DocumentManager.get().parseDocument(DocumentDAO.get().findById(document.getId()), null);
+
+		assertEquals(1, rows());
+	}
+
+	// Finding 7: a read of one file version takes out no other version's row
+	@Test
+	public void testAReadOfOneVersionLeavesAnothersRow() throws Exception {
+		Document document = indexed("Witness Statement.pdf", OfficeFiles.textPdf("zqxwitness"));
+		UnreadableTexts texts = UnreadableTexts.find();
+		texts.failed(document.getId(), Tenant.DEFAULT_ID, "1.1", "The file is damaged", Instant.now());
+
+		texts.read(document.getId(), "1.0");
+		assertEquals(1, rows());
+		texts.read(document.getId(), "1.1");
+		assertEquals(0, rows());
 	}
 }

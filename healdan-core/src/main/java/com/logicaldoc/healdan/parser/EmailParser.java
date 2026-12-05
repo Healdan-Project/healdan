@@ -27,6 +27,7 @@ import com.logicaldoc.core.communication.EMailAttachment;
 import com.logicaldoc.core.communication.MailUtil;
 import com.logicaldoc.core.parser.AbstractParser;
 import com.logicaldoc.core.parser.ParseParameters;
+import com.logicaldoc.core.parser.ParsingException;
 import com.logicaldoc.healdan.email.EmailFields;
 
 import jakarta.mail.MessagingException;
@@ -39,7 +40,8 @@ import jakarta.mail.internet.MimeUtility;
  * Reads an email ({@code eml}, {@code msg}): the From, To, CC, Subject and
  * date headers, the body (an HTML body is stripped to text) and the attachment
  * file names. The attachments' contents are not indexed. A file it can't read
- * yields no text and no exception.
+ * yields no text and no exception, but for one whose storage can't be reached
+ * partway through its read, which is thrown, as the outage it is.
  * <p>
  * One deliberate exception to "a failing parser appends nothing": when the
  * headers were read but the body fails, the headers and whatever part of the
@@ -55,7 +57,8 @@ public class EmailParser extends AbstractParser {
 	private static final Logger logger = LoggerFactory.getLogger(EmailParser.class);
 
 	@Override
-	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output) {
+	protected void internalParse(InputStream is, ParseParameters parameters, StringBuilder output)
+			throws ParsingException {
 		boolean whole;
 		try {
 			String extension = FilenameUtils.getExtension(StringUtils.defaultString(parameters.getFileName()))
@@ -75,6 +78,9 @@ public class EmailParser extends AbstractParser {
 				whole = appendBody(text, parameters, () -> MailUtil.messageToMail(message, false), message);
 			}
 			output.append(ParsedText.clean(text.toString()));
+		} catch (ParsingException outage) {
+			// The body's storage couldn't be reached partway through: already noted
+			throw outage;
 		} catch (Exception e) {
 			TextReads.failed(logger, parameters, e);
 			return;
@@ -98,9 +104,11 @@ public class EmailParser extends AbstractParser {
 	 * @param parameters what the reader was given, for the log and the record
 	 * @param reader gives the email as CE reads it
 	 * @param mime the {@code eml}'s MIME message; null for an {@code msg}
-	 * @return whether the body was read; false after its failure was logged and recorded
+	 * @return whether the body was read; false after its failure was logged and noted
+	 * @throws ParsingException when the file's storage couldn't be reached partway through
 	 */
-	private boolean appendBody(StringBuilder text, ParseParameters parameters, Callable<EMail> reader, Part mime) {
+	private boolean appendBody(StringBuilder text, ParseParameters parameters, Callable<EMail> reader, Part mime)
+			throws ParsingException {
 		try {
 			EMail mail = reader.call();
 			Set<String> names = new LinkedHashSet<>();

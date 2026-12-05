@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import com.logicaldoc.core.parser.PDFParser;
 import com.logicaldoc.core.parser.ParseParameters;
+import com.logicaldoc.core.parser.ParsingException;
 
 /**
  * Reads the text of a PDF as CE's {@link PDFParser} does, page by page and then its form's fields, with the same
@@ -26,7 +27,9 @@ import com.logicaldoc.core.parser.ParseParameters;
  * can't read: CE's logs PDFBox's message alone, with no document, and answers no text, so the document is indexed by
  * its properties and nothing says its text is missing; this one logs one error naming the document and records it as
  * one whose text couldn't be read ({@link TextReads}), and still answers what it read, so the document stays findable
- * by its name, doc # and properties. A page it can't read is the file's failure too, the other pages' text kept.
+ * by its name, doc # and properties. A page it can't read is the file's failure too, the other pages' text kept, so
+ * the document is found by their words as well. A file whose storage can't be reached partway through its read is
+ * thrown, as the outage it is.
  * <p>
  * It loads the file once. CE's loads an encrypted PDF a second time from the stream it has read to its end, which
  * fails for one that opened with no password, as one with only an owner's password does; this one reads it.
@@ -36,13 +39,21 @@ public class PdfParser extends PDFParser {
 	private static final Logger logger = LoggerFactory.getLogger(PdfParser.class);
 
 	@Override
-	public void internalParse(InputStream input, ParseParameters parameters, StringBuilder content) {
+	public void internalParse(InputStream input, ParseParameters parameters, StringBuilder content)
+			throws ParsingException {
+		boolean read = false;
 		try (PDDocument pdf = PDDocument.load(input)) {
 			IOException page = readPages(pdf, content);
 			readForm(pdf, content);
 			if (page != null)
 				throw page;
+			read = true;
 		} catch (Exception e) {
+			// Closing a file read in full that fails is a warn: its text was read
+			if (read) {
+				TextReads.closeFailed(logger, parameters, e);
+				return;
+			}
 			TextReads.failed(logger, parameters, e);
 			return;
 		}
