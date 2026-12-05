@@ -62,19 +62,52 @@ describe('Needs Attention', () => {
   })
 
   it('says so in one line when nothing needs attention', async () => {
-    await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
+    const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const box = await region('Needs Attention')
     const line = await within(box).findByText('Nothing needs your attention.')
     expect(within(box).queryAllByRole('listitem')).toEqual([])
     // The quiet look, with the healthy dot, so the caution box is never what an administrator learns to see past
     expect(box.hasAttribute('data-clear')).toBe(true)
+    expect(box.hasAttribute('data-caution')).toBe(false)
     expect(line.closest('[data-status]')?.getAttribute('data-status')).toBe('ok')
+    // Its heading is kept for screen readers
+    expect(within(box).getByRole('heading', { level: 2, name: 'Needs Attention' })).toBeTruthy()
+    await expectNoAxeViolations(view.container)
   })
 
   it('is the caution box whenever something is listed or unchecked', async () => {
     await renderApp('/')
     const box = await region('Needs Attention')
     await within(box).findByText('3 files are stuck moving to storage')
+    expect(box.hasAttribute('data-clear')).toBe(false)
+    expect(box.hasAttribute('data-caution')).toBe(true)
+  })
+
+  it('is the caution box when only something unchecked is named', async () => {
+    await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [], unchecked: ['errors'] } })
+    const box = await region('Needs Attention')
+    await within(box).findByText("Couldn't check Errors.")
+    expect(box.hasAttribute('data-clear')).toBe(false)
+    expect(box.hasAttribute('data-caution')).toBe(true)
+  })
+
+  it('is the caution box when asking again fails, though the last answer had nothing to report', async () => {
+    let failing = false
+    await renderApp('/', { 'GET /v1/admin/dashboard': () => (failing ? problem(500, 'server-error') : { ...dashboard, attention: [] }) })
+    const box = await region('Needs Attention')
+    await within(box).findByText('Nothing needs your attention.')
+    failing = true
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await within(box).findByText('Something went wrong.')).toBeTruthy()
+    expect(box.hasAttribute('data-clear')).toBe(false)
+    expect(box.hasAttribute('data-caution')).toBe(true)
+  })
+
+  it('has the quiet look while the first answer is on its way, so the caution box never shows only to go', async () => {
+    await renderApp('/', { 'GET /v1/admin/dashboard': () => new Promise(() => {}) })
+    const box = await region('Needs Attention')
+    expect(within(box).getByText('Loading…')).toBeTruthy()
+    expect(box.hasAttribute('data-caution')).toBe(false)
     expect(box.hasAttribute('data-clear')).toBe(false)
   })
 
