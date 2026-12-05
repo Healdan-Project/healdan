@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useRef } from 'react'
-import { Button, Icon, t, toast } from '@healdan/ui'
+import { IconButton, t, toast } from '@healdan/ui'
 import { refusalOf, type Place } from './dropTargets'
 import { useFiling } from './FilingProvider'
 
 /**
- * The toolbar's Upload (spec 6.1): picks files for the open folder, which file through the same queue as a drop. Pressed with
+ * The toolbar's Upload (spec 6.1), the accent icon button (web polish spec 4.5): picks files for the open folder, which file through the same queue as a drop. Pressed with
  * Option held (Option-Enter by keyboard), the form comes first, as it does for a drop with Option: the keyboard's route to it.
  */
 export function UploadButton({ place }: { place: Place }) {
@@ -17,7 +17,10 @@ export function UploadButton({ place }: { place: Place }) {
   const withForm = useRef(false)
   return (
     <>
-      <Button
+      <IconButton
+        variant="default"
+        icon="upload"
+        label={t('filing.upload')}
         onPress={(event) => {
           // A matter's top level and a search folder hold no documents: say so, rather than pick files to refuse
           const refusal = refusalOf(place)
@@ -27,9 +30,7 @@ export function UploadButton({ place }: { place: Place }) {
             picker.current?.click()
           }
         }}
-      >
-        <Icon name="upload" size={14} /> {t('filing.upload')}
-      </Button>
+      />
       <input
         ref={picker}
         type="file"

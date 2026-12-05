@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { Button, Dialog, Icon, t, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, IconButton, t, TextField, toast } from '@healdan/ui'
 import { invalidateDocumentLists } from '../actions/refresh'
 import type { Place } from '../filing/dropTargets'
 import { fieldErrors, messageFor } from '../frame/errors'
@@ -29,9 +29,7 @@ export function NewFolderButton({ place }: { place: Place }) {
   const organising = useOrganising()
   if (!mayMakeFolderIn(place, me.data?.admin)) return null
   return (
-    <Button onPress={() => organising.askNewFolder(place)}>
-      <Icon name="folderPlus" size={14} /> {t('newFolder.button')}
-    </Button>
+<IconButton icon="folderPlus" label={t('newFolder.button')} onPress={() => organising.askNewFolder(place)} />
   )
 }
 

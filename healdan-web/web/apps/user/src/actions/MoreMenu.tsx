@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { Icon, Menu, t } from '@healdan/ui'
+import { Menu, t } from '@healdan/ui'
 import { ActionItem } from './ActionControls'
 import type { DocumentActions } from './useDocumentActions'
 
@@ -11,7 +11,7 @@ import type { DocumentActions } from './useDocumentActions'
  */
 export function MoreMenu({ actions, isDisabled }: { actions: DocumentActions; isDisabled: boolean }) {
   return (
-    <Menu label={<Icon name="dots" size={14} />} aria-label={t('organising.more')} isDisabled={isDisabled}>
+    <Menu icon="dots" aria-label={t('organising.more')} tooltip={t('organising.more')} isDisabled={isDisabled}>
       <ActionItem action={actions.rename} />
       <ActionItem action={actions.move} />
       <ActionItem action={actions.delete} />
