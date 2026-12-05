@@ -95,16 +95,18 @@ export function useDashboard(enabled = true) {
 
 /**
  * The Dashboard's answer for the left pane's counts, under the Dashboard's own key: asked as the frame loads and at each
- * return to the window, with no timer of its own (P3-R25). Only while the Dashboard is open does the answer come every 30
- * seconds, by the Dashboard's poll, which this follows (spec 7.2 keeps the 30-second asks to the Dashboard and running
- * jobs). Nothing is asked while `enabled` is false.
+ * return to the window, with no timer of its own (P3-R25). Only while the Dashboard or Errors is open does the answer
+ * come every 30 seconds, by the Dashboard's poll, or Errors' (`poll`, issue #336), which this follows (spec 7.2 keeps the
+ * 30-second asks to the Dashboard and running jobs, and Errors since). Nothing is asked while `enabled` is false.
  */
-export function useDashboardCounts(enabled = true) {
+export function useDashboardCounts(enabled = true, poll = false) {
   const api = useApi()
   return useQuery({
     queryKey: adminKeys.dashboard,
     queryFn: ({ signal }) => api.get<DashboardAnswer>('/v1/admin/dashboard', undefined, { signal }),
     enabled,
+    refetchInterval: poll ? POLL_MS : false,
+    refetchIntervalInBackground: false,
     meta: ASK_ON_RETURN,
   })
 }

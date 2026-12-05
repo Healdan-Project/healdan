@@ -12,7 +12,7 @@ import { useListWidths } from '../lists/useListColumns'
 import { useWords } from '../lists/useWords'
 import { errorColumns, errorRowOf } from '../monitoring/errorColumns'
 import { ErrorDetails } from '../monitoring/ErrorDetails'
-import { isGone, useErrorDetail, useErrorList, type ErrorListQuery } from '../monitoring/errorQueries'
+import { isGone, useErrorCounts, useErrorDetail, useErrorList, type ErrorListQuery } from '../monitoring/errorQueries'
 import { areaWords } from '../monitoring/errorText'
 import { StaleNote } from '../people/StaleNote'
 import { typed } from '../pickers/typing'
@@ -65,7 +65,8 @@ const DEFAULT_WINDOW: ErrorWindow = '24h'
  * the one last seen first, with What Happened, Area, Times, First Seen and Last Seen, for the last hour, 24 hours, 7 days
  * or 30 days, filtered by the words typed, an area and Unresolved, 100 rows at a time. The address keeps the window, the
  * filters and the open fault, so a reload or a link opens the same. Selecting a row opens its details in a region below
- * the list (ErrorDetails), as the rows keep their height; Enter there takes the focus into it. While a new read fails, the
+ * the list (ErrorDetails), as the rows keep their height; Enter there takes the focus into it. The list, the open fault and
+ * the left pane's counts are asked again every 30 seconds while the page is visible (issue #336). While a new read fails, the
  * rows and the details it had stay, with a note that it couldn't refresh (P4-R15). The route hands in the address's
  * parameters as `search`.
  */
@@ -76,6 +77,7 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
   const query: ErrorListQuery = { window: span, q: search.q, area: search.area, unresolved: search.unresolved }
   const listing = useErrorList(query)
   const detail = useErrorDetail(search.id)
+  useErrorCounts()
   const filtered = search.q !== undefined || search.area !== undefined || search.unresolved !== undefined
   const region = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)

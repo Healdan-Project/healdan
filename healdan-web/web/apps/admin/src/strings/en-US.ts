@@ -1369,6 +1369,7 @@ export const adminEnUS = {
   'admin.searchIndex.indexed': 'Indexed',
   'admin.searchIndex.waiting': 'Waiting',
   'admin.searchIndex.failed': "Couldn't Be Indexed",
+  'admin.searchIndex.unreadable': "Text Couldn't Be Read",
   'admin.searchIndex.healthy': 'Index Healthy',
   'admin.searchIndex.attention': 'Needs Attention',
   // The Indexer's runs, on one line under the health
@@ -1382,6 +1383,7 @@ export const adminEnUS = {
   'admin.searchIndex.tabs': 'Search Index',
   'admin.searchIndex.tabCount': '{label} ({count})',
   'admin.searchIndex.tab.failed': "Couldn't Be Indexed",
+  'admin.searchIndex.tab.unreadable': "Text Couldn't Be Read",
   'admin.searchIndex.tab.waiting': 'Waiting',
   'admin.searchIndex.tab.history': 'History',
   // The tabs' columns
@@ -1421,6 +1423,17 @@ export const adminEnUS = {
   'admin.searchIndex.skipTitle': 'Skip {name}?',
   'admin.searchIndex.skipLine':
     "It won't be tried again, by LogicalDOC's Indexer or by a reindex, and search won't find its text. If it has an entry in the index, the entry stays.",
+  // Text Couldn't Be Read (issue #336)
+  'admin.searchIndex.unreadable.about':
+    "Each document whose file couldn't be read, the latest first. It's indexed by its name, doc # and properties, so search still finds it by those, but not by the words in it. Try Again reads it now; a new version, or a read that succeeds in a reindex, takes it off this list, and so does deleting it.",
+  'admin.searchIndex.unreadable.none': "No indexed document has a file that couldn't be read.",
+  'admin.searchIndex.noDocNumberText': "This document has no doc #, so it can't be read again from here. Reindex its folder to read it again.",
+  'admin.searchIndex.reread.read': 'Read now: its text is searchable.',
+  'admin.searchIndex.reread.unreadable': "Still couldn't be read: {reason}",
+  'admin.searchIndex.reread.failed': "Couldn't be indexed: {reason}",
+  'admin.searchIndex.readToast': 'Read the text of {name}',
+  'admin.searchIndex.stillUnreadableToast': "{name}'s text still couldn't be read",
+  'admin.searchIndex.notIndexedToast': "{name} couldn't be indexed",
   // Waiting
   'admin.searchIndex.waiting.about': "Each document waiting for LogicalDOC's Indexer, in the order they were filed, not the order the Indexer takes them in. Last Changed is when the document last changed, which is when most began to wait.",
   'admin.searchIndex.waiting.none': 'No document is waiting to be indexed.',

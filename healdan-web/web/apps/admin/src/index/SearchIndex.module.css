@@ -66,7 +66,7 @@
   margin: 0;
 }
 
-/* Indexed, Waiting, Couldn't Be Indexed, and the health with the Indexer's runs */
+/* Indexed, Waiting, Couldn't Be Indexed, Text Couldn't Be Read, and the health with the Indexer's runs */
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

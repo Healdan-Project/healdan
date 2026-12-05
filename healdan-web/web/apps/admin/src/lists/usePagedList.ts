@@ -9,7 +9,7 @@ import { POLL_MS, type AdminAnswer } from '../queries'
 /**
  * The lists that come a page at a time: clients and matters, each with when their figures were worked out, people, groups,
  * a group's members, whose route names the group by its `{id}`, the faults the server logged, and the Search Index's
- * documents that couldn't be indexed, those waiting, and the reindexes
+ * documents that couldn't be indexed, those whose text couldn't be read, those waiting, and the reindexes
  */
 export type PagedPath =
   | '/v1/admin/clients'
@@ -19,6 +19,7 @@ export type PagedPath =
   | '/v1/admin/groups/{id}/members'
   | '/v1/admin/errors'
   | '/v1/admin/search-index/failed'
+  | '/v1/admin/search-index/unreadable'
   | '/v1/admin/search-index/waiting'
   | '/v1/admin/reindex'
 

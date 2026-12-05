@@ -5,7 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { ApiError, apiPath, type Api, type adminComponents } from '@healdan/api'
 import { ASK_ON_RETURN, useApi } from '@healdan/shell'
 import { usePagedList, type PagedListing } from '../lists/usePagedList'
-import { adminKey, adminKeys } from '../queries'
+import { adminKey, adminKeys, POLL_MS, useDashboardCounts } from '../queries'
 
 type A = adminComponents['schemas']
 
@@ -30,14 +30,27 @@ export const errorKeys = {
   error: (id: number) => [...adminKey('/v1/admin/errors'), id] as const,
 }
 
-/** The Errors list (spec 8.8), paged: `GET /v1/admin/errors`, 100 faults at a time, the one last seen first */
+/**
+ * The Errors list (spec 8.8), paged: `GET /v1/admin/errors`, 100 faults at a time, the one last seen first, every page
+ * loaded asked again every 30 seconds while the page is visible, as Background Jobs is, so a fault logged meanwhile shows
+ * without a reload (issue #336)
+ */
 export function useErrorList(query: ErrorListQuery): PagedListing<A['ErrorRow']> {
-  return usePagedList('/v1/admin/errors', query, ERRORS_PAGE)
+  return usePagedList('/v1/admin/errors', query, ERRORS_PAGE, {}, { poll: true })
 }
 
 /**
- * A fault, for its details below the list; nothing is asked without an id. Each return to the window asks again however
- * fresh it is, as the list does, since the fault may have been seen again meanwhile.
+ * While the Errors screen is open, the left pane's counts, the Dashboard's answer, are asked again every 30 seconds too,
+ * while the page is visible, so its Errors count follows the list (issue #336)
+ */
+export function useErrorCounts(): void {
+  useDashboardCounts(true, true)
+}
+
+/**
+ * A fault, for its details below the list; nothing is asked without an id. It's asked again every 30 seconds while the
+ * page is visible, as the list is, and at each return to the window however fresh it is, since the fault may have been
+ * seen again meanwhile.
  */
 export function useErrorDetail(id: number | undefined) {
   const api = useApi()
@@ -45,6 +58,8 @@ export function useErrorDetail(id: number | undefined) {
     queryKey: errorKeys.error(id ?? -1),
     queryFn: ({ signal }) => api.get<A['ErrorDetail']>(apiPath`/v1/admin/errors/${id ?? -1}`, undefined, { signal }),
     enabled: id !== undefined,
+    refetchInterval: POLL_MS,
+    refetchIntervalInBackground: false,
     meta: ASK_ON_RETURN,
   })
 }

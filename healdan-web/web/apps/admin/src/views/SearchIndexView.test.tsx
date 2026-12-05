@@ -47,15 +47,16 @@ describe('The Search Index', () => {
     await expectNoAxeViolations(view.container)
   })
 
-  it("shows Indexed with the index's entries and size, Waiting, Couldn't Be Indexed, the health and the Indexer's runs", async () => {
+  it("shows Indexed with the index's entries and size, Waiting, Couldn't Be Indexed, Text Couldn't Be Read, the health and the Indexer's runs", async () => {
     await openSearchIndex()
     const texts = tiles()
-      .slice(0, 4)
+      .slice(0, 5)
       .map((tile) => tile.textContent)
     expect(texts).toEqual([
       '1,277Indexed1,290 entries · 412 MB',
       '5Waiting',
       "2Couldn't Be Indexed",
+      "3Text Couldn't Be Read",
       `Needs Attention5 waiting, 2 failedLast run ${formatDateTime('2026-11-19T10:30:00Z')} · next ${formatDateTime('2026-11-19T11:00:00Z')}`,
     ])
   })
@@ -71,13 +72,13 @@ describe('The Search Index', () => {
       }),
     })
     expect(tiles()[0]!.textContent).toBe('1,277Indexed')
-    expect(tiles()[3]!.textContent).toBe(`Index HealthyThe Indexer is running, since ${formatDateTime('2026-11-19T10:42:00Z')}`)
+    expect(tiles()[4]!.textContent).toBe(`Index HealthyThe Indexer is running, since ${formatDateTime('2026-11-19T10:42:00Z')}`)
   })
 
-  it('names the first two tabs with their counts, opens on Couldn\'t Be Indexed, and keeps the tab in the address, in place of the one before', async () => {
+  it('names the first three tabs with their counts, opens on Couldn\'t Be Indexed, and keeps the tab in the address, in place of the one before', async () => {
     const { router } = await openSearchIndex()
     const tabs = screen.getByRole('tablist', { name: 'Search Index' })
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(["Couldn't Be Indexed (2)", 'Waiting (5)', 'History'])
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(["Couldn't Be Indexed (2)", "Text Couldn't Be Read (3)", 'Waiting (5)', 'History'])
     expect(within(tabs).getByRole('tab', { selected: true }).textContent).toBe("Couldn't Be Indexed (2)")
     const length = router.history.length
     await userEvent.click(within(tabs).getByRole('tab', { name: 'Waiting (5)' }))
@@ -91,6 +92,16 @@ describe('The Search Index', () => {
   it('opens on the tab the address names', async () => {
     await openSearchIndex({}, {}, '/search-index?tab=history')
     expect(screen.getByRole('tab', { selected: true }).textContent).toBe('History')
+  })
+
+  it("opens Text Couldn't Be Read from the address, and keeps it there when chosen", async () => {
+    const { router } = await openSearchIndex({}, {}, '/search-index?tab=unreadable')
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe("Text Couldn't Be Read (3)")
+    expect(await screen.findByRole('table', { name: "Text Couldn't Be Read" })).toBeTruthy()
+    await userEvent.click(screen.getByRole('tab', { name: "Couldn't Be Indexed (2)" }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await userEvent.click(screen.getByRole('tab', { name: "Text Couldn't Be Read (3)" }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'unreadable' }))
   })
 
   it("opens on the first tab for one it doesn't know", async () => {
@@ -156,7 +167,7 @@ describe('Run Indexer Now', () => {
     await act(async () => slow.answer(answer))
     expect(await screen.findByText('Asked the Indexer to run now')).toBeTruthy()
     await waitFor(() => expect(run.hasAttribute('disabled')).toBe(true))
-    expect(tiles()[3]!.textContent).toContain('The Indexer is running')
+    expect(tiles()[4]!.textContent).toContain('The Indexer is running')
     const reason = screen.getByText('This job is running already.')
     expect(run.getAttribute('aria-describedby')).toBe(reason.id)
     await waitFor(() => expect(api.callsTo('GET /v1/admin/dashboard').length).toBeGreaterThan(before.dashboard))
@@ -297,7 +308,7 @@ describe('Asking again (P6-R19)', () => {
     fake.setIndex(searchIndexOf({ indexer: { job: jobOf({ running: true, canRun: false, canStop: true, lastStart: '2026-11-19T10:42:00Z' }), runRefusal: 'This job is running already.' } }))
     await waitSeconds(SOON_MS / 1000)
     expect(reads(api, 'GET /v1/admin/search-index')).toBe(at + 1)
-    await waitFor(() => expect(tiles()[3]!.textContent).toContain('The Indexer is running'))
+    await waitFor(() => expect(tiles()[4]!.textContent).toContain('The Indexer is running'))
     expect(screen.getByRole('button', { name: 'Run Indexer Now' }).hasAttribute('disabled')).toBe(true)
     // Once: then every 5 seconds while the run goes on
     await waitSeconds(SOON_MS / 1000)

@@ -29,7 +29,7 @@ export const ACTIVE_LIMIT = 200
 
 /**
  * The keys of what the Search Index asks for. Under `searchIndex`: the heading (that key itself), the documents that
- * couldn't be indexed, those waiting and the index's events, so invalidating it asks for all of them again. Under
+ * couldn't be indexed, those whose text couldn't be read, those waiting and the index's events, so invalidating it asks for all of them again. Under
  * `reindex`: the reindexes waiting or running, the History tab's reindexes, and each reindex by its id.
  */
 export const indexKeys = {
@@ -122,6 +122,14 @@ export function useIndexFailures(poll: boolean): PagedListing<A['IndexFailure']>
   return usePagedList('/v1/admin/search-index/failed', {}, INDEX_PAGE, {}, { poll })
 }
 
+/**
+ * The documents indexed though their text couldn't be read (issue #336), INDEX_PAGE at a time, the latest failure first;
+ * `poll` as useSearchIndex's
+ */
+export function useUnreadableText(poll: boolean): PagedListing<A['IndexFailure']> {
+  return usePagedList('/v1/admin/search-index/unreadable', {}, INDEX_PAGE, {}, { poll })
+}
+
 /** The documents waiting to be indexed, INDEX_PAGE at a time, in the order they were filed; `poll` as useSearchIndex's */
 export function useIndexWaiting(poll: boolean): PagedListing<A['IndexWaiting']> {
   return usePagedList('/v1/admin/search-index/waiting', {}, INDEX_PAGE, {}, { poll })
@@ -145,6 +153,11 @@ export function runIndexer(api: Api): Promise<A['Indexer']> {
 /** Try Again (P6-R11): how it went, indexed or still not */
 export function retryIndexing(api: Api, docNumber: number): Promise<A['IndexRetry']> {
   return api.send<A['IndexRetry']>('POST', apiPath`/v1/admin/search-index/failed/${docNumber}/retry`)
+}
+
+/** Try Again on Text Couldn't Be Read (issue #336): how it went, read, still unreadable, or not indexed */
+export function retryText(api: Api, docNumber: number): Promise<A['TextRetry']> {
+  return api.send<A['TextRetry']>('POST', apiPath`/v1/admin/search-index/unreadable/${docNumber}/retry`)
 }
 
 /** Skip (P6-R11): the document set not to be indexed */
