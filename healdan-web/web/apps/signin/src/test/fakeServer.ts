@@ -40,6 +40,8 @@ export interface FakeServerOptions {
   info?: ServerInfo | (() => Promise<Response>)
   /** POST /v1/session, given the body it was sent */
   session?: (body: { username: string; password: string }) => Response | Promise<Response>
+  /** POST /v1/session/password, given the body it was sent */
+  password?: (body: { username: string; currentPassword: string; newPassword: string }) => Response | Promise<Response>
 }
 
 export interface SentRequest {
@@ -49,8 +51,8 @@ export interface SentRequest {
   body: unknown
 }
 
-/** A stand-in for the server's two routes the page uses; `sent` holds each request it got, in order */
-export function fakeServer({ info = serverInfo(), session = () => json({ landing: '/app/' }) }: FakeServerOptions = {}) {
+/** A stand-in for the server's routes the page uses; `sent` holds each request it got, in order */
+export function fakeServer({ info = serverInfo(), session = () => json({ landing: '/app/' }), password = () => json({ landing: '/app/' }) }: FakeServerOptions = {}) {
   const sent: SentRequest[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).replace(/^\/api/, '')
@@ -59,6 +61,7 @@ export function fakeServer({ info = serverInfo(), session = () => json({ landing
     sent.push({ method, path, headers: new Headers(init?.headers), body })
     if (method === 'GET' && path === '/v1/server') return typeof info === 'function' ? info() : json(info)
     if (method === 'POST' && path === '/v1/session') return session(body as { username: string; password: string })
+    if (method === 'POST' && path === '/v1/session/password') return password(body as { username: string; currentPassword: string; newPassword: string })
     return problem(404, 'not-found', 'No such route')
   })
   return { sent, posts: () => sent.filter((request) => request.method === 'POST') }

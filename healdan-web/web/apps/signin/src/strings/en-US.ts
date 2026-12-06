@@ -18,6 +18,12 @@ export const signinEnUS = {
   'signin.signedOut': "You've signed out.",
   'signin.restart': 'Healdan has to be restarted. Contact an administrator.',
   'signin.unreachable': "Healdan isn't answering. Try again in a moment.",
+  // The forced change (Choose a New Password); its fields are the shared password.new and password.confirm
+  'signin.change.title': 'Choose a New Password',
+  'signin.change.lead': 'Your password has to change before you can sign in.',
+  'signin.change.as': 'Signing in as {username}',
+  'signin.change.submit': 'Change Password and Sign In',
+  'signin.change.cancel': 'Cancel',
   'signin.notices': 'Notices',
 
   // What M4's refusals (/signin/?signin=<code>) say; any other code says the provider's

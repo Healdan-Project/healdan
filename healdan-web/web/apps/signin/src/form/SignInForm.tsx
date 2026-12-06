@@ -9,6 +9,7 @@ import { t } from '../strings'
 import type { ServerInfo } from '../server'
 import styles from './Form.module.css'
 import { Providers } from './Providers'
+import { NewPasswordStep } from './NewPasswordStep'
 import { Refusal } from './Refusal'
 
 /** The refusals whose own sentence the page says: the server words each one for a person */
@@ -33,6 +34,8 @@ export function SignInForm({ info, notice }: { info: ServerInfo | undefined; not
   const [shown, setShown] = useState(false)
   const [pending, setPending] = useState(false)
   const [refusal, setRefusal] = useState<{ text: string } | undefined>()
+  // The password a sign-in was refused for having to change: held in memory only, for the step, and dropped with it
+  const [mustChange, setMustChange] = useState<string | undefined>()
   // Set at once, where state would show only after the next draw: a second Enter in between must send nothing
   const sending = useRef(false)
   const passwordBox = useRef<HTMLInputElement>(null)
@@ -61,10 +64,18 @@ export function SignInForm({ info, notice }: { info: ServerInfo | undefined; not
     } catch (error) {
       sending.current = false
       setPending(false)
+      if (error instanceof ApiError && error.code === 'password-must-change') {
+        setRefusal(undefined)
+        setMustChange(password)
+        setPassword('')
+        return
+      }
       setPassword('')
       setRefusal({ text: error instanceof ApiError && SAID_BY_SERVER.has(error.code) && error.detail !== '' ? error.detail : messageFor(error) })
     }
   }
+
+  if (mustChange !== undefined) return <NewPasswordStep username={username} currentPassword={mustChange} onCancel={() => setMustChange(undefined)} />
 
   return (
     <>

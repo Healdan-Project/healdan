@@ -108,3 +108,9 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* Whose password is being changed, above the step's fields */
+.as {
+  color: var(--hd-text-secondary);
+  font-size: 12.5px;
+}
