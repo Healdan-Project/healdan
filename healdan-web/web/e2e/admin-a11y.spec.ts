@@ -45,7 +45,7 @@ for (const scheme of ['light', 'dark'] as const) {
       context = await browser.newContext({ ...testInfo.project.use, colorScheme: scheme })
       page = await context.newPage()
       await page.goto('/admin/')
-      await expect(page).toHaveURL(/\/login\.jsp/)
+      await expect(page).toHaveURL(/\/signin\//)
       await signIn(page, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD })
       await expect(page).toHaveURL(/\/admin\/$/)
       await expect(main().getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()

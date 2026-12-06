@@ -103,7 +103,7 @@ async function accent(page: Page): Promise<string> {
 const pseudoBackground = (one: Locator, pseudo: '::before' | '::after') => one.evaluate((element, which) => getComputedStyle(element, which).backgroundColor, pseudo)
 
 async function signedIn(page: Page) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 }

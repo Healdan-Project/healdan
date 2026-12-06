@@ -147,7 +147,7 @@ async function expectCountIsTheList(page: Page): Promise<number> {
 
 /** Signs in and opens Checked Out to Me from its entry at the top of the left pane */
 async function openCheckedOut(page: Page) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await entry(page).click()

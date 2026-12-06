@@ -3,7 +3,7 @@
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { expectNoViolations } from './axe'
-import { PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, expectListUnder, fileDocument, matterFolders, minimalPdf, secondMatterFolders, signIn, specsFolder } from './helpers'
+import { PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, expectListUnder, fileDocument, matterFolders, minimalPdf, openThePasswordForm, secondMatterFolders, signIn, specsFolder } from './helpers'
 
 // Signed-in Devices fits its dialog: nothing scrolls sideways, every Revoke is inside the dialog, and at 1280 a device's name
 // takes no more than two lines (the dialog is as wide as its table needs; at 768 a name may wrap between words further)
@@ -127,7 +127,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await call(api!.post('/api/v1/auth/tokens', { data: { username: USERNAME, password: PASSWORD, name: device, device: { id: `e2e-device-${RUN}-${scheme}` } } }), 'a device to revoke')
       context = await browser.newContext({ ...testInfo.project.use, colorScheme: scheme })
       page = await context.newPage()
-      await page.goto('/login.jsp')
+      await page.goto('/signin/')
       await signIn(page)
       await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
     })
@@ -658,6 +658,32 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Emails' }).click()
       await expect(page.getByText("You've been signed out.")).toBeVisible()
       await check('the signed-out screen')
+    })
+  })
+}
+
+// Healdan's own sign-in page (/signin/, sign-in page spec 13.1) in each moment a person can reach, signed out and in each
+// theme: the form or, with a provider on (the smoke stack has one), the buttons and the link that folds it; then the form
+// itself, and a refusal above it. The refusal is for a username nobody has, which the throttle counts apart from webuser.
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`the sign-in page in the ${scheme} theme`, () => {
+    test.use({ colorScheme: scheme })
+
+    test('the page, the form behind the providers, and a refusal', async ({ page }) => {
+      await page.goto('/signin/')
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign In' })).toBeVisible()
+      // The page draws once the server has answered, so with providers this is the fold
+      await expect(page.getByLabel('Username').or(page.locator('a[href="#password"]')).first()).toBeVisible()
+      await expectNoViolations(page, `the sign-in page as it opens (${scheme})`)
+
+      await openThePasswordForm(page)
+      await expectNoViolations(page, `the sign-in form (${scheme})`)
+
+      await page.getByLabel('Username').fill(`nobody-${RUN}`)
+      await page.getByLabel('Password', { exact: true }).fill('not-a-password')
+      await page.getByRole('button', { name: 'Sign In' }).click()
+      await expect(page.getByRole('alert')).toContainText('The username or password is wrong.')
+      await expectNoViolations(page, `the sign-in page's refusal (${scheme})`)
     })
   })
 }
