@@ -917,7 +917,7 @@ paths:
         `attachments`, by the `index` that `inspectEmail` gave it, becomes a
         document of its own in the same folder, with its own doc #, named by
         its file name and linked to the email by a link of type `attachment`
-        (the email first), which the web page's Links tab shows. An attached
+        (the email first), which the app's Links section shows. An attached
         message is filed as an `.eml` of its own, so it gets its own email
         fields. The `properties` sent apply to the email and to each
         attachment; anything not sent inherits from the folder. The email

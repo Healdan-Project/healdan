@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -40,6 +41,16 @@ public final class DocumentLinks {
 
 	/** A copy and the document it was copied from: the copy first */
 	public static final String COPY = "copy";
+
+	/** How many times {@link #remove} is tried when the database ends it for a lock */
+	static final int REMOVE_TRIES = 2;
+
+	/**
+	 * For tests only: run inside {@link #remove}'s transaction, after the
+	 * link's row is deleted and before the documents are recounted, so a
+	 * test can end a try there as the database would; null otherwise
+	 */
+	static volatile Runnable afterLinkDeleted;
 
 	private DocumentLinks() {
 	}
@@ -105,31 +116,68 @@ public final class DocumentLinks {
 	 * document loaded before it, such as the Indexer's: CE's count of links
 	 * isn't kept exact, and nothing Healdan shows reads it.
 	 * <p>
+	 * It updates the two documents in id order, but CE's link DAO updates
+	 * the first document and then the second, so a removal and a link of the
+	 * same two documents made at once can each wait for the other's row.
+	 * PostgreSQL then ends one of the two transactions, rolling it back whole
+	 * ({@link PessimisticLockingFailureException}, as the database's lock
+	 * timeout does too). When it ends this one, the removal is tried once
+	 * more, from the start: the delete is idempotent, so a second try that
+	 * finds the link already gone, as another caller removed it meanwhile,
+	 * recounts nothing and returns as for a link that was there. A second
+	 * failure is thrown.
+	 * <p>
 	 * It is called outside any transaction, so the caches are emptied after
 	 * the commit.
 	 *
 	 * @param linkId the link's id; one already gone is left so
 	 * @throws IllegalStateException inside a transaction
+	 * @throws PessimisticLockingFailureException when PostgreSQL ended both
+	 *         tries for a lock
 	 */
 	public static void remove(long linkId) {
 		if (TransactionSynchronizationManager.isActualTransactionActive())
 			throw new IllegalStateException("A link is removed outside any transaction, so that it is committed");
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
-		List<Long> ends = new TransactionTemplate(Context.get(PlatformTransactionManager.class)).execute(status -> {
-			List<Long> documents = new ArrayList<>();
-			for (Map<String, Object> row : jdbc
-					.queryForList("delete from ld_link where ld_id = ? returning ld_docid1, ld_docid2", linkId))
-				for (Object docId : row.values())
-					if (docId != null && !documents.contains(((Number) docId).longValue()))
-						documents.add(((Number) docId).longValue());
-			Collections.sort(documents);
-			for (long docId : documents)
-				jdbc.update("update ld_document set ld_links = (select count(*) from ld_link where ld_deleted = 0 "
-						+ "and (ld_docid1 = ? or ld_docid2 = ?)) where ld_id = ?", docId, docId, docId);
-			return documents;
-		});
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		List<Long> ends;
+		for (int tries = 1;; tries++) {
+			try {
+				ends = transaction.execute(status -> removeRow(jdbc, linkId));
+				break;
+			} catch (PessimisticLockingFailureException e) {
+				if (tries >= REMOVE_TRIES)
+					throw e;
+				log.info("Removing link {} again, as the database ended the first try for a lock: {}", linkId,
+						e.getMessage());
+			}
+		}
 		CacheEvictor.get().evictDocuments(ends);
 		DocumentLinkDAO.get().evict(linkId);
+	}
+
+	/**
+	 * Deletes the link's row and recounts its two documents' links, inside
+	 * the caller's transaction
+	 *
+	 * @return the ids of the link's documents, in id order; none when the
+	 *         link was already gone
+	 */
+	private static List<Long> removeRow(JdbcTemplate jdbc, long linkId) {
+		List<Long> documents = new ArrayList<>();
+		for (Map<String, Object> row : jdbc
+				.queryForList("delete from ld_link where ld_id = ? returning ld_docid1, ld_docid2", linkId))
+			for (Object docId : row.values())
+				if (docId != null && !documents.contains(((Number) docId).longValue()))
+					documents.add(((Number) docId).longValue());
+		Collections.sort(documents);
+		Runnable hook = afterLinkDeleted;
+		if (hook != null)
+			hook.run();
+		for (long docId : documents)
+			jdbc.update("update ld_document set ld_links = (select count(*) from ld_link where ld_deleted = 0 "
+					+ "and (ld_docid1 = ? or ld_docid2 = ?)) where ld_id = ?", docId, docId, docId);
+		return documents;
 	}
 
 	/**

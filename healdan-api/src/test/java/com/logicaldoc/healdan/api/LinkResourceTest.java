@@ -6,15 +6,19 @@ package com.logicaldoc.healdan.api;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.io.FileUtils;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.dao.PessimisticLockingFailureException;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.document.Document;
@@ -65,6 +69,11 @@ public class LinkResourceTest extends ApiTestCase {
 		Folder otherWorkspace = FolderDAO.get()
 				.findById(fx.matter(fx.client(999, "Elsewhere"), 1, "Secret", other, "Documents").getFolderId());
 		elsewhere = FolderDAO.get().findByName(otherWorkspace, "Documents", Tenant.DEFAULT_ID, true).get(0);
+	}
+
+	@After
+	public void putBackTheSeam() {
+		DocumentLinks.afterLinkDeleted = null;
 	}
 
 	@Test
@@ -129,11 +138,14 @@ public class LinkResourceTest extends ApiTestCase {
 		Document outside = upload(documents, "outside.txt", "o");
 		for (Document other : List.of(readable, secret, deleted, outside))
 			DocumentLinks.link(a, other, "default");
-		DocumentDAO.get().delete(deleted.getId(), fx.documentHistory(fx.admin()));
+		// Marked by JDBC, as CE's delete would mark its links too, and then the route would never see them
+		jdbc().update("update ld_document set ld_deleted = 1 where ld_id = ?", deleted.getId());
+		DocumentDAO.get().evict(Document.class, deleted.getId());
 		// As a document CE filed before Healdan, in its Default workspace
 		jdbc().update("update ld_document set ld_folderid = ? where ld_id = ?", Folder.DEFAULTWORKSPACEID,
 				outside.getId());
 		DocumentDAO.get().evict(Document.class, outside.getId());
+		assertEquals(4, live(a.getId(), "default"));
 
 		JsonNode page = links(signIn(clerk), number(a));
 
@@ -142,6 +154,32 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(number(readable), page.path("items").get(0).path("document").path("docNumber").asLong());
 		// An administrator reads the secret one, but no more
 		assertEquals(2, links(signInAdmin(), number(a)).path("total").asInt());
+	}
+
+	@Test
+	public void pagesCountOnlyWhatTheCallerSees() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document first = upload(documents, "first.txt", "1");
+		Document secret = upload(elsewhere, "secret.txt", "s");
+		Document second = upload(documents, "second.txt", "2");
+		Document third = upload(documents, "third.txt", "3");
+		// In this order, so the hidden link falls between the ones the clerk sees
+		for (Document other : List.of(first, secret, second, third))
+			DocumentLinks.link(a, other, "default");
+		String token = signIn(clerk);
+
+		JsonNode start = page(token, number(a), 0, 2);
+		assertEquals(3, start.path("total").asInt());
+		assertEquals(List.of(number(first), number(second)), numbers(start));
+		JsonNode rest = page(token, number(a), 2, 2);
+		assertEquals(3, rest.path("total").asInt());
+		assertEquals(List.of(number(third)), numbers(rest));
+		JsonNode middle = page(token, number(a), 1, 1);
+		assertEquals(3, middle.path("total").asInt());
+		assertEquals(List.of(number(second)), numbers(middle));
+		JsonNode past = page(token, number(a), 3, 2);
+		assertEquals(3, past.path("total").asInt());
+		assertEquals(List.of(), numbers(past));
 	}
 
 	@Test
@@ -185,6 +223,79 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(none.toString(), 404, none.status());
 		assertEquals(1, live(ab.getId()));
 		assertEquals(1, live(toSecret.getId()));
+	}
+
+	@Test
+	public void removeWithoutWriteOfWhatTheCallerCantSeeIs404() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document secret = upload(elsewhere, "secret.txt", "s");
+		DocumentLink toSecret = DocumentLinks.link(a, secret, "default");
+		String token = signIn(reader);
+
+		// Never 403, which would tell the reader the link is there
+		ApiResponse unreadable = delete(path(number(a)) + "/" + toSecret.getId()).token(token).send();
+		ApiResponse none = delete(path(number(a)) + "/999999").token(token).send();
+
+		assertEquals(unreadable.toString(), 404, unreadable.status());
+		assertEquals("not-found", unreadable.json().path("code").textValue());
+		assertEquals(none.toString(), 404, none.status());
+		assertEquals("not-found", none.json().path("code").textValue());
+		assertEquals(1, live(toSecret.getId()));
+	}
+
+	@Test
+	public void removeTriesAgainWhenTheDatabaseEndsItForALock() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		Document c = upload(documents, "c.txt", "c");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		DocumentLinks.link(a, c, "default");
+		AtomicInteger tries = new AtomicInteger();
+		// As PostgreSQL ends the loser of a deadlock, after the delete and before the recounts
+		DocumentLinks.afterLinkDeleted = () -> {
+			if (tries.incrementAndGet() == 1)
+				throw new PessimisticLockingFailureException("deadlock detected");
+		};
+
+		ApiResponse removed = delete(path(number(b)) + "/" + ab.getId()).token(signIn(clerk)).send();
+
+		assertEquals(removed.toString(), 204, removed.status());
+		assertEquals(2, tries.get());
+		assertEquals(0, jdbc().queryForObject("select count(*) from ld_link where ld_id = ?", Integer.class,
+				ab.getId()).intValue());
+		assertEquals(1, linksOf(a.getId()));
+		assertEquals(0, linksOf(b.getId()));
+		assertEquals(0, DocumentDAO.get().findById(b.getId()).getLinks());
+
+		// A try that finds the link gone, as another caller removed it, recounts nothing and returns
+		DocumentLinks.afterLinkDeleted = null;
+		DocumentLinks.remove(ab.getId());
+		assertEquals(1, linksOf(a.getId()));
+	}
+
+	@Test
+	public void removeThrowsWhenTheDatabaseEndsBothTries() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		AtomicInteger tries = new AtomicInteger();
+		DocumentLinks.afterLinkDeleted = () -> {
+			tries.incrementAndGet();
+			throw new PessimisticLockingFailureException("deadlock detected");
+		};
+
+		try {
+			DocumentLinks.remove(ab.getId());
+			fail("Removed, though the database ended both tries");
+		} catch (PessimisticLockingFailureException expected) {
+			// The second failure stands
+		}
+
+		assertEquals(DocumentLinks.REMOVE_TRIES, tries.get());
+		// Each try rolled back whole, its delete with it
+		assertEquals(1, live(ab.getId()));
+		assertEquals(1, linksOf(a.getId()));
+		assertEquals(1, linksOf(b.getId()));
 	}
 
 	@Test
@@ -288,6 +399,27 @@ public class LinkResourceTest extends ApiTestCase {
 		ApiResponse response = get(path(docNumber)).token(token).send();
 		assertEquals(response.toString(), 200, response.status());
 		return response.json();
+	}
+
+	private JsonNode page(String token, long docNumber, int offset, int limit) {
+		ApiResponse response = get(path(docNumber) + "?offset=" + offset + "&limit=" + limit).token(token).send();
+		assertEquals(response.toString(), 200, response.status());
+		return response.json();
+	}
+
+	/** @return the doc #s of the page's other documents, in its order */
+	private static List<Long> numbers(JsonNode page) {
+		List<Long> numbers = new ArrayList<>();
+		for (JsonNode item : page.path("items"))
+			numbers.add(item.path("document").path("docNumber").asLong());
+		return numbers;
+	}
+
+	/** @return how many of the document's links of the type are there and not marked deleted */
+	private int live(long docId, String type) {
+		return jdbc().queryForObject(
+				"select count(*) from ld_link where ld_deleted = 0 and ld_type = ? and (ld_docid1 = ? or ld_docid2 = ?)",
+				Integer.class, type, docId, docId).intValue();
 	}
 
 	/** @return 1 while the link's row is there and not marked deleted */
