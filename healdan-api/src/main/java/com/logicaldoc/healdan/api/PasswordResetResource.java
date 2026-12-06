@@ -11,7 +11,10 @@ import org.apache.commons.lang.StringUtils;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.security.HealdanThrottle;
+import com.logicaldoc.core.security.LoginThrottle;
 import com.logicaldoc.core.security.Session;
+import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.admin.people.PersonSessions;
 import com.logicaldoc.healdan.api.model.FieldError;
@@ -85,7 +88,8 @@ public class PasswordResetResource {
 
 	/**
 	 * Uses a link once to choose a new password, closes the account's other
-	 * sessions and device tokens, and signs the browser in.
+	 * sessions and device tokens, and signs the browser in. While the throttle
+	 * blocks the request's address it's {@code 429}, and nothing changes.
 	 *
 	 * @param body the token and the new password
 	 * @param request the HTTP request
@@ -110,6 +114,7 @@ public class PasswordResetResource {
 			errors.add(new FieldError(PasswordChanges.NEW, "required", "New Password is required."));
 		if (!errors.isEmpty())
 			throw ApiProblem.validation(errors);
+		refuseABlockedAddress(request);
 
 		// A refusal inside rolls the use back: the link stays usable for another try
 		Optional<User> done = PasswordResets.complete(token, user -> {
@@ -126,5 +131,23 @@ public class PasswordResetResource {
 		Session session = SessionResource.open(user.getUsername(), next, request);
 		BrowserSignIn.handOver(session, request, response);
 		return new WebSignedIn(BrowserSignIn.landingPath(request));
+	}
+
+	/**
+	 * Refuses the request while the throttle blocks its address, before the link is used: the sign-in that ends a
+	 * reset would be refused once the new password was stored. Only the address counts here, as the new password
+	 * lifts the account's own block; an empty username names no counter, since CE never counts a failure under one.
+	 *
+	 * @throws ApiProblem {@code 429 too-many-attempts}
+	 */
+	private static void refuseABlockedAddress(HttpServletRequest request) {
+		try {
+			LoginThrottle.checkLoginThrottle("", null, SessionManager.get().buildClient(request).getAddress());
+		} catch (AuthenticationException e) {
+			ApiProblem throttled = AuthResource.throttled(e);
+			if (throttled != null)
+				throw throttled;
+			throw e;
+		}
 	}
 }

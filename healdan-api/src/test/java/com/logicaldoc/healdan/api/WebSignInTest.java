@@ -203,7 +203,7 @@ public class WebSignInTest extends ApiTestCase {
 	@Test
 	public void testMalformedImpersonationIsSignInFailed() throws Exception {
 		fx.user("clerk");
-		for (String typed : new String[] { "x>", ">", ">clerk", "a>b>c", "clerk>nobody", "clerk> clerk" }) {
+		for (String typed : new String[] { "x>", ">", ">clerk", "a>b>c", "clerk> clerk", "clerk >clerk" }) {
 			MockHttpSession http = new MockHttpSession();
 
 			ApiResponse response = signIn(http, typed, HealdanFixtures.PASSWORD);
@@ -211,5 +211,63 @@ public class WebSignInTest extends ApiTestCase {
 			assertProblem(response, 401, "sign-in-failed", WRONG);
 			assertNull(typed, sid(http));
 		}
+	}
+
+	@Test
+	public void testImpersonatingNobodyIsAnsweredAsImpersonatingSomeoneNotAllowed() throws Exception {
+		// clerk1 and clerk2 may impersonate nobody; other is an account neither may act as
+		fx.user("clerk1");
+		fx.user("clerk2");
+		fx.user("other");
+
+		for (int i = 0; i < 5; i++) {
+			MockHttpSession missingHttp = new MockHttpSession();
+			MockHttpSession thereHttp = new MockHttpSession();
+			ApiResponse missing = signIn(missingHttp, "clerk1>nobody", HealdanFixtures.PASSWORD);
+			ApiResponse there = signIn(thereHttp, "clerk2>other", HealdanFixtures.PASSWORD);
+
+			assertEquals(there.toString(), there.status(), missing.status());
+			assertEquals(there.toString(), there.code(), missing.code());
+			assertEquals(there.text(), missing.text());
+			assertNull(sid(missingHttp));
+			assertNull(sid(thereHttp));
+		}
+		// Counted, or not, alike
+		assertEquals(signIn(new MockHttpSession(), "clerk2", HealdanFixtures.PASSWORD).status(),
+				signIn(new MockHttpSession(), "clerk1", HealdanFixtures.PASSWORD).status());
+	}
+
+	@Test
+	public void testABlockedImpersonatorHearsTheBlockWhoeverItNames() throws Exception {
+		fx.user("probe");
+		fx.user("clerk");
+		for (int i = 0; i < 5; i++)
+			assertEquals("sign-in-failed", signIn(new MockHttpSession(), "probe", "Not-the-password-" + i).code());
+
+		for (String typed : new String[] { "probe>clerk", "probe>nobody" }) {
+			MockHttpSession http = new MockHttpSession();
+			assertProblem(signIn(http, typed, HealdanFixtures.PASSWORD), 429, "too-many-attempts",
+					"Too many failed sign-ins. Try again in 15 minutes.");
+			assertProblem(signIn(http, typed, "Not-the-password-9"), 429, "too-many-attempts",
+					"Too many failed sign-ins. Try again in 15 minutes.");
+			assertNull(typed, sid(http));
+		}
+	}
+
+	@Test
+	public void testImpersonatingNobodyCountsAsImpersonatingSomeone() throws Exception {
+		fx.user("probe1");
+		fx.user("probe2");
+		fx.user("clerk");
+		for (int i = 0; i < 5; i++) {
+			assertProblem(signIn(new MockHttpSession(), "probe1>nobody", "Not-the-password-" + i), 401,
+					"sign-in-failed", WRONG);
+			assertProblem(signIn(new MockHttpSession(), "probe2>clerk", "Not-the-password-" + i), 401,
+					"sign-in-failed", WRONG);
+		}
+
+		for (String blocked : new String[] { "probe1", "probe2" })
+			assertProblem(signIn(new MockHttpSession(), blocked, HealdanFixtures.PASSWORD), 429, "too-many-attempts",
+					"Too many failed sign-ins. Try again in 15 minutes.");
 	}
 }

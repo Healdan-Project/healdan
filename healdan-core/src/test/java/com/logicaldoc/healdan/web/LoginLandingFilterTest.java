@@ -154,7 +154,7 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		filter.doFilter(anonymous, new MockHttpServletResponse(), new MockFilterChain());
 		assertEquals("/app/", anonymous.getSession().getAttribute(ReturnPath.ATTRIBUTE));
 
-		// With ?switch, login.jsp's own clearing still works
+		// With ?switch, which only the retired GWT page's other layout sent, the HTTP session is left as it is
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login.jsp");
 		request.setContextPath("");
 		request.setParameter("switch", "1");

@@ -259,6 +259,29 @@ public class PasswordResetResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testABlockedAddressIsRefusedBeforeAnythingChanges() throws Exception {
+		String token = linkFor("clerk");
+		// Failed sign-ins from one address block it, whichever accounts they named
+		int max = config().getInt("throttle.ip.max", 0);
+		assertTrue(max > 0);
+		for (int i = 0; i < max; i++)
+			assertEquals(401, post("/api/v1/session").webSession(new MockHttpSession())
+					.json(Map.of("username", "nobody" + i, "password", "Not-the-password-1")).send().status());
+		MockHttpSession http = new MockHttpSession();
+
+		ApiResponse response = complete(http, token, NEW);
+
+		assertEquals(response.toString(), 429, response.status());
+		assertEquals("too-many-attempts", response.code());
+		assertEquals("Too many failed sign-ins. Try again in 15 minutes.", response.json().path("detail").textValue());
+		assertNull(sid(http));
+		assertTrue(HealdanThrottle.isPassword("clerk", HealdanFixtures.PASSWORD));
+		assertFalse(HealdanThrottle.isPassword("clerk", NEW));
+		// The link wasn't used
+		assertEquals(200, check(new MockHttpSession(), token).status());
+	}
+
+	@Test
 	public void testForgotPasswordOffered() {
 		assertTrue(get("/api/v1/server").send().json().path("forgotPassword").booleanValue());
 

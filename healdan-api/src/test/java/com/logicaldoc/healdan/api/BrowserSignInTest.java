@@ -19,9 +19,11 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.web.PublicAddress.Address;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * What the sign-in page's routes and M4's callback share (sign-in page spec
@@ -95,6 +97,24 @@ public class BrowserSignInTest extends ApiTestCase {
 		MockHttpServletRequest inContext = request(null);
 		inContext.setContextPath("/dms");
 		assertEquals("/dms/frontend.jsp", BrowserSignIn.landingPath(inContext));
+	}
+
+	@Test
+	public void testAnHttpSessionEndedMeanwhileLandsOnTheStartPage() {
+		// Signed out on another tab between the request's look at its session and the read of the page it waits with
+		MockHttpSession ended = new MockHttpSession();
+		ended.setAttribute("RequestedUrl", "/app/doc/12.1");
+		MockHttpServletRequest request = new MockHttpServletRequest() {
+			@Override
+			public HttpSession getSession(boolean create) {
+				return ended;
+			}
+		};
+		ended.invalidate();
+
+		assertEquals("/app/", BrowserSignIn.landingPath(request));
+		assertEquals("https://healdan.example/app/",
+				BrowserSignIn.landingAddress(request, new Address("https://healdan.example", "https://healdan.example")));
 	}
 
 	@Test

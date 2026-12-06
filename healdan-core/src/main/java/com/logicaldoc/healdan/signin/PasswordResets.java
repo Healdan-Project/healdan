@@ -207,8 +207,8 @@ public final class PasswordResets {
 				OutgoingEmail.sendTemplate(user, TEMPLATE, new HashMap<>(
 						Map.of("url", link, "product", "Healdan", "user", user)));
 			} catch (Exception e) {
-				log.error("Couldn't email a password reset link to the account {}: {}", user.getId(),
-						e.getClass().getSimpleName());
+				// The cause's own words, as TemporaryPasswords logs them: the mail server's answer says what to fix
+				log.error("Couldn't email a password reset link to the account {}: {}", user.getId(), e.toString());
 			} finally {
 				SENDING.remove(Thread.currentThread());
 			}

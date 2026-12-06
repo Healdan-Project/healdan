@@ -91,7 +91,7 @@ public class SessionResource {
 		if (!impersonationIsWellFormed(username))
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 
-		Session session = open(username, password, request);
+		Session session = openAs(username, password, request);
 
 		BrowserSignIn.handOver(session, request, response);
 		return new WebSignedIn(BrowserSignIn.landingPath(request));
@@ -99,8 +99,8 @@ public class SessionResource {
 
 	/**
 	 * CE's chain splits {@code a>b} at the {@code >} without checking it, and
-	 * fails with an error on a name that has no second half or whose target
-	 * doesn't exist, so such a name never reaches it.
+	 * fails with an error on a name that has no second half, so a name not of
+	 * that shape, with neither half blank nor padded, never reaches it.
 	 */
 	private static boolean impersonationIsWellFormed(String username) {
 		if (!username.contains(">"))
@@ -111,7 +111,38 @@ public class SessionResource {
 		for (String name : names)
 			if (name.isBlank() || !name.equals(name.trim()))
 				return false;
-		return load(names[1]) != null;
+		return true;
+	}
+
+	/**
+	 * Signs in as {@link #open} does, and answers an impersonation
+	 * ({@code a>b}) whose {@code b} is no account as one whose {@code b} is an
+	 * account {@code a} may not act as, so a sign-in never tells which
+	 * usernames exist. CE's chain runs the throttle and checks {@code a}'s
+	 * password and account first, refusing and counting as for any other name,
+	 * whatever {@code b} is; only then does it read {@code b}. For an account
+	 * {@code a} may not act as it opens no session and counts nothing. For none
+	 * it fails reading the missing account's impersonators
+	 * ({@code AuthenticationChain.handleImpersonation}), having written and
+	 * counted nothing either, and that failure is answered the same way.
+	 */
+	private static Session openAs(String username, String password, HttpServletRequest request) {
+		try {
+			return open(username, password, request);
+		} catch (NullPointerException e) {
+			if (!username.contains(">") || exists(StringUtils.substringAfter(username, ">")))
+				throw e;
+			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+		}
+	}
+
+	/** Whether the chain finds the account to act as: by its exact username, whatever login.ignorecase says */
+	private static boolean exists(String username) {
+		try {
+			return UserDAO.get().findByUsername(username) != null;
+		} catch (PersistenceException e) {
+			throw new IllegalStateException("Can't read the account to act as", e);
+		}
 	}
 
 	/** Signs in through CE's chain as {@code POST /v1/session} does, with its refusals */

@@ -131,9 +131,18 @@ public final class BrowserSignIn {
 		return page != null ? address.origin() + page : address.base() + Landing.page();
 	}
 
+	/** The page the HTTP session waits with, or null for none, as for an HTTP session that has ended */
 	private static String requested(HttpServletRequest request) {
 		HttpSession httpSession = request.getSession(false);
-		Object requested = httpSession != null ? httpSession.getAttribute(REQUESTED_URL) : null;
+		if (httpSession == null)
+			return null;
+		Object requested;
+		try {
+			requested = httpSession.getAttribute(REQUESTED_URL);
+		} catch (IllegalStateException e) {
+			// Invalidated meanwhile, as by signing out on another tab: nothing waits, as WebSessionRoute.session reads it
+			return null;
+		}
 		return requested != null ? requested.toString() : null;
 	}
 

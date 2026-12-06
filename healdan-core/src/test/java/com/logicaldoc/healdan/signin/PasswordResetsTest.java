@@ -42,6 +42,8 @@ import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.spring.Context;
 
+import jakarta.mail.MessagingException;
+
 /**
  * Reset links for the sign-in page's Forgot Password: who gets one, what is kept, how long it works and that it
  * works once.
@@ -288,6 +290,23 @@ public class PasswordResetsTest extends AbstractHealdanTestCase {
 			assertFalse(line, line.contains(token));
 			assertFalse(line, line.toLowerCase().contains("clerk"));
 		}
+	}
+
+	@Test
+	public void testAnEmailThatCantGoIsLoggedWithWhy() throws Exception {
+		OutgoingEmail.sender = email -> {
+			throw new MessagingException("The mail server refused it in a test");
+		};
+		List<String> lines;
+		try (LogCapture own = LogCapture.of(PasswordResets.class)) {
+			PasswordResets.request("clerk");
+			PasswordResetTestHooks.settle();
+			lines = own.lines();
+		}
+
+		String id = String.valueOf(clerk.getId());
+		assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.startsWith("ERROR") && l.contains(id)
+				&& l.contains("MessagingException: The mail server refused it in a test")));
 	}
 
 	@Test

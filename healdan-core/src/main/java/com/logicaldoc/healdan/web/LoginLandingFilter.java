@@ -22,13 +22,13 @@ import jakarta.servlet.http.HttpSession;
  * <code>RequestedUrl</code> when the HTTP session has none waiting, so a plain sign-in
  * lands where <code>ui.start</code> says. Only a return path into the User app or the Admin app, or to an old link,
  * waits ({@link ReturnPath#waiting}); an earlier landing, which nothing clears after its sign-in, is replaced. With
- * <code>?switch</code> it does nothing, so <code>login.jsp</code>'s own clearing of the value still works (M6 spec 8.4,
- * admin spec 6.2).
+ * <code>?switch</code>, which only the retired GWT page's link to its other layout sent, it leaves the HTTP session as it
+ * is and only redirects (M6 spec 8.4, admin spec 6.2).
  * <p>
  * A sign-in page with an old link's id (<code>?docId=N</code> or <code>?folderId=N</code>), where CE's
  * <code>QueryStringFilter</code> and <code>OldLinkFilter</code> send a signed-out {@link OldLink}, comes back to that
- * link in CE's path form, whatever else waits, so the sign-in ends where the link leads (issue #345). The password form
- * adds the page's own query to it; a provider's sign-in lands on it as it is.
+ * link in CE's path form, whatever else waits, so the sign-in ends where the link leads (issue #345): the sign-in page's
+ * and a provider's sign-in land on it as it is.
  * <p>
  * The page is never <code>login.jsp</code>'s own: the request is always answered with a redirect, and the chain is never
  * called. The <code>signin</code> parameter M4 sends with a refused provider sign-in is passed on when it is a short
@@ -49,7 +49,7 @@ public class LoginLandingFilter implements Filter {
 					: Optional.empty();
 			HttpSession session = request.getSession(false);
 			if (link.isPresent())
-				// Only digits from the link: login.jsp writes the value into a script
+				// Only the link's digits go in, so the landing is a path on this server whatever else the query holds
 				ReturnPath.rememberOldLink(request, link.get());
 			else if (session == null || !ReturnPath.waiting(session.getAttribute(ReturnPath.ATTRIBUTE), request))
 				request.getSession(true).setAttribute(ReturnPath.ATTRIBUTE, Landing.start(request));

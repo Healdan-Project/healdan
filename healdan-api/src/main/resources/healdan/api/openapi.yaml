@@ -199,12 +199,19 @@ paths:
         Only the right password hears `403 account-refused` (disabled,
         expired, outside working hours and so on) or
         `401 password-must-change` (the password expired or is too weak or
-        old); choose a new one at `POST /v1/session/password`. Five wrong
-        passwords for one account in a row block it: `429`.
+        old); choose a new one at `POST /v1/session/password`.
 
-        A request with a Bearer header is `403 web-session-only`, and one
-        that isn't a same-origin request of Healdan's own page
-        `403 web-session-refused`.
+        The sign-in throttle counts each failed sign-in against the account
+        and against the address it came from, on every route. Once either
+        reaches its limit (by default five failures for an account, twenty
+        from an address), every sign-in of that account, or from that
+        address, is `429 too-many-attempts` until the wait is over (by
+        default 15 minutes after the last failure), the right password
+        included.
+
+        A missing `username` or `password` is `422 validation`. A request
+        with a Bearer header is `403 web-session-only`, and one that isn't a
+        same-origin request of Healdan's own page `403 web-session-refused`.
       tags: [Sign-in]
       security: []
       requestBody:
@@ -296,9 +303,9 @@ paths:
         For the sign-in page's Forgot Your Password? Always `202` with no
         body whoever the username is, so it tells nothing about the accounts:
         an email goes only to an enabled account of the default tenant that
-        has a password of its own and an email address, while
-        `forgotPassword` is true in `getServer`, and never more than one a
-        minute for an account. The link works once, for 15 minutes, and a new
+        has a password of its own and an email address and isn't a system
+        account, while `forgotPassword` is true in `getServer`, and never
+        more than one a minute for an account. The link works once, for 15 minutes, and a new
         one replaces the last.
 
         A request with a Bearer header is `403 web-session-only`, and one
@@ -353,19 +360,25 @@ paths:
       summary: Choose a new password with a link, and sign in
       description: |
         Uses the link once and signs the browser in, which needn't be the
-        browser that asked. Checks, in this order: the page's own requests
-        only (as at `requestPasswordReset`); `422 validation` for a missing
-        `token` or `newPassword`; `410 link-expired` as at
-        `checkPasswordReset`, which includes a link whose account can no
-        longer have its password reset (nothing is changed); `422 validation` with `newPassword` `weak`
-        (one entry for each rule broken) or `used-before` (the account's
-        current password too). A refusal changes nothing and the link stays
-        usable.
+        browser that asked. Checks, in this order:
+
+        1. The page's own requests only (as at `requestPasswordReset`).
+        2. `422 validation` for a missing `token` or `newPassword`.
+        3. `429 too-many-attempts` while the sign-in throttle blocks the
+           address (as at `signInWebSession`). The account's own block
+           doesn't count here, as the new password lifts it.
+        4. `410 link-expired` as at `checkPasswordReset`, which includes a
+           link whose account can no longer have its password reset.
+        5. `422 validation` with `newPassword` `weak` (one entry for each
+           rule broken) or `used-before` (the account's current password
+           too).
+
+        A refusal changes nothing, and the link stays usable.
 
         Then the password is stored, the account's failed sign-ins are
         cleared, every session and device token of the account is closed, and
-        the browser is signed in as at `signInWebSession`. `429` when the
-        address is blocked at that sign-in. `landing` is a path, as there.
+        the browser is signed in as at `signInWebSession`. `landing` is a
+        path, as there.
       tags: [Sign-in]
       security: []
       requestBody:
@@ -3314,10 +3327,12 @@ components:
       properties:
         landing:
           type: string
-          pattern: '^/(?!/)'
+          pattern: '^/(?![/\\\t\r\n])'
           description: |
             Where the page goes next, as a path under the install's context
-            path with its query, never an absolute address.
+            path with its query, never an absolute address: one `/`, then
+            neither another `/`, a backslash, a tab nor a line break, which
+            browsers would read as another host.
           examples: [/app/]
     ResetRequest:
       type: object

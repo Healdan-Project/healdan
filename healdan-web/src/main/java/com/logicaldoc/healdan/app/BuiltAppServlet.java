@@ -246,7 +246,7 @@ abstract class BuiltAppServlet extends HttpServlet {
 			if (request.getQueryString() != null)
 				path += "?" + request.getQueryString();
 			ReturnPath.remember(request, path);
-			// the deployed context path, never the request's spelling: the sign-in page writes the stored value into a script
+			// the deployed context path, never the request's spelling of it, which the client controls
 			response.sendRedirect(request.getServletContext().getContextPath() + "/signin/");
 			return;
 		}
