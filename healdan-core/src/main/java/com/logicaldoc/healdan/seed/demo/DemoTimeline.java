@@ -119,13 +119,6 @@ import com.logicaldoc.healdan.seed.demo.DemoManifest.Step;
  * <td>{@code DocumentManager.lock(…, LOCKED, …)}, logged as LOCKED</td>
  * </tr>
  * <tr>
- * <td>{@code password}</td>
- * <td>{@code doc}, {@code password}</td>
- * <td></td>
- * <td>PASSWORD</td>
- * <td>{@code DocumentDAO.setPassword}</td>
- * </tr>
- * <tr>
  * <td>{@code note}</td>
  * <td>{@code doc}, {@code text}</td>
  * <td></td>
@@ -357,11 +350,6 @@ public final class DemoTimeline {
 		case "lock" -> {
 			Document doc = need(actor, Permission.WRITE, step.doc());
 			DocumentManager.get().lock(doc.getId(), DocumentStatus.LOCKED, history(actor, when, DocumentEvent.LOCKED));
-			backdater.touch(doc.getId(), when, false);
-		}
-		case "password" -> {
-			Document doc = need(actor, Permission.PASSWORD, step.doc());
-			DocumentDAO.get().setPassword(doc.getId(), step.password(), history(actor, when));
 			backdater.touch(doc.getId(), when, false);
 		}
 		case "note" -> note(step, actor, when);
@@ -675,7 +663,7 @@ public final class DemoTimeline {
 
 	/**
 	 * For a call that always sets its own event, as CE's create, checkin, move,
-	 * setPassword, createTicket, index and note store do
+	 * createTicket, index and note store do
 	 */
 	private static DocumentHistory history(User actor, Date when) {
 		DocumentHistory history = new DocumentHistory();

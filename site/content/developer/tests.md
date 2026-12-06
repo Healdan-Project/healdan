@@ -175,6 +175,11 @@ Healdan's migrations and setup steps on it.
 - Their `context.properties` is `healdan-core`'s test copy, which the build copies in. Its public address,
   `server.url`, is `http://localhost:8080`, which is where `ApiCall` sends a request unless a test names another
   with `server(...)`: the sign-in pages send a start on any other name to the public address first.
+- **`OwnPasswordResourceTest`** checks the person's own Change Password (`POST /v1/me/password`): the change, the
+  device tokens revoked and the other sessions closed while the page that changed it stays signed in, each refusal,
+  and a wrong current password counted by the sign-in throttle, so that after five in a row even the right password
+  is `429`, here and at sign-in. The throttle is on in every test (the `throttle-signin` seed), so a test that needs
+  more wrong passwords than that makes its own account.
 - **`AddinResourceTest`** checks the Office add-in's pages and manifest: the files served, the Content Security Policy,
   and a manifest that names the server's own address. `/api/addin/` isn't JSON API, so `Contract` and
   `RouteCoverageTest` leave it out, as they do `/docs`.
@@ -1264,7 +1269,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     and reads the other in Quick Look twice, once after a reload; the Audit Trail kept to each doc # then has one
     Viewed row, by `webuser`, for the one read, and none for the other. The Server Log on the Main Log follows the
     lines that emails filed through the API make the server write (LogicalDOC's `Before listener` lines, at info,
-    found by the document's id, which `GET /v1/emails` gives in its copy's `frontend.jsp?docId=` address), staying at
+    found by the document's id, which the admin page reads from `POST /v1/admin/reindex/preview` for the email's
+    doc #, as it changes nothing, once `GET /v1/emails` has addressed its copy at `/app/doc/<doc #>`), staying at
     its end, and, read halfway up, keeps the entry at its top where it was; paused, it reads nothing while two of the
     follow's turns pass, and catches up on **Follow**; and **Download** answers `200` with a zip. Then it presses
     **Show Earlier** by the keyboard, fourteen times at most, on each log in turn, the main log last, until one reaches

@@ -20,7 +20,8 @@ const ADMIN = /^\/admin([/;]|$)/
 /**
  * Draws the app in `root`, and gives back what takes it away again. At an address that isn't secure (plain http://, not
  * the machine itself) the browser sends no Sec-Fetch-Site, so the web session's route refuses every call: the app says
- * so on a page of its own, before it asks the server anything (R91). At Healdan Admin's addresses, where the server
+ * so on a page of its own, before it makes any call of the session's (R91); that page asks only the public
+ * `GET /v1/server` for the secure address it offers (#345). At Healdan Admin's addresses, where the server
  * sends this page only to someone who isn't an administrator, it says they have no access there before anything else:
  * that needs nothing from the server, at a secure address or not (admin spec 6.1).
  */

@@ -10,7 +10,16 @@ The app doesn't have everything yet, so the Classic Interface is still there for
 ## What's Still There
 
 Everything the app doesn't do yet is in the Classic Interface, such as the screens for notes, tags, sharing a
-document, locking, permissions and your messages.
+document, locking, permissions, your profile and your messages. Changing your password and unlocking a document are
+in the app.
+
+## Its Links Open in the App
+
+A link to a document from the Classic Interface, such as a **Permalink** someone sent you, opens the document in the
+app, at its doc #. So does the Outlook pane's link to a filed email (see
+[Filing Email from Outlook](../office/filing-email/)). If the document is gone, or you can't see it, the app says "Not found, or you
+can't see it.", and never which. A link to a folder opens the folder. If you're signed out, you sign in first, then
+the link opens.
 
 ## For Administrators
 

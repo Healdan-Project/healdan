@@ -554,6 +554,14 @@ public class DocumentResource {
 	}
 
 	/**
+	 * The refusal's sentence, with the doc #: Healdan no longer gives documents
+	 * a password (issue #345), and the Classic Interface is closing to all but
+	 * administrators, so it's an administrator who takes one off
+	 */
+	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens. "
+			+ "Ask an administrator to remove it.";
+
+	/**
 	 * The one refusal of a password-protected document, for content,
 	 * check-out, save and a change of the properties.
 	 *
@@ -567,7 +575,7 @@ public class DocumentResource {
 	static void refuseProtected(Document document, Session session, long docNumber) {
 		if (!ApiViews.opens(document, session))
 			throw ApiProblem.forbidden(
-					"Document #%d is protected by a password. Open it in the Classic Interface.".formatted(docNumber));
+					PROTECTED.formatted(docNumber));
 	}
 
 	/**

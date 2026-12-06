@@ -3,63 +3,40 @@ title: Your Profile and Password
 weight: 4
 ---
 
-{{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which the Healdan app doesn't replace yet. In the app, open your menu and choose **Classic Interface**; you stay signed in.
-{{< /callout >}}
-
-Everything about your own account is under **Account** in the top bar:
-
-- **Profile:** your details, how Healdan looks for you, and your email signature;
-- **Security:** **Change password**, **Last Logins**, **Allowed Impersonators** and **API Keys**;
-- **Contacts:** your address book, for sending documents by email;
-- **Remove cookies:** resets what this browser remembers for Healdan;
-- **Logout:** signs you out.
-
-## Your Profile
-
-**Account → Profile** has four tabs. Change what you need, then choose **Save** at the top.
-
-| Tab | What it holds |
-|---|---|
-| Details | your name, the language of Healdan's screens, your address and phone numbers, company and department, and your time zone |
-| User Interface | the tab you start on (**Welcome screen**), the Store the Documents tab opens at (**Workspace**, LogicalDOC's word for it), and your column layouts and date formats |
-| Email | the email address Healdan writes to you at, and the signature for documents you send by email |
-| Secondary Email | another address, if you have one |
-
-Your username can't be changed here. Ask your administrator.
-
-## If You Sign In Through a Provider
-
-If you sign in with a button such as **Sign In with Microsoft** (see
-[Signing In Through a Provider](../signing-in/#signing-in-through-a-provider)), your account has no Healdan
-password. Your password is your account's at the provider, and you change it there. So, under
-**Account → Security**:
-
-- **Change password** is greyed out, as there's no Healdan password to change.
-- **Allowed Impersonators** stays empty: Healdan won't add anyone, as nobody may sign in with their own password
-  and act in your name. Adding someone fails, with an error that doesn't say why.
-- **API Keys** you make never sign in.
-- **Last Logins** still lists your sign-ins. If you see one that wasn't you, change your password at the provider
-  and tell your administrator.
-
-The [Healdan Helper](../../office/installing-the-helper/) signs in through the provider's button too, in your
-browser.
+You change your password in the app, from your menu. Your profile and the rest of your account's settings are in
+the Classic Interface.
 
 ## Changing Your Password
 
-1. Choose **Account → Security → Change password**.
-2. Type your current **Password**, then the **New Password**, and the **New Password again**.
-3. Choose **Apply**.
+1. Open your menu, under your initials in the top bar, and choose **Change Password…**.
+2. Type your **Current Password**, then your **New Password**, and the same again in **Confirm New Password**.
+3. Choose **Change Password**.
 
-![The Change password window: Password, New Password with a key button beside it, New Password again, and Apply](change-password.png)
+![The Change Password window: Current Password, New Password and Confirm New Password, each filled with dots, a note that the Healdan Helper and any other signed-in devices will be signed out and will ask for the new password while this window stays signed in, and the Cancel and blue Change Password buttons](change-password.png)
 
-The key beside **New Password** opens a **Password Generator**, which suggests a password that meets the rules.
-**Generate** makes another one.
+**Change Password** stays greyed out until all three are filled in and the new password and **Confirm New Password**
+match. While they don't, Healdan says "This isn't the same as the new password." under **Confirm New Password**.
+
+Once it's changed, Healdan says "Password changed. Your other devices will ask for it next time." The window you
+changed it in stays signed in. Everything else is signed out: the [Healdan Helper](../../office/installing-the-helper/)
+and your other [signed-in devices](../signed-in-devices/) ask for the new password, and any other browser signed in
+as you has to sign in again.
+
+### When It's Refused
+
+Healdan says what's wrong under the field it's about, and keeps what you typed:
+
+- **"That isn't your current password."** under **Current Password**. It counts as a wrong password at sign-in (see
+  [Five Wrong Passwords](#five-wrong-passwords)).
+- **The rules a new password breaks,** listed under **New Password**, in Healdan's own words, such as "Password must
+  be 8 or more characters in length."
+- **A password you've used before,** under **New Password**, with when you used it, or that it's your current one.
+
+Anything else, such as a block after too many wrong passwords, is said at the top of the window.
 
 ### The Rules
 
-Healdan starts with these rules. Your administrator can change them, and the window says which one a password
-breaks.
+Healdan starts with these rules. Your administrator can change them, and Healdan says which one a password breaks.
 
 - At least 8 characters, with at least 2 upper case letters, 2 lower case letters, a digit and a symbol.
 - No run of 5 or more characters in sequence, such as `abcde`, `12345` or `qwert`, and no character more than 3
@@ -72,8 +49,50 @@ after you last changed it.
 ### Five Wrong Passwords
 
 Five wrong passwords in a row block your username for 15 minutes, wherever you sign in: the web page, the
-[Healdan Helper](../../office/) and the rest. A new password from your administrator, or from **Lost your
-password?**, lifts the block at once. See [Signing In](../signing-in/#if-you-cant-sign-in).
+[Healdan Helper](../../office/) and the rest. A wrong **Current Password** in **Change Password…** counts too, though
+the window you're in stays signed in. A new password from your administrator, or from **Lost your password?**, lifts
+the block at once. See [Signing In](../signing-in/#if-you-cant-sign-in).
+
+## If You Sign In Through a Provider
+
+If you sign in with a button such as **Sign In with Microsoft** (see
+[Signing In Through a Provider](../signing-in/#signing-in-through-a-provider)), your account has no Healdan
+password. Your password is your account's at the provider, and you change it there, so your menu has no **Change
+Password…**. In the Classic Interface, under **Account → Security**:
+
+- **Allowed Impersonators** stays empty: Healdan won't add anyone, as nobody may sign in with their own password
+  and act in your name. Adding someone fails, with an error that doesn't say why.
+- **API Keys** you make never sign in.
+- **Last Logins** still lists your sign-ins. If you see one that wasn't you, change your password at the provider
+  and tell your administrator.
+
+The [Healdan Helper](../../office/installing-the-helper/) signs in through the provider's button too, in your
+browser.
+
+## Your Profile
+
+{{< callout type="info" >}}
+Your profile, and the rest of this page, is in the [Classic Interface](../../the-classic-interface/), which the Healdan app doesn't replace yet. In the app, open your menu and choose **Classic Interface**; you stay signed in.
+{{< /callout >}}
+
+In the Classic Interface, everything about your own account is under **Account** in the top bar:
+
+- **Profile:** your details, how Healdan looks for you, and your email signature;
+- **Security:** **Change password**, **Last Logins**, **Allowed Impersonators** and **API Keys**;
+- **Contacts:** your address book, for sending documents by email;
+- **Remove cookies:** resets what this browser remembers for Healdan;
+- **Logout:** signs you out.
+
+**Account → Profile** has four tabs. Change what you need, then choose **Save** at the top.
+
+| Tab | What it holds |
+|---|---|
+| Details | your name, the language of Healdan's screens, your address and phone numbers, company and department, and your time zone |
+| User Interface | the tab you start on (**Welcome screen**), the Store the Documents tab opens at (**Workspace**, LogicalDOC's word for it), and your column layouts and date formats |
+| Email | the email address Healdan writes to you at, and the signature for documents you send by email |
+| Secondary Email | another address, if you have one |
+
+Your username can't be changed here. Ask your administrator.
 
 ## Last Logins
 

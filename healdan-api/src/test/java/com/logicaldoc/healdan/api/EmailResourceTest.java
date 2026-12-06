@@ -253,7 +253,7 @@ public class EmailResourceTest extends ApiTestCase {
 		assertEquals("document", found.get(0).path("document").path("type").textValue());
 		assertEquals(documents.getId(), found.get(0).path("document").path("folder").path("id").asLong());
 		assertEquals("998.1 \u2013 Demo", found.get(0).path("document").path("matter").path("display").textValue());
-		assertEquals("http://localhost:8080/frontend.jsp?docId=" + copy.getId(), found.get(0).path("address").textValue());
+		assertEquals("http://localhost:8080/app/doc/" + number(copy), found.get(0).path("address").textValue());
 		assertEquals("nobody@example.com", items.get(1).path("messageId").textValue());
 		assertEquals(0, items.get(1).path("copies").size());
 
@@ -354,16 +354,16 @@ public class EmailResourceTest extends ApiTestCase {
 
 		// With a public address, its path included
 		config().setProperty(SERVER_URL, "https://dms.example.com/healdan/");
-		assertEquals("https://dms.example.com/healdan/frontend.jsp?docId=" + copy.getId(), address(token, null));
+		assertEquals("https://dms.example.com/healdan/app/doc/" + number(copy), address(token, null));
 		// over plain HTTP too, as a link only shows it
 		config().setProperty(SERVER_URL, "http://dms.example.com/healdan");
-		assertEquals("http://dms.example.com/healdan/frontend.jsp?docId=" + copy.getId(), address(token, null));
+		assertEquals("http://dms.example.com/healdan/app/doc/" + number(copy), address(token, null));
 
 		// With none, the address the request was made to, whatever its scheme
 		config().setProperty(SERVER_URL, "http://server:port");
-		assertEquals("http://dms.example.net:8081/frontend.jsp?docId=" + copy.getId(),
+		assertEquals("http://dms.example.net:8081/app/doc/" + number(copy),
 				address(token, new Object[] { "http", "dms.example.net", 8081 }));
-		assertEquals("https://dms.example.net/frontend.jsp?docId=" + copy.getId(),
+		assertEquals("https://dms.example.net/app/doc/" + number(copy),
 				address(token, new Object[] { "https", "dms.example.net", 443 }));
 	}
 

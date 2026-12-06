@@ -269,18 +269,30 @@ test('A download after the session has ended saves no file, and shows the signed
   expect(downloads).toBe(0)
 })
 
-test('Check Out holds the document for you, and Release lets it go', async ({ page }) => {
+test('Check Out holds the document for you, and Release… lets it go after its warning', async ({ page }) => {
   const details = await selectWorkingDocument(page)
   await details.getByRole('button', { name: 'Check Out' }).click()
-  // The hold's own section, above the tabs: who has it and since when; the web page's check-out is on no computer
+  // The hold's own section, above the tabs: who has it and since when; the web page's check-out is on no computer. Its
+  // buttons are inside it, as they act on what it shows (#345)
   const info = details.getByRole('group', { name: 'Check-Out Info' })
   await expect(info).toBeVisible()
   await expect(info.getByRole('definition').first()).toHaveText(/\(You\)$/)
   await expect(info.getByText('Computer', { exact: true })).toHaveCount(0)
   await expect(details.getByRole('button', { name: 'Check Out' })).toBeHidden()
-  await expect(details.getByRole('button', { name: 'Check In' })).toBeVisible()
+  await expect(info.getByRole('button', { name: 'Check In', exact: true })).toBeVisible()
 
-  await details.getByRole('button', { name: 'Release' }).click()
+  // Every release warns first that changes to the copy not checked in are lost (#345); Cancel keeps the check-out
+  const release = info.getByRole('button', { name: 'Release…', exact: true })
+  const warning = page.getByRole('alertdialog', { name: `Release ${WORK_NAME}?`, exact: true })
+  await release.click()
+  await expect(warning.getByText("Changes to your copy that you haven't checked in to Healdan will be lost.", { exact: true })).toBeVisible()
+  await expect(warning.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+  await warning.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(warning).toBeHidden()
+  await expect(info).toBeVisible()
+
+  await release.click()
+  await warning.getByRole('button', { name: 'Release Document', exact: true }).click()
   await expect(info).toBeHidden()
   await expect(details.getByRole('button', { name: 'Check Out' })).toBeVisible()
 })

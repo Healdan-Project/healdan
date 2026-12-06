@@ -28,6 +28,7 @@ import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.api.model.AuthorRef;
 import com.logicaldoc.healdan.api.model.ClientRef;
@@ -97,7 +98,7 @@ public final class ApiViews {
 	public static UserView user(User user) {
 		return new UserView(user.getId(), user.getUsername(), user.getFullName(),
 				StringUtils.defaultIfBlank(user.getEmail(), null), StringUtils.defaultIfBlank(user.getLanguage(), null),
-				user.isAdmin());
+				user.isAdmin(), user.getSource() == UserSource.DEFAULT);
 	}
 
 	/**

@@ -72,8 +72,12 @@ segment: `` apiPath`/v1/folders/${id}/children` ``. The Admin app's screens are 
 Browsers send `Sec-Fetch-Site` only to a potentially trustworthy address (HTTPS, or the machine itself), and the
 web-session route needs it, so at a plain `http://` address off the machine every call would be `401`. `main.tsx`'s
 `start(root, secure)` checks `window.isSecureContext` first and, without it, draws only `@healdan/shell`'s
-`InsecureAddress`, in the catalogue's words, with a link to the Classic Interface, before anything asks the server.
-The Admin app's `main.tsx` does the same. Nothing that runs as the app loads may need a secure context either: a
+`InsecureAddress`, in the catalogue's words, before anything else asks the server. The page asks `GET /api/v1/server`
+itself, with a plain `fetch` and no credentials (a public route, which the web-session rule never reaches), for
+`secureAddress`, and with an `https://` one (`secureAddressOf` checks the scheme) offers **Open the Secure Address**,
+that address with the page's path, query and fragment, shown under the button; with none, a failure or anything but
+`https://`, it asks the person to get the address from their administrator. A small link, **Classic Interface (for
+administrators)**, goes to `/frontend.jsp`. The Admin app's `main.tsx` does the same. Nothing that runs as the app loads may need a secure context either: a
 drag's page token (`organising/rows.ts`) is made with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at
 a secure address.
 
@@ -140,7 +144,11 @@ takes Esc first).
 - **The top bar** has the mark, **Healdan** and the **Admin** tag, which link to the Dashboard; the find; the shell's
   `HelpMenu`, whose guide is `ADMIN_GUIDE`, the Admin Guide's [The Admin App](../../admin/the-admin-app/) (moving
   that page breaks Help's link); and the shell's `PersonMenu`, with one item of the Admin app's own, **Open
-  Healdan**, a link to `/app/`, just before **Classic Interface**, as the User app's has **Admin** there.
+  Healdan**, a link to `/app/`, just before **Classic Interface**, as the User app's has **Admin** there. The shell's
+  menu has **Change Password…** in both apps, after the app's own first items, for an account with `hasPassword`: the
+  shell's `ChangePassword` dialog (`POST /v1/me/password`), whose field refusals go under their fields in the
+  server's words and anything else, a `429` included, at its top; on success it makes `shellKeys.devices` stale, as
+  the change revoked every device token, and closes with a toast.
 - **The find** (`FindBox.tsx`) is `@healdan/ui`'s `ComboBox`, as the User app's search box is. It asks
   `GET /v1/admin/find` once the typing has paused for 150 ms (`FIND_DELAY_MS`), from two characters, or a number of any
   length, as a client's is, sending at most 100 (`FIND_MAX`), and keeps the last answer on screen while the next comes.
@@ -723,7 +731,7 @@ document, its properties and its versions (`useDocument`, `useProperties` and `u
 list's row shows at once as the placeholder) and renders a fixed header, with the thumbnail, the name,
 `# n · Version v · size` (`formatSize` in `@healdan/ui`), the actions as one `ButtonGroup` of icons (Preview, Open,
 Download, Copy Link and, while the document is free, Check Out, from `useDocumentActions`), and a held document's
-`HoldInfo` and `CheckoutControls`, its labelled Check In and Release, all in a tinted header; then `@healdan/ui`'s `Tabs`
+`HoldInfo`, with `CheckoutControls`' labelled Check In, Release…, Unlock or Unlock… inside its box, all in a tinted header; then `@healdan/ui`'s `Tabs`
 (React Aria's tabs, drawn as the helper's segmented control): **Properties**, with **Edit Properties**, an icon, at its
 top right and `Properties` or the form under it, and **Versions**, with `useVersions`'s
 `total` in brackets once it's known. Only the selected tab's panel is drawn, except Properties while its form is open: `Tabs`' `keepMounted`
@@ -799,12 +807,17 @@ view.
   `POST /v1/documents/{n}/versions` as a snapshot, with `ifHeld` and `ifVersion`. Every outcome asks for the document
   and the lists again.
 - **Release** (`actions/ReleaseProvider.tsx`, in the frame) is every release, from the toolbar, a row's menu and
-  Check-Out Info: `useReleasing().askRelease(documents)` decides once, by `holdState`'s `yourDevice`, which of them
-  another of the person's computers holds. When any is, it shows `ConfirmRelease` first, an alert dialog that lists
-  them by computer (by `hold.device.id`, not the name, so two computers of one name are two lists), with the red
-  button first and Cancel focused; then it releases each in turn (`eachDocument`), sending `elsewhere` only for
-  those, with the device id the warning named, so a check-out that has moved since stays where it is, and names the
-  refusals in `Refusals`. The warning's title counts what it lists; its red button, everything it releases. Its
+  Check-Out Info, always labelled **Release…**, as every release asks first (issue #345: what wasn't saved back to
+  Healdan is lost): `useReleasing().askRelease(documents)` decides once, by `holdState`'s `yourDevice`, which of them
+  another of the person's computers holds. `ConfirmRelease`, an alert dialog with the red button first and Cancel
+  focused, lists those by computer (by `hold.device.id`, not the name, so two computers of one name are two lists),
+  saying that what the web page holds goes too (`releaseWebToo`); with none on a computer, it's the shorter warning for
+  the web page's check-outs (`release.titleWeb`, `releaseWebLost`, `releaseWebKeep`: the person's copy, and uploading
+  it as a new version once released). Then it releases each in turn (`eachDocument`), sending `elsewhere` only for
+  those on a computer, with the device id the warning named, so a check-out that has moved since stays where it is,
+  and names the refusals in `Refusals`. **Unlock** goes through it too (`ReleaseBatch`'s `unlock`): the person's own
+  lock at once, and an administrator's **Unlock…** on another's lock after `ConfirmUnlock`, which names who locked it
+  and when; refusals under "Some Documents Weren't Unlocked". The warning's title counts what it lists; its red button, everything it releases. Its
   mutation's variables are the documents, which `useHoldsBusy` reads to make every control that offers a change to
   one of them pending. It
   doesn't wait for the lists to answer, as useCheckout doesn't; the focus moves to the next row once they have, and
@@ -1281,8 +1294,8 @@ it, as React Aria's own is; its words are the button's name anyway, and a button
 it shows.
 
 Buttons whose words say what they do keep them: the Trash's **Restore**, **Remove…** and **Empty Trash…**, Quick Look's
-**Open** and **Download** (`OpenDownload`), the held document's **Check In**, **Release** and **Release…**, and the Admin
-app's buttons.
+**Open** and **Download** (`OpenDownload`), the held document's **Check In**, **Release…**, **Unlock** and **Unlock…**,
+and the Admin app's buttons.
 
 ## The Dependency Rules
 

@@ -57,14 +57,14 @@ public class DemoTimelineTest extends AbstractHealdanTestCase {
 
 	private static Step step(String as, String action, String matter, String folder, String file) {
 		return new Step(-1, null, as, action, "k", matter, folder, file, null, null, null, null, null, null, null,
-				null, null, false, null, null, null, null);
+				null, null, false, null, null, null);
 	}
 
 	/** A step with the fields the folder, file, grant and deleteFolder tests use */
 	private static Step step(String as, String action, String key, String matter, String folder, String file,
 			String name, String doc, List<String> to) {
 		return new Step(-1, null, as, action, key, matter, folder, file, name, doc, null, null, null, null, null,
-				null, null, false, null, null, to, null);
+				null, null, false, null, null, to);
 	}
 
 	private void play(Step... steps) throws Exception {
@@ -95,7 +95,7 @@ public class DemoTimelineTest extends AbstractHealdanTestCase {
 	public void testFilingAtAMattersTopLevelIsRefusedByHealdan() {
 		// The filing rule, not the demo's own check: the workspace's top level takes no documents
 		Exception e = assertThrows(Exception.class, () -> play(new Step(-1, null, "hashcombe", "file", "k", "1001.1",
-				null, "letter.txt", null, null, null, null, null, null, null, null, null, false, null, null, null, null)));
+				null, "letter.txt", null, null, null, null, null, null, null, null, null, false, null, null, null)));
 		assertTrue(e.getMessage(), e.getMessage().contains("top level"));
 	}
 
@@ -177,12 +177,12 @@ public class DemoTimelineTest extends AbstractHealdanTestCase {
 	@Test
 	public void testAStepWithNoPastDayOrABadTimeNamesItself() {
 		Step noDay = new Step(0, null, "hashcombe", "file", "k", "1001.1", "Correspondence", "letter.txt", null, null,
-				null, null, null, null, null, null, null, false, null, null, null, null);
+				null, null, null, null, null, null, null, false, null, null, null);
 		Exception e = assertThrows(Exception.class, () -> play(noDay));
 		assertTrue(e.getMessage(), e.getMessage().contains("Demo step 'file' by hashcombe"));
 
 		Step badTime = new Step(-1, "9am", "hashcombe", "file", "k", "1001.1", "Correspondence", "letter.txt", null,
-				null, null, null, null, null, null, null, null, false, null, null, null, null);
+				null, null, null, null, null, null, null, null, false, null, null, null);
 		e = assertThrows(Exception.class, () -> play(badTime));
 		assertTrue(e.getMessage(), e.getMessage().contains("Demo step 'file' by hashcombe"));
 		assertTrue(e.getMessage(), e.getMessage().contains("9am"));

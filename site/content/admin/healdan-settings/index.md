@@ -81,7 +81,7 @@ services.
   the count as a successful sign-in does. Typed wrong, it counts like any other wrong password. The same goes for a
   sign-in that asks the person to confirm legal documents first.
 - **A new password lifts its username's block.** When an account gets a new password, by the Admin app's
-  **Reset Password**, your **Change Password** in the Classic Interface, the person's own or **Lost your password?**,
+  **Reset Password**, the person's own **Change Password…** in the apps or the Classic Interface, or **Lost your password?**,
   its username's count is cleared, and a block it's in lifts at once. The wrong passwords were for a password the
   account no longer has. The address's count stays, as the address may be shared.
 - **An administrator can lift a username's block.** In the Admin app, a person whose username is blocked shows

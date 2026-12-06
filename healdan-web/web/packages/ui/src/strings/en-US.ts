@@ -146,9 +146,8 @@ export const enUS = {
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',
-  'checkout.release': 'Release',
-  // Release for a check-out another of the person's computers holds, which warns first
-  'checkout.releaseAsk': 'Release…',
+  // Every release warns first (ConfirmRelease), as what wasn't saved back to Healdan is lost (#345)
+  'checkout.release': 'Release…',
   'checkout.file': 'File to Check In',
   // The warning before releasing a check-out held on a computer: {computer} is its short name ("MacBook"), and {devices}
   // the Signed-in Devices button, inside the sentence
@@ -165,6 +164,21 @@ export const enUS = {
   'release.stolenMany': 'If one of them was lost or stolen, also revoke its sign-in in {devices}.',
   'release.devices': 'Signed-in Devices',
   'release.refusedTitle': "Some Documents Weren't Released",
+  // The warning before releasing a check-out from this web page, which belongs to no computer: the copy the person
+  // downloaded is theirs, and what they haven't checked in isn't in Healdan
+  'release.titleWeb': 'Release {name}?',
+  // Unlock, for a lock (CE's Lock action, made in the Classic Interface): the person's own at once, and an administrator's
+  // Unlock… for someone else's, which asks first. {date} and {time} are when it was locked, apart, as "on … at …" reads.
+  'unlock.button': 'Unlock',
+  'unlock.ask': 'Unlock…',
+  'unlock.title': 'Unlock {name}?',
+  'unlock.lockedOn': '{who} locked it on {date} at {time}.',
+  'unlock.lockedUndated': '{who} locked it.',
+  'unlock.after': "Once it's unlocked, anyone who can edit it can check it out.",
+  'unlock.afterMany': "Once they're unlocked, anyone who can edit them can check them out.",
+  // One of several in the question: a document someone else locked, and who and when
+  'unlock.item': '{name}: {sentence}',
+  'unlock.refusedTitle': "Some Documents Weren't Unlocked",
   'hold.someone': 'someone',
   'hold.checkedOutBy': 'Checked out by {who}',
   'hold.checkedOutByYou': 'Checked out by you',
@@ -352,6 +366,17 @@ export const enUS = {
   'person.admin': 'Admin',
   'person.classic': 'Classic Interface',
   'person.signOut': 'Sign Out',
+  // Change Password…, in both apps' person menus, for an account whose password is Healdan's own (not a sign-in
+  // provider's). The server says which of the firm's rules a new password breaks, in its own words.
+  'person.changePassword': 'Change Password…',
+  'password.title': 'Change Password',
+  'password.current': 'Current Password',
+  'password.new': 'New Password',
+  'password.confirm': 'Confirm New Password',
+  'password.mismatch': "This isn't the same as the new password.",
+  'password.note': 'Your Healdan Helper and any other signed-in devices will be signed out, and will ask for the new password. This window stays signed in.',
+  'password.change': 'Change Password',
+  'password.changed': 'Password changed. Your other devices will ask for it next time.',
   'devices.intro': "Each Mac where the Healdan Helper is signed in is listed here, and any other program you've signed in to Healdan's API with a password. This web page's own sign-in isn't listed: Sign Out ends it.",
   'devices.list': 'Signed-in Devices',
   'devices.name': 'Device',
@@ -366,8 +391,13 @@ export const enUS = {
   'devices.revokeNote': "It's signed out at once, and has to ask you to sign in again before it's used.",
   'devices.revoked': 'Revoked {name}',
   'devices.close': 'Close',
+  // The page at an address that isn't secure (plain http://, not the machine itself), which offers the server's secure
+  // address when it has one (#345), or else says to ask for it
   'insecure.message': 'Healdan needs a secure address.',
-  'insecure.detail': 'Open it at an address that starts with https://, or use the Classic Interface, which works at this one.',
+  'insecure.detail': "This address starts with http://, which browsers don't protect, so Healdan can't open here.",
+  'insecure.open': 'Open the Secure Address',
+  'insecure.askAdmin': "Ask your administrator for Healdan's secure address, which starts with https://.",
+  'insecure.classic': 'Classic Interface (for administrators)',
   'signedOut.message': "You've been signed out.",
   'signedOut.signIn': 'Sign In',
   'noAdminAccess.message': "You don't have access to Healdan Admin.",
@@ -614,7 +644,26 @@ export const enUSPlurals = {
     other: 'If you get its copies back, upload each one as a new version of its document to rescue those changes.',
   },
   releaseConfirm: { one: 'Release Document', other: 'Release {n} Documents' },
+  // The warning before releasing check-outs from this web page; its title counts them when there are several
+  releaseWebTitle: { one: 'Release {n} Document?', other: 'Release {n} Documents?' },
+  releaseWebLost: {
+    one: "Changes to your copy that you haven't checked in to Healdan will be lost.",
+    other: "Changes to your copies that you haven't checked in to Healdan will be lost.",
+  },
+  releaseWebKeep: {
+    one: "To keep them, upload your copy as a new version of the document once it's released.",
+    other: "To keep them, upload each copy as a new version of its document once they're released.",
+  },
+  // The same, after the computers' warning, when the release takes some from this web page too
+  releaseWebToo: {
+    one: "It also releases {n} document checked out from this web page: changes to your copy that you haven't checked in to Healdan will be lost too.",
+    other: "It also releases {n} documents checked out from this web page: changes to your copies that you haven't checked in to Healdan will be lost too.",
+  },
   released: { one: 'Released {n} document', other: 'Released {n} documents' },
+  // An administrator's question before unlocking what someone else locked: the button counts every document it unlocks
+  unlockTitle: { one: 'Unlock {n} Document?', other: 'Unlock {n} Documents?' },
+  unlockConfirm: { one: 'Unlock', other: 'Unlock {n} Documents' },
+  unlocked: { one: 'Unlocked {n} document', other: 'Unlocked {n} documents' },
   menuForDocuments: { one: 'Actions for {n} document', other: 'Actions for {n} documents' },
   // A selection of folders and documents
   menuForItems: { one: 'Actions for {n} item', other: 'Actions for {n} items' },

@@ -42,17 +42,29 @@ describe('Starting the Admin app', () => {
     return () => drawn
   }
 
-  it("at an address that isn't secure shows only the page that says so, with the Classic Interface, and asks the server nothing", async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch')
-    root = document.body.appendChild(document.createElement('div'))
-    await act(async () => {
-      unmount = await start(root!, false)
-    })
-    expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
-    expect(screen.queryByRole('banner')).toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
-    await expectNoAxeViolations(root)
+  // The shell's page (the User app's main.test.tsx has its every state): here at an Admin address
+  it("at an address that isn't secure shows only the page that says so, offering the same page at the secure address", async () => {
+    window.history.pushState({}, '', '/admin/users/7?tab=activity')
+    const info = { labels: {}, secureAddress: 'https://healdan.example' }
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input) =>
+        String(input) === '/api/v1/server' ? Promise.resolve(new Response(JSON.stringify(info), { headers: { 'Content-Type': 'application/json' } })) : Promise.reject(new Error(`Asked ${String(input)}`)),
+      )
+    try {
+      root = document.body.appendChild(document.createElement('div'))
+      await act(async () => {
+        unmount = await start(root!, false)
+      })
+      expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
+      expect((await screen.findByRole('link', { name: 'Open the Secure Address' })).getAttribute('href')).toBe('https://healdan.example/admin/users/7?tab=activity')
+      expect(screen.getByRole('link', { name: 'Classic Interface (for administrators)' }).getAttribute('href')).toBe('/frontend.jsp')
+      expect(screen.queryByRole('banner')).toBeNull()
+      expect(fetch.mock.calls.map(([input, init]) => [input, init?.credentials])).toEqual(fetch.mock.calls.map(() => ['/api/v1/server', 'omit']))
+      await expectNoAxeViolations(root)
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 
   it("takes the firm's word for a matter before it draws the app", async () => {
