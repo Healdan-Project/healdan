@@ -3,8 +3,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createApi } from '@healdan/api'
-import { goTo, messageFor, mismatched, refusalOf, said, type PasswordRefusal } from '@healdan/shell'
+import { messageFor, mismatched, refusalOf, said, type PasswordRefusal } from '@healdan/shell'
 import { Button, t as shared, TextField } from '@healdan/ui'
+import { followLanding } from '../landing'
 import { t } from '../strings'
 import styles from './Form.module.css'
 import { Refusal } from './Refusal'
@@ -41,7 +42,7 @@ export function NewPasswordStep({ username, currentPassword, onCancel }: { usern
       const body = { username, currentPassword, newPassword: next }
       const answer = await createApi().send<{ landing: string }>('POST', '/v1/session/password', body)
       // The page is left, so it stays pending
-      goTo(answer.landing)
+      if (!followLanding(answer.landing)) throw new Error('The answer named no landing on this server')
     } catch (error) {
       sending.current = false
       setPending(false)

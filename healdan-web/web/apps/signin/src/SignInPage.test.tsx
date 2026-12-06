@@ -154,4 +154,14 @@ describe('The sign-in page', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Forgot Your Password?' })).toBeNull())
     expect(username()).toBeTruthy()
   })
+
+  it.each(['//evil.example/', '/\\evil.example', 'https://evil.example/', 'javascript:alert(1)'])("doesn't follow a landing that isn't a path here: %s", async (landing) => {
+    fakeServer({ session: () => json({ landing }) })
+    await draw()
+    await userEvent.type(username(), 'pnair')
+    await userEvent.type(password(), 'a secret{Enter}')
+    expect((await screen.findByRole('alert')).textContent).toBe(t('problems.unknown'))
+    expect(goTo).not.toHaveBeenCalled()
+    expect(submit().getAttribute('aria-disabled')).not.toBe('true')
+  })
 })

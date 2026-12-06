@@ -68,6 +68,15 @@ describe("The sign-in page's forced change", () => {
     expect(request.body).toEqual({ username: 'pnair', currentPassword: 'old secret', newPassword: 'new secret' })
   })
 
+  it.each(['//evil.example/', '/\\evil.example', 'https://evil.example/', 'javascript:alert(1)'])("doesn't follow a landing that isn't a path here: %s", async (landing) => {
+    await reach({ password: () => json({ landing }) })
+    await userEvent.type(next(), 'new secret')
+    await userEvent.type(confirm(), 'new secret{Enter}')
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong.')
+    expect(goTo).not.toHaveBeenCalled()
+    expect((change() as HTMLButtonElement).getAttribute('aria-disabled')).not.toBe('true')
+  })
+
   it("says the server's rules under New Password", async () => {
     await reach({
       password: () =>

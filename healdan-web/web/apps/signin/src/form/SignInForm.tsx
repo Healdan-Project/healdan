@@ -3,8 +3,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, createApi } from '@healdan/api'
-import { goTo, messageFor } from '@healdan/shell'
+import { messageFor } from '@healdan/shell'
 import { Button, IconButton, TextField } from '@healdan/ui'
+import { followLanding } from '../landing'
 import { t } from '../strings'
 import type { ServerInfo } from '../server'
 import styles from './Form.module.css'
@@ -60,7 +61,7 @@ export function SignInForm({ info, notice }: { info: ServerInfo | undefined; not
     try {
       const answer = await createApi().send<SignedIn>('POST', '/v1/session', { username, password })
       // The page is left, so it stays pending
-      goTo(answer.landing)
+      if (!followLanding(answer.landing)) throw new Error('The answer named no landing on this server')
     } catch (error) {
       sending.current = false
       setPending(false)
