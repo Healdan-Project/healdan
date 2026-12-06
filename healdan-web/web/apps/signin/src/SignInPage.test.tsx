@@ -165,3 +165,17 @@ describe('The sign-in page', () => {
     expect(submit().getAttribute('aria-disabled')).not.toBe('true')
   })
 })
+
+describe('The sign-in page and Back', () => {
+  it('Back from Forgot Your Password? shows the form again with the username kept', async () => {
+    fakeServer()
+    await draw()
+    await userEvent.type(username(), 'pnair')
+    await userEvent.click(screen.getByRole('link', { name: 'Forgot Your Password?' }))
+    await screen.findByRole('heading', { name: 'Forgot Your Password?' })
+    act(() => window.history.back())
+    await screen.findByRole('heading', { name: 'Sign In' })
+    expect(window.location.pathname).toBe('/signin/')
+    expect(username().value).toBe('pnair')
+  })
+})

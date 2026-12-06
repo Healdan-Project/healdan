@@ -86,11 +86,17 @@ public class SignInPageServlet extends BuiltAppServlet {
 			response.sendRedirect(request.getContextPath() + "/signin/");
 			return;
 		}
-		if (file(request.getPathInfo()) == null && signedIn(request)) {
+		// The reset link's page is never redirected: a redirect carries the link's fragment (its token) to the landing
+		if (file(request.getPathInfo()) == null && !isResetLink(request.getPathInfo()) && signedIn(request)) {
 			response.setHeader("Cache-Control", "no-store");
 			response.sendRedirect(BrowserSignIn.landingPath(request));
 			return;
 		}
 		super.doGet(request, response);
+	}
+
+	/** The path the email's link opens: its page is served to a signed-in visitor too */
+	private static boolean isResetLink(String pathInfo) {
+		return pathInfo.replaceAll("/+$", "").equals("/new-password");
 	}
 }

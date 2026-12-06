@@ -31,15 +31,18 @@ export function SignInForm({
   info,
   notice,
   onForgot,
+  initialUsername = '',
 }: {
   info: ServerInfo | undefined
   notice?: { text: string; kind: 'bad' | 'info' }
   /** Called with the username typed so far when Forgot Your Password? is followed; without it the link is a plain one */
   onForgot?: (username: string) => void
+  /** What was typed before Forgot Your Password? was followed, when the person comes back */
+  initialUsername?: string
 }) {
   const providers = info?.providers ?? []
   const [folded, setFolded] = useState(providers.length > 0)
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState(initialUsername)
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
   const [pending, setPending] = useState(false)

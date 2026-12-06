@@ -135,3 +135,20 @@ describe('The link from the email', () => {
     expect(goTo).not.toHaveBeenCalled()
   })
 })
+
+describe('A check that fails', () => {
+  it.each([
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a 503', () => Promise.resolve(problem(503, 'server-error', 'Starting'))],
+  ])('%s is not an expired link, and Try Again asks again with the same token', async (_name, fail) => {
+    let asked = 0
+    const server = fakeServer({ check: () => (asked++ === 0 ? (fail() as unknown as Response) : json({ username: 'pnair' })) })
+    await open()
+    expect((await screen.findByRole('alert')).textContent).not.toMatch(/expired/i)
+    expect(screen.queryByRole('heading', { name: 'This Link Has Expired' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }))
+    await screen.findByText('For pnair')
+    const checks = server.posts().filter((one) => one.path === '/v1/password-reset/check')
+    expect(checks.map((one) => one.body)).toEqual([{ token: TOKEN }, { token: TOKEN }])
+  })
+})
