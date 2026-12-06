@@ -70,4 +70,13 @@ public class SignInPageServletSessionTest extends AbstractHealdanTestCase {
 		servlet.service(page(http, "/assets/index-AbCdEf12.js"), response);
 		assertTrue(response.getStatus() == 200);
 	}
+
+	@Test
+	public void testSignedInResetLinkIsServedNotRedirected() throws Exception {
+		MockHttpSession http = signIn(fixtures.user("clerk"));
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		servlet.service(page(http, "/new-password"), response);
+		assertEquals(200, response.getStatus());
+		assertEquals(null, response.getRedirectedUrl());
+	}
 }

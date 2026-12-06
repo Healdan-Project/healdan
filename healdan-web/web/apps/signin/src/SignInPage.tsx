@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Band } from './frame/Band'
 import { Split } from './frame/Split'
 import { SignInForm } from './form/SignInForm'
@@ -43,6 +43,12 @@ export function SignInPage() {
   const { info, failed } = useServerInfo()
   const [view, setView] = useState(() => viewOf(window.location.pathname))
   const [typed, setTyped] = useState('')
+  // Back and Forward change the address without a page load: the view follows it
+  useEffect(() => {
+    const follow = () => setView(viewOf(window.location.pathname))
+    window.addEventListener('popstate', follow)
+    return () => window.removeEventListener('popstate', follow)
+  }, [])
   const { search } = window.location
   const query = new URLSearchParams(search)
   const code = query.get('signin')
@@ -57,6 +63,7 @@ export function SignInPage() {
         <SignInForm
           info={info}
           notice={notice}
+          initialUsername={typed}
           onForgot={(username) => {
             window.history.pushState(null, '', '/signin/forgot')
             setTyped(username)
