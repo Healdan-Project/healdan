@@ -4,9 +4,10 @@
 import { useRef } from 'react'
 import type { components } from '@healdan/api'
 import { Button, t } from '@healdan/ui'
-import { checkInAccept } from './checkout'
+import { useMe } from '../queries'
+import { checkInAccept, holdState, mayUnlock } from './checkout'
 import { useReleasing } from './ReleaseProvider'
-import { useCheckout } from './useCheckout'
+import { useCheckout, useHoldsBusy } from './useCheckout'
 import styles from './actions.module.css'
 
 /**
@@ -52,5 +53,25 @@ export function CheckoutControls({ document }: { document: components['schemas']
         )}
       </div>
     </>
+  )
+}
+
+/**
+ * Lock Info's button, inside its card, as it acts on what the card shows: Unlock for the person's own lock, at once, and
+ * Unlock… for an administrator's of someone else's, which asks first (ReleaseProvider). Anyone else has none, as the
+ * server would refuse them (`409 locked`). Pending while it runs, as Release is.
+ */
+export function UnlockControls({ document }: { document: components['schemas']['DocumentView'] }) {
+  const me = useMe()
+  const releasing = useReleasing()
+  const busy = useHoldsBusy([document.docNumber])
+  const state = holdState(document.hold, me.data?.id)
+  if (state.kind !== 'locked' || !mayUnlock(state, me.data?.admin)) return null
+  return (
+    <div className={styles.cardActions}>
+      <Button isPending={busy} onPress={() => releasing.askUnlock([document])}>
+        {state.mine ? t('unlock.button') : t('unlock.ask')}
+      </Button>
+    </div>
   )
 }

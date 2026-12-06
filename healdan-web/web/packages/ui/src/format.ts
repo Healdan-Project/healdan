@@ -32,6 +32,19 @@ export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
+/**
+ * A date and its time apart, as formatDateTime writes them, for a sentence that puts words between: "locked it on Nov 7,
+ * 2026 at 10:14 AM". Nothing for a value that isn't a date.
+ */
+export function formatDateAndTime(iso: string): { date: string; time: string } | undefined {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return undefined
+  return {
+    date: new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date),
+    time: new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date),
+  }
+}
+
 /** Healdan's numbering: 2.0 is version 2, and 2.1 a snapshot on its timeline. */
 export function formatVersion(version: string): string {
   return version.endsWith('.0') ? version.slice(0, -2) : version

@@ -7,7 +7,7 @@ import { APP_BASE } from '../addresses'
 import { useOrganising } from '../organising/OrganisingProvider'
 import { useQuickLook } from '../preview/QuickLookState'
 import { useMe } from '../queries'
-import { checkInAccept, holdState } from './checkout'
+import { checkInAccept, holdState, mayUnlock } from './checkout'
 import { copyLink } from './copyLink'
 import type { Favorite } from './FavoriteStar'
 import { anyDeletable, anyMovable, type MovingFolder } from './folders'
@@ -55,6 +55,11 @@ export interface DocumentActions {
    * warns first, and Release when the web page holds them all
    */
   release?: DocumentAction
+  /**
+   * Only when every document is a lock the person may take off (mayUnlock): Unlock for their own, and Unlock… for an
+   * administrator when someone else locked any, which asks first
+   */
+  unlock?: DocumentAction
   rename: DocumentAction
   move: DocumentAction
   delete: DocumentAction
@@ -64,7 +69,7 @@ export interface DocumentActions {
 export interface DocumentActionsOf {
   /** The one document Open, Download and Check Out act on: none with nothing or several selected */
   document: DocumentView | undefined
-  /** The documents Release, Move To… and Delete act on (the selection); Rename and Copy Link need exactly one */
+  /** The documents Release, Unlock, Move To… and Delete act on (the selection); Rename and Copy Link need exactly one */
   documents: DocumentView[]
   /** The folders selected with them, which Move To… and Delete take too (folders and Trash spec 7.5) */
   folders?: readonly MovingFolder[]
@@ -75,8 +80,8 @@ export interface DocumentActionsOf {
 /**
  * What can be done with the selected documents (spec 6.1, 6.7): the one source of the toolbar's buttons, its More (⋯) and
  * a row's right-click menu, so their icons, labels, the rules that disable them and what they do never differ. Actions on one
- * document are disabled with none or several; Release, Move To… and Delete take any number. While a check-out or a
- * release runs, whichever control started it, each control that offers one is pending. Favorites and Open in New Tab
+ * document are disabled with none or several; Release, Unlock, Move To… and Delete take any number. While a check-out, a
+ * release or an unlock runs, whichever control started it, each control that offers one is pending. Favorites and Open in New Tab
  * are only in the menus, which make them with favoriteAction and newTabAction, so a toolbar doesn't watch My Favorites
  * for an action it never shows.
  */
@@ -92,9 +97,13 @@ export function useDocumentActions({ document, documents, folders = [], preview 
   const none = documents.length + folders.length === 0
   const may = document?.canOpen === true
   const yours = checkout.state.kind === 'yours'
-  const holds = documents.map((each) => holdState(each.hold, me.data?.id).kind)
+  const states = documents.map((each) => holdState(each.hold, me.data?.id))
+  const holds = states.map((state) => state.kind)
   // Everything selected is the person's own check-out: a folder selected with them isn't one
   const releasable = folders.length === 0 && holds.length > 0 && holds.every((kind) => kind === 'yours' || kind === 'yourDevice')
+  // Everything selected is a lock the person may take off; an administrator's of someone else's asks first
+  const unlockable = folders.length === 0 && states.length > 0 && states.every((state) => mayUnlock(state, me.data?.admin))
+  const othersLock = states.some((state) => state.kind === 'locked' && !state.mine)
 
   return {
     open: { id: 'open', label: t('details.open'), icon: 'external', isDisabled: !may, perform: () => document && app.open(document) },
@@ -128,6 +137,16 @@ export function useDocumentActions({ document, documents, folders = [], preview 
           isDisabled: false,
           isPending: releaseBusy,
           perform: () => releasing.askRelease(documents),
+        }
+      : undefined,
+    unlock: unlockable
+      ? {
+          id: 'unlock',
+          label: othersLock ? t('unlock.ask') : t('unlock.button'),
+          icon: 'lockOpen',
+          isDisabled: false,
+          isPending: releaseBusy,
+          perform: () => releasing.askUnlock(documents),
         }
       : undefined,
     rename: { id: 'rename', label: t('rename.menu'), icon: 'edit', isDisabled: !one, perform: () => one && organising.startRename(`d${one.docNumber}`) },

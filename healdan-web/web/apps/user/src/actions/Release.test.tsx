@@ -228,16 +228,20 @@ describe('Release', () => {
     expect((await menuNames()).filter((name) => /Release|Check/.test(name ?? ''))).toEqual(['Release…'])
   })
 
+  // A lock of the person's own offers Unlock in Check Out's place in the menu (Unlock.test.tsx)
   it("offers no Release for someone else's check-out or a lock", async () => {
     const theirs = doc({ docNumber: 10500, name: 'Theirs.docx', hold: heldByJamie })
     const locked = doc({ docNumber: 10501, name: 'Locked.docx', hold: { kind: 'lock', by: priya, since, device: null, heldOn: null } })
     await renderApp('/checked-out', { 'GET /v1/me/checkouts': page([theirs, locked, capTable]) })
-    for (const name of [/Theirs/, /Locked/]) {
+    for (const [name, inMenu] of [
+      [/Theirs/, ['Check Out']],
+      [/Locked/, ['Unlock']],
+    ] as const) {
       await select(name)
       await waitFor(async () => expect(within(await toolbar()).getByRole('button', { name: 'Check Out' }).hasAttribute('disabled')).toBe(true))
       expect(within(await toolbar()).queryByRole('button', { name: /Release/ })).toBeNull()
       fireEvent.contextMenu(await row(name))
-      expect((await menuNames()).filter((item) => /Release|Check/.test(item ?? ''))).toEqual(['Check Out'])
+      expect((await menuNames()).filter((item) => /Release|Check|Unlock/.test(item ?? ''))).toEqual(inMenu)
       fireEvent.keyDown(await screen.findByRole('menu'), { key: 'Escape' })
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     }

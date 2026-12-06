@@ -165,6 +165,18 @@ export const enUS = {
   'release.stolenMany': 'If one of them was lost or stolen, also revoke its sign-in in {devices}.',
   'release.devices': 'Signed-in Devices',
   'release.refusedTitle': "Some Documents Weren't Released",
+  // Unlock, for a lock (CE's Lock action, made in the Classic Interface): the person's own at once, and an administrator's
+  // Unlock… for someone else's, which asks first. {date} and {time} are when it was locked, apart, as "on … at …" reads.
+  'unlock.button': 'Unlock',
+  'unlock.ask': 'Unlock…',
+  'unlock.title': 'Unlock {name}?',
+  'unlock.lockedOn': '{who} locked it on {date} at {time}.',
+  'unlock.lockedUndated': '{who} locked it.',
+  'unlock.after': "Once it's unlocked, anyone who can edit it can check it out.",
+  'unlock.afterMany': "Once they're unlocked, anyone who can edit them can check them out.",
+  // One of several in the question: a document someone else locked, and who and when
+  'unlock.item': '{name}: {sentence}',
+  'unlock.refusedTitle': "Some Documents Weren't Unlocked",
   'hold.someone': 'someone',
   'hold.checkedOutBy': 'Checked out by {who}',
   'hold.checkedOutByYou': 'Checked out by you',
@@ -615,6 +627,10 @@ export const enUSPlurals = {
   },
   releaseConfirm: { one: 'Release Document', other: 'Release {n} Documents' },
   released: { one: 'Released {n} document', other: 'Released {n} documents' },
+  // An administrator's question before unlocking what someone else locked: the button counts every document it unlocks
+  unlockTitle: { one: 'Unlock {n} Document?', other: 'Unlock {n} Documents?' },
+  unlockConfirm: { one: 'Unlock', other: 'Unlock {n} Documents' },
+  unlocked: { one: 'Unlocked {n} document', other: 'Unlocked {n} documents' },
   menuForDocuments: { one: 'Actions for {n} document', other: 'Actions for {n} documents' },
   // A selection of folders and documents
   menuForItems: { one: 'Actions for {n} item', other: 'Actions for {n} items' },

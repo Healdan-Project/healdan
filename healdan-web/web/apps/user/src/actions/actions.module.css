@@ -12,6 +12,14 @@
   display: none;
 }
 
+/* A hold's own buttons, inside its Check-Out Info or Lock Info card, under what it says */
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-3);
+  margin-top: var(--hd-space-4);
+}
+
 .star {
   display: inline-flex;
   color: var(--hd-text-secondary);
@@ -160,4 +168,16 @@
 
 .reindexName {
   font-weight: var(--hd-weight-bold);
+}
+
+/* Unlock's question: who locked it and when, then what unlocking it allows */
+.unlockText {
+  margin: 0 0 var(--hd-space-4);
+  overflow-wrap: anywhere;
+}
+
+.unlockList {
+  margin: 0 0 var(--hd-space-4);
+  padding-left: var(--hd-space-5);
+  overflow-wrap: anywhere;
 }

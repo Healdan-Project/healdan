@@ -167,6 +167,7 @@ export const me: S['UserView'] = {
   email: 'priya@example.test',
   language: 'en',
   admin: false,
+  hasPassword: true,
 }
 
 /** The browser's time zone, which every list, search and count sends for the Edit Date filters (R90) */
