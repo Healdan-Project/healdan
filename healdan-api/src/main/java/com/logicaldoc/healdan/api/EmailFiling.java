@@ -24,7 +24,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.PersistenceException;
@@ -33,7 +32,6 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentLink;
-import com.logicaldoc.core.document.DocumentLinkDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Permission;
@@ -60,9 +58,9 @@ import jakarta.mail.internet.MimeMessage;
  * Files an email and the attachments ticked in it (M5 spec §6.5): the email
  * whole, as received, and each ticked attachment as a document of its own in
  * the same folder, with its own doc #, linked to the email by a CE link of type
- * {@value #LINK_TYPE}, the email first. An attached message is filed as an
- * {@code eml}, so it gets its own email fields; one the matter already holds is
- * skipped, and the email still files.
+ * {@value DocumentLinks#ATTACHMENT}, the email first. An attached message is
+ * filed as an {@code eml}, so it gets its own email fields; one the matter
+ * already holds is skipped, and the email still files.
  * <p>
  * All or nothing. Everything is checked before anything is stored. Each
  * document is then stored on its own, as {@code POST /v1/documents} stores
@@ -104,9 +102,6 @@ public class EmailFiling {
 
 	/** The code for an index that isn't one of the email's attachments */
 	static final String NOT_AN_ATTACHMENT = "not-an-attachment";
-
-	/** The type of the CE link between an email and an attachment filed with it, the email first */
-	static final String LINK_TYPE = "attachment";
 
 	/** Why a ticked attachment was skipped: the matter holds it */
 	static final String ALREADY_FILED = "already-filed";
@@ -406,7 +401,7 @@ public class EmailFiling {
 
 			Document first = DocumentDAO.get().findById(email.getId());
 			for (Document attachment : filed)
-				links.add(link(first, attachment));
+				links.add(DocumentLinks.link(first, attachment, DocumentLinks.ATTACHMENT));
 
 			List<DocumentView> attachments = new ArrayList<>();
 			for (Document attachment : filed)
@@ -477,81 +472,6 @@ public class EmailFiling {
 		}
 	}
 
-	/**
-	 * Links an attachment's document to its email through CE's link DAO,
-	 * which stores the link and then, in the same transaction, reads each of
-	 * the two documents, counts its links and writes it. A write of either
-	 * document by another thread in that moment, such as the Indexer saving
-	 * the attachment it has just indexed, leaves CE's copy a record version
-	 * behind: CE's DAO swallows the failure of its flush, and the transaction
-	 * rolls back at the commit, the link with it, unseen and unlogged (CI,
-	 * 2026-11-21, as {@link CheckoutResource#checkOut}). So the link is read
-	 * back from the database, and while it isn't there CE is asked again,
-	 * with a link of its own each time.
-	 * <p>
-	 * It is called outside any transaction: inside one, the read-back would
-	 * count a row that isn't committed yet, in a transaction that may already
-	 * be lost.
-	 *
-	 * @param email the email
-	 * @param attachment the document filed from one of its attachments
-	 * @return the link, stored
-	 * @throws PersistenceException CE's failure; also when the link still
-	 *         isn't stored after the last try
-	 * @throws IllegalStateException inside a transaction
-	 */
-	static DocumentLink link(Document email, Document attachment) throws PersistenceException {
-		if (TransactionSynchronizationManager.isActualTransactionActive())
-			throw new IllegalStateException("A link is stored outside any transaction, so that it can be read back");
-		for (int tries = 1;; tries++) {
-			DocumentLink link = new DocumentLink();
-			link.setType(LINK_TYPE);
-			link.setDocument1(email);
-			link.setDocument2(DocumentDAO.get().findById(attachment.getId()));
-			link.setTenantId(email.getTenantId());
-			// A failure CE throws stands: the write it loses here, it loses in a flush, saying nothing
-			DocumentLinkDAO.get().store(link);
-			if (stored(link.getId()))
-				return link;
-			if (tries >= CheckoutResource.TRIES)
-				throw new PersistenceException(
-						"The link of document %d to its email %d wasn't stored: other writes kept overtaking it"
-								.formatted(attachment.getId(), email.getId()));
-			log.info("Linking document {} to its email {} again, as another write overtook the link in its flush",
-					attachment.getId(), email.getId());
-		}
-	}
-
-	/**
-	 * @return whether the link's row is in the database: asked of the table, in
-	 *         a transaction of its own, since the entity CE's DAO was handed
-	 *         has an id whether or not its transaction was kept
-	 */
-	private static boolean stored(long linkId) throws PersistenceException {
-		return linkId != 0L && DocumentLinkDAO.get()
-				.queryForLong("select count(*) from ld_link where ld_deleted = 0 and ld_id = " + linkId) > 0L;
-	}
-
-	/**
-	 * Deletes a link through CE's link DAO, which then writes both documents'
-	 * count of links in the delete's transaction, so the delete can be lost
-	 * unseen as a link's store can ({@link #link}). A document deleted next
-	 * takes its links with it, but nothing counts the other document's again,
-	 * which would keep the count of a link it no longer has. So the row is
-	 * read back, and while it's still there CE is asked again.
-	 *
-	 * @throws PersistenceException CE's failure; also when the link is still
-	 *         there after the last try
-	 */
-	private static void unlink(long linkId) throws PersistenceException {
-		for (int tries = 1; tries <= CheckoutResource.TRIES; tries++) {
-			DocumentLinkDAO.get().delete(linkId);
-			if (!stored(linkId))
-				return;
-		}
-		throw new PersistenceException("Link %d wasn't deleted: other writes kept overtaking it".formatted(linkId));
-	}
-
 	/** The document as stored, for the answer; a test can make it fail after the links are stored */
 	DocumentView view(Document document, User user) throws PersistenceException {
 		return ApiViews.document(DocumentDAO.get().findById(document.getId()), user);
@@ -569,7 +489,7 @@ public class EmailFiling {
 			Caller caller) {
 		for (int i = links.size() - 1; i >= 0; i--) {
 			try {
-				unlink(links.get(i).getId());
+				DocumentLinks.unlink(links.get(i).getId());
 			} catch (PersistenceException | RuntimeException e) {
 				// Deleting its documents deletes the link as well
 				log.warn("Can't delete link {} of a failed email filing: {}", links.get(i).getId(),
