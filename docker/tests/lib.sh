@@ -123,6 +123,40 @@ results_finish() {
   fi
 }
 
+# web_browsers <setting> <value>: the browsers test-web.sh runs the specs in (smoke-test.sh's SMOKE_BROWSERS, test-web.sh's
+# WEB_BROWSERS), Playwright's projects in healdan-web/web/playwright.config.ts: chromium, webkit or both, apart by spaces or
+# commas. Sets WEB_PROJECTS to Playwright's arguments for them (--project=chromium --project=webkit) and WEB_BROWSER_NAMES
+# to their names (Chromium and WebKit), each once and in that order. Refuses, saying why, a value that names another
+# browser or none.
+WEB_PROJECTS=
+WEB_BROWSER_NAMES=
+web_browsers() {
+  local list=() named b
+  WEB_PROJECTS=
+  WEB_BROWSER_NAMES=
+  # Line breaks and tabs too, as read takes one line only
+  read -ra list <<<"${2//[$'\n\t,']/ }"
+  # (An empty array's expansion is spelt for bash 3.2, which takes a plain one as an unset variable.)
+  for b in ${list[@]+"${list[@]}"}; do
+    case $b in
+      chromium | webkit) ;;
+      *) echo "$1 names '$b': the specs run in chromium, webkit or both"; return 1 ;;
+    esac
+  done
+  named=" ${list[*]-} "
+  for b in chromium webkit; do
+    case $named in *" $b "*)
+      WEB_PROJECTS+="${WEB_PROJECTS:+ }--project=$b"
+      if [ "$b" = chromium ]; then b=Chromium; else b=WebKit; fi
+      WEB_BROWSER_NAMES+="${WEB_BROWSER_NAMES:+ and }$b" ;;
+    esac
+  done
+  if [ -z "$WEB_PROJECTS" ]; then
+    echo "$1 names no browser: name chromium, webkit or both"
+    return 1
+  fi
+}
+
 # finish: prints the overall result and exits non-zero if any check failed.
 finish() {
   if [ "$FAILED" = 0 ]; then echo "ALL PASSED"; else echo "SOME CHECKS FAILED"; exit 1; fi
