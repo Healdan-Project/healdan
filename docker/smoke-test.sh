@@ -14,6 +14,8 @@
 # server's logs folder whole (Tomcat's access log, dms.log and each log of its own a task writes), the app's output in
 # app-output.log, and under e2e-results/ each failed browser test's trace and screenshot (docker/tests/test-web.sh's
 # WEB_RESULTS). A run that passes leaves no folder. CI sets it, and uploads the folder when the job fails.
+# SMOKE_BROWSERS=chromium or SMOKE_BROWSERS=webkit runs step 9's browser tests in that browser alone (test-web.sh's
+# WEB_BROWSERS); both is the default. CI names one on each architecture for a pull request.
 set -euo pipefail
 # Before the cd, so a relative folder is the caller's
 RESULTS=${SMOKE_RESULTS:-}
@@ -37,6 +39,8 @@ BASE="http://127.0.0.1:$PORT"
 KEYCLOAK_PORT=${SMOKE_KEYCLOAK_PORT:-18180}
 # The stand-in S3 server's host port (docker/tests/compose.storage.yaml), on 127.0.0.1 only.
 GARAGE_PORT=${SMOKE_GARAGE_PORT:-13900}
+# The browsers step 9 runs the specs in: chromium, webkit or both, the default.
+BROWSERS=${SMOKE_BROWSERS:-chromium webkit}
 
 # The refusals below come before this run claims anything, and it shows them all before it stops.
 refused=0
@@ -69,6 +73,8 @@ usable_port() {
 usable_port SMOKE_PORT "$PORT"
 usable_port SMOKE_KEYCLOAK_PORT "$KEYCLOAK_PORT"
 usable_port SMOKE_GARAGE_PORT "$GARAGE_PORT"
+# Before the build, so a browser misspelt fails now and not at step 9
+web_browsers SMOKE_BROWSERS "$BROWSERS" || refused=1
 # Without LOGICALDOC_IMAGE, SMOKE_BUILD=0 tests the image an earlier run of this project built, not the one docker
 # compose build tags (logicaldoc-community:local), so step 1 says when it was built.
 if [ "${SMOKE_BUILD:-1}" = 0 ] && [ -z "${LOGICALDOC_IMAGE:-}" ] && ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -901,9 +907,9 @@ fast_indexer() {
 }
 check "the Indexer runs every 5 seconds for the browser's searches" fast_indexer
 # Signs in as webuser, which the smoke overlay's SmokeWebUserSeed makes, and runs every spec in healdan-web/web/e2e/ in
-# Chromium and WebKit in Playwright's Docker image (signing in and links into the app, finding, working, filing,
-# organising, the keyboard walk and the accessibility scans); then curl checks the web session's forgery refusals. Its
-# output carries its own PASS/FAIL lines.
+# Chromium and WebKit, or the one SMOKE_BROWSERS names, in Playwright's Docker image (signing in and links into the
+# app, finding, working, filing, organising, the keyboard walk and the accessibility scans); then curl checks the web
+# session's forgery refusals. Its output carries its own PASS/FAIL lines.
 web_started=$SECONDS
 web_began=$(date -u '+%Y-%m-%d %H:%M:%S')
 web_began_log=$(date -u '+%Y%m%d %H:%M:%S') # as step9_events compares dms.log's times
@@ -913,7 +919,8 @@ web_began_log=$(date -u '+%Y%m%d %H:%M:%S') # as step9_events compares dms.log's
 # A failed run shows step 9's slow requests only when no step before it had failed: one that had may have broken the
 # stack for step 9 too, and its own slow requests are earlier
 web_test() {
-  env BASE="$BASE" HEALDAN_INDEXER_FAST=1 WEB_RESULTS="${RESULTS:+$RESULTS/e2e-results}" bash docker/tests/test-web.sh \
+  env BASE="$BASE" HEALDAN_INDEXER_FAST=1 WEB_BROWSERS="$BROWSERS" WEB_RESULTS="${RESULTS:+$RESULTS/e2e-results}" \
+    bash docker/tests/test-web.sh \
     || { [ "$FAILED" != 0 ] || WEB_FROM=$web_began; return 1; }
 }
 failed_before_web=$FAILED

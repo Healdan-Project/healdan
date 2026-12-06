@@ -21,7 +21,7 @@ weight: 4
 | Check | Workflow | What it does |
 |---|---|---|
 | `build` | `build-logicaldoc.yml` | Checks the GUI's Font Awesome icons (`check-fontawesome-icons.py`), for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for Oracle's and SQL Server's drivers (`check-database-drivers.py`) and for the licences of the User app's npm packages (`check-web-licences.py`), compiles every module except the WAR without the GWT compile, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
-| `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, then on amd64 the move from MariaDB (`test-move.sh`). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
+| `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)), then on amd64 the move from MariaDB (`test-move.sh`). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
 | `Clients` | `clients.yml` | Builds and tests the desktop clients in `clients/`: the helper on Ubuntu and macOS, the LibreOffice extension's Python tests and the Office add-in's Node tests on Ubuntu (see below) |
 | `Web` | `web.yml` | Builds and tests the User app and the Admin app in `healdan-web/web`: generates the APIs' types, typechecks, lints, runs the tests and builds (see below) |
 | `Docs site` | `docs-site.yml` | Runs the script tests, builds the docs site strictly, checks its sources (`check-site-sources.py`) and its internal links (`check-site-links.py`), and on pushes to `master` publishes it |
@@ -240,6 +240,22 @@ The smoke stack runs a throwaway Garage as a stand-in S3 server, and its step 5f
   of them are the first read to meet the outage it makes, which waits for the S3 client to give up, as the first
   read would on a server; the rest is the script's polls for the mover's work. Step 8 runs the script again after
   the restart.
+
+### Step 9's Browsers in the Image CI
+
+The smoke test's step 9 runs the browser tests in Chromium, then in WebKit, one test at a time, on the same stack.
+That was about 16 minutes of each `Test` job's 32 (measured in December 2026), more than anything else in CI. So a
+pull request runs each browser on one architecture: Chromium on amd64 and WebKit on arm64, which `docker-image.yml`'s
+matrix names (`browsers`) and the `Smoke test` step hands to the smoke test as `SMOKE_BROWSERS`. The amd64 job does
+more besides (freeing disk space, and the Move test), and arm64 runs the browsers more slowly, so WebKit, the slower of
+the two, goes to arm64, and each job takes about 24 minutes.
+
+A push, to `master` or a `v*` tag, runs both browsers on both architectures. A fault that shows only in one browser on
+one architecture, which a pull request's run can't see, shows in `master`'s run after the merge.
+
+Running the two browsers at the same time in one job wouldn't be safe: the specs share `webuser`'s and `admin`'s state
+(My Matters, the Trash and the column settings, for example), so each browser would need people of its own, and the
+two would share the runner's four cores.
 
 ### The Smoke Test's Results in the Image CI
 
