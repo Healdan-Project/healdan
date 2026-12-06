@@ -1,0 +1,189 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.api;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Map;
+
+import org.junit.Test;
+import org.springframework.mock.web.MockHttpSession;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.healdan.support.HealdanFixtures;
+
+/**
+ * {@code POST /v1/session}: the sign-in page signs a person in with a
+ * username and password (sign-in page spec sections 6.1 and 8.1).
+ */
+public class WebSignInTest extends ApiTestCase {
+
+	private static final String SESSION = "/api/v1/session";
+
+	private static final String WRONG = "The username or password is wrong.";
+
+	private static final String REFUSED = "This account can't sign in now. Contact an administrator.";
+
+	private ApiResponse signIn(MockHttpSession http, String username, String password) {
+		return post(SESSION).webSession(http).json(Map.of("username", username, "password", password)).send();
+	}
+
+	private void assertProblem(ApiResponse response, int status, String code, String detail) {
+		assertEquals(response.toString(), status, response.status());
+		assertEquals(response.toString(), code, response.code());
+		assertEquals(detail, response.json().path("detail").textValue());
+	}
+
+	@Test
+	public void testSignsInAndAnswersThePath() throws Exception {
+		fx.user("clerk");
+		MockHttpSession http = new MockHttpSession();
+
+		ApiResponse response = signIn(http, "clerk", HealdanFixtures.PASSWORD);
+
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals("/app/", response.json().path("landing").textValue());
+		assertEquals(1, response.json().size());
+		String sid = sid(http);
+		assertNotNull(sid);
+		assertTrue(SessionManager.get().isOpen(sid));
+		assertEquals("clerk", SessionManager.get().get(sid).getUsername());
+
+		ApiResponse me = get("/api/v1/me").webSession(http).send();
+		assertEquals(me.toString(), 200, me.status());
+	}
+
+	@Test
+	public void testLandsOnTheWaitingReturnPath() throws Exception {
+		fx.user("clerk");
+		MockHttpSession http = new MockHttpSession();
+		http.setAttribute("RequestedUrl", "http://localhost:8080/app/matters/998.1?tab=docs");
+
+		ApiResponse response = signIn(http, "clerk", HealdanFixtures.PASSWORD);
+
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals("/app/matters/998.1?tab=docs", response.json().path("landing").textValue());
+	}
+
+	@Test
+	public void testSameWordsForWrongPasswordUnknownUserProviderAndDisabledWithWrongPassword() throws Exception {
+		fx.user("clerk");
+		User gone = fx.user("gone");
+		jdbc().update("update ld_user set ld_enabled = 0 where ld_id = ?", gone.getId());
+		UserDAO.get().evict(User.class, gone.getId());
+		// Someone who signs in through a provider has no password of their own
+		User provided = fx.user("provided");
+		jdbc().update("update ld_user set ld_password = '' where ld_id = ?", provided.getId());
+		UserDAO.get().evict(User.class, provided.getId());
+
+		ApiResponse[] responses = {
+				signIn(new MockHttpSession(), "clerk", "Not-the-password-1"),
+				signIn(new MockHttpSession(), "nobody", HealdanFixtures.PASSWORD),
+				signIn(new MockHttpSession(), "provided", HealdanFixtures.PASSWORD),
+				signIn(new MockHttpSession(), "gone", "Not-the-password-1") };
+
+		for (ApiResponse response : responses) {
+			assertProblem(response, 401, "sign-in-failed", WRONG);
+			assertEquals(responses[0].text(), response.text());
+		}
+	}
+
+	@Test
+	public void testAccountRefusedOnlyWithTheRightPassword() throws Exception {
+		User clerk = fx.user("clerk");
+		jdbc().update("update ld_user set ld_enabled = 0 where ld_id = ?", clerk.getId());
+		UserDAO.get().evict(User.class, clerk.getId());
+		MockHttpSession http = new MockHttpSession();
+
+		assertProblem(signIn(http, "clerk", HealdanFixtures.PASSWORD), 403, "account-refused", REFUSED);
+		assertProblem(signIn(http, "clerk", "Not-the-password-1"), 401, "sign-in-failed", WRONG);
+		assertNull(sid(http));
+	}
+
+	@Test
+	public void testMustChangeForTheFlagAndForAge() throws Exception {
+		User clerk = fx.user("clerk");
+		String detail = "Your password has to change before you can sign in.";
+		MockHttpSession http = new MockHttpSession();
+
+		jdbc().update("update ld_user set ld_passwordexpired = 1 where ld_id = ?", clerk.getId());
+		UserDAO.get().evict(User.class, clerk.getId());
+		assertProblem(signIn(http, "clerk", HealdanFixtures.PASSWORD), 401, "password-must-change", detail);
+		assertNull(sid(http));
+		// Not for a wrong password
+		assertProblem(signIn(http, "clerk", "Not-the-password-1"), 401, "sign-in-failed", WRONG);
+
+		jdbc().update("update ld_user set ld_passwordexpired = 0, ld_passwordexpires = 1, "
+				+ "ld_passwordchanged = now() - interval '100 days' where ld_id = ?", clerk.getId());
+		UserDAO.get().evict(User.class, clerk.getId());
+		assertProblem(signIn(http, "clerk", HealdanFixtures.PASSWORD), 401, "password-must-change", detail);
+		assertNull(sid(http));
+	}
+
+	@Test
+	public void testThrottleCountsAndBlocks() throws Exception {
+		fx.user("clerk");
+		MockHttpSession http = new MockHttpSession();
+		for (int i = 0; i < 5; i++)
+			assertEquals("sign-in-failed", signIn(http, "clerk", "Not-the-password-" + i).code());
+
+		assertProblem(signIn(http, "clerk", HealdanFixtures.PASSWORD), 429, "too-many-attempts",
+				"Too many failed sign-ins. Try again in 15 minutes.");
+		assertNull(sid(http));
+	}
+
+	@Test
+	public void testRefusesTokensAndOtherSites() throws Exception {
+		fx.user("clerk");
+		MockHttpSession http = new MockHttpSession();
+		Map<String, String> body = Map.of("username", "clerk", "password", HealdanFixtures.PASSWORD);
+
+		ApiResponse bearer = post(SESSION).webSession(http).header("Authorization", "Bearer hd_whatever").json(body)
+				.send();
+		assertEquals(bearer.toString(), 403, bearer.status());
+		assertEquals("web-session-only", bearer.code());
+
+		ApiResponse other = post(SESSION).session(http).header("Sec-Fetch-Site", "cross-site")
+				.header("X-Healdan-Client", "web").json(body).send();
+		assertEquals(other.toString(), 403, other.status());
+		assertEquals("web-session-refused", other.code());
+		assertNull(sid(http));
+	}
+
+	@Test
+	public void testASecondSignInClosesTheFirst() throws Exception {
+		fx.user("clerk");
+		MockHttpSession http = new MockHttpSession();
+		assertEquals(200, signIn(http, "clerk", HealdanFixtures.PASSWORD).status());
+		String first = sid(http);
+
+		assertEquals(200, signIn(http, "clerk", HealdanFixtures.PASSWORD).status());
+
+		assertNotEquals(first, sid(http));
+		assertFalse(SessionManager.get().isOpen(first));
+		assertTrue(SessionManager.get().isOpen(sid(http)));
+	}
+
+	@Test
+	public void testMissingFields() throws Exception {
+		MockHttpSession http = new MockHttpSession();
+
+		ApiResponse response = post(SESSION).webSession(http).json(Map.of("username", " ")).send();
+
+		assertEquals(response.toString(), 422, response.status());
+		assertEquals("validation", response.code());
+		JsonNode fields = response.json().path("fields");
+		assertEquals(2, fields.size());
+		for (JsonNode field : fields)
+			assertEquals("required", field.path("code").textValue());
+	}
+}

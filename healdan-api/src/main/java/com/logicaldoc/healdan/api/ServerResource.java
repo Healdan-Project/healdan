@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.api;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,7 @@ import com.logicaldoc.healdan.api.model.ServerInfo;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.web.PublicAddress;
+import com.logicaldoc.util.plugin.PluginRegistry;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
@@ -41,6 +43,13 @@ public class ServerResource {
 	static final String PROVIDER = "provider";
 
 	/**
+	 * Whether a plugin was installed that needs a restart; a seam for tests,
+	 * as {@code PluginRegistry.setRestartRequired()} can't be undone.
+	 */
+	static volatile BooleanSupplier restartNeeded = () -> PluginRegistry.getInstance() != null
+			&& PluginRegistry.getInstance().isRestartRequired();
+
+	/**
 	 * @param request the request, whose address stands in for the public
 	 *        address when none is set
 	 * @return what this server is
@@ -59,7 +68,7 @@ public class ServerResource {
 				.toList();
 		List<String> ways = providers.isEmpty() ? List.of(PASSWORD) : List.of(PASSWORD, PROVIDER);
 		return new ServerInfo("Healdan", SystemInfo.get().getRelease(), "v1", labels, ways, providers,
-				signIn.passwordLabel(), secureAddress(request));
+				signIn.passwordLabel(), secureAddress(request), false, restartNeeded.getAsBoolean());
 	}
 
 	/**

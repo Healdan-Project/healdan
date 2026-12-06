@@ -22,7 +22,12 @@ import java.util.Map;
  * @param passwordLabel the label of the link to sign in with a password
  * @param secureAddress where Healdan's web pages work, when it starts with
  *        {@code https://}; null when there's no such address (issue #345)
+ * @param forgotPassword whether the sign-in page offers to email a link to
+ *        choose a new password
+ * @param restartNeeded whether a plugin was installed that needs a restart,
+ *        so the sign-in page says the server is starting
  */
 public record ServerInfo(String product, String version, String apiVersion, Map<String, String> labels,
-		List<String> signIn, List<ProviderInfo> providers, String passwordLabel, String secureAddress) {
+		List<String> signIn, List<ProviderInfo> providers, String passwordLabel, String secureAddress, boolean forgotPassword,
+		boolean restartNeeded) {
 }

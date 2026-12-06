@@ -180,6 +180,48 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
   /v1/session:
+    post:
+      operationId: signInWebSession
+      summary: Sign in to the web session with a password
+      description: |
+        For Healdan's own sign-in page, which sends it from its own origin
+        with `X-Healdan-Client: web`. Runs Healdan's whole sign-in, throttle
+        included, and gives the browser its session (the `ldoc-sid` cookie).
+        The username is passed as typed. A second sign-in on the same
+        browser session closes the first.
+
+        `landing` is a path under the install's context path, never an
+        absolute address: the page the person was waiting for, else the
+        start page.
+
+        A wrong username or password, an unknown user and an account with no
+        password of its own are all `401 sign-in-failed`, in the same words.
+        Only the right password hears `403 account-refused` (disabled,
+        expired, outside working hours and so on) or
+        `401 password-must-change` (the password expired or is too weak or
+        old); choose a new one at `POST /v1/session/password`. Five wrong
+        passwords for one account in a row block it: `429`.
+
+        A request with a Bearer header is `403 web-session-only`, and one
+        that isn't a same-origin request of Healdan's own page
+        `403 web-session-refused`.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebSignIn'
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSignedIn'
+        default:
+          $ref: '#/components/responses/Problem'
     delete:
       operationId: signOutWebSession
       summary: Sign out of the web session
@@ -3030,7 +3072,8 @@ components:
     ServerInfo:
       type: object
       additionalProperties: false
-      required: [product, version, apiVersion, labels, signIn, providers, passwordLabel, secureAddress]
+      required: [product, version, apiVersion, labels, signIn, providers, passwordLabel, secureAddress, forgotPassword,
+        restartNeeded]
       properties:
         product:
           type: string
@@ -3084,6 +3127,39 @@ components:
             address that starts with `http://`. The web apps' page for an
             address that isn't secure offers it.
           examples: ['https://healdan.example', null]
+        forgotPassword:
+          type: boolean
+          description: |
+            Whether the sign-in page offers to email a link to choose a new
+            password.
+        restartNeeded:
+          type: boolean
+          description: |
+            Whether a plugin was installed that needs a restart of the server
+            before it works, so the sign-in page says so.
+    WebSignIn:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          description: The username as typed.
+        password:
+          type: string
+          format: password
+    WebSignedIn:
+      type: object
+      additionalProperties: false
+      required: [landing]
+      properties:
+        landing:
+          type: string
+          pattern: '^/(?!/)'
+          description: |
+            Where the page goes next, as a path under the install's context
+            path with its query, never an absolute address.
+          examples: [/app/]
     ProviderInfo:
       type: object
       additionalProperties: false
