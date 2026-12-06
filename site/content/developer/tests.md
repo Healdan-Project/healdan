@@ -469,8 +469,9 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   sign-out and the clean-up of a session's upload folder. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a
   folder's delete and a file with no parser of its own, which is read through its PDF conversion, are logged as info,
   with nothing at warn or above, that a sign-in as another account is logged as info when it's allowed and as a
-  warning, with nothing at error, when it's refused, that the server's `log.xml` lets all three through to `dms.log`,
-  and that applying a folder's rights to its subfolders logs how many rights it removed.
+  warning, with nothing at error, when it's refused, as it is for an account that doesn't exist or is disabled, that
+  the form sign-in answers a refused one as bad credentials, that the server's `log.xml` lets all three through to
+  `dms.log`, and that applying a folder's rights to its subfolders logs how many rights it removed.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a

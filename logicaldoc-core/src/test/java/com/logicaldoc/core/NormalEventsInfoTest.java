@@ -6,7 +6,10 @@ package com.logicaldoc.core;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,6 +22,10 @@ import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.apache.logging.log4j.Level;
 import org.junit.Test;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -30,15 +37,22 @@ import com.logicaldoc.core.parser.CatchAllParser;
 import com.logicaldoc.core.parser.ParserFactory;
 import com.logicaldoc.core.parser.TXTParser;
 import com.logicaldoc.core.security.authentication.AuthenticationChain;
+import com.logicaldoc.core.security.spring.LDAuthenticationDetails;
+import com.logicaldoc.core.security.spring.LDAuthenticationProvider;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.util.spring.Context;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * A normal event is logged as information: a warning means something unusual
  * happened. CE logged a folder's delete, and a file read through its PDF
  * conversion for want of a parser of its own, as warnings, and signing in as
- * another account as an error, whether allowed or refused.
+ * another account as an error, whether allowed or refused. A refused one is
+ * also refused cleanly: an account that doesn't exist or couldn't sign in
+ * itself, and the form sign-in's answer.
  */
 public class NormalEventsInfoTest extends AbstractCoreTestCase {
 
@@ -134,6 +148,59 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
                     log.getLines().contains("WARN User admin not allowed to impersonate boss"));
             assertTrue(log.getLines().toString(),
                     log.getLines().stream().noneMatch(line -> level(line).isMoreSpecificThan(Level.ERROR)));
+        }
+    }
+
+    /** Signing in as an account that doesn't exist is refused as one that doesn't allow it */
+    @Test
+    public void testAnUnknownAccountsImpersonation() throws Exception {
+        try (LogCapture log = new LogCapture(AuthenticationChain.class)) {
+            assertNull(Context.get(AuthenticationChain.class).authenticate("admin>nosuchuser", "admin"));
+
+            assertTrue(log.getLines().toString(),
+                    log.getLines().contains("WARN User admin not allowed to impersonate nosuchuser"));
+            assertTrue(log.getLines().toString(),
+                    log.getLines().stream().noneMatch(line -> level(line).isMoreSpecificThan(Level.ERROR)));
+        }
+    }
+
+    /** An account that couldn't sign in itself, here a disabled one, can't be signed in as either */
+    @Test
+    public void testADisabledAccountsImpersonation() throws Exception {
+        UserDAO.get().jdbcUpdate("insert into ld_impersonator(ld_userid, ld_username) values (2, 'admin')");
+        UserDAO.get().jdbcUpdate("update ld_user set ld_enabled = 0 where ld_id = 2");
+
+        try (LogCapture log = new LogCapture(AuthenticationChain.class)) {
+            assertNull(Context.get(AuthenticationChain.class).authenticate("admin>boss", "admin"));
+
+            assertTrue(log.getLines().toString(), log.getLines()
+                    .contains("WARN User admin not allowed to impersonate boss: AccountDisabledException"));
+            assertTrue(log.getLines().toString(),
+                    log.getLines().stream().noneMatch(line -> level(line).isMoreSpecificThan(Level.ERROR)));
+        }
+    }
+
+    /**
+     * The form sign-in's refusal of a sign-in as another account is bad
+     * credentials, where it was a NullPointerException's text in the warning
+     * the failure handler logs
+     */
+    @Test
+    public void testARefusedImpersonationsFormSignIn() {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRemoteAddr()).thenReturn("10.0.0.9");
+        when(request.getRemoteHost()).thenReturn("host");
+        when(request.getSession(true)).thenReturn(mock(HttpSession.class));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            UsernamePasswordAuthenticationToken token = new UsernamePasswordAuthenticationToken("admin>boss", "admin");
+            token.setDetails(new LDAuthenticationDetails(request));
+
+            BadCredentialsException refused = assertThrows(BadCredentialsException.class,
+                    () -> new LDAuthenticationProvider().authenticate(token));
+            assertEquals("badcredentials", refused.getMessage());
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
         }
     }
 
