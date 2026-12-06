@@ -63,6 +63,9 @@ public final class PasswordResets {
 	/** Rows are kept this long past their expiry, then deleted by the next request */
 	private static final Duration KEEP = Duration.ofDays(1);
 
+	/** The class of the advisory lock that makes one account's requests take turns (its key is the account) */
+	static final int REQUEST_LOCK_CLASS = 0x48445752;
+
 	private static final Logger log = LoggerFactory.getLogger(PasswordResets.class);
 
 	private static final SecureRandom RANDOM = new SecureRandom();
@@ -171,6 +174,8 @@ public final class PasswordResets {
 
 	/** Writes the account's new link, unless it has one younger than {@link #MIN_GAP}; true if written */
 	private static boolean write(User user, String token) {
+		// Held to the commit: a second request for the account waits, then sees this one's row
+		jdbc().queryForList("select pg_advisory_xact_lock(?, ?)", REQUEST_LOCK_CLASS, Long.hashCode(user.getId()));
 		LocalDateTime now = now();
 		jdbc().update("delete from hd_password_reset where hd_expires < ?", now.minus(KEEP));
 		LocalDateTime last = jdbc().queryForObject("select max(hd_created) from hd_password_reset where hd_userid = ?",

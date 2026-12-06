@@ -291,4 +291,29 @@ public class PasswordResetsTest extends AbstractHealdanTestCase {
 			pool.shutdownNow();
 		}
 	}
+
+	@Test
+	public void testTwoRequestsAtOnceSendOneLink() throws Exception {
+		CyclicBarrier barrier = new CyclicBarrier(2);
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		try {
+			List<Future<?>> requests = new ArrayList<>();
+			for (int i = 0; i < 2; i++)
+				requests.add(pool.submit(() -> {
+					barrier.await(10, TimeUnit.SECONDS);
+					PasswordResets.request("clerk");
+					return null;
+				}));
+			for (Future<?> request : requests)
+				request.get(30, TimeUnit.SECONDS);
+		} finally {
+			pool.shutdownNow();
+		}
+		PasswordResetTestHooks.settle();
+
+		assertEquals(1, emails.size());
+		assertEquals(1, rows());
+		assertEquals(1, jdbc().queryForObject("select count(*) from hd_password_reset where hd_used is null",
+				Integer.class).intValue());
+	}
 }
