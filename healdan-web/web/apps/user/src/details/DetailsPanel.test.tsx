@@ -263,6 +263,32 @@ describe('DetailsPanel', () => {
     expect(within(earlier).getByRole('listitem').textContent).toContain('Priya Nair')
   })
 
+  // Spec 5.2: Restore is offered while the person may change the document and nobody holds it
+  it('offers Restore on an earlier version, and asks first', async () => {
+    const { api } = await renderApp('/folders/7?sel=10388', routes())
+    const list = await versionsOf(await details())
+
+    // Version 2's newest row, 2.1, is the current file
+    expect(within(list).getAllByRole('button', { name: /^Restore/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Restore Version 1'])
+    await userEvent.click(within(list).getByRole('button', { name: 'Restore Version 1' }))
+
+    const asked = await screen.findByRole('dialog', { name: 'Restore Version 1?' })
+    expect(asked.textContent).toContain('becomes Version 3.')
+    expect(api.callsTo('POST /v1/documents/10388/versions/*/restore')).toHaveLength(0)
+  })
+
+  it('offers no Restore on a document the person may not change, or one anybody holds, themselves included', async () => {
+    const readOnly = document({ ...letter, canEdit: false })
+    const mine = document({ ...letter, hold: { kind: 'checkout', by: { id: 5, name: 'Priya Nair' }, since: '2026-11-07T10:14:00Z', device: null, heldOn: null } })
+    for (const doc of [readOnly, mine]) {
+      const { view } = await renderApp('/folders/7?sel=10388', routes({ 'GET /v1/folders/7/children': children([doc]), ...detailsRoutes(doc) }))
+      const list = await versionsOf(await details())
+      expect(within(list).getAllByRole('button', { name: /^Preview/ }).length).toBeGreaterThan(0)
+      expect(within(list).queryByRole('button', { name: /^Restore/ })).toBeNull()
+      view.unmount()
+    }
+  })
+
   it('shows a plain file icon, not a broken image, when the thumbnail is missing or the document cannot be opened', async () => {
     await renderApp('/folders/7?sel=10388', routes())
     const panel = await details()

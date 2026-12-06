@@ -143,6 +143,16 @@ export const enUS = {
   'details.versionMoved': 'Moved',
   'details.versionRenamed': 'Renamed',
   'details.versionKeptFile': 'Same File as {version}',
+  // Restore This Version (user app gaps spec 5.3): the icon on an earlier version, and its item in the row's menu
+  'details.versionRestore': 'Restore Version {version}',
+  'details.versionRestoreMenu': 'Restore This Version…',
+  // The question before a restore: {next} is the version it becomes, {date} and {time} when the version was saved; the
+  // short line is for a version with no one or no time recorded. Then the toast, {to} the version it became.
+  'restore.title': 'Restore Version {version}?',
+  'restore.line': 'Version {version} of {name}, saved by {who} on {date} at {time}, becomes Version {next}. The other versions stay as they are.',
+  'restore.lineUnrecorded': 'Version {version} of {name} becomes Version {next}. The other versions stay as they are.',
+  'restore.confirm': 'Restore',
+  'restore.done': 'Restored Version {from} as Version {to}',
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',

@@ -14,6 +14,7 @@ import { ErrorPanel } from '../frame/ErrorPanel'
 import { useQuickLook } from '../preview/QuickLookState'
 import { useDocument, useProperties, useVersions } from '../queries'
 import { useApi } from '../services'
+import { ConfirmRestore } from './ConfirmRestore'
 import { useDetailsTab, type DetailsTab } from './DetailsTab'
 import { isEditable } from './FieldsForm'
 import { clearEditRequest, useEditRequest } from './editRequest'
@@ -61,6 +62,8 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
   const { tab, setTab } = useDetailsTab()
   const doc = document.data
   const [editing, setEditing] = useState(false)
+  // The version whose Restore was pressed, while its question is open
+  const [restoring, setRestoring] = useState<S['VersionView']>()
   const edit = useRef<HTMLButtonElement>(null)
   // A # that names a version shows it, in Versions, before the panel is first painted; the tab then stays there, as one
   // the person chose would
@@ -147,6 +150,9 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                 canOpen={doc.canOpen}
                 onPreview={(of) => quickLook.open(doc.docNumber, of)}
                 onDownload={(of) => app.download(doc, of)}
+                // Spec 5.2: the person may change it, and nobody holds it, themselves included (check in or release first)
+                canRestore={doc.canEdit && doc.hold == null}
+                onRestore={setRestoring}
               />
             ) : (
               <p className={styles.note}>{t('common.loading')}</p>
@@ -154,6 +160,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
           },
         ]}
       />
+      {restoring && <ConfirmRestore document={doc} row={restoring} onClose={() => setRestoring(undefined)} />}
     </div>
   )
 }

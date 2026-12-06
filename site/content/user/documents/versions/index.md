@@ -38,17 +38,39 @@ take it: see [Filing a Document](../../working-with-matters/filing-a-document/#d
 - **Each row has its own Preview and Download,** two icons at the end of its first line: point at one to see what it
   does, such as "Preview Version 2.3". **Preview** opens [Quick Look](../previews/) on that version, and **Download**
   saves that version's file (see [Downloading Documents](../downloading-documents/)). Quick Look's bar says which
-  version it shows; **Open** is greyed out there, as it opens only the current file.
+  version it shows; **Open** is greyed out there, as it opens only the current file. An earlier version may have a
+  third icon, **Restore** (see [Restoring an Earlier Version](#restoring-an-earlier-version)).
 - **A long timeline loads 200 rows at a time:** choose **Show More Versions** for the rest. Until then, a version
   whose first snapshot hasn't come yet (2.0, for version 2) counts what it has with a plus, such as **3+ Earlier**, as
   it may have more on the next page, and opening it loads them. If they don't come, the tab says so, and **Show More
   Versions** asks again.
 - **The File version column** in the Classic Interface's documents list shows the version the file was last saved as.
 - **The Versions tab** in the Classic Interface shows the same timeline. Preview or download any of them from there.
-- **To go back to an earlier snapshot,** promote it from the Versions tab in the Classic Interface. That saves it as
-  the latest.
 
 ![The details of Subscription Agreement – Draft.docx, # 31, selected in a folder's list: its name with the filled Favorites star, as it's one of your favourites, then the Preview, Open, Download, Copy Link and Check Out icons, and the Versions (3) tab chosen, a timeline newest first: Version 2, tagged Current, by Helen Ashcombe on 21 Nov 2026 at 16:00, then Version 1 with Latest 1.1 beside it, by Priya Nair on 15 Nov 2026 at 15:30, and its 1 Earlier button opened to show the version 1 snapshot under it on a dotted line, by Chris Doyle on 8 Nov 2026 at 14:30, each row with its Preview and Download icons and its person's initials](versions.png)
+
+## Restoring an Earlier Version
+
+To go back to an earlier version's file, restore it. Its file becomes a new version at the top, and nothing between is
+lost: restoring Version 2 of a document at Version 3 makes Version 4, and Versions 1 to 3 stay as they are.
+
+1. In the app, select the document and choose its **Versions** tab.
+2. On the version you want, choose the third icon after Preview and Download, **Restore Version 2**. Or right-click the
+   version's row, or press Shift-F10 on it, and choose **Restore This Version…** (see
+   [Right-Click Menus](../../getting-started/getting-around/#right-click-menus)). The menu also has the row's
+   **Preview** and **Download**.
+3. The question says who saved that version and when, and the number it becomes. Choose **Restore**.
+
+The new version's comment is **Restored from Version 2**, and a message at the foot of the window says it's done.
+
+- **Only the file comes back.** The document keeps its properties, its name and its folder as they are now. If the
+  old file was another kind (a `.doc` that later became a `.docx`), the name takes the old file's extension.
+- **It's offered only where it can be done:** on a document you may change, that nobody has checked out or locked, you
+  included (check it in or release it first), and on a version whose file isn't already the current one. A snapshot
+  that only changed the properties, or moved or renamed the document, has the current file, so it has no Restore.
+- **There's no Undo.** To go back, restore the version you came from.
+- **If it can't be done,** the question says why and stays open, so you can try again or cancel. If someone checked the
+  document out meanwhile, for example, it says so.
 
 ## Finding a Version by Number
 

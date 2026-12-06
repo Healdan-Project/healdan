@@ -250,6 +250,9 @@ menu actions. Administrators can find every matter in the Admin app's **Matters*
 - **An item in My Favorites:** **Open** and **Open in New Tab**; **Rename Favorite**, and **Use Original Name** when it has a
   name of its own (see [A Favourite's Own Name](#a-favourites-own-name)); and **Remove from Favorites**.
 - **An item in the Trash:** **Restore** and, where offered, **Remove…**. See [The Trash](../../documents/the-trash/).
+- **A version,** in a document's **Versions** tab: **Preview** and **Download** of that version, and **Restore This
+  Version…** where it can be restored, after a line. See
+  [Restoring an Earlier Version](../../documents/versions/#restoring-an-earlier-version).
 
 Right-clicking a document that isn't selected selects it first, in place of what was selected, as the Finder does.
 Right-clicking one of several selected documents keeps them all selected, and the menu then acts on all of them: only

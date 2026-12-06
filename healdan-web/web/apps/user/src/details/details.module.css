@@ -355,3 +355,20 @@
   gap: var(--hd-space-1);
   margin-inline-start: auto;
 }
+
+/* The question before a restore (ConfirmRestore): what it does, a refusal under it, then its buttons */
+.restoreText {
+  margin: 0 0 var(--hd-space-4);
+  overflow-wrap: anywhere;
+}
+
+.restoreRefusal {
+  margin: 0 0 var(--hd-space-4);
+  color: var(--hd-danger-text);
+}
+
+.restoreActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-3);
+}
