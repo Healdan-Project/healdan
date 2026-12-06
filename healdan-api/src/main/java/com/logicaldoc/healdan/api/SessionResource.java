@@ -9,13 +9,19 @@ import java.util.List;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.stereotype.Component;
 
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.authentication.PasswordExpiredException;
 import com.logicaldoc.core.security.authentication.PasswordWeakException;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.core.security.user.UserSource;
+import com.logicaldoc.healdan.admin.people.PersonSessions;
 import com.logicaldoc.healdan.api.model.FieldError;
+import com.logicaldoc.healdan.api.model.PasswordAtSignIn;
 import com.logicaldoc.healdan.api.model.WebSignIn;
 import com.logicaldoc.healdan.api.model.WebSignedIn;
 
@@ -45,6 +51,8 @@ public class SessionResource {
 	static final String SIGN_IN_FAILED = "The username or password is wrong.";
 
 	static final String ACCOUNT_REFUSED = "This account can't sign in now. Contact an administrator.";
+
+	static final String NEEDNT_CHANGE = "Your password doesn't have to change. Sign in with it.";
 
 	static final String MUST_CHANGE = "Your password has to change before you can sign in.";
 
@@ -77,6 +85,14 @@ public class SessionResource {
 		if (!errors.isEmpty())
 			throw ApiProblem.validation(errors);
 
+		Session session = open(username, password, request);
+
+		BrowserSignIn.handOver(session, request, response);
+		return new WebSignedIn(BrowserSignIn.landingPath(request));
+	}
+
+	/** Signs in through CE's chain as {@code POST /v1/session} does, with its refusals */
+	private static Session open(String username, String password, HttpServletRequest request) {
 		SessionManager sessions = SessionManager.get();
 		Session session;
 		try {
@@ -86,9 +102,76 @@ public class SessionResource {
 		}
 		if (session == null)
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+		return session;
+	}
 
+	/**
+	 * Changes a password that has to change, and signs in with the new one,
+	 * for the sign-in page's second step. The order of the checks is the
+	 * contract's: nothing here tells an account that can't change its password
+	 * here from a wrong password.
+	 *
+	 * @param body the username as typed, the current password and the new one
+	 * @param request the HTTP request
+	 * @param response the HTTP response, for the session's cookie
+	 * @return {@code 200} with the path to land on
+	 */
+	@POST
+	@Path("password")
+	@Public
+	@Consumes(MediaType.APPLICATION_JSON)
+	@Produces(MediaType.APPLICATION_JSON)
+	public WebSignedIn changeAndSignIn(PasswordAtSignIn body, @Context HttpServletRequest request,
+			@Context HttpServletResponse response) {
+		BrowserSignIn.checkPageRequest(request);
+
+		List<FieldError> errors = new ArrayList<>();
+		String username = body != null ? body.username() : null;
+		String current = body != null ? body.currentPassword() : null;
+		String next = body != null ? body.newPassword() : null;
+		if (StringUtils.isBlank(username))
+			errors.add(new FieldError("username", "required", "Username is required."));
+		if (StringUtils.isEmpty(current))
+			errors.add(new FieldError(PasswordChanges.CURRENT, "required", "Current Password is required."));
+		if (StringUtils.isEmpty(next))
+			errors.add(new FieldError(PasswordChanges.NEW, "required", "New Password is required."));
+		if (!errors.isEmpty())
+			throw ApiProblem.validation(errors);
+
+		// A password here is the account's own, never the one of someone acting as it
+		if (username.contains(">"))
+			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+
+		String account = HealdanThrottle.account(username);
+		if (!PasswordChanges.currentIsRight(username, current, SessionManager.get().buildClient(request)))
+			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+
+		User user = load(account);
+		// A provider's account has no password here to change; the answer is a wrong password's
+		if (user == null || user.getSource() != UserSource.DEFAULT)
+			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+		if (!UserDAO.get().isPasswordExpired(user.getUsername()))
+			throw ApiProblem.conflict("refused", NEEDNT_CHANGE);
+
+		// Refused whatever the install's password history: CE's store would see no change and revoke no device token
+		if (next.equals(current))
+			throw ApiProblem.validation(
+					List.of(new FieldError(PasswordChanges.NEW, "used-before", OwnPasswordResource.SAME)));
+		PasswordChanges.store(user, next, null);
+		PersonSessions.closeAll(user.getId(), user.getUsername());
+
+		Session session = open(username, next, request);
 		BrowserSignIn.handOver(session, request, response);
 		return new WebSignedIn(BrowserSignIn.landingPath(request));
+	}
+
+	private static User load(String account) {
+		try {
+			User found = UserDAO.get().getUser(account);
+			return found == null ? null : UserDAO.get().findById(found.getId(), true);
+		} catch (PersistenceException e) {
+			throw new IllegalStateException("Can't read the account " + account, e);
+		}
 	}
 
 	private static ApiProblem problem(AuthenticationException e, String username, String password) {

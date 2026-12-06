@@ -238,6 +238,51 @@ paths:
           description: Signed out
         default:
           $ref: '#/components/responses/Problem'
+  /v1/session/password:
+    post:
+      operationId: changePasswordAndSignInWebSession
+      summary: Change a password that has to change, and sign in with the new one
+      description: |
+        For Healdan's own sign-in page, after `POST /v1/session` answered
+        `401 password-must-change`. Checks, in this order:
+
+        1. `403 web-session-only` with a Bearer header, and
+           `403 web-session-refused` for a request that isn't a same-origin
+           request of Healdan's own page.
+        2. `422 validation` for a missing `username`, `currentPassword` or
+           `newPassword`.
+        3. `401 sign-in-failed` for a username in the impersonation form
+           (`a>b`).
+        4. The current password, as at sign-in: `429 too-many-attempts`
+           while the account or the address is blocked, `401 sign-in-failed`
+           (counted as a failed sign-in) when it is wrong.
+        5. `401 sign-in-failed` for an account that signs in through a
+           provider, in the same words as a wrong password.
+        6. `409 refused` when the password doesn't have to change: "Your
+           password doesn't have to change. Sign in with it."
+        7. `422 validation` with `newPassword` `weak` (one entry for each
+           rule broken) or `used-before`; nothing is changed or signed in.
+
+        Then the password is stored, every other session and device token of
+        the account is closed, and the browser is signed in as at
+        `POST /v1/session`. `landing` is a path, as there.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordAtSignIn'
+      responses:
+        '200':
+          description: Changed, and signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSignedIn'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/me:
     get:
       operationId: getMe
@@ -3146,6 +3191,20 @@ components:
           type: string
           description: The username as typed.
         password:
+          type: string
+          format: password
+    PasswordAtSignIn:
+      type: object
+      additionalProperties: false
+      required: [username, currentPassword, newPassword]
+      properties:
+        username:
+          type: string
+          description: The username as typed.
+        currentPassword:
+          type: string
+          format: password
+        newPassword:
           type: string
           format: password
     WebSignedIn:
