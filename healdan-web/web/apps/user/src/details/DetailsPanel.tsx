@@ -152,6 +152,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                 onDownload={(of) => app.download(doc, of)}
                 // Spec 5.2: the person may change it, and nobody holds it, themselves included (check in or release first)
                 canRestore={doc.canEdit && doc.hold == null}
+                currentFileVersion={doc.fileVersion}
                 onRestore={setRestoring}
               />
             ) : (

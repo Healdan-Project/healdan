@@ -361,13 +361,30 @@ describe('Versions, restoring', () => {
   })
 
   it('never offers it on a row that kept the current file', async () => {
-    // 2.3, 2.2 and 2.1 all hold file 2.1, the current one; 2.0 and 1.0 hold others
-    render(<Versions versions={rows} {...actions} canRestore onRestore={vi.fn()} />)
+    // 2.3, 2.2 and 2.1 all hold file 2.1, the document's current one; 2.0 and 1.0 hold others
+    render(<Versions versions={rows} {...actions} canRestore currentFileVersion="2.1" onRestore={vi.fn()} />)
     await userEvent.click(disclosure('3 Earlier in Version 2'))
 
     expect(screen.queryByRole('button', { name: /^Restore Version 2\.\d/ })).toBeNull()
+    // The rename at the top holds it too
+    expect(within(groups()[0]!.firstElementChild as HTMLElement).queryByRole('button', { name: /^Restore/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Restore Version 1' })).toBeTruthy()
+  })
+
+  it("takes the current file from the document, which stays right while the newest version's row hasn't come", () => {
+    // A restore answered Version 4, and the timeline hasn't been read again: Version 3 no longer holds the current file
+    render(<Versions versions={three} {...actions} canRestore currentFileVersion="4.0" onRestore={vi.fn()} />)
+
+    expect(within(groups()[0]!).getByRole('button', { name: 'Restore Version 3' })).toBeTruthy()
+    expect(within(groups()[1]!).getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
+  })
+
+  it("takes the newest row's file as the current one when the document's isn't known", () => {
+    render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
+
+    expect(within(groups()[0]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(within(groups()[1]!).getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
   })
 
   it('offers it on no row without canRestore', () => {
@@ -393,6 +410,19 @@ describe('Versions, restoring', () => {
     fireEvent.contextMenu(within(groups()[2]!).getByText('Version 1'))
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Actions for Version 1' })).getByRole('menuitem', { name: 'Preview Version 1' }))
     expect(preview).toHaveBeenCalledWith('1.0')
+  })
+
+  it("gives an earlier row the focus on a right-click, so Esc gives it back there", async () => {
+    render(<Versions versions={rows} {...actions} canRestore currentFileVersion="2.1" onRestore={vi.fn()} />)
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+    const earlier = screen.getByText('Version 2.2').closest('li')!
+
+    fireEvent.contextMenu(within(earlier).getByText('Properties Changed'))
+    await screen.findByRole('menu', { name: 'Actions for Version 2.2' })
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(earlier))
   })
 
   it('opens it by Shift+F10 on a focused row, its first item focused, and Esc gives the focus back', async () => {

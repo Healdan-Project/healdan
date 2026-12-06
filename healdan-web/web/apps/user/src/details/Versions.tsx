@@ -29,6 +29,11 @@ export interface VersionsProps {
    */
   onRestore?: (row: Row) => void
   canRestore?: boolean
+  /**
+   * The document's own `fileVersion`, the current file (spec 5.2), which no row offers to restore. It stays right while the
+   * newest version has no row yet; without it, the newest row's is taken.
+   */
+  currentFileVersion?: string
 }
 
 /** What a row that isn't a save did, by CE's event (`listVersions`: the rows whose `fileVersion` isn't their `version`) */
@@ -47,10 +52,10 @@ const KEPT_FILE: Record<string, StringKey> = {
  * file tagged; a comment as a note; and each row's Preview, Download and Restore as small icons named by the row, which
  * its right-click menu offers too.
  */
-export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true, onRestore, canRestore = false }: VersionsProps) {
+export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true, onRestore, canRestore = false, currentFileVersion }: VersionsProps) {
   const groups = useMemo(() => groupVersions(versions), [versions])
-  // The newest row holds the document's current file; a row that holds it too (a rename since) has nothing to restore
-  const currentFile = versions[0]?.fileVersion
+  // A row that holds the document's current file (the newest, and one with a rename since) has nothing to restore
+  const currentFile = currentFileVersion ?? versions[0]?.fileVersion
   const restorable = (version: Row) => canRestore && onRestore !== undefined && version.fileVersion !== currentFile
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -275,7 +280,8 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
       {showsEarlier && (
         <ul id={earlierId} className={styles.versionsEarlier}>
           {earlier.map((version) => (
-            <li key={version.version} data-version={version.version} className={styles.version} aria-current={current(version)}>
+            // Focusable by script only, as the version's row is, so its menu's focus goes to it and back
+            <li key={version.version} tabIndex={-1} data-version={version.version} className={styles.version} aria-current={current(version)}>
               {row(version, t('details.version', { version: formatVersion(version.version) }))}
             </li>
           ))}

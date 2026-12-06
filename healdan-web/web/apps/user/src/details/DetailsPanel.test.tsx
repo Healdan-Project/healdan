@@ -277,6 +277,15 @@ describe('DetailsPanel', () => {
     expect(api.callsTo('POST /v1/documents/10388/versions/*/restore')).toHaveLength(0)
   })
 
+  it("takes the current file from the document, not the newest row, which a restore's answer is ahead of", async () => {
+    // The document is at 3.0 and its timeline, read before, still ends at 2.1, whose row now offers it
+    const ahead = document({ ...letter, version: '3.0', fileVersion: '3.0' })
+    await renderApp('/folders/7?sel=10388', routes({ 'GET /v1/folders/7/children': children([ahead]), ...detailsRoutes(ahead) }))
+    const list = await versionsOf(await details())
+
+    expect(within(list).getAllByRole('button', { name: /^Restore/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Restore Version 2.1', 'Restore Version 1'])
+  })
+
   it('offers no Restore on a document the person may not change, or one anybody holds, themselves included', async () => {
     const readOnly = document({ ...letter, canEdit: false })
     const mine = document({ ...letter, hold: { kind: 'checkout', by: { id: 5, name: 'Priya Nair' }, since: '2026-11-07T10:14:00Z', device: null, heldOn: null } })
