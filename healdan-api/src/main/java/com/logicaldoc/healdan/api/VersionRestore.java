@@ -8,14 +8,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
+
+import javax.sql.DataSource;
 
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.user.User;
@@ -24,6 +29,7 @@ import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.api.DocumentResource.FileOfVersion;
 import com.logicaldoc.healdan.api.model.DocumentView;
 import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -48,6 +54,9 @@ final class VersionRestore {
 
 	/** The copies of old files in the temporary folder */
 	private static final String PREFIX = "healdan-restore-";
+
+	/** Where the copies go; null for the system's temporary folder. A seam for tests, which look in a folder of their own */
+	static volatile File tempFolder;
 
 	private VersionRestore() {
 	}
@@ -101,6 +110,9 @@ final class VersionRestore {
 		Session session = caller.session();
 		// Read again: another request may have changed it while this one waited
 		Document document = DocumentResource.readable(docNumber, user);
+		// fileOf takes a blank version for the current file, as content and preview do; no row's version is blank
+		if (version.isEmpty())
+			throw ApiProblem.notFound("Document #%d has no such version".formatted(docNumber));
 		FileOfVersion old = DocumentResource.fileOf(document, version, docNumber);
 		if (!AccessChecks.allowed(user, Permission.WRITE, document))
 			throw ApiProblem.forbidden("You may not restore a version of document #%d.".formatted(docNumber));
@@ -113,15 +125,16 @@ final class VersionRestore {
 					"Version %s's file is document #%d's current one.".formatted(shown(version), docNumber));
 
 		String name = name(document.getFileName(), old.fileName());
-		File file = File.createTempFile(PREFIX, ".tmp");
+		File file = File.createTempFile(PREFIX, ".tmp", tempFolder);
 		try {
 			// Before the check-out, so storage that can't be reached leaves nothing to release
 			copy(document.getId(), old.fileVersion(), file);
 			// A new version, as Upload New Version makes (spec section 5.1)
 			String stamped = VersionResource.stamp(document, docNumber, file, name, true);
-			CheckoutResource.checkOut(document.getId(), session);
 			boolean checkedIn = false;
 			try {
+				// Inside, so a check-out stored before its read-back failed is released too
+				CheckoutResource.checkOut(document.getId(), session);
 				VersionResource.checkIn(document.getId(), docNumber, file, name, true,
 						COMMENT.formatted(shown(version)), session, VersionResource.Storing.RESTORE);
 				checkedIn = true;
@@ -130,6 +143,8 @@ final class VersionRestore {
 					release(document.getId(), caller, docNumber);
 			}
 			Document saved = DocumentDAO.get().findById(document.getId());
+			if (!Uploads.extension(name).equalsIgnoreCase(Uploads.extension(document.getFileName())))
+				saved = recountPages(saved, docNumber);
 			VersionResource.checkStamp(stamped, docNumber, saved);
 			return ApiViews.document(saved, user);
 		} finally {
@@ -190,6 +205,43 @@ final class VersionRestore {
 			throw new ApiProblem(500, "server-error", "The version's file is missing from storage.");
 		try (InputStream in = Store.get().getStream(resource)) {
 			Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	/**
+	 * Counts the restored file's pages again under its own name. CE's
+	 * check-in counts them before it gives the document the old file's name,
+	 * so with the current kind's parser; the count is written on the
+	 * document and on the versions that hold the file, as
+	 * {@code ConversionPages} writes one.
+	 *
+	 * @param saved the document, read after the check-in
+	 * @param docNumber its doc #
+	 * @return the document, read again when its count changed
+	 */
+	private static Document recountPages(Document saved, long docNumber) {
+		try {
+			int pages = DocumentManager.get().countPages(saved);
+			JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+			List<Long> versions = jdbc.queryForList(
+					"select ld_id from ld_version where ld_documentid = ? and ld_fileversion = ? and ld_pages <> ?",
+					Long.class, saved.getId(), saved.getFileVersion(), pages);
+			jdbc.update("update ld_version set ld_pages = ? where ld_documentid = ? and ld_fileversion = ?", pages,
+					saved.getId(), saved.getFileVersion());
+			int documents = jdbc.update(
+					"update ld_document set ld_pages = ? where ld_id = ? and ld_fileversion = ? and ld_pages <> ?",
+					pages, saved.getId(), saved.getFileVersion(), pages);
+			CacheEvictor evictor = CacheEvictor.get();
+			evictor.evictVersions(versions);
+			if (documents == 0)
+				return saved;
+			evictor.evictDocuments(List.of(saved.getId()));
+			return DocumentDAO.get().findById(saved.getId());
+		} catch (PersistenceException | RuntimeException e) {
+			// The restore is stored: a count left as CE made it fails nothing
+			log.warn("Cannot count the pages of document #{} after its restore: {}", docNumber,
+					e.getClass().getName());
+			return saved;
 		}
 	}
 

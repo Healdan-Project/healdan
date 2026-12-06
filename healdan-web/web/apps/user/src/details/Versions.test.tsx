@@ -380,6 +380,15 @@ describe('Versions, restoring', () => {
     expect(within(groups()[1]!).getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
   })
 
+  it('never offers it on the newest row when the timeline was read after the document', () => {
+    // Someone saved Version 3, which the timeline shows and the document, read before, doesn't
+    render(<Versions versions={three} {...actions} canRestore currentFileVersion="2.0" onRestore={vi.fn()} />)
+
+    expect(within(groups()[0]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(within(groups()[1]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(within(groups()[2]!).getByRole('button', { name: 'Restore Version 1' })).toBeTruthy()
+  })
+
   it("takes the newest row's file as the current one when the document's isn't known", () => {
     render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
 

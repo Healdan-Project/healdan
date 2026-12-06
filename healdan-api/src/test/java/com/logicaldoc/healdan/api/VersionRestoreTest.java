@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.io.FileUtils;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -44,6 +45,7 @@ import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.stamp.StampFixtures;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.support.OfficeFiles;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 
 /**
@@ -54,6 +56,9 @@ import com.logicaldoc.healdan.util.StorageUnreachableException;
  * download only; Outsider has no grant. Boss is an admin.
  */
 public class VersionRestoreTest extends ApiTestCase {
+
+	/** Where the restore's copies go in these tests ({@link VersionRestore#tempFolder}) */
+	private static final File TEMP = new File("target/restore-temp");
 
 	private User clerk;
 
@@ -69,6 +74,10 @@ public class VersionRestoreTest extends ApiTestCase {
 	public void createLayout() throws Exception {
 		// Ids restart with each test's database, so files of earlier tests would be read unseen
 		FileUtils.deleteDirectory(((FSStore) Store.get()).getRoot());
+		// The restore's copies go to a folder of the test's own, which no other run shares
+		FileUtils.deleteDirectory(TEMP);
+		TEMP.mkdirs();
+		VersionRestore.tempFolder = TEMP;
 		clerk = fx.user("clerk");
 		reader = fx.user("reader");
 		outsider = fx.user("outsider");
@@ -172,6 +181,25 @@ public class VersionRestoreTest extends ApiTestCase {
 		assertArrayEquals(bytes("one"), content(token, d, null));
 		// Named as the Versions tab names a whole version
 		assertEquals("Restored from Version 1", versions(token, d).get(0).path("comment").textValue());
+	}
+
+	@Test
+	public void countsTheRestoredFilesPagesAsItsOwnKind() throws Exception {
+		// A 3-page PDF, later a text file: CE's check-in counts with the name the document had before the restore
+		Document d = file("b.pdf", OfficeFiles.pdf(3));
+		DocumentHistory renamed = fx.documentHistory(boss);
+		renamed.setEvent(DocumentEvent.RENAMED);
+		DocumentManager.get().rename(d.getId(), "b.txt", renamed).get();
+		String token = signIn(clerk);
+		assertEquals(201, save(token, d, "b.txt", bytes("two")).status());
+		assertEquals(1, DocumentDAO.get().findById(d.getId()).getPages());
+
+		ApiResponse restored = restore(token, d, "1.0");
+
+		assertEquals(restored.toString(), 200, restored.status());
+		Document after = DocumentDAO.get().findById(d.getId());
+		assertEquals("b.pdf", after.getFileName());
+		assertEquals(3, after.getPages());
 	}
 
 	@Test
@@ -341,6 +369,11 @@ public class VersionRestoreTest extends ApiTestCase {
 		assertEquals(unknown.toString(), 404, unknown.status());
 		assertEquals("not-found", unknown.code());
 
+		// A blank version names no row, not the current file
+		ApiResponse blank = restore(token, d, "%20");
+		assertEquals(blank.toString(), 404, blank.status());
+		assertEquals("not-found", blank.code());
+
 		ApiResponse noDocument = post("/api/v1/documents/" + (number(d) + 1000) + "/versions/1.1/restore")
 				.token(token).send();
 		assertEquals(noDocument.toString(), 404, noDocument.status());
@@ -438,6 +471,11 @@ public class VersionRestoreTest extends ApiTestCase {
 		assertEquals("1.4", after.getFileVersion());
 		assertEquals(versions, versionNumbers(token, d));
 		assertEquals(List.of(), restoreFiles());
+	}
+
+	@After
+	public void systemTempFolder() {
+		VersionRestore.tempFolder = null;
 	}
 
 	/**
@@ -555,9 +593,9 @@ public class VersionRestoreTest extends ApiTestCase {
 				+ ">\nMIME-Version: 1.0\nContent-Type: text/plain\n\nHello.\n").replace("\n", "\r\n");
 	}
 
-	/** The restore's copies of old files left in the temporary folder */
+	/** The restore's copies of old files left in the test's temporary folder */
 	private static List<String> restoreFiles() {
-		String[] names = new File(System.getProperty("java.io.tmpdir")).list();
+		String[] names = TEMP.list();
 		return Arrays.stream(names == null ? new String[0] : names).filter(n -> n.startsWith("healdan-restore-"))
 				.toList();
 	}

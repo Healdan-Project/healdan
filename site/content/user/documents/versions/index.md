@@ -67,7 +67,8 @@ The new version's comment is **Restored from Version 2**, and a message at the f
   old file was another kind (a `.doc` that later became a `.docx`), the name takes the old file's extension.
 - **It's offered only where it can be done:** on a document you may change, that nobody has checked out or locked, you
   included (check it in or release it first), and on a version whose file isn't already the current one. A snapshot
-  that only changed the properties, or moved or renamed the document, has the current file, so it has no Restore.
+  since the last save that only changed the properties, or moved or renamed the document, has the current file, so
+  it has no Restore.
 - **There's no Undo.** To go back, restore the version you came from.
 - **If it can't be done,** the question says why and stays open, so you can try again or cancel. If someone checked the
   document out meanwhile, for example, it says so.

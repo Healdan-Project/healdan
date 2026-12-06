@@ -56,7 +56,10 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
   const groups = useMemo(() => groupVersions(versions), [versions])
   // A row that holds the document's current file (the newest, and one with a rename since) has nothing to restore
   const currentFile = currentFileVersion ?? versions[0]?.fileVersion
-  const restorable = (version: Row) => canRestore && onRestore !== undefined && version.fileVersion !== currentFile
+  // A timeline read after the document (someone saved since) has a newer current file at the top: that one too
+  const newestFile = versions[0]?.fileVersion
+  const aheadFile = newestFile !== undefined && currentFile !== undefined && isNewer(newestFile, currentFile) ? newestFile : undefined
+  const restorable = (version: Row) => canRestore && onRestore !== undefined && version.fileVersion !== currentFile && version.fileVersion !== aheadFile
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
 
   // The version a # named opens, once its row has come, unless it's the row the version shows anyway
@@ -295,4 +298,11 @@ function keptFile(row: Row): string {
   // Only the map's own keys: an event named like a property every object has (toString) isn't one
   const key = row.event && Object.hasOwn(KEPT_FILE, row.event) ? KEPT_FILE[row.event] : undefined
   return key ? t(key) : t('details.versionKeptFile', { version: formatVersion(row.fileVersion) })
+}
+
+/** Whether version `a` (such as `5.0`) comes after `b`, by major then minor number; false when either can't be read */
+function isNewer(a: string, b: string): boolean {
+  const [aMajor = Number.NaN, aMinor = 0] = a.split('.').map(Number)
+  const [bMajor = Number.NaN, bMinor = 0] = b.split('.').map(Number)
+  return aMajor !== bMajor ? aMajor > bMajor : aMinor > bMinor
 }
