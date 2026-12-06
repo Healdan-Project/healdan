@@ -210,6 +210,59 @@ paths:
                 $ref: '#/components/schemas/UserView'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/me/password:
+    post:
+      operationId: changeOwnPassword
+      summary: Change your password
+      description: |
+        Changes the caller's own password, from the web session only, so a
+        stolen device token can't take the account over. The change is
+        recorded in the account's history, as the web page's is, and revokes
+        every device token of the account, so the Healdan Helper and any
+        other device ask for the new password; the web session that made the
+        change stays signed in. The checks run in this order, and a refusal
+        changes nothing:
+
+        1. `400 bad-request` for a body that isn't the JSON expected (`415`
+           for one that isn't sent as JSON).
+        2. `403 web-session-only` with a device token.
+        3. `409 refused` for an account linked to a sign-in provider, whose
+           password is the provider's (`hasPassword` is false in `getMe`),
+           and for a session opened as another account, whose password
+           isn't the caller's to change.
+        4. `422 validation` with the code `required` for a
+           `currentPassword` or `newPassword` that is missing or empty.
+        5. `429 too-many-attempts` while the sign-in throttle blocks the
+           account or the request's address, as at sign-in, with the wait in
+           `detail`.
+        6. `422 validation` with the field `currentPassword` and the code
+           `wrong` when it isn't the account's password. It counts as a
+           failed sign-in, so once the throttle's limit is reached (five in a
+           row by default) the account can't sign in anywhere for the
+           throttle's wait, and this route is `429` meanwhile. The web
+           session stays signed in. A right one clears the account's count,
+           as a sign-in with it would.
+        7. `422 validation` with the field `newPassword` and the code
+           `used-before` when it's the current password, whatever the
+           install's password history.
+        8. `422 validation` with the field `newPassword` and the code `weak`,
+           an entry for each of the install's password rules it breaks, each
+           `detail` that rule's sentence; or the code `used-before` when the
+           account has had it before, `detail` saying when.
+      tags: [Users]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: Changed
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/me/checkouts:
     get:
       operationId: listCheckouts
@@ -1165,7 +1218,8 @@ paths:
 
         A document protected by a password is `403 forbidden`: always with a
         device token, and on the web session unless that session unlocked it
-        in the Classic Interface (open it there). A document whose file is
+        in the Classic Interface. Healdan no longer protects documents with a
+        password: an administrator removes one. A document whose file is
         missing from storage is `500 server-error`, as is one that exists
         but can't be read.
 
@@ -1596,7 +1650,8 @@ paths:
         3. `403 forbidden` without the Write permission, and for a document
            protected by a password, which is always refused with a device
            token, and on the web session unless that session unlocked it in
-           the Classic Interface: open it there.
+           the Classic Interface. Healdan no longer
+           protects documents with a password: an administrator removes one.
         4. `409 held-elsewhere` when the caller has it checked out on another
            device, without `move: true`, with the `hold` and `lastSaved`.
         5. `409 checked-out` when someone else has it checked out, with or
@@ -1748,7 +1803,8 @@ paths:
         4. `403 forbidden` without the Write permission, and for a document
            protected by a password, which is always refused with a device
            token, and on the web session unless that session unlocked it in
-           the Classic Interface: open it there.
+           the Classic Interface. Healdan no longer
+           protects documents with a password: an administrator removes one.
         5. `409 checked-out` when someone else has it checked out,
            administrators included: nobody saves over another person's open
            edit. An administrator releases the hold first
@@ -1909,7 +1965,8 @@ paths:
         2. `403 forbidden` without the Write permission, and for a document
            protected by a password, which is always refused with a device
            token, and on the web session unless that session unlocked it in
-           the Classic Interface: open it there.
+           the Classic Interface. Healdan no longer
+           protects documents with a password: an administrator removes one.
         3. `409 checked-out` when someone else has it checked out, and
            `409 locked` when it's locked with the web page's Lock action, by
            anyone, the caller included. Both add the `hold`.
@@ -2973,7 +3030,7 @@ components:
     ServerInfo:
       type: object
       additionalProperties: false
-      required: [product, version, apiVersion, labels, signIn, providers, passwordLabel]
+      required: [product, version, apiVersion, labels, signIn, providers, passwordLabel, secureAddress]
       properties:
         product:
           type: string
@@ -3016,6 +3073,17 @@ components:
           type: string
           description: The label of the link to sign in with a password.
           examples: [Sign In with a Password]
+        secureAddress:
+          type: [string, 'null']
+          description: |
+            Where Healdan's web pages work, when that address starts with
+            `https://`: the public address when one is set, otherwise the
+            address this request was made to, with the install's path and no
+            slash at the end. Null when there's none, such as a request over
+            plain `http://` to a server with no public address, or a public
+            address that starts with `http://`. The web apps' page for an
+            address that isn't secure offers it.
+          examples: ['https://healdan.example', null]
     ProviderInfo:
       type: object
       additionalProperties: false
@@ -3152,7 +3220,7 @@ components:
     UserView:
       type: object
       additionalProperties: false
-      required: [id, username, name, email, language, admin]
+      required: [id, username, name, email, language, admin, hasPassword]
       properties:
         id:
           type: integer
@@ -3169,6 +3237,24 @@ components:
           examples: [en]
         admin:
           type: boolean
+        hasPassword:
+          type: boolean
+          description: |
+            Whether the account signs in with a password of Healdan's own,
+            which it can change with `changeOwnPassword`. False for an account
+            linked to a sign-in provider, whose password is the provider's.
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      description: The body of `changeOwnPassword`.
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          description: The account's password now
+        newPassword:
+          type: string
+          description: The password it's to have from now on
     UserRef:
       type: object
       description: A user named in another object, such as a document's creator
@@ -4406,10 +4492,9 @@ components:
               address:
                 type: string
                 description: |
-                  Where the web page opens the document, such as
-                  `https://healdan.example/frontend.jsp?docId=1234`. It
-                  names the document by an id that only this address uses,
-                  and isn't a doc #.
+                  Where the User app opens the document, such as
+                  `https://healdan.example/app/doc/1234`, by its doc #, at
+                  the public address when one is set.
     EmailCopies:
       type: object
       additionalProperties: false

@@ -19,6 +19,7 @@ export const me: S['UserView'] = {
   email: 'alex@example.test',
   language: 'en',
   admin: true,
+  hasPassword: true,
 }
 
 const MB = 1024 ** 2

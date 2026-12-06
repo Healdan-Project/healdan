@@ -36,6 +36,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.email.EmailBody;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 
 /**
  * {@code /v1/documents/{n}/message} and what is under it (M6 spec §6.6, §9.1, §9.4): a filed email read as a message.
@@ -565,9 +566,8 @@ public class MessageResourceTest extends ApiTestCase {
 	@Test
 	public void testAPasswordProtectedEmailIsRefused() throws Exception {
 		Document email = file("parts-attached.eml");
-		com.logicaldoc.core.document.DocumentHistory history = fx.documentHistory(fx.admin());
-		history.setEvent(com.logicaldoc.core.document.DocumentEvent.CHANGED);
-		DocumentDAO.get().setPassword(email.getId(), "S3cret-pw!", history);
+		// Healdan refuses giving one a password now: a document protected before it
+		HealdanFixtures.protectFromBefore(email, "S3cret-pw!");
 		String token = signIn(clerk);
 
 		assertEquals(403, get(path(email, "")).token(token).send().status());

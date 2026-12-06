@@ -18,7 +18,7 @@ the pin at its top right, and it stays open and follows you from message to mess
 The pane's first line says where the message stands:
 
 - **Filed** means a copy of the message is in a matter you can read. Each copy is listed as its matter and folder,
-  then its doc #, as in `998.1 › Correspondence, #12345`. Choose the doc # to open the copy in Healdan's web page.
+  then its doc #, as in `998.1 › Correspondence, #12345`. Choose the doc # to open the copy in the Healdan app.
 - **Not Filed** means no copy is in Healdan.
 - **Filed in Another Matter** means the message is filed, but elsewhere than the conversation: the newest copy of the
   conversation's messages is in a matter that none of this message's own copies is in. You can still file this message

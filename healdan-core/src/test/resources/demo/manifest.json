@@ -62,7 +62,6 @@
      "folder": "Correspondence", "file": "letter.txt", "name": "Heads of Terms.txt"},
     {"day": -3, "as": "hashcombe", "do": "lock", "doc": "terms"},
     {"day": -3, "time": "09:30", "as": "hashcombe", "do": "grant", "doc": "terms", "to": ["pnair"]},
-    {"day": -3, "time": "10:00", "as": "hashcombe", "do": "password", "doc": "reply", "password": "Owners-2026"},
     {"day": -2, "as": "hashcombe", "do": "move", "doc": "letter", "matter": "1001.2", "folder": "Correspondence"},
     {"day": -2, "time": "10:00", "as": "pnair", "do": "bookmark", "doc": "memo"},
     {"day": -2, "time": "10:05", "as": "pnair", "do": "myMatter", "matter": "1001.1"},

@@ -157,6 +157,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     the new name to each bookmark on it whose title is still the old one, once the store's transaction has committed,
     in a transaction of their own, so they never fail a rename. A bookmark its
     owner named keeps its name (see the [API](../api/#favorites)).
+  - `DocumentPasswordListener` (`healdanDocumentPassword`, position 105) refuses giving a document a password, on
+    every route, administrators' included: LogicalDOC gives one only through `DocumentDAO.setPassword`, which stores
+    the document through the listeners. A store that keeps the password the document's row already has passes, read
+    through `StoredRows`, so a document protected before keeps it until someone removes it, which always passes.
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
   `com.logicaldoc.healdan.api`, where `healdan-core`'s Spring scan finds it.
   - `ApiServlet` serves `/api/*`, and registers with `@WebServlet`. It runs CXF's JAX-RS on a CXF bus of its own,
@@ -439,6 +443,16 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     to where Start In (`ui.start`) says, `Landing.page()`: `/app/` or `/frontend.jsp`. With `?switch` it does
     nothing, so `login.jsp`'s own clearing of the value still works. `SignInResource` sends a provider's sign-in to
     the same `RequestedUrl` under `login.jsp`'s conditions, or to `Landing.page()`.
+  - **The Classic Interface's old links.** Its Permalinks (`OldLink`: `/display?docId=N`, `/display/docId/N`,
+    `/frontend.jsp?docId=N`, and the same with `folderId`, `N` being LogicalDOC's id) land in the User app, for
+    everyone, with no edit to LogicalDOC's `DisplayServlet` or `frontend.jsp`. `OldLinkFilter` (`@WebFilter`, so it
+    runs after the filters `web.xml` names, Spring Security's among them) answers a `GET` or `HEAD` with a `no-store`
+    `302`: a document the person may read and the API shows to `/app/doc/<doc #>`, any other to `/app/not-found`,
+    where the app says "Not found, or you can't see it." and never which; a folder to `/app/folders/<id>`, where the
+    app checks it; and, with no web session, to `login.jsp?docId=N`, as LogicalDOC's `QueryStringFilter` sends a
+    signed-out link with a query. `LoginLandingFilter` gives a sign-in page with such an id the return path
+    `/display/docId/N`, over anything waiting, so the sign-in, with a password or a provider, comes back to the
+    link. `anonymous`, an id that isn't digits, and anything else pass to LogicalDOC as before.
   - **Its headers.** Every answer carries a Content-Security-Policy that allows only the server's own address, with
     no inline script or style, and `nosniff` and `Referrer-Policy: same-origin`.
   - A server built without the apps answers `503` at `/app/`, saying the User app wasn't built into it, and so does
@@ -726,6 +740,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     the commit has its session in the pool by then. It never throws. Disable and Reset Password call it once they've
     committed, and Sign Out Everywhere once it has revoked the device tokens. M4's account linking (`SignInAccounts`)
     closes an account's sessions, those it opened as another account, and those its API keys opened, through it too.
+    The person's own Change Password (`POST /v1/me/password`, `healdan-api`'s `OwnPasswordResource`) calls
+    `closeAllBut`, which leaves open the session that changed it.
   - **Temporary passwords** are `TemporaryPasswords` (`com.logicaldoc.healdan.signin`), which New User, Reset Password
     and unlinking an account from its sign-in provider (`SignInAdmin`) share. `make` makes one and checks it against the
     tenant's password rules, before the change's transaction, with a second try; `email` sends each in LogicalDOC's

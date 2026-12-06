@@ -50,7 +50,20 @@ public final class PersonSessions {
 	 * @return how many sessions it closed
 	 */
 	public static int closeAll(long userId, String username) {
-		Closed closed = close(userId, username, Set.of());
+		return closeAllBut(userId, username, null);
+	}
+
+	/**
+	 * Closes every open session of the account on this node but one, as {@link #closeAll} does: the person's own
+	 * Change Password leaves open the session that changed it.
+	 *
+	 * @param userId the account's id
+	 * @param username the account's username, as stored
+	 * @param keptSid the id of the session left open, or null for none
+	 * @return how many sessions it closed
+	 */
+	public static int closeAllBut(long userId, String username, String keptSid) {
+		Closed closed = close(userId, username, Set.of(), keptSid);
 		if (closed.failed() > 0)
 			log.warn("Couldn't check or close {} of the sessions of account {}; an administrator can kill them in the "
 					+ "Sessions list", closed.failed(), userId);
@@ -72,6 +85,10 @@ public final class PersonSessions {
 	 * @return how many it closed, and how many it couldn't check or close
 	 */
 	public static Closed close(Long userId, String username, Set<String> hashes) {
+		return close(userId, username, hashes, null);
+	}
+
+	private static Closed close(Long userId, String username, Set<String> hashes, String keptSid) {
 		Objects.requireNonNull(hashes, "hashes");
 		int closed = 0;
 		int failed = 0;
@@ -84,8 +101,9 @@ public final class PersonSessions {
 			synchronized (sessions) {
 				for (Session session : sessions.getSessions()) {
 					try {
-						if (session.isOpen() && (accounts(session, userId) || openedAsAnother(session, username)
-								|| openedWith(session, hashes))) {
+						if (session.isOpen() && !session.getSid().equals(keptSid)
+								&& (accounts(session, userId) || openedAsAnother(session, username)
+										|| openedWith(session, hashes))) {
 							sessions.kill(session.getSid());
 							closed++;
 						}

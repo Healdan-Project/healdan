@@ -32,6 +32,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.support.DbSnapshot;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 
 /**
  * {@code POST} and {@code DELETE /v1/documents/{docNumber}/checkout} (spec
@@ -231,11 +232,10 @@ public class CheckoutResourceTest extends ApiTestCase {
 	@Test
 	public void testProtected() throws Exception {
 		Document d = file();
-		DocumentHistory history = fx.documentHistory(boss);
-		history.setEvent(DocumentEvent.CHANGED);
-		DocumentDAO.get().setPassword(d.getId(), "S3cret-pw!", history);
+		// Healdan refuses giving one a password now: a document protected before it
+		HealdanFixtures.protectFromBefore(d, "S3cret-pw!");
 		String token = signIn(clerk);
-		String detail = "Document #%d is protected by a password. Open it in the Classic Interface.".formatted(number(d));
+		String detail = DocumentResource.PROTECTED.formatted(number(d));
 		assertFalse(get("/api/v1/documents/" + number(d)).token(token).send().json().path("canEdit").booleanValue());
 		DbSnapshot before = fx.snapshot();
 

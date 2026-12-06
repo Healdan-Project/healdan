@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { apiPath, type Api, type components } from '@healdan/api'
-import { formatDateTime, t } from '@healdan/ui'
+import { formatDateAndTime, formatDateTime, t } from '@healdan/ui'
 
 type S = components['schemas']
 
@@ -67,6 +67,21 @@ export function holdSentence(state: HoldState): string | undefined {
   }
 }
 
+/**
+ * Whether the person may take a lock off (CE's Lock action, made in the Classic Interface): their own, or anyone's for an
+ * administrator, as `DELETE /v1/documents/{n}/checkout` allows. Anyone else is refused (`409 locked`), so isn't offered it.
+ */
+export function mayUnlock(state: HoldState, admin: boolean | undefined): boolean {
+  return state.kind === 'locked' && (state.mine || admin === true)
+}
+
+/** Who locked it and when, for an administrator's question before unlocking it: "Helen Ashcombe locked it on Nov 7, 2026 at 10:14 AM." */
+export function lockedSentence(hold: S['HoldView']): string {
+  const who = hold.by?.name ?? t('hold.someoneUser')
+  const when = hold.since ? formatDateAndTime(hold.since) : undefined
+  return when ? t('unlock.lockedOn', { who, date: when.date, time: when.time }) : t('unlock.lockedUndated', { who })
+}
+
 const HELPER_PREFIX = 'Healdan Helper on '
 
 /**
@@ -85,9 +100,10 @@ export function checkOut(api: Api, docNumber: number): Promise<S['DocumentView']
 }
 
 /**
- * Ends the person's own check-out. One another of their computers holds is refused (`409 held-elsewhere`) unless
- * `elsewhere` is the id of the computer the person was warned would lose its unsaved work (spec 4.1); if the check-out
- * has moved since, it stays where it is, and the release is refused.
+ * Ends the person's own check-out, or a lock: theirs, or anyone's for an administrator. A check-out another of their
+ * computers holds is refused (`409 held-elsewhere`) unless `elsewhere` is the id of the computer the person was warned
+ * would lose its unsaved work (spec 4.1); if the check-out has moved since, it stays where it is, and the release is
+ * refused.
  */
 export function release(api: Api, docNumber: number, options: { elsewhere?: string } = {}): Promise<S['DocumentView']> {
   return api.send('DELETE', apiPath`/v1/documents/${docNumber}/checkout`, undefined, options.elsewhere ? { elsewhere: options.elsewhere } : undefined)
@@ -96,15 +112,22 @@ export function release(api: Api, docNumber: number, options: { elsewhere?: stri
 /** What marks a document's own check-out, check-in or release while it runs (useCheckout), so every control that offers one waits for it */
 export const holdKey = (docNumber: number | undefined) => ['hold', docNumber] as const
 
-/** What marks a release of several documents while it runs (ReleaseProvider), whose variables are its ReleaseTargets */
+/** What marks a release or an unlock of several documents while it runs (ReleaseProvider), whose variables are its ReleaseBatch */
 export const RELEASE_KEY = ['hold', 'release'] as const
 
 /**
  * A document of a release, with the id of the other computer of the person's that holds it (`hold.device.id`), or
- * undefined when the web page holds it. ReleaseProvider decides that once, when Release is pressed, and the decision is
- * the one rule for what the warning lists, which computer it lists it under, and what is sent as `elsewhere`.
+ * undefined when the web page holds it, as it does for every lock. ReleaseProvider decides that once, when Release is
+ * pressed, and the decision is the one rule for what the warning lists, which computer it lists it under, and what is
+ * sent as `elsewhere`.
  */
 export type ReleaseTarget = S['DocumentView'] & { elsewhere: string | undefined }
+
+/** What ReleaseProvider's mutation ends: check-outs, or locks (`unlock`), which it says in its own words */
+export interface ReleaseBatch {
+  targets: readonly ReleaseTarget[]
+  unlock: boolean
+}
 
 export interface SaveOptions {
   /** `snapshot` for an ordinary save (2.1 becomes 2.2), `version` for the next major number (2.2 becomes 3.0) */

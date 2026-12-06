@@ -40,6 +40,7 @@ import com.logicaldoc.healdan.preview.PreviewJobs;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.support.OfficeFiles;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 
 /**
  * {@code GET /v1/documents/{docNumber}/preview}: a PDF to show, still being made, or none (M6 spec section 9.3).
@@ -209,9 +210,8 @@ public class PreviewResourceTest extends ApiTestCase {
 	@Test
 	public void testProtectedDocumentIsRefused() throws Exception {
 		Document d = file("a.pdf", OfficeFiles.pdf(1));
-		com.logicaldoc.core.document.DocumentHistory history = fx.documentHistory(fx.admin());
-		history.setEvent(com.logicaldoc.core.document.DocumentEvent.CHANGED);
-		DocumentDAO.get().setPassword(d.getId(), "S3cret-pw!", history);
+		// Healdan refuses giving one a password now: a document protected before it
+		HealdanFixtures.protectFromBefore(d, "S3cret-pw!");
 
 		ApiResponse response = get(path(d)).token(signIn(clerk)).send();
 

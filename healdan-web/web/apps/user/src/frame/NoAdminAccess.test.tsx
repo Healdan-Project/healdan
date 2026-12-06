@@ -63,11 +63,12 @@ describe('The User app under /admin', () => {
   })
 
   it('leaves an address that only starts with the same letters to the app', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch')
+    // The page for an address that isn't secure asks only for the server's secure address (main.test.tsx)
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
     await startAt('/administrator/', false)
 
     expect(screen.queryByText("You don't have access to Healdan Admin.")).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch.mock.calls.map(([input]) => input)).toEqual(fetch.mock.calls.map(() => '/api/v1/server'))
   })
 })

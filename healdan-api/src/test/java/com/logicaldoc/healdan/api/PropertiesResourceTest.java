@@ -52,6 +52,7 @@ import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.util.spring.Context;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 
 /**
  * {@code GET} and {@code PATCH /v1/documents/{docNumber}/properties} (spec
@@ -394,9 +395,8 @@ public class PropertiesResourceTest extends ApiTestCase {
 	@Test
 	public void testProtected() throws Exception {
 		Document d = file("a.docx");
-		DocumentHistory history = fx.documentHistory(boss);
-		history.setEvent(DocumentEvent.CHANGED);
-		DocumentDAO.get().setPassword(d.getId(), "S3cret-pw!", history);
+		// Healdan refuses giving one a password now: a document protected before it
+		HealdanFixtures.protectFromBefore(d, "S3cret-pw!");
 		String token = signIn(clerk);
 		DbSnapshot before = fx.snapshot();
 
@@ -405,8 +405,8 @@ public class PropertiesResourceTest extends ApiTestCase {
 
 		assertEquals(refused.toString(), 403, refused.status());
 		assertEquals("forbidden", refused.code());
-		assertEquals("Document #%s is protected by a password. Open it in the Classic Interface."
-				.formatted(d.getCustomId()), refused.json().path("detail").textValue());
+		assertEquals(DocumentResource.PROTECTED
+				.formatted(Long.parseLong(d.getCustomId())), refused.json().path("detail").textValue());
 		before.assertUnchanged();
 		// Its properties may still be read, and none is shown editable
 		ApiResponse read = get(properties(d)).token(token).send();

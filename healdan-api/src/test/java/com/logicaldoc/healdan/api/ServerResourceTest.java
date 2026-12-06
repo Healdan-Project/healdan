@@ -17,6 +17,7 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.Preset;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * {@code GET /v1/server}: what a client checks first, and the ways to sign in
@@ -38,6 +39,43 @@ public class ServerResourceTest extends ApiTestCase {
 		assertEquals(2, info.path("labels").size());
 		assertEquals(1, info.path("signIn").size());
 		assertEquals("password", info.path("signIn").path(0).textValue());
+	}
+
+	// Issue #345: the apps' page at an address that isn't secure offers this one
+	@Test
+	public void testNoSecureAddressOverPlainHttp() {
+		// The test's public address is http://localhost:8080, which works here but isn't secure elsewhere
+		JsonNode info = get("/api/v1/server").send().json();
+
+		assertTrue(info.has("secureAddress"));
+		assertTrue(info.path("secureAddress").isNull());
+	}
+
+	@Test
+	public void testTheSecurePublicAddress() {
+		Context.get().getConfig().setProperty("server.url", "https://healdan.example/");
+
+		JsonNode info = get("/api/v1/server").send().json();
+
+		assertEquals("https://healdan.example", info.path("secureAddress").textValue());
+	}
+
+	@Test
+	public void testAPublicAddressOverPlainHttpIsntSecure() {
+		Context.get().getConfig().setProperty("server.url", "http://healdan.example");
+
+		assertTrue(get("/api/v1/server").send().json().path("secureAddress").isNull());
+	}
+
+	@Test
+	public void testWithNoPublicAddressTheRequestsOwnWhenItsSecure() {
+		Context.get().getConfig().setProperty("server.url", "http://server:port");
+
+		assertEquals("https://healdan.example",
+				get("/api/v1/server").server("https", "healdan.example", 443).send().json().path("secureAddress")
+						.textValue());
+		assertTrue(get("/api/v1/server").server("http", "healdan.example", 80).send().json().path("secureAddress")
+				.isNull());
 	}
 
 	@Test

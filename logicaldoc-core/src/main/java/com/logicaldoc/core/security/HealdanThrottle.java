@@ -37,7 +37,7 @@ import com.logicaldoc.util.spring.Context;
  * 2026-11-13 on passwords that have to change).
  * <p>
  * Healdan addition: lives in its own file so upstream merges don't touch it.
- * It's public for {@link #passwordSet(String)} and
+ * It's public for {@link #account(String)}, {@link #passwordSet(String)} and
  * {@link #isPassword(String, String)} only.
  */
 public final class HealdanThrottle {
@@ -64,7 +64,7 @@ public final class HealdanThrottle {
      * @return the account, empty if there is none: no failure is ever counted
      *         under an empty name
      */
-    static String account(String username) {
+    public static String account(String username) {
         String account = StringUtils.substringBefore(StringUtils.defaultString(username), ">").trim();
         return HibernateUserDAO.ignoreCaseLogin() ? account.toLowerCase(Locale.ROOT) : account;
     }

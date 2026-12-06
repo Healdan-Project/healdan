@@ -12,7 +12,7 @@ import { useDocumentActions } from './useDocumentActions'
 /**
  * The toolbar's buttons for the selected document (spec 6.1), icons joined in one group (web polish spec 5.2): Open
  * (Enter), Preview (Space), Download and Check Out, all disabled with none or several selected, then More (⋯), which acts
- * on `selected` (the one document by default) and the folders selected with them. Release takes Check Out's place when everything selected is the person's own check-out. A row's
+ * on `selected` (the one document by default) and the folders selected with them. Release… takes Check Out's place when everything selected is the person's own check-out. A row's
  * right-click menu offers the same actions, from the same rules (useDocumentActions).
  */
 export function SelectionActions({

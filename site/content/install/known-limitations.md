@@ -152,16 +152,15 @@ weight: 13
 
 - **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits
   the properties of (Author and Typist included), renames, moves and deletes documents and folders, makes folders, restores
-  and removes what was deleted, and adds documents and folders to My Favorites and takes them off. Other things are done in the Classic
-  Interface, one choice away in the app's menu on the same sign-in: [The Classic
-  Interface](../../user/the-classic-interface/) lists them. They are:
+  and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks documents, and
+  changes your password. Other things are done in the Classic Interface, one choice away in the app's menu on the
+  same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists them. They are:
   - permissions on documents and folders;
   - a document's history;
   - notes, and links between documents;
   - sharing: shared links, emailing a document from the server, and exporting as a ZIP;
-  - your profile and password, and your messages;
+  - your profile, and your messages;
   - making and editing search folders;
-  - choosing and reordering the list's columns, and setting properties on many documents at once;
   - copying documents and folders, and locking documents;
   - tags, and a bookmark's own name and description (the Bookmarks section; the app's My Favorites adds and removes
     them).
@@ -171,6 +170,10 @@ weight: 13
   moves or deletes a matter's own folder, on the matter's page in the Admin app, or deletes a Store, on the Store's page
   there, and the User app's Trash doesn't restore a Store's item: a Store is restored from **Deleted Stores** on the
   Admin app's Stores page, or in the Classic Interface.
+- **Setting properties on many documents at once isn't there yet,** in the app or the Classic Interface.
+- **Documents can't be given a password.** Healdan refuses it on every route. A document given one before keeps it
+  until it's removed in the Classic Interface (**More → Unset password**), and until then the app, the Healdan Helper
+  and the API won't open it.
 - **The Classic Interface's Trash lists a deleted folder's contents as rows of their own.** Healdan records a folder
   and what it held as one item, but LogicalDOC's Trash screen lists every deleted row, so a deleted folder's documents
   and subfolders show beside it. It also restores into the folder open in its tree, not where the item was deleted
@@ -180,8 +183,11 @@ weight: 13
   `Letters(1)`, as creating one does, so that nothing tells you the other exists.
 - **A secure address.** The app works only at an `https://` address, or on the machine Healdan runs on (`localhost`
   or `127.0.0.1`). At a plain `http://` address on the network, browsers don't send the `Sec-Fetch-Site` header the
-  web session needs, so the app shows a page that says it needs a secure address, with a link to the Classic Interface,
-  which works there. Put Healdan behind a proxy that handles HTTPS: see [Reverse Proxy](../reverse-proxy/).
+  web session needs, so the app shows a page that says it needs a secure address. When Healdan's public address
+  (`LOGICALDOC_PUBLIC_URL`) starts with `https://`, the page offers **Open the Secure Address**, which opens the same
+  page there; otherwise it asks the person to get the secure address from their administrator. Its small link to the
+  Classic Interface, which works at a plain address, is for administrators. Put Healdan behind a proxy that handles
+  HTTPS: see [Reverse Proxy](../reverse-proxy/).
 - **Current browsers only.** The app is made for the current Safari, Chrome, Firefox and Edge, meaning the releases
   of the last two years, and is tested in Chromium and WebKit (Chrome and Edge, and Safari). An older browser may
   show it wrongly or not at all.

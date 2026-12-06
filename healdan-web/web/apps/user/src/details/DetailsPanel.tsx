@@ -5,7 +5,6 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { ApiError, apiPath, type components } from '@healdan/api'
 import { ButtonGroup, formatSize, formatVersion, Icon, IconButton, plural, t, Tabs } from '@healdan/ui'
 import { ActionIconButton } from '../actions/ActionControls'
-import { CheckoutControls } from '../actions/CheckoutControls'
 import { FavoriteStar } from '../actions/FavoriteStar'
 import { useOpenInApp } from '../actions/OpenInAppState'
 import { useCheckout } from '../actions/useCheckout'
@@ -161,8 +160,8 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
 
 /**
  * The tinted header (web polish spec 4.3), edge to edge: the thumbnail, the name with its star, the doc #, version and
- * size, the group of icons, and while the document is held its Check-Out (or Lock) Info and the hold's own actions,
- * labelled, as they say what they do to it (spec 5.2).
+ * size, the group of icons, and while the document is held its Check-Out (or Lock) Info, with the hold's own actions
+ * inside it, labelled, as they say what they do to it (spec 5.2).
  */
 function DetailsHeader({ document }: { document: S['DocumentView'] }) {
   const actions = useDocumentActions({ document, documents: [document] })
@@ -185,7 +184,6 @@ function DetailsHeader({ document }: { document: S['DocumentView'] }) {
         </ButtonGroup>
       </div>
       <HoldInfo document={document} />
-      <CheckoutControls document={document} />
     </div>
   )
 }

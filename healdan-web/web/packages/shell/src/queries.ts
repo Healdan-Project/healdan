@@ -11,6 +11,8 @@ type S = components['schemas']
 // The keys of what both apps ask for. An app's own keys take these, so invalidating one refreshes what the shell asked.
 export const shellKeys = {
   me: ['me'] as const,
+  // The person's device tokens (the User app's Signed-in Devices), which a change of password revokes
+  devices: ['auth', 'tokens'] as const,
   recentMatters: ['matters', 'recent'] as const,
   folder: (id: number) => ['folders', id] as const,
 }
