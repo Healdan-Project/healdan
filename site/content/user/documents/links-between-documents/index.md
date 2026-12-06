@@ -8,8 +8,8 @@ front of them can find the other. Both documents show it.
 
 Healdan makes the links for you. Nobody links two documents by hand in the app:
 
-- **Filing an email with its attachments** links the email to each attachment filed as a document of its own, as
-  Outlook's Healdan pane does when **Also file attachments as separate documents** is ticked (see
+- **Filing an email with its attachments** links the email to each attachment filed as a document of its own. Filing
+  from Outlook, tick **Also file attachments as separate documents** in the Healdan Helper's Save window (see
   [Filing Email from Outlook](../../office/filing-email/#attachments)).
 - **Save to Matter** on an attachment in an email's reading pane links the document it files to the email (see
   [Emails](../../working-with-matters/emails/#save-to-matter)).

@@ -29,8 +29,8 @@ alias of either kind, with "Shortcuts aren't allowed inside Stores." Nothing is 
 
 ## What to Use Instead
 
-- **To connect two documents,** such as a letter and the reply to it, link them. See
-  [Links Between Documents](../links-between-documents/).
+- **To keep an email and its attachments together,** file the attachments with it: Healdan links the email to each
+  one, and each document's details show the other. See [Links Between Documents](../links-between-documents/).
 - **To keep a document or folder you use often close at hand,** bookmark it. See [Bookmarks](../bookmarks/).
 - **To have a document in two matters,** copy it into the other matter. The copy is a new document with its own
   doc #. See [Copying, Moving and Deleting](../copying-moving-and-deleting/).

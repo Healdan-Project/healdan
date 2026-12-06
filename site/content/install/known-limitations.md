@@ -150,11 +150,12 @@ weight: 13
 
 ## The User App
 
-- **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits
-  the properties of (Author and Typist included), renames, moves and deletes documents and folders, makes folders, restores
+- **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits the
+  properties of (Author and Typist included), renames, moves and deletes documents and folders, makes folders, restores
   and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks documents, shows
-  and removes links between documents, and changes your password. Other things are done in the Classic Interface, one choice away in the app's menu on the
-  same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists them. They are:
+  and removes links between documents, and changes your password. Other things are done in the Classic Interface, one
+  choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists
+  them. They are:
   - permissions on documents and folders;
   - a document's history;
   - notes;
