@@ -20,7 +20,10 @@ fifty times, not fifty rows. An error that one of LogicalDOC's scheduled tasks l
 apart from the same error in another task.
 
 A refused sign-in isn't a fault, and isn't listed: a sign-in refused because its password has to be changed first,
-say, or because the account is disabled, is a refusal, not a fault.
+say, or because the account is disabled, is a refusal, not a fault. So is a sign-in as another account by someone
+who isn't one of its [allowed impersonators](../../../user/getting-started/your-profile-and-password/#allowed-impersonators),
+or as an account that doesn't exist or couldn't sign in itself, such as a disabled one. The
+[Server Log](../server-log/) shows each as a warning, and it's their only record: the Audit Trail doesn't list them.
 
 ## The List
 
