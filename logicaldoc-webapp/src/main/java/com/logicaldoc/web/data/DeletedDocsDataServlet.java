@@ -111,24 +111,32 @@ public class DeletedDocsDataServlet extends AbstractDataServlet {
 			writer.print("<document>");
 			writer.print(String.format("<id>%d</id>", doc.getId()));
 			writer.print(
-					String.format("<customId><![CDATA[%s]]></customId>", StringUtils.defaultString(doc.getCustomId())));
+					String.format("<customId><![CDATA[%s]]></customId>", cdata(StringUtils.defaultString(doc.getCustomId()))));
 			writer.print(String.format("<icon>%s</icon>", doc.getIcon()));
 			writer.print(String.format("<version>%s</version>", doc.getVersion()));
 			writer.print(String.format("<fileVersion>%s</fileVersion>", doc.getFileVersion()));
 			writer.print(String.format("<lastModified>%s</lastModified>", df.format(doc.getLastModified())));
 			writer.print(String.format("<created>%s</created>", df.format(doc.getCreation())));
 			writer.print(String.format("<size>%d</size>", doc.getFileSize()));
-			writer.print(String.format("<filename><![CDATA[%s]]></filename>", doc.getFileName()));
+			writer.print(String.format("<filename><![CDATA[%s]]></filename>", cdata(doc.getFileName())));
 			writer.print(String.format("<immutable>%b</immutable>", doc.isImmutable()));
 			writer.print(String.format("<deleteUserId>%d</deleteUserId>", doc.getDeleteUserId()));
 			writer.print(String.format("<avatar>%d</avatar>", doc.getDeleteUserId()));
 			writer.print(String.format("<deleteUser><![CDATA[%s]]></deleteUser>",
-					StringUtils.defaultString(doc.getDeleteUser())));
+					cdata(StringUtils.defaultString(doc.getDeleteUser()))));
 			writer.print(String.format("<folderId>%d</folderId>", doc.getFolder().getId()));
-			writer.print(String.format("<folder><![CDATA[%s]]></folder>", doc.getFolder().getName()));
+			writer.print(String.format("<folder><![CDATA[%s]]></folder>", cdata(doc.getFolder().getName())));
 			writer.print(String.format("<type>%s</type>", doc.getType()));
 			writer.print("</document>");
 		}
 		writer.write("</list>");
+	}
+
+	/**
+	 * Healdan: the text for a CDATA section, with a {@code ]]>} in it split
+	 * across two sections, as it would end the section and a name can hold one
+	 */
+	private static String cdata(String text) {
+		return StringUtils.replace(text, "]]>", "]]]]><![CDATA[>");
 	}
 }
