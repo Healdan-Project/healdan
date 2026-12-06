@@ -145,6 +145,7 @@ jobs:
             HealdanAppLinkTest
             HealdanTextTest
             LockedDocsDataServletTest
+            DeletedDocsDataServletTest
             FolderSearchTest
             SavedSearchTest
             FSStoreFileVersionTest

@@ -73,8 +73,9 @@ public class DeletedDocsDataServlet extends AbstractDataServlet {
 
 		query.append(" order by A.ld_creation desc ");
 
-		if (log.isErrorEnabled())
-			log.error(query.toString());
+		// Healdan: at debug, as the Errors screen counted each opening of the report as a fault
+		if (log.isDebugEnabled())
+			log.debug(query.toString());
 
 		List<Document> records = docDao.query(query.toString(), new RowMapper<Document>() {
 			public Document mapRow(ResultSet rs, int rowNum) throws SQLException {
