@@ -12,6 +12,8 @@
 # Usage: BASE=http://127.0.0.1:18080 docker/tests/test-web.sh
 # WEB_BROWSERS=chromium or WEB_BROWSERS=webkit runs the specs in that browser alone; both is the default. CI's Docker
 # image job runs each in one architecture's job for a pull request (docker/smoke-test.sh's SMOKE_BROWSERS).
+# WEB_SKIP_A11Y=1 leaves out the accessibility specs (a11y.spec.ts and admin-a11y.spec.ts, the files whose names end in
+# a11y.spec.ts), which a pull request's WebKit job does (docker/smoke-test.sh's SMOKE_SKIP_A11Y).
 # The browser container shares the host's network (--network host), which Linux and CI allow. Docker Desktop on a Mac
 # doesn't reach the host's ports that way: there, set WEB_NETWORK=bridge. The browser container then joins the network
 # of the container that publishes BASE's port (another WEB_NETWORK names the network to join), and still opens
@@ -48,6 +50,7 @@ if [ -n "$WEB_RESULTS" ]; then results_folder WEB_RESULTS "$WEB_RESULTS" || exit
 build_ca_usable || exit 1
 WEB_BROWSERS=${WEB_BROWSERS:-chromium webkit}
 web_browsers WEB_BROWSERS "$WEB_BROWSERS" || exit 1
+web_skip_a11y WEB_SKIP_A11Y "${WEB_SKIP_A11Y:-0}" || exit 1
 
 BASE=${BASE:-http://127.0.0.1:18080}
 WEB_NETWORK=${WEB_NETWORK:-host}
@@ -109,12 +112,13 @@ browsers() {
   # its tests and the results below are still copied; 124 is timeout's status for that.
   # The container's script is in single quotes from mkdir on: an apostrophe in it, in a comment too, ends them.
   # WEB_PROJECTS, from web_browsers, holds only Playwright's --project arguments, so the script splits it unquoted.
+  # WEB_GREP_INVERT, from web_skip_a11y, is a pattern, which the script keeps whole.
   docker run --rm --label healdan.web-browsers --network "$network" --ipc=host -e BASE="$WEB_BROWSER_BASE" -e WEBUSER_PASSWORD -e ADMIN_PASSWORD \
-    -e WEB_PROJECTS="$WEB_PROJECTS" \
+    -e WEB_PROJECTS="$WEB_PROJECTS" -e WEB_GREP_INVERT="$WEB_GREP_INVERT" \
     ${keep[@]+"${keep[@]}"} ${ca[@]+"${ca[@]}"} -v "$PWD/healdan-web/web:/src:ro" "mcr.microsoft.com/playwright:v${version}-noble" \
     bash -c "$PROXY "'mkdir /work && cd /src && tar cf - --exclude=node_modules --exclude=dist --exclude=e2e-results . | tar xf - -C /work \
       && cd /work && npm ci --ignore-scripts --no-audit --no-fund \
-      && { timeout --signal=INT --kill-after=2m 30m npx playwright test --reporter=line $WEB_PROJECTS || { status=$?
+      && { timeout --signal=INT --kill-after=2m 30m npx playwright test --reporter=line $WEB_PROJECTS ${WEB_GREP_INVERT:+--grep-invert="$WEB_GREP_INVERT"} || { status=$?
         [ "$status" != 124 ] || echo "== the browser tests were stopped after 30 minutes, the longest they may run"
         # The container goes with its results: the page of each failed test, as Playwright saw it, says what was on screen
         for f in e2e-results/*/error-context.md; do [ -f "$f" ] && { echo "== $f"; head -c 8000 "$f"; echo; }; done
@@ -134,7 +138,7 @@ browsers() {
   fi
   return "$status"
 }
-check "every spec in healdan-web/web/e2e/, in $WEB_BROWSER_NAMES" browsers
+check "every spec in healdan-web/web/e2e/$WEB_LEFT_OUT, in $WEB_BROWSER_NAMES" browsers
 
 COOKIES=$(mktemp)
 trap 'rm -f "$COOKIES"' EXIT

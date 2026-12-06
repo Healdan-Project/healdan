@@ -89,7 +89,11 @@ jobs:
           restore-keys: test-times-
 
       # Every test class in a healdan-* module, plus these upstream tests, split into shards of about five minutes.
-      # A class without a recorded time is estimated from its @Test count.
+      # A class without a recorded time is estimated from its @Test count. There were about 155 minutes of tests in
+      # December 2026, so the cap sets the count: 12 shards of about 13 minutes, each with about a minute of setup.
+      # It's 12, not more, as GitHub runs 60 of the organisation's jobs at once (its Team plan), and up to five runs of
+      # this workflow have overlapped. Each push also starts the image workflow's two Test jobs, so four runs at once
+      # (56 jobs) fit, and most of a fifth's shards wait for one of the others' to end.
       - name: Plan the test shards
         id: plan
         env:
@@ -172,7 +176,7 @@ jobs:
             ConnectionPoolTest
             SystemLoadMonitorTest
             NormalEventsInfoTest
-        run: python3 .github/scripts/test-shards.py plan --times test-times.txt --minutes 5 --max-shards 8 "$UPSTREAM_TESTS"
+        run: python3 .github/scripts/test-shards.py plan --times test-times.txt --minutes 5 --max-shards 12 "$UPSTREAM_TESTS"
 
   tests:
     name: Tests (${{ matrix.shard }} of ${{ matrix.of }})
