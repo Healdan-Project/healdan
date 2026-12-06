@@ -1294,9 +1294,10 @@ public class HibernateFolderDAO extends HibernatePersistentObjectDAO<Folder> imp
         /*
          * Delete all the specific rights associated to the folders in the tree
          */
-        jdbcUpdate("delete from ld_folder_acl where not ld_folderid = :rootId and ld_folderid in (%s)"
+        // Healdan: the count of rights removed, not of the folders above (folder delete and parser info spec, 3)
+        int rights = jdbcUpdate("delete from ld_folder_acl where not ld_folderid = :rootId and ld_folderid in (%s)"
                 .formatted(treeIdsString), Map.of(ROOT_ID, rootId));
-        log.warn("Removed {} specific rights in tree {}", records, rootId);
+        log.warn("Removed {} specific rights in tree {}", rights, rootId);
 
         if (sessionFactory.getCache() != null) {
             sessionFactory.getCache().evictEntityData(Folder.class);

@@ -38,6 +38,7 @@ converted, not how it's logged, so it's left out (§5).
 | --- | --- |
 | `logicaldoc-core/.../folder/HibernateFolderDAO.java` (upstream) | `deleteTree`'s four lines log at info. CE logs the folders' line twice, and both stay, so each edit is the level alone |
 | `logicaldoc-core/.../parser/ParserFactory.java` (upstream) | `getParser`'s line for a file with no parser of its own logs at info |
+| `logicaldoc-core/.../folder/HibernateFolderDAO.java` (upstream) | `applySecurityToTree`'s "Removed {} specific rights in tree {}" gives the count of rights the delete removed, where CE gave the count of folders whose rights it had just pointed at the top folder's. The line stays a warning (§5) |
 
 The webapp's `log.xml` keeps `com.logicaldoc.core` at info, and sets no level of its own for either class or its
 package, so both lines still reach `dms.log`. A refused delete ("Found undeletable documents in tree …") stays a warning,
@@ -49,13 +50,16 @@ and so does `CatchAllParser`'s "Cannot convert the file … into pdf": both are 
   info and no warning; a `png`, a `jpg` and an `odg` get `CatchAllParser` and log info and no warning, and a `txt` gets
   its own parser and logs nothing; and the server's `log.xml` lets both classes' info through. Its first two tests fail
   on CE's code. Core's `LogCapture`, Healdan's, now keeps each line's level too.
-- `docker/smoke-test.sh`, step 8: `dms.log` holds step 4's `smoke.png` line as info, and none as a warning. After step 9:
-  it holds the Trash specs' folder deletes as info, and none as warnings.
+- `docker/smoke-test.sh`, step 4: `dms.log` holds `smoke.png`'s line as info, checked just after its upload, as the
+  later steps log enough to roll it out of `dms.log`'s files by step 8; step 8: none of those lines is a warning. After
+  step 9, when its specs passed: its own lines, those from its start, hold the Trash specs' folder deletes as info, and
+  none as warnings.
 
 ## 5. Left as they are
 
 - Indexing a PNG or a JPEG converts it to PDF with ImageMagick and stores the conversion, whose text is empty, as
   Healdan has no OCR. Not converting pictures that have no text would save that work and storage. It's a change of what's
   converted, for its own decision.
-- `HibernateFolderDAO.applySecurityToTree` logs "Applied security to … folders in tree …" as a warning each time an
-  administrator applies a folder's rights to its subfolders. It's a normal event too, but no log has shown it yet.
+- `HibernateFolderDAO.applySecurityToTree` logs two warnings each time an administrator applies a folder's rights to
+  its subfolders: "Applied security to … folders in tree …" and "Removed … specific rights in tree …". Both are normal
+  events too, and a change that makes them info changes both, but no log has shown them yet.

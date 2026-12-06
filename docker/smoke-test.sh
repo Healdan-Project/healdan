@@ -370,6 +370,10 @@ dms_log_count() {
   compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs &&
     cat dms.log.[0-9] dms.log 2>/dev/null | grep -acF -- "$1" || true' sh "$1"
 }
+# log_events <level> <what>: how many lines of dms.log's say it at that level
+log_events() {
+  compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log* | grep -acE -- "^[0-9.]+ [0-9:,]+ $1 .*($2)" || true' sh "$1" "$2"
+}
 is_png() { [ "$(od -An -tx1 -N4 "$1" | tr -d ' \n')" = 89504e47 ]; }
 # header <url> <name>: that header's whole value on a successful GET, empty for an error. Byte by byte (LC_ALL=C), as
 # macOS's tr refuses a byte that isn't UTF-8, such as a non-breaking space in Latin-1.
@@ -510,6 +514,10 @@ for f in smoke.pdf smoke.png; do
   api -o "$WORK/$f.thumb" "$BASE/services/rest/document/thumbnail/thumb$doc_path/$f" || true
 done
 check "PNG thumbnail generated (ImageMagick via allowed-commands.txt)" is_png "$WORK/smoke.png.thumb"
+# A PNG has no parser of its own, so its pages were counted, and its text is read, through its PDF conversion: a normal
+# event, logged as info. Checked here, as step 8's restart comes after enough logging to roll this line out of dms.log
+check "dms.log has smoke.png's want of a parser of its own as info" \
+  test "$(log_events INFO 'Unable to find a specific parser for extension png')" -gt 0
 check "Poppler renders the PDF inside the container" compose exec -T app sh -c \
   'cat > /tmp/smoke.pdf && pdftoppm -png -r 50 -f 1 -l 1 /tmp/smoke.pdf /tmp/smoke-render && test -s /tmp/smoke-render-1.png' \
   < "$WORK/smoke.pdf"
@@ -848,15 +856,9 @@ check "the sign-in loggers added to the old log.xml" test "$(compose exec -T app
 # A normal event is info: the REST calls above signed in under the new log.xml, and the first container stopped
 normal_events='Shutting down the application|Application stopped|Closing the indexer|Driver .* unregistered'
 normal_events+='|Created new session|Killed session|Session .* expired|Added authenticator|Authentication chain initialized'
-# smoke.png, uploaded in step 4, has no parser of its own: its text is read through its PDF conversion
+# smoke.png, uploaded in step 4, has no parser of its own (step 4 checks its line is info)
 normal_events+='|Unable to find a specific parser for extension'
-# log_events <level> <what>: how many lines of dms.log's say it at that level
-log_events() {
-  compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log* | grep -acE -- "^[0-9.]+ [0-9:,]+ $1 .*($2)" || true' sh "$1" "$2"
-}
 check "dms.log has the shutdown as info" test "$(log_events INFO 'Shutting down the application')" -gt 0
-check "... and smoke.png's want of a parser of its own" \
-  test "$(log_events INFO 'Unable to find a specific parser for extension png')" -gt 0
 # The rolled files too, oldest first, as dms.log rolls at 5 MB
 check "... and a sign-in since the restart" test "$(compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs \
   && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) | grep -a "Application started and ready\|Created new session" \
@@ -904,6 +906,7 @@ check "the Indexer runs every 5 seconds for the browser's searches" fast_indexer
 # output carries its own PASS/FAIL lines.
 web_started=$SECONDS
 web_began=$(date -u '+%Y-%m-%d %H:%M:%S')
+web_began_log=$(date -u '+%Y%m%d %H:%M:%S') # as step9_events compares dms.log's times
 # With SMOKE_RESULTS, each failed browser test's trace and screenshot are kept under it, in a folder made here, as
 # test-web.sh makes only the one it's given
 [ -z "$RESULTS" ] || mkdir -p "$RESULTS"
@@ -913,12 +916,24 @@ web_test() {
   env BASE="$BASE" HEALDAN_INDEXER_FAST=1 WEB_RESULTS="${RESULTS:+$RESULTS/e2e-results}" bash docker/tests/test-web.sh \
     || { [ "$FAILED" != 0 ] || WEB_FROM=$web_began; return 1; }
 }
+failed_before_web=$FAILED
 check "the User app in the browser" web_test
 echo "step 9 took $((SECONDS - web_started)) s"
-# The Trash's specs delete folders, whose tree deletes are normal events too
+# The Trash's specs delete folders, whose tree deletes are normal events too. Only when the specs passed, as one that
+# stopped early may have deleted none; and only step 9's lines, those dated from its start (dms.log's dd.MM.yyyy
+# HH:mm:ss, in the container's time zone, UTC)
+step9_events() { # <level> <what>
+  compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log* | grep -aE -- "^[0-9.]+ [0-9:,]+ $1 .*($2)" \
+    | awk -v from="$3" "{ split(\$1, d, \".\"); if (d[3] d[2] d[1] \" \" substr(\$2, 1, 8) >= from) n++ } END { print n + 0 }"' \
+    sh "$1" "$2" "$web_began_log"
+}
 tree_deletes='Deleted [0-9]+ (folders|folder aliases|documents) in tree'
-check "dms.log has step 9's folder deletes as info" test "$(log_events INFO "$tree_deletes")" -gt 0
-check "... and none as a warning" test "$(log_events 'WARN ' "$tree_deletes")" = 0
+if [ "$FAILED" = "$failed_before_web" ]; then
+  check "dms.log has step 9's folder deletes as info" test "$(step9_events INFO "$tree_deletes")" -gt 0
+  check "... and none as a warning" test "$(step9_events 'WARN ' "$tree_deletes")" = 0
+else
+  echo "the browser tests failed, so their folder deletes' log lines aren't checked"
+fi
 # The db container step 8 made: its log holds steps 8 and 9
 check "PostgreSQL's log, steps 8 and 9, has no ERROR line but those $DB_LOG_EXPECTED expects" \
   check_db_log "steps 8 and 9"

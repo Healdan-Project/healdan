@@ -4,16 +4,20 @@
 package com.logicaldoc.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.apache.logging.log4j.Level;
 import org.junit.Test;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -54,6 +58,30 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
     }
 
     /**
+     * Applying a folder's rights to its subfolders counts the rights it
+     * removed, where CE gave the count of folders it pointed at the top one's
+     */
+    @Test
+    public void testAppliedRightsCountTheRightsRemoved() throws Exception {
+        FolderDAO dao = FolderDAO.get();
+        String below = dao.findFolderIdInTree(1200L, true).stream().filter(id -> id != 1200L).map(String::valueOf)
+                .collect(Collectors.joining(","));
+        int folders = dao.queryForInt("select count(*) from ld_folder where ld_id in (%s)".formatted(below));
+        int rights = dao.queryForInt("select count(*) from ld_folder_acl where ld_folderid in (%s)".formatted(below));
+        assertNotEquals("the fixture tells the two counts apart", folders, rights);
+
+        FolderHistory transaction = new FolderHistory();
+        transaction.setUser(UserDAO.get().findById(User.USERID_ADMIN, true));
+        transaction.setSessionId("test-session");
+        try (LogCapture log = new LogCapture(HibernateFolderDAO.class)) {
+            dao.applySecurityToTree(1200L, transaction);
+
+            assertTrue(log.getLines().toString(),
+                    log.getLines().contains("WARN Removed %d specific rights in tree 1200".formatted(rights)));
+        }
+    }
+
+    /**
      * A file with no parser of its own is read through its PDF conversion, as
      * CE means it to be: a picture, or a drawing, whose conversion has its text
      */
@@ -74,36 +102,62 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
         }
     }
 
-    /** The server's log.xml lets both classes' info through to dms.log */
+    /**
+     * The server's log.xml lets both classes' info through to dms.log: the
+     * nearest configured logger lets info through, and each logger up to the
+     * root passes it on, as the root writes dms.log
+     */
     @Test
     public void testTheServersLogKeepsTheseLines() throws Exception {
         Document xml = DocumentBuilderFactory.newInstance().newDocumentBuilder()
                 .parse(Path.of("..", "logicaldoc-webapp", "src", "main", "resources", "log.xml").toFile());
         NodeList loggers = xml.getElementsByTagName("Logger");
-        Map<String, String> levels = new HashMap<>();
+        Map<String, Element> configured = new HashMap<>();
         for (int i = 0; i < loggers.getLength(); i++) {
             Element logger = (Element) loggers.item(i);
-            levels.put(logger.getAttribute("name"), logger.getAttribute("level"));
+            configured.put(logger.getAttribute("name"), logger);
         }
-        String root = ((Element) xml.getElementsByTagName("Root").item(0)).getAttribute("level");
+        Element root = (Element) xml.getElementsByTagName("Root").item(0);
+        assertTrue("the root writes dms.log", refs(root).contains("DMS"));
 
-        for (Class<?> source : List.of(HibernateFolderDAO.class, ParserFactory.class))
-            assertEquals(source.getName(), "info", level(levels, root, source.getName()));
+        for (Class<?> source : List.of(HibernateFolderDAO.class, ParserFactory.class)) {
+            String level = null;
+            for (String n = source.getName(); !n.isEmpty();
+                    n = n.contains(".") ? n.substring(0, n.lastIndexOf('.')) : "") {
+                Element logger = configured.get(n);
+                if (logger == null)
+                    continue;
+                if (level == null)
+                    level = logger.getAttribute("level");
+                assertTrue(n + " passes " + source.getName() + "'s lines on to the root, or writes dms.log itself",
+                        !"false".equalsIgnoreCase(logger.getAttribute("additivity")) || refs(logger).contains("DMS"));
+                if ("false".equalsIgnoreCase(logger.getAttribute("additivity")))
+                    break;
+            }
+            if (level == null)
+                level = root.getAttribute("level");
+            assertTrue(source.getName() + " at " + level,
+                    Level.toLevel(level, Level.OFF).isLessSpecificThan(Level.INFO));
+        }
     }
 
-    /** The level of a logger's nearest configured ancestor, itself included */
-    private static String level(Map<String, String> levels, String root, String name) {
-        for (String n = name; !n.isEmpty(); n = n.contains(".") ? n.substring(0, n.lastIndexOf('.')) : "")
-            if (levels.containsKey(n))
-                return levels.get(n);
-        return root;
+    /** The appenders a logger names */
+    private static List<String> refs(Element logger) {
+        NodeList refs = logger.getElementsByTagName("AppenderRef");
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < refs.getLength(); i++)
+            names.add(((Element) refs.item(i)).getAttribute("ref"));
+        return names;
     }
 
     private static long count(LogCapture log, String regex) {
         return log.getLines().stream().filter(line -> line.matches(regex)).count();
     }
 
+    /** Nothing at warn or above: no WARN, ERROR or FATAL */
     private static void assertNoWarning(LogCapture log) {
-        assertTrue(log.getLines().toString(), log.getLines().stream().noneMatch(line -> line.startsWith("WARN")));
+        assertTrue(log.getLines().toString(),
+                log.getLines().stream().map(line -> Level.toLevel(line.substring(0, line.indexOf(' '))))
+                        .noneMatch(level -> level.isMoreSpecificThan(Level.WARN)));
     }
 }
