@@ -126,13 +126,15 @@ describe("a document row's menu", () => {
     expect(launch).toHaveBeenCalledExactlyOnceWith(`healdan://open/${letter.docNumber}?server=${window.location.host}`)
   })
 
-  it('offers Check In and Release for the person’s own web check-out, in place of Check Out', async () => {
+  it('offers Check In and Release… for the person’s own web check-out, in place of Check Out', async () => {
     const mine = doc({ ...plan, hold: { kind: 'checkout', by: { id: 5, name: 'Priya Nair' }, since: '2026-11-03T10:00:00Z', device: null, heldOn: null } })
     const { all } = routes({ 'GET /v1/folders/7/children': children([letter, lease, mine]) })
     const { api } = await renderApp('/folders/7', { ...all, 'DELETE /v1/documents/10433/checkout': () => doc({ ...plan, hold: null }) })
     fireEvent.contextMenu(await row(/Plan/))
-    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release', 'Rename', 'Move To…', 'Delete', 'Copy Link', 'Add to Favorites'])
-    await userEvent.click(await item('Release'))
+    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release…', 'Rename', 'Move To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    await userEvent.click(await item('Release…'))
+    // Every release warns first (Release.test.tsx)
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Release Plan.pdf?' })).getByRole('button', { name: 'Release Document' }))
     await waitFor(() => expect(api.callsTo('DELETE /v1/documents/10433/checkout')).toHaveLength(1))
   })
 

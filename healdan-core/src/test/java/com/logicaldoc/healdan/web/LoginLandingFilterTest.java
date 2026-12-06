@@ -21,12 +21,16 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 	private final LoginLandingFilter filter = new LoginLandingFilter();
 
 	private MockHttpServletRequest run(MockHttpSession session, String parameter) throws Exception {
+		return run(session, parameter, "1");
+	}
+
+	private MockHttpServletRequest run(MockHttpSession session, String parameter, String value) throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login.jsp");
 		request.setContextPath("");
 		if (session != null)
 			request.setSession(session);
 		if (parameter != null)
-			request.setParameter(parameter, "1");
+			request.setParameter(parameter, value);
 		MockFilterChain chain = new MockFilterChain();
 		filter.doFilter(request, new MockHttpServletResponse(), chain);
 		assertEquals(request, chain.getRequest());
@@ -81,6 +85,54 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		session.setAttribute(ReturnPath.ATTRIBUTE, "/app/");
 		MockHttpServletRequest request = run(session, null);
 		assertEquals(session, request.getSession(false));
+	}
+
+	// A signed-out old link, sent here with its id, comes back to the link in CE's path form, over anything waiting
+	// (issue #345)
+	@Test
+	public void testComesBackToAnOldLink() throws Exception {
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(ReturnPath.ATTRIBUTE, "/app/doc/1");
+		run(session, "docId", "5");
+		assertEquals("/display/docId/5", session.getAttribute(ReturnPath.ATTRIBUTE));
+
+		assertEquals("/display/folderId/7",
+				run(null, "folderId", "7").getSession().getAttribute(ReturnPath.ATTRIBUTE));
+
+		// It waits for a later sign-in page without the id, as a return path into the app does
+		run(session, null);
+		assertEquals("/display/docId/5", session.getAttribute(ReturnPath.ATTRIBUTE));
+
+		// An id that isn't one is no old link
+		MockHttpSession other = new MockHttpSession();
+		run(other, "docId", "5'+alert(1)+'");
+		assertEquals("/app/", other.getAttribute(ReturnPath.ATTRIBUTE));
+
+		// CE's anonymous sign-in is left to CE
+		MockServletContext plain = new MockServletContext();
+		MockHttpServletRequest anonymous = new MockHttpServletRequest(plain, "GET", "/login.jsp");
+		anonymous.setContextPath("");
+		anonymous.setParameter("anonymous", "login");
+		anonymous.setParameter("docId", "5");
+		filter.doFilter(anonymous, new MockHttpServletResponse(), new MockFilterChain());
+		assertEquals("/app/", anonymous.getSession().getAttribute(ReturnPath.ATTRIBUTE));
+
+		// With ?switch, login.jsp's own clearing still works
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login.jsp");
+		request.setContextPath("");
+		request.setParameter("switch", "1");
+		request.setParameter("docId", "5");
+		filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+		assertNull(request.getSession(false));
+
+		// Under the deployed context path
+		MockServletContext context = new MockServletContext();
+		context.setContextPath("/healdan");
+		MockHttpServletRequest nested = new MockHttpServletRequest(context, "GET", "/login.jsp");
+		nested.setContextPath("/healdan;'x'");
+		nested.setParameter("docId", "5");
+		filter.doFilter(nested, new MockHttpServletResponse(), new MockFilterChain());
+		assertEquals("/healdan/display/docId/5", nested.getSession().getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
 	@Test

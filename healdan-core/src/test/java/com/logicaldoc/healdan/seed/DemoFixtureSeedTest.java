@@ -275,7 +275,6 @@ public class DemoFixtureSeedTest extends AbstractHealdanTestCase {
 		// Healdan's listener wrote this date and Hibernate reads it back as it was written
 		assertEquals(clock.at(-9, "11:00").getTime() - 25 * 60_000L,
 				((Date) reply.getValue(HealdanConstants.ATTR_EMAILSENT)).getTime());
-		assertTrue(reply.getPassword() != null && !reply.getPassword().isEmpty());
 
 		Document memo = byName("Attendance Note.txt");
 		assertEquals(DocumentStatus.CHECKEDOUT, memo.getStatus());

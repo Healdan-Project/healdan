@@ -59,15 +59,20 @@ public class ReturnPathTest {
 	@Test
 	public void testWaiting() {
 		MockHttpServletRequest root = new MockHttpServletRequest();
-		for (String stored : new String[] { "/app/", "/app/doc/1", "/admin/", "/admin/matters?x=1" })
+		for (String stored : new String[] { "/app/", "/app/doc/1", "/admin/", "/admin/matters?x=1", "/display/docId/5",
+				"/display/folderId/7" })
 			assertTrue(stored, ReturnPath.waiting(stored, root));
-		for (Object stored : new Object[] { null, "", "/frontend.jsp", "/administrator/", "/admin", "/elsewhere", 7 })
+		for (Object stored : new Object[] { null, "", "/frontend.jsp", "/administrator/", "/admin", "/elsewhere", 7,
+				"/display", "/displayed/docId/5", "/display/docId/5'+alert(1)+'", "/display/docId/5?x=1",
+				"/display/versionId/5" })
 			assertFalse(String.valueOf(stored), ReturnPath.waiting(stored, root));
 
 		MockHttpServletRequest nested = new MockHttpServletRequest(deployed("/healdan"));
 		assertTrue(ReturnPath.waiting("/healdan/admin/x", nested));
 		assertTrue(ReturnPath.waiting("/healdan/app/x", nested));
+		assertTrue(ReturnPath.waiting("/healdan/display/docId/5", nested));
 		assertFalse(ReturnPath.waiting("/admin/x", nested));
+		assertFalse(ReturnPath.waiting("/display/docId/5", nested));
 	}
 
 	@Test

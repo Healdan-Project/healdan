@@ -13,9 +13,10 @@ import jakarta.servlet.http.HttpServletRequest;
  * string, so nothing goes in that this class hasn't checked: a path under <code>/app/</code> or <code>/admin/</code>
  * of letters, digits and <code>/ . _ ~ % - ? &amp; = + *</code> only (<code>+</code> is a space in the apps' own
  * queries, and <code>*</code> a search's wildcard, which the apps' addresses leave as it is), with no <code>//</code>
- * (M6 spec 8.3, admin spec 6.2). A refused path, or a bare one, under <code>/admin</code> falls back to the Admin app's
- * {@link #ADMIN_FALLBACK}, and any other to the User app's {@link #FALLBACK}. <code>AppServlet</code> and
- * <code>AdminAppServlet</code> forget it once a signed-in page loads.
+ * (M6 spec 8.3, admin spec 6.2), or an old link in CE's path form, <code>/display/docId/N</code> or
+ * <code>/display/folderId/N</code> ({@link #rememberOldLink}, issue #345). A refused path, or a bare one, under
+ * <code>/admin</code> falls back to the Admin app's {@link #ADMIN_FALLBACK}, and any other to the User app's
+ * {@link #FALLBACK}. <code>AppServlet</code> and <code>AdminAppServlet</code> forget it once a signed-in page loads.
  */
 public final class ReturnPath {
 
@@ -33,6 +34,9 @@ public final class ReturnPath {
 
 	/** <code>/admin</code> itself, or anything under it: not <code>/administrator/</code> */
 	private static final Pattern ADMIN = Pattern.compile("/admin(?:[/?;].*)?", Pattern.DOTALL);
+
+	/** An old link in CE's path form, as {@link OldLink#displayPath()} writes one: digits only */
+	private static final Pattern OLD_LINK = Pattern.compile("/display/(?:docId|folderId)/[0-9]{1,18}");
 
 	private ReturnPath() {
 	}
@@ -60,13 +64,29 @@ public final class ReturnPath {
 	}
 
 	/**
+	 * Stores the deployed context path and the old link in CE's path form as {@link #ATTRIBUTE} in the HTTP session,
+	 * creating it, so the sign-in ends where the link leads
+	 *
+	 * @param request the request to the sign-in page
+	 * @param link the old link its query names
+	 */
+	public static void rememberOldLink(HttpServletRequest request, OldLink link) {
+		String path = link.displayPath();
+		if (!OLD_LINK.matcher(path).matches())
+			throw new IllegalArgumentException("Not an old link's path: " + path);
+		request.getSession(true).setAttribute(ATTRIBUTE, request.getServletContext().getContextPath() + path);
+	}
+
+	/**
 	 * @param stored the HTTP session's {@link #ATTRIBUTE}, or null
 	 * @return true if it's a return path into the User app or the Admin app still waiting for a sign-in, which only
-	 *         {@link #remember} stores; false for none, or for an earlier landing such as <code>frontend.jsp</code>
+	 *         {@link #remember} stores, or to an old link, which only {@link #rememberOldLink} stores; false for
+	 *         none, or for an earlier landing such as <code>frontend.jsp</code>
 	 */
 	public static boolean waiting(Object stored, HttpServletRequest request) {
 		String context = request.getServletContext().getContextPath();
 		return stored instanceof String path
-				&& (path.startsWith(context + FALLBACK) || path.startsWith(context + ADMIN_FALLBACK));
+				&& (path.startsWith(context + FALLBACK) || path.startsWith(context + ADMIN_FALLBACK)
+						|| path.startsWith(context) && OLD_LINK.matcher(path.substring(context.length())).matches());
 	}
 }

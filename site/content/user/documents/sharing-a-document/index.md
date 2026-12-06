@@ -16,8 +16,9 @@ anyone who has the link can download the document until the ticket ends, without
 the document itself.
 {{< /callout >}}
 
-To point a colleague at a document, you don't need a ticket: send them the **Details** link beside **Permalink** on
-the document's **Properties** tab. They sign in to open it, and see it only if they're allowed to.
+To point a colleague at a document, you don't need a ticket: in the app, choose **Copy Link** and send them the
+address (see [Copying a Link](../../finding-documents/finding-by-doc-number/#copying-a-link)). They sign in to open
+it, and see it only if they're allowed to. The Classic Interface's **Permalink** opens the document in the app too.
 
 ## Making a Ticket
 

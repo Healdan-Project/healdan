@@ -107,7 +107,7 @@ public record DemoManifest(List<GroupSpec> groups, List<UserSpec> users, List<Cl
 	public record Step(int day, String time, String as, @JsonProperty("do") String action, String key,
 			String matter, String folder, String file, String name, String doc, String target, String author,
 			String typist, @JsonProperty("class") String docClass, String subclass, String comments,
-			List<String> tags, boolean release, String text, String subject, List<String> to, String password) {
+			List<String> tags, boolean release, String text, String subject, List<String> to) {
 		public Step {
 			tags = orEmpty(tags);
 			to = orEmpty(to);

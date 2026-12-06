@@ -105,8 +105,9 @@ public class StoredRows implements PreUpdateEventListener {
 	 *
 	 * @param folderId its folder
 	 * @param fileName its file name
+	 * @param password its password's hash, null or empty for none
 	 */
-	public record DocumentRow(Long folderId, String fileName) {
+	public record DocumentRow(Long folderId, String fileName, String password) {
 
 		/**
 		 * @param document the document
@@ -114,7 +115,16 @@ public class StoredRows implements PreUpdateEventListener {
 		 */
 		public static DocumentRow of(Document document) {
 			return new DocumentRow(document.getFolder() != null ? document.getFolder().getId() : null,
-					document.getFileName());
+					document.getFileName(), document.getPassword());
+		}
+
+		/**
+		 * Leaves the hash out, so that a row in a log or a failed assertion shows nothing of it
+		 */
+		@Override
+		public String toString() {
+			return "DocumentRow[folderId=%s, fileName=%s, password=%s]".formatted(folderId, fileName,
+					password == null || password.isEmpty() ? "none" : "set");
 		}
 	}
 
@@ -227,8 +237,9 @@ public class StoredRows implements PreUpdateEventListener {
 				sessionMap(folders, event.getSession()).putIfAbsent(id, row);
 			} else {
 				Folder folder = (Folder) old[names.indexOf("folder")];
-				sessionMap(documentRows, event.getSession()).putIfAbsent(id, new DocumentRow(
-						folder != null ? folder.getId() : null, (String) old[names.indexOf("fileName")]));
+				sessionMap(documentRows, event.getSession()).putIfAbsent(id,
+						new DocumentRow(folder != null ? folder.getId() : null, (String) old[names.indexOf("fileName")],
+								(String) old[names.indexOf("password")]));
 			}
 		} catch (RuntimeException e) {
 			log.warn("Cannot record the row of {} {} before its update", entity.getClass().getSimpleName(), id, e);
@@ -298,10 +309,10 @@ public class StoredRows implements PreUpdateEventListener {
 		Map<Long, DocumentRow> written = currentMap(documentRows);
 		if (written != null && written.containsKey(documentId))
 			return written.get(documentId);
-		List<DocumentRow> found = jdbc.query("select ld_folderid, ld_filename from ld_document where ld_id = ?",
-				(rs, i) -> {
+		List<DocumentRow> found = jdbc.query(
+				"select ld_folderid, ld_filename, ld_password from ld_document where ld_id = ?", (rs, i) -> {
 					long folderId = rs.getLong(1);
-					return new DocumentRow(rs.wasNull() ? null : folderId, rs.getString(2));
+					return new DocumentRow(rs.wasNull() ? null : folderId, rs.getString(2), rs.getString(3));
 				}, documentId);
 		return found.isEmpty() ? null : found.get(0);
 	}

@@ -167,6 +167,57 @@ describe('ConfirmRelease', () => {
     expect(props.onConfirm).toHaveBeenCalledOnce()
   })
 
+  it('names the check-outs from this web page in one sentence after the computers\' warning, as one warning covers both', async () => {
+    show([laytime, capTable])
+    const dialog = await screen.findByRole('alertdialog', { name: 'Release Laytime Calculation – MV Northern Star.xlsx from MacBook?' })
+    expect(within(dialog).queryByText(capTable.name)).toBeNull()
+    expect(
+      within(dialog).getByText("It also releases 1 document checked out from this web page: changes to your copy that you haven't checked in to Healdan will be lost too."),
+    ).toBeTruthy()
+    expect(within(dialog).getByText("To keep them, upload your copy as a new version of the document once it's released.")).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Release 2 Documents' })).toBeTruthy()
+  })
+
+  // The owner's rule (#345): every release asks, the web page's too, in a short warning
+  describe("the web page's own check-outs", () => {
+    const notes = target({ docNumber: 10421, name: 'Board Minutes – Draft.docx', hold: capTable.hold }, undefined)
+
+    it('warns that changes to the copy not checked in are lost, and how to keep them', async () => {
+      show([capTable])
+      const dialog = await screen.findByRole('alertdialog', { name: 'Release Cap Table – Series A.xlsx?' })
+      expect(within(dialog).getByText("Changes to your copy that you haven't checked in to Healdan will be lost.").tagName).toBe('STRONG')
+      expect(within(dialog).getByText("To keep them, upload your copy as a new version of the document once it's released.")).toBeTruthy()
+      // No computer, so no list, no Signed-in Devices
+      expect(within(dialog).queryByRole('list')).toBeNull()
+      expect(within(dialog).queryByRole('button', { name: 'Signed-in Devices' })).toBeNull()
+      expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Release Document', 'Cancel'])
+      expect(globalThis.document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await expectNoAxeViolations(dialog)
+    })
+
+    it('counts and names several', async () => {
+      show([capTable, notes])
+      const dialog = await screen.findByRole('alertdialog', { name: 'Release 2 Documents?' })
+      expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual([capTable.name, notes.name])
+      expect(within(dialog).getByText("Changes to your copies that you haven't checked in to Healdan will be lost.")).toBeTruthy()
+      expect(within(dialog).getByText("To keep them, upload each copy as a new version of its document once they're released.")).toBeTruthy()
+      expect(within(dialog).getByRole('button', { name: 'Release 2 Documents' })).toBeTruthy()
+    })
+
+    it('releases with the red button, and nothing on Enter, Esc or Cancel', async () => {
+      const byEnter = show([capTable])
+      await screen.findByRole('alertdialog')
+      await userEvent.keyboard('{Enter}')
+      expect(byEnter.onConfirm).not.toHaveBeenCalled()
+      expect(byEnter.onCancel).toHaveBeenCalled()
+      byEnter.unmount()
+
+      const byButton = show([capTable])
+      await userEvent.click(await screen.findByRole('button', { name: 'Release Document' }))
+      expect(byButton.onConfirm).toHaveBeenCalledOnce()
+    })
+  })
+
   it('Signed-in Devices calls onShowDevices', async () => {
     const props = show([laytime])
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Signed-in Devices' }))

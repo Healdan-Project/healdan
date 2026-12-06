@@ -98,8 +98,9 @@ describe('Check Out, Check In and Release in the details', () => {
     expect(value(await info(), 'User')).toBe('Priya Nair (You)')
     expect(api.callsTo('POST /v1/documents/10388/checkout')).toHaveLength(1)
     expect(within(await details()).queryByRole('button', { name: 'Check Out' })).toBeNull()
-    expect(within(await details()).getByRole('button', { name: 'Check In' })).toBeTruthy()
-    expect(within(await details()).getByRole('button', { name: 'Release' })).toBeTruthy()
+    // Inside the card, as they act on what it shows
+    expect(within(await info()).getByRole('button', { name: 'Check In' })).toBeTruthy()
+    expect(within(await info()).getByRole('button', { name: 'Release…' })).toBeTruthy()
   })
 
   it("shows who has someone else's check-out, and offers no Check Out or take-over", async () => {
@@ -151,7 +152,7 @@ describe('Check Out, Check In and Release in the details', () => {
     expect(within(await details()).queryByRole('button', { name: /Check Out|Check In|Release/ })).toBeNull()
   })
 
-  it('releases your own web check-out', async () => {
+  it('releases your own web check-out, after the warning', async () => {
     let doc = document({ ...letter, hold: held() })
     const { api } = await renderApp(
       '/folders/7?sel=10388',
@@ -160,27 +161,31 @@ describe('Check Out, Check In and Release in the details', () => {
         'DELETE /v1/documents/10388/checkout': () => (doc = document({ ...letter, hold: null })),
       }),
     )
-    await userEvent.click(await button('Release'))
+    await userEvent.click(await button('Release…'))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: `Release ${letter.name}?` })).getByRole('button', { name: 'Release Document' }))
 
     await waitFor(async () => expect(within(await details()).queryByRole('group', { name: 'Check-Out Info' })).toBeNull())
     expect(api.callsTo('DELETE /v1/documents/10388/checkout')).toHaveLength(1)
     expect(await button('Check Out')).toBeTruthy()
   })
 
-  it('keeps Release focusable while it works, as Chromium moves the focus off a disabled button, and takes no second press', async () => {
+  it('keeps Release… focusable while it works, as Chromium moves the focus off a disabled button, and takes no second press', async () => {
     let answer: (value: ReturnType<typeof document>) => void = () => {}
     const { api } = await renderApp(
       '/folders/7?sel=10388',
       routes(document({ ...letter, hold: held() }), { 'DELETE /v1/documents/10388/checkout': () => new Promise((resolve) => (answer = resolve)) }),
     )
-    const release = (await button('Release')) as HTMLButtonElement
+    const release = (await button('Release…')) as HTMLButtonElement
     release.focus()
     await userEvent.keyboard('{Enter}')
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: `Release ${letter.name}?` })).getByRole('button', { name: 'Release Document' }))
 
     await waitFor(() => expect(release.getAttribute('aria-disabled')).toBe('true'))
     expect(release.disabled).toBe(false)
-    expect(globalThis.document.activeElement).toBe(release)
+    await waitFor(() => expect(globalThis.document.activeElement).toBe(release))
+    // A press while it works opens no second warning
     await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('alertdialog', { name: /^Release/ })).toBeNull()
     expect(api.callsTo('DELETE /v1/documents/10388/checkout')).toHaveLength(1)
     await act(async () => answer(document({ ...letter, hold: null })))
   })
@@ -218,7 +223,7 @@ describe('Check Out, Check In and Release in the details', () => {
     const showsLetter = cacheMessage(queryClient, 10500, 10388)
     const showsOther = cacheMessage(queryClient, 10501, 10999)
     await userEvent.click(await button('Check Out'))
-    await button('Release')
+    await button('Release…')
     expect(queryClient.getQueryState(showsLetter)?.isInvalidated).toBe(false)
 
     const input = (await details()).querySelector<HTMLInputElement>('input[type="file"]')!

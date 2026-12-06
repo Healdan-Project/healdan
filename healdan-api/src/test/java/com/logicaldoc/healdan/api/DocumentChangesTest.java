@@ -516,9 +516,8 @@ public class DocumentChangesTest extends ApiTestCase {
 	@Test
 	public void testPasswordProtectedDocumentIsRefusedOnEachRoute() throws Exception {
 		Document d = file("a.docx");
-		DocumentHistory history = fx.documentHistory(boss);
-		history.setEvent(DocumentEvent.CHANGED);
-		DocumentDAO.get().setPassword(d.getId(), "S3cret-pw!", history);
+		// Healdan refuses giving one a password now: a document protected before it
+		HealdanFixtures.protectFromBefore(d, "S3cret-pw!");
 		DbSnapshot before = fx.snapshot();
 
 		for (ApiResponse refused : List.of(rename(d, "b.docx", token), move(d, drafts.getId(), token),
