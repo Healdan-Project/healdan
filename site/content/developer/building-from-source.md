@@ -27,7 +27,7 @@ builds it for you. This page is for working on the code.
 ## Commands
 
 ```bash
-mvn -B -ntp -DskipTests install                            # the whole build, as the Docker image runs it
+mvn -B -ntp -DskipTests install                            # the whole build, which the Docker image runs in three parts
 mvn -B -ntp -pl logicaldoc-webapp -am -DskipTests package  # the deployable WAR, in logicaldoc-webapp/target/
 docker/tests/test-db.sh start                              # the PostgreSQL Healdan's tests run on (see Tests)
 mvn -pl healdan-core test                                  # healdan-core's tests
@@ -92,6 +92,14 @@ of your own: `frontend-maven-plugin` downloads the Node version that `healdan-we
 
 - **`-Dhealdan.web.skip=true`** skips all of that. The jar then holds none of the three, and `/app/` and `/signin/`
   answer `503`, as `/admin/` does an administrator. Use it when you aren't working on the apps, as CI's `build` check does.
+- **The Docker image's build** runs Maven through `docker/maven-build.sh`, which builds the apps beside the other
+  modules, not after the GWT compile: a Maven of their own runs `healdan-web`'s three `frontend-maven-plugin`
+  executions, by their ids in `healdan-web/pom.xml` (`install-node-and-npm`, `npm-ci` and `npm-run-build`), while a
+  second installs every module but `healdan-web` and `logicaldoc-webapp`, then a third builds those two with
+  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. That saved about a minute in CI. The script
+  first checks the POM has exactly those three executions, so one added or renamed there fails the image's build. On a
+  machine with less than 12 GB of memory it runs the apps' build first, on its own, as beside the GWT compile it could
+  run out.
 - **`npm ci --ignore-scripts`** installs the packages exactly as the lockfile records them, and runs none of their
   install scripts. The build tools' binaries come from platform packages, so nothing needs a script. The
   workspace's `.npmrc` sets `ignore-scripts` and `save-exact`, so your own `npm install` runs none either and pins

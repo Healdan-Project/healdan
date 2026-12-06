@@ -15,8 +15,8 @@ FROM ${MAVEN_IMAGE} AS build
 WORKDIR /src
 COPY docker/maven-settings.xml /root/.m2/settings.xml
 # Container files, the Dockerfile itself and top-level docs are excluded so editing them does not re-run Maven on a
-# builder that has this stage cached (docker/with-build-ca.sh, which the Maven step mounts, does). CI's layer cache keeps
-# only the final image's layers, so CI runs it again.
+# builder that has this stage cached (docker/with-build-ca.sh and docker/maven-build.sh, which the Maven step mounts,
+# do). CI's layer cache keeps only the final image's layers, so CI runs it again.
 COPY --exclude=docker --exclude=Dockerfile --exclude=.dockerignore --exclude=.gitignore --exclude=*.md . .
 # The cache mount keeps only third-party dependencies: the reactor's own artifacts (com/logicaldoc, about half its
 # size) are rebuilt every time. Docker CI saves the mount between runs (.github/workflows/docker-image.yml). It's
@@ -28,14 +28,17 @@ COPY --exclude=docker --exclude=Dockerfile --exclude=.dockerignore --exclude=.gi
 # is neither in the layer nor in the cache key, so CI's build and the image are the same either way.
 # Give transient HTTP failures two retries. Maven Resolver skips a retry if the delay would exceed five seconds,
 # including when a repository sends a long Retry-After header (#302).
+# docker/maven-build.sh runs the install as three Mavens, so that healdan-web's Node build, the web apps, runs beside
+# the other modules, not after them: about a minute less in CI.
 RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
     --mount=type=cache,target=/root/.npm \
     --mount=type=secret,id=build_ca \
     --mount=type=bind,source=docker/with-build-ca.sh,target=/tmp/with-build-ca.sh \
-    sh /tmp/with-build-ca.sh mvn -B -ntp -itr -DskipTests \
+    --mount=type=bind,source=docker/maven-build.sh,target=/tmp/maven-build.sh \
+    sh /tmp/with-build-ca.sh sh /tmp/maven-build.sh -B -ntp -itr -DskipTests \
       -Daether.connector.http.retryHandler.count=2 \
       -Daether.connector.http.retryHandler.interval=1000 \
-      -Daether.connector.http.retryHandler.intervalMax=5000 install \
+      -Daether.connector.http.retryHandler.intervalMax=5000 \
  && rm -rf /root/.m2/repository/com/logicaldoc
 RUN mkdir -p /build/ROOT \
  && cd /build/ROOT \

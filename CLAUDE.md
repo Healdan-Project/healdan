@@ -56,7 +56,7 @@ This file holds what applies everywhere. Guidance for one part of the repository
 You need JDK 25 and Maven 3.9+, Docker for the `healdan-*` modules' test database (below), and on x86-64 a processor with AVX2 (x86-64-v3): `healdan-web`'s build runs Vite 8, whose Rolldown binary dies with `Illegal instruction` (exit 132) without it, as it does on a VM with QEMU's default processor type (the Install manual's Troubleshooting has the fix; `-Dhealdan.web.skip=true` skips that build). The JDK is the one the `Dockerfile`'s `MAVEN_IMAGE` and `TOMCAT_IMAGE` name; CI's `build` check reads it from there and fails if the two differ. `source.level` in `logicaldoc-parent/pom.xml` sets the Java language level, and the GWT client compiles at source level 17. The build uses Central, Healdan's copies of LogicalDOC and Jakarta OpenCMIS artifacts, and Terracotta's statistics library and its parent POM. CI and the Docker build use `docker/maven-settings.xml` and pass `-itr` to ignore repositories from transitive dependencies. For local builds, copy the settings file to `~/.m2/settings.xml` or pass `-s docker/maven-settings.xml`.
 
 ```bash
-mvn -B -ntp -DskipTests install                          # full reactor build (what the Docker image runs)
+mvn -B -ntp -DskipTests install                          # full reactor build (what the Docker image runs, in three parts)
 mvn -B -ntp -pl logicaldoc-webapp -am -DskipTests package # deployable WAR -> logicaldoc-webapp/target/*.war
 mvn -pl logicaldoc-core test                              # one module's tests (sibling modules must be installed first)
 mvn -pl logicaldoc-core test -Dtest=DocumentManagerTest   # one test class
