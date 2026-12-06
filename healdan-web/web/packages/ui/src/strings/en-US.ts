@@ -568,6 +568,7 @@ export const enUS = {
   'problems.held-elsewhere': "It's checked out on another of your devices.",
   'problems.not-held': "You don't have it checked out.",
   'problems.version-moved': 'Someone saved a newer version.',
+  'problems.already-current': "That version's file is already the current one.",
   'problems.filing-rule': "That can't be filed there.",
   'problems.already-filed': "That's already filed in this {matterLower}.",
   'problems.filing-in-progress': "That's being filed. Try again in a moment.",

@@ -2107,6 +2107,70 @@ paths:
                 $ref: '#/components/schemas/DocumentView'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/documents/{docNumber}/versions/{version}/restore:
+    post:
+      operationId: restoreVersion
+      summary: Restore an earlier version's file
+      description: |
+        Makes an earlier version's file the document's new version, at the
+        top of its timeline, and returns the document. Nothing between is
+        lost. It takes no body.
+
+        The file restored is the row's `fileVersion`, so a row that kept its
+        file (a change of properties, a move or a rename) restores the file
+        it shows. It's stored as a save is, as a snapshot (2.1 becomes 2.2),
+        with the comment `Restored from Version {version}`, and stamped with
+        its new number as a save's file is (see `saveVersion`). The
+        document's properties, name and folder don't change, but when the
+        old file's extension isn't the document's, the name takes the old
+        one, as the content is that kind again: version 1.0 of a `Lease.doc`
+        that's `Lease.docx` now makes it `Lease.doc`.
+
+        The document is checked out to the caller, checked in with the file,
+        and so left free. Two saves or restores of one document are applied
+        one after the other.
+
+        Nothing is changed unless every check passes. They run in this
+        order, and the first that fails gives the answer:
+
+        1. `404 not-found` for a document the caller can't read, or a
+           version it doesn't have.
+        2. `403 forbidden` without the Write permission, and for a document
+           protected by a password (see `saveVersion`).
+        3. `409 checked-out` or `409 locked`, with the `hold`, for any hold,
+           the caller's own check-out included: check it in or release it
+           first. `409 held-elsewhere` when the caller has it checked out on
+           another device, with the `hold` and `lastSaved`.
+        4. `409 refused` for an immutable or an archived document.
+        5. `409 already-current` when the version's file is the document's
+           current one.
+
+        `503 storage-unreachable` when the old file is in storage that
+        can't be reached. A rule that refuses the check-in is `409 refused`,
+        or `409 already-filed`, with the copy as `document`, when the old
+        file is an email of another message than the document's, which the
+        document's matter already holds in a copy the caller can read.
+        Either way the document is left as it was. After those, and after
+        any other failure, the check-out the restore made is released, so
+        the document is never left held.
+      tags: [Documents]
+      parameters:
+        - $ref: '#/components/parameters/DocNumber'
+        - name: version
+          in: path
+          required: true
+          description: A row's `version` from the document's timeline (`listVersions`), such as `1.2`
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The document, at its new version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentView'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/documents/{docNumber}/properties:
     get:
       operationId: getProperties
@@ -3152,7 +3216,7 @@ components:
         code:
           type: string
           description: What clients switch on.
-          examples: [bad-request, unauthenticated, sign-in-failed, password-expired, forbidden, token-only, web-session-only, web-session-refused, not-found, not-browsable, checked-out, locked, held-elsewhere, not-held, version-moved, filing-rule, not-renamable, not-deletable, not-movable, admins-only, items-not-allowed, name-taken, place-gone, already-filed, filing-in-progress, immutable, refused, too-large, validation, too-many-attempts, storage-unreachable, no-preview, not-an-email, server-error]
+          examples: [bad-request, unauthenticated, sign-in-failed, password-expired, forbidden, token-only, web-session-only, web-session-refused, not-found, not-browsable, checked-out, locked, held-elsewhere, not-held, version-moved, already-current, filing-rule, not-renamable, not-deletable, not-movable, admins-only, items-not-allowed, name-taken, place-gone, already-filed, filing-in-progress, immutable, refused, too-large, validation, too-many-attempts, storage-unreachable, no-preview, not-an-email, server-error]
         fields:
           type: array
           items:

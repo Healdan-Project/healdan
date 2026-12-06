@@ -63,8 +63,8 @@ import jakarta.ws.rs.core.Response;
 
 /**
  * A document's timeline, {@code GET /v1/documents/{docNumber}/versions}
- * (spec section 6.4), and saving new content to it with {@code POST} (section
- * 6.6).
+ * (spec section 6.4), saving new content to it with {@code POST} (section
+ * 6.6), and restoring an earlier version's file ({@link VersionRestore}).
  */
 @Component
 @Path("/v1/documents/{docNumber: [0-9]+}/versions")
@@ -211,6 +211,20 @@ public class VersionResource {
 	}
 
 	/**
+	 * Restores an earlier version's file as the document's new version
+	 * ({@link VersionRestore#restore})
+	 *
+	 * @param docNumber the doc #
+	 * @param version a row's {@code version}, as the timeline lists it
+	 * @return the document, at its new version
+	 */
+	@POST
+	@Path("{version}/restore")
+	public DocumentView restore(@PathParam("docNumber") long docNumber, @PathParam("version") String version) {
+		return VersionRestore.restore(docNumber, version, Caller.current());
+	}
+
+	/**
 	 * The save itself, under the document's lock
 	 */
 	private static DocumentView save(long docNumber, NewVersion request, Attachment file, Caller caller)
@@ -264,9 +278,7 @@ public class VersionResource {
 
 			// The file carries the number it's stored as (M3 spec section 9.7), after every check
 			boolean major = VERSION.equals(request.kind());
-			String next = nextVersion(document, major);
-			String docId = next != null ? DocIdStamper.value(docNumber, next) : null;
-			boolean stamped = docId != null && DocIdStamper.stamp(upload.toPath(), Uploads.extension(name), docId);
+			String stamped = stamp(document, docNumber, upload, name, major);
 
 			// The checks above leave it free or checked out to the caller, held here if on any device
 			String app = devices.current(document).map(HoldDevice::getApp).orElse(null);
@@ -282,9 +294,7 @@ public class VersionResource {
 			if (Boolean.TRUE.equals(request.keepCheckedOut()))
 				checkOutAgain(document.getId(), session, docNumber);
 			Document saved = DocumentDAO.get().findById(document.getId());
-			// The web page can change the properties in the moment before the check-in, which moves version on
-			if (stamped && !docId.equals(DocIdStamper.value(docNumber, saved.getFileVersion())))
-				log.warn("Document #{} v{} was stamped {}", docNumber, saved.getFileVersion(), docId);
+			checkStamp(stamped, docNumber, saved);
 			/*
 			 * The first save through the API records the device, and the check-in on closing ends its hold. The same
 			 * write keeps the save's id and version, now that the save is stored: under the document's lock, so a
@@ -301,6 +311,38 @@ public class VersionResource {
 		} finally {
 			FileUtils.deleteQuietly(upload);
 		}
+	}
+
+	/**
+	 * Stamps the file with the doc # and the version it will be stored as (M3
+	 * spec section 9.7), when it's a Word or LibreOffice file that carries the
+	 * {@code Healdan Doc ID} property
+	 *
+	 * @param document the document, as read under its lock
+	 * @param docNumber its doc #
+	 * @param file the file to check in
+	 * @param name the name it's checked in under, whose extension says its kind
+	 * @param major whether the check-in takes the next major number
+	 * @return the value stamped; null when the file wasn't stamped
+	 */
+	static String stamp(Document document, long docNumber, File file, String name, boolean major) {
+		String next = nextVersion(document, major);
+		String docId = next != null ? DocIdStamper.value(docNumber, next) : null;
+		return docId != null && DocIdStamper.stamp(file.toPath(), Uploads.extension(name), docId) ? docId : null;
+	}
+
+	/**
+	 * Logs a stamp the check-in's version doesn't match: the web page can
+	 * change the properties in the moment before the check-in, which moves
+	 * version on
+	 *
+	 * @param stamped what {@link #stamp} stamped, or null
+	 * @param docNumber the doc #
+	 * @param saved the document, read after the check-in
+	 */
+	static void checkStamp(String stamped, long docNumber, Document saved) {
+		if (stamped != null && !stamped.equals(DocIdStamper.value(docNumber, saved.getFileVersion())))
+			log.warn("Document #{} v{} was stamped {}", docNumber, saved.getFileVersion(), stamped);
 	}
 
 	/**
@@ -331,7 +373,7 @@ public class VersionResource {
 	 *         comes out of the future CE's check-in returns, which writes the
 	 *         version record
 	 */
-	private static DocumentFuture checkIn(long docId, long docNumber, File upload, String name, boolean major,
+	static DocumentFuture checkIn(long docId, long docNumber, File upload, String name, boolean major,
 			String comment, Session session) throws Exception {
 		User user = session.getUser();
 		Document read = DocumentDAO.get().findById(docId);

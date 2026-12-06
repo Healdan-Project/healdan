@@ -262,6 +262,7 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 409 | `held-elsewhere` | You have the document checked out on another of your devices. The problem adds the `hold` and `lastSaved`. A release can name the device in `elsewhere` (see [Check-Outs and Devices](#check-outs-and-devices)) |
 | 409 | `not-held` | A save with `ifHeld: true` found the document free, or, from a device, checked out where no device holds it: its check-out was released |
 | 409 | `version-moved` | A save with `ifVersion` found the document at another version. The problem adds the `document` |
+| 409 | `already-current` | `POST /documents/{docNumber}/versions/{version}/restore` for a version whose file is the document's current one (see [Restoring a Version](#restoring-a-version)) |
 | 409 | `not-renamable` | `PATCH /folders/{id}` on a Store or a matter's own folder, which takes the matter's name through Edit Matter |
 | 409 | `not-deletable`, `not-movable` | `DELETE /folders/{id}` or `POST /folders/{id}/move` on a Store or a matter's own folder, administrators too. The Admin app's routes delete them instead (`DELETE /v1/admin/stores/{id}` and `DELETE /v1/admin/matters/{id}`) and move a matter to another Store (`POST /v1/admin/matters/{id}/move`): see [The Admin App's Routes](#the-admin-apps-routes) |
 | 409 | `immutable` | A folder delete found an immutable document inside, administrators too |
@@ -346,7 +347,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move` and `DELETE /documents/{docNumber}` |
 | Email | `POST /emails/inspect` for what is in an `.eml`, `POST /emails` to file it with its attachments, `GET /emails?messageId=` for where its copies are; `GET /documents/{docNumber}/message` and its `/body`, `/parts/{id}` and `POST /attachments/{id}/file` for reading a filed email |
-| Check-out and saves | `POST` and `DELETE /documents/{docNumber}/checkout`, `POST /documents/{docNumber}/versions`; `GET /me/checkouts` |
+| Check-out and saves | `POST` and `DELETE /documents/{docNumber}/checkout`, `POST /documents/{docNumber}/versions`, `POST /documents/{docNumber}/versions/{version}/restore`; `GET /me/checkouts` |
 | The Trash | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `DELETE /trash` |
 | Favorites | `GET` and `POST /me/favorites`, `PATCH` and `DELETE /me/favorites/{id}`: the user's bookmarks, apart from My Matters |
 
@@ -772,6 +773,33 @@ Nothing is stored unless every check passes. They run in this order, and the fir
 A rule that refuses the check-in itself is `409 refused`. A new version that is an email of another message than the
 document's is `409 already-filed` when the document's matter holds that message in a copy you can read. Either way the
 document is left as it was, and checked out to you.
+
+## Restoring a Version
+
+`POST /documents/{docNumber}/versions/{version}/restore`, with no body, makes an earlier version's file the document's
+new version, at the top of its timeline, and answers `200` with the document. Nothing between is lost. `{version}` is
+a row's `version` from `GET /documents/{docNumber}/versions`, and the file restored is that row's `fileVersion`, so a
+row that kept its file (a change of properties, a move or a rename) restores the file it shows.
+
+It's stored as a save is: a snapshot (2.1 becomes 2.2), stamped with its new number when it's a Word or LibreOffice
+file that carries the doc ID (see [Doc IDs in Word and LibreOffice Files](#doc-ids-in-word-and-libreoffice-files)),
+with the comment `Restored from Version {version}`. The document's properties, name and folder don't change, but a
+name whose extension isn't the old file's takes the old one, as the content is that kind again: restoring version 1.0
+of a `Lease.doc` that's now `Lease.docx` makes it `Lease.doc` again.
+
+The checks run in this order, and the first that fails gives the answer, changing nothing:
+
+1. read access and the version (`404`);
+2. the Write permission (`403`);
+3. any hold (`409 checked-out` or `locked`), your own check-out included: check it in or release it first; your
+   check-out on another device is `409 held-elsewhere`;
+4. an immutable or archived document (`409 refused`);
+5. a version whose file is the current one (`409 already-current`).
+
+Storage that can't be reached is `503 storage-unreachable`. The restore checks the document out to you and checks it
+in with the file. A rule that refuses the check-in is `409 refused`, or `409 already-filed` when the old file is an
+email of another message that the document's matter holds in a copy you can read; the document is left as it was.
+Whatever fails, the check-out the restore made is released, so the document is never left held.
 
 ## Filing Email
 
