@@ -466,23 +466,28 @@ describe('Check-Out Info', () => {
     expect(rows(section)).toEqual({ User: 'Alex Marsh', 'Check-Out Time': formatDateTime(since), Application: 'Excel', Computer: 'Healdan Helper on MacBook' })
   })
 
-  // Web polish spec 5.2: the group ends at Copy Link while it's held; the hold's own actions keep their words
-  it('ends the group at Copy Link while the document is held, with Check-Out Info and its labelled actions after it', async () => {
+  // Web polish spec 5.2: the group ends at Copy Link while it's held; the hold's own actions keep their words, inside the
+  // card, as they act on what it shows (#345, as Lock Info's Unlock is)
+  it('ends the group at Copy Link while the document is held, with Check-Out Info and its labelled actions inside it after it', async () => {
     const section = await sectionOf(held({}))
     const panel = await details()
     const group = within(panel).getByRole('group', { name: 'Document Actions' })
     expect(within(group).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Preview', 'Open', 'Download', 'Copy Link'])
     expect(group.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(panel).getByRole('button', { name: 'Check In' }).textContent).toBe('Check In')
-    expect(within(panel).getByRole('button', { name: 'Release' }).textContent).toBe('Release')
+    expect(within(section).getAllByRole('button').map((button) => button.textContent)).toEqual(['Check In', 'Release…'])
   })
 
-  it('shows your own check-out from the web page with User and Check-Out Time, over Check In and Release', async () => {
+  it('shows your own check-out from the web page with User and Check-Out Time, over Check In and Release…', async () => {
     const section = await sectionOf(held({}))
     expect(rows(section)).toEqual({ User: 'Priya Nair (You)', 'Check-Out Time': formatDateTime(since) })
-    const checkIn = within(await details()).getByRole('button', { name: 'Check In' })
-    expect(section.compareDocumentPosition(checkIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(await details()).getByRole('button', { name: 'Release' })).toBeTruthy()
+    const checkIn = within(section).getByRole('button', { name: 'Check In' })
+    expect(within(section).getAllByRole('term').at(-1)!.compareDocumentPosition(checkIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(section).getByRole('button', { name: 'Release…' })).toBeTruthy()
+  })
+
+  it("has no buttons in someone else's Check-Out Info", async () => {
+    const section = await sectionOf(held({ by: { id: 9, name: 'Alex Marsh' } }))
+    expect(within(section).queryByRole('button')).toBeNull()
   })
 
   it('is Lock Info for a lock, with its Lock Time', async () => {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDate, formatDateTime, formatDay, formatSize, formatVersion, initials } from './format'
+import { formatCount, formatDate, formatDateAndTime, formatDateTime, formatDay, formatSize, formatVersion, initials } from './format'
 
 describe('formatDate', () => {
   it("shows today's time", () => {
@@ -30,7 +30,17 @@ describe('formatDate', () => {
     for (const bad of ['', 'not a date']) {
       expect(formatDate(bad)).toBe('')
       expect(formatDateTime(bad)).toBe('')
+      expect(formatDateAndTime(bad)).toBeUndefined()
     }
+  })
+
+  it('gives the date and the time apart in formatDateAndTime, as formatDateTime writes them', () => {
+    const other = new Date(2026, 10, 7, 10, 14)
+    const parts = formatDateAndTime(other.toISOString())
+    expect(parts?.date).toBe(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(other))
+    expect(parts?.date).toContain('2026')
+    expect(parts?.time).toMatch(/10:14/)
+    expect(parts?.time).not.toContain('2026')
   })
 })
 

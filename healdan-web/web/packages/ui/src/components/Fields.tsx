@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useId, type Ref } from 'react'
+import { useId, type ReactNode, type Ref } from 'react'
 import { FieldError, Input, Label, Text, TextArea, TextField as AriaTextField } from 'react-aria-components'
 import styles from './Fields.module.css'
 import hiddenStyles from './VisuallyHidden.module.css'
@@ -10,8 +10,8 @@ interface FieldProps {
   label: string
   /** A required field has a mark after its label, and says so to a screen reader */
   required?: boolean
-  /** What is wrong with it, shown under it and tied to it for a screen reader */
-  error?: string
+  /** What is wrong with it, shown under it and tied to it for a screen reader: a sentence, or a short list of them */
+  error?: ReactNode
 }
 
 export interface TextFieldProps extends FieldProps {
@@ -23,10 +23,12 @@ export interface TextFieldProps extends FieldProps {
    */
   type?: 'text' | 'number' | 'password'
   /**
-   * What the browser may fill the field with: `off` for a code such as a key, and `new-password` for a secret that isn't the
-   * person's own, so a password manager doesn't offer theirs. Either also keeps the spelling checker off it
+   * What the browser may fill the field with: `off` for a code such as a key; `current-password` for the person's own
+   * password, which a password manager fills; and `new-password` for a secret that isn't the person's own, so a password
+   * manager doesn't offer theirs, or the new password they choose, which it offers to make. Each also keeps the spelling
+   * checker off it
    */
-  autoComplete?: 'off' | 'new-password'
+  autoComplete?: 'off' | 'current-password' | 'new-password'
   /** A line under the field that says more of it, such as its limits, which a screen reader reads after its name */
   description?: string
   /** The keyboard a phone shows; `decimal` for a number typed as text, which a form can then check itself */
@@ -37,6 +39,8 @@ export interface TextFieldProps extends FieldProps {
   multiline?: boolean
   /** How many lines a multi-line field shows before it scrolls; 3 by default */
   rows?: number
+  /** For moving the focus to a one-line field's box, as to the field a refusal names */
+  inputRef?: Ref<HTMLInputElement>
 }
 
 function Mark({ required }: { required?: boolean }) {
@@ -48,7 +52,7 @@ function Mark({ required }: { required?: boolean }) {
 }
 
 /** A text field with its label above it: one line, or several when `multiline`. */
-export function TextField({ label, value, onChange, type = 'text', inputMode, autoComplete, description, autoFocus, required, error, multiline = false, rows = 3 }: TextFieldProps) {
+export function TextField({ label, value, onChange, type = 'text', inputMode, autoComplete, description, autoFocus, required, error, multiline = false, rows = 3, inputRef }: TextFieldProps) {
   return (
     <AriaTextField
       className={styles.field}
@@ -69,7 +73,7 @@ export function TextField({ label, value, onChange, type = 'text', inputMode, au
       {multiline ? (
         <TextArea className={`${styles.input} ${styles.multiline}`} inputMode={inputMode} rows={rows} />
       ) : (
-        <Input className={styles.input} inputMode={inputMode} step={type === 'number' ? 'any' : undefined} />
+        <Input ref={inputRef} className={styles.input} inputMode={inputMode} step={type === 'number' ? 'any' : undefined} />
       )}
       {/* Always there, hidden while empty: React Aria ties a description to the field only if it's there as the field first
           draws, and one can come later, as New Matter's next free number does */}

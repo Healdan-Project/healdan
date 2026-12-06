@@ -8,7 +8,7 @@ import { fieldErrors, messageFor } from '../frame/errors'
 import { keys, useMe } from '../queries'
 import { useApi } from '../services'
 import { invalidateDocumentLists } from './refresh'
-import { checkIn, checkOut, holdKey, holdState, RELEASE_KEY, type HoldState, type ReleaseTarget } from './checkout'
+import { checkIn, checkOut, holdKey, holdState, RELEASE_KEY, type HoldState, type ReleaseBatch } from './checkout'
 
 type DocumentView = components['schemas']['DocumentView']
 
@@ -21,15 +21,16 @@ export interface Checkout {
 }
 
 /**
- * Whether a check-out, check-in or release of any of the documents is under way: one of its own (holdKey), or a release
- * of several that includes it (RELEASE_KEY, whose variables are the documents it releases). Nothing with none.
+ * Whether a check-out, check-in, release or unlock of any of the documents is under way: one of its own (holdKey), or a
+ * release or unlock of several that includes it (RELEASE_KEY, whose variables name the documents it ends). Nothing with
+ * none.
  */
 export function useHoldsBusy(docNumbers: readonly number[]): boolean {
   const running = useIsMutating({
     mutationKey: ['hold'],
     predicate: (mutation) => {
       const which = mutation.options.mutationKey?.[1]
-      const touched = which === RELEASE_KEY[1] ? ((mutation.state.variables as readonly ReleaseTarget[] | undefined) ?? []).map((one) => one.docNumber) : [which]
+      const touched = which === RELEASE_KEY[1] ? ((mutation.state.variables as ReleaseBatch | undefined)?.targets ?? []).map((one) => one.docNumber) : [which]
       return touched.some((docNumber) => docNumbers.includes(docNumber as number))
     },
   })
@@ -37,8 +38,8 @@ export function useHoldsBusy(docNumbers: readonly number[]): boolean {
 }
 
 /**
- * Check Out and Check In for a document, which follow its `hold`; none is offered without a document. Release is the
- * ReleaseProvider's, which warns first when another of the person's computers holds the check-out. What the server says
+ * Check Out and Check In for a document, which follow its `hold`; none is offered without a document. Release and Unlock
+ * are the ReleaseProvider's, whose Release… always warns first. What the server says
  * is shown from the catalogue, and the document and every list that shows its hold are asked for again, whether it worked
  * or not, as a refusal usually means the hold isn't what the page showed. While one runs, or a release of the document,
  * each control that offers them is busy: the toolbar's, the details' and a right-click menu's alike.

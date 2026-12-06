@@ -10,7 +10,7 @@ import styles from './actions.module.css'
 export interface ConfirmReleaseProps {
   /**
    * The person's own check-outs, in the selection's order, each with ReleaseProvider's decision: those another of their
-   * computers holds (`elsewhere`), which are listed, and any the web page holds, which aren't
+   * computers holds (`elsewhere`), which are listed by computer, and any the web page holds
    */
   documents: ReleaseTarget[]
   onConfirm: () => void
@@ -78,15 +78,81 @@ function withButton(sentence: string, button: ReactNode): ReactNode {
 }
 
 /**
- * The warning before releasing check-outs that another of the person's computers holds (spec 5.4): what is released, by
- * computer, and that changes there which haven't reached Healdan are lost, which a screen reader reads as it opens.
- * The title counts what the computers hold, which is listed. The red button comes first, as in the app's other dialogs;
- * it names what it does and counts every document, the web page's too, which aren't listed. Cancel, after it, has the
- * focus, so Enter releases nothing, and Esc is Cancel.
+ * The warning before every release (spec 5.4; #345). For check-outs another of the person's computers holds: what is
+ * released, by computer, and that changes there which haven't reached Healdan are lost, which a screen reader reads as
+ * it opens. The title counts what the computers hold, which is listed, and any the web page holds are said after the
+ * loss, in a sentence of their own. With none on a computer it's the web page's short warning (WebRelease). The red
+ * button comes first, as in the app's other dialogs; it names what it does and counts every document. Cancel, after it,
+ * has the focus, so Enter releases nothing, and Esc is Cancel.
  */
-export function ConfirmRelease({ documents, onConfirm, onCancel, onShowDevices }: ConfirmReleaseProps) {
+export function ConfirmRelease(props: ConfirmReleaseProps) {
+  return byComputer(props.documents).length === 0 ? <WebRelease {...props} /> : <ComputerRelease {...props} />
+}
+
+/**
+ * The web page's own check-outs: changes to the person's copy that they haven't checked in are lost, and they can keep
+ * them by uploading the copy as a new version once it's released (a file dropped on a free document's row asks for one).
+ * A long working session ended by Release before the copy was checked in would otherwise be hard to get back into
+ * Healdan (the owner, #345).
+ */
+function WebRelease({ documents, onConfirm, onCancel }: ConfirmReleaseProps) {
+  const lossId = useId()
+  const one = documents.length === 1 ? documents[0] : undefined
+  return (
+    <Dialog
+      warning
+      title={one ? t('release.titleWeb', { name: one.name }) : plural('releaseWebTitle', documents.length)}
+      aria-describedby={lossId}
+      isOpen
+      onOpenChange={(open) => !open && onCancel()}
+    >
+      {(close) => (
+        <>
+          {!one && (
+            <ul className={styles.names}>
+              {documents.map((document) => (
+                <li key={document.docNumber}>{document.name}</li>
+              ))}
+            </ul>
+          )}
+          <div id={lossId} className={styles.releaseLoss}>
+            <p>
+              <strong>{plural('releaseWebLost', documents.length)}</strong>
+            </p>
+            <p>{plural('releaseWebKeep', documents.length)}</p>
+          </div>
+          <ReleaseButtons count={documents.length} close={close} onConfirm={onConfirm} />
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+/** The red button, which counts every document released, then Cancel, which has the focus */
+function ReleaseButtons({ count, close, onConfirm }: { count: number; close: () => void; onConfirm: () => void }) {
+  return (
+    <div className={styles.releaseActions}>
+      <Button
+        variant="danger"
+        onPress={() => {
+          close()
+          onConfirm()
+        }}
+      >
+        {plural('releaseConfirm', count)}
+      </Button>
+      <Button autoFocus onPress={close}>
+        {t('common.cancel')}
+      </Button>
+    </div>
+  )
+}
+
+function ComputerRelease({ documents, onConfirm, onCancel, onShowDevices }: ConfirmReleaseProps) {
   const lossId = useId()
   const computers = byComputer(documents)
+  // The web page's own, which the computers' lists leave out
+  const web = documents.filter((document) => !document.elsewhere).length
   // One computer is named throughout; two or more are "those computers", with a list for each
   const only = computers.length === 1 ? computers[0] : undefined
   const listed = computers.reduce((count, computer) => count + computer.documents.length, 0)
@@ -130,24 +196,17 @@ export function ConfirmRelease({ documents, onConfirm, onCancel, onShowDevices }
             </p>
             <p>{only ? plural('releaseNoMore', listed, { computer: only.name }) : plural('releaseNoMoreMany', listed)}</p>
             <p>{only ? plural('releaseRescue', listed) : t('release.rescueMany')}</p>
+            {web > 0 && (
+              <>
+                <p>{plural('releaseWebToo', web)}</p>
+                <p>{plural('releaseWebKeep', web)}</p>
+              </>
+            )}
           </div>
           <p className={styles.releaseNote}>
             {withButton(only ? t('release.stolenOne', { computer: only.name, devices: MARK }) : t('release.stolenMany', { devices: MARK }), devices)}
           </p>
-          <div className={styles.releaseActions}>
-            <Button
-              variant="danger"
-              onPress={() => {
-                close()
-                onConfirm()
-              }}
-            >
-              {plural('releaseConfirm', documents.length)}
-            </Button>
-            <Button autoFocus onPress={close}>
-              {t('common.cancel')}
-            </Button>
-          </div>
+          <ReleaseButtons count={documents.length} close={close} onConfirm={onConfirm} />
         </>
       )}
     </Dialog>

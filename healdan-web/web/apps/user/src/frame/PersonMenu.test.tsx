@@ -38,7 +38,7 @@ describe('the person menu', () => {
     const menu = await openMenu('Priya Nair')
     const items = await within(menu).findAllByRole('menuitem')
     const names = items.map((item) => item.textContent)
-    expect(names).toEqual(['Priya Nair', 'Signed-in Devices', 'Admin', 'Classic Interface', 'Sign Out'])
+    expect(names).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Admin', 'Classic Interface', 'Sign Out'])
     const admin = screen.getByRole('menuitem', { name: 'Admin' })
     expect(admin.getAttribute('href')).toBe('/admin/')
     // In the same window, as Classic Interface is
@@ -51,7 +51,7 @@ describe('the person menu', () => {
     const menu = await openMenu('Priya Nair')
     await within(menu).findByRole('menuitem', { name: 'Classic Interface' })
     expect(within(menu).queryByRole('menuitem', { name: 'Admin' })).toBeNull()
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Priya Nair', 'Signed-in Devices', 'Classic Interface', 'Sign Out'])
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Classic Interface', 'Sign Out'])
   })
 
   it('signs out: deletes the session, then goes to the sign-in page', async () => {

@@ -39,3 +39,32 @@
   outline-offset: var(--hd-focus-offset);
   box-shadow: 0 0 0 5px var(--hd-focus-ring);
 }
+
+/* The page at an address that isn't secure: Open the Secure Address, with the address it opens under it */
+.secure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--hd-space-2);
+  max-width: 36em;
+  padding: 0 var(--hd-space-5);
+}
+
+.address {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The Classic Interface, for administrators: a small link, as it's not where most people are going */
+.quiet {
+  color: var(--hd-accent-text);
+  font-size: var(--hd-font-size-small);
+}
+
+.quiet:focus-visible {
+  border-radius: var(--hd-radius-small);
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
