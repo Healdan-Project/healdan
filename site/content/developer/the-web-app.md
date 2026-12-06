@@ -131,8 +131,8 @@ under `/api/v1/admin` (see the [API](../api/#the-admin-apps-routes)).
 - **Its addresses** are listed in `addresses.ts` (the spec's section 6.3). LogicalDOC's `UrlRewriteFilter` isn't
   anchored at the start of a path, and a sign-in doesn't land on some return paths (`BrowserSignIn`, which keeps
   `login.jsp`'s rule: none with `/ace/`, `/sc/` or `/info` in it, or that ends in `/frontend`), so `addresses.test.ts`
-  fails on an address, routed or listed, with a segment `login`, `setup`, `frontend`, `license`, `sessions`, `mobile`, `view`,
-  `webform`, `sc` or `ace`, or one starting `info`, or that ends in a slash, `/admin/` apart.
+  fails on an address, routed or listed, with a segment `login`, `setup`, `frontend`, `license`, `sessions`, `mobile`,
+  `view`, `webform`, `sc` or `ace`, or one starting `info`, or that ends in a slash, `/admin/` apart.
 - **Its words** are a catalogue of its own, over the shared one (see [The Catalogue](#the-catalogue)), so the User
   app never downloads them.
 - **No PDF.js.** It previews no document, and its page's policy allows no worker (`worker-src 'none'`), so its build

@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
@@ -48,6 +50,8 @@ import jakarta.ws.rs.core.Response;
 @Component
 @Path("/v1/session")
 public class SessionResource {
+
+	private static final Logger log = LoggerFactory.getLogger(SessionResource.class);
 
 	static final String SIGN_IN_FAILED = "The username or password is wrong.";
 
@@ -130,8 +134,11 @@ public class SessionResource {
 		try {
 			return open(username, password, request);
 		} catch (NullPointerException e) {
+			// CE's chain throws a NullPointerException when it reads the impersonators of a target that doesn't exist;
+			// that, and only that, is answered as any refusal. Any other NullPointerException is a defect and goes on.
 			if (!username.contains(">") || exists(StringUtils.substringAfter(username, ">")))
 				throw e;
+			log.debug("An impersonating sign-in named a target that doesn't exist: CE's chain failed reading it");
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 		}
 	}

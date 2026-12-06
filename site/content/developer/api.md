@@ -1060,15 +1060,13 @@ device token uses `POST /auth/tokens` instead.
 address, so a person at another name than the public address (an IP, `https://healdan.local`) keeps the session
 cookie they were given. M4's callback is the one that keeps an absolute address, at the public address.
 
-- **`POST /v1/session`** runs LogicalDOC's whole sign-in (`SessionManager.newSession`) and Healdan's throttle: see
-  [The Sign-In Throttle](#the-sign-in-throttle). A username is trimmed first, and a malformed one in the
-  impersonation form (`a>b`, with a blank or padded half or a second `>`) is refused as `401 sign-in-failed`, as a
-  wrong password is. A well-formed one whose `b` is no account gets the answer one gets whose `b` is an account `a`
-  may not act as, after the throttle and `a`'s own checks, so the answer never tells which usernames exist. It gives
-  the browser its
-  session as a provider's sign-in does: a new HTTP session id against fixation, the `ldoc-sid` cookie, and the session
-  bound to the HTTP session, so the Classic Interface takes it too. A second sign-in on the same browser closes the
-  first.
+- **`POST /v1/session`** runs LogicalDOC's whole sign-in (`SessionManager.newSession`) and Healdan's throttle: see [The
+  Sign-In Throttle](#the-sign-in-throttle). A username is trimmed first, and a malformed one in the impersonation form
+  (`a>b`, with a blank or padded half or a second `>`) is refused as `401 sign-in-failed`, as a wrong password is. A
+  well-formed one whose `b` is no account gets the answer one gets whose `b` is an account `a` may not act as, after the
+  throttle and `a`'s own checks, so the answer never tells which usernames exist. It gives the browser its session as a
+  provider's sign-in does: a new HTTP session id against fixation, the `ldoc-sid` cookie, and the session bound to the
+  HTTP session, so the Classic Interface takes it too. A second sign-in on the same browser closes the first.
 - **Nothing is said about an account until its password is right.** A wrong password, an unknown username, a provider
   account and a disabled account with a wrong password all get the same `401 sign-in-failed`: "The username or
   password is wrong." Only the right password hears `403 account-refused` ("This account can't sign in now. Contact an

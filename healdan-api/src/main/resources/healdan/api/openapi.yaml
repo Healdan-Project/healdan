@@ -300,13 +300,13 @@ paths:
       operationId: requestPasswordReset
       summary: Ask for an email with a link to choose a new password
       description: |
-        For the sign-in page's Forgot Your Password? Always `202` with no
-        body whoever the username is, so it tells nothing about the accounts:
-        an email goes only to an enabled account of the default tenant that
-        has a password of its own and an email address and isn't a system
-        account, while `forgotPassword` is true in `getServer`, and never
-        more than one a minute for an account. The link works once, for 15 minutes, and a new
-        one replaces the last.
+        For the sign-in page's Forgot Your Password? Always `202` with no body
+        whoever the username is, so it tells nothing about the accounts: an
+        email goes only to an enabled account of the default tenant that has a
+        password of its own and an email address and isn't a system account,
+        while `forgotPassword` is true in `getServer`, and never more than one
+        a minute for an account. The link works once, for 15 minutes, and a
+        new one replaces the last.
 
         A request with a Bearer header is `403 web-session-only`, and one
         that isn't a same-origin request of Healdan's own page

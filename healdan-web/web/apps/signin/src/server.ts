@@ -18,16 +18,31 @@ const SERVER_INFO_WAIT_MS = 5_000
 export function useServerInfo(): { info: ServerInfo | undefined; failed: boolean } {
   const [state, setState] = useState<{ info: ServerInfo | undefined; failed: boolean }>({ info: undefined, failed: false })
   useEffect(() => {
-    const leaving = new AbortController()
+    // One controller for the request, aborted by the page leaving or by the wait running out. The newer signal
+    // helpers need Chrome 116, Firefox 124 or Safari 17.4, and this page is the way into Healdan on any browser
+    const request = new AbortController()
+    let leaving = false
+    const timer = setTimeout(() => {
+      setState({ info: undefined, failed: true })
+      request.abort()
+    }, SERVER_INFO_WAIT_MS)
     createApi()
-      .get<ServerInfo>('/v1/server', undefined, { signal: AbortSignal.any([leaving.signal, AbortSignal.timeout(SERVER_INFO_WAIT_MS)]) })
+      .get<ServerInfo>('/v1/server', undefined, { signal: request.signal })
       .then(
-        (info) => setState({ info, failed: false }),
+        (info) => {
+          clearTimeout(timer)
+          if (!leaving) setState({ info, failed: false })
+        },
         () => {
-          if (!leaving.signal.aborted) setState({ info: undefined, failed: true })
+          clearTimeout(timer)
+          if (!leaving) setState({ info: undefined, failed: true })
         },
       )
-    return () => leaving.abort()
+    return () => {
+      leaving = true
+      clearTimeout(timer)
+      request.abort()
+    }
   }, [])
   return state
 }
