@@ -3,7 +3,8 @@ title: The Web App
 weight: 10
 ---
 
-The User app is Healdan's browser app, served at `/app/`, and the Admin app is the administrators' own, at `/admin/`.
+The User app is Healdan's browser app, served at `/app/`, the Admin app is the administrators' own, at `/admin/`, and
+Healdan's sign-in page is a third, small app at `/signin/`.
 This page is for working on them: how their source is laid out, how to run them against a local stack, how to add a
 view, and the rules their code keeps. To build them and run their tests, see
 [Building from Source](../building-from-source/#the-web-apps) and [Tests](../tests/#the-web-apps-tests). How the
@@ -21,12 +22,14 @@ Router and TanStack Query do the work, and every package version in `package.jso
 | `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters. It registers no router |
 | `apps/user` | the User app: its frame (top bar, left pane), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
+| `apps/signin` | `@healdan/signin`, the sign-in page (see [The Sign-In Page](#the-sign-in-page)) |
 | `scripts` | the build's checks, with their own tests, run by Node's test runner |
 | `e2e` | the browser tests ([Tests](../tests/#the-web-apps-tests)) |
 
 Each app is a TypeScript program of its own: `npm run typecheck` runs `tsc -p .` over the packages, then
-`tsc -p apps/user` and `tsc -p apps/admin`, as each app registers its own router with TanStack Router, which one
-program can't hold twice. `npm run build` builds both apps, into `apps/user/dist/` and `apps/admin/dist/`.
+`tsc -p apps/user`, `tsc -p apps/admin` and `tsc -p apps/signin`, as each app registers its own router with TanStack
+Router, which one program can't hold twice. `npm run build` builds the three apps, into `apps/user/dist/`,
+`apps/admin/dist/` and `apps/signin/dist/`.
 
 ## Running It Against a Local Stack
 
@@ -41,16 +44,17 @@ cd apps/user
 HEALDAN_DEV_TARGET=http://127.0.0.1:8080 npm run dev -- --host 127.0.0.1    # the stack's address; that one is the default
 ```
 
-Sign in at the stack's own address, `http://127.0.0.1:8080/login.jsp`, then open `http://127.0.0.1:5173/app/`. A
+Sign in at the stack's own address, `http://127.0.0.1:8080/signin/`, then open `http://127.0.0.1:5173/app/`. A
 cookie belongs to a host name, not a port, so the dev server's page on the same host name is signed in too; one at
-`localhost` isn't, as that's another host name. The dev server sends `/api`, `/login.jsp` and
-`/j_spring_security_check` to the stack. The API's web-session route refuses a request whose `Origin` isn't the
+`localhost` isn't, as that's another host name. The dev server sends `/api` and `/signin` to the stack. The API's web-session route refuses a request whose `Origin` isn't the
 server's own, so the dev server rewrites `Origin` to the stack's address. The app's own **Sign In**, after a sign-out,
 reloads the dev server's page, which only the stack's `AppServlet` would send to the sign-in page: sign in at the stack
 again. Pages the app links to that the proxy doesn't pass, such as the Classic Interface, are on the stack's address.
 
 The Admin app's dev server works the same way: run `npm run dev` in `apps/admin` and open `/admin/` at the address it
-prints. It sends `/app` to the stack too.
+prints. It sends `/app` and `/signin` to the stack too. The sign-in page's own, in `apps/signin`, serves `/signin/` and
+sends `/api` and `/app/notices.txt` (the credits' **Notices** link) to the stack, with `Origin` rewritten as the apps'
+do, so you can work on the page against a running stack.
 
 ## Adding a View
 
@@ -81,6 +85,39 @@ administrators)**, goes to `/frontend.jsp`. The Admin app's `main.tsx` does the 
 drag's page token (`organising/rows.ts`) is made with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at
 a secure address.
 
+## The Sign-In Page
+
+`apps/signin` (`@healdan/signin`) is Healdan's own sign-in page, a third app beside the User app and the Admin app, at
+`/signin/`. Every way into Healdan comes to it: the two apps when signed out, the Classic Interface while
+administrators still use it, old links, M4's refused provider sign-ins and the link in a reset email. The design is
+`docs/superpowers/specs/2026-12-06-sign-in-page-design.md`.
+
+- **Its source** is Vite and React, with `@healdan/ui`'s components, tokens and catalogue, `@healdan/api`'s types and
+  `@healdan/shell`'s mark and secure-address lookup, and nothing that needs a session. It has no TanStack Query and
+  no shared router: a small client over `fetch` for the five routes (see
+  [The Sign-In Page's Routes](../api/#the-sign-in-pages-routes)), and plain history for its three addresses,
+  `/signin/`, `/signin/forgot` and `/signin/new-password`. The forced change of a password that has to change is a
+  step of `/signin/`, not an address, as it holds the password in memory. `healdan/no-app-imports-another` holds for
+  it as for the others.
+- **Its words** are a catalogue of its own, `apps/signin/src/strings/en-US.ts`, every key `signin.`, over the shared
+  one, so the apps never download them.
+- **Its servlet** is `SignInPageServlet` in `healdan-web` (`@WebServlet("/signin/*")`), on `BuiltAppServlet`, serving
+  the build from the jar's `healdan/app/signin`. It's open to anyone, signed in or not. A page load with an open web
+  session redirects to where the sign-in lands, as a path, so a bookmark or the Back button doesn't show the form.
+  Unlike the apps' servlets it never forgets the return path, which the sign-in is about to follow. `/signin` with no
+  slash redirects to `/signin/`.
+- **Its policy** is the User app's with `frame-src 'none'` and `worker-src 'none'`, and `frame-ancestors 'none'`: it
+  frames nothing and runs no worker.
+- **Its build** is `npm run build`'s third output, `apps/signin/dist/`, which `healdan-web/pom.xml`'s
+  `copy-signin-app` execution copies into the jar. `scripts/check-dist.mjs signin` fails on PDF.js or the Admin app's
+  marker in it. With `-Dhealdan.web.skip=true` it's not built, and `/signin/` answers `503`.
+- **No password is kept.** The page holds the password given at its form in memory only, to send it with the new one
+  when the password has to change, and forgets it on **Cancel**, on leaving and once signed in. Nothing goes to the
+  browser's storage, and a link's token, which is in the address's `#` fragment, is cleaned from the address once
+  read.
+- **An address that isn't secure** draws only `InsecureAddress`, with no form and no link to the Classic Interface,
+  as the apps do (see [A Secure Address Only](#a-secure-address-only)).
+
 ## The Admin App
 
 `apps/admin` is the Admin app, for members of the `admin` group, at `/admin/` (the design is
@@ -92,9 +129,10 @@ under `/api/v1/admin` (see the [API](../api/#the-admin-apps-routes)).
   parameters with the shell's `parseSearch` and `stringifySearch`, as plain strings. A page reads only the parameters
   its route takes, so others in an address are ignored.
 - **Its addresses** are listed in `addresses.ts` (the spec's section 6.3). LogicalDOC's `UrlRewriteFilter` isn't
-  anchored at the start of a path, and `login.jsp` drops some return paths, so `addresses.test.ts` fails on an
-  address, routed or listed, with a segment `login`, `setup`, `frontend`, `license`, `sessions`, `mobile`, `view`,
-  `webform`, `sc` or `ace`, or one starting `info`, or that ends in a slash, `/admin/` apart.
+  anchored at the start of a path, and a sign-in doesn't land on some return paths (`BrowserSignIn`, which keeps
+  `login.jsp`'s rule: none with `/ace/`, `/sc/` or `/info` in it, or that ends in `/frontend`), so `addresses.test.ts`
+  fails on an address, routed or listed, with a segment `login`, `setup`, `frontend`, `license`, `sessions`, `mobile`,
+  `view`, `webform`, `sc` or `ace`, or one starting `info`, or that ends in a slash, `/admin/` apart.
 - **Its words** are a catalogue of its own, over the shared one (see [The Catalogue](#the-catalogue)), so the User
   app never downloads them.
 - **No PDF.js.** It previews no document, and its page's policy allows no worker (`worker-src 'none'`), so its build

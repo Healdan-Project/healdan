@@ -89,8 +89,7 @@ public record OldLink(Kind kind, long id) {
 
 	/**
 	 * @return the link in CE's path form, such as <code>/display/docId/5</code>, with no context path: where a sign-in
-	 *         comes back to, as the password form adds <code>login.jsp</code>'s own query to it, which another
-	 *         <code>?</code> would break
+	 *         comes back to, as a path of the link's digits alone, which {@link ReturnPath#rememberOldLink} takes
 	 */
 	public String displayPath() {
 		return DISPLAY + "/" + kind.parameter + "/" + id;

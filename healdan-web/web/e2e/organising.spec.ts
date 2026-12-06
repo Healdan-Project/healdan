@@ -61,7 +61,7 @@ const main = (page: Page) => page.getByRole('main')
 const folderPath = () => `/app/folders/${workFolder}?sort=edited&order=desc`
 
 async function open(page: Page) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(folderPath())

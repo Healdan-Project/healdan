@@ -125,7 +125,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   context = await browser.newContext(testInfo.project.use)
   page = await context.newPage()
   await page.goto('/admin/search-index')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(page).toHaveURL(/\/admin\/search-index$/)
 

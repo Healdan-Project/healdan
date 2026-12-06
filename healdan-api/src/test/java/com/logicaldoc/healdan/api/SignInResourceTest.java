@@ -495,21 +495,21 @@ public class SignInResourceTest extends ApiTestCase {
 				p.linkByEmail()), null);
 		String refused = get("/api/signin/done?error=no-group&provider=fake").send().text();
 		assertTrue(refused, refused.contains("Your account doesn&#39;t give you access to Healdan. "
-				+ "Ask an administrator."));
+				+ "Contact an administrator."));
 		for (String label : new String[] { "Firm", "SSO", "<SSO>", "&lt;SSO", "&quot;Co&quot;", "\"Co\"" })
 			assertFalse(label + " in " + refused, refused.contains(label));
 		assertFalse(refused, refused.contains("Signed in to Healdan"));
 		String failed = get("/api/signin/done?error=provider&provider=fake").send().text();
 		assertTrue(failed, failed.contains("The sign-in provider couldn&#39;t sign you in. "
-				+ "Try again, or ask an administrator."));
+				+ "Try again, or contact an administrator."));
 		for (String label : new String[] { "Firm", "SSO", "<SSO>", "&lt;SSO", "&quot;Co&quot;", "\"Co\"" })
 			assertFalse(label + " in " + failed, failed.contains(label));
 
 		// The same without a provider, or with one it doesn't know
 		assertTrue(get("/api/signin/done?error=no-group").send().text()
-				.contains("Your account doesn&#39;t give you access to Healdan. Ask an administrator."));
+				.contains("Your account doesn&#39;t give you access to Healdan. Contact an administrator."));
 		assertTrue(get("/api/signin/done?error=provider&provider=nope").send().text()
-				.contains("The sign-in provider couldn&#39;t sign you in. Try again, or ask an administrator."));
+				.contains("The sign-in provider couldn&#39;t sign you in. Try again, or contact an administrator."));
 		assertTrue(get("/api/signin/done?error=expired").send().text()
 				.contains("That sign-in took too long or was already used. Start again."));
 
@@ -611,6 +611,18 @@ public class SignInResourceTest extends ApiTestCase {
 		return secrets;
 	}
 
+	@Test
+	public void testSentencesSayContactAnAdministrator() {
+		for (String sentence : SignInResource.MESSAGES.values())
+			assertFalse(sentence, sentence.toLowerCase(Locale.ROOT).contains("ask an administrator"));
+		assertEquals("Your account doesn't give you access to Healdan. Contact an administrator.",
+				SignInResource.MESSAGES.get(SignInAccounts.NO_GROUP));
+		assertEquals("The sign-in provider couldn't sign you in. Try again, or contact an administrator.",
+				SignInResource.MESSAGES.get("provider"));
+		assertEquals("This account can't sign in now. Contact an administrator.",
+				SignInResource.MESSAGES.get("account"));
+	}
+
 	/**
 	 * @param requested the HTTP session's {@code RequestedUrl}
 	 * @return where a sign-in that started with it ends
@@ -648,7 +660,7 @@ public class SignInResourceTest extends ApiTestCase {
 
 	private static void assertRefused(String code, ApiResponse response) {
 		assertEquals(response.toString(), 302, response.status());
-		assertEquals(response.toString(), BASE + "/login.jsp?signin=" + code, response.header("Location"));
+		assertEquals(response.toString(), BASE + "/signin/?signin=" + code, response.header("Location"));
 	}
 
 	/** No CE session for jane, no link, and jane still a password account */

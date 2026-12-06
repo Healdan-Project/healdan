@@ -111,7 +111,7 @@ check "Tomcat runs as uid 1000" test "$tomcat_uid" = 1000
 check "schema created on first boot" app_logs_have 'schema created'
 
 echo "== pages"
-check "login page 200" test "$(http_code "$base/login.jsp")" = 200
+check "sign-in page 200" test "$(http_code "$base/signin/")" = 200
 check "/setup is 403" test "$(http_code "$base/setup")" = 403
 check "/setup.jsp is 403" test "$(http_code "$base/setup.jsp")" = 403
 check "app generated its encryption key in the conf volume" \

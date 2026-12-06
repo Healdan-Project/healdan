@@ -422,8 +422,17 @@ garage_started=$(compose logs --no-log-prefix garage-setup 2>&1 \
 echo "Garage started and set up in ${garage_started%%$'\n'*} s"
 [ "$FAILED" = 0 ] || exit 1
 
-echo "== 2. login page and the API"
-check "GET /login.jsp is 200" test "$(http_code "$BASE/login.jsp")" = 200
+echo "== 2. sign-in page and the API"
+# Every way in goes to Healdan's own page: LogicalDOC's page redirects to it, and the old page's own services are gone
+# (the sign-in page spec §7). curl follows no redirect here, so it's the answer to /login.jsp itself that is read.
+login_jsp_redirect() {
+  local answer
+  answer=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE/login.jsp")
+  [[ $answer = "302 "*/signin/ ]]
+}
+check "GET /login.jsp is 302 to /signin/" login_jsp_redirect
+check "GET /signin/ is 200" test "$(http_code "$BASE/signin/")" = 200
+check "GET /pswrecovery is 404" test "$(http_code "$BASE/pswrecovery")" = 404
 # The search engine's start: Solr's HTTP clients check certificates and names (setenv.sh), so Jetty's SslContextFactory
 # logs neither of its warnings that they don't
 check "the search engine started" test "$(dms_log_count 'The full-text search engine has been initialized')" -gt 0
@@ -446,27 +455,10 @@ access_first=$(access_log_first || true)
 check "Tomcat writes its access log, a request a line with its times" grep -Eq \
   '^[0-9-]{10} [0-9:.]{12} [0-9:.]{12} rp=[0-9]+ [^ ]+ [A-Z]+ /[^ ]* [0-9]{3} [^ ]+ [0-9]+us$' <<<"$access_first"
 # A fresh stack's first start asks for no restart: DockerInit installs LogicalDOC's plugins before Tomcat starts (Docker
-# spec §15). The sign-in page shows the alerts in the GUIInfo that getInfo answers, and GUIInfo holds GUIMessages only
-# there, so an answer that names no GUIMessage shows none. The phrase itself is no test: the answer's bundle has it.
-login_alerts_none() {
-  local policy call reply
-  # A serialisation policy the login module was compiled with, which lets GUIInfo and GUIMessage through. With no file
-  # left to search, the outer grep would read its input, which is this script's, so it gets none.
-  policy=$(compose exec -T app sh -c 'cd "$CATALINA_HOME/webapps/ROOT/login" &&
-    grep -l "beans\.GUIInfo," $(grep -l "beans\.GUIMessage," *.gwt.rpc) </dev/null | head -1')
-  if [ -z "$policy" ]; then echo "no .gwt.rpc policy in login/ names both GUIInfo and GUIMessage"; return 1; fi
-  # InfoService.getInfo("en", "default", true), as the sign-in page calls it.
-  call="7|0|8|$BASE/login/|${policy%.gwt.rpc}|com.logicaldoc.gui.common.client.services.InfoService|getInfo"
-  call+="|java.lang.String/2004016611|Z|en|default|1|2|3|4|3|5|5|6|7|8|1|"
-  reply=$(curl -fsS -X POST "$BASE/login/info" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' \
-    -H 'X-GWT-Permutation: 0' --data-binary "$call")
-  case $reply in
-    //OK*) ;;
-    *) echo "getInfo failed: ${reply:0:200}"; return 1 ;;
-  esac
-  lacks 'beans\.GUIMessage/' "$reply"
-}
-check "the sign-in page shows no alert, such as the restart notice" login_alerts_none
+# spec §15). Healdan's sign-in page puts the restart notice above its form when GET /api/v1/server, which it asks first,
+# says restartNeeded, so a server that says it doesn't need one shows no alert. The log's phrase is checked below.
+restart_not_needed() { test "$(curl -fsS "$BASE/api/v1/server" | jq -r .restartNeeded)" = false; }
+check "the sign-in page shows no alert, such as the restart notice" restart_not_needed
 check "the first start asks for no restart" lacks 'The application has to be restarted' "$(compose logs app 2>&1)"
 # The healdan-api plugin is in the WAR and /api reaches its servlet, past CE's security chain.
 api_product() { curl -fsS "$BASE/api/v1/server" | jq -er .product; }
@@ -481,7 +473,7 @@ build=
 [[ $loader =~ [0-9A-F]{32} ]] && build=${BASH_REMATCH[0]}
 check "its $build.cache.js keeps max-age=600" test "$(cache_control "$BASE/login/$build.cache.js")" = max-age=600
 # Upstream's policy had a non-breaking space after object-src, which browsers dropped as unrecognised (Docker spec §14).
-check "the Content-Security-Policy has object-src 'none'" grep -qx "object-src 'none'" <(csp_directives "$BASE/login.jsp")
+check "the Content-Security-Policy has object-src 'none'" grep -qx "object-src 'none'" <(csp_directives "$LOADER")
 
 echo "== 2b. forwarded addresses (docker/tests/test-proxies.sh)"
 # Fails three sign-ins with made-up X-Forwarded-For headers and checks which address the throttle counted; its
@@ -890,7 +882,7 @@ check "the start has no warning of sun.misc.Unsafe" lacks 'sun\.misc\.Unsafe' "$
 check "... and no lines of ESAPI's" lacks 'ESAPI: ' "$app_output"
 check "login.nocache.js is revalidated on every load again" test "$(cache_control "$LOADER")" = no-cache
 check "the Content-Security-Policy has object-src 'none' again" \
-  grep -qx "object-src 'none'" <(csp_directives "$BASE/login.jsp")
+  grep -qx "object-src 'none'" <(csp_directives "$LOADER")
 # The containers are new, so storage_test looks them up again
 check "storage backends after the restart" storage_test after-restart
 

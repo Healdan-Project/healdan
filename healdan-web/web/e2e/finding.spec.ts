@@ -50,7 +50,7 @@ const box = (page: Page) => page.getByRole('combobox', { name: 'Search' })
 const main = (page: Page) => page.getByRole('main')
 
 async function start(page: Page) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 }

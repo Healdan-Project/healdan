@@ -45,7 +45,7 @@ test.afterAll(async () => {
 })
 
 test('a favorite folder renamed from its menu shows its own name, and Use Original Name puts back the folder’s', async ({ page }) => {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(`/app/folders/${folderId}`)

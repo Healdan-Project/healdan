@@ -174,7 +174,7 @@ async function auditOfDocument(docNumber: number) {
 
 test('an administrative change made in another tab, found in the Audit Trail by Refresh with its old and new value, and exported', async () => {
   await admin.goto('/admin/audit')
-  await expect(admin).toHaveURL(/\/login\.jsp/)
+  await expect(admin).toHaveURL(/\/signin\//)
   await signIn(admin, ADMIN)
   await expect(admin).toHaveURL(/\/admin\/audit$/)
   await expect(main(admin).getByRole('heading', { level: 1, name: 'Audit Trail' })).toBeVisible()
@@ -272,7 +272,7 @@ test('a PDF webuser reads in Quick Look is recorded as one view, however often, 
     user.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/documents/${viewed}/preview` && response.request().method() === 'GET')
   const row = (name: string) => main(user).getByRole('row', { name: new RegExp(escaped(name)) })
 
-  await user.goto('/login.jsp')
+  await user.goto('/signin/')
   await signIn(user)
   await expect(user.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await user.goto(`/app/folders/${folderId}`)

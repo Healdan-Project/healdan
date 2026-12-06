@@ -212,7 +212,7 @@ public class AppServletTest {
 			MockHttpServletResponse response = new MockHttpServletResponse();
 			servlet.service(request, response);
 
-			assertEquals(raw, "/healdan/login.jsp", response.getRedirectedUrl());
+			assertEquals(raw, "/healdan/signin/", response.getRedirectedUrl());
 			assertEquals(raw, "/healdan/app/doc/1", request.getSession().getAttribute("RequestedUrl"));
 		}
 	}
@@ -231,7 +231,7 @@ public class AppServletTest {
 		servlet.service(request, response);
 
 		assertEquals(302, response.getStatus());
-		assertEquals("/healdan/login.jsp", response.getRedirectedUrl());
+		assertEquals("/healdan/signin/", response.getRedirectedUrl());
 		assertEquals("/healdan/app/doc/10388?sel=1", request.getSession().getAttribute("RequestedUrl"));
 	}
 

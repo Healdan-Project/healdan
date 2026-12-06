@@ -104,7 +104,7 @@ test('Quick Look draws a PDF under the page policy with no violation, and Esc gi
     document.addEventListener('securitypolicyviolation', (event) => seen.push(`${event.violatedDirective} ${event.blockedURI}`))
   })
 
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   // A fresh load of the folder, so the listener above is on the page that previews
@@ -162,7 +162,7 @@ test('Quick Look shows an email as a message, with the sender\'s picture blocked
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Reached</title>' })
   })
 
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(folderPath())
@@ -213,7 +213,7 @@ test('Quick Look shows an email as a message, with the sender\'s picture blocked
 
 /** Signs in, opens the folder and selects a document (the working one unless named), whose details then show */
 async function selectWorkingDocument(page: Page, name = WORK_NAME) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(folderPath())

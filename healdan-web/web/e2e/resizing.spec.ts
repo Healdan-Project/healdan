@@ -41,7 +41,7 @@ const off = async (locator: Locator, expected: number) => Math.abs((await width(
 const valueOf = async (separator: Locator) => Number(await separator.getAttribute('aria-valuenow'))
 
 async function open(page: Page, search = '') {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(`/app/folders/${workFolder}${search}`)

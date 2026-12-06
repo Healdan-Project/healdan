@@ -116,7 +116,8 @@ curl -s "$BASE/api/v1/me" -H "Authorization: Bearer $TOKEN"
 - **`GET /server`** needs no sign-in. A client calls it first, to check that it's talking to Healdan and to see how
   it can sign in (see [Signing In Through a Provider](#signing-in-through-a-provider)).
 - **A refused sign-in:** `401 sign-in-failed` never says whether the username or the password was wrong, or that
-  the account can't sign in. `401 password-expired` means the password has to be changed in the web page first.
+  the account can't sign in. `401 password-expired` means the password has to be changed in the web page first,
+  which Healdan's sign-in page does itself (see [The Sign-In Page's Routes](#the-sign-in-pages-routes)).
 - **`hasPassword`** says whether the account signs in with a password of Healdan's own, which it can change (see
   [Changing Your Own Password](#changing-your-own-password)). It's false for an account linked to a sign-in
   provider.
@@ -134,7 +135,9 @@ When an administrator turns a sign-in provider on, such as Microsoft Entra ID, `
   "signIn": ["password", "provider"],
   "providers": [{ "id": "entra", "label": "Sign In with Microsoft" }],
   "passwordLabel": "Sign In with a Password",
-  "secureAddress": "https://healdan.example"
+  "secureAddress": "https://healdan.example",
+  "forgotPassword": true,
+  "restartNeeded": false
 }
 ```
 
@@ -145,6 +148,11 @@ When an administrator turns a sign-in provider on, such as Microsoft Entra ID, `
   address (`LOGICALDOC_PUBLIC_URL`), or, when there's none, the address the request was made to, with the install's
   path and no slash at the end. It's null when there's no such address. The apps' page for an address that isn't
   secure offers it.
+- **`forgotPassword`** says whether the sign-in page offers **Forgot Your Password?**: the public address is set
+  (`LOGICALDOC_PUBLIC_URL`, as `https://`, or plain `http://` on this machine), outgoing email is set up, and
+  LogicalDOC's `gui.lostpassword.show` is on. A client that draws a sign-in doesn't offer a reset when it's false.
+- **`restartNeeded`** says whether a plugin was installed that needs a restart of the server before it works, so the
+  sign-in page says so.
 - **An account that signs in through a provider has no password.** A password sign-in for it gets
   `401 sign-in-failed`, in the same words as a wrong password, so the answer doesn't say the account is linked.
 
@@ -1031,6 +1039,71 @@ A refusal changes nothing. The checks run in this order:
 | `422 validation`, `weak` | `newPassword` breaks one of the install's password rules: an entry for each rule, its `detail` the rule's sentence. |
 | `422 validation`, `used-before` | The account has had `newPassword` before. `detail` says when. |
 
+## The Sign-In Page's Routes
+
+Healdan's own sign-in page, at `/signin/` (see [The Web App](../the-web-app/#the-sign-in-page)), signs in through five
+routes, all public and JSON, which `openapi.yaml` describes under the tag Sign-in. They're for that page alone. Each
+takes the web session's rule for a change (`Sec-Fetch-Site: same-origin`, an `Origin` that's the server's own,
+`X-Healdan-Client: web`: see [Two Ways In](#two-ways-in)) and answers `403 web-session-refused` when it's broken, so
+another site's page can't sign a browser in. A request with a Bearer header is `403 web-session-only`. A client with a
+device token uses `POST /auth/tokens` instead.
+
+| Route | Body | Answers |
+|---|---|---|
+| `POST /v1/session` | `username`, `password` | `200` `WebSignedIn`; `401 sign-in-failed`; `401 password-must-change`; `403 account-refused`; `429 too-many-attempts`; `422` for a missing member |
+| `POST /v1/session/password` | `username`, `currentPassword`, `newPassword` | `200` `WebSignedIn`; the refusals above for the current password; `409 refused`; `422` with `newPassword` `weak` or `used-before` |
+| `POST /v1/password-reset` | `username` | `202`, whoever the username is, with no body; `422` for a missing member; `429 too-many-attempts` for an address |
+| `POST /v1/password-reset/check` | `token` | `200` with the account's `username`; `410 link-expired` |
+| `POST /v1/password-reset/complete` | `token`, `newPassword` | `200` `WebSignedIn`; `410 link-expired`; `422` with `newPassword` `weak` or `used-before`; `429 too-many-attempts` |
+
+`WebSignedIn` is `{ "landing": "…" }`, a path under the install's context path with its query, never an absolute
+address, so a person at another name than the public address (an IP, `https://healdan.local`) keeps the session
+cookie they were given. M4's callback is the one that keeps an absolute address, at the public address.
+
+- **`POST /v1/session`** runs LogicalDOC's whole sign-in (`SessionManager.newSession`) and Healdan's throttle: see [The
+  Sign-In Throttle](#the-sign-in-throttle). A username is trimmed first, and a malformed one in the impersonation form
+  (`a>b`, with a blank or padded half or a second `>`) is refused as `401 sign-in-failed`, as a wrong password is. A
+  well-formed one whose `b` is no account gets the answer one gets whose `b` is an account `a` may not act as, after the
+  throttle and `a`'s own checks, so the answer never tells which usernames exist. It gives the browser its session as a
+  provider's sign-in does: a new HTTP session id against fixation, the `ldoc-sid` cookie, and the session bound to the
+  HTTP session, so the Classic Interface takes it too. A second sign-in on the same browser closes the first.
+- **Nothing is said about an account until its password is right.** A wrong password, an unknown username, a provider
+  account and a disabled account with a wrong password all get the same `401 sign-in-failed`: "The username or
+  password is wrong." Only the right password hears `403 account-refused` ("This account can't sign in now. Contact an
+  administrator.": disabled, expired, inactive, outside its working hours, a type that can't sign in) or
+  `401 password-must-change` ("Your password has to change before you can sign in.": a temporary password, one reset,
+  one that aged out or one too weak for the rules). Acting as another account (`a>b`), a password that has to change is
+  `403 account-refused`, as `POST /v1/session/password` doesn't take that form: the person signs in as themselves to
+  change it.
+- **`POST /v1/session/password`** checks the throttle and the current password as `POST /me/password` does, with a
+  wrong one counted as a failed sign-in, then that the account's password has to change (`409 refused` otherwise:
+  "Your password doesn't have to change. Sign in with it."). A disabled account, or one whose type can't sign in, is
+  `403 account-refused` before anything changes. It stores the new password as `POST /me/password` does, closes the
+  account's sessions and device tokens, and signs in with the new password. Other refusals of that final sign-in
+  (inactivity, working hours) are `403 account-refused` too, and can come after the change was stored.
+- **`POST /v1/password-reset`** answers `202` whoever the username is, before the account is looked up: one
+  background thread takes the requests in turn, so the answer's timing says nothing of the account. An email goes only
+  to an enabled account of the default tenant that has a password of its own, is not a system account and has an email
+  address, while `forgotPassword` is true, and never more than one a minute for an account: requests for one account
+  take turns, so that wait holds under load. While the throttle blocks the request's address, or once the address has
+  asked ten times in 15 minutes, whatever the usernames, it's `429 too-many-attempts` and nothing is sent. A new
+  request marks the account's earlier links used, and so does any change of the account's password, such as an
+  administrator's Reset Password or the person's own Change Password. The email is LogicalDOC's
+  `psw.rec2` template, with its link `<public address>/signin/new-password#<token>`.
+- **The token** is 32 random bytes, base64url without padding (43 characters). It's in the link's `#` fragment, which
+  browsers never send, so it's in no access log or `Referer`: the page reads it and sends it in a body. Healdan stores
+  only its SHA-256, in `hd_password_reset`, never the token.
+- **`POST /v1/password-reset/check`** reads and changes nothing. `410 link-expired` ("A link to choose a new password
+  works once, within 15 minutes of being sent. Ask for another.") is for a token that is unknown, used, replaced or
+  past its time, and for a link whose account can no longer be reset: disabled, now signing in through a provider, a
+  system account or of another tenant.
+- **`POST /v1/password-reset/complete`** first refuses a request from an address the throttle blocks, with
+  `429 too-many-attempts`, before it touches the link, so nothing changes and the link still works once the block
+  lifts. Then it locks the link's row, checks it again, stores the new password and marks the link used, in one
+  transaction. A `422` refusal rolls back, so the link works for a better password. Then it closes
+  the account's sessions and device tokens, lifts the username's sign-in block and signs the browser in, which needn't
+  be the browser that asked. The account's history records the change with the request's address and device.
+
 ## Calling the API from Another Origin
 
 A page served from Healdan's own address needs nothing. A page served from somewhere else, such as an add-in's
@@ -1073,7 +1146,7 @@ answer with redirects and HTML rather than JSON, and `openapi.yaml` doesn't desc
   administrator registers at the provider: your install's public address followed by `/api/signin/<id>/callback`.
   Each sign-in comes back once, to the browser that started it and to its own provider's address, or it's refused.
   The web page's sign-in ends signed in, with the same session cookie as the password form, on the page asked for
-  or the web page. A refusal goes back to the sign-in page as `/login.jsp?signin=<code>`. The helper's sign-in opens
+  or the web page. A refusal goes back to the sign-in page as `/signin/?signin=<code>`. The helper's sign-in opens
   no session in the browser: it ends at the helper's loopback address with a one-time code, or a refusal's code. A
   sign-in that's unknown, used or expired has no helper's address, so it goes to the sign-in page.
 - **`/api/signin/done`** is the page that says "Signed in to Healdan. You can close this tab." With

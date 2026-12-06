@@ -8,19 +8,20 @@ import java.util.regex.Pattern;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * The page a signed-out visit to the User app or the Admin app comes back to after signing in. CE's
- * <code>login.jsp</code> reads the HTTP session's <code>RequestedUrl</code> and writes it, unescaped, into a JavaScript
- * string, so nothing goes in that this class hasn't checked: a path under <code>/app/</code> or <code>/admin/</code>
- * of letters, digits and <code>/ . _ ~ % - ? &amp; = + *</code> only (<code>+</code> is a space in the apps' own
- * queries, and <code>*</code> a search's wildcard, which the apps' addresses leave as it is), with no <code>//</code>
- * (M6 spec 8.3, admin spec 6.2), or an old link in CE's path form, <code>/display/docId/N</code> or
- * <code>/display/folderId/N</code> ({@link #rememberOldLink}, issue #345). A refused path, or a bare one, under
- * <code>/admin</code> falls back to the Admin app's {@link #ADMIN_FALLBACK}, and any other to the User app's
- * {@link #FALLBACK}. <code>AppServlet</code> and <code>AdminAppServlet</code> forget it once a signed-in page loads.
+ * The page a signed-out visit to the User app or the Admin app comes back to after signing in. The sign-in's landing
+ * (<code>healdan-api</code>'s <code>BrowserSignIn</code>) reads the HTTP session's <code>RequestedUrl</code>, so
+ * nothing goes in that this class hasn't checked, which keeps a return path on this server: a path under
+ * <code>/app/</code> or <code>/admin/</code> of letters, digits and <code>/ . _ ~ % - ? &amp; = + *</code> only
+ * (<code>+</code> is a space in the apps' own queries, and <code>*</code> a search's wildcard, which the apps'
+ * addresses leave as it is), with no <code>//</code> (M6 spec 8.3, admin spec 6.2), or an old link in CE's path form,
+ * <code>/display/docId/N</code> or <code>/display/folderId/N</code> ({@link #rememberOldLink}, issue #345). A refused
+ * path, or a bare one, under <code>/admin</code> falls back to the Admin app's {@link #ADMIN_FALLBACK}, and any other
+ * to the User app's {@link #FALLBACK}. <code>AppServlet</code> and <code>AdminAppServlet</code> forget it once a
+ * signed-in page loads.
  */
 public final class ReturnPath {
 
-	/** The HTTP session attribute <code>login.jsp</code> reads */
+	/** The HTTP session attribute a sign-in's landing reads, as CE's <code>login.jsp</code> did */
 	public static final String ATTRIBUTE = "RequestedUrl";
 
 	public static final String FALLBACK = "/app/";
@@ -56,7 +57,8 @@ public final class ReturnPath {
 	}
 
 	/**
-	 * Stores the deployed context path (the server's, never the request's spelling of it, which a client controls and login.jsp writes into a script) and {@link #safe(String)} as {@link #ATTRIBUTE} in the HTTP session, creating it.
+	 * Stores the deployed context path (the server's, never the request's spelling of it, which a client controls) and
+	 * {@link #safe(String)} as {@link #ATTRIBUTE} in the HTTP session, creating it.
 	 */
 	public static void remember(HttpServletRequest request, String pathAndQuery) {
 		request.getSession(true).setAttribute(ATTRIBUTE,

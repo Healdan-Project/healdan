@@ -76,21 +76,21 @@ services.
 - **A block lifts by itself** 15 minutes after the last failed attempt. Attempts during a block aren't counted, so
   they don't make it longer. A successful sign-in with the password clears the count for its username and its
   address.
-- **A password that has to change counts as right when it is.** After you set someone's password, after **Lost
-  your password?**, or once a password has expired, signing in with it asks for a new one. Typed right, that clears
-  the count as a successful sign-in does. Typed wrong, it counts like any other wrong password. The same goes for a
-  sign-in that asks the person to confirm legal documents first.
+- **A password that has to change counts as right when it is.** After you set someone's password, or once a password has
+  expired, signing in with it asks for a new one. Typed right, that clears the count as a successful sign-in does. Typed
+  wrong, it counts like any other wrong password. The same goes for a sign-in that asks the person to confirm legal
+  documents first.
 - **A new password lifts its username's block.** When an account gets a new password, by the Admin app's
-  **Reset Password**, the person's own **Change Password…** in the apps or the Classic Interface, or **Lost your password?**,
-  its username's count is cleared, and a block it's in lifts at once. The wrong passwords were for a password the
-  account no longer has. The address's count stays, as the address may be shared.
+  **Reset Password**, the person's own **Change Password…** in the apps or the Classic Interface, or
+  **Forgot Your Password?**, its username's count is cleared, and a block it's in lifts at once. The wrong passwords
+  were for a password the account no longer has. The address's count stays, as the address may be shared.
 - **An administrator can lift a username's block.** In the Admin app, a person whose username is blocked shows
   **Blocked** under **Users**, and their page says when the block ends. **Clear Sign-In Block**, on their page,
   clears their username's count, so they can sign in again at once, and leaves the address's. See
   [Clear Sign-In Block](../users-and-groups/#clear-sign-in-block).
 - **The account is never disabled,** so nobody has to unlock it.
-- **People see** "Your username is temporarily blocked. Try after 15 minutes." on the sign-in page, or "Your IP is
-  temporarily blocked. Try after 15 minutes." for a blocked address. The API answers `429 too-many-attempts`.
+- **People see** "Too many failed sign-ins. Try again in 15 minutes." on the sign-in page, for a blocked username or
+  a blocked address alike. The API answers `429 too-many-attempts`.
 - **Alerts.** When a username, an address or an API key gets blocked, the users in `throttle.alert.recipients`
   (`admin` to begin with) get one message in Healdan about it, and an email too if
   [outgoing email](../system/outgoing-email/) is set up. Attempts during the block don't send more.
@@ -136,7 +136,7 @@ afterwards stay.
 ## Sign-In Providers
 
 A sign-in provider is a service your firm already signs people in with, such as Microsoft Entra ID or Authentik.
-Once one is set up and on, the sign-in page shows its button, and people sign in there rather than with a Healdan
+Once one is set up and on, Healdan's sign-in page shows its button, and people sign in there rather than with a Healdan
 password. The **Sign-In** tab, beside Healdan's settings, sets providers up. Changes take effect at once, with no
 restart. If a change stops people signing in, `admin` signs in with its password and puts it right: see
 [`admin`, the Emergency Account](#admin-the-emergency-account). The Install manual's
@@ -167,7 +167,7 @@ ID, Authentik and others. Entra ID's is experimental, as it hasn't been tried ag
 | Setting | What it holds |
 |---|---|
 | Id, Preset | as chosen when the provider was added. The preset fills in the rest to suit the provider |
-| Button Label | the button's words on the sign-in page, such as **Sign In with Microsoft** |
+| Button Label | the button's words on the sign-in page, such as **Sign In with Microsoft**. The page draws it as set |
 | Issuer | the provider's issuer address, which starts `https://`: `https://login.microsoftonline.com/<tenant id>/v2.0` for Entra ID, or `https://<authentik>/application/o/<slug>/` for Authentik. It must match the address the provider gives for itself exactly, a slash at the end included. While any account is linked it can't change, but for that slash: a link is the provider's id and the person's identity, so a new issuer would hand the links to whoever its identities are. Unlink everyone first |
 | Client ID, Client Secret | from Healdan's registration at the provider. The secret is never shown again: its field is empty, with **Set** or **Not Set** beside it. Type a new one to replace it, or leave it empty to keep the one stored. A secret has at most 1000 characters, fewer in a script that takes more than one byte a character. If Healdan's secret key file is missing, Save asks before it makes a new key, which leaves every other provider's secret, and each S3 storage backend's, to enter again: see the Install manual's [Backup and Restore](../../install/backup-and-restore/#if-the-key-file-goes-missing) |
 | On | off hides the button and stops the provider's sign-ins. See [Turning a Provider Off](#turning-a-provider-off) |

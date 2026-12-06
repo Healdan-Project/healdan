@@ -106,7 +106,7 @@ test.beforeAll(async ({ playwright, browser }, testInfo) => {
     return route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') })
   })
   page = await context.newPage()
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 })

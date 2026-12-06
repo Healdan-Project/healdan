@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test'
 // whose version is this package's @playwright/test. BASE is the stack's address.
 export default defineConfig({
   testDir: 'e2e',
-  // A fresh stack's first page load is slow, and the old UI's sign-in page is a GWT app.
+  // A fresh stack's first page load is slow.
   timeout: 90_000,
   expect: { timeout: 30_000 },
   retries: 0,

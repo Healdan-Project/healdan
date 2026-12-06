@@ -58,7 +58,7 @@ describe('the person menu', () => {
     const { api } = await renderApp()
     await openMenu('Priya Nair')
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign Out' }))
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login.jsp'))
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/signin/?signed-out'))
     expect(api.callsTo('DELETE /v1/session')).toHaveLength(1)
   })
 
