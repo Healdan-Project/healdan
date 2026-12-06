@@ -227,7 +227,7 @@ public class ParserFactory {
 		}
 
 		if (parser == null) {
-			log.warn("Unable to find a specific parser for extension {}", ext);
+			log.info("Unable to find a specific parser for extension {}", ext);
 			parser = new CatchAllParser();
 		}
 

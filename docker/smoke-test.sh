@@ -848,11 +848,15 @@ check "the sign-in loggers added to the old log.xml" test "$(compose exec -T app
 # A normal event is info: the REST calls above signed in under the new log.xml, and the first container stopped
 normal_events='Shutting down the application|Application stopped|Closing the indexer|Driver .* unregistered'
 normal_events+='|Created new session|Killed session|Session .* expired|Added authenticator|Authentication chain initialized'
+# smoke.png, uploaded in step 4, has no parser of its own: its text is read through its PDF conversion
+normal_events+='|Unable to find a specific parser for extension'
 # log_events <level> <what>: how many lines of dms.log's say it at that level
 log_events() {
   compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log* | grep -acE -- "^[0-9.]+ [0-9:,]+ $1 .*($2)" || true' sh "$1" "$2"
 }
 check "dms.log has the shutdown as info" test "$(log_events INFO 'Shutting down the application')" -gt 0
+check "... and smoke.png's want of a parser of its own" \
+  test "$(log_events INFO 'Unable to find a specific parser for extension png')" -gt 0
 # The rolled files too, oldest first, as dms.log rolls at 5 MB
 check "... and a sign-in since the restart" test "$(compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs \
   && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) | grep -a "Application started and ready\|Created new session" \
@@ -911,6 +915,10 @@ web_test() {
 }
 check "the User app in the browser" web_test
 echo "step 9 took $((SECONDS - web_started)) s"
+# The Trash's specs delete folders, whose tree deletes are normal events too
+tree_deletes='Deleted [0-9]+ (folders|folder aliases|documents) in tree'
+check "dms.log has step 9's folder deletes as info" test "$(log_events INFO "$tree_deletes")" -gt 0
+check "... and none as a warning" test "$(log_events 'WARN ' "$tree_deletes")" = 0
 # The db container step 8 made: its log holds steps 8 and 9
 check "PostgreSQL's log, steps 8 and 9, has no ERROR line but those $DB_LOG_EXPECTED expects" \
   check_db_log "steps 8 and 9"
