@@ -7,8 +7,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, signIn } from './helpers'
 // Healdan Admin's Phase 4 end to end (admin spec 8.7 and 17.1), as the stack's admin, with a person and a group of this
 // run's own: New User makes a password account and shows its temporary password once; the run's own New Group gets the
 // person from its Add Member, and the group's page and the person's list each other. Reset Password shows a new
-// temporary password, with which the person signs in at the sign-in page in a second browser, changes it there as the
-// page asks and lands in the User app. Disable, after its question, signs them out there: that browser's next request
+// temporary password, with which the person signs in at the sign-in page in a second browser, chooses a new one there as the
+// page asks, which signs them in, and lands in the User app. Disable, after its question, signs them out there: that browser's next request
 // is refused (401) and its page says it's signed out. Enable lets them sign in again, with the password they chose.
 // Nothing else changes: not webuser, apiuser, Everyone or admin's own account. And no sign-in of any name ever fails
 // with a wrong password, the run's own person's included, as five would block a username for 15 minutes: the person's
@@ -78,7 +78,7 @@ test.afterAll(async () => {
 
 test('New User makes a password account, and shows its temporary password once', async () => {
   await admin.goto('/admin/users')
-  await expect(admin).toHaveURL(/\/login\.jsp/)
+  await expect(admin).toHaveURL(/\/signin\//)
   await signIn(admin, ADMIN)
   await expect(admin).toHaveURL(/\/admin\/users$/)
   await expect(main(admin).getByRole('heading', { level: 1, name: 'Users' })).toBeVisible()
@@ -181,7 +181,7 @@ test("the run's own New Group, with the person added from its members, each page
 })
 
 test('Reset Password, shown; with it the person signs in in a second browser, changes it as the page asks and lands in the app', async () => {
-  // The sign-in page asks twice, and the change is a round trip of its own
+  // The change is a round trip of its own
   test.setTimeout(150_000)
   await expect(main(admin).getByRole('heading', { level: 1, name: names.person })).toBeVisible()
 
@@ -198,22 +198,17 @@ test('Reset Password, shown; with it the person signs in in a second browser, ch
     await expect(fact(admin, 'Signs In With')).toHaveText('Password, which they must change at their next sign-in')
   })
 
-  await test.step('the sign-in page takes the temporary password, then asks for a new one', async () => {
-    await person.goto('/login.jsp')
+  await test.step('the sign-in page takes the temporary password, then asks for a new one, and signs them in with it', async () => {
+    await person.goto('/signin/')
     await signIn(person, { username: names.username, password: temporary })
-    // LogicalDOC's window for a password that has to change
-    await expect(person.getByText('Your password expired. You need to change it.')).toBeVisible()
-    const window = person.locator('form').filter({ has: person.locator('input[name="newpassword"]') })
-    await window.locator('input[name="password"]').fill(temporary)
-    await window.locator('input[name="newpassword"]').fill(CHOSEN)
-    await window.locator('input[name="newpasswordagain"]').fill(CHOSEN)
-    await person.getByText('Apply', { exact: true }).click()
-    await expect(person.getByText('Your password has been changed')).toBeVisible()
+    // Healdan's own page for a password that has to change
+    await expect(person.getByRole('heading', { level: 1, name: 'Choose a New Password' })).toBeVisible()
+    await person.getByLabel('New Password', { exact: true }).fill(CHOSEN)
+    await person.getByLabel('Confirm New Password').fill(CHOSEN)
+    await person.getByRole('button', { name: 'Change Password and Sign In' }).click()
   })
 
-  await test.step('signed in with the password they chose, they land in the User app', async () => {
-    await person.goto('/login.jsp')
-    await signIn(person, { username: names.username, password: CHOSEN })
+  await test.step('signed in with the password they chose, with no second sign-in, they land in the User app', async () => {
     await expect(person).toHaveURL(/\/app\/$/)
     await expect(person.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
     expect(await meStatus(person)).toBe(200)
@@ -248,7 +243,7 @@ test('Enable: the person signs in again, with the password they chose', async ()
   await expect(status(admin)).toHaveText('Active')
   await expect(main(admin).getByRole('button', { name: 'Disable', exact: true })).toBeVisible()
 
-  await person.goto('/login.jsp')
+  await person.goto('/signin/')
   await signIn(person, { username: names.username, password: CHOSEN })
   await expect(person).toHaveURL(/\/app\/$/)
   await expect(person.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()

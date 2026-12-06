@@ -6,6 +6,7 @@
 - **9.3.2.** Rechecked on 2026-10-26 against the 9.3.2 sync ([#80](https://github.com/Healdan-Project/healdan/pull/80), upstream `cfebaee9d`), which changed nothing this map records: the release number, Java 25 source, two stream leaks closed in `MailUtil` and `EMailSender`, a copiable anonymous URL and wider password fields.
 - **LogicalDOC's servers.** Updated on 2026-10-29: §6's rows after `StatsCollector`'s cover every call CE made to LogicalDOC, and the check that keeps new ones out.
 - **Permission gaps.** Updated on 2026-11-03: §6's rows for the settings RPCs, API keys, SOAP's root guard, folder ACL equality, the Environment tab, CMIS and the Healdan profile's attribute set are **Fixed**, and §6 adds what fixing them found.
+- **The sign-in page.** Updated on 2026-12-06, when Healdan's own sign-in page was built: §5.4 records that `login.jsp` is replaced, and which of CE's sign-in routes answer `404` now.
 - **Security RPCs.** Updated on 2026-11-03: §6's last rows record `SecurityServiceImpl`'s menu, user settings, blocked sign-in, geolocation, device and avatar RPCs, and `getUser`, all **Fixed**.
 - **Storage backends.** Updated on 2026-11-09, when "S3, and a storage backend per Store" was built: §3.2 records Healdan's `HealdanStorage` in place of `FSStore`, and CE's Stores screen, which a Healdan seed hides. The [plan](../superpowers/plans/2026-11-03-s3-storage-backends.md) has the rulings and follow-ups.
 - **M4.** Updated on 2026-11-02, when M4 was built: §5.4 records Healdan's OpenID Connect sign-in, `UserSource.OIDC`, how a user listener can veto, and what CE's user delete skips. The [M4 plan](../superpowers/plans/2026-11-01-m4-oidc-sign-in.md) has the rulings and follow-ups.
@@ -363,7 +364,8 @@ The document and folder details panels show only with menu `1685` (`Menu.DETAILS
   - Every channel goes through `SessionManager.newSession`, which calls the chain: GUI, REST, WebDAV and CMIS (and SOAP, until Healdan removed it).
 - **Spring Security 6.3.10** (`context-security.xml`).
   - Separate `http` blocks for setup, WebDAV, CMIS and REST.
-  - Form login at `/j_spring_security_check`.
+  - Form login at `/j_spring_security_check`, which Healdan's sign-in page no longer posts to: `/signin/` signs in through `POST /api/v1/session`, which calls `SessionManager.newSession`. The route still works until GWT retires, and the throttle counts it.
+  - **CE's GWT sign-in page is replaced.** `login.jsp` redirects to Healdan's page (`LoginLandingFilter`). `/pswrecovery` (a `GET` that reset a password and emailed a new one in plain text) and the GWT login module's `/login/login`, `/login/security` and `/login/info` (`LoginService`'s `getUser` told anyone an account's details before its password was right; `resetPassword` said whether a username existed; `changePassword` checked the current password without the throttle) answer `404` (`RetiredSignInRoutesFilter`). Legal documents' confirmation at sign-in is dropped, as nothing in Healdan can create one.
   - `LDAuthenticationDetails` carries the 2FA key.
   - No OAuth2, SAML or LDAP Spring modules are on the classpath.
 - **What's there per method:**

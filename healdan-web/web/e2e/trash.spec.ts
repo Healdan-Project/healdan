@@ -58,7 +58,7 @@ const left = (page: Page) => page.getByRole('navigation', { name: 'Navigation' }
 const row = (list: Locator, text: string) => list.getByRole('row', { name: escape(text) })
 
 async function open(page: Page, folderId: number) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(`/app/folders/${folderId}?sort=title&order=asc`)

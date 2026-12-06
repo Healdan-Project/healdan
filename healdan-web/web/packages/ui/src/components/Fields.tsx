@@ -23,12 +23,12 @@ export interface TextFieldProps extends FieldProps {
    */
   type?: 'text' | 'number' | 'password'
   /**
-   * What the browser may fill the field with: `off` for a code such as a key; `current-password` for the person's own
+   * What the browser may fill the field with: `off` for a code such as a key; `username` for the name a person signs in with; `current-password` for the person's own
    * password, which a password manager fills; and `new-password` for a secret that isn't the person's own, so a password
    * manager doesn't offer theirs, or the new password they choose, which it offers to make. Each also keeps the spelling
    * checker off it
    */
-  autoComplete?: 'off' | 'current-password' | 'new-password'
+  autoComplete?: 'off' | 'username' | 'current-password' | 'new-password'
   /** A line under the field that says more of it, such as its limits, which a screen reader reads after its name */
   description?: string
   /** The keyboard a phone shows; `decimal` for a number typed as text, which a form can then check itself */

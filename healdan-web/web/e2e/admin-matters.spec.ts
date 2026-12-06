@@ -89,7 +89,7 @@ test('an administrator makes a template, a client, a Store and a matter, edits t
   names = { template: `E2E Template ${run}`, client: `E2E Client ${run}`, store: `E2E Store ${run}`, matter: `E2E Matter ${run}`, edited: `E2E Matter ${run} Edited` }
 
   await page.goto('/admin/templates')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(page).toHaveURL(/\/admin\/templates$/)
   await expect(main(page).getByRole('heading', { level: 1, name: 'Workspace Templates' })).toBeVisible()
@@ -214,7 +214,7 @@ test('an administrator makes a template, a client, a Store and a matter, edits t
 test('webuser sees the matter\'s Correspondence and Letters, and not Privileged, and can\'t file into Correspondence', async ({ page, playwright }, testInfo) => {
   expect(matterFolder, 'the first test made the matter').toBeGreaterThan(0)
   await page.goto(`/app/folders/${matterFolder}`)
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page)
   await expect(page).toHaveURL(new RegExp(`/app/folders/${matterFolder}$`))
   const list = main(page).getByRole('grid')

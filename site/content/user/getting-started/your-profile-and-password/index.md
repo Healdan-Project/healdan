@@ -22,6 +22,18 @@ changed it in stays signed in. Everything else is signed out: the [Healdan Helpe
 and your other [signed-in devices](../signed-in-devices/) ask for the new password, and any other browser signed in
 as you has to sign in again.
 
+### If You Forget It
+
+Choose **Forgot Your Password?** on the sign-in page: Healdan emails you a link to choose a new password, which
+signs you in. See [Forgot Your Password?](../signing-in/#forgot-your-password).
+
+### When Healdan Asks for a New One
+
+A temporary password, one your administrator reset, or one that has aged out is changed on the sign-in page itself,
+when you sign in with it: **Choose a New Password** takes the new one twice and signs you in. It follows
+[the same rules](#the-rules) and refuses in the same words. See
+[When Your Password Has to Change](../signing-in/#when-your-password-has-to-change).
+
 ### When It's Refused
 
 Healdan says what's wrong under the field it's about, and keeps what you typed:
@@ -43,14 +55,14 @@ Healdan starts with these rules. Your administrator can change them, and Healdan
   times.
 - Not one of your last 3 passwords.
 
-Your administrator can also set your password to expire. Healdan then asks for a new one when you sign in 90 days
+Your administrator can also set your password to expire. Healdan then asks for a new one, on the sign-in page, when you sign in 90 days
 after you last changed it.
 
 ### Five Wrong Passwords
 
 Five wrong passwords in a row block your username for 15 minutes, wherever you sign in: the web page, the
 [Healdan Helper](../../office/) and the rest. A wrong **Current Password** in **Change Password…** counts too, though
-the window you're in stays signed in. A new password from your administrator, or from **Lost your password?**, lifts
+the window you're in stays signed in. A new password from your administrator, or from **Forgot Your Password?**, lifts
 the block at once. See [Signing In](../signing-in/#if-you-cant-sign-in).
 
 ## If You Sign In Through a Provider

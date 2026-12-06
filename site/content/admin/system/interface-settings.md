@@ -23,9 +23,9 @@ The tab holds about sixty settings. These are the ones a firm is most likely to 
 | Session timeout | how many minutes of doing nothing sign someone out of the web page. 30 to begin with |
 | Lock on editing | locks a document while someone changes its properties, so two people can't change them at once |
 | Ask comment on save | asks for a comment each time someone saves a document's properties. Off to begin with |
-| Save Login | shows **Remember me** on the sign-in page, which keeps a person's username and password in a cookie in that browser. Turn it off unless each computer is used by one person only |
-| Show lost password link | shows **Lost your password?** on the sign-in page. It needs [outgoing email](../outgoing-email/) |
-| Show language in login | lets people choose the web page's language on the sign-in page |
+| Save Login | LogicalDOC's **Remember me**. Healdan's sign-in page has none, so it does nothing there |
+| Show lost password link | shows **Forgot Your Password?** on the sign-in page. It's on to begin with, and it needs [outgoing email](../outgoing-email/) and the public address (`LOGICALDOC_PUBLIC_URL`) too |
+| Show language in login | LogicalDOC's language picker. Healdan's sign-in page has none, so it does nothing there |
 
 ## The Grids Tab
 

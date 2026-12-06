@@ -29,9 +29,9 @@ async function personMenu(page: Page) {
 
 /** Signs in from the sign-in page, then opens the User app, whatever the sign-in lands on */
 async function intoTheUserApp(page: Page, who?: { username: string; password: string }) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page, who)
-  await expect(page).not.toHaveURL(/\/login\.jsp/)
+  await expect(page).not.toHaveURL(/\/signin\//)
   await page.goto('/app/')
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 }
@@ -47,7 +47,7 @@ test.beforeAll(() => {
 test('a link into Healdan Admin, followed signed out, signs an administrator in and comes back to it', async ({ page }) => {
   // An address with a query the app doesn't know, which the sign-in keeps and the app ignores
   await page.goto('/admin/?x=1')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(page).toHaveURL(/\/admin\/\?x=1$/)
   await expect(dashboard(page)).toBeVisible()
@@ -76,7 +76,7 @@ test("an administrator has Admin in the User app's person menu, before Classic I
 // The way back mirrors it (#342): Open Healdan in the Admin app's person menu, a React Aria menu link, followed in a real browser
 test("an administrator has Open Healdan in the Admin app's person menu, before Classic Interface, and it opens the User app", async ({ page }) => {
   await page.goto('/admin/')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(page).toHaveURL(/\/admin\/$/)
   await expect(dashboard(page)).toBeVisible()

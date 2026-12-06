@@ -55,13 +55,13 @@ echo "== live: proxy overlay"
 compose -f compose.yaml -f compose.proxy.yaml $(build_ca_overlay) up -d --build
 check "app healthy" wait_healthy "$(compose -f compose.yaml ps -q app)" 900
 check "reachable as logicaldoc:8080 from the proxy network" test \
-  "$(docker run --rm --network "$NET" curlimages/curl:8.11.1 -s -o /dev/null -w '%{http_code}' http://logicaldoc:8080/login.jsp)" = 200
-check "nothing published on the host" test "$(http_code "http://127.0.0.1:$PORT/login.jsp" || true)" = 000
+  "$(docker run --rm --network "$NET" curlimages/curl:8.11.1 -s -o /dev/null -w '%{http_code}' http://logicaldoc:8080/signin/)" = 200
+check "nothing published on the host" test "$(http_code "http://127.0.0.1:$PORT/signin/" || true)" = 000
 
 echo "== live: dev overlay"
 compose -f compose.yaml -f compose.dev.yaml up -d
 check "app healthy" wait_healthy "$(compose -f compose.yaml ps -q app)" 900
-check "UI on the published port" test "$(http_code "http://127.0.0.1:$PORT/login.jsp")" = 200
+check "UI on the published port" test "$(http_code "http://127.0.0.1:$PORT/signin/")" = 200
 check "JDWP handshake on 5005" python3 - <<'PY'
 import socket, sys
 s = socket.create_connection(("127.0.0.1", 5005), timeout=10)

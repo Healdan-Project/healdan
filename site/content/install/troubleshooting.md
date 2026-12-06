@@ -136,8 +136,22 @@ answer, which `docker compose logs app` explains.
 
 ## The App Signs People Out, or Says It Refused Something
 
-The User app at `/app/`, and the Admin app at `/admin/`, use the Classic Interface's own sign-in. These are what
-people tell you they see, and where to look.
+The User app at `/app/`, and the Admin app at `/admin/`, use Healdan's sign-in page, at `/signin/`, as does the
+Classic Interface. These are what people tell you they see, and where to look.
+
+- **"Healdan Can't Open Here"** on the sign-in page. It was opened at a plain `http://` address, where it takes no
+  password: it draws no form and no link to the Classic Interface. It offers **Open the Secure Address**, which is
+  the address `LOGICALDOC_PUBLIC_URL` gives. Without one, it says to contact an administrator for the secure
+  address. Set `LOGICALDOC_PUBLIC_URL`, or use the `https://` address the proxy serves: see
+  [Reverse Proxy](../reverse-proxy/).
+- **"Healdan has to be restarted. Contact an administrator."** in a band on the sign-in page. LogicalDOC's plugins
+  were installed or changed, as on a fresh install's first start, and the app asks for a restart:
+  `docker compose restart app`. The form works meanwhile.
+- **"Healdan isn't answering. Try again in a moment."** on the sign-in page. The page couldn't reach the API
+  (`GET /api/v1/server`), or it didn't answer within 5 seconds: the app is starting, stopped or unhealthy. See
+  [The App Shows as Unhealthy](#the-app-shows-as-unhealthy).
+- **No "Forgot Your Password?" link.** Opened by hand, `/signin/forgot` says "Contact an administrator to reset your password." It's drawn only with `LOGICALDOC_PUBLIC_URL` set, outgoing email set up and
+  **Show lost password link** on: see [Forgot Your Password?](../configuration/#forgot-your-password).
 
 - **"You've been signed out."** The session ended: it timed out, the person signed out in another tab, or an
   administrator ended it. **Sign In** brings them back to the page they were on. If it happens again straight after
@@ -145,8 +159,8 @@ people tell you they see, and where to look.
   [Reverse Proxy](../reverse-proxy/).
 - **"Healdan needs a secure address."** The User app or the Admin app was opened at a plain `http://` address from
   another machine, where browsers don't send the `Sec-Fetch-Site` header its sign-in needs. Use the `https://` address
-  the proxy serves (`LOGICALDOC_PUBLIC_URL`), or the Classic Interface, which the page links to: see
-  [Reverse Proxy](../reverse-proxy/).
+  the proxy serves (`LOGICALDOC_PUBLIC_URL`): see [Reverse Proxy](../reverse-proxy/). The sign-in page says the
+  same at such an address, as "Healdan Can't Open Here", above.
 - **"You don't have access to Healdan Admin."** Someone who isn't in the `admin` group opened the Admin app: only its
   members get in. Healdan asks at every page load and request, so someone taken out of the group sees it at their
   next one. **Open Healdan** takes them to the User app. If they should be an administrator, add them to `admin`: see

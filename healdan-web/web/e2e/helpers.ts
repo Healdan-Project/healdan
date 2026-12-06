@@ -16,23 +16,26 @@ export const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\
 /** A pattern that finds the text anywhere in a name */
 export const escape = (text: string) => new RegExp(escaped(text))
 
-// Fills the old UI's sign-in page and submits it, as webuser or as `who`. The page is a GWT app, so its fields have no
-// labels to find them by.
+// Fills Healdan's sign-in page (/signin/) and submits it, as webuser or as `who`. The fields are found by their labels.
 export async function signIn(page: Page, who: { username: string; password: string } = { username: USERNAME, password: PASSWORD }) {
-  // The page keeps hidden copies of its fields, so only the visible ones count.
-  const user = page.locator('input[placeholder="username"]:visible')
-  const password = page.locator('input[placeholder="password"]:visible')
-  // The page draws the password form first, then asks the server for its sign-in providers, and with any (the smoke stack
-  // has one) folds the form behind a link when the answer comes. A look at the page can't tell a form that stays from one
-  // about to be folded: a field found visible was folded away before it was filled, and the fill waited until the test's
-  // time ran out, with no sign-in ever sent. So this waits for the mark the page puts on its body once that question is
-  // settled, answered or not (HealdanSignInButtons): `folded` when the form went behind the link, which this then opens.
-  const settled = page.locator('body[data-healdan-signin]')
-  await expect(settled).toBeAttached()
-  if ((await settled.getAttribute('data-healdan-signin')) === 'folded') await page.locator('[data-healdan-signin-link]').click()
-  await user.fill(who.username)
-  await password.fill(who.password)
-  await password.press('Enter')
+  await openThePasswordForm(page)
+  await page.getByLabel('Username').fill(who.username)
+  await page.getByLabel('Password', { exact: true }).fill(who.password)
+  await page.getByLabel('Password', { exact: true }).press('Enter')
+}
+
+/**
+ * Waits until the page has drawn what it draws once the server has answered, and with a sign-in provider on (the smoke
+ * stack has one) opens the password form behind its link, whose words are the server's (`passwordLabel`). The page draws
+ * nothing until the server has answered, so a form found is a form that stays. The link is the one that points at
+ * `#password`.
+ */
+export async function openThePasswordForm(page: Page) {
+  const form = page.getByLabel('Username')
+  const fold = page.locator('a[href="#password"]')
+  await expect(form.or(fold).first()).toBeVisible()
+  if (await fold.isVisible()) await fold.click()
+  await expect(form).toBeVisible()
 }
 
 // What the specs that file their own documents share. They file through the API with a device token, into matter 1.1's

@@ -62,7 +62,7 @@ test.beforeAll(() => {
 
 test('the Backends screen: Smoke Garage reachable and its page, and the settings with their limits, changing nothing', async ({ page }) => {
   await page.goto('/admin/backends')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(page).toHaveURL(/\/admin\/backends$/)
   await expect(main(page).getByRole('heading', { level: 1, name: 'Backends' })).toBeVisible()
@@ -148,7 +148,7 @@ test('a local-folder backend of its own run: added encrypted, its recovery key c
   const folder = FOLDERS[testInfo.project.name] ?? '/var/tmp'
 
   await page.goto('/admin/backends')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(main(page).getByRole('heading', { level: 1, name: 'Backends' })).toBeVisible()
 
@@ -244,7 +244,7 @@ test('a Store of its own run: made on Original that Everyone can see, renamed, d
   const renamed = `E2E Admin Store ${run} Renamed`
 
   await page.goto('/admin/stores')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
   await expect(page).toHaveURL(/\/admin\/stores$/)
   await expect(main(page).getByRole('heading', { level: 1, name: 'Stores' })).toBeVisible()

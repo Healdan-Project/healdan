@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mockup: the sign-in page's moments</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<style>
+:root{--border:#d1d1d6;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--bg-secondary:#fff;--accent:#0071e3}
+body{margin:24px auto;max-width:1600px;padding:0 24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.5;color:var(--text-primary);background:#f5f5f7}
+h2{font-size:1.5rem;font-weight:600;margin:0 0 .5rem}h3{font-size:1.1rem;font-weight:600;margin:0 0 .25rem}p{margin:0}
+.subtitle{color:var(--text-secondary);margin-bottom:1rem}
+.intro{max-width:980px}
+.themes{display:inline-flex;margin:.25rem 0 1.5rem;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.themes button{border:0;padding:.35rem .9rem;background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:.85rem;cursor:pointer}
+.themes button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.scene{background:#fff;border:2px solid var(--border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem}
+.scene > h3{font-size:1rem}
+.scene > p,.scene > ul{color:var(--text-secondary);font-size:.875rem;margin-bottom:.75rem;max-width:1000px}
+.scene > ul{margin-left:1.1rem;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.cap{margin:6px 0 0;max-width:450px;color:var(--text-secondary);font-size:.8rem;text-align:center}
+
+/* The drawings: the app's own tokens, painted Light or Dark, at three quarters of their size */
+.paint{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--hd-text)}
+.box{width:450px;height:330px;overflow:hidden;border:1px solid var(--border);border-radius:10px}
+.frame{display:grid;grid-template-columns:250px 1fr;width:600px;height:440px;transform:scale(.75);transform-origin:0 0;background:var(--hd-window)}
+.side{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--hd-topbar);color:#fff}
+.side .word{font-size:28px;font-weight:600;letter-spacing:-.01em}
+.mk{display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:6px;background:#fff}
+.credits{position:absolute;left:0;right:0;bottom:14px;color:rgb(255 255 255 / 78%);font-size:11px;line-height:1.5;text-align:center}
+.body{position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 40px}
+.body h1{margin:0 0 6px;font-size:20px;font-weight:600}
+.lead{margin:0 0 14px;color:var(--hd-text-secondary)}
+.f label{display:block;margin:0 0 4px;font-size:12px;font-weight:500}
+.inp{display:flex;align-items:center;height:30px;margin-bottom:12px;padding:0 10px;border:1px solid var(--hd-field-line);border-radius:6px;background:var(--hd-field);color:var(--hd-text)}
+.inp.dots{font-size:15px;letter-spacing:2px}
+.inp.focus{border-color:var(--hd-focus-edge);box-shadow:0 0 0 3px var(--hd-focus-ring)}
+.inp.bad{border-color:var(--hd-danger-fill)}
+.inp.ro{background:var(--hd-field-readonly);color:var(--hd-text-secondary)}
+.inp .caret{width:1px;height:16px;margin-left:1px;background:var(--hd-text)}
+.inp .eye{margin-left:auto;color:var(--hd-text-secondary);font-size:16px;letter-spacing:0}
+.ferr{display:flex;gap:6px;margin:-6px 0 12px;color:var(--hd-danger-text);font-size:12px}
+.ferr ul{margin:0;padding-left:16px}
+.btn{display:flex;align-items:center;justify-content:center;height:32px;border-radius:6px;font-weight:500}
+.btn.pri{background:var(--hd-accent-fill);color:var(--hd-accent-on-fill)}
+.lnk{display:block;margin-top:12px;color:var(--hd-accent-text);text-align:center;font-size:12.5px}
+.msg{display:flex;gap:8px;margin:0 0 14px;padding:8px 10px;border-radius:6px;font-size:12.5px}
+.msg i{font-size:15px;margin-top:1px}
+.msg.bad{border:1px solid var(--hd-danger-line);background:var(--hd-danger-tint);color:var(--hd-text)}
+.msg.bad i{color:var(--hd-danger-text)}
+.msg.info{background:var(--hd-header-tint);border:1px solid var(--hd-line);color:var(--hd-text)}
+.msg.info i{color:var(--hd-accent-text)}
+.band{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;padding:9px 14px;background:var(--hd-caution-tint);border-bottom:1px solid var(--hd-caution-line);color:var(--hd-text);font-size:12.5px}
+.band i{color:var(--hd-caution-text);font-size:15px;margin-top:1px}
+.addr{margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--hd-text-secondary);text-align:center;word-break:break-all}
+.as{margin-bottom:12px;color:var(--hd-text-secondary)}
+.as b{color:var(--hd-text);font-weight:600}
+
+/* An email, as a mail app might show it */
+.mail{width:450px;height:330px;box-sizing:border-box;padding:18px 20px;border:1px solid var(--border);border-radius:10px;background:var(--hd-window);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--hd-text)}
+.mail .hd{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--hd-line);color:var(--hd-text-secondary);font-size:12px}
+.mail .hd b{color:var(--hd-text)}
+.mail .subj{margin:2px 0 4px;font-size:15px;font-weight:600;color:var(--hd-text)}
+.mail a{color:var(--hd-accent-text);word-break:break-all}
+</style>
+
+<div class="intro">
+  <h2>The sign-in page's moments</h2>
+  <p class="subtitle">Split, as chosen, in every moment the page has: when a sign-in is refused, when a password has to change, Forgot Your Password from start to end, and a few others. Each drawing is one moment; nothing here is clickable. The wording is a first draft: change anything.</p>
+  <div class="themes" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<div class="scene">
+  <h3>1. When a sign-in is refused</h3>
+  <p>The reason goes above the form, the username stays and the password empties, with the focus on it. A wrong password, or a username that doesn't exist, gets the same words, so the page never says which usernames are real. "Can't sign in now" (disabled, expired, outside its hours) is said only once the password was right; until then it's the same wrong-password words.</p>
+  <div class="row paint" data-view="refusals"></div>
+</div>
+
+<div class="scene">
+  <h3>2. A password that has to change</h3>
+  <p>A new account's temporary password, one an administrator reset, or one that has aged out. Once the right password is given, the page asks for a new one, which then signs you in: no second sign-in. The password rules aren't listed up front; the server says which ones a new password breaks, in its own words, as Change Password in the apps does. A wrong guess at the current password counts towards the sign-in block here too.</p>
+  <div class="row paint" data-view="change"></div>
+</div>
+
+<div class="scene">
+  <h3>3. Forgot Your Password?, with one link</h3>
+  <ul>
+    <li>The page asks for a username and always answers the same, whether or not the account exists or has an email address.</li>
+    <li>The email is LogicalDOC's own Request for Password Reset, which an administrator can reword, with its link to this page at the server's public address.</li>
+    <li>Opening the link changes nothing. The link works once, for 15 minutes, and choosing the new password signs you in, which also lifts a sign-in block.</li>
+    <li>An account that signs in through a provider gets no email: its password isn't Healdan's.</li>
+  </ul>
+  <div class="row paint" data-view="forgot"></div>
+</div>
+
+<div class="scene">
+  <h3>4. Other moments</h3>
+  <p>After Sign Out; a server that needs restarting (today's page says so too, and a fresh install asks for one restart after its first start); and an address that isn't secure, where the page offers the secure one and no form, as a password shouldn't cross the network in the clear and the apps don't work there either.</p>
+  <div class="row paint" data-view="other"></div>
+</div>
+
+<script>
+(function () {
+  const LIGHT = {
+    '--hd-window': '#ffffff', '--hd-line': '#e5e5ea', '--hd-header-tint': '#f5f8fc', '--hd-topbar': '#0b5dab',
+    '--hd-text': '#1d1d1f', '--hd-text-secondary': '#6e6e73', '--hd-text-muted': '#8e8e93',
+    '--hd-accent-fill': '#0c69c0', '--hd-accent-on-fill': '#ffffff', '--hd-accent-text': '#0c69c0',
+    '--hd-danger-fill': '#c42b1c', '--hd-danger-tint': '#fdf0ee', '--hd-danger-text': '#9b1c11', '--hd-danger-line': '#f2c3c3',
+    '--hd-caution-text': '#9a5b00', '--hd-caution-tint': '#fff6e5', '--hd-caution-line': '#f0d9a8',
+    '--hd-field': '#ffffff', '--hd-field-line': '#c7c7cc', '--hd-field-readonly': '#f5f5f7', '--hd-focus-edge': '#0a4f94', '--hd-focus-ring': 'rgb(34 162 224 / 40%)',
+  }
+  const DARK = {
+    '--hd-window': '#1e1e1e', '--hd-line': '#38383a', '--hd-header-tint': '#1b222b', '--hd-topbar': '#0d3a66',
+    '--hd-text': '#f2f2f7', '--hd-text-secondary': '#aeaeb2', '--hd-text-muted': '#8e8e93',
+    '--hd-accent-fill': '#1a74c4', '--hd-accent-on-fill': '#ffffff', '--hd-accent-text': '#5cb3f0',
+    '--hd-danger-fill': '#d0392b', '--hd-danger-tint': '#3a1d1a', '--hd-danger-text': '#ff8a80', '--hd-danger-line': '#6b3330',
+    '--hd-caution-text': '#f5a623', '--hd-caution-tint': '#33290f', '--hd-caution-line': '#5c4a1c',
+    '--hd-field': '#2c2c2e', '--hd-field-line': '#48484a', '--hd-field-readonly': '#2a2a2c', '--hd-focus-edge': '#8ccaf5', '--hd-focus-ring': 'rgb(34 162 224 / 40%)',
+  }
+  const mark = `<svg viewBox="0 0 260 260" width="60" height="60" aria-hidden="true"><g transform="translate(22,5)"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/><polygon points="88,36 177,66 177,170 88,136" fill="#fff"/><polygon points="64,52 153,82 153,186 64,152" fill="#fff" opacity=".9"/><polygon points="40,68 129,98 129,202 40,168" fill="#fff"/></g></svg>`
+  const CREDITS = `© 2026 Healdan Project<br>Based on LogicalDOC Community Edition<br>© 2006–2027 LOGICALDOC Srl`
+  const ADDRESS = 'https://healdan.ashcombe-reeve.example'
+
+  const split = (right, extra = '') => `<div class="box"><div class="frame"><div class="side"><span class="mk">${mark}</span><span class="word">Healdan</span><div class="credits">${CREDITS}</div></div><div class="body">${extra}${right}</div></div></div>`
+  const shot = (html, cap) => `<div>${html}<p class="cap">${cap}</p></div>`
+  const dots = (n) => '•'.repeat(n)
+  const inp = (opts = {}) => `<div class="inp${opts.dots ? ' dots' : ''}${opts.focus ? ' focus' : ''}${opts.bad ? ' bad' : ''}${opts.ro ? ' ro' : ''}">${opts.value ?? ''}${opts.focus ? '<span class="caret"></span>' : ''}${opts.eye ? '<i class="ti ti-eye eye"></i>' : ''}</div>`
+  const fld = (label, opts) => `<label>${label}</label>${inp(opts)}${opts && opts.error ? `<div class="ferr"><i class="ti ti-alert-triangle"></i><div>${opts.error}</div></div>` : ''}`
+  const msg = (kind, icon, text) => `<div class="msg ${kind}"><i class="ti ti-${icon}"></i><div>${text}</div></div>`
+  const signIn = (message, opts = {}) => `<h1>Sign In</h1><div style="height:8px"></div>${message ?? ''}<div class="f">${fld('Username', { value: opts.username ?? '', focus: !opts.username })}${fld('Password', { dots: true, eye: true, focus: !!opts.username })}<div class="btn pri" style="margin-top:6px">Sign In</div><span class="lnk">Forgot Your Password?</span></div>`
+  const provider = (message) => `<h1>Sign In</h1><div style="height:8px"></div>${message}<div class="f"><div class="btn pri">Sign In with Microsoft</div><span class="lnk" style="margin-top:16px">Sign In with a Password</span></div>`
+  const newPassword = (lead, opts = {}) => `<h1>Choose a New Password</h1><p class="lead">${lead}</p><div class="f">${fld('New Password', { dots: true, value: opts.value ?? '', focus: !opts.error, bad: !!opts.error, error: opts.error })}${fld('Confirm New Password', { dots: true, value: opts.value ?? '' })}<div class="btn pri" style="margin-top:6px">Change Password and Sign In</div><span class="lnk">${opts.back ?? 'Cancel'}</span></div>`
+
+  const VIEWS = {
+    refusals: () => [
+      shot(split(signIn(msg('bad', 'alert-circle', 'The username or password is wrong.'), { username: 'pnair' })), 'A wrong password, or a username that doesn\'t exist'),
+      shot(split(signIn(msg('bad', 'lock', 'Too many failed sign-ins. Try again in 15 minutes.'), { username: 'pnair' })), 'The sign-in block (five in a row for a username, twenty for an address)'),
+      shot(split(signIn(msg('bad', 'user-off', 'This account can\'t sign in now. Contact an administrator.'), { username: 'pnair' })), 'Disabled, expired or outside its hours, said only with the right password'),
+      shot(split(provider(msg('bad', 'alert-circle', 'Your account doesn\'t give you access to Healdan. Contact an administrator.'))), 'A provider\'s refusal, in M4\'s words, above the buttons'),
+    ],
+    change: () => [
+      shot(split(newPassword('Your password has to change before you can sign in.') .replace('<div class="f">', `<div class="f"><div class="as">Signing in as <b>pnair</b></div>`)), 'Straight after the right password that has to change'),
+      shot(split(newPassword('Your password has to change before you can sign in.', { value: dots(6), error: '<ul><li>Use at least 8 characters.</li><li>Use at least one digit.</li></ul>' }).replace('<div class="f">', `<div class="f"><div class="as">Signing in as <b>pnair</b></div>`)), 'The new password breaks the firm\'s rules: the server\'s words'),
+      shot(split(newPassword('Your password has to change before you can sign in.', { value: dots(10), error: 'You used this password before, on 3 Oct 2026. Choose one you haven\'t used.' }).replace('<div class="f">', `<div class="f"><div class="as">Signing in as <b>pnair</b></div>`)), 'Used before: the same sentence as Change Password'),
+    ],
+    forgot: () => [
+      shot(split(`<h1>Forgot Your Password?</h1><p class="lead">Give your username. Healdan emails a link to choose a new password to the address your account has.</p><div class="f">${fld('Username', { value: 'pnair' })}<div class="btn pri" style="margin-top:6px">Send the Link</div><span class="lnk">Back to Sign In</span></div>`), '1. The ask, from Forgot Your Password? under the form'),
+      shot(split(`<h1>Check Your Email</h1><p class="lead">If <b>pnair</b> is an account with an email address, a link to choose a new password is on its way. It works once, within 15 minutes.</p><p class="lead">Nothing has changed yet: your password works until you choose a new one.</p><div class="f"><span class="lnk" style="text-align:left">Back to Sign In</span></div>`), '2. The same answer for every username'),
+      shot(`<div class="mail"><div class="hd"><div class="subj">Healdan - Request for password reset</div>From <b>Healdan</b> to <b>priya.nair@ashcombe-reeve.example</b></div>Healdan - Request for password reset<br><br>Click here: <a>${ADDRESS}/signin/new-password#8c41f0e2…</a></div>`, '3. The email: LogicalDOC\'s template, Healdan\'s link'),
+      shot(split(newPassword('Choose the password you\'ll sign in with from now on.', { back: 'Back to Sign In' }).replace('<div class="f">', `<div class="f"><div class="as">For <b>pnair</b></div>`)), '4. The link opens this; saving signs you in'),
+      shot(split(`<h1>This Link Has Expired</h1><p class="lead">A link to choose a new password works once, within 15 minutes of being sent. Ask for another.</p><div class="f"><div class="btn pri">Send Another Link</div><span class="lnk">Back to Sign In</span></div>`), '5. A link that\'s been used, or is older than 15 minutes'),
+    ],
+    other: () => [
+      shot(split(signIn(msg('info', 'circle-check', 'You\'ve signed out.'))), 'After Sign Out, in either app or the Classic Interface'),
+      shot(split(signIn(''), `<div class="band"><i class="ti ti-alert-triangle"></i><div>Healdan has to be restarted. Contact an administrator.</div></div>`), 'A server that needs a restart (or can\'t reach its database)'),
+      shot(split(`<h1>Healdan Can't Open Here</h1><p class="lead">This address isn't secure, so Healdan won't take a password here. Use the secure address.</p><div class="f"><div class="btn pri">Open the Secure Address</div><div class="addr">${ADDRESS}/signin/</div></div>`), 'An http:// address: the secure one, and no form'),
+    ],
+  }
+
+  for (const row of document.querySelectorAll('[data-view]')) row.innerHTML = VIEWS[row.dataset.view]().join('')
+
+  function paint(theme) {
+    const values = theme === 'dark' ? DARK : LIGHT
+    for (const el of document.querySelectorAll('.paint')) for (const [k, v] of Object.entries(values)) el.style.setProperty(k, v)
+    for (const b of document.querySelectorAll('.themes button')) b.setAttribute('aria-pressed', String(b.dataset.theme === theme))
+  }
+  for (const b of document.querySelectorAll('.themes button')) b.addEventListener('click', () => paint(b.dataset.theme))
+  paint('light')
+})()
+</script>
+</html>

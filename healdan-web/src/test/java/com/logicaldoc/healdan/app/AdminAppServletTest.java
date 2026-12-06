@@ -148,7 +148,7 @@ public class AdminAppServletTest extends AbstractHealdanTestCase {
 			MockHttpServletResponse response = call(servlet, request);
 
 			assertEquals(302, response.getStatus());
-			assertEquals("/login.jsp", response.getRedirectedUrl());
+			assertEquals("/signin/", response.getRedirectedUrl());
 			assertEquals("no-store", response.getHeader("Cache-Control"));
 			assertEquals("/admin/matters?x=1", request.getSession().getAttribute("RequestedUrl"));
 			assertEquals(0, response.getContentAsByteArray().length);
@@ -408,7 +408,7 @@ public class AdminAppServletTest extends AbstractHealdanTestCase {
 		MockHttpServletRequest request = request("GET", "/matters", session);
 		MockHttpServletResponse response = call(servlet, request);
 		assertEquals(302, response.getStatus());
-		assertEquals("/login.jsp", response.getRedirectedUrl());
+		assertEquals("/signin/", response.getRedirectedUrl());
 		assertPlainStatus(get(ASSET, session), 401);
 	}
 

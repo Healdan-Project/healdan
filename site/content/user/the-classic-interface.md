@@ -39,6 +39,14 @@ Guide's [The Admin App](../../admin/the-admin-app/).
 You don't sign in again either way. Both pages use the one sign-in, and signing out of either signs you out of
 both.
 
+## Signing In to the Classic Interface
+
+The Classic Interface has no sign-in screen of its own any more. An address of it, such as a bookmark, or its own
+Sign Out, brings you to Healdan's sign-in page, and signing in there takes you where you were going, or to where
+**Start In** says. Its Sign Out shows the page without "You've signed out.". See
+[Signing In](../getting-started/signing-in/). An address that isn't secure (starting `http://`) shows no form, so you
+can't sign in to the Classic Interface there either: use the secure address.
+
 ## If Signing In Takes You Here
 
 Your administrator can set Healdan to open the Classic Interface after signing in, with **Start In** in

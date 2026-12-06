@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -39,6 +40,21 @@ public class ServerResourceTest extends ApiTestCase {
 		assertEquals(2, info.path("labels").size());
 		assertEquals(1, info.path("signIn").size());
 		assertEquals("password", info.path("signIn").path(0).textValue());
+	}
+
+	@Test
+	public void testRestartNeeded() {
+		assertFalse(get("/api/v1/server").send().json().path("forgotPassword").booleanValue());
+
+		java.util.function.BooleanSupplier before = ServerResource.restartNeeded;
+		try {
+			ServerResource.restartNeeded = () -> false;
+			assertFalse(get("/api/v1/server").send().json().path("restartNeeded").booleanValue());
+			ServerResource.restartNeeded = () -> true;
+			assertTrue(get("/api/v1/server").send().json().path("restartNeeded").booleanValue());
+		} finally {
+			ServerResource.restartNeeded = before;
+		}
 	}
 
 	// Issue #345: the apps' page at an address that isn't secure offers this one

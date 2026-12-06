@@ -33,7 +33,7 @@ test.afterAll(async () => {
 
 test('a link into the app signs in, then comes back to it', async ({ page }) => {
   await page.goto('/app/recent/folders')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page)
   await expect(page).toHaveURL(/\/app\/recent\/folders$/)
   await expect(page.getByRole('heading', { name: 'Recent Folders' })).toBeVisible()
@@ -42,7 +42,7 @@ test('a link into the app signs in, then comes back to it', async ({ page }) => 
 test("a doc # link with its version, followed signed out, signs in and comes back to that document", async ({ page }) => {
   // The address a colleague's Copy Link gives, as a dotted one: version 1 of the document
   await page.goto(`/app/doc/${linked}.1`)
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await signIn(page)
   await expect(page).toHaveURL(new RegExp(`/app/doc/${linked}\\.1$`))
   await expect(page.getByRole('heading', { level: 1, name: `Document # ${linked}` })).toBeVisible()
@@ -50,14 +50,14 @@ test("a doc # link with its version, followed signed out, signs in and comes bac
 })
 
 test('signing in from the sign-in page lands in the app', async ({ page }) => {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page).toHaveURL(/\/app\/$/)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 })
 
 test('the Classic Interface and Open in Healdan go across and back, signed in', async ({ page }) => {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page).toHaveURL(/\/app\/$/)
   await personMenu(page)
@@ -71,12 +71,12 @@ test('the Classic Interface and Open in Healdan go across and back, signed in', 
 })
 
 test('Sign Out lands on the sign-in page, and the app then asks for sign-in again', async ({ page }) => {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page).toHaveURL(/\/app\/$/)
   await personMenu(page)
   await page.getByRole('menuitem', { name: 'Sign Out' }).click()
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
   await page.goto('/app/')
-  await expect(page).toHaveURL(/\/login\.jsp/)
+  await expect(page).toHaveURL(/\/signin\//)
 })

@@ -1,0 +1,17 @@
+{
+  "name": "@healdan/signin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node ../../scripts/check-dist.mjs signin"
+  },
+  "dependencies": {
+    "@healdan/api": "*",
+    "@healdan/shell": "*",
+    "@healdan/ui": "*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

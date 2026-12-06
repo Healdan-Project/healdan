@@ -145,14 +145,14 @@ trap 'rm -f "$COOKIES"' EXIT
 # Every call has a deadline, so a stack that stopped answering fails here rather than holding the job
 code() { curl -s --max-time 30 -b "$COOKIES" -o /dev/null -w '%{http_code}' "$@"; }
 
-# The sign-in page's form, as a browser posts it. LogicalDOC answers one that works with the session's id in a SID header,
-# and one that fails with a redirect to the context's root
+# The sign-in page's request, as the page sends it: JSON to POST /api/v1/session, with the headers a page of this site
+# sends. A sign-in that works answers 200 and sets the session's cookie
 signs_in() {
-  local headers
-  curl -s --max-time 30 -c "$COOKIES" -o /dev/null "$BASE/login.jsp" || return 1
-  headers=$(curl -s --max-time 30 -b "$COOKIES" -c "$COOKIES" -o /dev/null -D - \
-    -d 'j_username=webuser' --data-urlencode "j_password=$WEBUSER_PASSWORD" "$BASE/j_spring_security_check") || return 1
-  grep -qi '^SID: ' <<<"$headers"
+  local body
+  body=$(jq -n --arg password "$WEBUSER_PASSWORD" '{username: "webuser", password: $password}') || return 1
+  [ "$(curl -s --max-time 30 -c "$COOKIES" -o /dev/null -w '%{http_code}' -X POST \
+    -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: same-origin' -H 'X-Healdan-Client: web' \
+    -d "$body" "$BASE/api/v1/session")" = 200 ]
 }
 check "curl signs in as webuser" signs_in
 check "the web session's GET answers 200" test "$(code -H 'Sec-Fetch-Site: same-origin' "$BASE/api/v1/me")" = 200

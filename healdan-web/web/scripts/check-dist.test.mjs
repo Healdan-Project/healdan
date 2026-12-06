@@ -100,6 +100,37 @@ test("refuses an Admin app's build without the marker, which would leave the Use
   assert.match(distProblems(adminDist(goodAdmin, { marker: false }), { app: 'admin' }).join('\n'), /admin\.dashboard\.title/)
 })
 
+// A sign-in page's build: its page and the pressable file, with no PDF.js and none of the Admin app's code
+function signinDist(html, { css = true } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'dist-signin-'))
+  writeFileSync(join(dir, 'index.html'), html)
+  if (css) writeFileSync(join(dir, 'pressable.css'), '@layer {}')
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'assets', 'index-IjKl9012.js'), 'const s={"signin.title":"Sign In"}')
+  return dir
+}
+
+const goodSignin = good.replace('/app/', '/signin/')
+
+test("accepts the sign-in page's build under /signin/, without PDF.js or the Admin app's code", () => {
+  assert.deepEqual(distProblems(signinDist(goodSignin), { app: 'signin' }), [])
+})
+
+test("refuses a sign-in page's build whose pressable link isn't under /signin/, or that has no pressable file", () => {
+  assert.match(distProblems(signinDist(good), { app: 'signin' }).join('\n'), /not \/signin\/pressable\.css/)
+  assert.equal(distProblems(signinDist(goodSignin, { css: false }), { app: 'signin' }).length, 1)
+})
+
+test("refuses a sign-in page's build with PDF.js or the Admin app's code in it", () => {
+  const worker = signinDist(goodSignin)
+  writeFileSync(join(worker, 'assets', 'pdf.worker.min-AbCd1234.mjs'), '')
+  assert.match(distProblems(worker, { app: 'signin' }).join('\n'), /PDF\.js/)
+
+  const admin = signinDist(goodSignin)
+  writeFileSync(join(admin, 'assets', 'admin-AbCd1234.js'), `const s={"${ADMIN_MARKER}":"Dashboard"}`)
+  assert.match(distProblems(admin, { app: 'signin' }).join('\n'), /assets\/admin-AbCd1234\.js.*admin\.dashboard\.title/)
+})
+
 test('refuses an app it doesn\'t know', () => {
   assert.match(distProblems(adminDist(goodAdmin), { app: 'reports' }).join('\n'), /reports/)
 })

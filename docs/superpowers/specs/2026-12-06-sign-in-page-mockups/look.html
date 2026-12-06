@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mockup: Healdan's sign-in page, three looks</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
+<style>
+:root{--border:#d1d1d6;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--bg-secondary:#fff;--accent:#0071e3}
+body{margin:24px auto;max-width:1600px;padding:0 24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;line-height:1.5;color:var(--text-primary);background:#f5f5f7}
+h2{font-size:1.5rem;font-weight:600;margin:0 0 .5rem}h3{font-size:1.1rem;font-weight:600;margin:0 0 .25rem}p{margin:0}
+.subtitle{color:var(--text-secondary);margin-bottom:1rem}
+.intro{max-width:980px}
+.themes{display:inline-flex;margin:.25rem 0 1.5rem;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.themes button{border:0;padding:.35rem .9rem;background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:.85rem;cursor:pointer}
+.themes button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.scene{background:#fff;border:2px solid var(--border);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;cursor:pointer}
+.scene.selected{border-color:var(--accent);box-shadow:0 0 0 3px rgb(0 113 227 / 20%)}
+.scene > h3{font-size:1rem}
+.scene > p{color:var(--text-secondary);font-size:.875rem;margin-bottom:.75rem;max-width:980px}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.cap{margin:6px 0 0;color:var(--text-secondary);font-size:.8rem;text-align:center}
+.aside{background:#fff;border:1px dashed var(--border);border-radius:12px;padding:1rem 1.25rem;margin:1.5rem 0 3rem;max-width:980px;font-size:.9rem}
+.aside ul{margin:.5rem 0 0 1.1rem;padding:0}
+.aside li{margin-bottom:.35rem}
+
+/* The drawings: the app's own tokens, painted Light or Dark */
+.paint{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--hd-text)}
+.frame{position:relative;width:600px;height:440px;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--hd-window)}
+.mk{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:#fff}
+.word{font-weight:600;letter-spacing:-.01em}
+.f{width:300px}
+.f label{display:block;margin:0 0 4px;font-size:12px;font-weight:500;color:var(--hd-text)}
+.inp{display:flex;align-items:center;height:30px;margin-bottom:12px;padding:0 10px;border:1px solid var(--hd-field-line);border-radius:6px;background:var(--hd-field);color:var(--hd-text)}
+.inp.focus{border-color:var(--hd-focus-edge);box-shadow:0 0 0 3px var(--hd-focus-ring)}
+.inp .caret{width:1px;height:16px;background:var(--hd-text)}
+.inp .eye{margin-left:auto;color:var(--hd-text-secondary);font-size:16px}
+.btn{display:flex;align-items:center;justify-content:center;height:32px;border-radius:6px;font-weight:500}
+.btn.pri{background:var(--hd-accent-fill);color:var(--hd-accent-on-fill)}
+.lnk{display:block;margin-top:12px;color:var(--hd-accent-text);text-align:center;font-size:12.5px}
+.credits{color:var(--hd-text-muted);font-size:11px;line-height:1.5;text-align:center}
+
+/* A: a card on the pane's tint */
+.a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--hd-sidebar)}
+.a .card{display:flex;flex-direction:column;align-items:center;padding:26px 30px 22px;border:1px solid var(--hd-line);border-radius:10px;background:var(--hd-window);box-shadow:0 4px 18px rgb(0 0 0 / 8%)}
+.a .brand{display:flex;align-items:center;gap:10px;margin-bottom:22px;font-size:24px}
+.a .credits{color:var(--hd-section-text)}
+
+/* B: the app's top bar */
+.b{display:grid;grid-template-rows:52px 1fr auto}
+.b .top{display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--hd-topbar);color:#fff;font-size:15px}
+.b .body{display:flex;flex-direction:column;align-items:center;padding-top:56px}
+.b h1{width:300px;margin:0 0 18px;font-size:20px;font-weight:600}
+.b .credits{padding:0 0 14px}
+
+/* C: split */
+.c{display:grid;grid-template-columns:250px 1fr}
+.c .side{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--hd-topbar);color:#fff}
+.c .side .word{font-size:28px}
+.c .side .credits{position:absolute;left:0;right:0;bottom:14px;color:rgb(255 255 255 / 78%)}
+.c .body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.c h1{width:300px;margin:0 0 18px;font-size:20px;font-weight:600}
+.c .f{width:270px}.c h1{width:270px}
+</style>
+
+<div class="intro">
+  <h2>Healdan's sign-in page: three looks</h2>
+  <p class="subtitle">The same page in three looks, in the apps' own colours. Each look is drawn twice: on its own, as it is when no sign-in provider is set up, and with one provider (Microsoft), where the password form folds behind a link as it does today (M4). Click the look you prefer, then tell me in the chat.</p>
+  <div class="themes" role="group" aria-label="Theme">
+    <button type="button" data-theme="light" aria-pressed="true">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+
+<div class="scene" data-choice="a" onclick="toggleSelect(this)">
+  <h3>A. A Card</h3>
+  <p>The mark and the name on a card, on the left pane's tint. The usual sign-in page, nothing of the app around it.</p>
+  <div class="row paint" data-look="a"></div>
+</div>
+
+<div class="scene" data-choice="b" onclick="toggleSelect(this)">
+  <h3>B. The App's Bar</h3>
+  <p>The apps' blue top bar, with the mark and the name where they are once you're in, and the form on the window below it. Signing in looks like the first moment of the app.</p>
+  <div class="row paint" data-look="b"></div>
+</div>
+
+<div class="scene" data-choice="c" onclick="toggleSelect(this)">
+  <h3>C. Split</h3>
+  <p>A blue panel with a large mark beside the form. On a phone, the panel shrinks to a band above the form.</p>
+  <div class="row paint" data-look="c"></div>
+</div>
+
+<div class="aside">
+  <b>Not drawn, on purpose.</b> These are my proposals; say if you want any back.
+  <ul>
+    <li><b>Remember me.</b> Today it keeps your password in the browser. The browser's own password manager fills the form better, and safely.</li>
+    <li><b>Choose your language.</b> The apps are in English only. The Classic Interface follows the language set on the account.</li>
+    <li><b>View the mobile web version.</b> The new page works on a phone as it is.</li>
+    <li><b>The version number</b> (Healdan 9.3.2, top left today). It tells anyone who can reach the page what to look up. Administrators see it in the Admin app.</li>
+  </ul>
+</div>
+
+<script>
+(function () {
+  const LIGHT = {
+    '--hd-window': '#ffffff', '--hd-bar': '#f6f6f6', '--hd-sidebar': '#edf2f8', '--hd-line': '#e5e5ea',
+    '--hd-section-text': '#3f5f80', '--hd-topbar': '#0b5dab',
+    '--hd-text': '#1d1d1f', '--hd-text-secondary': '#6e6e73', '--hd-text-muted': '#8e8e93',
+    '--hd-accent-fill': '#0c69c0', '--hd-accent-on-fill': '#ffffff', '--hd-accent-text': '#0c69c0',
+    '--hd-field': '#ffffff', '--hd-field-line': '#c7c7cc', '--hd-focus-edge': '#0a4f94', '--hd-focus-ring': 'rgb(34 162 224 / 40%)',
+  }
+  const DARK = {
+    '--hd-window': '#1e1e1e', '--hd-bar': '#2a2a2c', '--hd-sidebar': '#1d2530', '--hd-line': '#38383a',
+    '--hd-section-text': '#93b4d6', '--hd-topbar': '#0d3a66',
+    '--hd-text': '#f2f2f7', '--hd-text-secondary': '#aeaeb2', '--hd-text-muted': '#8e8e93',
+    '--hd-accent-fill': '#1a74c4', '--hd-accent-on-fill': '#ffffff', '--hd-accent-text': '#5cb3f0',
+    '--hd-field': '#2c2c2e', '--hd-field-line': '#48484a', '--hd-focus-edge': '#8ccaf5', '--hd-focus-ring': 'rgb(34 162 224 / 40%)',
+  }
+  const mark = (size) => `<svg viewBox="0 0 260 260" width="${size}" height="${size}" aria-hidden="true"><g transform="translate(22,5)"><path d="M108,0 L0,30 L0,140 C0,200 50,232 108,250 Z" fill="#0b5dab"/><path d="M108,0 L216,30 L216,140 C216,200 166,232 108,250 Z" fill="#22a2e0"/><polygon points="88,36 177,66 177,170 88,136" fill="#fff"/><polygon points="64,52 153,82 153,186 64,152" fill="#fff" opacity=".9"/><polygon points="40,68 129,98 129,202 40,168" fill="#fff"/></g></svg>`
+  const tile = (box, size) => `<span class="mk" style="width:${box}px;height:${box}px">${mark(size)}</span>`
+  const CREDITS = `© 2026 Healdan Project<br>Based on LogicalDOC Community Edition · © 2006–2027 LOGICALDOC Srl`
+  const PASSWORD = `<div class="f">
+      <label>Username</label><div class="inp focus"><span class="caret"></span></div>
+      <label>Password</label><div class="inp"><i class="ti ti-eye eye"></i></div>
+      <div class="btn pri" style="margin-top:6px">Sign In</div>
+      <span class="lnk">Forgot Your Password?</span></div>`
+  const PROVIDER = `<div class="f">
+      <div class="btn pri">Sign In with Microsoft</div>
+      <span class="lnk" style="margin-top:16px">Sign In with a Password</span></div>`
+
+  const LOOKS = {
+    a: (form) => `<div class="frame a"><div class="card"><div class="brand">${mark(40)}<span class="word">Healdan</span></div>${form}</div><div class="credits">${CREDITS}</div></div>`,
+    b: (form) => `<div class="frame b"><div class="top">${tile(26, 22)}<span class="word">Healdan</span></div><div class="body"><h1>Sign In</h1>${form}</div><div class="credits">${CREDITS}</div></div>`,
+    c: (form) => `<div class="frame c"><div class="side">${tile(72, 60)}<span class="word">Healdan</span><div class="credits">${CREDITS.replace(' · ', '<br>')}</div></div><div class="body"><h1>Sign In</h1>${form}</div></div>`,
+  }
+
+  for (const row of document.querySelectorAll('[data-look]')) {
+    const look = LOOKS[row.dataset.look]
+    row.innerHTML = `<div>${look(PASSWORD)}<p class="cap">No sign-in provider</p></div><div>${look(PROVIDER)}<p class="cap">With a provider: the password form folds behind the link</p></div>`
+  }
+
+  function paint(theme) {
+    const values = theme === 'dark' ? DARK : LIGHT
+    for (const el of document.querySelectorAll('.paint')) for (const [k, v] of Object.entries(values)) el.style.setProperty(k, v)
+    for (const b of document.querySelectorAll('.themes button')) b.setAttribute('aria-pressed', String(b.dataset.theme === theme))
+  }
+  for (const b of document.querySelectorAll('.themes button')) b.addEventListener('click', (e) => { e.stopPropagation(); paint(b.dataset.theme) })
+  paint('light')
+
+  // One look at a time
+  window.toggleSelect = window.toggleSelect || function () {}
+  for (const s of document.querySelectorAll('.scene')) s.addEventListener('click', () => {
+    for (const o of document.querySelectorAll('.scene')) o.classList.toggle('selected', o === s)
+  })
+})()
+</script>
+</html>

@@ -74,7 +74,7 @@ async function dropFiles(target: Locator, files: Dropped[]) {
 }
 
 test('files three dropped files, says an email already in the matter is, and saves a file dropped on a row as its next version', async ({ page }) => {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(folderPath())
@@ -111,7 +111,7 @@ test('files three dropped files, says an email already in the matter is, and sav
 
 test('a file dropped on the Documents row of the matter\'s top level is filed into Documents, and one on the top level itself is refused', async ({ page }) => {
   const NAME = `Row drop ${RUN}.txt`
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(`/app/folders/${matterFolder}`)

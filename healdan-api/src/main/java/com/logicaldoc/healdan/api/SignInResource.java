@@ -27,7 +27,6 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.authentication.DefaultAuthenticator;
-import com.logicaldoc.core.security.spring.LDDeferredSecurityContext;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.signin.IdClaims;
 import com.logicaldoc.healdan.signin.OneTimeCodes;
@@ -43,14 +42,12 @@ import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.signin.SignIns;
 import com.logicaldoc.healdan.token.ApiTokens;
-import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.healdan.web.PublicAddress.Address;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -126,15 +123,6 @@ public class SignInResource {
 	/** CE's sign-in chain refused the account, or would, or Healdan couldn't decide it */
 	static final String ACCOUNT = SignInAccounts.ACCOUNT;
 
-	/** Where {@code login.jsp} finds the page asked for before signing in */
-	static final String REQUESTED_URL = "RequestedUrl";
-
-	/**
-	 * Spring Security's {@code HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY}:
-	 * where a password sign-in left in the HTTP session would be
-	 */
-	static final String SECURITY_CONTEXT = "SPRING_SECURITY_CONTEXT";
-
 	static final String SIGNED_IN = "Signed in to Healdan. You can close this tab.";
 
 	/**
@@ -142,16 +130,16 @@ public class SignInResource {
 	 * page already shows which button was clicked (owner, 2026-11-02).
 	 */
 	static final Map<String, String> MESSAGES = Map.of(SignInAccounts.NO_GROUP,
-			"Your account doesn't give you access to Healdan. Ask an administrator.",
-			SignInAccounts.EMAIL_TAKEN, "Healdan can't tell which account is yours. Ask an administrator.",
-			SignInAccounts.USERNAME_TAKEN, "Healdan already has an account with your username. Ask an administrator.",
-			ACCOUNT, "This account can't sign in now. Ask an administrator.", PROVIDER,
-			"The sign-in provider couldn't sign you in. Try again, or ask an administrator.", EXPIRED,
+			"Your account doesn't give you access to Healdan. Contact an administrator.",
+			SignInAccounts.EMAIL_TAKEN, "Healdan can't tell which account is yours. Contact an administrator.",
+			SignInAccounts.USERNAME_TAKEN, "Healdan already has an account with your username. Contact an administrator.",
+			ACCOUNT, "This account can't sign in now. Contact an administrator.", PROVIDER,
+			"The sign-in provider couldn't sign you in. Try again, or contact an administrator.", EXPIRED,
 			"That sign-in took too long or was already used. Start again.");
 
 	/** What the page says when the helper's start isn't one Healdan accepts */
 	static final String BAD_HELPER_REQUEST = "Healdan can't start this sign-in: the app that asked for it sent a "
-			+ "request Healdan doesn't accept. Try again from the app, or ask an administrator.";
+			+ "request Healdan doesn't accept. Try again from the app, or contact an administrator.";
 
 	/** The only client that isn't the web page */
 	static final String HELPER = "helper";
@@ -498,11 +486,10 @@ public class SignInResource {
 
 		String landing;
 		try {
-			landing = landing(request, address);
-			signInBrowser(session.getSid(), request, response);
+			landing = BrowserSignIn.landingAddress(request, address);
+			BrowserSignIn.handOver(session, request, response);
 		} catch (RuntimeException e) {
-			// The session opened, but the browser couldn't be given it: closed, so nothing is left signed in
-			SessionManager.get().kill(session.getSid());
+			// The session opened, but the browser couldn't be given it: handOver closed it
 			return refused(address, null, id, claims.identity(), ACCOUNT, "the web page couldn't be given the session "
 					+ "of the account " + quote(user.getUsername()) + " (" + e.getClass().getName() + ")", true);
 		}
@@ -523,81 +510,6 @@ public class SignInResource {
 		log.info("Handed the helper a one-time code for {} through the sign-in provider {}",
 				quote(user.getUsername()), provider);
 		return redirect(URI.create(helper.answer("code", code)));
-	}
-
-	/**
-	 * Gives the browser the CE session as the password form does
-	 * ({@code LDAuthenticationSuccessHandler}): a new HTTP session id against
-	 * fixation, the HttpOnly {@code ldoc-sid} cookie on {@code /}, Secure when
-	 * {@code cookies.secure} is on, and the session's id in the HTTP session,
-	 * bound to it as {@code LDSecurityContextRepository} binds a password
-	 * sign-in's, so killing the session in Sessions ends the HTTP session too.
-	 * A password sign-in someone else left in the HTTP session is dropped, so
-	 * it can't stand in for this one.
-	 */
-	private static void signInBrowser(String sid, HttpServletRequest request, HttpServletResponse response) {
-		request.getSession(true);
-		request.changeSessionId();
-		HttpSession httpSession = request.getSession(true);
-		httpSession.removeAttribute(SECURITY_CONTEXT);
-
-		Cookie cookie = new Cookie(SessionManager.COOKIE_SID, sid);
-		cookie.setHttpOnly(true);
-		cookie.setSecure(com.logicaldoc.util.spring.Context.get().getConfig().getBoolean("cookies.secure", false));
-		cookie.setPath("/");
-		response.addCookie(cookie);
-		SessionManager.get().saveSid(request, response, sid);
-		LDDeferredSecurityContext.bindServletSession(sid, httpSession);
-	}
-
-	/**
-	 * Where the password form would go: the HTTP session's
-	 * {@code RequestedUrl}, under {@code login.jsp}'s conditions, and only if
-	 * it's a page on this server; otherwise the web page.
-	 */
-	static String landing(HttpServletRequest request, Address address) {
-		HttpSession httpSession = request.getSession(false);
-		Object requested = httpSession != null ? httpSession.getAttribute(REQUESTED_URL) : null;
-		String page = requested != null ? onThisServer(requested.toString(), address) : null;
-		return page != null ? page : address.base() + Landing.page();
-	}
-
-	/**
-	 * @param requested a page asked for, as a path or an address
-	 * @param address the server's public address
-	 * @return the page as an address on this server, or null if
-	 *         {@code login.jsp} ignores it or it's anywhere else: another host,
-	 *         port or scheme, a path that starts {@code //}, outside the
-	 *         install's path, or anything {@link URI} can't parse, such as a
-	 *         backslash or a line break
-	 */
-	static String onThisServer(String requested, Address address) {
-		// login.jsp's own conditions
-		if (requested.contains("/ace/") || requested.contains("/sc/") || requested.contains("/info")
-				|| requested.endsWith("/frontend"))
-			return null;
-
-		URI uri;
-		try {
-			uri = new URI(requested);
-		} catch (URISyntaxException e) {
-			return null;
-		}
-		if (uri.isOpaque())
-			return null;
-		if (uri.getScheme() != null || uri.getRawAuthority() != null) {
-			if (uri.getScheme() == null || uri.getRawAuthority() == null)
-				return null;
-			String origin = (uri.getScheme() + "://" + uri.getRawAuthority()).toLowerCase(Locale.ROOT);
-			if (!origin.equals(address.origin()))
-				return null;
-		}
-
-		String path = uri.getRawPath();
-		String root = address.base().substring(address.origin().length()) + "/";
-		if (path == null || !path.startsWith(root) || path.startsWith("//"))
-			return null;
-		return address.origin() + path + (uri.getRawQuery() != null ? "?" + uri.getRawQuery() : "");
 	}
 
 	/**
@@ -657,7 +569,7 @@ public class SignInResource {
 			log.info("Refused {} sign-in through the sign-in provider {}{} ({}): {}", whose, provider, who, code, why);
 		if (helper != null)
 			return redirect(URI.create(helper.answer("error", code)));
-		return redirect(URI.create(address.base() + "/login.jsp?signin=" + URLEncoder.encode(code,
+		return redirect(URI.create(address.base() + BrowserSignIn.PAGE + "?signin=" + URLEncoder.encode(code,
 				StandardCharsets.UTF_8)));
 	}
 
