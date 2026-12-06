@@ -13,7 +13,8 @@ describe('Following a landing', () => {
     expect(goTo).toHaveBeenCalledWith(landing)
   })
 
-  it.each(['//evil.example/', '/\\evil.example', 'https://evil.example/', 'javascript:alert(1)', '', undefined, 3])('refuses %s', (landing) => {
+  // A tab or a line break after the first slash is dropped by the browser's URL parser, which then reads `//host`
+  it.each(['//evil.example/', '/\\evil.example', '/\t/evil.example/x', '/\r/evil.example/x', '/\n/evil.example/x', '/\t\\evil.example', 'https://evil.example/', 'javascript:alert(1)', '', undefined, 3])('refuses %j', (landing) => {
     vi.mocked(goTo).mockClear()
     expect(followLanding(landing)).toBe(false)
     expect(goTo).not.toHaveBeenCalled()

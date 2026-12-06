@@ -148,6 +148,27 @@ describe('The sign-in page', () => {
     expect(username()).toBeTruthy()
   })
 
+  it("draws the form with the unreachable band once the server hasn't answered in five seconds", async () => {
+    // AbortSignal.timeout runs on a clock fake timers don't drive, so a signal on the faked setTimeout stands in for it
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(new DOMException('The operation timed out.', 'TimeoutError')), ms)
+      return controller.signal
+    })
+    fakeServer({ info: () => new Promise<Response>(() => {}) })
+    window.history.replaceState(null, '', '/signin/')
+    render(<SignInPage />)
+
+    await act(() => vi.advanceTimersByTimeAsync(4_999))
+    expect(screen.queryByRole('heading', { name: 'Sign In' })).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByRole('heading', { name: 'Sign In' })).toBeTruthy()
+    expect(screen.getByText("Healdan isn't answering. Try again in a moment.")).toBeTruthy()
+    expect(username()).toBeTruthy()
+    expect(timeout).toHaveBeenCalledWith(5_000)
+  })
+
   it("hides Forgot Your Password? when it isn't offered", async () => {
     fakeServer({ info: serverInfo({ forgotPassword: false }) })
     await draw()
@@ -177,5 +198,7 @@ describe('The sign-in page and Back', () => {
     await screen.findByRole('heading', { name: 'Sign In' })
     expect(window.location.pathname).toBe('/signin/')
     expect(username().value).toBe('pnair')
+    // The username is kept, so the password is next
+    await waitFor(() => expect(document.activeElement).toBe(password()))
   })
 })

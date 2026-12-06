@@ -119,6 +119,8 @@ describe("The sign-in page's forced change", () => {
     expect(screen.getByRole('heading', { name: 'Sign In' })).toBeTruthy()
     expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('pnair')
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
+    // The username is kept, so the password is next
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')))
     // The old password is gone: another try with a new one asks the server afresh
     await userEvent.type(screen.getByLabelText('Password'), 'again{Enter}')
     await screen.findByRole('heading', { name: 'Choose a New Password' })

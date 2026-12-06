@@ -23,9 +23,11 @@ interface SignedIn {
 
 /**
  * The form (spec 5, 6.1): Username and Password, the Sign In button and Forgot Your Password? when the server offers it.
- * With a sign-in provider on, the buttons come first and the form folds behind the link the server labels. A refusal
- * goes above it, the username stays, and the password empties and takes the focus. `notice` is what the address says
- * (a provider's refusal, You've signed out), above the buttons; `info` is undefined while the server hasn't answered.
+ * With a sign-in provider on, the buttons come first and the form folds behind the link the server labels. The focus
+ * starts in Username, or in Password when the username is kept (Back from Forgot Your Password?, Cancel in the forced
+ * change). A refusal goes above it, the username stays, and the password empties and takes the focus. `notice` is what
+ * the address says (a provider's refusal, You've signed out), above the buttons; `info` is undefined while the server
+ * hasn't answered.
  */
 export function SignInForm({
   info,
@@ -109,7 +111,8 @@ export function SignInForm({
       ) : (
         <form className={styles.form} onSubmit={(event) => void signIn(event)}>
           {refusal && <Refusal>{refusal.text}</Refusal>}
-          <TextField label={t('signin.username')} value={username} onChange={setUsername} autoComplete="username" autoFocus />
+          {/* The focus starts in Username, or in Password when the username is kept; read as the form appears only */}
+          <TextField label={t('signin.username')} value={username} onChange={setUsername} autoComplete="username" autoFocus={username === ''} />
           <div className={styles.secret}>
             <TextField
               label={t('signin.password')}
@@ -117,6 +120,7 @@ export function SignInForm({
               onChange={setPassword}
               type={shown ? 'text' : 'password'}
               autoComplete="current-password"
+              autoFocus={username !== ''}
               inputRef={passwordBox}
             />
             <div className={styles.eye}>

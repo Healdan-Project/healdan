@@ -78,6 +78,8 @@ describe('The link from the email', () => {
     await screen.findByRole('heading', { name: 'This Link Has Expired' })
     expect(screen.getByText('A link to choose a new password works once, within 15 minutes of being sent. Ask for another.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Send Another Link' }).getAttribute('href')).toBe('/signin/forgot')
+    // The step's own way on, drawn as the page's main button (the mockup's), as Open the Secure Address is
+    expect(screen.getByRole('link', { name: 'Send Another Link' }).className).toBe('provider')
     expect(screen.getByRole('link', { name: 'Back to Sign In' }).getAttribute('href')).toBe('/signin/')
     expect(screen.queryByLabelText('New Password')).toBeNull()
   })

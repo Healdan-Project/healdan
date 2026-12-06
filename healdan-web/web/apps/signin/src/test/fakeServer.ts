@@ -36,7 +36,7 @@ export function json(body: unknown, status = 200): Response {
 }
 
 export interface FakeServerOptions {
-  /** GET /v1/server: the answer, or a function that makes it; a rejected one is a server that doesn't answer */
+  /** GET /v1/server: the answer, or a function that makes it; a rejected one is a server that can't be reached, one that never settles a server that doesn't answer */
   info?: ServerInfo | (() => Promise<Response>)
   /** POST /v1/session, given the body it was sent */
   session?: (body: { username: string; password: string }) => Response | Promise<Response>
@@ -67,11 +67,7 @@ export function fakeServer({
   complete = () => json({ landing: '/app/' }),
 }: FakeServerOptions = {}) {
   const sent: SentRequest[] = []
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const path = String(input).replace(/^\/api/, '')
-    const method = init?.method ?? 'GET'
-    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
-    sent.push({ method, path, headers: new Headers(init?.headers), body })
+  function answer(method: string, path: string, body: unknown): Response | Promise<Response> {
     if (method === 'GET' && path === '/v1/server') return typeof info === 'function' ? info() : json(info)
     if (method === 'POST' && path === '/v1/session') return session(body as { username: string; password: string })
     if (method === 'POST' && path === '/v1/session/password') return password(body as { username: string; currentPassword: string; newPassword: string })
@@ -79,6 +75,21 @@ export function fakeServer({
     if (method === 'POST' && path === '/v1/password-reset/check') return check(body as { token: string })
     if (method === 'POST' && path === '/v1/password-reset/complete') return complete(body as { token: string; newPassword: string })
     return problem(404, 'not-found', 'No such route')
+  }
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const path = String(input).replace(/^\/api/, '')
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
+    sent.push({ method, path, headers: new Headers(init?.headers), body })
+    // As a browser's fetch: a request whose signal aborts fails with the signal's reason, answered or not
+    const signal = init?.signal
+    return new Promise<Response>((resolve, reject) => {
+      if (signal?.aborted) return reject(signal.reason)
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+      Promise.resolve()
+        .then(() => answer(method, path, body))
+        .then(resolve, reject)
+    })
   })
   return { sent, posts: () => sent.filter((request) => request.method === 'POST') }
 }

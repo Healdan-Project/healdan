@@ -3,8 +3,11 @@
 
 import { goTo } from '@healdan/shell'
 
-/** A path on this server: one slash, then neither another slash nor a backslash, which browsers read as `//host` */
-const PATH_ON_THIS_SERVER = /^\/(?![/\\])/
+/**
+ * A path on this server: one slash, then neither another slash nor a backslash, which browsers read as `//host`, nor a
+ * tab or a line break, which their URL parser drops before it reads what follows
+ */
+const PATH_ON_THIS_SERVER = /^\/(?![/\\\t\r\n])/
 
 /**
  * Goes to the landing a sign-in answered, only when it is a path on this server, and says whether it did. The server
