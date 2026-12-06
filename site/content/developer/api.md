@@ -792,7 +792,7 @@ of a `Lease.doc` that's now `Lease.docx` makes it `Lease.doc` again.
 The checks run in this order, and the first that fails gives the answer, changing nothing:
 
 1. read access and the version (`404`);
-2. the Write permission (`403`);
+2. the Write permission, and a document protected by a password (`403`);
 3. any hold (`409 checked-out` or `locked`), your own check-out included: check it in or release it first; your
    check-out on another device is `409 held-elsewhere`;
 4. an immutable or archived document (`409 refused`);
@@ -800,10 +800,11 @@ The checks run in this order, and the first that fails gives the answer, changin
 
 Storage that can't be reached is `503 storage-unreachable`. The restore checks the document out to you and checks it
 in with the file. A rule that refuses the check-in is `409 refused`, or `409 already-filed` when the old file is an
-email of another message that the document's matter holds in a copy you can read; the document is left as it was.
-Whatever fails, the check-out the restore made is released, so the document is never left held. A restore the server
-can't store is `500 server-error`, whose `detail` says what's left: the document as it was, or its content the file
-restored, as a version that isn't in its timeline. Either way you can try the restore again.
+email of another message that the document's matter holds in a copy you can read. Either way the document's content
+and properties are as they were, though its history records the check-out and its release. Whatever fails, the
+check-out the restore made is released, so the document is never left held. A restore the server can't store is
+`500 server-error`, whose `detail` says what's left: the document as it was, or its content the file restored, as a
+version that isn't in its timeline. Either way you can try the restore again.
 
 ## Filing Email
 

@@ -43,6 +43,7 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.stamp.StampFixtures;
 import com.logicaldoc.healdan.support.DbSnapshot;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 
 /**
@@ -203,6 +204,57 @@ public class VersionRestoreTest extends ApiTestCase {
 	}
 
 	@Test
+	public void refusesAProtectedDocument() throws Exception {
+		Document d = savedThreeTimes();
+		// Healdan refuses giving one a password now: a document protected before it
+		HealdanFixtures.protectFromBefore(d, "S3cret-pw!");
+		String token = signIn(clerk);
+		DbSnapshot before = fx.snapshot();
+
+		ApiResponse refused = restore(token, d, "1.1");
+
+		assertEquals(refused.toString(), 403, refused.status());
+		assertEquals("forbidden", refused.code());
+		assertEquals(DocumentResource.PROTECTED.formatted(number(d)), refused.json().path("detail").textValue());
+		before.assertUnchanged();
+	}
+
+	@Test
+	public void refusesTheCallersCheckOutOnAnotherDevice() throws Exception {
+		Document d = savedThreeTimes();
+		String mac = signIn("mac-1");
+		String linux = signIn("linux-2");
+		ApiResponse out = post("/api/v1/documents/" + number(d) + "/checkout").token(mac).send();
+		assertEquals(out.toString(), 200, out.status());
+		DbSnapshot before = fx.snapshot();
+
+		ApiResponse refused = restore(linux, d, "1.1");
+
+		assertEquals(refused.toString(), 409, refused.status());
+		assertEquals("held-elsewhere", refused.code());
+		assertEquals("mac-1", refused.json().path("hold").path("device").path("id").textValue());
+		before.assertUnchanged();
+	}
+
+	@Test
+	public void refusesAnArchivedDocumentAsTheSaveDoes() throws Exception {
+		Document d = savedThreeTimes();
+		Document stored = DocumentDAO.get().findById(d.getId(), true);
+		stored.setStatus(DocumentStatus.ARCHIVED);
+		DocumentDAO.get().store(stored);
+		String token = signIn(clerk);
+		DbSnapshot before = fx.snapshot();
+
+		ApiResponse refused = restore(token, d, "1.1");
+
+		assertEquals(refused.toString(), 409, refused.status());
+		assertEquals("refused", refused.code());
+		assertEquals("Document #%d is archived and can't be changed.".formatted(number(d)),
+				refused.json().path("detail").textValue());
+		before.assertUnchanged();
+	}
+
+	@Test
 	public void refusesAnyHold() throws Exception {
 		Document d = savedThreeTimes();
 		String token = signIn(clerk);
@@ -266,6 +318,16 @@ public class VersionRestoreTest extends ApiTestCase {
 		assertEquals("Version 1.4's file is document #%d's current one.".formatted(number(d)),
 				refused.json().path("detail").textValue());
 		before.assertUnchanged();
+
+		// A whole version is named as the Versions tab names it, beside the app's "Restore Version 2?"
+		assertEquals(200, restore(token, d, "1.1").status());
+		DbSnapshot restored = fx.snapshot();
+		ApiResponse whole = restore(token, d, "2.0");
+		assertEquals(whole.toString(), 409, whole.status());
+		assertEquals("already-current", whole.code());
+		assertEquals("Version 2's file is document #%d's current one.".formatted(number(d)),
+				whole.json().path("detail").textValue());
+		restored.assertUnchanged();
 	}
 
 	@Test
@@ -406,6 +468,20 @@ public class VersionRestoreTest extends ApiTestCase {
 		version.put("kind", "snapshot");
 		return post("/api/v1/documents/" + number(d) + "/versions").token(token)
 				.part("version", ApiJson.mapper().writeValueAsString(version)).file("file", fileName, content).send();
+	}
+
+	/**
+	 * @return a device token for clerk, signed in on the device
+	 */
+	private String signIn(String device) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("username", clerk.getUsername());
+		body.put("password", HealdanFixtures.PASSWORD);
+		body.put("name", "Test device");
+		body.put("device", Map.of("id", device));
+		ApiResponse response = post("/api/v1/auth/tokens").json(body).send();
+		assertEquals(response.toString(), 201, response.status());
+		return response.json().path("token").textValue();
 	}
 
 	private ApiResponse restore(String token, Document d, String version) {

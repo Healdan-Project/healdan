@@ -14,10 +14,11 @@ import org.springframework.stereotype.Component;
  * one after the other (spec section 6.6). These requests take it, and no
  * others: a save ({@code POST .../versions}), a check-out and a release
  * ({@code POST} and {@code DELETE .../checkout}), a change of the
- * properties ({@code PATCH .../properties}), and a rename, a move and a
+ * properties ({@code PATCH .../properties}), a rename, a move and a
  * delete ({@code PATCH}, {@code POST .../move} and {@code DELETE} of the
- * document). So a save's check-out, check-in
- * and new check-out can't interleave with another of them. Reads and filing a
+ * document), and a restore ({@code POST .../versions/{version}/restore},
+ * {@link VersionRestore}). So a save's or a restore's check-out, check-in
+ * and new check-out or release can't interleave with another of them. Reads and filing a
  * new document don't take it. A document's lock exists only while a request
  * holds it or waits for it.
  * <p>

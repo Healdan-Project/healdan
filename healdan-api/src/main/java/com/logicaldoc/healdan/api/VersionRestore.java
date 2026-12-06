@@ -110,7 +110,7 @@ final class VersionRestore {
 		CheckoutResource.refuseArchived(document, docNumber);
 		if (old.fileVersion().equals(document.getFileVersion()))
 			throw ApiProblem.conflict(ALREADY_CURRENT,
-					"Version %s's file is document #%d's current one.".formatted(version, docNumber));
+					"Version %s's file is document #%d's current one.".formatted(shown(version), docNumber));
 
 		String name = name(document.getFileName(), old.fileName());
 		File file = File.createTempFile(PREFIX, ".tmp");
