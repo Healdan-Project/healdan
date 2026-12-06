@@ -22,6 +22,8 @@ public class LogCapture extends AbstractAppender implements AutoCloseable {
 
 	private final List<String> messages = new CopyOnWriteArrayList<>();
 
+	private final List<String> lines = new CopyOnWriteArrayList<>();
+
 	private final Logger logger;
 
 	private final Level originalLevel;
@@ -38,10 +40,18 @@ public class LogCapture extends AbstractAppender implements AutoCloseable {
 	@Override
 	public void append(LogEvent event) {
 		messages.add(event.getMessage().getFormattedMessage());
+		lines.add(event.getLevel() + " " + event.getMessage().getFormattedMessage());
 	}
 
 	public List<String> getMessages() {
 		return messages;
+	}
+
+	/**
+	 * @return the messages so far, each as {@code <LEVEL> <message>}
+	 */
+	public List<String> getLines() {
+		return List.copyOf(lines);
 	}
 
 	@Override
