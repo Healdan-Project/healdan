@@ -21,7 +21,7 @@ weight: 4
 | Check | Workflow | What it does |
 |---|---|---|
 | `build` | `build-logicaldoc.yml` | Checks the GUI's Font Awesome icons (`check-fontawesome-icons.py`), for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for Oracle's and SQL Server's drivers (`check-database-drivers.py`) and for the licences of the User app's npm packages (`check-web-licences.py`), compiles every module except the WAR without the GWT compile, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
-| `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)), then on amd64 the move from MariaDB (`test-move.sh`). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
+| `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request, and its accessibility specs in Chromium alone (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)), then on amd64 the move from MariaDB (`test-move.sh`). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
 | `Clients` | `clients.yml` | Builds and tests the desktop clients in `clients/`: the helper on Ubuntu and macOS, the LibreOffice extension's Python tests and the Office add-in's Node tests on Ubuntu (see below) |
 | `Web` | `web.yml` | Builds and tests the User app and the Admin app in `healdan-web/web`: generates the APIs' types, typechecks, lints, runs the tests and builds (see below) |
 | `Docs site` | `docs-site.yml` | Runs the script tests, builds the docs site strictly, checks its sources (`check-site-sources.py`) and its internal links (`check-site-links.py`), and on pushes to `master` publishes it |
@@ -55,7 +55,10 @@ The tests are:
   upstream code. A line is a class name, or `Class#method`. When a change edits upstream code, add its test class
   there. A name that no upstream module has fails `checks`.
 
-The plan gives each shard about five minutes of tests, with at most eight shards. Each test class weighs its time in
+The plan gives each shard about five minutes of tests, with at most twelve shards. There were about 155 minutes of
+tests in December 2026, so the cap sets the count, and each shard has about 13 minutes of tests and a minute of setup.
+It's twelve, not more, because GitHub runs 60 of the organisation's jobs at once, and up to five runs of `build` have
+overlapped: they'd fill those 60, and the next jobs would wait for one to end. Each test class weighs its time in
 the newest successful run, the pull request's own or else `master`'s, or 3 seconds per `@Test` until a run records
 one. The log of `checks`' plan step lists each shard's classes with their times. A failing shard doesn't stop the
 others, so one run shows every failing test.
@@ -248,10 +251,16 @@ That was about 16 minutes of each `Test` job's 32 (measured in December 2026), m
 pull request runs each browser on one architecture: Chromium on amd64 and WebKit on arm64, which `docker-image.yml`'s
 matrix names (`browsers`) and the `Smoke test` step hands to the smoke test as `SMOKE_BROWSERS`. The amd64 job does
 more besides (freeing disk space, and the Move test), and arm64 runs the browsers more slowly, so WebKit, the slower of
-the two, goes to arm64, and each job takes about 24 minutes.
+the two, goes to arm64.
 
-A push, to `master` or a `v*` tag, runs both browsers on both architectures. A fault that shows only in one browser on
-one architecture, which a pull request's run can't see, shows in `master`'s run after the merge.
+The accessibility specs, `a11y.spec.ts` and `admin-a11y.spec.ts`, were about 4 of WebKit's 11 minutes on arm64, so a
+pull request runs them in Chromium alone: the `Smoke test` step sets `SMOKE_SKIP_A11Y=1` on the WebKit job, and
+`test-web.sh` leaves out the files whose names end in `a11y.spec.ts`. That leaves the amd64 job about 23 minutes and the
+arm64 job about 21.
+
+A push, to `master` or a `v*` tag, runs every spec in both browsers on both architectures. A fault that shows only in
+one browser on one architecture, which a pull request's run can't see, shows in `master`'s run after the merge. That
+includes a colour contrast or keyboard fault only WebKit has, which the accessibility specs would find there.
 
 Running the two browsers at the same time in one job wouldn't be safe: the specs share `webuser`'s and `admin`'s state
 (My Matters, the Trash and the column settings, for example), so each browser would need people of its own, and the

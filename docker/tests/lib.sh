@@ -157,6 +157,24 @@ web_browsers() {
   fi
 }
 
+# web_skip_a11y <setting> <value>: whether test-web.sh leaves out the accessibility specs, the files in
+# healdan-web/web/e2e/ whose names end in a11y.spec.ts (smoke-test.sh's SMOKE_SKIP_A11Y, test-web.sh's WEB_SKIP_A11Y):
+# 1 leaves them out, 0 or nothing runs them. Sets WEB_GREP_INVERT to Playwright's --grep-invert pattern for them, which
+# it tries on the project, the file's name and the test's titles, or to nothing, and WEB_LEFT_OUT to what the check's
+# name says of them. Refuses, saying why, any other value.
+# shellcheck disable=SC2034 # test-web.sh reads what it sets
+web_skip_a11y() {
+  WEB_GREP_INVERT=
+  WEB_LEFT_OUT=
+  case $2 in
+    '' | 0) ;;
+    1)
+      WEB_GREP_INVERT='a11y\.spec\.ts'
+      WEB_LEFT_OUT=' but the accessibility specs' ;;
+    *) echo "$1 is '$2': set it to 1 to leave out the accessibility specs, or 0 to run them"; return 1 ;;
+  esac
+}
+
 # finish: prints the overall result and exits non-zero if any check failed.
 finish() {
   if [ "$FAILED" = 0 ]; then echo "ALL PASSED"; else echo "SOME CHECKS FAILED"; exit 1; fi
