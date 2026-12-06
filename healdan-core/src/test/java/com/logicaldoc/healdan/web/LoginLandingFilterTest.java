@@ -108,6 +108,15 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		run(other, "docId", "5'+alert(1)+'");
 		assertEquals("/app/", other.getAttribute(ReturnPath.ATTRIBUTE));
 
+		// CE's anonymous sign-in is left to CE
+		MockServletContext plain = new MockServletContext();
+		MockHttpServletRequest anonymous = new MockHttpServletRequest(plain, "GET", "/login.jsp");
+		anonymous.setContextPath("");
+		anonymous.setParameter("anonymous", "login");
+		anonymous.setParameter("docId", "5");
+		filter.doFilter(anonymous, new MockHttpServletResponse(), new MockFilterChain());
+		assertEquals("/app/", anonymous.getSession().getAttribute(ReturnPath.ATTRIBUTE));
+
 		// With ?switch, login.jsp's own clearing still works
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login.jsp");
 		request.setContextPath("");

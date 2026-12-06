@@ -37,7 +37,7 @@ import com.logicaldoc.util.spring.Context;
  * 2026-11-13 on passwords that have to change).
  * <p>
  * Healdan addition: lives in its own file so upstream merges don't touch it.
- * It's public for {@link #passwordSet(String)} and
+ * It's public for {@link #account(String)}, {@link #passwordSet(String)} and
  * {@link #isPassword(String, String)} only.
  */
 public final class HealdanThrottle {

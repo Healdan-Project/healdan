@@ -79,6 +79,8 @@ public class OwnPasswordResource {
 
 	static final String WRONG = "That isn't your current password.";
 
+	static final String SAME = "That's your current password. Choose a new one.";
+
 	/**
 	 * Changes the caller's password, in the order the contract gives.
 	 *
@@ -111,6 +113,9 @@ public class OwnPasswordResource {
 			throw ApiProblem.validation(missing);
 
 		checkCurrent(user, body.currentPassword(), SessionManager.get().buildClient(request));
+		// Refused whatever the install's password history: CE's store would see no change and revoke no device token
+		if (body.newPassword().equals(body.currentPassword()))
+			throw ApiProblem.validation(List.of(new FieldError(NEW, "used-before", SAME)));
 		store(user, body.newPassword(), caller.session());
 
 		PersonSessions.closeAllBut(user.getId(), user.getUsername(), caller.session().getSid());
@@ -121,7 +126,8 @@ public class OwnPasswordResource {
 	 * Checks the current password, after the throttle, and counts a wrong one
 	 * as a failed sign-in of the account and from the address: once the
 	 * throttle's limit is reached, the account can't sign in anywhere for the
-	 * throttle's wait.
+	 * throttle's wait. A right one clears the username's count, as a sign-in
+	 * with it would, even if the new password is then refused.
 	 *
 	 * @throws ApiProblem {@code 429 too-many-attempts} while the throttle
 	 *         blocks the account or the address, and {@code 422} with the code
@@ -141,6 +147,8 @@ public class OwnPasswordResource {
 			LoginThrottle.recordFailure(account, null, client, new WrongPasswordException());
 			throw ApiProblem.validation(List.of(new FieldError(CURRENT, "wrong", WRONG)));
 		}
+		// Only the username's count: the address may be shared, as HealdanThrottle.passwordSet says
+		HealdanThrottle.passwordSet(user.getUsername());
 	}
 
 	/**

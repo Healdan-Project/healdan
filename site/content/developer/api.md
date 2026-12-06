@@ -1025,10 +1025,11 @@ A refusal changes nothing. The checks run in this order:
 |---|---|
 | `409 refused` | The account signs in through a provider (`hasPassword` is false), or the session was opened as another account (`theirname>yourname`). |
 | `422 validation`, `required` | `currentPassword` or `newPassword` is missing or empty. |
-| `429 too-many-attempts` | The [sign-in throttle](#the-sign-in-throttle) blocks the account, with the wait in `detail`. |
-| `422 validation`, `wrong` | `currentPassword` isn't the account's. It counts as a wrong password at sign-in, so five in a row block the account everywhere for 15 minutes; the page stays signed in. |
+| `429 too-many-attempts` | The [sign-in throttle](#the-sign-in-throttle) blocks the account or the request's address, with the wait in `detail`. |
+| `422 validation`, `wrong` | `currentPassword` isn't the account's. It counts as a wrong password at sign-in, so five in a row block the account everywhere for 15 minutes; the page stays signed in. A right one clears the account's count, as a sign-in with it would. |
+| `422 validation`, `used-before` | `newPassword` is the current password, whatever the install's password history. |
 | `422 validation`, `weak` | `newPassword` breaks one of the install's password rules: an entry for each rule, its `detail` the rule's sentence. |
-| `422 validation`, `used-before` | The account has had `newPassword` before, its current password included. `detail` says when. |
+| `422 validation`, `used-before` | The account has had `newPassword` before. `detail` says when. |
 
 ## Calling the API from Another Origin
 

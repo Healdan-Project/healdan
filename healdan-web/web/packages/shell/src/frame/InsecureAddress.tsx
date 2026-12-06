@@ -23,6 +23,15 @@ export function secureAddressOf(value: unknown): string | null {
 }
 
 /**
+ * This page's path as it goes after the secure address, which already ends with the install's path: once, not twice,
+ * when Healdan is served under that same path here (`/healdan/app/doc/5` under `https://firm.example/healdan`)
+ */
+export function pathUnder(secure: string, pathname: string): string {
+  const base = new URL(secure).pathname.replace(/\/+$/, '')
+  return base !== '' && (pathname === base || pathname.startsWith(`${base}/`)) ? pathname.slice(base.length) : pathname
+}
+
+/**
  * Asks the server where its pages work (`ServerInfo.secureAddress`) with a plain fetch, as no session's call works at this
  * address and none is needed: undefined until it answers, then the address, or null when it has none or can't be asked.
  */
@@ -53,7 +62,7 @@ function useSecureAddress(): string | null | undefined {
 export function InsecureAddress() {
   const secure = useSecureAddress()
   const here = window.location
-  const target = secure ? `${secure}${here.pathname}${here.search}${here.hash}` : undefined
+  const target = secure ? `${secure}${pathUnder(secure, here.pathname)}${here.search}${here.hash}` : undefined
   return (
     <main className={styles.panel}>
       <h1 className={styles.message}>{t('insecure.message')}</h1>

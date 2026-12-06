@@ -233,18 +233,22 @@ paths:
         4. `422 validation` with the code `required` for a
            `currentPassword` or `newPassword` that is missing or empty.
         5. `429 too-many-attempts` while the sign-in throttle blocks the
-           account, as at sign-in, with the wait in `detail`.
+           account or the request's address, as at sign-in, with the wait in
+           `detail`.
         6. `422 validation` with the field `currentPassword` and the code
            `wrong` when it isn't the account's password. It counts as a
            failed sign-in, so once the throttle's limit is reached (five in a
            row by default) the account can't sign in anywhere for the
            throttle's wait, and this route is `429` meanwhile. The web
-           session stays signed in.
-        7. `422 validation` with the field `newPassword` and the code `weak`,
+           session stays signed in. A right one clears the account's count,
+           as a sign-in with it would.
+        7. `422 validation` with the field `newPassword` and the code
+           `used-before` when it's the current password, whatever the
+           install's password history.
+        8. `422 validation` with the field `newPassword` and the code `weak`,
            an entry for each of the install's password rules it breaks, each
            `detail` that rule's sentence; or the code `used-before` when the
-           account has had it before, current password included, `detail`
-           saying when.
+           account has had it before, `detail` saying when.
       tags: [Users]
       security:
         - cookieAuth: []

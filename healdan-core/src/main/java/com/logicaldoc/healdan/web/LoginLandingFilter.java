@@ -34,12 +34,13 @@ public class LoginLandingFilter implements Filter {
 	public void doFilter(ServletRequest servletRequest, ServletResponse response, FilterChain chain)
 			throws IOException, ServletException {
 		if (servletRequest instanceof HttpServletRequest request && request.getParameter("switch") == null) {
-			Optional<OldLink> link = OldLink.query(request);
+			// CE's anonymous sign-in is left to CE, as OldLink.of leaves its links
+			Optional<OldLink> link = request.getParameter(OldLink.ANONYMOUS) == null ? OldLink.query(request)
+					: Optional.empty();
 			HttpSession session = request.getSession(false);
 			if (link.isPresent())
 				// Only digits from the link: login.jsp writes the value into a script
-				request.getSession(true).setAttribute(ReturnPath.ATTRIBUTE,
-						request.getServletContext().getContextPath() + link.get().displayPath());
+				ReturnPath.rememberOldLink(request, link.get());
 			else if (session == null || !ReturnPath.waiting(session.getAttribute(ReturnPath.ATTRIBUTE), request))
 				request.getSession(true).setAttribute(ReturnPath.ATTRIBUTE, Landing.start(request));
 		}

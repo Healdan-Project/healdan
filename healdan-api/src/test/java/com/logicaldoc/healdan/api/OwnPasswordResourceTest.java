@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockHttpSession;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.HealdanThrottle;
+import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.user.User;
@@ -176,6 +177,57 @@ public class OwnPasswordResourceTest extends ApiTestCase {
 		assertEquals("refused", refused.code());
 		assertEquals(OwnPasswordResource.PROVIDER_ACCOUNT, refused.json().path("detail").textValue());
 		assertFalse(get("/api/v1/me").webSession(web).send().json().path("hasPassword").booleanValue());
+	}
+
+	@Test
+	public void testNotAsAnotherAccount() throws Exception {
+		User carol = fx.user("carol");
+		User loaded = UserDAO.get().findById(clerk.getId(), true);
+		loaded.getImpersonators().add("carol");
+		UserDAO.get().store(loaded);
+		Session asClerk = SessionManager.get().newSession("carol>clerk", HealdanFixtures.PASSWORD,
+				new Client("web", "127.0.0.1", "localhost"));
+		assertEquals(carol.getUsername(), asClerk.getImpersonator());
+		// A web session of the test's, made to hold the session opened as clerk
+		MockHttpSession web = signInWeb(carol);
+		web.setAttribute(SessionManager.PARAM_SID, asClerk.getSid());
+
+		ApiResponse refused = post(PASSWORD).webSession(web).json(body(HealdanFixtures.PASSWORD, NEW)).send();
+
+		assertEquals(refused.toString(), 409, refused.status());
+		assertEquals("refused", refused.code());
+		assertEquals(OwnPasswordResource.ACTING_AS_ANOTHER, refused.json().path("detail").textValue());
+		assertTrue(HealdanThrottle.isPassword("clerk", HealdanFixtures.PASSWORD));
+	}
+
+	// Whatever the install's password history: CE's store would see no change and revoke no device token
+	@Test
+	public void testTheCurrentPasswordIsNoNewOne() {
+		MockHttpSession web = signInWeb(clerk);
+		String token = signIn(clerk);
+
+		ApiResponse same = post(PASSWORD).webSession(web).json(body(HealdanFixtures.PASSWORD, HealdanFixtures.PASSWORD))
+				.send();
+
+		assertEquals(same.toString(), 422, same.status());
+		assertEquals(List.of("newPassword:used-before"), fields(same));
+		assertEquals(OwnPasswordResource.SAME, same.json().path("fields").path(0).path("detail").textValue());
+		assertEquals(200, get("/api/v1/me").token(token).send().status());
+	}
+
+	// A right current password clears the count, even when the new one is refused
+	@Test
+	public void testARightCurrentPasswordClearsTheCount() {
+		MockHttpSession web = signInWeb(clerk);
+		for (int i = 0; i < 4; i++)
+			assertEquals(422, post(PASSWORD).webSession(web).json(body("Not-My-Pass1!x", NEW)).send().status());
+
+		assertEquals(422, post(PASSWORD).webSession(web).json(body(HealdanFixtures.PASSWORD, "abc")).send().status());
+
+		// Two more wrong ones would block it had the count stayed at four
+		for (int i = 0; i < 2; i++)
+			assertEquals(422, post(PASSWORD).webSession(web).json(body("Not-My-Pass1!x", NEW)).send().status());
+		assertTrue(signsIn("clerk", HealdanFixtures.PASSWORD));
 	}
 
 	@Test

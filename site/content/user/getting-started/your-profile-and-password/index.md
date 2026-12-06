@@ -30,7 +30,7 @@ Healdan says what's wrong under the field it's about, and keeps what you typed:
   [Five Wrong Passwords](#five-wrong-passwords)).
 - **The rules a new password breaks,** listed under **New Password**, in Healdan's own words, such as "Password must
   be 8 or more characters in length."
-- **A password you've used before,** under **New Password**, with when you used it.
+- **A password you've used before,** under **New Password**, with when you used it, or that it's your current one.
 
 Anything else, such as a block after too many wrong passwords, is said at the top of the window.
 
