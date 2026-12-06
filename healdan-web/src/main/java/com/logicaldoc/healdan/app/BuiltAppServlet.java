@@ -109,6 +109,11 @@ abstract class BuiltAppServlet extends HttpServlet {
 	 */
 	abstract String file(String pathInfo);
 
+	/** @return whether a page load keeps the return path, as the sign-in page does: its sign-in is about to follow it */
+	boolean keepsReturnPath() {
+		return false;
+	}
+
 	/** @return the folder of the classpath the User app is read from, whose page draws the no-access panel */
 	String userAppRoot() {
 		return AppServlet.ROOT;
@@ -247,7 +252,7 @@ abstract class BuiltAppServlet extends HttpServlet {
 		}
 
 		// Signed in: a return path has been followed, or wasn't needed, so a later sign-in lands where ui.start says
-		if (file == null)
+		if (file == null && !keepsReturnPath())
 			forgetReturnPath(request);
 		serve(request, response, file);
 	}
