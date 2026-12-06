@@ -170,6 +170,12 @@
 		<parameter id="class" value="com.logicaldoc.healdan.email.OncePerMatterListener" />
 	</extension>
 
+	<!-- After the rules (100), before the doc # (140), so a refusal takes no number; refuses giving a document a password (issue #345) -->
+	<extension plugin-id="logicaldoc-core" point-id="DocumentListener" id="healdanDocumentPassword">
+		<parameter id="position" value="105" />
+		<parameter id="class" value="com.logicaldoc.healdan.security.DocumentPasswordListener" />
+	</extension>
+
 	<!-- After the rules (100); refuses a save of a document's permissions with a row that grants nothing -->
 	<extension plugin-id="logicaldoc-core" point-id="DocumentListener" id="healdanDocumentPermissions">
 		<parameter id="position" value="110" />
