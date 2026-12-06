@@ -24,6 +24,23 @@ is required. After changing `.env`, run `docker compose up -d`.
 | `COMPOSE_FILE` | unset | Picks overlays, such as the proxy overlay in [Reverse Proxy](../reverse-proxy/) |
 | `PROXY_NETWORK` | `npm_default` | With the proxy overlay: the proxy's Docker network |
 
+## Forgot Your Password?
+
+The sign-in page's **Forgot Your Password?** emails a person a link to choose a new password. Healdan offers it only
+when three things hold, and without any of them the link isn't drawn and Healdan sends nothing:
+
+- **`LOGICALDOC_PUBLIC_URL` is set,** to an `https://` address (or a plain `http://` one on this machine). The link
+  is built from it, never from the address a request arrived at, so a forged request can't send a link to another
+  host. See [Reverse Proxy](../reverse-proxy/).
+- **Outgoing email is set up,** under **Administration → System → Outgoing Email**: see the Admin Guide's
+  [Outgoing Email](../../admin/system/outgoing-email/). An install still on LogicalDOC's `localhost` mail server
+  doesn't count.
+- **Show lost password link** is on in the Admin Guide's [Interface Settings](../../admin/system/interface-settings/).
+  It's on as shipped.
+
+The email is LogicalDOC's "Request for password reset" template, which an administrator can reword, with its link
+set to `<public address>/signin/new-password#…`. A link works once, for 15 minutes.
+
 ## What `.env` Controls
 
 `.env` owns these settings, and writes them into `context.properties` on every start:

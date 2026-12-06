@@ -81,15 +81,17 @@ Healdan's modules need.
 
 ## The Web Apps
 
-The User app is the web page at `/app/`, and the Admin app, for administrators, is at `/admin/`. Their source is one
+The User app is the web page at `/app/`, the Admin app, for administrators, is at `/admin/`, and Healdan's sign-in page
+is at `/signin/`. Their source is one
 npm workspace in `healdan-web/web`, and the `healdan-web` module builds it with Maven, so a full build needs no Node
 of your own: `frontend-maven-plugin` downloads the Node version that `healdan-web/web/.nvmrc` names (the same one
 `healdan-web/pom.xml` names, which `scripts/workspace.test.mjs` checks) into `healdan-web/target/`, runs
-`npm ci --ignore-scripts` and `npm run build`, and copies `apps/user/dist/` and `apps/admin/dist/` into the module's
-jar, under `healdan/app/user/` and `healdan/app/admin/`.
+`npm ci --ignore-scripts` and `npm run build`, and copies `apps/user/dist/`, `apps/admin/dist/` and
+`apps/signin/dist/` into the module's jar, under `healdan/app/user/`, `healdan/app/admin/` and
+`healdan/app/signin/`.
 
-- **`-Dhealdan.web.skip=true`** skips all of that. The jar then holds neither app, and `/app/` answers `503`, as
-  `/admin/` does an administrator. Use it when you aren't working on the apps, as CI's `build` check does.
+- **`-Dhealdan.web.skip=true`** skips all of that. The jar then holds none of the three, and `/app/` and `/signin/`
+  answer `503`, as `/admin/` does an administrator. Use it when you aren't working on the apps, as CI's `build` check does.
 - **`npm ci --ignore-scripts`** installs the packages exactly as the lockfile records them, and runs none of their
   install scripts. The build tools' binaries come from platform packages, so nothing needs a script. The
   workspace's `.npmrc` sets `ignore-scripts` and `save-exact`, so your own `npm install` runs none either and pins
@@ -107,7 +109,7 @@ npm run generate          # the APIs' types, from healdan-api's openapi.yaml and
 npm run typecheck         # tsc over the packages, then over each app on its own
 npm run lint              # ESLint
 npm test                  # Vitest, and Node's runner for the build's scripts
-npm run build             # generate, typecheck, then Vite's production builds into apps/user/dist/ and apps/admin/dist/
+npm run build             # generate, typecheck, then Vite's production builds into apps/user/dist/, apps/admin/dist/ and apps/signin/dist/
 ```
 
 ## The Desktop Clients
