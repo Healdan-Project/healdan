@@ -142,6 +142,12 @@
 		<parameter id="class" value="com.logicaldoc.healdan.security.ThrottleUserListener" />
 	</extension>
 
+	<!-- A new password, however it is given, voids the account's live reset links (the sign-in page spec, section 9) -->
+	<extension plugin-id="logicaldoc-core" point-id="UserListener" id="healdanPasswordResets">
+		<parameter id="position" value="117" />
+		<parameter id="class" value="com.logicaldoc.healdan.signin.PasswordResetUserListener" />
+	</extension>
+
 	<extension plugin-id="logicaldoc-core" point-id="DocumentListener" id="healdanRules">
 		<parameter id="position" value="100" />
 		<parameter id="class" value="com.logicaldoc.healdan.rules.RulesDocumentListener" />

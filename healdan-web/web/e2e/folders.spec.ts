@@ -89,7 +89,7 @@ const parentOf = async (id: number) => {
 const nameOf = async (id: number) => (await call<{ name: string }>(api!.get(`/api/v1/folders/${id}`, authorized(token)), `folder ${id}`)).name
 
 async function open(page: Page, folderId: number) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(`/app/folders/${folderId}`)

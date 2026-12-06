@@ -92,6 +92,9 @@ M6 built every endpoint in this table, for the User app ([M6 spec](../superpower
 | Old call | M6 endpoint |
 |---|---|
 | `SecurityService.logout`, on the web page | `DELETE /session`, on the web session only |
+| form login `/j_spring_security_check`, on Healdan's own sign-in page | `POST /session` (`WebSignedIn`: the landing as a path) |
+| `LoginService.changePassword`, a password that has to change | `POST /session/password`, which signs in |
+| `LoginService.resetPassword`, and `/pswrecovery` | `POST /password-reset`, `POST /password-reset/check` and `POST /password-reset/complete`: one link to choose a new password, in place of two emails, one with a password (sign-in page spec §9) |
 | `HealdanMatterService.addToMyMatters`, `removeFromMyMatters` | `PUT /me/matters/{folderId}`, `DELETE /me/matters/{folderId}` |
 | `DocumentService.rename` | `PATCH /documents/{docNumber}` |
 | `DocumentService.updateBookmark`, a bookmark's name | `PATCH /me/favorites/{id}`, and `name` in `FavoriteView` (built after M6: the owner's dogfooding punch list, 2026-11-14) |
@@ -857,7 +860,7 @@ Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`;
 - Interface: `gui/login/client/services/LoginService.java`; RPC URL `/login/login` (`@RemoteServiceRelativePath("login")`)
 - Server impl: **LoginServiceImpl**
 - Methods: 7 (Later 7)
-- Lands in: `/auth/…` for password reset, legal notices and forced password change (Later)
+- Lands in: the sign-in page's routes, `POST /session`, `POST /session/password` and `/password-reset` (sign-in page spec §8). **Retired:** Healdan's own page at `/signin/` replaces the GWT login page, and `/login/login` answers `404` (`RetiredSignInRoutesFilter`). Legal notices are dropped, as nothing in Healdan can create one
 
 | Method(s) | Purpose | First needed by |
 |---|---|---|
@@ -970,7 +973,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/zip-export` | ExportZip | folderId, level (and doc ids); GET/POST | Zip a folder tree or selected docs for download. | Later | `/folders/{id}/zip` |
 | `/avatar` | AvatarServlet | userId | User picture image. | Later | `/users/{id}/avatar` |
 | `/legal` | LegalServlet | legal, user | Legal-document text/PDF to accept at login (unauthenticated). | Later | `/auth/legal` |
-| `/pswrecovery` | PswRecovery | ticketId, userId, tenant | Completes password recovery from the emailed link. | Later | `/auth/password-reset` |
+| `/pswrecovery` | PswRecovery | ticketId, userId, tenant | Completes password recovery from the emailed link. A `GET` changed the password and emailed a new one in plain text. **Answers `404`** (`RetiredSignInRoutesFilter`). | none | `POST /password-reset/complete`, from the link `/signin/new-password#<token>` |
 | `/dashletcontent` | com.logicaldoc.core.dashlet.DashletContent (core) | dashletId etc. | Renders a content dashlet. | none | – (the User app has no dashlets, M6 spec §4) |
 | `/display, /display/*` | DisplayServlet | query string or /type/id | Redirects deep links to `frontend.jsp?...` (GUI deep links). Replaced by the new UI's own routing. | none | – (the new UI routes its own links) |
 | `/stat` | StatChartServlet (stat package; abstract ChartServlet base) | objectId, tenantId, width, height, locale | Chart images of repository stats for the Admin screens. | Admin | `/admin/system` |
@@ -981,7 +984,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/frontend/dropbox` | DropboxServiceImpl | GWT-RPC | See Dropbox section. | none | – |
 | `/services/*` | WebserviceServlet (CXF) | REST (`/services/rest/*`); Healdan removes the SOAP endpoints ([spec](../superpowers/specs/2026-11-03-soap-removal-design.md)) | Existing REST API: out of scope, kept as is. | none | stays as it is |
 | `/webdav/*, /service/cmis/*` | WebdavServlet, CmisServlet | WebDAV, CMIS | Existing interfaces: out of scope, kept as is. | none | stays as it is |
-| `/j_spring_security_check (not a servlet)` | Spring Security form login | j_username, j_password, (2FA key)  | How the old GUI signs in (session cookie + ldoc-sid). Add-ins use /services/rest/auth instead. | M2 | `POST /auth/tokens` |
+| `/j_spring_security_check (not a servlet)` | Spring Security form login | j_username, j_password, (2FA key)  | How the old GUI signed in (session cookie + ldoc-sid). Add-ins use /services/rest/auth instead. Healdan's sign-in page no longer posts to it; it works until GWT retires. | M2 | `POST /auth/tokens`; the sign-in page's `POST /session` |
 | `/wk-event (WebSocket)` | websockets.EventEndpoint | (none; server push only) | See WebSocket section. | Later | `/events` (Server-Sent Events, proposed; push updates are a later phase, M6 spec §16) |
 
 ## 4. WebSocket `/wk-event`
@@ -1003,7 +1006,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 4. **No RPC exposes inherited values or required-field status.** Healdan stamps inherited profile values onto documents in listeners (`profile.Inheritance`, `inheritedFrom(folderId)` exists server side only) and keeps edit marks; the only GUI-visible hints are `GUIAttribute.mandatory` (via `TemplateService.getAttributes`) and `DocumentService.validate`. The add-in "properties with required fields and inherited values" needs a new read model.
 5. **Healdan matter RPCs are mostly admin-only.** `describeFolder`, `myMatters`, `recentMatters`, `resolve` work for any user, but `listStores`, `getByFolder` and `listTemplates` require admin. Browsing "Stores" for ordinary users is not possible through the existing RPCs; `FoldersDataServlet` (`parent=/`) is the only generic way. A "Recent folders" source does not exist (only recent matters); `documenthistory.xml`/`DocumentHistory` is the raw material.
 6. **"Store" naming clash.** `/data/stores.xml`, `SettingService.testStore/saveStoreSettings/removeStore` are CE file-storage backends, not Healdan Stores/Cabinets.
-7. **Sign-in is not an RPC.** The GUI signs in with Spring form login at `/j_spring_security_check` and then calls `SecurityService.getSession` for the GUISession/GUIUser. `LoginService` only covers password reset/legal/2FA hints. Existing token-ish options: REST `/services/rest/auth` (sid), `X-API-KEY`.
+7. **Sign-in is not an RPC.** (Healdan's own page, `/signin/`, now signs in through `POST /v1/session`.) The GUI signed in with Spring form login at `/j_spring_security_check` and then calls `SecurityService.getSession` for the GUISession/GUIUser. `LoginService` only covers password reset/legal/2FA hints. Existing token-ish options: REST `/services/rest/auth` (sid), `X-API-KEY`.
 8. **`getSession(locale, sid)` accepts any sid** and returns the full GUISession (user, groups, menus, config) or null.
 9. **XML data servlets use SmartGWT conventions** (`criteria` JSON string, `parent`, `max`), paging via `page` in `DocumentsDataServlet`, and return errors as an error body. They are the only path for listings (folders, documents, versions, history, ACL, trash), so each needs a JSON equivalent; search results come from `SearchService.search` (RPC), not a data servlet.
 10. **Enterprise stubs:** 29 of 50 services (192 of 475 methods) have a GUI interface but no server class; they are listed so nobody mistakes them for working RPCs.

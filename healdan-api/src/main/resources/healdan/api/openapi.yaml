@@ -180,6 +180,57 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
   /v1/session:
+    post:
+      operationId: signInWebSession
+      summary: Sign in to the web session with a password
+      description: |
+        For Healdan's own sign-in page, which sends it from its own origin
+        with `X-Healdan-Client: web`. Runs Healdan's whole sign-in, throttle
+        included, and gives the browser its session (the `ldoc-sid` cookie).
+        The username is passed as typed. A second sign-in on the same
+        browser session closes the first.
+
+        `landing` is a path under the install's context path, never an
+        absolute address: the page the person was waiting for, else the
+        start page.
+
+        A wrong username or password, an unknown user and an account with no
+        password of its own are all `401 sign-in-failed`, in the same words.
+        Only the right password hears `403 account-refused` (disabled,
+        expired, outside working hours and so on) or
+        `401 password-must-change` (the password expired or is too weak or
+        old); choose a new one at `POST /v1/session/password`. Acting as
+        another account (`a>b`), a password that has to change is
+        `403 account-refused`, as that route doesn't take the form.
+
+        The sign-in throttle counts each failed sign-in against the account
+        and against the address it came from, on every route. Once either
+        reaches its limit (by default five failures for an account, twenty
+        from an address), every sign-in of that account, or from that
+        address, is `429 too-many-attempts` until the wait is over (by
+        default 15 minutes after the last failure), the right password
+        included.
+
+        A missing `username` or `password` is `422 validation`. A request
+        with a Bearer header is `403 web-session-only`, and one that isn't a
+        same-origin request of Healdan's own page `403 web-session-refused`.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebSignIn'
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSignedIn'
+        default:
+          $ref: '#/components/responses/Problem'
     delete:
       operationId: signOutWebSession
       summary: Sign out of the web session
@@ -194,6 +245,160 @@ paths:
       responses:
         '204':
           description: Signed out
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/session/password:
+    post:
+      operationId: changePasswordAndSignInWebSession
+      summary: Change a password that has to change, and sign in with the new one
+      description: |
+        For Healdan's own sign-in page, after `POST /v1/session` answered
+        `401 password-must-change`. Checks, in this order:
+
+        1. `403 web-session-only` with a Bearer header, and
+           `403 web-session-refused` for a request that isn't a same-origin
+           request of Healdan's own page.
+        2. `422 validation` for a missing `username`, `currentPassword` or
+           `newPassword`.
+        3. `401 sign-in-failed` for a username in the impersonation form
+           (`a>b`).
+        4. The current password, as at sign-in: `429 too-many-attempts`
+           while the account or the address is blocked, `401 sign-in-failed`
+           (counted as a failed sign-in) when it is wrong.
+        5. `401 sign-in-failed` for an account that signs in through a
+           provider, in the same words as a wrong password.
+        6. `409 refused` when the password doesn't have to change: "Your
+           password doesn't have to change. Sign in with it."
+        7. `422 validation` with `newPassword` `weak` (one entry for each
+           rule broken) or `used-before`; nothing is changed or signed in.
+
+        Then the password is stored, every session and device token of
+        the account is closed, and the browser is signed in as at
+        `POST /v1/session`. `landing` is a path, as there.
+
+        A disabled account, or one of a type that can't sign in, is
+        `403 account-refused` before anything changes. Other refusals of
+        the final sign-in (inactivity, working hours, legal documents) are
+        `403 account-refused` too, and can follow a change that was stored.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordAtSignIn'
+      responses:
+        '200':
+          description: Changed, and signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSignedIn'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/password-reset:
+    post:
+      operationId: requestPasswordReset
+      summary: Ask for an email with a link to choose a new password
+      description: |
+        For the sign-in page's Forgot Your Password? Always `202` with no body
+        whoever the username is, so it tells nothing about the accounts: an
+        email goes only to an enabled account of the default tenant that has a
+        password of its own and an email address and isn't a system account,
+        while `forgotPassword` is true in `getServer`, and never more than one
+        a minute for an account. The link works once, for 15 minutes, and a
+        new one replaces the last.
+
+        A request with a Bearer header is `403 web-session-only`, and one
+        that isn't a same-origin request of Healdan's own page
+        `403 web-session-refused`. A missing username is `422 validation`.
+        While the sign-in throttle blocks the request's address, or once the
+        address has asked ten times in 15 minutes, whatever the usernames, it
+        is `429 too-many-attempts` and nothing is sent.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetRequest'
+      responses:
+        '202':
+          description: Accepted, whether or not an email was sent
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/password-reset/check:
+    post:
+      operationId: checkPasswordReset
+      summary: Check a link's token
+      description: |
+        For the new-password page, which reads the token from the link's
+        `#` fragment. Uses nothing: the link stays usable. A token that is
+        unknown, used or late is `410 link-expired`: "A link to choose a new
+        password works once, within 15 minutes of being sent. Ask for
+        another." So is a link whose account can no longer have its password
+        reset (disabled, now signing in through a provider, or a system
+        account). A missing token is `422 validation`; the page's own
+        requests only, as at `requestPasswordReset`.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetToken'
+      responses:
+        '200':
+          description: The link is good
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetFor'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/password-reset/complete:
+    post:
+      operationId: completePasswordReset
+      summary: Choose a new password with a link, and sign in
+      description: |
+        Uses the link once and signs the browser in, which needn't be the
+        browser that asked. Checks, in this order:
+
+        1. The page's own requests only (as at `requestPasswordReset`).
+        2. `422 validation` for a missing `token` or `newPassword`.
+        3. `429 too-many-attempts` while the sign-in throttle blocks the
+           address (as at `signInWebSession`). The account's own block
+           doesn't count here, as the new password lifts it.
+        4. `410 link-expired` as at `checkPasswordReset`, which includes a
+           link whose account can no longer have its password reset.
+        5. `422 validation` with `newPassword` `weak` (one entry for each
+           rule broken) or `used-before` (the account's current password
+           too).
+
+        A refusal changes nothing, and the link stays usable.
+
+        Then the password is stored, the account's failed sign-ins are
+        cleared, every session and device token of the account is closed, and
+        the browser is signed in as at `signInWebSession`. `landing` is a
+        path, as there.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetCompletion'
+      responses:
+        '200':
+          description: Changed, and signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSignedIn'
         default:
           $ref: '#/components/responses/Problem'
   /v1/me:
@@ -3030,7 +3235,8 @@ components:
     ServerInfo:
       type: object
       additionalProperties: false
-      required: [product, version, apiVersion, labels, signIn, providers, passwordLabel, secureAddress]
+      required: [product, version, apiVersion, labels, signIn, providers, passwordLabel, secureAddress, forgotPassword,
+        restartNeeded]
       properties:
         product:
           type: string
@@ -3084,6 +3290,90 @@ components:
             address that starts with `http://`. The web apps' page for an
             address that isn't secure offers it.
           examples: ['https://healdan.example', null]
+        forgotPassword:
+          type: boolean
+          description: |
+            Whether the sign-in page offers to email a link to choose a new
+            password.
+        restartNeeded:
+          type: boolean
+          description: |
+            Whether a plugin was installed that needs a restart of the server
+            before it works, so the sign-in page says so.
+    WebSignIn:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          description: The username as typed.
+        password:
+          type: string
+          format: password
+    PasswordAtSignIn:
+      type: object
+      additionalProperties: false
+      required: [username, currentPassword, newPassword]
+      properties:
+        username:
+          type: string
+          description: The username as typed.
+        currentPassword:
+          type: string
+          format: password
+        newPassword:
+          type: string
+          format: password
+    WebSignedIn:
+      type: object
+      additionalProperties: false
+      required: [landing]
+      properties:
+        landing:
+          type: string
+          pattern: '^/(?![/\\\t\r\n])'
+          description: |
+            Where the page goes next, as a path under the install's context
+            path with its query, never an absolute address: one `/`, then
+            neither another `/`, a backslash, a tab nor a line break, which
+            browsers would read as another host.
+          examples: [/app/]
+    ResetRequest:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username:
+          type: string
+          description: The username as typed.
+    ResetToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: The token in the link, 43 characters.
+    ResetFor:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username:
+          type: string
+          description: The account the link is for.
+    ResetCompletion:
+      type: object
+      additionalProperties: false
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          description: The token in the link.
+        newPassword:
+          type: string
+          format: password
     ProviderInfo:
       type: object
       additionalProperties: false

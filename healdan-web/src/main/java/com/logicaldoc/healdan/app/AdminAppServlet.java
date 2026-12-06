@@ -22,7 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * app at their next load (admin spec 6.1). The check comes before anything reads the path, so whoever isn't an
  * administrator gets none of the app's bytes and learns nothing of what its build holds:
  * <ul>
- * <li>signed out, a page remembers its address and goes to <code>login.jsp</code>, and a file (anything under
+ * <li>signed out, a page remembers its address and goes to <code>/signin/</code>, and a file (anything under
  * {@link #ASSETS}, or a name with an extension the build would have) is an empty <code>401</code>;</li>
  * <li>signed in and not an administrator, every path is the same <code>403</code>, the User app's own page, which
  * draws its no-access panel;</li>

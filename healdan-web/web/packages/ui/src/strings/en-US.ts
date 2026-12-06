@@ -396,7 +396,7 @@ export const enUS = {
   'insecure.message': 'Healdan needs a secure address.',
   'insecure.detail': "This address starts with http://, which browsers don't protect, so Healdan can't open here.",
   'insecure.open': 'Open the Secure Address',
-  'insecure.askAdmin': "Ask your administrator for Healdan's secure address, which starts with https://.",
+  'insecure.askAdmin': "Contact your administrator for Healdan's secure address, which starts with https://.",
   'insecure.classic': 'Classic Interface (for administrators)',
   'signedOut.message': "You've been signed out.",
   'signedOut.signIn': 'Sign In',

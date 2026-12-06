@@ -1,0 +1,131 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The panel and the credits share the left column; on a phone they are a band and a foot */
+.page {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  grid-template-rows: 1fr;
+  min-height: 100vh;
+  background: var(--hd-window);
+  color: var(--hd-text);
+  font-family: var(--hd-font);
+  font-size: var(--hd-font-size);
+  line-height: var(--hd-line-height);
+}
+
+.panel {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: var(--hd-topbar);
+  color: #fff;
+}
+
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--hd-radius);
+  background: #fff;
+}
+
+.word {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.credits {
+  grid-area: 1 / 1;
+  align-self: end;
+  padding: 0 var(--hd-space-5) 14px;
+  color: rgb(255 255 255 / 78%);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.credits a {
+  color: inherit;
+}
+
+.side {
+  grid-area: 1 / 2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: var(--hd-space-7) var(--hd-space-6);
+}
+
+.column {
+  width: 100%;
+  max-width: 270px;
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: var(--hd-space-3);
+  padding: 9px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hd-caution) 45%, var(--hd-window));
+  background: color-mix(in srgb, var(--hd-caution) 12%, var(--hd-window));
+  color: var(--hd-text);
+  font-size: 12.5px;
+}
+
+.band svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--hd-caution-text);
+}
+
+@media (width < 600px) {
+  .page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .panel {
+    grid-area: 1 / 1;
+    flex-direction: row;
+    gap: var(--hd-space-4);
+    padding: var(--hd-space-4);
+  }
+
+  .tile {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tile svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .word {
+    font-size: 20px;
+  }
+
+  .side {
+    grid-area: 2 / 1;
+    padding-top: var(--hd-space-6);
+  }
+
+  .credits {
+    grid-area: 3 / 1;
+    align-self: auto;
+    padding: var(--hd-space-5);
+    color: var(--hd-text-secondary);
+  }
+}

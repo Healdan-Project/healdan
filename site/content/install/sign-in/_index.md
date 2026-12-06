@@ -17,8 +17,10 @@ account has none.
 
 ## How It Works
 
-- **The sign-in page shows a button** for each provider that's on, such as **Sign In with Microsoft**. The password
-  form is behind a link under the buttons, **Sign In with a Password** to begin with.
+- **Healdan's own sign-in page shows a button** for each provider that's on, such as **Sign In with Microsoft**. The
+  password form is behind a link under the buttons, **Sign In with a Password** to begin with, and **Forgot Your
+  Password?** is inside it. The page is at `/signin/`, and every way into Healdan comes to it: both apps, the
+  Classic Interface and old links.
 - **The person signs in at the provider,** in their browser, and the provider sends the browser back to Healdan.
   Healdan never sees their password. Only the person's browser goes between the two, so the provider never calls
   Healdan, and Healdan can stay on your network or VPN as long as people's browsers reach both. Healdan itself calls
@@ -196,7 +198,11 @@ key.
 
 ## When a Sign-In Is Refused
 
-The sign-in page tells the person only what they can do. The User Guide lists every message in
+A refusal sends the browser back to the sign-in page at `/signin/?signin=<code>`, with a message above the buttons
+that tells the person only what they can do. A bookmark or an old link to `login.jsp?signin=<code>` still arrives
+there. A code the page doesn't know gets the provider's own message, "The sign-in provider couldn't sign you in. Try
+again, or contact an administrator." Every message that sends the person to an administrator says "Contact an
+administrator." The User Guide lists every message in
 [When a Provider Sign-In Is Refused](../../user/getting-started/signing-in/#when-a-provider-sign-in-is-refused).
 The log, `repository/logs/dms.log` in the repository volume, says why, naming the provider. It never holds a token, a
 code or a secret. What to look for:

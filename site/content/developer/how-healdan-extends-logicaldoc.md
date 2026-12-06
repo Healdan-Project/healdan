@@ -413,7 +413,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     and `HEAD` are allowed. A path that could leave the app's folder is never read: it gets `index.html` or `404`.
   - **Its sign-in check.** A page load needs the web session the API's route would accept, its user included
     (`WebSessionRoute`), so a disabled account goes to the sign-in page rather than to an app that can't load
-    anything. Without one, the servlet stores the return path and redirects to `login.jsp`; once a signed-in page
+    anything. Without one, the servlet stores the return path and redirects to `/signin/`; once a signed-in page
     loads, it forgets the return path, so a later sign-in lands where Start In says.
   - **The Admin app's check.** `AdminAppServlet` serves the Admin app to members of the `admin` group only, asked
     afresh at every request (`WebSessionRoute`'s session and user, then `AccessChecks.isAdmin`), so someone taken out
@@ -423,7 +423,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
 
     | Request | Signed out | Signed in, not an administrator | Administrator |
     |---|---|---|---|
-    | A page | The return path stored, and a redirect to `login.jsp` | `403` with the User app's own `index.html`, which draws its no-access panel there (or a line of text if the User app isn't built), and the return path forgotten | `200`, `index.html` |
+    | A page | The return path stored, and a redirect to `/signin/` | `403` with the User app's own `index.html`, which draws its no-access panel there (or a line of text if the User app isn't built), and the return path forgotten | `200`, `index.html` |
     | A file | `401`, empty | The same `403`, whether the file is there or not | `200`, or `404` |
 
     A check that fails, as when the database doesn't answer, lets nobody in and tells nobody they've lost access:
@@ -434,15 +434,18 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     `frame-src 'self'` is for the downloads' hidden frame (see The Web App's [Working with a
     Document](../the-web-app/#working-with-a-document)). Its answers set their status, never send an error, so
     Tomcat's error page never replaces them.
-  - **Where a sign-in lands.** LogicalDOC's `login.jsp` sends the password form, as `j_successurl`, to the HTTP
-    session's `RequestedUrl`, which it writes unescaped into a script. Three pieces of `healdan-core`'s `web` package
-    fill it. `ReturnPath` is the return path the two servlets store: a path under `/app/` or `/admin/` of letters,
+  - **Where a sign-in lands.** Healdan's sign-in page (`/signin/`) follows the HTTP session's `RequestedUrl`, which
+    LogicalDOC's `login.jsp` once wrote unescaped into a script and sent the password form to, as `j_successurl`. Three
+    pieces of `healdan-core`'s `web` package fill it. `ReturnPath` is the return path the two servlets store: a path under `/app/` or `/admin/` of letters,
     digits and `/ . _ ~ % - ? & = + *` only, with no `//` and at most 2,000 characters, or else `/admin/` for one
     under `/admin` and `/app/` for any other, so nothing that could end the script's string gets in.
     `LoginLandingFilter` (`@WebFilter("/login.jsp")`) sets it, when no return path is waiting (one into either app),
     to where Start In (`ui.start`) says, `Landing.page()`: `/app/` or `/frontend.jsp`. With `?switch` it does
-    nothing, so `login.jsp`'s own clearing of the value still works. `SignInResource` sends a provider's sign-in to
-    the same `RequestedUrl` under `login.jsp`'s conditions, or to `Landing.page()`.
+    nothing. It then redirects to `/signin/`, passing on only a `signin` parameter that is a short code (the
+    refusal M4 sends), so `login.jsp` is never drawn and a bookmark or the Classic Interface's own Sign Out comes to
+    the new page. `BrowserSignIn` lands the sign-in routes and `SignInResource` a provider's sign-in on the same
+    `RequestedUrl` under `login.jsp`'s conditions, or on `Landing.page()`: the routes as a path, on the name the
+    person used, and the provider's callback as an address at the public address, where its sign-in always happens.
   - **The Classic Interface's old links.** Its Permalinks (`OldLink`: `/display?docId=N`, `/display/docId/N`,
     `/frontend.jsp?docId=N`, and the same with `folderId`, `N` being LogicalDOC's id) land in the User app, for
     everyone, with no edit to LogicalDOC's `DisplayServlet` or `frontend.jsp`. `OldLinkFilter` (`@WebFilter`, so it
@@ -450,9 +453,29 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     `302`: a document the person may read and the API shows to `/app/doc/<doc #>`, any other to `/app/not-found`,
     where the app says "Not found, or you can't see it." and never which; a folder to `/app/folders/<id>`, where the
     app checks it; and, with no web session, to `login.jsp?docId=N`, as LogicalDOC's `QueryStringFilter` sends a
-    signed-out link with a query. `LoginLandingFilter` gives a sign-in page with such an id the return path
+    signed-out link with a query. `LoginLandingFilter` gives the sign-in page, for such an id, the return path
     `/display/docId/N`, over anything waiting, so the sign-in, with a password or a provider, comes back to the
     link. `anonymous`, an id that isn't digits, and anything else pass to LogicalDOC as before.
+  - **The GWT sign-in page's routes that are switched off.** `RetiredSignInRoutesFilter` (`@WebFilter`, so it runs
+    after Spring Security's chain, which passes these paths on as it passes `/login.jsp`) answers `404`, with no body,
+    for `/pswrecovery` and the GWT login module's `/login/login`, `/login/security` and `/login/info`. LogicalDOC's
+    `/pswrecovery` reset the password and emailed a new one to a `GET`, which an email scanner that follows links
+    triggers; its `LoginService` told anyone whether a username exists, and what that account's name, email and last
+    refusal were, and checked a password that has to change without the throttle. The module's static files stay, as
+    the image still builds them. `j_spring_security_check` stays too, until GWT retires: Spring Security answers it
+    before any filter of Healdan's could, it signs in through `SessionManager` so the throttle counts it, and nothing
+    in Healdan posts to it. Closing it takes an edit to `context-security.xml`, left to GWT's retirement.
+  - **Reset links.** `PasswordResets` in `healdan-core` (`signin` package) keeps the links in `hd_password_reset`
+    (a Flyway migration, as the other `hd_` tables): the link's token's SHA-256 in hex, never the token, and who it's
+    for, when it was made, when it expires (15 minutes later) and when it was used or replaced. A request for an
+    account takes an advisory lock first, so two at once take turns and the one-minute wait holds. The requests run
+    on one background thread, `healdan-password-reset`, after the answer, with at most 100 waiting, and an address
+    may ask ten times in 15 minutes. A new link marks the account's earlier ones used, as does any change of the
+    account's password (`PasswordResetUserListener`), and rows long past their time are deleted at each request. Completing locks the
+    row `for update`, checks it and the account again, stores the new password and marks it used in one transaction. The
+    email is LogicalDOC's `psw.rec2` template, sent through `OutgoingEmail.sendTemplate`, with its link built from the
+    public address and never from the request. The routes are in `healdan-api`'s `PasswordResetResource` (see
+    [The Sign-In Page's Routes](../api/#the-sign-in-pages-routes)).
   - **Its headers.** Every answer carries a Content-Security-Policy that allows only the server's own address, with
     no inline script or style, and `nosniff` and `Referrer-Policy: same-origin`.
   - A server built without the apps answers `503` at `/app/`, saying the User app wasn't built into it, and so does
@@ -1273,7 +1296,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     changes code (one that changes only docs skips the test shards), so an upstream sync that moves them fails.
   - `UsersPanel`, the Users list in the admin screens, has a `case` for `OIDC` in its Source column. Without it, a
     provider account shows as `DEFAULT`.
-  - `LoginPanel`, the sign-in page's panel in the GUI's `login` module, has one line in `initGUI` that hands the
+  - `LoginPanel`, the panel of LogicalDOC's own sign-in page in the GUI's `login` module, is no longer drawn: Healdan's
+    page at `/signin/` replaces it, and `login.jsp` redirects there. Its edits stay, unused, until GWT retires, as do
+    the edits to `LoginServiceImpl.changePassword` and `SecurityServiceImpl.changePasswordAtSignIn`. `LoginPanel` has
+    one line in `initGUI` that hands the
     page's panels to `HealdanSignInButtons`. That class is in `logicaldoc-gui`'s `common` module, under
     `com.logicaldoc.gui.common.client.healdan`, because the `login` module can't see the `frontend` module's Healdan
     package. It asks `GET /api/v1/server` for the providers, and with none it does nothing, so the page stays the

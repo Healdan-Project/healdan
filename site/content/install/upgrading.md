@@ -60,6 +60,15 @@ major version of PostgreSQL is another matter: see
   keep an install landing in LogicalDOC's screens, an administrator sets **Start In** to **Classic Interface** under
   **Administration → Healdan → Settings** (see [Healdan Settings](../../admin/healdan-settings/)). The setting is
   `ui.start`, and anything but `classic` means the app.
+- **Healdan's own sign-in page arrives,** at `/signin/`, in place of LogicalDOC's. Every way into Healdan comes to
+  it, and a bookmark of `login.jsp` still works: it redirects there, and signing in lands where it always did. It
+  has no **Remember me** and no language picker, so what people saved with Remember me in their browsers is no
+  longer used, and nothing needs clearing. **Forgot Your Password?** replaces **Lost your password?**: it emails a
+  link to choose a new password instead of a new password, and it needs `LOGICALDOC_PUBLIC_URL` and outgoing email
+  (see [Configuration](../configuration/#forgot-your-password)). LogicalDOC's `/pswrecovery` and the old sign-in
+  page's own services (`/login/login`, `/login/security` and `/login/info`) answer `404`. The form address
+  `j_spring_security_check` still works until LogicalDOC's old screens retire. A reset link is a new table of
+  Healdan's own, `hd_password_reset`, which the first start makes.
 - **Healdan's own tables are upgraded** when the app starts. If an upgrade step fails, PostgreSQL undoes it, and the
   app stops instead of running on a half-upgraded database, and the log says which step failed. See
   [Troubleshooting](../troubleshooting/).

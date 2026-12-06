@@ -61,7 +61,7 @@ const row = (list: Locator, text: string) => list.getByRole('row', { name: escap
 const document = (n: number) => call<{ name: string; folder: { id: number; name: string } }>(api!.get(`/api/v1/documents/${n}`, authorized(token)), `document ${n}`)
 
 async function open(page: Page) {
-  await page.goto('/login.jsp')
+  await page.goto('/signin/')
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(`/app/folders/${workFolder}?sort=edited&order=desc`)

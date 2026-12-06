@@ -513,13 +513,13 @@ public sealed class HelperSessionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("no-group", "Your account doesn't give you access to Healdan. Ask an administrator.")]
-    [InlineData("email-taken", "Healdan can't tell which account is yours. Ask an administrator.")]
-    [InlineData("username-taken", "Healdan already has an account with your username. Ask an administrator.")]
-    [InlineData("account", "This account can't sign in now. Ask an administrator.")]
-    [InlineData("provider", "The sign-in provider couldn't sign you in. Try again, or ask an administrator.")]
+    [InlineData("no-group", "Your account doesn't give you access to Healdan. Contact an administrator.")]
+    [InlineData("email-taken", "Healdan can't tell which account is yours. Contact an administrator.")]
+    [InlineData("username-taken", "Healdan already has an account with your username. Contact an administrator.")]
+    [InlineData("account", "This account can't sign in now. Contact an administrator.")]
+    [InlineData("provider", "The sign-in provider couldn't sign you in. Try again, or contact an administrator.")]
     [InlineData("expired", "That sign-in took too long or was already used. Start again.")]
-    [InlineData("a-new-code", "The sign-in provider couldn't sign you in. Try again, or ask an administrator.")]
+    [InlineData("a-new-code", "The sign-in provider couldn't sign you in. Try again, or contact an administrator.")]
     public async Task AProviderRefusalSaysWhatTheWebPageDoes(string code, string message)
     {
         _http.Providers.Add(("entra", "Sign In with Microsoft"));

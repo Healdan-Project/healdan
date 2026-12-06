@@ -161,7 +161,7 @@ step2() {
 step3() {
   JAR=$WORK/outsider.jar
   sign_in "$BASE/api/signin/smoke" sso-outsider || return 1
-  [ "$url" = "$BASE/login.jsp?signin=no-group" ] && [ "$code" = 200 ] && return 0
+  [ "$url" = "$BASE/signin/?signin=no-group" ] && [ "$code" = 200 ] && return 0
   echo "  ended at $url with HTTP $code"
   return 1
 }
@@ -218,7 +218,7 @@ step5() {
 check "setup: sso-user signs in with its local password before it's linked" setup
 check "1. the web page's sign-in through Keycloak ends in the User app, signed in" step1
 check "2. linked by email: sso-user's local password is refused, and its token revoked" step2
-check "3. the gate: sso-outsider ends at login.jsp?signin=no-group" step3
+check "3. the gate: sso-outsider ends at /signin/?signin=no-group" step3
 check "4. the helper's sign-in: a code at the loopback address, exchanged for a token naming sso-helper" step4
 if [ -n "$HELPER_TOKEN" ]; then
   check "5. disabled at Keycloak, sso-helper's token is refused at its next re-check" step5

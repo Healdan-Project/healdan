@@ -726,7 +726,7 @@ public sealed class SignInWindowTests
     [MacFact]
     public Task RefusalShowsTheReason()
     {
-        const string reason = "Your account doesn't give you access to Healdan. Ask an administrator.";
+        const string reason = "Your account doesn't give you access to Healdan. Contact an administrator.";
         var prompt = new FakePrompt
         {
             OnProviders = _ => Task.FromResult(Answer(Two)),
@@ -756,7 +756,7 @@ public sealed class SignInWindowTests
         var prompt = new FakePrompt
         {
             OnProviders = _ => Task.FromResult(Answer(Two)),
-            OnProvider = (_, _, _) => Task.FromResult<string?>("The sign-in provider couldn't sign you in. Try again, or ask an administrator.")
+            OnProvider = (_, _, _) => Task.FromResult<string?>("The sign-in provider couldn't sign you in. Try again, or contact an administrator.")
         };
         return Run(prompt.Make(), async window =>
         {
@@ -781,7 +781,7 @@ public sealed class SignInWindowTests
         var prompt = new FakePrompt
         {
             OnProviders = _ => Task.FromResult(Answer(Two)),
-            OnProvider = (_, _, _) => Task.FromResult<string?>("The sign-in provider couldn't sign you in. Try again, or ask an administrator.")
+            OnProvider = (_, _, _) => Task.FromResult<string?>("The sign-in provider couldn't sign you in. Try again, or contact an administrator.")
         };
         return Run(prompt.Make(), async window =>
         {
@@ -803,7 +803,7 @@ public sealed class SignInWindowTests
         var prompt = new FakePrompt
         {
             OnProviders = _ => Task.FromResult(Answer(Two)),
-            OnProvider = (_, _, _) => Task.FromResult<string?>("Your account doesn't give you access to Healdan. Ask an administrator.")
+            OnProvider = (_, _, _) => Task.FromResult<string?>("Your account doesn't give you access to Healdan. Contact an administrator.")
         };
         return Run(prompt.Make(), async window =>
         {

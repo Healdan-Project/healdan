@@ -68,6 +68,16 @@ public final class PublicAddress {
 	}
 
 	/**
+	 * @return the public address, {@code server.url} alone and never the
+	 *         request's, under {@link #of}'s rule about plain HTTP; empty if
+	 *         it's unset, still the placeholder, or not one Healdan can use
+	 */
+	public static Optional<Address> configured() {
+		String configured = Context.get().getConfig().getProperty(SERVER_URL);
+		return isSet(configured) ? parse(configured.trim(), true) : Optional.empty();
+	}
+
+	/**
 	 * @param request the request being answered
 	 * @return where a link to the web page starts, with no slash at the end:
 	 *         the public address, over plain HTTP too, as a link only shows

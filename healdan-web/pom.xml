@@ -363,6 +363,21 @@
 							</resources>
 						</configuration>
 					</execution>
+					<execution>
+						<id>copy-signin-app</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.outputDirectory}/healdan/app/signin</outputDirectory>
+							<resources>
+								<resource>
+									<directory>web/apps/signin/dist</directory>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 			<plugin>

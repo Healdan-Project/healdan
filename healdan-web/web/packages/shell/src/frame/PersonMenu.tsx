@@ -44,7 +44,7 @@ export function PersonMenu({ children, otherApp, onPasswordChanged }: PersonMenu
       }
     }
     clearToasts()
-    goTo('/login.jsp')
+    goTo('/signin/?signed-out')
   }
 
   return (

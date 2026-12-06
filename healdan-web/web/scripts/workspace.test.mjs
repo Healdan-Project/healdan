@@ -53,7 +53,7 @@ test('every app has its own type check', () => {
   const apps = readdirSync(join(web, 'apps'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-  assert.ok(apps.includes('user'), apps.join())
+  assert.ok(apps.includes('user') && apps.includes('signin'), apps.join())
   for (const app of apps) assert.ok(steps.includes(`tsc -p apps/${app}`), `typecheck has no tsc -p apps/${app}: ${steps.join(' && ')}`)
   assert.ok(steps.includes('tsc -p .'), `typecheck has no tsc -p . for the packages: ${steps.join(' && ')}`)
   const root = JSON.parse(readFileSync(join(web, 'tsconfig.json'), 'utf8'))
@@ -70,6 +70,9 @@ test('no app imports another', async () => {
     ['apps/user/src/x.ts', '@healdan/admin'],
     ['apps/admin/src/views/x.tsx', '@healdan/user'],
     ['apps/user/src/frame/x.tsx', '../../../admin/src/x'],
+    ['apps/signin/src/x.ts', '@healdan/admin'],
+    ['apps/signin/src/form/x.tsx', '../../../user/src/x'],
+    ['apps/admin/src/x.ts', '@healdan/signin'],
   ]
   for (const [file, source] of refused) {
     assert.ok((await rules(file, `import { x } from '${source}'\nexport { x }\n`)).includes(rule), `${source} from ${file}`)
@@ -81,6 +84,8 @@ test('no app imports another', async () => {
     ['apps/user/src/x.ts', '@healdan/shell'],
     ['apps/admin/src/x.ts', '@healdan/ui'],
     ['apps/admin/src/x.ts', '../../../packages/shell/src/x'],
+    ['apps/signin/src/x.ts', '@healdan/shell'],
+    ['apps/signin/src/form/x.tsx', '../strings'],
   ]
   for (const [file, source] of allowed) {
     assert.ok(!(await rules(file, `import { x } from '${source}'\nexport { x }\n`)).includes(rule), `${source} from ${file}`)
