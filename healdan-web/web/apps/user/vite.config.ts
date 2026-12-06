@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
     // errors.test.ts reads the contract (healdan-api's openapi.yaml), which is outside this app.
     server: {
       fs: { allow: ['../../../..'] },
-      proxy: { '/api': toStack, '/login.jsp': toStack, '/j_spring_security_check': toStack },
+      proxy: { '/api': toStack, '/signin': toStack },
     },
     build: {
       outDir: 'dist',

@@ -1,0 +1,116 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+.title {
+  margin: 0 0 var(--hd-space-4);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
+/* The password's eye sits at the right end of its box, which is the field's last 30 pixels */
+.secret {
+  position: relative;
+}
+
+.secret input {
+  padding-right: 36px;
+}
+
+.eye {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+.message {
+  display: flex;
+  gap: var(--hd-space-3);
+  margin: 0 0 var(--hd-space-5);
+  padding: 8px 10px;
+  border-radius: var(--hd-radius);
+  font-size: 12.5px;
+  color: var(--hd-text);
+}
+
+.message svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.bad {
+  border: 1px solid color-mix(in srgb, var(--hd-danger-fill) 40%, var(--hd-window));
+  background: var(--hd-danger-tint);
+}
+
+.bad svg {
+  color: var(--hd-danger-text);
+}
+
+.info {
+  border: 1px solid var(--hd-line);
+  background: var(--hd-header-tint);
+}
+
+.info svg {
+  color: var(--hd-accent-text);
+}
+
+.link {
+  display: block;
+  margin-top: var(--hd-space-4);
+  color: var(--hd-accent-text);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.providers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+}
+
+/* The accent button's look, on a link */
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  border-radius: var(--hd-radius);
+  background: var(--hd-accent-fill);
+  color: var(--hd-accent-on-fill);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.provider:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  box-shadow: 0 0 0 5px var(--hd-focus-ring);
+}
+
+/* The secure address's page: what it says, the button to the address, and the address itself */
+.lead {
+  margin: 0 0 var(--hd-space-5);
+  color: var(--hd-text-secondary);
+}
+
+.address {
+  margin-top: var(--hd-space-3);
+  color: var(--hd-text-secondary);
+  font-family: ui-monospace, menlo, monospace;
+  font-size: 11.5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Whose password is being changed, above the step's fields */
+.as {
+  color: var(--hd-text-secondary);
+  font-size: 12.5px;
+}

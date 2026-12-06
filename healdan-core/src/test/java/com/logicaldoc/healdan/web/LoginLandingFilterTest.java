@@ -32,9 +32,46 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		if (parameter != null)
 			request.setParameter(parameter, value);
 		MockFilterChain chain = new MockFilterChain();
-		filter.doFilter(request, new MockHttpServletResponse(), chain);
-		assertEquals(request, chain.getRequest());
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		filter.doFilter(request, response, chain);
+		assertNull("the chain is never called", chain.getRequest());
+		assertEquals(302, response.getStatus());
+		assertEquals("/signin/", response.getRedirectedUrl());
 		return request;
+	}
+
+	@Test
+	public void testPassesOnAProviderRefusal() throws Exception {
+		for (String code : new String[] { "no-group", "a.b_c-1", "x".repeat(64) }) {
+			MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login.jsp");
+			request.setContextPath("");
+			request.setParameter("signin", code);
+			MockFilterChain chain = new MockFilterChain();
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			filter.doFilter(request, response, chain);
+			assertEquals(302, response.getStatus());
+			assertEquals("/signin/?signin=" + code, response.getRedirectedUrl());
+			assertNull(chain.getRequest());
+		}
+		for (String code : new String[] { "<script>", "", "x".repeat(65), "a b", "a&b=c" }) {
+			MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login.jsp");
+			request.setContextPath("");
+			request.setParameter("signin", code);
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			filter.doFilter(request, response, new MockFilterChain());
+			assertEquals(code, "/signin/", response.getRedirectedUrl());
+		}
+	}
+
+	@Test
+	public void testRedirectsUnderTheContextPath() throws Exception {
+		MockServletContext context = new MockServletContext();
+		context.setContextPath("/healdan");
+		MockHttpServletRequest request = new MockHttpServletRequest(context, "GET", "/login.jsp");
+		request.setContextPath("/heal%64an");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		filter.doFilter(request, response, new MockFilterChain());
+		assertEquals("/healdan/signin/", response.getRedirectedUrl());
 	}
 
 	@Test

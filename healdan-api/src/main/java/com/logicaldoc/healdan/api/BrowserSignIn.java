@@ -28,7 +28,7 @@ import jakarta.ws.rs.core.HttpHeaders;
  * request that can't use the web session, handing the browser its CE session,
  * and where it lands (sign-in page spec sections 7.3 and 8.2).
  */
-final class BrowserSignIn {
+public final class BrowserSignIn {
 
 	/** The sign-in page, under the context path */
 	static final String PAGE = "/signin/";
@@ -111,7 +111,7 @@ final class BrowserSignIn {
 	 * @return a path that starts with one {@code /}, never {@code //} and
 	 *         never a scheme
 	 */
-	static String landingPath(HttpServletRequest request) {
+	public static String landingPath(HttpServletRequest request) {
 		String context = request.getContextPath() == null ? "" : request.getContextPath();
 		String page = onThisServer(requested(request), context, origins(request));
 		return page != null ? page : context + Landing.page();

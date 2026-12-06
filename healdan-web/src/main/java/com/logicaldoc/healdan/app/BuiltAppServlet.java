@@ -109,6 +109,11 @@ abstract class BuiltAppServlet extends HttpServlet {
 	 */
 	abstract String file(String pathInfo);
 
+	/** @return whether a page load keeps the return path, as the sign-in page does: its sign-in is about to follow it */
+	boolean keepsReturnPath() {
+		return false;
+	}
+
 	/** @return the folder of the classpath the User app is read from, whose page draws the no-access panel */
 	String userAppRoot() {
 		return AppServlet.ROOT;
@@ -236,18 +241,18 @@ abstract class BuiltAppServlet extends HttpServlet {
 				response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 				return;
 			}
-			// login.jsp brings the browser back to this address after signing in
+			// the sign-in page brings the browser back to this address after signing in
 			String path = request.getRequestURI().substring(request.getContextPath().length());
 			if (request.getQueryString() != null)
 				path += "?" + request.getQueryString();
 			ReturnPath.remember(request, path);
-			// the deployed context path, never the request's spelling: login.jsp writes the stored value into a script
-			response.sendRedirect(request.getServletContext().getContextPath() + "/login.jsp");
+			// the deployed context path, never the request's spelling: the sign-in page writes the stored value into a script
+			response.sendRedirect(request.getServletContext().getContextPath() + "/signin/");
 			return;
 		}
 
 		// Signed in: a return path has been followed, or wasn't needed, so a later sign-in lands where ui.start says
-		if (file == null)
+		if (file == null && !keepsReturnPath())
 			forgetReturnPath(request);
 		serve(request, response, file);
 	}
