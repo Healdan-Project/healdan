@@ -10,10 +10,12 @@ name: Docker image
 #   output and the failed browser tests' traces) as the artifact smoke-results-<arch>-attempt-<n>, kept 14 days.
 #   A docs-only pull request runs the test job with those steps skipped, so it still reports the required checks.
 #   The smoke test's step 9, the browser tests, runs one browser at a time and was about 16 of the job's 32 minutes,
-#   so a pull request runs Chromium on amd64 and WebKit on arm64 (matrix.browsers), and the accessibility specs in
-#   Chromium alone, as they were about 4 of WebKit's 11 minutes on arm64. That brings the jobs to about 23 and 21
-#   minutes. A push, to master or a v* tag, runs every spec in both browsers on both architectures, so a fault that
-#   shows only in one browser on one architecture still surfaces, in master's run after the merge.
+#   so a pull request runs Chromium on amd64 and WebKit on arm64 (matrix.browsers), and, unless it changes the web
+#   apps (code-changed.sh's web), the accessibility specs in Chromium alone, as they were about 4 of WebKit's 11
+#   minutes on arm64. Such a pull request's jobs took about 21 and 19 minutes (#353's run). A push, to master or a v*
+#   tag, runs every spec in both browsers on both architectures, so a fault that shows only in one browser on one
+#   architecture still surfaces, in master's run after the merge, or in a later merge's: master's runs go one at a
+#   time (the concurrency group below), and a run still waiting is dropped when a newer push queues.
 #   The Maven build gets its dependencies from an actions/cache copy instead of downloading them each time.
 # - Pushes to master and v* tags, once publishing is switched on: rebuilds each architecture from the test job's
 #   cache, pushes it by digest, and joins both into one multi-arch image at ghcr.io/healdan-project/healdan.
@@ -61,7 +63,8 @@ jobs:
         include:
           # browsers: the smoke test's step 9 on a pull request (SMOKE_BROWSERS below). amd64 does more besides step 9
           # (the disk space, the Move test) and arm64 runs the browsers more slowly, so the slower browser, WebKit, goes
-          # to arm64, without the accessibility specs (SMOKE_SKIP_A11Y below).
+          # to arm64, without the accessibility specs unless the pull request changes the web apps (SMOKE_SKIP_A11Y
+          # below).
           - arch: amd64
             runner: ubuntu-24.04
             browsers: chromium
@@ -227,8 +230,9 @@ jobs:
           SMOKE_RESULTS: ${{ runner.temp }}/smoke-results
           # A pull request's browser on this architecture; a push's are both (see the workflow's header)
           SMOKE_BROWSERS: ${{ github.event_name == 'pull_request' && matrix.browsers || 'chromium webkit' }}
-          # A pull request runs the accessibility specs in Chromium alone; a push runs them in both
-          SMOKE_SKIP_A11Y: ${{ github.event_name == 'pull_request' && matrix.browsers == 'webkit' && '1' || '0' }}
+          # A pull request that leaves the web apps alone runs the accessibility specs in Chromium alone; one that
+          # changes them (code-changed.sh's web, the specs themselves included) and a push run them in both
+          SMOKE_SKIP_A11Y: ${{ github.event_name == 'pull_request' && matrix.browsers == 'webkit' && steps.changes.outputs.web != 'true' && '1' || '0' }}
           DOTNET_NOLOGO: '1'
           DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         run: |

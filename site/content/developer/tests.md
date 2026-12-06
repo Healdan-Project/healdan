@@ -1105,8 +1105,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
 - **Browser tests,** Playwright's specs in `healdan-web/web/e2e/`, in Chromium and WebKit, one browser after the
   other. `WEB_BROWSERS` (the smoke test's `SMOKE_BROWSERS`) runs them in one, `chromium` or `webkit`, and
   `WEB_SKIP_A11Y=1` (`SMOKE_SKIP_A11Y=1`) leaves out the accessibility specs, the files whose names end in
-  `a11y.spec.ts`; a pull request's image CI runs each browser on one architecture, and the accessibility specs in
-  Chromium alone (see [Step 9's Browsers in the Image
+  `a11y.spec.ts`; a pull request's image CI runs each browser on one architecture, and, unless it changes the web apps, the
+  accessibility specs in Chromium alone (see [Step 9's Browsers in the Image
   CI](../continuous-integration/#step-9s-browsers-in-the-image-ci)). `docker/tests/test-web.sh` runs them in
   Playwright's Docker image, `mcr.microsoft.com/playwright:v<version>-noble`, where `<version>` is the
   `@playwright/test` version in `package-lock.json`, so the image's browsers are the ones that version expects.

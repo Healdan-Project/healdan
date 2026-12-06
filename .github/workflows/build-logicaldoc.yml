@@ -92,7 +92,8 @@ jobs:
       # A class without a recorded time is estimated from its @Test count. There were about 155 minutes of tests in
       # December 2026, so the cap sets the count: 12 shards of about 13 minutes, each with about a minute of setup.
       # It's 12, not more, as GitHub runs 60 of the organisation's jobs at once (its Team plan), and up to five runs of
-      # this workflow have overlapped: they'd fill those 60, and the next jobs would wait for one to end.
+      # this workflow have overlapped. Each push also starts the image workflow's two Test jobs, so four runs at once
+      # (56 jobs) fit, and most of a fifth's shards wait for one of the others' to end.
       - name: Plan the test shards
         id: plan
         env:

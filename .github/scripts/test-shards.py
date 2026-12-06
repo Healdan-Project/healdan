@@ -15,7 +15,7 @@
 #       Prints the plan, and when $GITHUB_OUTPUT is set writes shards=<JSON list> to it: one entry per shard, with
 #       the modules it tests and its -Dtest list. A class weighs the seconds FILE records for it, or 3 per @Test when
 #       FILE has none. There are enough shards for about M minutes of tests each (default 5), but at most N (default
-#       8). The heaviest classes go first, each to the shard it leaves lightest, counting SECONDS_PER_MODULE for a
+#       12, as CI passes). The heaviest classes go first, each to the shard it leaves lightest, counting SECONDS_PER_MODULE for a
 #       module the shard doesn't test yet.
 #   test-shards.py times DIR...
 #       Prints "<seconds> <class>" for each Surefire report (TEST-*.xml) in the DIRs: the lines FILE holds.
@@ -132,7 +132,7 @@ def read_times(path):
     return times
 
 
-def plan(tests, modules, times, minutes=5, max_shards=8):
+def plan(tests, modules, times, minutes=5, max_shards=12):
     """Splits the tests into shards, the JSON-ready entries the workflow's matrix takes."""
     for test in tests:
         test.seconds = times[test.name] if test.name in times else test.estimate()
@@ -198,7 +198,7 @@ def main(argv):
     plan_command.add_argument("upstream")
     plan_command.add_argument("--times")
     plan_command.add_argument("--minutes", type=float, default=5)
-    plan_command.add_argument("--max-shards", type=int, default=8)
+    plan_command.add_argument("--max-shards", type=int, default=12)
     plan_command.add_argument("--root", default=pathlib.Path(__file__).resolve().parents[2])
     times_command = commands.add_parser("times")
     times_command.add_argument("directories", nargs="*")
