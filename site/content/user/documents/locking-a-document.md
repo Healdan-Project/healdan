@@ -4,11 +4,10 @@ weight: 4
 ---
 
 {{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which the Healdan app doesn't replace yet. In the app, open your menu and choose **Classic Interface**; you stay signed in.
+Locking is in the [Classic Interface](../../the-classic-interface/), which the Healdan app doesn't replace yet. In the app, open your menu and choose **Classic Interface**; you stay signed in. [Unlocking](#unlocking) is in the app too.
 {{< /callout >}}
 
-Locking a document freezes it: nobody can change it until it's unlocked. A password goes further, and keeps its
-contents from anyone who doesn't know the password.
+Locking a document freezes it: nobody can change it until it's unlocked.
 
 ## Locking
 
@@ -30,8 +29,17 @@ greyed out on its menu, for you too. It can still be read, previewed, downloaded
 
 ### Unlocking
 
-Right-click the document and choose **Unlock**. Only the person who locked it, or an administrator, can unlock it.
-Anyone else is refused, with a message naming who has it locked.
+Only the person who locked it, or an administrator, can unlock it.
+
+- **In the app,** select the document. Its details show **Lock Info**, with who locked it and when. If you locked it,
+  choose **Unlock**, inside **Lock Info**, in the document's right-click menu or in the toolbar's **⋯** (More), and
+  Healdan says "Unlocked 1 document". Select several of your locked documents to unlock them at once.
+- **An administrator** unlocks anyone's lock with **Unlock…**, which asks first: it says who locked the document and
+  when, and that once it's unlocked, anyone who can edit it can check it out. **Cancel** has the focus.
+- **In the Classic Interface,** right-click the document and choose **Unlock**. Anyone else is refused, with a message
+  naming who has it locked.
+
+The app offers no **Unlock** to anyone else.
 
 ### Locking or Checking Out
 
@@ -42,23 +50,12 @@ While you edit a document's properties, it shows a padlock too, until you choose
 
 ## Password Protection
 
-A password-protected document shows a key in the documents list. Before Healdan shows anything of it, it asks for
-the password: "The document is protected by password:". Type it and choose **Ok**. Healdan remembers it until you
-close or reload the page.
+Healdan doesn't protect documents with a password. Giving a document one is refused, wherever it's tried and whoever
+tries it, with "Healdan doesn't protect documents with a password."
 
-- **Setting a password:** right-click the document, choose **More → Set password**, and type the password. You need
-  the Password permission, which your administrator grants.
-- **Removing it:** **More → Unset password**, then give the current password. The same permission is needed.
-- **A forgotten password:** an administrator can remove it without knowing it, from the password prompt's
-  **Unset password** button.
+A document given a password before keeps it until it's removed. Until then, the app, the
+[Healdan Helper](../../office/) and Healdan's API don't open, download, check out or save it, though its properties
+can still be read.
 
-Tell the people who need the document its password some other way than Healdan, as you would for a protected file.
-
-### What a Password Stops
-
-- **The Healdan Helper and Healdan's API** can't open, download, check out or save a password-protected document,
-  though its properties can still be read. Open it in the [Classic Interface](../../the-classic-interface/)
-  instead. See
-  [Opening Documents](../../office/opening-documents/#what-cant-be-opened).
-- **Downloading several documents together** doesn't work with a password-protected one among them. See
-  [Downloading Documents](../downloading-documents/#a-password-protected-document).
+An administrator removes it in the Classic Interface, without knowing it: open the document, and choose **Unset
+password** in the window that asks for its password.

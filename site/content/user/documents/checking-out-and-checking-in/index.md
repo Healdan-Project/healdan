@@ -33,8 +33,8 @@ A check-out from the app or the Classic Interface belongs to no computer: it's y
 
 Select a document, and while someone has it checked out or locked, its details show a shaded box above the
 **Properties** and **Versions** tabs, so it's there on both. **Check Out**, an icon of a pencil, is at the end of the
-details' buttons while no one has the document, and in the toolbar above the list. **Check In** and **Release** are
-under the box, with their names on them.
+details' buttons while no one has the document, and in the toolbar above the list. **Check In** and **Release…**, or
+**Unlock** for a lock, are inside the box, with their names on them.
 
 ### In the Lists
 
@@ -102,7 +102,7 @@ the **User**. It doesn't download anything: to edit the file, use **Open** (see
 [Opening Documents](../../office/opening-documents/)), or **Download** it (see
 [Downloading Documents](../downloading-documents/)).
 
-![The details of Lease – Draft for Client.docx, # 4, after Check Out: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Check-Out Info, with User Priya Nair (You) and Check-Out Time, and the Check In and Release buttons under it](checked-out-by-you.png)
+![The details of Lease – Draft for Client.docx, # 4, after Check Out: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Check-Out Info, with User Priya Nair (You) and Check-Out Time, and the Check In and Release… buttons inside it](checked-out-by-you.png)
 
 You need permission to write the document. **Check Out** is greyed out while someone else has the document checked out
 or locked, and for a document you can't write.
@@ -116,9 +116,17 @@ saved under the document's own name, whatever the file you chose is called. To s
 
 ### Giving Up a Check-Out
 
-To stop editing without saving anything, choose **Release**, under its **Check-Out Info**, in the toolbar in place
+To stop editing without saving anything, choose **Release…**, inside its **Check-Out Info**, in the toolbar in place
 of **Check Out**, or in the document's right-click menu. The document stays as it was. Select several documents
 checked out to you, in [Checked Out to Me](#checked-out-to-me) say, to release them all at once.
+
+Healdan asks first, as releasing throws away what you haven't checked in: "Changes to your copy that you haven't
+checked in to Healdan will be lost." **Cancel** has the focus, so Enter or Esc releases nothing; **Release Document**,
+the red button, releases it.
+
+If you worked on your copy and released it before checking it in, you can still keep that work: once it's released,
+drag your file onto the document's row and choose to save it as the document's next version. The file has to be the
+same type as the document. See [Versions](../versions/).
 
 ### When Someone Else Has It
 
@@ -126,8 +134,10 @@ The details' **Check-Out Info** names who has the document and since when. The a
 check-out over, and offers no **Check In** or **Release** for it. It's released by the person who made it, or by an
 administrator: with **Release** on that person's page in the Admin app, or with **Unlock** in the Classic Interface.
 
-A locked document's **Lock Info** says who locked it, and when. A lock is taken off in the Classic Interface (see
-[Locking a Document](../locking-a-document/)).
+A locked document's **Lock Info** says who locked it, and when. The person who locked it takes the lock off with
+**Unlock**, inside **Lock Info**, in the document's right-click menu or in the toolbar's **⋯** (More); an
+administrator takes anyone's off with **Unlock…**, which asks first. See
+[Locking a Document](../locking-a-document/#unlocking).
 
 If the check-out changes under you, or a rule refuses it, the app says so in a few words, such as "It's checked out.",
 and shows the document's hold as it now is.

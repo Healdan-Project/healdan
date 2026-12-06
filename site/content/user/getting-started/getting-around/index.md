@@ -25,10 +25,11 @@ and any other kind of file, such as a drawing, has the plain document icon in th
   documents as you type, and `#` and a doc # goes straight to that document. See [Searching](../../finding-documents/searching/).
 - **The ? (Help) button** opens a menu with **User Guide** and **Open-Source Notices**, the notices for the open-source
   software Healdan uses; each opens in a new window.
-- **Your menu**, under your initials, shows your name and has Signed-in Devices, Classic Interface and Sign Out.
-  Signed-in Devices lists where your account is signed in besides this page, and ends any of them: see
-  [Signed-in Devices](../signed-in-devices/). Classic Interface opens the older web page, on the same sign-in. Sign Out
-  ends your session. An administrator's menu also has **Admin**, just above Classic Interface: it opens the Admin app,
+- **Your menu**, under your initials, shows your name and has Signed-in Devices, Change Password…, Classic Interface
+  and Sign Out. Signed-in Devices lists where your account is signed in besides this page, and ends any of them: see
+  [Signed-in Devices](../signed-in-devices/). Change Password… changes your Healdan password: see
+  [Changing Your Password](../your-profile-and-password/#changing-your-password). It isn't there if you sign in
+  through a provider. Classic Interface opens the older web page, on the same sign-in. Sign Out ends your session. An administrator's menu also has **Admin**, just above Classic Interface: it opens the Admin app,
   where they run Healdan. See the Admin Guide's [The Admin App](../../../admin/the-admin-app/).
 
 ![Priya Nair's menu open under the PN button, a white circle with her initials, at the right of the blue top bar beside the ? button, showing her name, Signed-in Devices, Classic Interface and Sign Out](your-menu.png)
@@ -91,7 +92,7 @@ above the name links back to the matter and each folder in it.
 
 Above every list of documents is its toolbar, of icons. In a folder it starts with **Upload**, the blue one, and **New
 Folder**. Then come the selected document's **Open** (its key is Enter), **Preview** (Space), **Download**, **Check
-Out**, or **Release** when it's checked out to you, and **⋯** (More), joined in one group. They're greyed out until you
+Out**, or **Release…** when it's checked out to you, and **⋯** (More), joined in one group. They're greyed out until you
 select one document; **⋯** works for several too. At the right end are the count and **Filters**, the funnel.
 
 ## The List's Columns
@@ -164,8 +165,9 @@ whichever tab is showing, they have:
   document's address on your clipboard: see [Copying a Link](../../finding-documents/finding-by-doc-number/#copying-a-link).
   **Check Out** ends the group while no one has the document checked out or locked.
 - **Check-Out Info** or **Lock Info,** in a shaded box, while someone has the document checked out or locked: who has
-  it and since when. Under it, once it's checked out to you, **Check In** and **Release**, or only **Release…** when
-  it's checked out to you on one of your computers, with their names on them: see
+  it and since when. Inside it, once it's checked out to you, **Check In** and **Release…**, or only **Release…** when
+  it's checked out to you on one of your computers, with their names on them; once you've locked it, **Unlock**, and
+  for an administrator, **Unlock…** on anyone's lock: see
   [Checking Out and Checking In](../../documents/checking-out-and-checking-in/#in-the-app).
 
 Under them are two tabs, **Properties** and **Versions**:
@@ -230,8 +232,8 @@ menu actions. Administrators can find every matter in the Admin app's **Matters*
 
 - **A document,** in a folder, search results, **Recent Documents**, **Recent Emails**, **Checked Out to Me** or a
   doc # result: **Open**, **Preview** and **Open in New Tab**; **Download** and **Check Out**, or **Check In** and
-  **Release** when you checked it out on the web page, or **Release…** when you checked it out on one of your
-  computers; **Rename**, **Move To…** and **Delete**; **Copy Link** and **Add to Favorites** (or **Remove
+  **Release…** when you checked it out on the web page, only **Release…** when you checked it out on one of your
+  computers, or **Unlock** when you locked it (an administrator's **Unlock…** on anyone's lock); **Rename**, **Move To…** and **Delete**; **Copy Link** and **Add to Favorites** (or **Remove
   from Favorites**). They work as the toolbar's buttons and its **⋯** (More) menu do. An administrator's menu also has
   **Reindex**, last, after a line.
 - **A folder,** in a list or in the **My Matters** tree: **Open**, **Open in New Tab**, **New Folder** where you can
@@ -251,7 +253,8 @@ menu actions. Administrators can find every matter in the Admin app's **Matters*
 
 Right-clicking a document that isn't selected selects it first, in place of what was selected, as the Finder does.
 Right-clicking one of several selected documents keeps them all selected, and the menu then acts on all of them: only
-**Move To…**, **Delete** and, when they're all checked out to you, **Release** take several documents, and
+**Move To…**, **Delete**, **Release…** when they're all checked out to you and **Unlock** when they're all locked
+take several documents, and
 **Move To…** and **Delete** folders too, so the rest are greyed out, as they are on the toolbar. An administrator's
 **Reindex** takes several documents too, but not a selection with a folder in it.
 

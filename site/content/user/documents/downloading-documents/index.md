@@ -55,13 +55,8 @@ document's **Versions** tab, right-click the version and choose **Download**, or
 
 ## A Password-Protected Document
 
-Healdan asks for the document's password, "The document is protected by password:", before it shows you anything of
-the document, and remembers it until you close or reload the page. See
-[Locking a Document](../locking-a-document/#password-protection).
-
-Leave password-protected documents out when you download several at once. With one among them, Healdan says "Some
-documents are protected by password", and the zip doesn't hold everything you selected. Download each of those on
-its own.
+Healdan no longer protects documents with a password. A document given one before can't be downloaded until an
+administrator removes it. See [Locking a Document](../locking-a-document/#password-protection).
 
 ## What Healdan Records
 
