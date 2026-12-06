@@ -32,7 +32,7 @@ and any other kind of file, such as a drawing, has the plain document icon in th
   through a provider. Classic Interface opens the older web page, on the same sign-in. Sign Out ends your session. An administrator's menu also has **Admin**, just above Classic Interface: it opens the Admin app,
   where they run Healdan. See the Admin Guide's [The Admin App](../../../admin/the-admin-app/).
 
-![Priya Nair's menu open under the PN button, a white circle with her initials, at the right of the blue top bar beside the ? button, showing her name, Signed-in Devices, Classic Interface and Sign Out](your-menu.png)
+![Priya Nair's menu open under the PN button, a white circle with her initials, at the right of the blue top bar beside the ? button, showing her name, Signed-in Devices, Change Password…, Classic Interface and Sign Out](your-menu.png)
 
 ## The Left Pane
 

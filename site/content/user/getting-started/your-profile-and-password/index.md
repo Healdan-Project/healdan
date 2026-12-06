@@ -12,6 +12,8 @@ the Classic Interface.
 2. Type your **Current Password**, then your **New Password**, and the same again in **Confirm New Password**.
 3. Choose **Change Password**.
 
+![The Change Password window: Current Password, New Password and Confirm New Password, each filled with dots, a note that the Healdan Helper and any other signed-in devices will be signed out and will ask for the new password while this window stays signed in, and the Cancel and blue Change Password buttons](change-password.png)
+
 **Change Password** stays greyed out until all three are filled in and the new password and **Confirm New Password**
 match. While they don't, Healdan says "This isn't the same as the new password." under **Confirm New Password**.
 

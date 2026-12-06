@@ -150,7 +150,7 @@ document there. When you can't, because the computer was lost or stolen, or it's
 **Release…** instead: under the **Check-Out Info**, in the toolbar in place of **Check Out**, or in the document's
 right-click menu.
 
-![The details of Lease – Engrossment.docx, # 48, held on a computer: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Check-Out Info, with User Priya Nair (You), Check-Out Time 5 Dec 2026, 21:22, Application Word and Computer Healdan Helper on MacBook, and the Release… button under it](checked-out-on-computer.png)
+![The details of Lease – Engrossment.docx, # 48, held on a computer: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Check-Out Info, with User Priya Nair (You), Check-Out Time 6 Dec 2026, 12:22, Application Word and Computer Healdan Helper on MacBook, and the Release… button inside it](checked-out-on-computer.png)
 
 Releasing it throws away whatever was done on that computer since its last save to Healdan, so Healdan asks first,
 naming the computer:

@@ -34,6 +34,8 @@ Only the person who locked it, or an administrator, can unlock it.
 - **In the app,** select the document. Its details show **Lock Info**, with who locked it and when. If you locked it,
   choose **Unlock**, inside **Lock Info**, in the document's right-click menu or in the toolbar's **⋯** (More), and
   Healdan says "Unlocked 1 document". Select several of your locked documents to unlock them at once.
+
+  ![The details of Particulars of Claim – As Filed.pdf, # 59, locked by its viewer: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Lock Info, with User Tom Reeve (You) and Lock Time 3 Dec 2026, 14:00, and the Unlock button inside it](lock-info.png)
 - **An administrator** unlocks anyone's lock with **Unlock…**, which asks first: it says who locked the document and
   when, and that once it's unlocked, anyone who can edit it can check it out. **Cancel** has the focus.
 - **In the Classic Interface,** right-click the document and choose **Unlock**. Anyone else is refused, with a message
