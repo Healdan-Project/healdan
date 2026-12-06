@@ -32,12 +32,6 @@ public sealed class FakeDoc
 {
     public required long Number { get; init; }
 
-    /// <summary>
-    /// The document's internal id, which the server's addresses (<c>/frontend.jsp?docId=</c>) use. It is never the doc #, so a
-    /// test can't pass by taking one for the other.
-    /// </summary>
-    public long Id => 90_000 + Number;
-
     public required string Name { get; set; }
 
     public string Version { get; set; } = "1.0";
@@ -618,7 +612,7 @@ public sealed class FakeApi : HttpMessageHandler
         lock (_lock)
             return JsonAnswer(new EmailCopies([.. asked.Select(id => new EmailCopy(id, [.. _emailCopies
                 .Where(c => c.MessageId == id)
-                .Select(c => new EmailCopy.Copy(View(_docs[c.DocNumber], c.FolderId), $"http://localhost:8080/frontend.jsp?docId={_docs[c.DocNumber].Id}"))]))]));
+                .Select(c => new EmailCopy.Copy(View(_docs[c.DocNumber], c.FolderId), $"http://localhost:8080/app/doc/{c.DocNumber}"))]))]));
     }
 
     private HttpResponseMessage RecentFolders()

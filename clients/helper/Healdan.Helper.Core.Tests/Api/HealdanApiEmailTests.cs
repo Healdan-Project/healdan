@@ -214,8 +214,8 @@ public class HealdanApiEmailTests
         _handler.Enqueue(HttpStatusCode.OK, $$"""
             {"items":[
                {"messageId":"abc@example.com","copies":[
-                  {"document":{{DocJson}},"address":"https://healdan.example/frontend.jsp?docId=77"},
-                  {"document":{{DocJson.Replace("1234", "1300", StringComparison.Ordinal)}},"address":"https://healdan.example/frontend.jsp?docId=88"}]},
+                  {"document":{{DocJson}},"address":"https://healdan.example/app/doc/1234"},
+                  {"document":{{DocJson.Replace("1234", "1300", StringComparison.Ordinal)}},"address":"https://healdan.example/app/doc/1300"}]},
                {"messageId":"none@example.com","copies":[]}]}
             """);
 
@@ -224,7 +224,7 @@ public class HealdanApiEmailTests
         Assert.Equal(["abc@example.com", "none@example.com"], answer.Items.Select(i => i.MessageId));
         var first = answer.Items[0];
         Assert.Equal([1234L, 1300L], first.Copies.Select(c => c.Document.DocNumber));
-        Assert.Equal(["https://healdan.example/frontend.jsp?docId=77", "https://healdan.example/frontend.jsp?docId=88"],
+        Assert.Equal(["https://healdan.example/app/doc/1234", "https://healdan.example/app/doc/1300"],
             first.Copies.Select(c => c.Address));
         Assert.Empty(answer.Items[1].Copies);
     }
@@ -263,10 +263,8 @@ public class FakeApiEmailTests
         var copy = Assert.Single(answer.Items[0].Copies);
         Assert.Equal(50, copy.Document.DocNumber);
         Assert.Equal(9, copy.Document.Folder.Id);
-        // The address names the document's internal id, as the server's does, never its doc #.
-        var id = _server.Doc(50).Id;
-        Assert.NotEqual(50, id);
-        Assert.EndsWith($"/frontend.jsp?docId={id}", copy.Address);
+        // The address opens the document in the User app by its doc #, as the server's does.
+        Assert.EndsWith("/app/doc/50", copy.Address);
         Assert.Empty(answer.Items[1].Copies);
     }
 

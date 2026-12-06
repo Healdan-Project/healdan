@@ -213,10 +213,10 @@ test("past 100 ids, threadIds leaves out the oldest References and keeps the new
 // --- statusView and outcomeView ----------------------------------------------------------------------------------------
 
 test("statusView lists each copy with its address, and a copy in another matter is elsewhere", () => {
-  const copy = { docNumber: 12345, name: "Lease", matter: "1.1 Smith", folder: "Documents", address: "https://dms/frontend.jsp?docId=9" };
+  const copy = { docNumber: 12345, name: "Lease", matter: "1.1 Smith", folder: "Documents", address: "https://dms/app/doc/12345" };
   assert.deepEqual(Mail.statusView({ filed: true, copies: [copy], elsewhere: false, suggestions: [] }), {
     kind: "filed",
-    lines: [{ text: "1.1 Smith › Documents, #12345", before: "1.1 Smith › Documents, ", label: "#12345", address: "https://dms/frontend.jsp?docId=9" }],
+    lines: [{ text: "1.1 Smith › Documents, #12345", before: "1.1 Smith › Documents, ", label: "#12345", address: "https://dms/app/doc/12345" }],
     suggestions: [],
   });
   // The helper says elsewhere only with filed (MailFiling.Elsewhere): filed, but not where its thread went.
@@ -403,7 +403,7 @@ test("start asks mail/status with the thread's ids and shows Not Filed with its 
 test("start shows Filed with a link, and the helper's text only as text", async () => {
   const evil = "<img src=x onerror=alert(1)>";
   const client = fakeClient({
-    "mail/status": { filed: true, elsewhere: false, suggestions: [], copies: [{ docNumber: 1, name: evil, matter: "M", folder: "F", address: "javascript:alert(1)" }, { docNumber: 2, name: "B", matter: "M", folder: "F", address: "https://dms/frontend.jsp?docId=2" }] },
+    "mail/status": { filed: true, elsewhere: false, suggestions: [], copies: [{ docNumber: 1, name: evil, matter: "M", folder: "F", address: "javascript:alert(1)" }, { docNumber: 2, name: "B", matter: "M", folder: "F", address: "https://dms/app/doc/2" }] },
   });
   const { page, text } = await open({ client, glue: fakeGlue() });
   assert.equal(text("status"), "Filed");
@@ -412,7 +412,7 @@ test("start shows Filed with a link, and the helper's text only as text", async 
   assert.equal(first.children.length, 0, "an address that isn't http(s) is no link");
   assert.equal(second.children[0].textContent, "M › F, ");
   assert.equal(second.children[1].textContent, "#2", "only the doc # is the link");
-  assert.equal(second.children[1].href, "https://dms/frontend.jsp?docId=2");
+  assert.equal(second.children[1].href, "https://dms/app/doc/2");
   assert.equal(page.getElementById("suggestions").children.length, 0);
 });
 
