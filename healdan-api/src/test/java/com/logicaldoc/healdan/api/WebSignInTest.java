@@ -186,4 +186,30 @@ public class WebSignInTest extends ApiTestCase {
 		for (JsonNode field : fields)
 			assertEquals("required", field.path("code").textValue());
 	}
+
+	@Test
+	public void testAStraySpaceIsTrimmed() throws Exception {
+		fx.user("clerk");
+		for (String typed : new String[] { "clerk ", " clerk" }) {
+			MockHttpSession http = new MockHttpSession();
+
+			ApiResponse response = signIn(http, typed, HealdanFixtures.PASSWORD);
+
+			assertEquals(response.toString(), 200, response.status());
+			assertEquals("clerk", SessionManager.get().get(sid(http)).getUsername());
+		}
+	}
+
+	@Test
+	public void testMalformedImpersonationIsSignInFailed() throws Exception {
+		fx.user("clerk");
+		for (String typed : new String[] { "x>", ">", ">clerk", "a>b>c", "clerk>nobody", "clerk> clerk" }) {
+			MockHttpSession http = new MockHttpSession();
+
+			ApiResponse response = signIn(http, typed, HealdanFixtures.PASSWORD);
+
+			assertProblem(response, 401, "sign-in-failed", WRONG);
+			assertNull(typed, sid(http));
+		}
+	}
 }
