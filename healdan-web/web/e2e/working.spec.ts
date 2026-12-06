@@ -24,6 +24,8 @@ const WORK_NAME = `Working-${RUN}.txt`
 const WORK_TEXT = `The text of ${RUN}`
 // Checked out and saved to through the API, as the helper does after Open in App, while the page shows it
 const RETURN_NAME = `Returning-${RUN}.txt`
+// Saved twice, versions 1 and 2, then version 1's file restored as version 3 (user app gaps spec 5)
+const RESTORE_NAME = `Restoring-${RUN}.txt`
 
 /** An email with an HTML body, a tracking picture and a link, and a PDF attached, as an .eml */
 function trackingEmail(): Buffer {
@@ -76,6 +78,17 @@ test.beforeAll(async ({ playwright }, testInfo) => {
   await fileDocument(api, token, documentsFolder, `${SUBJECT}.eml`, 'message/rfc822', trackingEmail())
   await fileDocument(api, token, documentsFolder, WORK_NAME, 'text/plain', Buffer.from(WORK_TEXT))
   returning = await fileDocument(api, token, documentsFolder, RETURN_NAME, 'text/plain', Buffer.from(`The first text of ${RUN}`))
+  const restoring = await fileDocument(api, token, documentsFolder, RESTORE_NAME, 'text/plain', Buffer.from(`Version 1 of ${RUN}`))
+  await call(
+    api.post(`/api/v1/documents/${restoring}/versions`, {
+      ...authorized(token),
+      multipart: {
+        version: { name: 'version.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ kind: 'version', name: RESTORE_NAME })) },
+        file: { name: RESTORE_NAME, mimeType: 'text/plain', buffer: Buffer.from(`Version 2 of ${RUN}`) },
+      },
+    }),
+    'saving the document to restore as version 2',
+  )
 })
 
 test.afterAll(async () => {
@@ -366,4 +379,26 @@ test('Coming back to the window shows a check-out and a save made on a computer,
   await expect(details.getByRole('listitem').filter({ hasText: /^Version 1/ }).filter({ hasText: 'Latest 1.1' })).toBeVisible()
   await expect(held).toBeVisible()
   await expect(marker).toBeVisible()
+})
+
+test("Restore brings an earlier version's file back as a new version at the top, after asking", async ({ page }) => {
+  const details = await selectWorkingDocument(page, RESTORE_NAME)
+  await details.getByRole('tab', { name: /^Versions/ }).click()
+  const version = (name: string) => details.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })
+  await expect(version('Version 2')).toBeVisible()
+  // The current version offers no Restore; the earlier one does, beside its Preview and Download
+  await expect(version('Version 2').getByRole('button', { name: /^Restore/ })).toHaveCount(0)
+
+  await version('Version 1').getByRole('button', { name: 'Restore Version 1', exact: true }).click()
+  const question = page.getByRole('dialog', { name: 'Restore Version 1?', exact: true })
+  await expect(question.getByText(/becomes Version 3\. The other versions stay as they are\.$/)).toBeVisible()
+  await question.getByRole('button', { name: 'Restore', exact: true }).click()
+
+  await expect(question).toBeHidden()
+  await expect(page.getByText('Restored Version 1 as Version 3', { exact: true })).toBeVisible()
+  // The new version is the current one, with the server's comment
+  const restored = version('Version 3')
+  await expect(restored.getByText('Current', { exact: true })).toBeVisible()
+  await expect(restored.getByText('Restored from Version 1', { exact: true })).toBeVisible()
+  await expect(details.getByText(new RegExp(`^# \\d+ · Version 3 · `))).toBeVisible()
 })

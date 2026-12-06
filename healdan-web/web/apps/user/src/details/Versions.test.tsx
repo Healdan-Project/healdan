@@ -333,9 +333,146 @@ describe('Versions', () => {
   })
 
   it('passes axe, open and closed', async () => {
-    const { container } = render(<Versions versions={rows} selected="2.1" onPreview={vi.fn()} onDownload={vi.fn()} onShowMore={vi.fn()} />)
+    const { container } = render(<Versions versions={rows} selected="2.1" onPreview={vi.fn()} onDownload={vi.fn()} onShowMore={vi.fn()} canRestore onRestore={vi.fn()} />)
     await expectNoAxeViolations(container)
     await userEvent.click(disclosure('3 Earlier in Version 2'))
     await expectNoAxeViolations(container)
+  })
+})
+
+// Spec 5.3: Restore This Version, an icon on each earlier version and the row's right-click menu
+describe('Versions, restoring', () => {
+  const three = [row('3.0'), row('2.0', { by: { id: 8, name: 'Chris Doyle' } }), row('1.0')]
+  const actions = { onPreview: vi.fn(), onDownload: vi.fn() }
+  const menuItems = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((item) => item.textContent)
+
+  it('offers Restore on each earlier version, after Preview and Download, and never on the current one', async () => {
+    const restore = vi.fn()
+    render(<Versions versions={three} {...actions} canRestore onRestore={restore} />)
+
+    expect(within(groups()[0]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    const button = within(groups()[1]!).getByRole('button', { name: 'Restore Version 2' })
+    expect(within(groups()[1]!).getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual(['Preview Version 2', 'Download Version 2', 'Restore Version 2'])
+    expect(button.querySelector('.tabler-icon-restore')).toBeTruthy()
+    expect(within(groups()[2]!).getByRole('button', { name: 'Restore Version 1' })).toBeTruthy()
+
+    await userEvent.click(button)
+    expect(restore).toHaveBeenCalledWith(three[1])
+  })
+
+  it('never offers it on a row that kept the current file', async () => {
+    // 2.3, 2.2 and 2.1 all hold file 2.1, the document's current one; 2.0 and 1.0 hold others
+    render(<Versions versions={rows} {...actions} canRestore currentFileVersion="2.1" onRestore={vi.fn()} />)
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+
+    expect(screen.queryByRole('button', { name: /^Restore Version 2\.\d/ })).toBeNull()
+    // The rename at the top holds it too
+    expect(within(groups()[0]!.firstElementChild as HTMLElement).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Restore Version 1' })).toBeTruthy()
+  })
+
+  it("takes the current file from the document, which stays right while the newest version's row hasn't come", () => {
+    // A restore answered Version 4, and the timeline hasn't been read again: Version 3 no longer holds the current file
+    render(<Versions versions={three} {...actions} canRestore currentFileVersion="4.0" onRestore={vi.fn()} />)
+
+    expect(within(groups()[0]!).getByRole('button', { name: 'Restore Version 3' })).toBeTruthy()
+    expect(within(groups()[1]!).getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
+  })
+
+  it('never offers it on the newest row when the timeline was read after the document', () => {
+    // Someone saved Version 3, which the timeline shows and the document, read before, doesn't
+    render(<Versions versions={three} {...actions} canRestore currentFileVersion="2.0" onRestore={vi.fn()} />)
+
+    expect(within(groups()[0]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(within(groups()[1]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(within(groups()[2]!).getByRole('button', { name: 'Restore Version 1' })).toBeTruthy()
+  })
+
+  it("takes the newest row's file as the current one when the document's isn't known", () => {
+    render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
+
+    expect(within(groups()[0]!).queryByRole('button', { name: /^Restore/ })).toBeNull()
+    expect(within(groups()[1]!).getByRole('button', { name: 'Restore Version 2' })).toBeTruthy()
+  })
+
+  it('offers it on no row without canRestore', () => {
+    render(<Versions versions={three} {...actions} canRestore={false} onRestore={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: /^Restore/ })).toBeNull()
+  })
+
+  it("opens a row's menu on a right-click, with Preview, Download and Restore This Version…", async () => {
+    const restore = vi.fn()
+    const preview = vi.fn()
+    render(<Versions versions={three} onPreview={preview} onDownload={vi.fn()} canRestore onRestore={restore} />)
+
+    fireEvent.contextMenu(within(groups()[1]!).getByText('Chris Doyle'))
+    const menu = await screen.findByRole('menu', { name: 'Actions for Version 2' })
+    expect(menuItems(menu)).toEqual(['Preview Version 2', 'Download Version 2', 'Restore This Version…'])
+    expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(1)
+
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Restore This Version…' }))
+    expect(restore).toHaveBeenCalledWith(three[1])
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+
+    fireEvent.contextMenu(within(groups()[2]!).getByText('Version 1'))
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Actions for Version 1' })).getByRole('menuitem', { name: 'Preview Version 1' }))
+    expect(preview).toHaveBeenCalledWith('1.0')
+  })
+
+  it("gives an earlier row the focus on a right-click, so Esc gives it back there", async () => {
+    render(<Versions versions={rows} {...actions} canRestore currentFileVersion="2.1" onRestore={vi.fn()} />)
+    await userEvent.click(disclosure('3 Earlier in Version 2'))
+    const earlier = screen.getByText('Version 2.2').closest('li')!
+
+    fireEvent.contextMenu(within(earlier).getByText('Properties Changed'))
+    await screen.findByRole('menu', { name: 'Actions for Version 2.2' })
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(earlier))
+  })
+
+  it('opens it by Shift+F10 on a focused row, its first item focused, and Esc gives the focus back', async () => {
+    render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
+    const preview = within(groups()[1]!).getByRole('button', { name: 'Preview Version 2' })
+    preview.focus()
+
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+    const menu = await screen.findByRole('menu', { name: 'Actions for Version 2' })
+    await waitFor(() => expect(document.activeElement).toBe(within(menu).getAllByRole('menuitem')[0]))
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(preview))
+  })
+
+  it("has no Restore in the current row's menu, or in any without canRestore, and Download greyed out without canOpen", async () => {
+    const { rerender } = render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
+    fireEvent.contextMenu(within(groups()[0]!).getByText('Version 3'))
+    expect(menuItems(await screen.findByRole('menu', { name: 'Actions for Version 3' }))).toEqual(['Preview Version 3', 'Download Version 3'])
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+
+    rerender(<Versions versions={three} {...actions} canOpen={false} canRestore={false} onRestore={vi.fn()} />)
+    fireEvent.contextMenu(within(groups()[1]!).getByText('Version 2'))
+    const menu = await screen.findByRole('menu', { name: 'Actions for Version 2' })
+    expect(menuItems(menu)).toEqual(['Preview Version 2', 'Download Version 2'])
+    expect(within(menu).getByRole('menuitem', { name: 'Download Version 2' }).getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('keeps the browser menu where the rows have no actions', () => {
+    render(<Versions versions={three} />)
+
+    // Not prevented: the browser's own menu shows
+    expect(fireEvent.contextMenu(within(groups()[1]!).getByText('Version 2'))).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('passes axe with its menu open', async () => {
+    render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
+    fireEvent.contextMenu(within(groups()[1]!).getByText('Version 2'))
+    await expectNoAxeViolations(await screen.findByRole('menu'))
   })
 })

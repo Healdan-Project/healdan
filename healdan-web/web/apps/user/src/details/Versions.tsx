@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { Button, Icon, IconButton, formatDateTime, formatVersion, initials, plural, t, type StringKey } from '@healdan/ui'
+import { Button, ContextMenu, Icon, IconButton, MenuItem, MenuSeparator, formatDateTime, formatVersion, initials, plural, t, type StringKey } from '@healdan/ui'
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import styles from './details.module.css'
 import { groupVersions, isComplete, isSave, type VersionGroup } from './versionGroups'
@@ -23,6 +23,17 @@ export interface VersionsProps {
   onPreview?: (version: string) => void
   onDownload?: (version: string) => void
   canOpen?: boolean
+  /**
+   * Restore This Version (user app gaps spec 5.3): with `canRestore` (the document's `canEdit`, and nobody holds it), each
+   * row whose file isn't the current one offers it, after Preview and Download and in its menu
+   */
+  onRestore?: (row: Row) => void
+  canRestore?: boolean
+  /**
+   * The document's own `fileVersion`, the current file (spec 5.2), which no row offers to restore. It stays right while the
+   * newest version has no row yet; without it, the newest row's is taken.
+   */
+  currentFileVersion?: string
 }
 
 /** What a row that isn't a save did, by CE's event (`listVersions`: the rows whose `fileVersion` isn't their `version`) */
@@ -38,10 +49,17 @@ const KEPT_FILE: Record<string, StringKey> = {
  * opens its version. While more are to load, a version whose first row (`2.0`) hasn't come may have earlier rows still to
  * come: its count says so, and opening it loads them. Drawn as a timeline (web polish spec 7): a line with a dot per
  * version, the newest filled and tagged Current; who as initials and a name, with when under it; a row that kept the
- * file tagged; a comment as a note; and each row's Preview and Download as small icons named by the row.
+ * file tagged; a comment as a note; and each row's Preview, Download and Restore as small icons named by the row, which
+ * its right-click menu offers too.
  */
-export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true }: VersionsProps) {
+export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true, onRestore, canRestore = false, currentFileVersion }: VersionsProps) {
   const groups = useMemo(() => groupVersions(versions), [versions])
+  // A row that holds the document's current file (the newest, and one with a rename since) has nothing to restore
+  const currentFile = currentFileVersion ?? versions[0]?.fileVersion
+  // A timeline read after the document (someone saved since) has a newer current file at the top: that one too
+  const newestFile = versions[0]?.fileVersion
+  const aheadFile = newestFile !== undefined && currentFile !== undefined && isNewer(newestFile, currentFile) ? newestFile : undefined
+  const restorable = (version: Row) => canRestore && onRestore !== undefined && version.fileVersion !== currentFile && version.fileVersion !== aheadFile
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
 
   // The version a # named opens, once its row has come, unless it's the row the version shows anyway
@@ -91,7 +109,7 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
       <span className={styles.versionLine}>
         <span className={styles.versionName}>{name}</span>
         {beside}
-        {(onPreview || onDownload) && (
+        {(onPreview || onDownload || restorable(version)) && (
           <span className={styles.versionActions}>
             {onPreview && (
               <IconButton size="small" variant="quiet" icon="eye" label={t('details.versionPreview', { version: formatVersion(version.version) })} onPress={() => onPreview(version.version)} />
@@ -105,6 +123,9 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
                 isDisabled={!canOpen}
                 onPress={() => onDownload(version.version)}
               />
+            )}
+            {restorable(version) && (
+              <IconButton size="small" variant="quiet" icon="restore" label={t('details.versionRestore', { version: formatVersion(version.version) })} onPress={() => onRestore?.(version)} />
             )}
           </span>
         )}
@@ -128,29 +149,72 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
     </>
   )
 
+  // A row's menu (spec 5.3, R2): what its icons offer, by the row's `data-version`; none where it offers nothing
+  const menuItems = (version: Row) => {
+    if (!onPreview && !onDownload && !restorable(version)) return undefined
+    const name = formatVersion(version.version)
+    return (
+      <>
+        {onPreview && (
+          <MenuItem id="preview" icon="eye" onAction={() => onPreview(version.version)}>
+            {t('details.versionPreview', { version: name })}
+          </MenuItem>
+        )}
+        {onDownload && (
+          <MenuItem id="download" icon="download" isDisabled={!canOpen} onAction={() => onDownload(version.version)}>
+            {t('details.versionDownload', { version: name })}
+          </MenuItem>
+        )}
+        {restorable(version) && (
+          <>
+            {(onPreview || onDownload) && <MenuSeparator />}
+            <MenuItem id="restore" icon="restore" onAction={() => onRestore?.(version)}>
+              {t('details.versionRestoreMenu')}
+            </MenuItem>
+          </>
+        )}
+      </>
+    )
+  }
+  const rowOf = (version: string | undefined) => versions.find((one) => one.version === version)
+
   return (
     <>
       {groups.length === 0 ? (
         <p className={styles.note}>{t('details.noVersions')}</p>
       ) : (
-        <ul ref={list} className={styles.versions}>
-          {groups.map((group, index) => {
-            // While more are to load, a version whose first row hasn't come may have earlier rows on the pages to come
-            const partial = onShowMore !== undefined && !isComplete(group)
-            return (
-              <Group
-                key={group.major}
-                group={group}
-                newest={index === 0}
-                partial={partial}
-                isOpen={open.has(group.major)}
-                onToggle={() => toggle(group, partial)}
-                selected={selected}
-                row={row}
-              />
-            )
-          })}
-        </ul>
+        <ContextMenu<Row>
+          target="[data-version]"
+          subjectOf={(element) => {
+            const version = rowOf(element.dataset.version)
+            return version && menuItems(version) ? version : undefined
+          }}
+          label={(version) => t('menu.for', { name: t('details.version', { version: formatVersion(version.version) }) })}
+          // The row as it is now, or none once it has gone, which closes the menu
+          items={(version) => {
+            const now = rowOf(version.version)
+            return now && menuItems(now)
+          }}
+        >
+          <ul ref={list} className={styles.versions}>
+            {groups.map((group, index) => {
+              // While more are to load, a version whose first row hasn't come may have earlier rows on the pages to come
+              const partial = onShowMore !== undefined && !isComplete(group)
+              return (
+                <Group
+                  key={group.major}
+                  group={group}
+                  newest={index === 0}
+                  partial={partial}
+                  isOpen={open.has(group.major)}
+                  onToggle={() => toggle(group, partial)}
+                  selected={selected}
+                  row={row}
+                />
+              )
+            })}
+          </ul>
+        </ContextMenu>
       )}
       {onShowMore && (
         <div ref={more} className={styles.more}>
@@ -198,7 +262,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
 
   return (
     <li className={newest ? `${styles.versionGroup} ${styles.versionNewest}` : styles.versionGroup}>
-      <div ref={versionRow} tabIndex={-1} data-major={group.major} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
+      <div ref={versionRow} tabIndex={-1} data-major={group.major} data-version={latest.version} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
         {row(
           latest,
           t('details.version', { version: versionName }),
@@ -219,7 +283,8 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
       {showsEarlier && (
         <ul id={earlierId} className={styles.versionsEarlier}>
           {earlier.map((version) => (
-            <li key={version.version} className={styles.version} aria-current={current(version)}>
+            // Focusable by script only, as the version's row is, so its menu's focus goes to it and back
+            <li key={version.version} tabIndex={-1} data-version={version.version} className={styles.version} aria-current={current(version)}>
               {row(version, t('details.version', { version: formatVersion(version.version) }))}
             </li>
           ))}
@@ -233,4 +298,11 @@ function keptFile(row: Row): string {
   // Only the map's own keys: an event named like a property every object has (toString) isn't one
   const key = row.event && Object.hasOwn(KEPT_FILE, row.event) ? KEPT_FILE[row.event] : undefined
   return key ? t(key) : t('details.versionKeptFile', { version: formatVersion(row.fileVersion) })
+}
+
+/** Whether version `a` (such as `5.0`) comes after `b`, by major then minor number; false when either can't be read */
+function isNewer(a: string, b: string): boolean {
+  const [aMajor = Number.NaN, aMinor = 0] = a.split('.').map(Number)
+  const [bMajor = Number.NaN, bMinor = 0] = b.split('.').map(Number)
+  return aMajor !== bMajor ? aMajor > bMajor : aMinor > bMinor
 }

@@ -5,8 +5,8 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
-import { detailsRoutes, letter } from '../test/details'
-import { page, problem, versionRow, type Routes } from '../test/fakeApi'
+import { detailsRoutes, letter, propertiesOf } from '../test/details'
+import { document as documentView, page, problem, versionRow, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 function routes(over: Routes = {}): Routes {
@@ -190,6 +190,59 @@ describe('DocResult', () => {
         expect(marked).toHaveLength(1)
         expect(marked[0]!.textContent).toContain('Version 20')
       })
+    })
+  })
+
+  describe('going Back to another document', () => {
+    // Two documents, each found by its own #, the first's lookup cached when Back returns to it. The router keys the view by
+    // the address (DocRoute), so nothing the details held for one document, a question or a form, stays for the other.
+    const other = documentView({ docNumber: 20777, name: 'Lease.docx', version: '3.0', fileVersion: '3.0' })
+    // Comments may be changed on both, so a form left open would show on the other
+    const editable = page(propertiesOf().map((field) => (field.name === 'comments' ? { ...field, editable: true } : field)))
+    const both = () =>
+      routes({
+        'GET /v1/lookup': ({ query }: { query?: Record<string, unknown> }) => (query?.q === '#20777' ? { docNumber: 20777, version: '3.0' } : { docNumber: 10388, version: '2.1' }),
+        ...detailsRoutes(other),
+        'GET /v1/documents/10388/properties': editable,
+        'GET /v1/documents/20777/properties': editable,
+      })
+    const details = () => screen.findByRole('region', { name: 'Details' })
+
+    it('never keeps the Restore question open for the next document, so no row is restored on another document', async () => {
+      const { api, router } = await renderApp('/doc/20777', both())
+      await within(await details()).findByRole('heading', { level: 2, name: 'Lease.docx' })
+      await router.navigate({ to: '/doc/$ref', params: { ref: '10388' } })
+      const panel = await details()
+      await within(panel).findByRole('heading', { level: 2, name: 'Letter from Dunmere Pryce.pdf' })
+      await userEvent.click(within(panel).getByRole('tab', { name: /^Versions/ }))
+      await userEvent.click(await within(panel).findByRole('button', { name: 'Restore Version 1' }))
+      expect(await screen.findByRole('dialog', { name: 'Restore Version 1?' })).toBeTruthy()
+
+      router.history.back()
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await screen.findByRole('heading', { level: 2, name: 'Lease.docx' })
+      expect(api.calls.filter((call) => call.method === 'POST')).toEqual([])
+    })
+
+    it('never keeps the Edit Properties form open for the next document', async () => {
+      const { router } = await renderApp('/doc/20777', both())
+      await within(await details()).findByRole('heading', { level: 2, name: 'Lease.docx' })
+      await router.navigate({ to: '/doc/$ref', params: { ref: '10388' } })
+      const panel = await details()
+      await within(panel).findByRole('heading', { level: 2, name: 'Letter from Dunmere Pryce.pdf' })
+      const edit = await within(panel).findByRole('button', { name: 'Edit Properties' })
+      await waitFor(() => expect((edit as HTMLButtonElement).disabled).toBe(false))
+      await userEvent.click(edit)
+      expect(await within(panel).findByRole('textbox', { name: 'Comments' })).toBeTruthy()
+
+      router.history.back()
+
+      await screen.findByRole('heading', { level: 2, name: 'Lease.docx' })
+      const back = await details()
+      // Its properties, as read, not the form
+      expect(await within(back).findByText('Jamie Clarke')).toBeTruthy()
+      expect(within(back).queryByRole('textbox', { name: 'Comments' })).toBeNull()
     })
   })
 
