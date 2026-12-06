@@ -175,4 +175,15 @@ public class PasswordAtSignInTest extends ApiTestCase {
 		assertEquals(response.toString(), 200, response.status());
 		assertEquals(401, get("/api/v1/me").token(token).send().status());
 	}
+
+	@Test
+	public void testAPaddedUsernameIsTrimmed() throws Exception {
+		expire(clerk);
+		MockHttpSession http = new MockHttpSession();
+
+		ApiResponse response = change(http, " clerk", HealdanFixtures.PASSWORD, NEW);
+
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals("clerk", SessionManager.get().get(sid(http)).getUsername());
+	}
 }

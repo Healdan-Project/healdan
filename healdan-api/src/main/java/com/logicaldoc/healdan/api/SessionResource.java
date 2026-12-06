@@ -13,6 +13,7 @@ import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.authentication.AccountNotFoundException;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.authentication.PasswordExpiredException;
 import com.logicaldoc.core.security.authentication.PasswordWeakException;
@@ -85,10 +86,32 @@ public class SessionResource {
 		if (!errors.isEmpty())
 			throw ApiProblem.validation(errors);
 
+		// Trimmed before anything reads it: CE's chain looks the name up as given, and PostgreSQL compares spaces
+		username = username.trim();
+		if (!impersonationIsWellFormed(username))
+			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+
 		Session session = open(username, password, request);
 
 		BrowserSignIn.handOver(session, request, response);
 		return new WebSignedIn(BrowserSignIn.landingPath(request));
+	}
+
+	/**
+	 * CE's chain splits {@code a>b} at the {@code >} without checking it, and
+	 * fails with an error on a name that has no second half or whose target
+	 * doesn't exist, so such a name never reaches it.
+	 */
+	private static boolean impersonationIsWellFormed(String username) {
+		if (!username.contains(">"))
+			return true;
+		String[] names = username.split(">", -1);
+		if (names.length != 2)
+			return false;
+		for (String name : names)
+			if (name.isBlank() || !name.equals(name.trim()))
+				return false;
+		return load(names[1]) != null;
 	}
 
 	/** Signs in through CE's chain as {@code POST /v1/session} does, with its refusals */
@@ -138,6 +161,7 @@ public class SessionResource {
 		if (!errors.isEmpty())
 			throw ApiProblem.validation(errors);
 
+		username = username.trim();
 		// A password here is the account's own, never the one of someone acting as it
 		if (username.contains(">"))
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
@@ -178,6 +202,9 @@ public class SessionResource {
 		ApiProblem throttled = AuthResource.throttled(e);
 		if (throttled != null)
 			return throttled;
+		// CE found no such name, whatever the password
+		if (e instanceof AccountNotFoundException)
+			return new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 		// CE's chain reports these whatever the password given, so only the right one hears them
 		if (HealdanThrottle.isPassword(username, password)) {
 			if (e instanceof PasswordExpiredException || e instanceof PasswordWeakException)
