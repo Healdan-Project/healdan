@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import type { PluralForms } from '@healdan/ui'
+
+// The sign-in page's own strings, over @healdan/ui's shared catalogue, so the apps never download them. US English;
+// labels in Title Case. Every key starts signin.
+export const signinEnUS = {
+  'signin.title': 'Sign In',
+  'signin.username': 'Username',
+  'signin.password': 'Password',
+  'signin.showPassword': 'Show Password',
+  'signin.hidePassword': 'Hide Password',
+  'signin.submit': 'Sign In',
+  'signin.forgot': 'Forgot Your Password?',
+  // Only when the server sends no label of its own
+  'signin.withPassword': 'Sign In with a Password',
+  'signin.signedOut': "You've signed out.",
+  'signin.restart': 'Healdan has to be restarted. Contact an administrator.',
+  'signin.unreachable': "Healdan isn't answering. Try again in a moment.",
+  'signin.notices': 'Notices',
+
+  // What M4's refusals (/signin/?signin=<code>) say; any other code says the provider's
+  'signin.provider.no-group': "Your account doesn't give you access to Healdan. Contact an administrator.",
+  'signin.provider.email-taken': "Healdan can't tell which account is yours. Contact an administrator.",
+  'signin.provider.username-taken': 'Healdan already has an account with your username. Contact an administrator.',
+  'signin.provider.account': "This account can't sign in now. Contact an administrator.",
+  'signin.provider.provider': "The sign-in provider couldn't sign you in. Try again, or contact an administrator.",
+  'signin.provider.expired': 'That sign-in took too long or was already used. Start again.',
+
+  'signin.insecure.title': "Healdan Can't Open Here",
+  'signin.insecure.detail': "This address isn't secure, so Healdan won't take a password here. Use the secure address.",
+  'signin.insecure.open': 'Open the Secure Address',
+
+  'signin.credit.healdan': '© 2026 Healdan Project',
+  'signin.credit.basedOn': 'Based on LogicalDOC Community Edition',
+  'signin.credit.logicaldoc': '© 2006–2027 LOGICALDOC Srl',
+} as const satisfies Record<`signin.${string}`, string>
+
+export const signinPlurals = {} as const satisfies Record<`signin.${string}`, PluralForms>
+
+export type SigninStringKey = keyof typeof signinEnUS
+export type SigninPluralKey = keyof typeof signinPlurals
