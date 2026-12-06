@@ -134,7 +134,8 @@ web_browsers() {
   local list=() named b
   WEB_PROJECTS=
   WEB_BROWSER_NAMES=
-  read -ra list <<<"${2//,/ }"
+  # Line breaks and tabs too, as read takes one line only
+  read -ra list <<<"${2//[$'\n\t,']/ }"
   # (An empty array's expansion is spelt for bash 3.2, which takes a plain one as an unset variable.)
   for b in ${list[@]+"${list[@]}"}; do
     case $b in

@@ -58,7 +58,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # browsers: the smoke test's step 9 on a pull request (SMOKE_BROWSERS below). amd64 does more before step 9
+          # browsers: the smoke test's step 9 on a pull request (SMOKE_BROWSERS below). amd64 does more besides step 9
           # (the disk space, the Move test) and arm64 runs the browsers more slowly, so the slower browser, WebKit, goes
           # to arm64, which leaves the two jobs within a minute of each other.
           - arch: amd64
