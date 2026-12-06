@@ -94,7 +94,7 @@ public class OldLinkFilter implements Filter {
 			if (document == null || document.getTenantId() != user.getTenantId())
 				return NOT_FOUND;
 			Optional<Document> readable = AccessChecks.readableDocument(document, user);
-			return readable.isPresent() && ApiViews.shows(readable.get()) ? DOCUMENT + readable.get().getCustomId()
+			return readable.isPresent() && ApiViews.shows(readable.get()) ? DOCUMENT + Long.parseLong(readable.get().getCustomId())
 					: NOT_FOUND;
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't find where the old link to document " + link.id() + " leads", e);

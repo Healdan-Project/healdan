@@ -564,10 +564,18 @@ public class DocumentResource {
 	 *         session has one only for a document it unlocked in the Classic
 	 *         Interface, which CE keeps in the session.
 	 */
+	/**
+	 * The refusal's sentence, with the doc #: Healdan no longer gives documents
+	 * a password (issue #345), and the Classic Interface is closing to all but
+	 * administrators, so it's an administrator who takes one off
+	 */
+	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens. "
+			+ "Ask an administrator to remove it.";
+
 	static void refuseProtected(Document document, Session session, long docNumber) {
 		if (!ApiViews.opens(document, session))
 			throw ApiProblem.forbidden(
-					"Document #%d is protected by a password. Open it in the Classic Interface.".formatted(docNumber));
+					PROTECTED.formatted(docNumber));
 	}
 
 	/**

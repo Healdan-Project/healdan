@@ -249,7 +249,7 @@ public class EmailResource {
 				// Each has a doc #, as the API shows it (ApiViews.shows)
 				for (Document copy : readable)
 					copies.add(new EmailCopy.Copy(ApiViews.document(copy, user, rows),
-							base + DOCUMENT_PAGE + copy.getCustomId()));
+							base + DOCUMENT_PAGE + Long.parseLong(copy.getCustomId())));
 				items.add(new EmailCopy(id, List.copyOf(copies)));
 			}
 			return new EmailCopies(List.copyOf(items));

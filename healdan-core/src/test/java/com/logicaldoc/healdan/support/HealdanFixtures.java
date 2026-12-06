@@ -41,6 +41,7 @@ import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -397,6 +398,20 @@ public class HealdanFixtures {
 		if (as != null)
 			history.setUser(as);
 		return history;
+	}
+
+	/**
+	 * Gives a document a password with JDBC, past the listeners, as a document protected before Healdan refused
+	 * passwords (issue #345) has one, on its row and its versions'.
+	 *
+	 * @param document the document
+	 * @param password the password, which a session gives to open it in the Classic Interface
+	 */
+	public static void protectFromBefore(Document document, String password) throws Exception {
+		String hash = Encrypter.encodeSHA256(password);
+		jdbc().update("update ld_document set ld_password = ? where ld_id = ?", hash, document.getId());
+		jdbc().update("update ld_version set ld_password = ? where ld_documentid = ?", hash, document.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(document.getId()));
 	}
 
 	private FolderHistory folderHistory() throws Exception {

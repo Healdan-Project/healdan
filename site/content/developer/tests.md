@@ -1269,7 +1269,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     and reads the other in Quick Look twice, once after a reload; the Audit Trail kept to each doc # then has one
     Viewed row, by `webuser`, for the one read, and none for the other. The Server Log on the Main Log follows the
     lines that emails filed through the API make the server write (LogicalDOC's `Before listener` lines, at info,
-    found by the document's id, which `GET /v1/emails` gives in its copy's `frontend.jsp?docId=` address), staying at
+    found by the document's id, which the admin page reads from `POST /v1/admin/reindex/preview` for the email's
+    doc #, as it changes nothing, once `GET /v1/emails` has addressed its copy at `/app/doc/<doc #>`), staying at
     its end, and, read halfway up, keeps the entry at its top where it was; paused, it reads nothing while two of the
     follow's turns pass, and catches up on **Follow**; and **Download** answers `200` with a zip. Then it presses
     **Show Earlier** by the keyboard, fourteen times at most, on each log in turn, the main log last, until one reaches
