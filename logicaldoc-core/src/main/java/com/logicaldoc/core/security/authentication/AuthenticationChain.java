@@ -116,12 +116,20 @@ public class AuthenticationChain extends AbstractAuthenticator {
         if (StringUtils.isNotEmpty(impersonatedUsername) && user != null)
             try {
                 User impersonatedUser = UserDAO.get().findByUsername(impersonatedUsername, true);
-                if (!impersonatedUser.getImpersonators().contains(user.getUsername())) {
-                    log.error("User {} not allowed to impersonate {}", user, impersonatedUser);
+                // Healdan edit: an allowed sign-in as another account is info, a refused one a warning, and an
+                // account that doesn't exist, or that couldn't sign in itself, is refused
+                AuthenticationException refusal = impersonatedUser == null ? null : impersonationRefusal(impersonatedUser);
+                if (impersonatedUser == null || !impersonatedUser.getImpersonators().contains(user.getUsername())) {
+                    log.warn("User {} not allowed to impersonate {}", user, impersonatedUsername);
                     errors.add(new ForbiddenImpersonationException(user.getUsername(), impersonatedUsername));
                     user = null;
+                } else if (refusal != null) {
+                    log.warn("User {} not allowed to impersonate {}: {}", user, impersonatedUser,
+                            refusal.getClass().getSimpleName());
+                    errors.add(refusal);
+                    user = null;
                 } else {
-                    log.error("User {} impersonates {}", user, impersonatedUser);
+                    log.info("User {} impersonates {}", user, impersonatedUser);
                     impersonatedUser.setImpersonator(user.getUsername());
                     user = impersonatedUser;
                 }
@@ -131,6 +139,26 @@ public class AuthenticationChain extends AbstractAuthenticator {
                 user = null;
             }
         return user;
+    }
+
+    /**
+     * Healdan edit: why the account can't be signed in as, as it couldn't sign
+     * in itself, or null. Unlike DefaultAuthenticator.validateUser it changes
+     * nothing, as the password and legals checked there are the account's own.
+     */
+    private AuthenticationException impersonationRefusal(User impersonatedUser) throws PersistenceException {
+        UserDAO userDao = UserDAO.get();
+        if (impersonatedUser.getType() != User.Type.DEFAULT && impersonatedUser.getType() != User.Type.READONLY)
+            return new AccountTypeNotAllowedException();
+        if (!impersonatedUser.isEnabled())
+            return new AccountDisabledException();
+        if (impersonatedUser.isExpired())
+            return new AccountExpiredException(impersonatedUser.getExpire());
+        if (userDao.isPasswordExpired(impersonatedUser.getUsername()))
+            return new PasswordExpiredException();
+        if (userDao.isInactive(impersonatedUser.getUsername()))
+            return new AccountInactiveException();
+        return null;
     }
 
     private User initializeUser(User user) {

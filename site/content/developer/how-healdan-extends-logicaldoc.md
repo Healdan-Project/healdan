@@ -812,7 +812,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     `AuthenticationChain` logs, such as a password that has to be changed first or a disabled account, which is a
     refusal, not a fault, and which every first sign-in with a temporary password would otherwise add. Anything else
     that logger logs at error, a `PersistenceException` or an error with no exception, is a fault as any other
-    (`ErrorCaptureTest#testASignInRefusedIsNoFault`).
+    (`ErrorCaptureTest#testASignInRefusedIsNoFault`). A sign-in as another account, which LogicalDOC logged at error
+    with no exception whether it was allowed or refused, is info when allowed and a warning when refused, an edit to
+    `AuthenticationChain` (`NormalEventsInfoTest`), so neither reaches it.
   - **One thread, `healdan-error-writer`, writes them.** It takes the queue's errors in batches of 100, oldest first.
     An error it can't write stays at the head of its batch while the queue fills behind it, so while the database is
     down nothing is lost but what doesn't fit; the thread logs a warning, waits a second, doubling up to a minute, and

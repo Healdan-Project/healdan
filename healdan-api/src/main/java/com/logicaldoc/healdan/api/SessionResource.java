@@ -7,8 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
@@ -52,8 +50,6 @@ import jakarta.ws.rs.core.Response;
 @Path("/v1/session")
 public class SessionResource {
 
-	private static final Logger log = LoggerFactory.getLogger(SessionResource.class);
-
 	static final String SIGN_IN_FAILED = "The username or password is wrong.";
 
 	static final String ACCOUNT_REFUSED = "This account can't sign in now. Contact an administrator.";
@@ -96,7 +92,9 @@ public class SessionResource {
 		if (!impersonationIsWellFormed(username))
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 
-		Session session = openAs(username, password, request);
+		// An impersonation (a>b) whose b is no account, one a may not act as, or one that couldn't sign in itself is
+		// no session from CE's chain, so the same 401 as any refusal, counting nothing (AuthenticationChain)
+		Session session = open(username, password, request);
 
 		BrowserSignIn.handOver(session, request, response);
 		return new WebSignedIn(BrowserSignIn.landingPath(request));
@@ -117,40 +115,6 @@ public class SessionResource {
 			if (name.isBlank() || !name.equals(name.trim()))
 				return false;
 		return true;
-	}
-
-	/**
-	 * Signs in as {@link #open} does, and answers an impersonation
-	 * ({@code a>b}) whose {@code b} is no account as one whose {@code b} is an
-	 * account {@code a} may not act as, so a sign-in never tells which
-	 * usernames exist. CE's chain runs the throttle and checks {@code a}'s
-	 * password and account first, refusing and counting as for any other name,
-	 * whatever {@code b} is; only then does it read {@code b}. For an account
-	 * {@code a} may not act as it opens no session and counts nothing. For none
-	 * it fails reading the missing account's impersonators
-	 * ({@code AuthenticationChain.handleImpersonation}), having written and
-	 * counted nothing either, and that failure is answered the same way.
-	 */
-	private static Session openAs(String username, String password, HttpServletRequest request) {
-		try {
-			return open(username, password, request);
-		} catch (NullPointerException e) {
-			// CE's chain throws a NullPointerException when it reads the impersonators of a target that doesn't exist;
-			// that, and only that, is answered as any refusal. Any other NullPointerException is a defect and goes on.
-			if (!username.contains(">") || exists(StringUtils.substringAfter(username, ">")))
-				throw e;
-			log.debug("An impersonating sign-in named a target that doesn't exist: CE's chain failed reading it");
-			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
-		}
-	}
-
-	/** Whether the chain finds the account to act as: by its exact username, whatever login.ignorecase says */
-	private static boolean exists(String username) {
-		try {
-			return UserDAO.get().findByUsername(username) != null;
-		} catch (PersistenceException e) {
-			throw new IllegalStateException("Can't read the account to act as", e);
-		}
 	}
 
 	/** Signs in through CE's chain as {@code POST /v1/session} does, with its refusals */

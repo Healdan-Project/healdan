@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -75,6 +76,10 @@ public class LDAuthenticationProvider implements AuthenticationProvider {
         try {
             if (session == null)
                 session = SessionManager.get().newSession(username, password, key, client);
+            // Healdan edit: a sign-in the chain refused without an exception, such as one as another account, is bad
+            // credentials, not a NullPointerException's text
+            if (session == null)
+                throw new BadCredentialsException("badcredentials");
 
             // Preferably clear the password in the user object before storing
             // in authentication object
@@ -128,6 +133,8 @@ public class LDAuthenticationProvider implements AuthenticationProvider {
             throw new CredentialsExpiredException(ae.getMessage() != null
                     ? String.format("Security checks failed for user %s - %s", username, ae.getMessage())
                     : "badcredentials", ae);
+        } catch (BadCredentialsException bc) {
+            throw bc;
         } catch (Exception e) {
             throw new CredentialsExpiredException(e.getMessage() != null
                     ? String.format("Security checks failed for user %s - %s", username, e.getMessage())

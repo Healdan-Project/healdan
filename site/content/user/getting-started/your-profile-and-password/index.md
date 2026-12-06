@@ -115,7 +115,8 @@ If you see a sign-in that wasn't you, change your password and tell your adminis
 
 **Account → Security → Allowed Impersonators** lists the people allowed to sign in with their own password but act in
 your name, such as an assistant working on your behalf. They sign in as `theirname>yourname`, and what they do then
-is done as you. Leave the list empty unless your firm works that way.
+is done as you. Leave the list empty unless your firm works that way. While you couldn't sign in yourself, because
+your account is disabled or expired, say, or your password has to be changed, nobody can sign in as you either.
 
 ## API Keys
 
