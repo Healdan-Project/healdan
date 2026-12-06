@@ -62,11 +62,12 @@ public final class ReturnPath {
 	/**
 	 * @param stored the HTTP session's {@link #ATTRIBUTE}, or null
 	 * @return true if it's a return path into the User app or the Admin app still waiting for a sign-in, which only
-	 *         {@link #remember} stores; false for none, or for an earlier landing such as <code>frontend.jsp</code>
+	 *         {@link #remember} stores, or to an old link, which only {@link LoginLandingFilter} stores; false for
+	 *         none, or for an earlier landing such as <code>frontend.jsp</code>
 	 */
 	public static boolean waiting(Object stored, HttpServletRequest request) {
 		String context = request.getServletContext().getContextPath();
-		return stored instanceof String path
-				&& (path.startsWith(context + FALLBACK) || path.startsWith(context + ADMIN_FALLBACK));
+		return stored instanceof String path && (path.startsWith(context + FALLBACK)
+				|| path.startsWith(context + ADMIN_FALLBACK) || path.startsWith(context + OldLink.DISPLAY + "/"));
 	}
 }
