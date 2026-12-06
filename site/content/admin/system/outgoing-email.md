@@ -21,9 +21,9 @@ Email**. Until you do, nothing it tries to send goes out.
 - **Passwords.** A new person's username and temporary password, when whoever adds them in the Admin app asks for
   it to be emailed, and a temporary password from the Admin app's **Reset Password** in the same way: see
   [The Temporary Password](../../users-and-groups/#the-temporary-password). A new person's username and password,
-  when whoever adds them in the Classic Interface ticks **Notify credentials**. And when someone asks **Forgot Your Password?** on
-  the sign-in page, a link to choose a new password, which works once, for 15 minutes. It's sent only with outgoing
-  email set up and Healdan's public address set (see the Install manual's
+  when whoever adds them in the Classic Interface ticks **Notify credentials**. And when someone uses
+  **Forgot Your Password?** on the sign-in page, a link to choose a new password, which works once, for 15 minutes.
+  It's sent only with outgoing email set up and Healdan's public address set (see the Install manual's
   [Configuration](../../../install/configuration/#forgot-your-password)); they choose their own password on the page,
   and no password travels by email.
 - **A temporary password.** When you unlink a person from a sign-in provider, their account gets a random password,

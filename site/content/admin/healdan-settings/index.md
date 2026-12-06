@@ -76,13 +76,14 @@ services.
 - **A block lifts by itself** 15 minutes after the last failed attempt. Attempts during a block aren't counted, so
   they don't make it longer. A successful sign-in with the password clears the count for its username and its
   address.
-- **A password that has to change counts as right when it is.** After you set someone's password, or once a password has expired, signing in with it asks for a new one. Typed right, that clears
-  the count as a successful sign-in does. Typed wrong, it counts like any other wrong password. The same goes for a
-  sign-in that asks the person to confirm legal documents first.
+- **A password that has to change counts as right when it is.** After you set someone's password, or once a password has
+  expired, signing in with it asks for a new one. Typed right, that clears the count as a successful sign-in does. Typed
+  wrong, it counts like any other wrong password. The same goes for a sign-in that asks the person to confirm legal
+  documents first.
 - **A new password lifts its username's block.** When an account gets a new password, by the Admin app's
-  **Reset Password**, the person's own **Change Password…** in the apps or the Classic Interface, or **Forgot Your Password?**,
-  its username's count is cleared, and a block it's in lifts at once. The wrong passwords were for a password the
-  account no longer has. The address's count stays, as the address may be shared.
+  **Reset Password**, the person's own **Change Password…** in the apps or the Classic Interface, or
+  **Forgot Your Password?**, its username's count is cleared, and a block it's in lifts at once. The wrong passwords
+  were for a password the account no longer has. The address's count stays, as the address may be shared.
 - **An administrator can lift a username's block.** In the Admin app, a person whose username is blocked shows
   **Blocked** under **Users**, and their page says when the block ends. **Clear Sign-In Block**, on their page,
   clears their username's count, so they can sign in again at once, and leaves the address's. See

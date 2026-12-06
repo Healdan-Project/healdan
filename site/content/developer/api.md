@@ -1062,7 +1062,10 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
 
 - **`POST /v1/session`** runs LogicalDOC's whole sign-in (`SessionManager.newSession`) and Healdan's throttle: see
   [The Sign-In Throttle](#the-sign-in-throttle). A username is trimmed first, and a malformed one in the
-  impersonation form (`a>b`) is refused as `401 sign-in-failed`, as a wrong password is. It gives the browser its
+  impersonation form (`a>b`, with a blank or padded half or a second `>`) is refused as `401 sign-in-failed`, as a
+  wrong password is. A well-formed one whose `b` is no account gets the answer one gets whose `b` is an account `a`
+  may not act as, after the throttle and `a`'s own checks, so the answer never tells which usernames exist. It gives
+  the browser its
   session as a provider's sign-in does: a new HTTP session id against fixation, the `ldoc-sid` cookie, and the session
   bound to the HTTP session, so the Classic Interface takes it too. A second sign-in on the same browser closes the
   first.
@@ -1090,8 +1093,10 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
   works once, within 15 minutes of being sent. Ask for another.") is for a token that is unknown, used, replaced or
   past its time, and for a link whose account can no longer be reset: disabled, now signing in through a provider, a
   system account or of another tenant.
-- **`POST /v1/password-reset/complete`** locks the link's row, checks it again, stores the new password and marks the
-  link used, in one transaction. A `422` refusal rolls back, so the link works for a better password. Then it closes
+- **`POST /v1/password-reset/complete`** first refuses a request from an address the throttle blocks, with
+  `429 too-many-attempts`, before it touches the link, so nothing changes and the link still works once the block
+  lifts. Then it locks the link's row, checks it again, stores the new password and marks the link used, in one
+  transaction. A `422` refusal rolls back, so the link works for a better password. Then it closes
   the account's sessions and device tokens, lifts the username's sign-in block and signs the browser in, which needn't
   be the browser that asked.
 

@@ -59,11 +59,11 @@ when you cancel, when you leave the page and once you're in.
 
 ## Forgot Your Password?
 
-If you've forgotten your password, **Forgot Your Password?** under the **Sign In** button emails you a link to choose
-a new one. The link is offered only when your install can send it: your administrator has to have set up
+If you've forgotten your password, **Forgot Your Password?** under the **Sign In** button emails you a link to choose a
+new one. The link is offered only when your install can send it: your administrator has to have set up
 [outgoing email](../../../admin/system/outgoing-email/) and Healdan's public address (see the Install manual's
-Configuration page). When it isn't, the link isn't there. If you open its address, `/signin/forgot`, by hand, or from an old
-bookmark, the page says "Contact an administrator to reset your password.", with **Back to Sign In**, and your
+Configuration page). When it isn't, the link isn't there. If you open its address, `/signin/forgot`, by hand, or from
+an old bookmark, the page says "Contact an administrator to reset your password.", with **Back to Sign In**, and your
 administrator can reset your password for you.
 
 1. Choose **Forgot Your Password?**, type your **Username** (the form's, if you'd typed one) and choose **Send the
@@ -128,8 +128,8 @@ in with a password.
 
 ### When a Provider Sign-In Is Refused
 
-Healdan sends you back to the sign-in page with a message above the buttons, whatever you were doing. The message doesn't name your
-provider, whichever one you chose.
+Healdan sends you back to the sign-in page with a message above the buttons, whatever you were doing. The message
+doesn't name your provider, whichever one you chose.
 
 | The page says | What it means | What to do |
 |---|---|---|
@@ -142,10 +142,11 @@ provider, whichever one you chose.
 
 ## Signing Out
 
-In the app, open your menu, under your initials in the top bar, and choose **Sign Out**. In the Classic Interface,
-use the power icon at the end of the top bar's buttons, after **Open in Healdan**. Either brings you to the sign-in
-page, and nothing signs you straight back in. After signing out of the app, the page says "You've signed out."
-above the form. After signing out of the Classic Interface, it shows the page without that line. Signing out in one signs you out of both, as they share the one sign-in.
+In the app, open your menu, under your initials in the top bar, and choose **Sign Out**. In the Classic Interface, use
+the power icon at the end of the top bar's buttons, after **Open in Healdan**. Either brings you to the sign-in page,
+and nothing signs you straight back in. After signing out of the app, the page says "You've signed out." above the form.
+After signing out of the Classic Interface, it shows the page without that line. Signing out in one signs you out of
+both, as they share the one sign-in.
 
 If you signed in through a provider, signing out of Healdan doesn't sign you out of the provider. On a computer
 others use, sign out of the provider too: the next person to choose the button may be signed in as you.
@@ -154,8 +155,8 @@ others use, sign out of the provider too: the next person to choose the button m
 
 - **"Healdan has to be restarted. Contact an administrator."** in a band across the top of the page means the
   server needs a restart. You can still try the form.
-- **"Healdan isn't answering. Try again in a moment."** means the page couldn't reach the server. Wait a moment, then
-  reload it.
+- **"Healdan isn't answering. Try again in a moment."** means the page couldn't reach the server, or the server didn't
+  answer within 5 seconds. Wait a moment, then reload it.
 - **"Healdan Can't Open Here"** means you opened Healdan at an address that isn't secure (one starting `http://`),
   and Healdan won't take a password there. The page offers **Open the Secure Address**. If it doesn't, contact your
   administrator for Healdan's secure address, which starts with `https://`.
@@ -164,10 +165,11 @@ others use, sign out of the provider too: the next person to choose the button m
 - **A forgotten password:** **Forgot Your Password?** under the **Sign In** button emails you a link to choose a new
   one, if your install can send email: see [Forgot Your Password?](#forgot-your-password). Otherwise your
   administrator can reset it.
-- **"Too many failed sign-ins. Try again in 15 minutes."** After five wrong passwords in a row, Healdan refuses
-  that username for 15 minutes, even with the right password, wherever you sign in. Wait, then sign in again. Your account isn't disabled, and trying again while you wait doesn't make the wait longer. A new password,
-  from your administrator or from **Forgot Your Password?**, lifts the block at once. If the wrong passwords weren't
-  yours, tell your administrator.
+- **"Too many failed sign-ins. Try again in 15 minutes."** After five wrong passwords in a row, Healdan refuses that
+  username for 15 minutes, even with the right password, wherever you sign in. Wait, then sign in again. Your account
+  isn't disabled, and trying again while you wait doesn't make the wait longer. A new password, from your administrator
+  or from **Forgot Your Password?**, lifts the block at once. If the wrong passwords weren't yours, tell your
+  administrator.
 - **The same words** can mean your network address is blocked. Twenty failed sign-ins in a row from your network
   address block it for 15 minutes, for everyone signing in from it. Wait, then sign in again. If it keeps
   happening, tell your administrator.

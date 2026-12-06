@@ -148,7 +148,7 @@ Classic Interface. These are what people tell you they see, and where to look.
   were installed or changed, as on a fresh install's first start, and the app asks for a restart:
   `docker compose restart app`. The form works meanwhile.
 - **"Healdan isn't answering. Try again in a moment."** on the sign-in page. The page couldn't reach the API
-  (`GET /api/v1/server`): the app is starting, stopped or unhealthy. See
+  (`GET /api/v1/server`), or it didn't answer within 5 seconds: the app is starting, stopped or unhealthy. See
   [The App Shows as Unhealthy](#the-app-shows-as-unhealthy).
 - **No "Forgot Your Password?" link.** Opened by hand, `/signin/forgot` says "Contact an administrator to reset your password." It's drawn only with `LOGICALDOC_PUBLIC_URL` set, outgoing email set up and
   **Show lost password link** on: see [Forgot Your Password?](../configuration/#forgot-your-password).
