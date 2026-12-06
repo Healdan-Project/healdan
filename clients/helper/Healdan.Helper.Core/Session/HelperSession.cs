@@ -884,12 +884,12 @@ public sealed class HelperSession : ICycleEvents, IDisposable
     /// <summary>What the web page says for a provider's refusal (M4 spec §5.3). None names the provider: the window already shows which button was clicked.</summary>
     internal static string ProviderRefusal(string code) => code switch
     {
-        "no-group" => "Your account doesn't give you access to Healdan. Ask an administrator.",
-        "email-taken" => "Healdan can't tell which account is yours. Ask an administrator.",
-        "username-taken" => "Healdan already has an account with your username. Ask an administrator.",
-        "account" => "This account can't sign in now. Ask an administrator.",
+        "no-group" => "Your account doesn't give you access to Healdan. Contact an administrator.",
+        "email-taken" => "Healdan can't tell which account is yours. Contact an administrator.",
+        "username-taken" => "Healdan already has an account with your username. Contact an administrator.",
+        "account" => "This account can't sign in now. Contact an administrator.",
         "expired" => "That sign-in took too long or was already used. Start again.",
-        _ => "The sign-in provider couldn't sign you in. Try again, or ask an administrator."
+        _ => "The sign-in provider couldn't sign you in. Try again, or contact an administrator."
     };
 
     private const string NotHealdan = "That address isn't a Healdan server.";
