@@ -205,6 +205,33 @@ public class PasswordResetsTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testALinkForAnAccountNoLongerEligibleIsNoLink() throws Exception {
+		List<String> changes = new ArrayList<>();
+		for (String update : List.of("ld_enabled = 0", "ld_source = " + UserSource.OIDC.ordinal(),
+				"ld_type = " + User.Type.SYSTEM.ordinal())) {
+			jdbc().update("update ld_user set ld_enabled = 1, ld_source = 0, ld_type = 0 where ld_id = ?",
+					clerk.getId());
+			UserDAO.get().evict(User.class, clerk.getId());
+			jdbc().update("delete from hd_password_reset");
+			PasswordResetTestHooks.passTime(Duration.ofMinutes(2));
+			String token = PasswordResetTestHooks.tokenIn(request("clerk").get(0));
+			assertTrue(PasswordResets.check(token).isPresent());
+
+			jdbc().update("update ld_user set " + update + " where ld_id = ?", clerk.getId());
+			UserDAO.get().evict(User.class, clerk.getId());
+
+			assertFalse(update, PasswordResets.check(token).isPresent());
+			assertFalse(update, PasswordResets.complete(token, u -> {
+				changes.add(u.getUsername());
+				return u.getUsername();
+			}).isPresent());
+			assertTrue(changes.isEmpty());
+			assertEquals(0, (int) jdbc().queryForObject("select count(*) from hd_password_reset where hd_used is not null",
+					Integer.class));
+		}
+	}
+
+	@Test
 	public void testCheckAndExpiry() throws Exception {
 		String token = PasswordResetTestHooks.tokenIn(request("clerk").get(0));
 		assertEquals(Optional.of("clerk"), PasswordResets.check(token));

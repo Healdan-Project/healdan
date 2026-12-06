@@ -326,7 +326,9 @@ paths:
         `#` fragment. Uses nothing: the link stays usable. A token that is
         unknown, used or late is `410 link-expired`: "A link to choose a new
         password works once, within 15 minutes of being sent. Ask for
-        another." A missing token is `422 validation`; the page's own
+        another." So is a link whose account can no longer have its password
+        reset (disabled, now signing in through a provider, or a system
+        account). A missing token is `422 validation`; the page's own
         requests only, as at `requestPasswordReset`.
       tags: [Sign-in]
       security: []
@@ -354,7 +356,8 @@ paths:
         browser that asked. Checks, in this order: the page's own requests
         only (as at `requestPasswordReset`); `422 validation` for a missing
         `token` or `newPassword`; `410 link-expired` as at
-        `checkPasswordReset`; `422 validation` with `newPassword` `weak`
+        `checkPasswordReset`, which includes a link whose account can no
+        longer have its password reset (nothing is changed); `422 validation` with `newPassword` `weak`
         (one entry for each rule broken) or `used-before` (the account's
         current password too). A refusal changes nothing and the link stays
         usable.

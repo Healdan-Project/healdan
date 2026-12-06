@@ -23,6 +23,7 @@ import com.logicaldoc.core.communication.EMail;
 import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.signin.PasswordResetTestHooks;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
@@ -190,6 +191,39 @@ public class PasswordResetResourceTest extends ApiTestCase {
 		ApiResponse good = complete(http, token, NEW);
 		assertEquals(good.toString(), 200, good.status());
 		assertNotNull(sid(http));
+	}
+
+	@Test
+	public void testADisabledAccountsLinkIsExpiredAndChangesNothing() throws Exception {
+		expireAfter("ld_enabled = 0", false);
+	}
+
+	@Test
+	public void testAProviderAccountsLinkIsExpiredAndChangesNothing() throws Exception {
+		expireAfter("ld_source = " + UserSource.OIDC.ordinal(), true);
+	}
+
+	private void expireAfter(String update, boolean tokenStillWorks) throws Exception {
+		String device = signIn(clerk);
+		String token = linkFor("clerk");
+		jdbc().update("update ld_user set " + update + " where ld_id = ?", clerk.getId());
+		UserDAO.get().evict(User.class, clerk.getId());
+		MockHttpSession http = new MockHttpSession();
+
+		ApiResponse checked = check(http, token);
+		assertEquals(checked.toString(), 410, checked.status());
+		assertEquals("link-expired", checked.code());
+		ApiResponse completed = complete(http, token, NEW);
+		assertEquals(completed.toString(), 410, completed.status());
+		assertEquals("link-expired", completed.code());
+		assertEquals(EXPIRED, completed.json().path("detail").textValue());
+
+		assertNull(sid(http));
+		assertTrue(HealdanThrottle.isPassword("clerk", HealdanFixtures.PASSWORD));
+		assertFalse(HealdanThrottle.isPassword("clerk", NEW));
+		// A disabled account's token is refused anyway; the other keeps working, as nothing was changed
+		if (tokenStillWorks)
+			assertEquals(200, get("/api/v1/me").token(device).send().status());
 	}
 
 	@Test

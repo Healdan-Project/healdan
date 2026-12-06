@@ -99,9 +99,7 @@ public final class PasswordResets {
 			if (username == null || !offered())
 				return;
 			User user = UserDAO.get().getUser(username.trim());
-			if (user == null || user.getTenantId() != Tenant.DEFAULT_ID || user.getSource() != UserSource.DEFAULT
-					|| user.getType() == User.Type.SYSTEM || !user.isEnabled()
-					|| StringUtils.isBlank(user.getEmail()))
+			if (!eligible(user) || StringUtils.isBlank(user.getEmail()))
 				return;
 			String token = newToken();
 			String link = PublicAddress.configured().orElseThrow().base() + LINK_PATH + token;
@@ -116,8 +114,19 @@ public final class PasswordResets {
 	}
 
 	/**
+	 * @param user an account, possibly null
+	 * @return true if its password can be reset by a link: an account of the default tenant, with a password of its
+	 *         own, not a system account, and enabled
+	 */
+	static boolean eligible(User user) {
+		return user != null && user.getTenantId() == Tenant.DEFAULT_ID && user.getSource() == UserSource.DEFAULT
+				&& user.getType() != User.Type.SYSTEM && user.isEnabled();
+	}
+
+	/**
 	 * @param token a token from a link
-	 * @return the account's username if the link is in time and unused, else empty; changes nothing
+	 * @return the account's username if the link is in time and unused and its account is still eligible, else
+	 *         empty; changes nothing
 	 */
 	public static Optional<String> check(String token) {
 		if (token == null)
@@ -131,7 +140,7 @@ public final class PasswordResets {
 			return Optional.empty();
 		try {
 			User user = UserDAO.get().findById(rows.get(0).userId());
-			return user == null ? Optional.empty() : Optional.ofNullable(user.getUsername());
+			return eligible(user) ? Optional.ofNullable(user.getUsername()) : Optional.empty();
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Couldn't read the account of a password reset link", e);
 		}
@@ -144,7 +153,8 @@ public final class PasswordResets {
 	 * @param <T> what the change answers
 	 * @param token a token from a link
 	 * @param change what to do with the account, such as set its password
-	 * @return what the change answered; empty if the link is unknown, used or late
+	 * @return what the change answered; empty if the link is unknown, used or late, or its account is no longer eligible, in which case
+	 *         {@code change} isn't called and the link isn't used
 	 */
 	public static <T> Optional<T> complete(String token, Function<User, T> change) {
 		if (token == null)
@@ -163,7 +173,7 @@ public final class PasswordResets {
 			} catch (PersistenceException e) {
 				throw new IllegalStateException("Couldn't read the account of a password reset link", e);
 			}
-			if (user == null)
+			if (!eligible(user))
 				return Optional.<T>empty();
 			T result = change.apply(user);
 			jdbc().update("update hd_password_reset set hd_used = ? where hd_id = ?", now(), rows.get(0).id());
