@@ -97,9 +97,10 @@ jobs:
         if: steps.changes.outputs.code == 'true' && matrix.arch == 'amd64'
         run: |
           df -h /
-          free=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
-          if [ "$free" -ge 40 ]; then
-            echo "$free GB free, so nothing is deleted"
+          # In KiB: -BG would round up, so 39.4 GB would read as 40.
+          free=$(df --output=avail -k / | tail -n 1 | tr -dc '0-9')
+          if [ "$free" -ge $((40 * 1024 * 1024)) ]; then
+            echo "$((free / 1024 / 1024)) GB free, so nothing is deleted"
             exit 0
           fi
           start=$SECONDS

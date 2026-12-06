@@ -785,11 +785,11 @@ HEALDAN_BUILD_CA=/root/.ccr/ca-bundle.crt docker/smoke-test.sh
   Compose from the overlay `docker/tests/compose.build-ca.yaml`, which the scripts add to the command that builds.
   A stack of your own takes the overlay after its other files:
   `HEALDAN_BUILD_CA=/root/.ccr/ca-bundle.crt docker compose -f compose.yaml -f compose.dev.yaml -f docker/tests/compose.build-ca.yaml up -d --build`.
-- **The Maven step trusts it.** The `Dockerfile` mounts `docker/with-build-ca.sh` into the step and runs Maven through
-  it. Given the secret, the script copies the JDK's trust store and adds the file's certificates that the JDK lacks,
-  with one JVM, as keytool would start one for each and a cloud session's file holds 120. Maven gets the copy
-  (`-Djavax.net.ssl.trustStore` in `MAVEN_OPTS`), which downloads the artifacts and Node, and npm gets the file
-  (`NODE_EXTRA_CA_CERTS`). The copy goes when Maven ends. Without the secret, the script runs Maven as it is.
+- **The Maven step trusts it.** The `Dockerfile` mounts `docker/with-build-ca.sh` into the step and runs
+  `docker/maven-build.sh`, and with it Maven, through it. Given the secret, the script copies the JDK's trust store and adds the file's certificates that the JDK lacks,
+  with one JVM, as keytool would start one for each and a cloud session's file holds 120. Each of the
+  script's three Mavens gets the copy (`-Djavax.net.ssl.trustStore` in `MAVEN_OPTS`), which downloads the artifacts and
+  Node, and npm gets the file (`NODE_EXTRA_CA_CERTS`). The copy goes when the script ends. Without the secret, the script runs Maven as it is.
 - **The image is the same either way.** A secret is neither in a layer nor in BuildKit's cache key, and nothing of it
   stays, so CI, which passes none, builds as it did, and a build with it and one without share the Maven step's cache.
   A change to `with-build-ca.sh` runs Maven again, as a change to the sources does.
