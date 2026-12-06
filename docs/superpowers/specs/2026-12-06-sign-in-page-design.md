@@ -1,7 +1,7 @@
 # Healdan's own sign-in page: design
 
 - **Date:** 2026-12-06
-- **Status:** draft, for the owner's review.
+- **Status:** approved (owner, 2026-12-06).
 - **Mockups:** [`2026-12-06-sign-in-page-mockups/`](2026-12-06-sign-in-page-mockups/README.md), which the owner reviewed in
   the browser on 2026-12-06.
 - **Builds on:** the Classic Interface must-fix work (issue #345, PR #348, branch `claude/classic-must-fix`), whose
@@ -176,8 +176,8 @@ Opening the link changes nothing: only saving the new password does.
 - **After Sign Out** in either app: "You've signed out." above the form, as an information line (the apps go to
   `/signin/?signed-out`; call). The Classic Interface's own Sign Out goes to `login.jsp`, which shows the page without
   the line, as the filter can't tell a sign-out from a lapsed session.
-- **A server that needs a restart** (`ApplicationListener.isRestartRequired()`, which a fresh install's first start
-  sets): a band across the top of the form's side, on the caution tint: "Healdan has to be restarted. Contact an
+- **A server that needs a restart** (`PluginRegistry.isRestartRequired()`, which a fresh install's first start sets
+  and CE's `ApplicationListener` reads; `healdan-api` can't see the webapp's listener): a band across the top of the form's side, on the caution tint: "Healdan has to be restarted. Contact an
   administrator." The form stays usable, as today.
 - **A server that doesn't answer** `GET /v1/server`: the form is drawn without providers, and a band says "Healdan isn't
   answering. Try again in a moment." (call)
@@ -229,7 +229,8 @@ Opening the link changes nothing: only saving the new password does.
   isn't a file the jar holds; hashed files `private, max-age=31536000, immutable`; the page `no-store`; `setStatus`,
   never `sendError`; `503` with a line of plain text when the build isn't there.
 - **Access:** anyone, signed in or not. A page load with an open web session (`WebSessionRoute.session`) redirects to
-  the landing (§7.3), so a bookmark of the old page or a Back after signing in doesn't show the form.
+  the landing (§7.3), so a bookmark of the old page or a Back after signing in doesn't show the form. Unlike the apps'
+  servlets, it never forgets the return path, which the sign-in is about to follow.
 - **Policy:** `AppServlet`'s `Content-Security-Policy` with `frame-src 'none'` and `worker-src 'none'`, and
   `frame-ancestors 'none'` (call): it frames nothing and runs no worker.
 - `/signin` (no slash) redirects to `/signin/`.
@@ -264,8 +265,9 @@ filter stores their path form, and the landing follows it.
   `503`, as the apps do.
 - `npm run typecheck` adds `tsc -p apps/signin`; `scripts/workspace.test.mjs` checks the third app as it checks the
   others.
-- **Notices:** `scripts/notices.mjs` writes `apps/signin/dist/notices.txt` too, for what the sign-in app ships, and the
-  page links to it from the credits ("Notices", call).
+- **Notices:** `scripts/notices.mjs` already lists every package the workspace ships, the sign-in app's included, in
+  `apps/user/dist/notices.txt`, which `AppServlet` serves to anyone; the credits link to `/app/notices.txt` as
+  "Notices" (call).
 - `.gitignore`'s `healdan-web/web/**/dist/` already covers its build.
 - The Vite dev server: `apps/signin` gets `npm run dev` with the same proxy as the apps, for `/api`; the apps' proxies
   replace `/login.jsp` and `/j_spring_security_check` with `/signin` (the Developer Guide's The Web App).
@@ -289,7 +291,7 @@ that is the public address's or the request's own, `X-Healdan-Client: web`), so 
 | `POST /v1/password-reset/complete` | `token`, `newPassword` | `200` `{ "landing": "…" }`, signed in; `410 link-expired`; `422` with `newPassword` `weak` or `used-before`; `429 too-many-attempts` when the address is blocked |
 
 `GET /v1/server` (public, unchanged in its route) gains `forgotPassword` (boolean: §9.1's conditions) and
-`restartNeeded` (boolean, `ApplicationListener.isRestartRequired()`).
+`restartNeeded` (boolean, `PluginRegistry.getInstance().isRestartRequired()`).
 
 **`POST /v1/session`** calls `SessionManager.newSession(username, password, null, client)`, so CE's chain, its checks,
 its session bookkeeping and Healdan's throttle (`HealdanThrottle.failed`) apply as on every password sign-in. A refusal
@@ -341,9 +343,9 @@ given is killed, as M4's callback does.
   sends nothing.
 - **One live link per account:** a new request marks the account's unused links used, and a request less than a minute
   after the account's last link sends nothing (so the answer can't be used to flood someone's inbox).
-- **The email:** CE's `psw.rec2` template through `EMailSender`, in the account's language, `$url` the link, `$product`
-  Healdan, `$user` the account, as CE's `resetPassword` fills it; not recorded in the outbox
-  (`setHistoricyze(false)`). A failure to send is logged at error with the account's id, so the Admin app's Errors
+- **The email:** CE's `psw.rec2` template through `OutgoingEmail.sendTemplate`, as `TemporaryPasswords` sends
+  `psw.rec1`, in the account's language, `$url` the link, `$product` Healdan, `$user` the account, as CE's
+  `resetPassword` fills it. A failure to send is logged at error with the account's id, so the Admin app's Errors
   shows it. The request is logged at info with the account's id, never the username typed.
 
 ### 9.2 The link and its table
@@ -416,7 +418,7 @@ drawn (§10).
   shared checks), `ServerResource` and `ServerInfo` (`forgotPassword`, `restartNeeded`), `openapi.yaml`,
   `LoginLandingFilter` (the redirect), `AppServlet` and `AdminAppServlet` (`/signin/`), `PersonMenu`
   (`/signin/?signed-out`), the apps' Vite proxies, `healdan-web/pom.xml` (`copy-signin-app`), the workspace's
-  `package.json` scripts, `scripts/notices.mjs`, `scripts/check-dist.mjs`, `scripts/workspace.test.mjs`, the e2e
+  `package.json` scripts, `scripts/check-dist.mjs`, `scripts/workspace.test.mjs`, the e2e
   helpers' `signIn` and every spec that opens `/login.jsp`, the helper's `HelperSession` and its tests (the wording),
   `docker/smoke-test.sh`, `docker/tests/test-image.sh`, `test-overlays.sh`, `test-signin.sh` and `test-web.sh`, the
   CLAUDE.md files (`healdan-web`, `healdan-api`, `healdan-core`, `docker`), `docs/ROADMAP.md`,
@@ -489,7 +491,6 @@ drawn (§10).
   `@healdan/shell` without pulling in what needs a session.
 - The phone breakpoint, and the panel's exact sizes, within §5.
 - The names `BrowserSignIn`, `PasswordChanges`, `PasswordResets` and `PasswordResetResource`.
-- How `notices.mjs` writes the third app's notices without repeating the User app's code.
 
 ## 15. Open after this design
 
