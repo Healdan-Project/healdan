@@ -26,7 +26,7 @@ import {
 // one PDF of this run's own and reads another in Quick Look, twice: the Audit Trail then has one Viewed row for the one
 // read and none for the one only selected. The Server Log follows the main log, keeping the reader's place, while emails
 // filed through the API make the server write lines of its own (LogicalDOC logs each listener a filed file goes through,
-// at info, naming the document by its id, which the email's copies give), stops when paused and catches up on Follow;
+// at info, naming the document by its id, which a reindex's preview gives), stops when paused and catches up on Follow;
 // its Download is a zip. The Errors screen loads with each window and filter; Background Jobs lists Healdan's jobs and
 // LogicalDOC's tasks, and Schedule… opens on one and is cancelled; matter 1.1's and webuser's Activity tabs list their
 // rows, webuser's with the view. It changes nothing global: no fault is resolved or reopened and no job is run, stopped,
@@ -74,7 +74,9 @@ async function tick(within: Locator, kind: string) {
 
 /**
  * An email of this run's own, filed through the API as webuser into the run's folder, as a source of the server's log
- * lines; its LogicalDOC id, which those lines name it by, as the address of its copy gives it (`frontend.jsp?docId=`)
+ * lines; its LogicalDOC id, which those lines name it by. Only the admin API gives that id: a reindex's preview, which
+ * changes nothing, names each doc #'s document by it, and the admin page asks it, as the web session's administrator.
+ * The address of its copy opens it in the User app by its doc #.
  */
 async function fileEmail(name: string): Promise<number> {
   const messageId = `${name}@e2e.invalid`
@@ -90,14 +92,24 @@ async function fileEmail(name: string): Promise<number> {
     `The text of ${name}`,
     '',
   ]
-  await fileDocument(api!, token, folderId, `${name}.eml`, 'message/rfc822', Buffer.from(lines.join('\r\n')))
+  const docNumber = await fileDocument(api!, token, folderId, `${name}.eml`, 'message/rfc822', Buffer.from(lines.join('\r\n')))
   const found = await call<{ items: { copies: { address: string }[] }[] }>(
     api!.get(`/api/v1/emails?messageId=${encodeURIComponent(messageId)}`, authorized(token)),
     `the copies of ${name}`,
   )
-  const id = /[?&]docId=(\d+)/.exec(found.items[0]?.copies[0]?.address ?? '')?.[1]
+  expect(new URL(found.items[0]?.copies[0]?.address ?? 'about:blank').pathname, `the address of ${name}'s copy`).toBe(`/app/doc/${docNumber}`)
+  const preview = await admin.evaluate(async (n) => {
+    const response = await fetch('/api/v1/admin/reindex/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Healdan-Client': 'web' },
+      body: JSON.stringify({ kind: 'documents', docNumbers: [n] }),
+    })
+    return { status: response.status, body: (await response.json()) as { documents: { document: { id: number } | null }[] | null } }
+  }, docNumber)
+  expect(preview.status, `the reindex preview of ${name}`).toBe(200)
+  const id = preview.body.documents?.[0]?.document?.id
   expect(id, `the id of ${name}`).toBeDefined()
-  return Number(id)
+  return id!
 }
 
 test.beforeAll(async ({ browser, playwright }, testInfo) => {

@@ -65,8 +65,8 @@ public sealed class MailStatusTests : IDisposable
         var copy = Assert.Single(status["copies"]!.AsArray())!.AsObject();
         Assert.Equal(["docNumber", "name", "matter", "folder", "address"], copy.Select(p => p.Key));
         Assert.Equal((50L, "Message.eml", ThisMatter, "Correspondence"), ((long)copy["docNumber"]!, (string)copy["name"]!, (string)copy["matter"]!, (string)copy["folder"]!));
-        // The address is the server's, which names the document's internal id: the pane links to it as it is.
-        Assert.Equal($"http://localhost:8080/frontend.jsp?docId={_server.Doc(50).Id}", (string)copy["address"]!);
+        // The address is the server's, where the User app opens the document by its doc #: the pane links to it as it is.
+        Assert.Equal("http://localhost:8080/app/doc/50", (string)copy["address"]!);
         // Only the message's own copies are its copies. The parent's folder isn't offered either: it's in the matter that
         // holds the message already, where File Here could only answer already-filed.
         Assert.Empty(Suggested(status));

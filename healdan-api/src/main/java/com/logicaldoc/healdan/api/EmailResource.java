@@ -80,8 +80,8 @@ public class EmailResource {
 	/** The code of the {@code 422} for a file that isn't an email */
 	static final String NOT_AN_EMAIL = "not-an-email";
 
-	/** Where the web page opens a document */
-	private static final String DOCUMENT_PAGE = "/frontend.jsp?docId=";
+	/** Where the User app opens a document, by its doc # */
+	private static final String DOCUMENT_PAGE = "/app/doc/";
 
 	/**
 	 * Says what is in an email without storing it (spec §6.8): its Message-ID,
@@ -214,7 +214,7 @@ public class EmailResource {
 	 *
 	 * @param messageIds the {@code messageId} parameter, 1 to
 	 *        {@value #MAX_MESSAGE_IDS} times
-	 * @param request the request, for the address the web page is at
+	 * @param request the request, for the address the User app is under
 	 * @return one entry for each Message-ID
 	 * @throws ApiProblem {@code 400} for none, or too many
 	 */
@@ -246,9 +246,10 @@ public class EmailResource {
 				List<Document> readable = readable(found.getOrDefault(id, Collections.emptyList()), user);
 				// What the rows show in one go, not a query a copy
 				ApiViews.RowReads rows = ApiViews.rows(readable);
+				// Each has a doc #, as the API shows it (ApiViews.shows)
 				for (Document copy : readable)
 					copies.add(new EmailCopy.Copy(ApiViews.document(copy, user, rows),
-							base + DOCUMENT_PAGE + copy.getId()));
+							base + DOCUMENT_PAGE + copy.getCustomId()));
 				items.add(new EmailCopy(id, List.copyOf(copies)));
 			}
 			return new EmailCopies(List.copyOf(items));
@@ -273,8 +274,8 @@ public class EmailResource {
 	}
 
 	/**
-	 * @return the address the web page is at: the public address, whatever its
-	 *         scheme, or, when none is set, the one this request was made to
+	 * @return the address the User app is under: the public address, whatever
+	 *         its scheme, or, when none is set, the one this request was made to
 	 */
 	private static String base(HttpServletRequest request) {
 		return PublicAddress.forLinks(request);
