@@ -162,11 +162,12 @@ export const enUS = {
   'links.kind.linked': 'Linked',
   'links.meta': '# {n} · {kind}',
   'links.remove': 'Remove link to {name}',
-  // The question before a link is removed, then the toast
+  // The question before a link is removed, then the toast; links.gone is the toast when someone else removed it first
   'links.removeTitle': 'Remove this link?',
   'links.removeLine': 'The link between {name} and {other} goes. Both documents stay as they are.',
   'links.removeConfirm': 'Remove Link',
   'links.removed': 'Removed the link to {name}',
+  'links.gone': 'That link has already been removed.',
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { components } from '@healdan/api'
 import { Icon, IconButton, plural, t, type StringKey } from '@healdan/ui'
@@ -29,20 +29,25 @@ const KINDS = {
  * one under it, and Remove, which asks first, for someone who may remove them (`canRemove`: Write on the document).
  * Nobody links two documents here (D6): filing an email with its attachments and Copy To… make them.
  */
-export function Links({ document }: { document: S['DocumentView'] }) {
+export function Links({ document, onEmpty }: { document: S['DocumentView']; onEmpty?: () => void }) {
   const links = useLinks(document.docNumber)
   // The link whose Remove was pressed, while its question is open; drawn apart from the list, which can go first
   const [removing, setRemoving] = useState<S['LinkView']>()
-  // The row a removed link held, whose place the focus takes once the list has lost it, as its Remove went with it
-  const focusAt = useRef<number>(undefined)
+  // A link whose question closed with it gone (removed here, or by someone else first), and the row it held: once the
+  // list has lost it, taking its Remove with it, the focus takes that row's place, or with no row left goes to `onEmpty`
+  const focusAfter = useRef<{ id: number; index: number }>(undefined)
   const list = useRef<HTMLUListElement>(null)
   const items = useMemo(() => links.data?.items ?? [], [links.data])
+  const empty = useEffectEvent(() => onEmpty?.())
   useEffect(() => {
-    if (focusAt.current === undefined) return
+    const gone = focusAfter.current
+    // Asked again after a 404, the list can still have it a moment; the question has closed either way
+    if (!gone || removing || items.some((one) => one.id === gone.id)) return
+    focusAfter.current = undefined
     const names = list.current?.querySelectorAll<HTMLAnchorElement>('a')
-    if (names && names.length > 0) names[Math.min(focusAt.current, names.length - 1)]?.focus()
-    focusAt.current = undefined
-  }, [items])
+    if (names && names.length > 0) names[Math.min(gone.index, names.length - 1)]?.focus()
+    else empty()
+  }, [items, removing])
 
   return (
     <>
@@ -59,7 +64,16 @@ export function Links({ document }: { document: S['DocumentView'] }) {
                   <span className={styles.linkMeta}>{t('links.meta', { n: link.document.docNumber, kind: t(KINDS[link.kind]) })}</span>
                 </div>
                 {links.data?.canRemove && (
-                  <IconButton size="small" variant="quiet" icon="close" label={t('links.remove', { name: link.document.name })} onPress={() => setRemoving(link)} />
+                  <IconButton
+                    size="small"
+                    variant="quiet"
+                    icon="close"
+                    label={t('links.remove', { name: link.document.name })}
+                    onPress={() => {
+                      focusAfter.current = undefined
+                      setRemoving(link)
+                    }}
+                  />
                 )}
               </li>
             ))}
@@ -70,8 +84,8 @@ export function Links({ document }: { document: S['DocumentView'] }) {
         <ConfirmRemoveLink
           document={document}
           link={removing}
-          onClose={(removed) => {
-            if (removed) focusAt.current = items.findIndex((one) => one.id === removing.id)
+          onClose={(gone) => {
+            if (gone) focusAfter.current = { id: removing.id, index: items.findIndex((one) => one.id === removing.id) }
             setRemoving(undefined)
           }}
         />

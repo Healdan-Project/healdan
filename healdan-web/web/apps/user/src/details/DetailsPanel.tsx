@@ -85,6 +85,13 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
     giveFocusBack.current = false
     edit.current?.focus()
   }, [editing])
+  const panel = useRef<HTMLDivElement>(null)
+  // Where the focus goes when the Links section's last row has gone, taking its Remove and the section with it: Edit
+  // Properties, at the top of the same tab, else, while it's greyed out, the Properties tab itself; never the page
+  const focusTabTop = () => {
+    if (edit.current && !edit.current.disabled) edit.current.focus()
+    else panel.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus()
+  }
   useLayoutEffect(() => {
     if (!asked || !loaded) return
     if (tab !== 'properties') setTab('properties')
@@ -95,7 +102,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
   if (!doc) return <p className={styles.note}>{t('common.loading')}</p>
 
   return (
-    <div className={styles.panel}>
+    <div ref={panel} className={styles.panel}>
       <DetailsHeader document={doc} />
       <Tabs
         label={t('details.tabs')}
@@ -134,7 +141,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                 ) : (
                   <p className={styles.note}>{t('common.loading')}</p>
                 )}
-                <Links document={doc} />
+                <Links document={doc} onEmpty={focusTabTop} />
               </>
             ),
           },

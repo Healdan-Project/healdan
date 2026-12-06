@@ -4,7 +4,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider } from '@tanstack/react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { components } from '@healdan/api'
 import { ToastRegion } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
@@ -36,7 +36,12 @@ const two: S['LinkView'][] = [
  * The links under a router, the server's list being `listed` until a remove takes one out. `remove` answers in place of
  * the server: a problem it gives is thrown, and the link is taken out of the list when it gives none, or as it calls `drop`.
  */
-async function setup({ listed = two, canRemove = true, remove }: { listed?: S['LinkView'][]; canRemove?: boolean; remove?: (drop: () => void) => unknown } = {}) {
+async function setup({
+  listed = two,
+  canRemove = true,
+  remove,
+  onEmpty,
+}: { listed?: S['LinkView'][]; canRemove?: boolean; remove?: (drop: () => void) => unknown; onEmpty?: () => void } = {}) {
   let now = listed
   const routes: Routes = {
     [LIST]: () => linksPage(now, canRemove),
@@ -50,7 +55,11 @@ async function setup({ listed = two, canRemove = true, remove }: { listed?: S['L
   const router = testRouter(
     <>
       <ToastRegion />
-      <Links document={lease} />
+      {/* Something stable before the section, as Edit Properties is in the Properties tab */}
+      <button type="button" id="top">
+        Top
+      </button>
+      <Links document={lease} onEmpty={onEmpty} />
     </>,
   )
   await router.load()
@@ -202,23 +211,62 @@ describe('Links', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it("says a link that has gone in the server's sentence, and asks for the links again", async () => {
-    const refusal = 'Document #52 has no link 701.'
+  it('closes the question on a link someone else removed first, says so, and asks for the links again', async () => {
     // Someone else removed it meanwhile: the server's list no longer has it
     const { api } = await setup({
       remove: (drop) => {
         drop()
-        return problem(404, 'not-found', refusal)
+        return problem(404, 'not-found', 'Document #52 has no link 701.')
       },
     })
     await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
-    const asked = await question()
-    await userEvent.click(within(asked).getByRole('button', { name: 'Remove Link' }))
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
 
-    expect((await within(asked).findByRole('alert')).textContent).toBe(refusal)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByText('That link has already been removed.')).toBeTruthy()
+    // In the catalogue's words, never the server's, and not as removed here
+    expect(screen.queryByText('Document #52 has no link 701.')).toBeNull()
+    expect(screen.queryByText(/^Removed the link/)).toBeNull()
     await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2))
-    // Behind the question, which hides the rest of the page from the accessibility tree while it's open
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Links (1)', hidden: true })).getAllByRole('listitem', { hidden: true })).toHaveLength(1))
+    const links = await section()
+    await waitFor(() => expect(within(links).getAllByRole('listitem')).toHaveLength(1))
+    // The row it held has gone with its Remove, so the focus takes its place, not the page
+    await waitFor(() => expect(globalThis.document.activeElement?.textContent).toBe('Lease – Precedent (Retail).docx'))
+  })
+
+  it("keeps the focus off the page once the last link has gone: it goes where the section's owner says", async () => {
+    const onEmpty = vi.fn(() => globalThis.document.getElementById('top')?.focus())
+    await setup({ listed: [two[0]!], onEmpty })
+
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
+
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^Links/ })).toBeNull())
+    await waitFor(() => expect(globalThis.document.activeElement?.id).toBe('top'))
+    expect(onEmpty).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves the focus once a link someone else removed has gone, the last one too', async () => {
+    const onEmpty = vi.fn(() => globalThis.document.getElementById('top')?.focus())
+    const answer = held()
+    const { api } = await setup({
+      listed: [two[0]!],
+      onEmpty,
+      remove: async (drop) => {
+        drop()
+        await answer.route()
+        return problem(404, 'not-found', 'Document #52 has no link 701.')
+      },
+    })
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
+    answer.answer(undefined)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^Links/ })).toBeNull())
+    await waitFor(() => expect(globalThis.document.activeElement?.id).toBe('top'))
+    expect(onEmpty).toHaveBeenCalledTimes(1)
   })
 
   it("says any other failure in the catalogue's words, never the server's", async () => {

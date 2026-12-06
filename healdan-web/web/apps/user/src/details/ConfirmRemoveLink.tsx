@@ -41,15 +41,17 @@ export interface ConfirmRemoveLinkProps {
   /** The document whose Links section the row is in */
   document: S['DocumentView']
   link: S['LinkView']
-  /** Closes the question, removed or not; `removed` says it went */
-  onClose: (removed: boolean) => void
+  /** Closes the question, removed or not; `gone` says the link went, removed here or found already removed */
+  onClose: (gone: boolean) => void
 }
 
 /**
  * The question before a link is removed (spec 6.3): **Remove this link?**, saying both documents stay. Remove Link is
  * pressed once: while its request is on its way it takes no press, and the question holds, Cancel greyed out and Esc
- * ignored, so what the server answers is seen. Done, it closes; a refusal (`403`, `404`, `409`) shows the server's own
- * sentence, anything else the catalogue's, and the question stays to try again or cancel.
+ * ignored, so what the server answers is seen. Done, it closes. A `404` says the link is gone, as someone else removed
+ * it meanwhile: the question closes with a toast that says so, and the list is asked again, which no longer has it. A
+ * refusal (`403`, `409`) shows the server's own sentence, anything else the catalogue's, and the question stays to try
+ * again or cancel.
  */
 export function ConfirmRemoveLink({ document, link, onClose }: ConfirmRemoveLinkProps) {
   const textId = useId()
@@ -64,7 +66,12 @@ export function ConfirmRemoveLink({ document, link, onClose }: ConfirmRemoveLink
     setRefusal(undefined)
     remove.mutate(link, {
       onSuccess: () => onClose(true),
-      onError: (error) => setRefusal(error instanceof ApiError && [403, 404, 409].includes(error.status) && error.detail ? error.detail : messageFor(error)),
+      onError: (error) => {
+        if (error instanceof ApiError && error.status === 404) {
+          toast(t('links.gone'))
+          onClose(true)
+        } else setRefusal(error instanceof ApiError && [403, 409].includes(error.status) && error.detail ? error.detail : messageFor(error))
+      },
       onSettled: () => {
         sending.current = false
       },

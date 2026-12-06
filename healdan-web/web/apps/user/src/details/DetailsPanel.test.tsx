@@ -228,6 +228,54 @@ describe('DetailsPanel', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/doc/10387'))
   })
 
+  // With the last row gone, its Remove and the section go too: the focus stays in the tab rather than fall to the page
+  it('gives the focus to Edit Properties once the last link is removed', async () => {
+    const email = document({ docNumber: 10387, name: 'Re Charter Dispute.eml' })
+    let listed: S['LinkView'][] = [{ id: 70, kind: 'attached-to', document: email }]
+    await renderApp(
+      '/folders/7?sel=10388',
+      routes({
+        'GET /v1/documents/10388/properties': page(fields().map((field) => ({ ...field, editable: true }))),
+        'GET /v1/documents/10388/links': () => ({ ...page(listed), canRemove: true }),
+        'DELETE /v1/documents/10388/links/70': () => {
+          listed = []
+        },
+      }),
+    )
+    const properties = await propertiesOf(await details())
+    const links = await within(properties).findByRole('group', { name: 'Links (1)' })
+
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to Re Charter Dispute.eml' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove this link?' })).getByRole('button', { name: 'Remove Link' }))
+
+    await waitFor(() => expect(within(properties).queryByRole('group', { name: /^Links/ })).toBeNull())
+    await waitFor(() => expect(globalThis.document.activeElement).toBe(within(properties).getByRole('button', { name: 'Edit Properties' })))
+  })
+
+  it('gives the focus to the Properties tab once the last link is removed, while Edit Properties is greyed out', async () => {
+    const email = document({ docNumber: 10387, name: 'Re Charter Dispute.eml' })
+    let listed: S['LinkView'][] = [{ id: 70, kind: 'attached-to', document: email }]
+    await renderApp(
+      '/folders/7?sel=10388',
+      routes({
+        'GET /v1/documents/10388/links': () => ({ ...page(listed), canRemove: true }),
+        'DELETE /v1/documents/10388/links/70': () => {
+          listed = []
+        },
+      }),
+    )
+    const panel = await details()
+    const properties = await propertiesOf(panel)
+    const links = await within(properties).findByRole('group', { name: 'Links (1)' })
+    expect((within(properties).getByRole('button', { name: 'Edit Properties' }) as HTMLButtonElement).disabled).toBe(true)
+
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to Re Charter Dispute.eml' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove this link?' })).getByRole('button', { name: 'Remove Link' }))
+
+    await waitFor(() => expect(within(properties).queryByRole('group', { name: /^Links/ })).toBeNull())
+    await waitFor(() => expect(globalThis.document.activeElement).toBe(within(panel).getByRole('tab', { name: 'Properties' })))
+  })
+
   it('has no Links section for a document with none, or whose links cannot be read', async () => {
     for (const answer of [{ ...page([]), canRemove: true }, problem(500, 'server-error')]) {
       const { api, view } = await renderApp('/folders/7?sel=10388', routes({ 'GET /v1/documents/10388/links': answer }))
