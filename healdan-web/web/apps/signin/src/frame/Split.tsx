@@ -14,12 +14,12 @@ import styles from './Split.module.css'
 export function Split({ children, band }: { children: ReactNode; band?: ReactNode }) {
   return (
     <div className={styles.page}>
-      <div className={styles.panel}>
+      <header className={styles.panel}>
         <span className={styles.tile}>
           <Mark size={60} />
         </span>
         <span className={styles.word}>Healdan</span>
-      </div>
+      </header>
       <main className={styles.side}>
         {band}
         <div className={styles.column}>{children}</div>
