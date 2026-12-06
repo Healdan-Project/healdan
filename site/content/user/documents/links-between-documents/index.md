@@ -3,52 +3,48 @@ title: Links Between Documents
 weight: 9
 ---
 
-{{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which the Healdan app doesn't replace yet. In the app, open your menu and choose **Classic Interface**; you stay signed in.
-{{< /callout >}}
+A link ties two documents together, such as an email and an attachment filed with it, so that whoever has one in
+front of them can find the other. Both documents show it.
 
-A link ties two documents together, such as a letter and the email that answers it, so that whoever opens one can
-find the other. Both documents show it, and a document with links shows a chain icon in the documents list.
+Healdan makes the links for you. Nobody links two documents by hand in the app:
 
-## Making a Link
+- **Filing an email with its attachments** links the email to each attachment filed as a document of its own, as
+  Outlook's Healdan pane does when **Also file attachments as separate documents** is ticked (see
+  [Filing Email from Outlook](../../office/filing-email/#attachments)).
+- **Save to Matter** on an attachment in an email's reading pane links the document it files to the email (see
+  [Emails](../../working-with-matters/emails/#save-to-matter)).
 
-1. Right-click the first document and choose **Copy**. Select several first to link them all.
-2. Right-click the other document and choose **Paste as link**.
+## Seeing a Document's Links
 
-You need the Write permission on the document you paste onto. **Paste as link** is greyed out until you've copied a
-document.
+Select a document and look at the foot of the **Properties** tab in its details. A document with links ends with a
+**Links** section, which says how many in brackets, such as **Links (2)**. A document with none has no section.
 
-Making a link, or removing one, changes both documents' Last modified date.
+Each link shows the other document's name, with its doc # and what it is to this document under it, such as
+**# 51 · Attachment**:
 
-## The Links Tab
-
-Select a document and open its **Links** tab to see its links.
-
-![Matter 1001.1's Correspondence folder with a letter selected and its chain icon showing, and its Links tab below listing the email that answers it, MV Northern Star – your letter of 23 September.eml, with its direction and the type default](links.png)
-
-| Column | What it shows |
+| Shown as | The other document is |
 |---|---|
-| Link | the other document's file name |
-| Direction | an arrow showing which way the link was made |
-| Type | the link's type, `default` for a link made with Paste as link |
+| **Attachment** | an attachment filed with this email |
+| **Attached to** | the email this document was filed with |
+| **Linked** | linked to this one some other way, such as in the Classic Interface |
 
-Double-click a link to download the other document, or to preview it if your administrator has set double-clicks to
-preview. Right-click it for:
+Click the other document's name to open it at its doc #.
 
-- **Preview** and **Download,** for the other document;
-- **Download package,** a zip of this document and every document linked to it;
-- **Open in Folder,** which opens the other document's folder with it selected;
-- **Delete,** which removes the link, never either document.
+You only see links to documents you can read. A link to a document you can't see, or to one in the Trash, isn't
+shown, and isn't counted.
 
 ## Removing a Link
 
-Right-click the link on the **Links** tab, choose **Delete** and confirm. You need the Delete permission on the other
-document's folder.
+1. Choose the cross at the end of the link. Its tooltip says **Remove link to** and the other document's name.
+2. Healdan asks "Remove this link?". Choose **Remove Link**.
 
-## Links and Copies
+Only the link goes: both documents stay as they are, where they are. You need the Write permission on the document
+whose details you're in, and without it there's no cross.
 
-Copying a document with **Copy links** ticked gives the copy the same links. See
-[Copying, Moving and Deleting](../copying-moving-and-deleting/#copying-a-document).
+Removing the link between an email and one of its attachments means the attachment no longer counts as filed from that
+email, so the email's reading pane offers **Save to Matter** for it again.
+
+## Links and Matters
 
 A link doesn't put a document in a second matter, and doesn't share it with anyone: each document keeps its own folder
 and permissions, and opening the other document still needs permission to read it.

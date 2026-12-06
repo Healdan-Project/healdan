@@ -935,7 +935,7 @@ The answer is `201`, with the email's address as `Location`.
   email fields read from the message.
 - **Each attachment ticked** in `attachments`, by the `index` `POST /emails/inspect` gave it, becomes a document of
   its own in the same folder, with its own doc #, named by its file name and linked to the email (a link of type
-  `attachment`, the email first, which the web page's Links tab shows). Leave `attachments` out to file the email
+  `attachment`, the email first, which the app's Links section shows). Leave `attachments` out to file the email
   alone. An inline part, such as a logo the message shows, can't be ticked.
 - **The properties** sent apply to the email and to each attachment. Anything not sent inherits from the folder.
   The email fields can't be sent: each document takes its own from its file, and a value for one is `422` with the
