@@ -150,7 +150,7 @@ Classic Interface. These are what people tell you they see, and where to look.
 - **"Healdan isn't answering. Try again in a moment."** on the sign-in page. The page couldn't reach the API
   (`GET /api/v1/server`): the app is starting, stopped or unhealthy. See
   [The App Shows as Unhealthy](#the-app-shows-as-unhealthy).
-- **No "Forgot Your Password?" link.** It's drawn only with `LOGICALDOC_PUBLIC_URL` set, outgoing email set up and
+- **No "Forgot Your Password?" link.** Opened by hand, `/signin/forgot` says "Contact an administrator to reset your password." It's drawn only with `LOGICALDOC_PUBLIC_URL` set, outgoing email set up and
   **Show lost password link** on: see [Forgot Your Password?](../configuration/#forgot-your-password).
 
 - **"You've been signed out."** The session ended: it timed out, the person signed out in another tab, or an

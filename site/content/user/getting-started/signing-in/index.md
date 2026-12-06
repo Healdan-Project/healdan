@@ -62,7 +62,9 @@ when you cancel, when you leave the page and once you're in.
 If you've forgotten your password, **Forgot Your Password?** under the **Sign In** button emails you a link to choose
 a new one. The link is offered only when your install can send it: your administrator has to have set up
 [outgoing email](../../../admin/system/outgoing-email/) and Healdan's public address (see the Install manual's
-Configuration page). When it isn't, the link isn't there, and your administrator can reset your password for you.
+Configuration page). When it isn't, the link isn't there. If you open its address, `/signin/forgot`, by hand, or from an old
+bookmark, the page says "Contact an administrator to reset your password.", with **Back to Sign In**, and your
+administrator can reset your password for you.
 
 1. Choose **Forgot Your Password?**, type your **Username** (the form's, if you'd typed one) and choose **Send the
    Link**.

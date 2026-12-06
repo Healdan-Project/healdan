@@ -1393,7 +1393,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     that the spec makes through the Admin API, so the throttle never blocks `webuser`; a temporary password (that
     person's, from the same call) asks for a new one and signs in; Sign Out
     shows "You've signed out."; and the Classic Interface's `frontend.jsp` is reached through the page. The smoke stack
-    sets no public address and has no mail server, so **Forgot Your Password?** isn't drawn there, and the reset's
+    sets no public address and has no mail server, so **Forgot Your Password?** isn't drawn there, its address `/signin/forgot` opened by hand says "Contact an
+    administrator to reset your password.", and the reset's
     steps are covered by the Java tests (`PasswordResetResourceTest`, `PasswordResetsTest`), the app's Vitest tests
     and the owner's acceptance, until the stack can send mail. `a11y.spec.ts` checks the page in each moment it can
     reach with axe. `test-signin.sh`'s provider checks land at `/signin/?signin=<code>`.
