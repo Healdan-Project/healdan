@@ -66,7 +66,7 @@ public class HelperSignInTest extends ApiTestCase {
 
 	private static final String CALLBACK = BASE + "/api/signin/fake/callback";
 
-	private static final String EXPIRED = BASE + "/login.jsp?signin=expired";
+	private static final String EXPIRED = BASE + "/signin/?signin=expired";
 
 	private static final String TOKENS = "/api/v1/auth/tokens";
 
@@ -842,6 +842,8 @@ public class HelperSignInTest extends ApiTestCase {
 		assertNull(what, setCookie(response, "hd_signin"));
 		assertTrue(what, String.valueOf(response.header("Content-Type")).startsWith("text/html"));
 		assertTrue(what, response.text().contains("Healdan can&#39;t start this sign-in"));
+		assertTrue(what, response.text().contains("Try again from the app, or contact an administrator."));
+		assertFalse(what, response.text().toLowerCase().contains("ask an administrator"));
 	}
 
 	/** The fake provider's default claims, with the Litigation group's value, and these changes */
