@@ -283,6 +283,98 @@ paths:
                 $ref: '#/components/schemas/WebSignedIn'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/password-reset:
+    post:
+      operationId: requestPasswordReset
+      summary: Ask for an email with a link to choose a new password
+      description: |
+        For the sign-in page's Forgot Your Password? Always `202` with no
+        body whoever the username is, so it tells nothing about the accounts:
+        an email goes only to an enabled account of the default tenant that
+        has a password of its own and an email address, while
+        `forgotPassword` is true in `getServer`, and never more than one a
+        minute for an account. The link works once, for 15 minutes, and a new
+        one replaces the last.
+
+        A request with a Bearer header is `403 web-session-only`, and one
+        that isn't a same-origin request of Healdan's own page
+        `403 web-session-refused`. A missing username is `422 validation`.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetRequest'
+      responses:
+        '202':
+          description: Accepted, whether or not an email was sent
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/password-reset/check:
+    post:
+      operationId: checkPasswordReset
+      summary: Check a link's token
+      description: |
+        For the new-password page, which reads the token from the link's
+        `#` fragment. Uses nothing: the link stays usable. A token that is
+        unknown, used or late is `410 link-expired`: "A link to choose a new
+        password works once, within 15 minutes of being sent. Ask for
+        another." A missing token is `422 validation`; the page's own
+        requests only, as at `requestPasswordReset`.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetToken'
+      responses:
+        '200':
+          description: The link is good
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetFor'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/password-reset/complete:
+    post:
+      operationId: completePasswordReset
+      summary: Choose a new password with a link, and sign in
+      description: |
+        Uses the link once and signs the browser in, which needn't be the
+        browser that asked. Checks, in this order: the page's own requests
+        only (as at `requestPasswordReset`); `422 validation` for a missing
+        `token` or `newPassword`; `410 link-expired` as at
+        `checkPasswordReset`; `422 validation` with `newPassword` `weak`
+        (one entry for each rule broken) or `used-before` (the account's
+        current password too). A refusal changes nothing and the link stays
+        usable.
+
+        Then the password is stored, the account's failed sign-ins are
+        cleared, every session and device token of the account is closed, and
+        the browser is signed in as at `signInWebSession`. `429` when the
+        address is blocked at that sign-in. `landing` is a path, as there.
+      tags: [Sign-in]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetCompletion'
+      responses:
+        '200':
+          description: Changed, and signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSignedIn'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/me:
     get:
       operationId: getMe
@@ -3219,6 +3311,41 @@ components:
             Where the page goes next, as a path under the install's context
             path with its query, never an absolute address.
           examples: [/app/]
+    ResetRequest:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username:
+          type: string
+          description: The username as typed.
+    ResetToken:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: The token in the link, 43 characters.
+    ResetFor:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username:
+          type: string
+          description: The account the link is for.
+    ResetCompletion:
+      type: object
+      additionalProperties: false
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          description: The token in the link.
+        newPassword:
+          type: string
+          format: password
     ProviderInfo:
       type: object
       additionalProperties: false

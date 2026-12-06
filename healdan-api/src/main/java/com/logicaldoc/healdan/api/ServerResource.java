@@ -14,6 +14,7 @@ import com.logicaldoc.core.SystemInfo;
 import com.logicaldoc.healdan.api.model.ProviderInfo;
 import com.logicaldoc.healdan.api.model.ServerInfo;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.signin.PasswordResets;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.util.plugin.PluginRegistry;
@@ -68,7 +69,7 @@ public class ServerResource {
 				.toList();
 		List<String> ways = providers.isEmpty() ? List.of(PASSWORD) : List.of(PASSWORD, PROVIDER);
 		return new ServerInfo("Healdan", SystemInfo.get().getRelease(), "v1", labels, ways, providers,
-				signIn.passwordLabel(), secureAddress(request), false, restartNeeded.getAsBoolean());
+				signIn.passwordLabel(), secureAddress(request), PasswordResets.offered(), restartNeeded.getAsBoolean());
 	}
 
 	/**

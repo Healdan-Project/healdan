@@ -92,7 +92,7 @@ public class SessionResource {
 	}
 
 	/** Signs in through CE's chain as {@code POST /v1/session} does, with its refusals */
-	private static Session open(String username, String password, HttpServletRequest request) {
+	static Session open(String username, String password, HttpServletRequest request) {
 		SessionManager sessions = SessionManager.get();
 		Session session;
 		try {
