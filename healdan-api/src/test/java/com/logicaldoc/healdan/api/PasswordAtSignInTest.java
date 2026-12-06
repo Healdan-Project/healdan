@@ -186,4 +186,22 @@ public class PasswordAtSignInTest extends ApiTestCase {
 		assertEquals(response.toString(), 200, response.status());
 		assertEquals("clerk", SessionManager.get().get(sid(http)).getUsername());
 	}
+
+	@Test
+	public void testADisabledAccountIsRefusedBeforeItsPasswordChanges() {
+		jdbc().update("update ld_user set ld_enabled = 0 where ld_id = ?", clerk.getId());
+		UserDAO.get().evict(User.class, clerk.getId());
+		MockHttpSession http = new MockHttpSession();
+
+		ApiResponse response = change(http, "clerk", HealdanFixtures.PASSWORD, NEW);
+
+		assertEquals(response.toString(), 403, response.status());
+		assertEquals("account-refused", response.code());
+		assertEquals(SessionResource.ACCOUNT_REFUSED, response.json().path("detail").textValue());
+		assertTrue(HealdanThrottle.isPassword("clerk", HealdanFixtures.PASSWORD));
+		assertEquals(0, (int) jdbc().queryForObject(
+				"select count(*) from ld_user_history where ld_userid = ? and ld_event = ? and ld_deleted = 0",
+				Integer.class, clerk.getId(), UserEvent.PASSWORDCHANGED.toString()));
+		assertNull(sid(http));
+	}
 }

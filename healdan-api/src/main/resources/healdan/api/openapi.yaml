@@ -263,9 +263,14 @@ paths:
         7. `422 validation` with `newPassword` `weak` (one entry for each
            rule broken) or `used-before`; nothing is changed or signed in.
 
-        Then the password is stored, every other session and device token of
+        Then the password is stored, every session and device token of
         the account is closed, and the browser is signed in as at
         `POST /v1/session`. `landing` is a path, as there.
+
+        A disabled account, or one of a type that can't sign in, is
+        `403 account-refused` before anything changes. Other refusals of
+        the final sign-in (inactivity, working hours, legal documents) are
+        `403 account-refused` too, and can follow a change that was stored.
       tags: [Sign-in]
       security: []
       requestBody:

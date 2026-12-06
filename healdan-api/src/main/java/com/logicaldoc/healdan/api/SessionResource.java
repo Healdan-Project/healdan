@@ -174,6 +174,9 @@ public class SessionResource {
 		// A provider's account has no password here to change; the answer is a wrong password's
 		if (user == null || user.getSource() != UserSource.DEFAULT)
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
+		// CE's validateUser checks these before the password's age, so sign-in would refuse the account too
+		if (!user.isEnabled() || (user.getType() != User.Type.DEFAULT && user.getType() != User.Type.READONLY))
+			throw new ApiProblem(403, "account-refused", ACCOUNT_REFUSED);
 		if (!UserDAO.get().isPasswordExpired(user.getUsername()))
 			throw ApiProblem.conflict("refused", NEEDNT_CHANGE);
 
