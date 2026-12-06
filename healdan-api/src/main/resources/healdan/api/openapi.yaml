@@ -227,7 +227,9 @@ paths:
            for one that isn't sent as JSON).
         2. `403 web-session-only` with a device token.
         3. `409 refused` for an account linked to a sign-in provider, whose
-           password is the provider's (`hasPassword` is false in `getMe`).
+           password is the provider's (`hasPassword` is false in `getMe`),
+           and for a session opened as another account, whose password
+           isn't the caller's to change.
         4. `422 validation` with the code `required` for a
            `currentPassword` or `newPassword` that is missing or empty.
         5. `429 too-many-attempts` while the sign-in throttle blocks the

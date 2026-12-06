@@ -20,7 +20,9 @@ import java.util.Map;
  * @param providers the providers people can sign in through, in the order of
  *        their buttons
  * @param passwordLabel the label of the link to sign in with a password
+ * @param secureAddress where Healdan's web pages work, when it starts with
+ *        {@code https://}; null when there's no such address (issue #345)
  */
 public record ServerInfo(String product, String version, String apiVersion, Map<String, String> labels,
-		List<String> signIn, List<ProviderInfo> providers, String passwordLabel) {
+		List<String> signIn, List<ProviderInfo> providers, String passwordLabel, String secureAddress) {
 }

@@ -14,10 +14,13 @@ import com.logicaldoc.healdan.api.model.ProviderInfo;
 import com.logicaldoc.healdan.api.model.ServerInfo;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.healdan.web.PublicAddress;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 
 /**
@@ -37,9 +40,14 @@ public class ServerResource {
 	/** Signing in through a sign-in provider, at {@code /api/signin/<id>} */
 	static final String PROVIDER = "provider";
 
+	/**
+	 * @param request the request, whose address stands in for the public
+	 *        address when none is set
+	 * @return what this server is
+	 */
 	@GET
 	@Public
-	public ServerInfo get() {
+	public ServerInfo get(@Context HttpServletRequest request) {
 		HealdanSettings settings = HealdanSettings.get();
 		Map<String, String> labels = new LinkedHashMap<>();
 		labels.put("matter", settings.matterLabel());
@@ -51,6 +59,21 @@ public class ServerResource {
 				.toList();
 		List<String> ways = providers.isEmpty() ? List.of(PASSWORD) : List.of(PASSWORD, PROVIDER);
 		return new ServerInfo("Healdan", SystemInfo.get().getRelease(), "v1", labels, ways, providers,
-				signIn.passwordLabel());
+				signIn.passwordLabel(), secureAddress(request));
+	}
+
+	/**
+	 * Where Healdan's web pages work, for the apps' page at an address that
+	 * isn't secure (issue #345): the public address, or the address this
+	 * request was made to, when it starts with {@code https://}.
+	 *
+	 * @param request the request
+	 * @return the address with the install's path and no slash at the end, or
+	 *         null when there's none over {@code https://}
+	 */
+	static String secureAddress(HttpServletRequest request) {
+		// PublicAddress takes plain HTTP on this machine, or anywhere under the sign-in overlay: not secure here
+		return PublicAddress.of(request).map(PublicAddress.Address::base).filter(a -> a.startsWith("https://"))
+				.orElse(null);
 	}
 }

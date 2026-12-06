@@ -64,7 +64,7 @@ public final class HealdanThrottle {
      * @return the account, empty if there is none: no failure is ever counted
      *         under an empty name
      */
-    static String account(String username) {
+    public static String account(String username) {
         String account = StringUtils.substringBefore(StringUtils.defaultString(username), ">").trim();
         return HibernateUserDAO.ignoreCaseLogin() ? account.toLowerCase(Locale.ROOT) : account;
     }
