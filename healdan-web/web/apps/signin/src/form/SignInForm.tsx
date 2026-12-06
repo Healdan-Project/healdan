@@ -27,7 +27,16 @@ interface SignedIn {
  * goes above it, the username stays, and the password empties and takes the focus. `notice` is what the address says
  * (a provider's refusal, You've signed out), above the buttons; `info` is undefined while the server hasn't answered.
  */
-export function SignInForm({ info, notice }: { info: ServerInfo | undefined; notice?: { text: string; kind: 'bad' | 'info' } }) {
+export function SignInForm({
+  info,
+  notice,
+  onForgot,
+}: {
+  info: ServerInfo | undefined
+  notice?: { text: string; kind: 'bad' | 'info' }
+  /** Called with the username typed so far when Forgot Your Password? is followed; without it the link is a plain one */
+  onForgot?: (username: string) => void
+}) {
   const providers = info?.providers ?? []
   const [folded, setFolded] = useState(providers.length > 0)
   const [username, setUsername] = useState('')
@@ -120,7 +129,15 @@ export function SignInForm({ info, notice }: { info: ServerInfo | undefined; not
             {t('signin.submit')}
           </Button>
           {info?.forgotPassword && (
-            <a className={styles.link} href="/signin/forgot">
+            <a
+              className={styles.link}
+              href="/signin/forgot"
+              onClick={(event) => {
+                if (!onForgot || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                onForgot(username)
+              }}
+            >
               {t('signin.forgot')}
             </a>
           )}

@@ -24,6 +24,20 @@ export const signinEnUS = {
   'signin.change.as': 'Signing in as {username}',
   'signin.change.submit': 'Change Password and Sign In',
   'signin.change.cancel': 'Cancel',
+  // Forgot Your Password? and the email's link
+  'signin.forgot.title': 'Forgot Your Password?',
+  'signin.forgot.lead': 'Give your username. Healdan emails a link to choose a new password to the address your account has.',
+  'signin.forgot.send': 'Send the Link',
+  'signin.forgot.back': 'Back to Sign In',
+  'signin.forgot.sentTitle': 'Check Your Email',
+  'signin.forgot.sent': 'If {username} is an account with an email address, a link to choose a new password is on its way. It works once, within 15 minutes.',
+  'signin.forgot.unchanged': 'Nothing has changed yet: your password works until you choose a new one.',
+  'signin.forgot.notOffered': 'Contact an administrator to reset your password.',
+  'signin.link.lead': "Choose the password you'll sign in with from now on.",
+  'signin.link.for': 'For {username}',
+  'signin.expired.title': 'This Link Has Expired',
+  'signin.expired.detail': 'A link to choose a new password works once, within 15 minutes of being sent. Ask for another.',
+  'signin.expired.again': 'Send Another Link',
   'signin.notices': 'Notices',
 
   // What M4's refusals (/signin/?signin=<code>) say; any other code says the provider's

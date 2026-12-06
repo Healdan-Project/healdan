@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { useState } from 'react'
 import { Band } from './frame/Band'
 import { Split } from './frame/Split'
 import { SignInForm } from './form/SignInForm'
+import { Forgot } from './reset/Forgot'
+import { NewPasswordFromLink } from './reset/NewPasswordFromLink'
 import { useServerInfo } from './server'
 import { t } from './strings'
 
@@ -25,20 +28,42 @@ function providerMessage(code: string): string {
   }
 }
 
+/** The view an address names: /signin/forgot, /signin/new-password (the email's link), or the form for any other */
+function viewOf(pathname: string): 'forgot' | 'link' | 'form' {
+  const path = pathname.replace(/\/+$/, '')
+  return path.endsWith('/signin/forgot') ? 'forgot' : path.endsWith('/signin/new-password') ? 'link' : 'form'
+}
+
 /**
- * The page: the view the address names (/signin/forgot and /signin/new-password come with their own tasks; every other
- * address is the form), in the frame, with the server's word on restarting above it.
+ * The page: the view the address names, in the frame, with the server's word on restarting above it. Forgot Your
+ * Password? followed from the form opens in the page, with the username typed so far; opened by its address it starts
+ * empty.
  */
 export function SignInPage() {
   const { info, failed } = useServerInfo()
+  const [view, setView] = useState(() => viewOf(window.location.pathname))
+  const [typed, setTyped] = useState('')
   const { search } = window.location
   const query = new URLSearchParams(search)
   const code = query.get('signin')
   const notice = code !== null ? { text: providerMessage(code), kind: 'bad' as const } : query.has('signed-out') ? { text: t('signin.signedOut'), kind: 'info' as const } : undefined
   const band = info?.restartNeeded ? t('signin.restart') : failed ? t('signin.unreachable') : undefined
+  const ready = info !== undefined || failed
   return (
     <Split band={band && <Band>{band}</Band>}>
-      {(info !== undefined || failed) && <SignInForm info={info} notice={notice} />}
+      {view === 'link' && <NewPasswordFromLink />}
+      {view === 'forgot' && ready && <Forgot username={typed} offered={info?.forgotPassword === true} />}
+      {view === 'form' && ready && (
+        <SignInForm
+          info={info}
+          notice={notice}
+          onForgot={(username) => {
+            window.history.pushState(null, '', '/signin/forgot')
+            setTyped(username)
+            setView('forgot')
+          }}
+        />
+      )}
     </Split>
   )
 }

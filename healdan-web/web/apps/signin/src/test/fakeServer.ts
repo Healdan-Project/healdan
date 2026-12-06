@@ -42,6 +42,12 @@ export interface FakeServerOptions {
   session?: (body: { username: string; password: string }) => Response | Promise<Response>
   /** POST /v1/session/password, given the body it was sent */
   password?: (body: { username: string; currentPassword: string; newPassword: string }) => Response | Promise<Response>
+  /** POST /v1/password-reset (Forgot Your Password?), given the body; the real one answers 202 whatever the username */
+  reset?: (body: { username: string }) => Response | Promise<Response>
+  /** POST /v1/password-reset/check, given the body: who the link is for */
+  check?: (body: { token: string }) => Response | Promise<Response>
+  /** POST /v1/password-reset/complete, given the body: the new password, signed in */
+  complete?: (body: { token: string; newPassword: string }) => Response | Promise<Response>
 }
 
 export interface SentRequest {
@@ -52,7 +58,14 @@ export interface SentRequest {
 }
 
 /** A stand-in for the server's routes the page uses; `sent` holds each request it got, in order */
-export function fakeServer({ info = serverInfo(), session = () => json({ landing: '/app/' }), password = () => json({ landing: '/app/' }) }: FakeServerOptions = {}) {
+export function fakeServer({
+  info = serverInfo(),
+  session = () => json({ landing: '/app/' }),
+  password = () => json({ landing: '/app/' }),
+  reset = () => new Response(null, { status: 202 }),
+  check = () => json({ username: 'pnair' }),
+  complete = () => json({ landing: '/app/' }),
+}: FakeServerOptions = {}) {
   const sent: SentRequest[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).replace(/^\/api/, '')
@@ -62,6 +75,9 @@ export function fakeServer({ info = serverInfo(), session = () => json({ landing
     if (method === 'GET' && path === '/v1/server') return typeof info === 'function' ? info() : json(info)
     if (method === 'POST' && path === '/v1/session') return session(body as { username: string; password: string })
     if (method === 'POST' && path === '/v1/session/password') return password(body as { username: string; currentPassword: string; newPassword: string })
+    if (method === 'POST' && path === '/v1/password-reset') return reset(body as { username: string })
+    if (method === 'POST' && path === '/v1/password-reset/check') return check(body as { token: string })
+    if (method === 'POST' && path === '/v1/password-reset/complete') return complete(body as { token: string; newPassword: string })
     return problem(404, 'not-found', 'No such route')
   })
   return { sent, posts: () => sent.filter((request) => request.method === 'POST') }
