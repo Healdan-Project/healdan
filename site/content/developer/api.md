@@ -95,7 +95,7 @@ The answer is `201`:
   "id": 12,
   "name": "Word on Office PC",
   "expiresAt": "2027-10-24T09:15:00Z",
-  "user": { "id": 7, "username": "pnair", "name": "Priya Nair", "email": "priya.nair@ashcombe-reeve.example", "language": "en", "admin": false }
+  "user": { "id": 7, "username": "pnair", "name": "Priya Nair", "email": "priya.nair@ashcombe-reeve.example", "language": "en", "admin": false, "hasPassword": true }
 }
 ```
 
@@ -117,6 +117,9 @@ curl -s "$BASE/api/v1/me" -H "Authorization: Bearer $TOKEN"
   it can sign in (see [Signing In Through a Provider](#signing-in-through-a-provider)).
 - **A refused sign-in:** `401 sign-in-failed` never says whether the username or the password was wrong, or that
   the account can't sign in. `401 password-expired` means the password has to be changed in the web page first.
+- **`hasPassword`** says whether the account signs in with a password of Healdan's own, which it can change (see
+  [Changing Your Own Password](#changing-your-own-password)). It's false for an account linked to a sign-in
+  provider.
 
 ## Signing In Through a Provider
 
@@ -130,13 +133,18 @@ When an administrator turns a sign-in provider on, such as Microsoft Entra ID, `
   "labels": { "matter": "Matter", "matters": "Matters" },
   "signIn": ["password", "provider"],
   "providers": [{ "id": "entra", "label": "Sign In with Microsoft" }],
-  "passwordLabel": "Sign In with a Password"
+  "passwordLabel": "Sign In with a Password",
+  "secureAddress": "https://healdan.example"
 }
 ```
 
 - **`providers`** are the providers people can sign in through, in the order their buttons go in. With none on,
   it's empty and `signIn` is `["password"]`. A client shows a button for each, labelled with its `label`, and
   the password form behind a link labelled `passwordLabel`.
+- **`secureAddress`** is where Healdan's web pages work, when that address starts with `https://`: the public
+  address (`LOGICALDOC_PUBLIC_URL`), or, when there's none, the address the request was made to, with the install's
+  path and no slash at the end. It's null when there's no such address. The apps' page for an address that isn't
+  secure offers it.
 - **An account that signs in through a provider has no password.** A password sign-in for it gets
   `401 sign-in-failed`, in the same words as a wrong password, so the answer doesn't say the account is linked.
 
@@ -818,7 +826,7 @@ GET /api/v1/emails?messageId=abc123%40mail.example.com&messageId=%3Cdef456%40mai
     {
       "messageId": "abc123@mail.example.com",
       "copies": [
-        { "document": { "type": "document", "docNumber": 1234, … }, "address": "https://healdan.example/frontend.jsp?docId=5678" }
+        { "document": { "type": "document", "docNumber": 1234, … }, "address": "https://healdan.example/app/doc/1234" }
       ]
     },
     { "messageId": "def456@mail.example.com", "copies": [] }
@@ -833,9 +841,9 @@ GET /api/v1/emails?messageId=abc123%40mail.example.com&messageId=%3Cdef456%40mai
   copies. No `messageId`, or more than 100, is `400`.
 - **The copies** are the documents the caller can read, oldest first. A deleted document and a shortcut are left
   out, and so is a document from before Healdan with no numeric doc #, as in every list.
-- **`address`** is where the web page opens the document: the server's public address (`LOGICALDOC_PUBLIC_URL`),
-  or, when there is none, the address the request was made to, then `/frontend.jsp?docId=` and the document's
-  internal id. It lets a client link to a copy without knowing that id. It isn't the doc #, which `docNumber` gives.
+- **`address`** is where the User app opens the document: the server's public address (`LOGICALDOC_PUBLIC_URL`),
+  or, when there is none, the address the request was made to, then `/app/doc/` and the doc #. A client links to
+  it as it is.
 
 ### Filing an Email and Its Attachments
 
@@ -988,6 +996,39 @@ limits ([Healdan Settings](../../admin/healdan-settings/#the-sign-in-throttle)).
 - **A request with a token** can get `429` too, while its network address is blocked.
 - **A token that no longer works** doesn't count against anyone, so an old token left in a client doesn't block
   its user.
+- **A wrong current password at [Change Password](#changing-your-own-password)** counts as a wrong password at
+  sign-in.
+
+## Changing Your Own Password
+
+`POST /me/password` changes the caller's own password, as the apps' **Change Password…** does:
+
+```text
+POST /api/v1/me/password
+Content-Type: application/json
+X-Healdan-Client: web
+
+{"currentPassword": "…", "newPassword": "…"}
+```
+
+It works only from Healdan's own pages, on the web session (see [Two Ways In](#two-ways-in)): with a device token
+it's `403 web-session-only`, so a stolen token can't take the account over. The answer is `204`. Then:
+
+- **Every device token of the account is revoked,** so the Healdan Helper and other clients ask for the new
+  password, and the account's other open sessions on the server are closed. The page that changed it stays
+  signed in.
+- **The change is in the account's history,** as a change in the Classic Interface is.
+
+A refusal changes nothing. The checks run in this order:
+
+| Answer | When |
+|---|---|
+| `409 refused` | The account signs in through a provider (`hasPassword` is false), or the session was opened as another account (`theirname>yourname`). |
+| `422 validation`, `required` | `currentPassword` or `newPassword` is missing or empty. |
+| `429 too-many-attempts` | The [sign-in throttle](#the-sign-in-throttle) blocks the account, with the wait in `detail`. |
+| `422 validation`, `wrong` | `currentPassword` isn't the account's. It counts as a wrong password at sign-in, so five in a row block the account everywhere for 15 minutes; the page stays signed in. |
+| `422 validation`, `weak` | `newPassword` breaks one of the install's password rules: an entry for each rule, its `detail` the rule's sentence. |
+| `422 validation`, `used-before` | The account has had `newPassword` before, its current password included. `detail` says when. |
 
 ## Calling the API from Another Origin
 

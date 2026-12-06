@@ -175,6 +175,11 @@ Healdan's migrations and setup steps on it.
 - Their `context.properties` is `healdan-core`'s test copy, which the build copies in. Its public address,
   `server.url`, is `http://localhost:8080`, which is where `ApiCall` sends a request unless a test names another
   with `server(...)`: the sign-in pages send a start on any other name to the public address first.
+- **`OwnPasswordResourceTest`** checks the person's own Change Password (`POST /v1/me/password`): the change, the
+  device tokens revoked and the other sessions closed while the page that changed it stays signed in, each refusal,
+  and a wrong current password counted by the sign-in throttle, so that after five in a row even the right password
+  is `429`, here and at sign-in. The throttle is on in every test (the `throttle-signin` seed), so a test that needs
+  more wrong passwords than that makes its own account.
 - **`AddinResourceTest`** checks the Office add-in's pages and manifest: the files served, the Content Security Policy,
   and a manifest that names the server's own address. `/api/addin/` isn't JSON API, so `Contract` and
   `RouteCoverageTest` leave it out, as they do `/docs`.

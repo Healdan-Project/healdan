@@ -726,6 +726,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     the commit has its session in the pool by then. It never throws. Disable and Reset Password call it once they've
     committed, and Sign Out Everywhere once it has revoked the device tokens. M4's account linking (`SignInAccounts`)
     closes an account's sessions, those it opened as another account, and those its API keys opened, through it too.
+    The person's own Change Password (`POST /v1/me/password`, `healdan-api`'s `OwnPasswordResource`) calls
+    `closeAllBut`, which leaves open the session that changed it.
   - **Temporary passwords** are `TemporaryPasswords` (`com.logicaldoc.healdan.signin`), which New User, Reset Password
     and unlinking an account from its sign-in provider (`SignInAdmin`) share. `make` makes one and checks it against the
     tenant's password rules, before the change's transaction, with a second try; `email` sends each in LogicalDOC's
