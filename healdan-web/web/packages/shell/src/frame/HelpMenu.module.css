@@ -1,0 +1,13 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The icon in a box the size of the person's avatar (PersonMenu.module.css), centred in it, so the two buttons beside
+   each other on the top bar match: an icon alone in a button sits on the text's baseline, below the middle */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  vertical-align: middle;
+}
