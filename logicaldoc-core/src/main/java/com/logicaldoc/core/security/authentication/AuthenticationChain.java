@@ -116,12 +116,13 @@ public class AuthenticationChain extends AbstractAuthenticator {
         if (StringUtils.isNotEmpty(impersonatedUsername) && user != null)
             try {
                 User impersonatedUser = UserDAO.get().findByUsername(impersonatedUsername, true);
+                // Healdan edit: an allowed sign-in as another account is info, a refused one a warning
                 if (!impersonatedUser.getImpersonators().contains(user.getUsername())) {
-                    log.error("User {} not allowed to impersonate {}", user, impersonatedUser);
+                    log.warn("User {} not allowed to impersonate {}", user, impersonatedUser);
                     errors.add(new ForbiddenImpersonationException(user.getUsername(), impersonatedUsername));
                     user = null;
                 } else {
-                    log.error("User {} impersonates {}", user, impersonatedUser);
+                    log.info("User {} impersonates {}", user, impersonatedUser);
                     impersonatedUser.setImpersonator(user.getUsername());
                     user = impersonatedUser;
                 }

@@ -29,13 +29,16 @@ import com.logicaldoc.core.folder.HibernateFolderDAO;
 import com.logicaldoc.core.parser.CatchAllParser;
 import com.logicaldoc.core.parser.ParserFactory;
 import com.logicaldoc.core.parser.TXTParser;
+import com.logicaldoc.core.security.authentication.AuthenticationChain;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * A normal event is logged as information: a warning means something unusual
  * happened. CE logged a folder's delete, and a file read through its PDF
- * conversion for want of a parser of its own, as warnings.
+ * conversion for want of a parser of its own, as warnings, and signing in as
+ * another account as an error, whether allowed or refused.
  */
 public class NormalEventsInfoTest extends AbstractCoreTestCase {
 
@@ -102,8 +105,40 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
         }
     }
 
+    /** Signing in as another account, as that account allows, is info */
+    @Test
+    public void testAnAllowedImpersonation() throws Exception {
+        UserDAO.get().jdbcUpdate("insert into ld_impersonator(ld_userid, ld_username) values (2, 'admin')");
+
+        try (LogCapture log = new LogCapture(AuthenticationChain.class)) {
+            User user = Context.get(AuthenticationChain.class).authenticate("admin>boss", "admin");
+
+            assertEquals("boss", user.getUsername());
+            assertEquals("admin", user.getImpersonator());
+            assertTrue(log.getLines().toString(), log.getLines().contains("INFO User admin impersonates boss"));
+            assertNoWarning(log);
+        }
+    }
+
     /**
-     * The server's log.xml lets both classes' info through to dms.log: the
+     * Signing in as another account that doesn't allow it is refused, and a
+     * warning, as a failed sign-in is, not an error: the Admin app's Errors
+     * screen catches every error the server logs
+     */
+    @Test
+    public void testARefusedImpersonation() throws Exception {
+        try (LogCapture log = new LogCapture(AuthenticationChain.class)) {
+            assertNull(Context.get(AuthenticationChain.class).authenticate("admin>boss", "admin"));
+
+            assertTrue(log.getLines().toString(),
+                    log.getLines().contains("WARN User admin not allowed to impersonate boss"));
+            assertTrue(log.getLines().toString(),
+                    log.getLines().stream().noneMatch(line -> level(line).isMoreSpecificThan(Level.ERROR)));
+        }
+    }
+
+    /**
+     * The server's log.xml lets these classes' info through to dms.log: the
      * nearest configured logger lets info through, and each logger up to the
      * root passes it on, as the root writes dms.log
      */
@@ -120,7 +155,7 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
         Element root = (Element) xml.getElementsByTagName("Root").item(0);
         assertTrue("the root writes dms.log", refs(root).contains("DMS"));
 
-        for (Class<?> source : List.of(HibernateFolderDAO.class, ParserFactory.class)) {
+        for (Class<?> source : List.of(HibernateFolderDAO.class, ParserFactory.class, AuthenticationChain.class)) {
             String level = null;
             for (String n = source.getName(); !n.isEmpty();
                     n = n.contains(".") ? n.substring(0, n.lastIndexOf('.')) : "") {
@@ -157,7 +192,11 @@ public class NormalEventsInfoTest extends AbstractCoreTestCase {
     /** Nothing at warn or above: no WARN, ERROR or FATAL */
     private static void assertNoWarning(LogCapture log) {
         assertTrue(log.getLines().toString(),
-                log.getLines().stream().map(line -> Level.toLevel(line.substring(0, line.indexOf(' '))))
-                        .noneMatch(level -> level.isMoreSpecificThan(Level.WARN)));
+                log.getLines().stream().noneMatch(line -> level(line).isMoreSpecificThan(Level.WARN)));
+    }
+
+    /** A captured line's level */
+    private static Level level(String line) {
+        return Level.toLevel(line.substring(0, line.indexOf(' ')));
     }
 }
