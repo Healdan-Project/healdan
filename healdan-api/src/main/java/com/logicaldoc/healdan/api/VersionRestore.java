@@ -41,7 +41,7 @@ final class VersionRestore {
 
 	private static final Logger log = LoggerFactory.getLogger(VersionRestore.class);
 
-	/** The new version's comment, with the version restored as the Versions tab shows it */
+	/** The new version's comment, with the version restored as the Versions tab shows it ({@link #shown}) */
 	static final String COMMENT = "Restored from Version %s";
 
 	static final String ALREADY_CURRENT = "already-current";
@@ -71,10 +71,14 @@ final class VersionRestore {
 	 * </ol>
 	 * The old file is then read from the store ({@code 503
 	 * storage-unreachable} when it can't be), and the document checked out to
-	 * the caller and checked in with it, numbered as a snapshot. A rule that
+	 * the caller and checked in with it as a new version, the next major
+	 * number, as Upload New Version makes one: the Versions tab names a
+	 * version by its major number, so the file restored is a new Version at
+	 * the top (spec section 5.1). A rule that
 	 * refuses the check-in ({@code 409 refused}, or {@code 409 already-filed}
 	 * for an email the matter holds elsewhere) or any other failure after the
-	 * check-out releases it, so the document is never left held.
+	 * check-out releases it, so the document is never left held, and a
+	 * {@code 500} that says what's left says it of the restore.
 	 *
 	 * @param docNumber the doc #
 	 * @param version a row's {@code version}, as the timeline lists it
@@ -113,13 +117,13 @@ final class VersionRestore {
 		try {
 			// Before the check-out, so storage that can't be reached leaves nothing to release
 			copy(document.getId(), old.fileVersion(), file);
-			// As a save from the app that isn't marked a new version (spec section 5.1)
-			String stamped = VersionResource.stamp(document, docNumber, file, name, false);
+			// A new version, as Upload New Version makes (spec section 5.1)
+			String stamped = VersionResource.stamp(document, docNumber, file, name, true);
 			CheckoutResource.checkOut(document.getId(), session);
 			boolean checkedIn = false;
 			try {
-				VersionResource.checkIn(document.getId(), docNumber, file, name, false, COMMENT.formatted(version),
-						session);
+				VersionResource.checkIn(document.getId(), docNumber, file, name, true,
+						COMMENT.formatted(shown(version)), session, VersionResource.Storing.RESTORE);
 				checkedIn = true;
 			} finally {
 				if (!checkedIn)
@@ -149,6 +153,15 @@ final class VersionRestore {
 					.conflict("checked-out",
 							"Document #%d is checked out to you. Check it in or release it first.".formatted(docNumber))
 					.with("hold", ApiViews.heldOn(ApiViews.hold(document), document, user));
+	}
+
+	/**
+	 * @param version a version, such as {@code 2.0} or {@code 2.1}
+	 * @return it as the Versions tab shows it: a whole number without its
+	 *         {@code .0} ({@code 2}), any other as it is
+	 */
+	static String shown(String version) {
+		return version.endsWith(".0") ? version.substring(0, version.length() - 2) : version;
 	}
 
 	/**

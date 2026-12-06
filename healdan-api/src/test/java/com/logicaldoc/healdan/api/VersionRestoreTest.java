@@ -93,15 +93,17 @@ public class VersionRestoreTest extends ApiTestCase {
 
 		ApiResponse restored = restore(token, d, "1.1");
 
+		// A new Version at the top, as Upload New Version makes
 		assertEquals(restored.toString(), 200, restored.status());
-		assertEquals("1.5", restored.json().path("version").textValue());
-		assertEquals("1.5", restored.json().path("fileVersion").textValue());
+		assertEquals("2.0", restored.json().path("version").textValue());
+		assertEquals("2.0", restored.json().path("fileVersion").textValue());
 		assertTrue(restored.json().path("hold").isNull());
 		JsonNode versions = versions(token, d);
 		assertEquals(rows + 1, versions.size());
 		JsonNode top = versions.get(0);
-		assertEquals("1.5", top.path("version").textValue());
-		assertEquals("1.5", top.path("fileVersion").textValue());
+		assertEquals("2.0", top.path("version").textValue());
+		assertEquals("2.0", top.path("fileVersion").textValue());
+		assertEquals("version", top.path("kind").textValue());
 		assertEquals("Restored from Version 1.1", top.path("comment").textValue());
 		assertEquals(clerk.getId(), top.path("by").path("id").asLong());
 		// Nothing between is lost
@@ -141,10 +143,10 @@ public class VersionRestoreTest extends ApiTestCase {
 		ApiResponse restored = restore(token, d, "1.1");
 
 		assertEquals(restored.toString(), 200, restored.status());
-		assertEquals("1.3", restored.json().path("fileVersion").textValue());
+		assertEquals("2.0", restored.json().path("fileVersion").textValue());
 		byte[] stored = content(token, d, null);
-		assertEquals("#%d v1.3".formatted(n), StampFixtures.docxProperty(stored, PROPERTY));
-		assertEquals(List.of("#%d v1.3".formatted(n), "#%d v1.3".formatted(n)),
+		assertEquals("#%d v2.0".formatted(n), StampFixtures.docxProperty(stored, PROPERTY));
+		assertEquals(List.of("#%d v2.0".formatted(n), "#%d v2.0".formatted(n)),
 				StampFixtures.docxFieldTexts(stored, PROPERTY));
 		// The version restored keeps its own stamp
 		assertEquals("#%d v1.1".formatted(n), StampFixtures.docxProperty(content(token, d, "1.1"), PROPERTY));
@@ -167,6 +169,8 @@ public class VersionRestoreTest extends ApiTestCase {
 		assertEquals("a.txt", restored.json().path("name").textValue());
 		assertEquals("a.txt", DocumentDAO.get().findById(d.getId()).getFileName());
 		assertArrayEquals(bytes("one"), content(token, d, null));
+		// Named as the Versions tab names a whole version
+		assertEquals("Restored from Version 1", versions(token, d).get(0).path("comment").textValue());
 	}
 
 	@Test
@@ -311,6 +315,51 @@ public class VersionRestoreTest extends ApiTestCase {
 	}
 
 	@Test
+	public void aFailedCheckInSaysWhatsLeftOfTheRestore() throws Exception {
+		Document d = savedThreeTimes();
+		String token = signIn(clerk);
+		List<String> versions = versionNumbers(token, d);
+
+		// Neither the document nor its version record can be written, so CE's check-in fails part-way
+		ApiResponse failed = restoreFailing(token, d, "1.1", List.of("ld_version", "ld_document"));
+
+		assertEquals(failed.toString(), 500, failed.status());
+		assertEquals("server-error", failed.code());
+		assertEquals("Document #%d's restore wasn't stored: it's as it was. Try the restore again.".formatted(number(d)),
+				failed.json().path("detail").textValue());
+		Document after = DocumentDAO.get().findById(d.getId());
+		assertEquals(DocumentStatus.UNLOCKED, after.getStatus());
+		assertNull(after.getLockUserId());
+		assertEquals("1.4", after.getFileVersion());
+		assertArrayEquals(bytes("four"), content(token, d, null));
+		assertEquals(versions, versionNumbers(token, d));
+
+		// Tried again, it's stored
+		ApiResponse again = restore(token, d, "1.1");
+		assertEquals(again.toString(), 200, again.status());
+		assertEquals("2.0", again.json().path("fileVersion").textValue());
+	}
+
+	@Test
+	public void aRestoreWithoutItsVersionRecordSaysSo() throws Exception {
+		Document d = savedThreeTimes();
+		String token = signIn(clerk);
+
+		// CE checks the file in, but can't write its version record
+		ApiResponse failed = restoreFailing(token, d, "1.1", List.of("ld_version"));
+
+		assertEquals(failed.toString(), 500, failed.status());
+		assertEquals("server-error", failed.code());
+		assertEquals(("Document #%d's restore wasn't stored completely: its content is the version restored, as "
+				+ "version 2.0, but that version isn't in its timeline. Try the restore again.").formatted(number(d)),
+				failed.json().path("detail").textValue());
+		Document after = DocumentDAO.get().findById(d.getId());
+		assertEquals(DocumentStatus.UNLOCKED, after.getStatus());
+		assertNull(after.getLockUserId());
+		assertArrayEquals(bytes("two"), content(token, d, null));
+	}
+
+	@Test
 	public void anUnreachableStoreLeavesNoCheckOut() throws Exception {
 		Document d = savedThreeTimes();
 		String token = signIn(clerk);
@@ -361,6 +410,23 @@ public class VersionRestoreTest extends ApiTestCase {
 
 	private ApiResponse restore(String token, Document d, String version) {
 		return post(path(d, version)).token(token).send();
+	}
+
+	/**
+	 * Restores while the tables refuse a row with a restore's comment. A
+	 * check, not a narrower column as SaveTest's, as changing a column's type
+	 * breaks the plans the pool's connections have cached for reading it.
+	 */
+	private ApiResponse restoreFailing(String token, Document d, String version, List<String> tables) {
+		for (String table : tables)
+			jdbc().execute("alter table " + table
+					+ " add constraint no_restore check (ld_comment not like 'Restored from%') not valid");
+		try {
+			return restore(token, d, version);
+		} finally {
+			for (String table : tables)
+				jdbc().execute("alter table " + table + " drop constraint no_restore");
+		}
 	}
 
 	private static String path(Document d, String version) {

@@ -781,9 +781,11 @@ new version, at the top of its timeline, and answers `200` with the document. No
 a row's `version` from `GET /documents/{docNumber}/versions`, and the file restored is that row's `fileVersion`, so a
 row that kept its file (a change of properties, a move or a rename) restores the file it shows.
 
-It's stored as a save is: a snapshot (2.1 becomes 2.2), stamped with its new number when it's a Word or LibreOffice
-file that carries the doc ID (see [Doc IDs in Word and LibreOffice Files](#doc-ids-in-word-and-libreoffice-files)),
-with the comment `Restored from Version {version}`. The document's properties, name and folder don't change, but a
+It's stored as a save is, as a new version: the next major number, as `kind: version` makes (2.2 becomes 3.0), since
+a version is named by its major number. It's stamped with its new number when it's a Word or LibreOffice file that
+carries the doc ID (see [Doc IDs in Word and LibreOffice Files](#doc-ids-in-word-and-libreoffice-files)), and has the
+comment `Restored from Version {n}`, `{n}` being the row's `version` without a final `.0` (`1.1`, or `1` for
+`1.0`). The document's properties, name and folder don't change, but a
 name whose extension isn't the old file's takes the old one, as the content is that kind again: restoring version 1.0
 of a `Lease.doc` that's now `Lease.docx` makes it `Lease.doc` again.
 
@@ -799,7 +801,9 @@ The checks run in this order, and the first that fails gives the answer, changin
 Storage that can't be reached is `503 storage-unreachable`. The restore checks the document out to you and checks it
 in with the file. A rule that refuses the check-in is `409 refused`, or `409 already-filed` when the old file is an
 email of another message that the document's matter holds in a copy you can read; the document is left as it was.
-Whatever fails, the check-out the restore made is released, so the document is never left held.
+Whatever fails, the check-out the restore made is released, so the document is never left held. A restore the server
+can't store is `500 server-error`, whose `detail` says what's left: the document as it was, or its content the file
+restored, as a version that isn't in its timeline. Either way you can try the restore again.
 
 ## Filing Email
 

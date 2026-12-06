@@ -117,8 +117,9 @@ version at the top. Nothing between is lost.
 - It is a save, and follows the save's rules (`VersionResource.save`): the document's lock, the retry when another
   write overtakes it, the doc ID stamp in the file (the restored file is stamped with the new version, as an upload
   is), and the email once-per-matter check on a check-in.
-- The new version is numbered as a save from the app that isn't marked major (`VersionResource.nextVersion`); the
-  builder checks which the app's saves use and matches it.
+- The new version is a new major version (`VersionResource.nextVersion(document, true)`), as Upload New Version
+  makes (`kind: version`): the Versions tab names a version by its major number, so the restored file is a new
+  Version at the top (in the approved mockup, Version 2 becomes Version 4).
 - Its comment is set by the server: `Restored from Version {n}`, with `{n}` as the Versions tab shows that version.
 - **(call, D16)** The document's properties, name and folder don't change. If the old file's extension differs from
   the document's current one (a `.doc` that later became a `.docx`), the document's name takes the old extension, as

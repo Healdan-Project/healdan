@@ -2118,9 +2118,11 @@ paths:
 
         The file restored is the row's `fileVersion`, so a row that kept its
         file (a change of properties, a move or a rename) restores the file
-        it shows. It's stored as a save is, as a snapshot (2.1 becomes 2.2),
-        with the comment `Restored from Version {version}`, and stamped with
-        its new number as a save's file is (see `saveVersion`). The
+        it shows. It's stored as a save is, as a new version, the next major
+        number, as `kind: version` makes (2.2 becomes 3.0), with the comment
+        `Restored from Version {n}`, `{n}` being the row's `version` without
+        a final `.0` (`1.1`, or `1` for `1.0`), and stamped with its new
+        number as a save's file is (see `saveVersion`). The
         document's properties, name and folder don't change, but when the
         old file's extension isn't the document's, the name takes the old
         one, as the content is that kind again: version 1.0 of a `Lease.doc`
@@ -2152,7 +2154,11 @@ paths:
         document's matter already holds in a copy the caller can read.
         Either way the document is left as it was. After those, and after
         any other failure, the check-out the restore made is released, so
-        the document is never left held.
+        the document is never left held. When the server can't store the
+        restore, the answer is `500 server-error`, and its `detail` says
+        what's left: the document as it was, or its content the file
+        restored, as a version that isn't in its timeline. Either way the
+        restore can be tried again.
       tags: [Documents]
       parameters:
         - $ref: '#/components/parameters/DocNumber'

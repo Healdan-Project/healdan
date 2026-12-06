@@ -79,7 +79,7 @@
 ```
 
 - [ ] **Step 2: Run** `mvn -pl healdan-api test -Dtest=VersionRestoreTest`. Expected: FAIL, 404 for the route.
-- [ ] **Step 3: Implement `VersionRestore.restore`.** Under `DocumentLocks.withLock`: the checks in spec §5.2's order; read the old `fileVersion`'s file from the store to a temp file; check out; check in through the same private path `save` uses (so the retry, the stamp and `nextVersion(document, false)` apply; confirm the app's saves pass `major=false`, and match what they pass); `try/finally` that releases the check-out it made if the check-in didn't complete. Do not call `DocumentManager.promoteVersion`.
+- [ ] **Step 3: Implement `VersionRestore.restore`.** Under `DocumentLocks.withLock`: the checks in spec §5.2's order; read the old `fileVersion`'s file from the store to a temp file; check out; check in through the same private path `save` uses (so the retry, the stamp and `nextVersion(document, true)` apply: a restore is a new major version, as Upload New Version's `kind: version` makes, since the Versions tab names a version by its major number); `try/finally` that releases the check-out it made if the check-in didn't complete. Do not call `DocumentManager.promoteVersion`.
 - [ ] **Step 4: Add the route to `VersionResource`, the contract (with `already-current` in the code examples) and `api.md`'s Errors table and a "Restoring a Version" section.**
 - [ ] **Step 5: Run** `mvn -pl healdan-api test -Dtest='VersionRestoreTest,RouteCoverageTest,ContractTest,SaveTest'`. Expected: PASS.
 - [ ] **Step 6: Commit** `Restore an earlier version's file as a new version`.

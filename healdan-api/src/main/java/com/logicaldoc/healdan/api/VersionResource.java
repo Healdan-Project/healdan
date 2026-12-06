@@ -94,6 +94,14 @@ public class VersionResource {
 
 	static final String VERSION_MOVED = "version-moved";
 
+	/** What a check-in stores, which an answer that says what's left of it names */
+	enum Storing {
+		/** New content, from a save */
+		SAVE,
+		/** An earlier version's file ({@link VersionRestore}), whose check-out is released after a failure */
+		RESTORE
+	}
+
 	/** The longest comment CE stores ({@code ld_version.ld_comment}) */
 	private static final int MAX_COMMENT_LENGTH = 1000;
 
@@ -287,7 +295,8 @@ public class VersionResource {
 				// So that if the check-in is refused, the check-out it leaves is this device's
 				devices.record(DocumentDAO.get().findById(document.getId()), caller.token(), app);
 			}
-			DocumentFuture checkedIn = checkIn(document.getId(), docNumber, upload, name, major, comment, session);
+			DocumentFuture checkedIn = checkIn(document.getId(), docNumber, upload, name, major, comment, session,
+					Storing.SAVE);
 			// The check-in's own version, as the web page can store newer content before the document is read again
 			Version stored = VersionDAO.get().findByVersion(document.getId(), checkedIn.getObject().getVersion());
 
@@ -365,6 +374,8 @@ public class VersionResource {
 	 * fails otherwise, as on PostgreSQL once a failed write has ended CE's
 	 * transaction ({@link #confirmStoredAfter}).
 	 *
+	 * @param storing what the check-in stores, which the answer that says
+	 *        what's left names
 	 * @return CE's check-in, once its version record is written
 	 * @throws ApiProblem {@code 500 server-error} ({@link #confirmStored})
 	 *         when the save still wasn't stored
@@ -374,7 +385,7 @@ public class VersionResource {
 	 *         version record
 	 */
 	static DocumentFuture checkIn(long docId, long docNumber, File upload, String name, boolean major,
-			String comment, Session session) throws Exception {
+			String comment, Session session, Storing storing) throws Exception {
 		User user = session.getUser();
 		Document read = DocumentDAO.get().findById(docId);
 		String before = read.getVersion();
@@ -390,7 +401,7 @@ public class VersionResource {
 			} catch (PersistenceException | RuntimeException | ExecutionException e) {
 				if (!CheckoutResource.overtaken(e)) {
 					// Such as CE's next statement, once a failed write ended its transaction on PostgreSQL
-					confirmStoredAfter(e, docId, docNumber, before, user);
+					confirmStoredAfter(e, docId, docNumber, before, user, storing);
 					throw e;
 				}
 				if (tries < CheckoutResource.TRIES && asRead(docId, before, hold)) {
@@ -398,7 +409,7 @@ public class VersionResource {
 					continue;
 				}
 				// Says what's left
-				confirmStored(docId, docNumber, before, user);
+				confirmStored(docId, docNumber, before, user, storing);
 				throw e;
 			}
 			Document after = DocumentDAO.get().findById(docId);
@@ -410,7 +421,7 @@ public class VersionResource {
 				break;
 			log.info("Checking in document {} again, as another write overtook the check-in in its flush", docId);
 		}
-		confirmStored(docId, docNumber, before, user);
+		confirmStored(docId, docNumber, before, user, storing);
 		return checkedIn;
 	}
 
@@ -517,20 +528,35 @@ public class VersionResource {
 	 * @throws PersistenceException error at data layer
 	 */
 	static void confirmStored(long docId, long docNumber, String before, User user) throws PersistenceException {
+		confirmStored(docId, docNumber, before, user, Storing.SAVE);
+	}
+
+	/**
+	 * As {@link #confirmStored(long, long, String, User)}, in the words of
+	 * what the check-in stored. A restore's answer says nothing of the hold,
+	 * as the restore releases its check-out after it, and asks for the
+	 * restore again.
+	 *
+	 * @param storing what the check-in stored; ignored for a filing
+	 */
+	static void confirmStored(long docId, long docNumber, String before, User user, Storing storing)
+			throws PersistenceException {
 		Document after = DocumentDAO.get().findById(docId);
 		boolean moved = after != null && !Objects.equals(before, after.getVersion());
 		if (moved && VersionDAO.get().findByVersion(docId, after.getVersion()) != null)
 			return;
 
 		boolean filed = before == null;
+		boolean restore = !filed && storing == Storing.RESTORE;
+		String what = filed ? "filing" : restore ? "restore" : "save";
 		// CE stores the new version before its file, and puts the document back only when the store throws an
 		// IOException: so the file is looked for before the answer says the content is the file sent
 		boolean fileMissing = moved && !Store.get()
 				.exists(StoreResource.builder().docId(docId).fileVersion(after.getFileVersion()).build());
-		log.error("The {} of document #{} (id {}) wasn't stored: the document is at version {}, which {}",
-				filed ? "filing" : "save", docNumber, docId, after != null ? after.getVersion() : null,
+		log.error("The {} of document #{} (id {}) wasn't stored: the document is at version {}, which {}", what,
+				docNumber, docId, after != null ? after.getVersion() : null,
 				fileMissing ? "has neither its file nor a version record"
-						: moved ? "has no version record" : "is the version before the save");
+						: moved ? "has no version record" : "is the version before the " + what);
 		String stored;
 		if (filed && fileMissing)
 			stored = "Document #%d was filed, but neither its file nor its version %s was stored."
@@ -539,17 +565,24 @@ public class VersionResource {
 			stored = "Document #%d was filed, but its version %s isn't in its timeline. Its content is the file sent."
 					.formatted(docNumber, after != null ? after.getVersion() : null);
 		else if (fileMissing)
-			stored = ("Document #%d's save wasn't stored: the document is at version %s, but that version's file "
-					+ "wasn't stored, and it isn't in its timeline.").formatted(docNumber, after.getVersion());
+			stored = ("Document #%d's %s wasn't stored: the document is at version %s, but that version's file "
+					+ "wasn't stored, and it isn't in its timeline.").formatted(docNumber, what, after.getVersion());
+		else if (restore && moved)
+			stored = ("Document #%d's restore wasn't stored completely: its content is the version restored, as "
+					+ "version %s, but that version isn't in its timeline.").formatted(docNumber, after.getVersion());
+		else if (restore)
+			stored = "Document #%d's restore wasn't stored: it's as it was.".formatted(docNumber);
 		else if (moved)
 			stored = ("Document #%d's save wasn't stored completely: its content is the file sent, as version %s, but "
 					+ "that version isn't in its timeline.").formatted(docNumber, after.getVersion());
 		else
 			stored = "Document #%d's save wasn't stored: its content is as it was.".formatted(docNumber);
-		// Filing checks the document out only after this
-		String hold = after != null && ApiViews.checkedOutBy(after, user) ? " It's still checked out to you."
-				: " It isn't checked out to you.";
-		String next = !filed ? " Send the save again."
+		// Filing checks the document out only after this, and a restore releases its check-out after it
+		String hold = restore ? ""
+				: after != null && ApiViews.checkedOutBy(after, user) ? " It's still checked out to you."
+						: " It isn't checked out to you.";
+		String next = restore ? " Try the restore again."
+				: !filed ? " Send the save again."
 				: fileMissing ? " Delete it, then file the document again." : " Don't file it again.";
 		throw new ApiProblem(500, "server-error", stored + hold + next);
 	}
@@ -575,17 +608,27 @@ public class VersionResource {
 	 *         caller then throws the failure, as before.
 	 */
 	static void confirmStoredAfter(Throwable failure, long docId, long docNumber, String before, User user) {
+		confirmStoredAfter(failure, docId, docNumber, before, user, Storing.SAVE);
+	}
+
+	/**
+	 * As {@link #confirmStoredAfter(Throwable, long, long, String, User)}, in
+	 * the words of what the check-in stored
+	 * ({@link #confirmStored(long, long, String, User, Storing)})
+	 */
+	static void confirmStoredAfter(Throwable failure, long docId, long docNumber, String before, User user,
+			Storing storing) {
 		if (!readsBack(failure))
 			return;
 		try {
-			confirmStored(docId, docNumber, before, user);
+			confirmStored(docId, docNumber, before, user, storing);
 		} catch (ApiProblem whatsLeft) {
 			/*
 			 * It answers in the failure's place, which nothing else then logs. PostgreSQL's message can quote the
 			 * row, with the file's name, which may be an email's subject or an attachment's name, so the error line
 			 * names only the causes' classes and codes, and the stack, with the messages, is at debug
 			 */
-			String what = before == null ? "filing" : "save";
+			String what = before == null ? "filing" : storing == Storing.RESTORE ? "restore" : "save";
 			log.error("The {} of document #{} failed: {}", what, docNumber, causes(failure));
 			log.debug("The {} of document #{} failed", what, docNumber, failure);
 			throw whatsLeft;
