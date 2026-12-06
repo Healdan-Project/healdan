@@ -47,7 +47,7 @@ take it: see [Filing a Document](../../working-with-matters/filing-a-document/#d
 - **The File version column** in the Classic Interface's documents list shows the version the file was last saved as.
 - **The Versions tab** in the Classic Interface shows the same timeline. Preview or download any of them from there.
 
-![The details of Subscription Agreement – Draft.docx, # 31, selected in a folder's list: its name with the filled Favorites star, as it's one of your favourites, then the Preview, Open, Download, Copy Link and Check Out icons, and the Versions (3) tab chosen, a timeline newest first: Version 2, tagged Current, by Helen Ashcombe on 21 Nov 2026 at 16:00, then Version 1 with Latest 1.1 beside it, by Priya Nair on 15 Nov 2026 at 15:30, and its 1 Earlier button opened to show the version 1 snapshot under it on a dotted line, by Chris Doyle on 8 Nov 2026 at 14:30, each row with its Preview and Download icons and its person's initials](versions.png)
+![The details of Subscription Agreement – Draft.docx, # 31, selected in a folder's list: its name with the filled Favorites star, as it's one of your favourites, then the Preview, Open, Download, Copy Link and Check Out icons, and the Versions (3) tab chosen, a timeline newest first: Version 2, tagged Current, by Helen Ashcombe on 21 Nov 2026 at 16:00, then Version 1 with Latest 1.1 beside it, by Priya Nair on 15 Nov 2026 at 15:30, and its 1 Earlier button opened to show the version 1 snapshot under it on a dotted line, by Chris Doyle on 8 Nov 2026 at 14:30, each row with its Preview and Download icons, the two earlier rows with Restore after them, and its person's initials](versions.png)
 
 ## Restoring an Earlier Version
 
