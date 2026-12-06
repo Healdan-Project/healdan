@@ -366,6 +366,17 @@ export const enUS = {
   'person.admin': 'Admin',
   'person.classic': 'Classic Interface',
   'person.signOut': 'Sign Out',
+  // Change Password…, in both apps' person menus, for an account whose password is Healdan's own (not a sign-in
+  // provider's). The server says which of the firm's rules a new password breaks, in its own words.
+  'person.changePassword': 'Change Password…',
+  'password.title': 'Change Password',
+  'password.current': 'Current Password',
+  'password.new': 'New Password',
+  'password.confirm': 'Confirm New Password',
+  'password.mismatch': "This isn't the same as the new password.",
+  'password.note': 'Your Healdan Helper and any other signed-in devices will be signed out, and will ask for the new password. This window stays signed in.',
+  'password.change': 'Change Password',
+  'password.changed': 'Password changed. Your other devices will ask for it next time.',
   'devices.intro': "Each Mac where the Healdan Helper is signed in is listed here, and any other program you've signed in to Healdan's API with a password. This web page's own sign-in isn't listed: Sign Out ends it.",
   'devices.list': 'Signed-in Devices',
   'devices.name': 'Device',

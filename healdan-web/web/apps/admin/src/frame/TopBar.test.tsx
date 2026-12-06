@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { peopleKeys } from '../people/queries'
 import { expectNoAxeViolations } from '../test/axe'
+import { me } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 const bar = () => screen.getByRole('banner')
@@ -55,13 +58,36 @@ describe('The top bar', () => {
     await expectNoAxeViolations(document.body)
   })
 
-  it("has the person's menu: their name, Open Healdan, Classic Interface and Sign Out, and no Admin, which is where they are", async () => {
+  it("has the person's menu: their name, Change Password…, Open Healdan, Classic Interface and Sign Out, and no Admin, which is where they are", async () => {
     await renderApp('/')
     expect(within(bar()).queryByRole('link', { name: 'Open Healdan' })).toBeNull()
     const menu = await openMenu('Alex Morgan')
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Alex Morgan', 'Open Healdan', 'Classic Interface', 'Sign Out'])
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Alex Morgan', 'Change Password…', 'Open Healdan', 'Classic Interface', 'Sign Out'])
     expect(screen.getByRole('menuitem', { name: 'Open Healdan' }).getAttribute('href')).toBe('/app/')
     expect(screen.getByRole('menuitem', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
     await expectNoAxeViolations(document.body)
+  })
+
+  // The shell's Change Password (#345); its dialog's cases are the User app's (frame/ChangePassword.test.tsx)
+  it('offers no Change Password… to an account a sign-in provider holds the password of', async () => {
+    await renderApp('/', { 'GET /v1/me': { ...me, hasPassword: false } })
+    const menu = await openMenu('Alex Morgan')
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Alex Morgan', 'Open Healdan', 'Classic Interface', 'Sign Out'])
+  })
+
+  it("changes the person's password, and asks again for their own page's devices, which the change signed out", async () => {
+    const { api, queryClient } = await renderApp('/', { 'POST /v1/me/password': undefined })
+    queryClient.setQueryData(peopleKeys.devices(me.id), [])
+    fireEvent.click(within(await openMenu('Alex Morgan')).getByRole('menuitem', { name: 'Change Password…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Change Password' })
+    await userEvent.type(within(dialog).getByLabelText('Current Password'), 'old-one')
+    await userEvent.type(within(dialog).getByLabelText('New Password'), 'tide-lantern')
+    await userEvent.type(within(dialog).getByLabelText('Confirm New Password'), 'tide-lantern')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change Password' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change Password' })).toBeNull())
+    expect(api.callsTo('POST /v1/me/password')).toHaveLength(1)
+    expect(await screen.findByText('Password changed. Your other devices will ask for it next time.')).toBeTruthy()
+    expect(queryClient.getQueryState(peopleKeys.devices(me.id))?.isInvalidated).toBe(true)
   })
 })

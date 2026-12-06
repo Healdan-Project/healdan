@@ -47,7 +47,7 @@ export const keys = {
   // A search's pages by what was asked, and the counts of its filters' options apart from them
   search: (options: Record<string, unknown>) => ['search', options] as const,
   searchFacets: (options: Record<string, unknown>) => ['search', 'facets', options] as const,
-  devices: ['auth', 'tokens'] as const,
+  devices: shellKeys.devices,
   // A view of the Trash, in an order: everything under ['trash'] is asked again after a restore, a remove or a delete
   trash: (view: TrashViewName, sort?: TrashSort, order?: 'asc' | 'desc') => ['trash', view, sort, order] as const,
   suggest: (q: string) => ['suggest', q] as const,
