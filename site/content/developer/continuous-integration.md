@@ -251,8 +251,8 @@ The smoke test's step 9 runs the browser tests in Chromium, then in WebKit, one 
 That was about 16 minutes of each `Test` job's 32 (measured in December 2026), more than anything else in CI. So a
 pull request runs each browser on one architecture: Chromium on amd64 and WebKit on arm64, which `docker-image.yml`'s
 matrix names (`browsers`) and the `Smoke test` step hands to the smoke test as `SMOKE_BROWSERS`. The amd64 job does
-more besides (freeing disk space, and the Move test), and arm64 runs the browsers more slowly, so WebKit, the slower of
-the two, goes to arm64.
+more besides (the Move test, and freeing disk space on a runner short of it), and arm64 runs the browsers more slowly,
+so WebKit, the slower of the two, goes to arm64.
 
 The accessibility specs, `a11y.spec.ts` and `admin-a11y.spec.ts`, were about 4 of WebKit's 11 minutes on arm64, so a
 pull request that leaves the web apps alone runs them in Chromium alone: the `Smoke test` step sets
@@ -310,11 +310,15 @@ result (see [The Move's Test](../tests/#the-moves-test)).
 
 ### Disk Space on the amd64 Runner
 
-The amd64 runner starts with 14 to 20 GB free, depending on its image's version, and the Maven build, the image, the
-smoke stack (Keycloak included) and the .NET SDK use most of it. On 2026-11-02 a run on an older image ran out of disk
-in the smoke test, so `Test (amd64)` now starts with a "Free disk space (amd64)" step. It deletes the runner's Android
-SDK, Haskell, Swift and CodeQL, which no step uses, and prints the free space before and after, and how long it took.
-The arm64 runner hasn't run short, so its job doesn't.
+In November 2026 the amd64 runner started with 14 to 20 GB free, depending on its image's version, and the Maven
+build, the image, the smoke stack (Keycloak included) and the .NET SDK used most of it. On 2026-11-02 a run on an older
+image ran out of disk in the smoke test, so `Test (amd64)` starts with a "Free disk space (amd64)" step. It deletes the
+runner's Android SDK, Haskell, Swift and CodeQL, which no step uses, and prints the free space before and after, and
+how long it took.
+
+By December 2026 the runner's disk was 145 GB, with 85 to 88 GB free, and the deleting took 64 to 85 seconds of each
+run. So the step deletes only when the runner has less than 40 GB free, about twice what the job used, and otherwise
+says how much it found and deletes nothing. The arm64 runner hasn't run short, so its job has no such step.
 
 ## Things That Catch Upstream Syncs
 

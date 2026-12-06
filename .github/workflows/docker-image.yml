@@ -62,9 +62,9 @@ jobs:
       matrix:
         include:
           # browsers: the smoke test's step 9 on a pull request (SMOKE_BROWSERS below). amd64 does more besides step 9
-          # (the disk space, the Move test) and arm64 runs the browsers more slowly, so the slower browser, WebKit, goes
-          # to arm64, without the accessibility specs unless the pull request changes the web apps (SMOKE_SKIP_A11Y
-          # below).
+          # (the Move test, and freeing disk space on a runner short of it) and arm64 runs the browsers more slowly, so
+          # the slower browser, WebKit, goes to arm64, without the accessibility specs unless the pull request changes
+          # the web apps (SMOKE_SKIP_A11Y below).
           - arch: amd64
             runner: ubuntu-24.04
             browsers: chromium
@@ -88,13 +88,20 @@ jobs:
         id: changes
         run: bash .github/scripts/code-changed.sh
 
-      # The amd64 runner starts with 14 to 20 GB free, depending on its image's version, and the build, the image,
-      # the smoke stack's Keycloak and the .NET SDK use most of it: on 2026-11-02 a run on an older image ran out of
-      # disk in the smoke test. No step uses the SDKs and tool caches deleted here. The arm64 runner hasn't run short.
+      # In November 2026 the amd64 runner started with 14 to 20 GB free, depending on its image's version, and the
+      # build, the image, the smoke stack's Keycloak and the .NET SDK used most of it: on 2026-11-02 a run on an older
+      # image ran out of disk in the smoke test. In December 2026 its disk was 145 GB with 85 to 88 GB free, and the
+      # deleting took 64 to 85 seconds, so it deletes only on a runner with less than 40 GB free, about twice what the
+      # job used. No step uses the SDKs and tool caches deleted here. The arm64 runner hasn't run short.
       - name: Free disk space (amd64)
         if: steps.changes.outputs.code == 'true' && matrix.arch == 'amd64'
         run: |
           df -h /
+          free=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$free" -ge 40 ]; then
+            echo "$free GB free, so nothing is deleted"
+            exit 0
+          fi
           start=$SECONDS
           sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
           echo "Deleted in $((SECONDS - start)) s"
