@@ -326,9 +326,12 @@ given is killed, as M4's callback does.
 
 - **Who gets an email:** an account of the default tenant, found by `UserDAO.getUser` as sign-in finds it (so
   `login.ignorecase` applies), that is `DEFAULT` source (a provider account's password isn't Healdan's), not a system
-  account, enabled and with an email address. Anyone else: nothing is sent. The answer is `202` either way, and takes
-  the same path through the code as far as it can, so its timing says little (the email is sent after the answer, on
-  a thread of its own).
+  account, enabled and with an email address. Anyone else: nothing is sent. The answer is `202` either way, given
+  before the account is looked up: the lookup, the link and the email happen after it, on one background thread that
+  takes the requests in turn (at most 100 waiting), so its timing says nothing of the account (code review of #351).
+- **Per address:** while the sign-in throttle blocks the request's address, or once the address has asked ten times in
+  15 minutes, whatever the usernames, the answer is `429 too-many-attempts` and nothing is sent, so one address can't
+  make Healdan email every account (code review of #351).
 - **Only with a public address.** The link is built from the server's public address (`server.url`, which
   `LOGICALDOC_PUBLIC_URL` sets), under `PublicAddress`'s own rule (`https://`, or plain `http://` on this machine or
   while `HEALDAN_SIGNIN_ALLOW_HTTP` is set), never from the address the request named, which a forged `Host` header
@@ -341,7 +344,8 @@ given is killed, as M4's callback does.
 - **Offered** (`GET /v1/server`'s `forgotPassword`) only when all three hold; otherwise **Forgot Your Password?** isn't
   drawn, `/signin/forgot` says "Contact an administrator to reset your password." with Back to Sign In, and the route
   sends nothing.
-- **One live link per account:** a new request marks the account's unused links used, and a request less than a minute
+- **One live link per account:** a new request marks the account's unused links used, as does any change of the
+  account's password, however it's made (`PasswordResetUserListener`; code review of #351), and a request less than a minute
   after the account's last link sends nothing (so the answer can't be used to flood someone's inbox).
 - **The email:** CE's `psw.rec2` template through `OutgoingEmail.sendTemplate`, as `TemporaryPasswords` sends
   `psw.rec1`, in the account's language, `$url` the link, `$product` Healdan, `$user` the account, as CE's

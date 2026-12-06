@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
@@ -205,7 +206,8 @@ public class SessionResource {
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 
 		String account = HealdanThrottle.account(username);
-		if (!PasswordChanges.currentIsRight(username, current, SessionManager.get().buildClient(request)))
+		Client client = SessionManager.get().buildClient(request);
+		if (!PasswordChanges.currentIsRight(username, current, client))
 			throw new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 
 		User user = load(account);
@@ -222,7 +224,7 @@ public class SessionResource {
 		if (next.equals(current))
 			throw ApiProblem.validation(
 					List.of(new FieldError(PasswordChanges.NEW, "used-before", OwnPasswordResource.SAME)));
-		PasswordChanges.store(user, next, null);
+		PasswordChanges.store(user, next, null, client);
 		PersonSessions.closeAll(user.getId(), user.getUsername());
 
 		Session session = open(username, next, request);
@@ -248,7 +250,9 @@ public class SessionResource {
 			return new ApiProblem(401, "sign-in-failed", SIGN_IN_FAILED);
 		// CE's chain reports these whatever the password given, so only the right one hears them
 		if (HealdanThrottle.isPassword(username, password)) {
-			if (e instanceof PasswordExpiredException || e instanceof PasswordWeakException)
+			// Not while acting as another account (a>b): POST /v1/session/password refuses that form, so the password
+			// is changed by signing in as the account itself
+			if ((e instanceof PasswordExpiredException || e instanceof PasswordWeakException) && !username.contains(">"))
 				return new ApiProblem(401, "password-must-change", MUST_CHANGE);
 			return new ApiProblem(403, "account-refused", ACCOUNT_REFUSED);
 		}

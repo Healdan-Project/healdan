@@ -81,11 +81,13 @@ final class PasswordChanges {
 	 * account's history.
 	 *
 	 * @param sessionOrNull the session that made the change, or null when none has
+	 * @param client where the change came from, recorded when no session made it (the sign-in page's forced change
+	 *        and reset link), so the history still says from which address and device; null for none
 	 * @throws ApiProblem {@code 422} with the field {@code newPassword}: an
 	 *         entry with the code {@code weak} for each of the install's
 	 *         password rules it breaks, or {@code used-before}
 	 */
-	static void store(User user, String newPassword, Session sessionOrNull) {
+	static void store(User user, String newPassword, Session sessionOrNull, Client client) {
 		try {
 			user.setDecodedPassword(newPassword);
 		} catch (NoSuchAlgorithmException e) {
@@ -109,6 +111,8 @@ final class PasswordChanges {
 		history.setEvent(UserEvent.PASSWORDCHANGED);
 		history.setComment("");
 		history.setSession(sessionOrNull);
+		if (sessionOrNull == null && client != null)
+			history.setClient(client);
 		try {
 			UserDAO.get().store(user, history);
 		} catch (PasswordAlreadyUsedException e) {

@@ -99,7 +99,7 @@ public class OwnPasswordResource {
 		// Refused whatever the install's password history: CE's store would see no change and revoke no device token
 		if (body.newPassword().equals(body.currentPassword()))
 			throw ApiProblem.validation(List.of(new FieldError(NEW, "used-before", SAME)));
-		PasswordChanges.store(user, body.newPassword(), caller.session());
+		PasswordChanges.store(user, body.newPassword(), caller.session(), null);
 
 		PersonSessions.closeAllBut(user.getId(), user.getUsername(), caller.session().getSid());
 		return Response.noContent().build();

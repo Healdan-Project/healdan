@@ -162,26 +162,25 @@ public final class BrowserSignIn {
 	 * @param context the install's path ({@code ""} or {@code /dms}), which the
 	 *        page must be under
 	 * @param origins the origins an address may name
-	 * @return the page as a path and query, or null if {@code login.jsp}
-	 *         ignores it or it's anywhere else: another host, port or scheme,
-	 *         a path that starts {@code //}, outside the install's path, or
-	 *         anything {@link URI} can't parse, such as a backslash or a line
-	 *         break
+	 * @return the page as a path and query, or null if it's anywhere else:
+	 *         another host, port or scheme, a path that starts {@code //},
+	 *         outside the install's path, or a path {@link URI} can't parse,
+	 *         such as one with a backslash or a line break; a query it can't
+	 *         parse, such as a {@code %} not followed by two hex digits, is
+	 *         left off. Also null where {@code login.jsp} ignored it, as the
+	 *         GWT modules' own addresses: ending in {@code /frontend}, or,
+	 *         outside the User app and the Admin app, anything with
+	 *         {@code /ace/}, {@code /sc/} or {@code /info}
 	 */
 	static String onThisServer(String requested, String context, List<String> origins) {
 		if (requested == null)
 			return null;
-		// login.jsp's own conditions
-		if (requested.contains("/ace/") || requested.contains("/sc/") || requested.contains("/info")
-				|| requested.endsWith("/frontend"))
-			return null;
 
-		URI uri;
-		try {
-			uri = new URI(requested);
-		} catch (URISyntaxException e) {
+		URI uri = parse(requested);
+		if (uri == null && requested.indexOf('?') >= 0)
+			uri = parse(requested.substring(0, requested.indexOf('?')));
+		if (uri == null)
 			return null;
-		}
 		if (uri.isOpaque())
 			return null;
 		if (uri.getScheme() != null || uri.getRawAuthority() != null) {
@@ -195,6 +194,21 @@ public final class BrowserSignIn {
 		String path = uri.getRawPath();
 		if (path == null || !path.startsWith(context + "/") || path.startsWith("//"))
 			return null;
+		// login.jsp's own conditions, which kept the GWT modules' addresses out; the substrings never for the apps,
+		// whose paths and queries (a search for "/info") may hold them
+		boolean app = path.startsWith(context + "/app/") || path.startsWith(context + "/admin/");
+		if (requested.endsWith("/frontend") || !app
+				&& (requested.contains("/ace/") || requested.contains("/sc/") || requested.contains("/info")))
+			return null;
 		return path + (uri.getRawQuery() != null ? "?" + uri.getRawQuery() : "");
+	}
+
+	/** The address as a {@link URI}, or null if it isn't one */
+	private static URI parse(String requested) {
+		try {
+			return new URI(requested);
+		} catch (URISyntaxException e) {
+			return null;
+		}
 	}
 }

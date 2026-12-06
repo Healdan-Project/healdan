@@ -77,6 +77,27 @@ public class SignInPageServletTest {
 		MockHttpServletResponse response = call(request(null));
 		assertEquals(302, response.getStatus());
 		assertEquals("/signin/", response.getRedirectedUrl());
+
+		// What the page says comes along
+		MockHttpServletRequest refused = request(null);
+		refused.setQueryString("signin=no-group");
+		assertEquals("/signin/?signin=no-group", call(refused).getRedirectedUrl());
+	}
+
+	@Test
+	public void testASessionThatCantBeCheckedServesThePage() throws Exception {
+		SignInPageServlet failing = new SignInPageServlet() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			boolean signedIn(jakarta.servlet.http.HttpServletRequest request) {
+				throw new IllegalStateException("Can't read the user of a web session");
+			}
+		};
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		failing.service(request("/"), response);
+		assertEquals(200, response.getStatus());
+		assertTrue(response.getContentAsString().contains("signin page fixture"));
 	}
 
 	@Test

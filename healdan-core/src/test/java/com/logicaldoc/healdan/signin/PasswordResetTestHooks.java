@@ -5,6 +5,9 @@ package com.logicaldoc.healdan.signin;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,18 +35,30 @@ public final class PasswordResetTestHooks {
 	}
 
 	/**
-	 * Waits for the emails {@link PasswordResets#request} has started to be handed on, or to fail.
+	 * Waits for the requests {@link PasswordResets#request} has handed to its worker to be done, their emails handed
+	 * on or failed: the worker takes them in turn, so a task handed to it after them runs once they have.
 	 *
 	 * @throws InterruptedException if the wait is interrupted
 	 */
 	public static void settle() throws InterruptedException {
-		for (Thread thread : PasswordResets.SENDING.toArray(new Thread[0]))
-			thread.join(10_000);
+		try {
+			PasswordResets.WORKER.submit(() -> {
+				// Only a marker
+			}).get(30, TimeUnit.SECONDS);
+		} catch (ExecutionException | TimeoutException e) {
+			throw new IllegalStateException("The password reset worker didn't settle", e);
+		}
 	}
 
-	/** Puts the system clock back */
+	/** Waits for the worker, so no request outlives the test, then puts the system clock back and forgets addresses */
 	public static void reset() {
+		try {
+			settle();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 		PasswordResets.clock = Clock.systemUTC();
+		PasswordResets.forgetAddresses();
 	}
 
 	/**

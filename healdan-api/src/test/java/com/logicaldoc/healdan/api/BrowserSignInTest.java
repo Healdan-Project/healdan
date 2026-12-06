@@ -48,6 +48,10 @@ public class BrowserSignInTest extends ApiTestCase {
 				BrowserSignIn.landingPath(request("/app/doc/12.1?tab=versions")));
 		assertEquals("/display/docId/5", BrowserSignIn.landingPath(request("/display/docId/5")));
 		assertEquals("/frontend.jsp?docId=5", BrowserSignIn.landingPath(request("/frontend.jsp?docId=5")));
+		// The apps' own addresses may hold what login.jsp's checks looked for, and a query URI can't read is left off
+		assertEquals("/app/search?q=a/info+b/sc/", BrowserSignIn.landingPath(request("/app/search?q=a/info+b/sc/")));
+		assertEquals("/admin/audit?q=/ace/", BrowserSignIn.landingPath(request("/admin/audit?q=/ace/")));
+		assertEquals("/app/search", BrowserSignIn.landingPath(request("/app/search?q=100%zz")));
 
 		// What login.jsp ignores, and anything not on this server, goes to the start page
 		for (String requested : new String[] { "/frontend.jsp/sc/skin.css", "/app/frontend", "/ace/edit", "/info",

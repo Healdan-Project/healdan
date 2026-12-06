@@ -199,7 +199,9 @@ paths:
         Only the right password hears `403 account-refused` (disabled,
         expired, outside working hours and so on) or
         `401 password-must-change` (the password expired or is too weak or
-        old); choose a new one at `POST /v1/session/password`.
+        old); choose a new one at `POST /v1/session/password`. Acting as
+        another account (`a>b`), a password that has to change is
+        `403 account-refused`, as that route doesn't take the form.
 
         The sign-in throttle counts each failed sign-in against the account
         and against the address it came from, on every route. Once either
@@ -311,6 +313,9 @@ paths:
         A request with a Bearer header is `403 web-session-only`, and one
         that isn't a same-origin request of Healdan's own page
         `403 web-session-refused`. A missing username is `422 validation`.
+        While the sign-in throttle blocks the request's address, or once the
+        address has asked ten times in 15 minutes, whatever the usernames, it
+        is `429 too-many-attempts` and nothing is sent.
       tags: [Sign-in]
       security: []
       requestBody:

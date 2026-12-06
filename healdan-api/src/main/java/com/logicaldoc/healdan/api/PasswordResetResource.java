@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.stereotype.Component;
 
+import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.LoginThrottle;
 import com.logicaldoc.core.security.Session;
@@ -45,11 +46,17 @@ import jakarta.ws.rs.core.Response;
 @Path("/v1/password-reset")
 public class PasswordResetResource {
 
+	static final String TOO_MANY_REQUESTS = "Too many links were asked for from this address. Try again in 15 minutes.";
+
 	static final String LINK_EXPIRED = "A link to choose a new password works once, within 15 minutes of being sent. Ask for another.";
 
 	/**
-	 * Asks for a link. The answer is the same whoever the username is, so it
-	 * tells nothing about the accounts.
+	 * Asks for a link. The answer is the same whoever the username is, and
+	 * comes before the account is even looked up, so it tells nothing about
+	 * the accounts. While the throttle blocks the request's address, or once
+	 * the address has asked {@link PasswordResets#MAX_PER_ADDRESS} times in
+	 * {@link PasswordResets#ADDRESS_WINDOW}, it's {@code 429} and nothing is
+	 * sent.
 	 *
 	 * @param body the username as typed
 	 * @param request the HTTP request
@@ -62,6 +69,9 @@ public class PasswordResetResource {
 		BrowserSignIn.checkPageRequest(request);
 		if (body == null || StringUtils.isBlank(body.username()))
 			throw ApiProblem.validation(List.of(new FieldError("username", "required", "Username is required.")));
+		refuseABlockedAddress(request);
+		if (!PasswordResets.allowFrom(SessionManager.get().buildClient(request).getAddress()))
+			throw new ApiProblem(429, "too-many-attempts", TOO_MANY_REQUESTS);
 		PasswordResets.request(body.username());
 		return Response.accepted().build();
 	}
@@ -115,6 +125,7 @@ public class PasswordResetResource {
 		if (!errors.isEmpty())
 			throw ApiProblem.validation(errors);
 		refuseABlockedAddress(request);
+		Client client = SessionManager.get().buildClient(request);
 
 		// A refusal inside rolls the use back: the link stays usable for another try
 		Optional<User> done = PasswordResets.complete(token, user -> {
@@ -122,7 +133,7 @@ public class PasswordResetResource {
 			if (HealdanThrottle.isPassword(user.getUsername(), next))
 				throw ApiProblem.validation(
 						List.of(new FieldError(PasswordChanges.NEW, "used-before", OwnPasswordResource.SAME)));
-			PasswordChanges.store(user, next, null);
+			PasswordChanges.store(user, next, null, client);
 			return user;
 		});
 		User user = done.orElseThrow(() -> new ApiProblem(410, "link-expired", LINK_EXPIRED));
@@ -134,8 +145,8 @@ public class PasswordResetResource {
 	}
 
 	/**
-	 * Refuses the request while the throttle blocks its address, before the link is used: the sign-in that ends a
-	 * reset would be refused once the new password was stored. Only the address counts here, as the new password
+	 * Refuses the request while the throttle blocks its address: before a link is asked for, and before one is used,
+	 * as the sign-in that ends a reset would be refused once the new password was stored. Only the address counts here, as the new password
 	 * lifts the account's own block; an empty username names no counter, since CE never counts a failure under one.
 	 *
 	 * @throws ApiProblem {@code 429 too-many-attempts}

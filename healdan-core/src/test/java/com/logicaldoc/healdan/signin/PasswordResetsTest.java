@@ -82,8 +82,9 @@ public class PasswordResetsTest extends AbstractHealdanTestCase {
 
 	@Override
 	public void tearDown() throws IOException {
-		SignInTestHooks.reset();
+		// The worker first, so a request still on it sends through the captured sender
 		PasswordResetTestHooks.reset();
+		SignInTestHooks.reset();
 		for (Map.Entry<String, String> entry : saved.entrySet())
 			if (entry.getValue() == null)
 				config().remove(entry.getKey());
@@ -231,6 +232,30 @@ public class PasswordResetsTest extends AbstractHealdanTestCase {
 			assertEquals(0, (int) jdbc().queryForObject("select count(*) from hd_password_reset where hd_used is not null",
 					Integer.class));
 		}
+	}
+
+	@Test
+	public void testAPasswordChangedAnotherWayVoidsTheLink() throws Exception {
+		String token = PasswordResetTestHooks.tokenIn(request("clerk").get(0));
+
+		// As the person's own Change Password or an administrator's Reset Password stores one
+		User user = UserDAO.get().findById(clerk.getId(), true);
+		user.setDecodedPassword("Another-Pw7#Kq-Zm");
+		UserDAO.get().store(user);
+
+		assertEquals(Optional.empty(), PasswordResets.check(token));
+		assertEquals(Optional.empty(), PasswordResets.complete(token, User::getUsername));
+	}
+
+	@Test
+	public void testAStoreThatChangesNoPasswordLeavesTheLink() throws Exception {
+		String token = PasswordResetTestHooks.tokenIn(request("clerk").get(0));
+
+		User user = UserDAO.get().findById(clerk.getId(), true);
+		user.setFirstName("Changed");
+		UserDAO.get().store(user);
+
+		assertEquals(Optional.of("clerk"), PasswordResets.check(token));
 	}
 
 	@Test

@@ -1052,7 +1052,7 @@ device token uses `POST /auth/tokens` instead.
 |---|---|---|
 | `POST /v1/session` | `username`, `password` | `200` `WebSignedIn`; `401 sign-in-failed`; `401 password-must-change`; `403 account-refused`; `429 too-many-attempts`; `422` for a missing member |
 | `POST /v1/session/password` | `username`, `currentPassword`, `newPassword` | `200` `WebSignedIn`; the refusals above for the current password; `409 refused`; `422` with `newPassword` `weak` or `used-before` |
-| `POST /v1/password-reset` | `username` | `202`, always, with no body; `422` for a missing member |
+| `POST /v1/password-reset` | `username` | `202`, whoever the username is, with no body; `422` for a missing member; `429 too-many-attempts` for an address |
 | `POST /v1/password-reset/check` | `token` | `200` with the account's `username`; `410 link-expired` |
 | `POST /v1/password-reset/complete` | `token`, `newPassword` | `200` `WebSignedIn`; `410 link-expired`; `422` with `newPassword` `weak` or `used-before`; `429 too-many-attempts` |
 
@@ -1072,17 +1072,23 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
   password is wrong." Only the right password hears `403 account-refused` ("This account can't sign in now. Contact an
   administrator.": disabled, expired, inactive, outside its working hours, a type that can't sign in) or
   `401 password-must-change` ("Your password has to change before you can sign in.": a temporary password, one reset,
-  one that aged out or one too weak for the rules).
+  one that aged out or one too weak for the rules). Acting as another account (`a>b`), a password that has to change is
+  `403 account-refused`, as `POST /v1/session/password` doesn't take that form: the person signs in as themselves to
+  change it.
 - **`POST /v1/session/password`** checks the throttle and the current password as `POST /me/password` does, with a
   wrong one counted as a failed sign-in, then that the account's password has to change (`409 refused` otherwise:
   "Your password doesn't have to change. Sign in with it."). A disabled account, or one whose type can't sign in, is
   `403 account-refused` before anything changes. It stores the new password as `POST /me/password` does, closes the
   account's sessions and device tokens, and signs in with the new password. Other refusals of that final sign-in
   (inactivity, working hours) are `403 account-refused` too, and can come after the change was stored.
-- **`POST /v1/password-reset`** answers `202` whoever the username is. An email goes only to an enabled account of
-  the default tenant that has a password of its own, is not a system account and has an email address, while
-  `forgotPassword` is true, and never more than one a minute for an account: requests for one account take turns, so
-  that wait holds under load. A new request marks the account's earlier links used. The email is LogicalDOC's
+- **`POST /v1/password-reset`** answers `202` whoever the username is, before the account is looked up: one
+  background thread takes the requests in turn, so the answer's timing says nothing of the account. An email goes only
+  to an enabled account of the default tenant that has a password of its own, is not a system account and has an email
+  address, while `forgotPassword` is true, and never more than one a minute for an account: requests for one account
+  take turns, so that wait holds under load. While the throttle blocks the request's address, or once the address has
+  asked ten times in 15 minutes, whatever the usernames, it's `429 too-many-attempts` and nothing is sent. A new
+  request marks the account's earlier links used, and so does any change of the account's password, such as an
+  administrator's Reset Password or the person's own Change Password. The email is LogicalDOC's
   `psw.rec2` template, with its link `<public address>/signin/new-password#<token>`.
 - **The token** is 32 random bytes, base64url without padding (43 characters). It's in the link's `#` fragment, which
   browsers never send, so it's in no access log or `Referer`: the page reads it and sends it in a body. Healdan stores
@@ -1096,7 +1102,7 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
   lifts. Then it locks the link's row, checks it again, stores the new password and marks the link used, in one
   transaction. A `422` refusal rolls back, so the link works for a better password. Then it closes
   the account's sessions and device tokens, lifts the username's sign-in block and signs the browser in, which needn't
-  be the browser that asked.
+  be the browser that asked. The account's history records the change with the request's address and device.
 
 ## Calling the API from Another Origin
 

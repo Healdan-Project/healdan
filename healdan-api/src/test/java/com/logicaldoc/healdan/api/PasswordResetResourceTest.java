@@ -26,6 +26,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.signin.PasswordResetTestHooks;
+import com.logicaldoc.healdan.signin.PasswordResets;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.util.config.ContextProperties;
@@ -73,8 +74,9 @@ public class PasswordResetResourceTest extends ApiTestCase {
 
 	@Override
 	public void tearDown() throws IOException {
-		SignInTestHooks.reset();
+		// The worker first, so a request still on it sends through the captured sender
 		PasswordResetTestHooks.reset();
+		SignInTestHooks.reset();
 		for (Map.Entry<String, String> entry : saved.entrySet())
 			if (entry.getValue() == null)
 				config().remove(entry.getKey());
@@ -224,6 +226,39 @@ public class PasswordResetResourceTest extends ApiTestCase {
 		// A disabled account's token is refused anyway; the other keeps working, as nothing was changed
 		if (tokenStillWorks)
 			assertEquals(200, get("/api/v1/me").token(device).send().status());
+	}
+
+	@Test
+	public void testOneAddressAsksTenTimesIn15Minutes() throws Exception {
+		for (int i = 0; i < PasswordResets.MAX_PER_ADDRESS; i++)
+			assertEquals(202, post(BASE).webSession(new MockHttpSession()).remote("10.1.2.3")
+					.json(Map.of("username", "nobody" + i)).send().status());
+
+		ApiResponse more = post(BASE).webSession(new MockHttpSession()).remote("10.1.2.3")
+				.json(Map.of("username", "clerk")).send();
+		assertEquals(more.toString(), 429, more.status());
+		assertEquals("too-many-attempts", more.code());
+		PasswordResetTestHooks.settle();
+		assertTrue(emails.isEmpty());
+
+		// Another address asks on, and the window passes
+		assertEquals(202, post(BASE).webSession(new MockHttpSession()).remote("10.1.2.4")
+				.json(Map.of("username", "nobody")).send().status());
+		PasswordResetTestHooks.passTime(PasswordResets.ADDRESS_WINDOW.plusSeconds(1));
+		assertEquals(202, post(BASE).webSession(new MockHttpSession()).remote("10.1.2.3")
+				.json(Map.of("username", "nobody")).send().status());
+	}
+
+	@Test
+	public void testTheChangeIsRecordedWithTheRequestsAddress() throws Exception {
+		String token = linkFor("clerk");
+
+		assertEquals(200, post(BASE + "/complete").webSession(new MockHttpSession()).remote("10.9.8.7")
+				.json(Map.of("token", token, "newPassword", NEW)).send().status());
+
+		assertEquals("10.9.8.7", jdbc().queryForObject("select ld_ip from ld_user_history where ld_userid = ? "
+				+ "and ld_event = 'event.user.passwordchanged' order by ld_id desc limit 1", String.class,
+				clerk.getId()));
 	}
 
 	@Test

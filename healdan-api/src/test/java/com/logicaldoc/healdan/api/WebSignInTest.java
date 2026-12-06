@@ -130,6 +130,20 @@ public class WebSignInTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testActingAsAnotherWithAPasswordThatMustChangeIsRefused() throws Exception {
+		// POST /v1/session/password refuses a>b, so the change step it would offer could never succeed
+		User clerk = fx.user("clerk");
+		fx.user("other");
+		jdbc().update("update ld_user set ld_passwordexpired = 1 where ld_id = ?", clerk.getId());
+		UserDAO.get().evict(User.class, clerk.getId());
+		MockHttpSession http = new MockHttpSession();
+
+		assertProblem(signIn(http, "clerk>other", HealdanFixtures.PASSWORD), 403, "account-refused", REFUSED);
+		assertProblem(signIn(http, "clerk>other", "Not-the-password-1"), 401, "sign-in-failed", WRONG);
+		assertNull(sid(http));
+	}
+
+	@Test
 	public void testThrottleCountsAndBlocks() throws Exception {
 		fx.user("clerk");
 		MockHttpSession http = new MockHttpSession();

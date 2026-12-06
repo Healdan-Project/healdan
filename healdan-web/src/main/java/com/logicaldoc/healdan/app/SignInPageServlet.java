@@ -5,6 +5,9 @@ package com.logicaldoc.healdan.app;
 
 import java.io.IOException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.logicaldoc.healdan.api.BrowserSignIn;
 
 import jakarta.servlet.annotation.WebServlet;
@@ -23,6 +26,8 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SignInPageServlet extends BuiltAppServlet {
 
 	private static final long serialVersionUID = 1L;
+
+	private static final Logger log = LoggerFactory.getLogger(SignInPageServlet.class);
 
 	public static final String ROOT = "healdan/app/signin/";
 
@@ -83,16 +88,31 @@ public class SignInPageServlet extends BuiltAppServlet {
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		if (request.getPathInfo() == null) {
 			response.setHeader("Cache-Control", "no-store");
-			response.sendRedirect(request.getContextPath() + "/signin/");
+			// The query goes too: it's what the page says (?signin=<code>, ?signed-out), read only through its catalogue
+			String query = request.getQueryString();
+			response.sendRedirect(request.getContextPath() + "/signin/" + (query != null ? "?" + query : ""));
 			return;
 		}
 		// The reset link's page is never redirected: a redirect carries the link's fragment (its token) to the landing
-		if (file(request.getPathInfo()) == null && !isResetLink(request.getPathInfo()) && signedIn(request)) {
+		if (file(request.getPathInfo()) == null && !isResetLink(request.getPathInfo()) && signedInOrNot(request)) {
 			response.setHeader("Cache-Control", "no-store");
 			response.sendRedirect(BrowserSignIn.landingPath(request));
 			return;
 		}
 		super.doGet(request, response);
+	}
+
+	/**
+	 * {@link #signedIn}, or false when that can't be told, as when the database doesn't answer: the page is then
+	 * served as to anyone signed out, and says itself when Healdan isn't answering
+	 */
+	private boolean signedInOrNot(HttpServletRequest request) {
+		try {
+			return signedIn(request);
+		} catch (RuntimeException e) {
+			log.warn("Couldn't tell whether a visitor to the sign-in page is signed in: {}", e.getClass().getName());
+			return false;
+		}
 	}
 
 	/** The path the email's link opens: its page is served to a signed-in visitor too */

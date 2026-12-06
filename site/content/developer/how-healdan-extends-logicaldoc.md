@@ -468,8 +468,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **Reset links.** `PasswordResets` in `healdan-core` (`signin` package) keeps the links in `hd_password_reset`
     (a Flyway migration, as the other `hd_` tables): the link's token's SHA-256 in hex, never the token, and who it's
     for, when it was made, when it expires (15 minutes later) and when it was used or replaced. A request for an
-    account takes an advisory lock first, so two at once take turns and the one-minute wait holds. A new link marks
-    the account's earlier ones used, and rows long past their time are deleted at each request. Completing locks the
+    account takes an advisory lock first, so two at once take turns and the one-minute wait holds. The requests run
+    on one background thread, `healdan-password-reset`, after the answer, with at most 100 waiting, and an address
+    may ask ten times in 15 minutes. A new link marks the account's earlier ones used, as does any change of the
+    account's password (`PasswordResetUserListener`), and rows long past their time are deleted at each request. Completing locks the
     row `for update`, checks it and the account again, stores the new password and marks it used in one transaction. The
     email is LogicalDOC's `psw.rec2` template, sent through `OutgoingEmail.sendTemplate`, with its link built from the
     public address and never from the request. The routes are in `healdan-api`'s `PasswordResetResource` (see

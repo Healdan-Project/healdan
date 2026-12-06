@@ -8,13 +8,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Base64;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 import javax.sql.DataSource;
@@ -32,6 +38,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.util.Savepoints;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.util.spring.Context;
 
@@ -73,8 +80,31 @@ public final class PasswordResets {
 	/** What the links are timed by; {@code PasswordResetTestHooks} moves it */
 	static volatile Clock clock = Clock.systemUTC();
 
-	/** The threads sending emails now, so a test can wait for them */
-	static final Set<Thread> SENDING = ConcurrentHashMap.newKeySet();
+	/** How many requests one address may make in {@link #ADDRESS_WINDOW} */
+	public static final int MAX_PER_ADDRESS = 10;
+
+	/** The window {@link #MAX_PER_ADDRESS} counts in */
+	public static final Duration ADDRESS_WINDOW = Duration.ofMinutes(15);
+
+	/** How many addresses are remembered at most; past it the oldest is forgotten */
+	private static final int MAX_ADDRESSES = 10_000;
+
+	/** How many requests may wait for the worker; past it a request is dropped, with a warn */
+	static final int QUEUE = 100;
+
+	/** Each address's requests in the window, oldest first, in the order the addresses last asked */
+	private static final Map<String, Deque<Instant>> BY_ADDRESS = new LinkedHashMap<>(16, 0.75f, true);
+
+	/**
+	 * The one thread that handles requests, lookup, link and email alike, so the request's answer takes as long
+	 * whoever is named, and a flood of requests holds one thread, never one per email
+	 */
+	static final ThreadPoolExecutor WORKER = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+			new ArrayBlockingQueue<>(QUEUE), work -> {
+				Thread thread = new Thread(work, "healdan-password-reset");
+				thread.setDaemon(true);
+				return thread;
+			}, (work, pool) -> log.warn("Too many password reset requests are waiting: one was dropped"));
 
 	private PasswordResets() {
 	}
@@ -89,12 +119,57 @@ public final class PasswordResets {
 	}
 
 	/**
-	 * Writes a link and emails it, for an account of the default tenant that has a password, is enabled and has an
-	 * email address, while {@link #offered()}; otherwise does nothing. Never throws.
+	 * Counts a request from an address, and says whether it may go on: at most {@link #MAX_PER_ADDRESS} in
+	 * {@link #ADDRESS_WINDOW}, whatever usernames they name, so one address can't make Healdan email every account.
+	 *
+	 * @param address the request's address, possibly null
+	 * @return false when the address has used its requests for the window; the request isn't counted then
+	 */
+	public static boolean allowFrom(String address) {
+		Instant now = clock.instant();
+		Instant since = now.minus(ADDRESS_WINDOW);
+		synchronized (BY_ADDRESS) {
+			for (Iterator<Deque<Instant>> it = BY_ADDRESS.values().iterator(); it.hasNext();) {
+				Deque<Instant> times = it.next();
+				while (!times.isEmpty() && !times.peekFirst().isAfter(since))
+					times.pollFirst();
+				if (times.isEmpty())
+					it.remove();
+			}
+			Deque<Instant> times = BY_ADDRESS.computeIfAbsent(StringUtils.defaultString(address),
+					key -> new ArrayDeque<>());
+			if (times.size() >= MAX_PER_ADDRESS)
+				return false;
+			times.addLast(now);
+			if (BY_ADDRESS.size() > MAX_ADDRESSES) {
+				Iterator<String> eldest = BY_ADDRESS.keySet().iterator();
+				eldest.next();
+				eldest.remove();
+			}
+			return true;
+		}
+	}
+
+	/** Forgets every address's requests; for tests */
+	static void forgetAddresses() {
+		synchronized (BY_ADDRESS) {
+			BY_ADDRESS.clear();
+		}
+	}
+
+	/**
+	 * Hands the request to the worker and returns at once: there it writes a link and emails it, for an account of
+	 * the default tenant that has a password, is enabled and has an email address, while {@link #offered()};
+	 * otherwise it does nothing. Never throws.
 	 *
 	 * @param username what the person typed
 	 */
 	public static void request(String username) {
+		WORKER.execute(() -> handle(username));
+	}
+
+	/** {@link #request}'s work, on the worker */
+	private static void handle(String username) {
 		try {
 			if (username == null || !offered())
 				return;
@@ -182,6 +257,21 @@ public final class PasswordResets {
 		});
 	}
 
+	/**
+	 * Marks the account's live links used, in the caller's transaction when there is one, inside a savepoint, so a
+	 * failure here leaves the caller's transaction as it was: {@link PasswordResetUserListener}'s, as a password
+	 * changed another way voids a link asked for before
+	 *
+	 * @param userId the account
+	 */
+	static void voidLinks(long userId) {
+		JdbcTemplate jdbc = jdbc();
+		Savepoints.run(jdbc, () -> {
+			jdbc.update("update hd_password_reset set hd_used = ? where hd_userid = ? and hd_used is null", now(),
+					userId);
+		});
+	}
+
 	/** Writes the account's new link, unless it has one younger than {@link #MIN_GAP}; true if written */
 	private static boolean write(User user, String token) {
 		// Held to the commit: a second request for the account waits, then sees this one's row
@@ -200,22 +290,15 @@ public final class PasswordResets {
 		return true;
 	}
 
-	/** Emails the link on a daemon thread, once the request is done */
+	/** Emails the link, on the worker, once the link's transaction has committed */
 	private static void send(User user, String link) {
-		Thread thread = new Thread(() -> {
-			try {
-				OutgoingEmail.sendTemplate(user, TEMPLATE, new HashMap<>(
-						Map.of("url", link, "product", "Healdan", "user", user)));
-			} catch (Exception e) {
-				// The cause's own words, as TemporaryPasswords logs them: the mail server's answer says what to fix
-				log.error("Couldn't email a password reset link to the account {}: {}", user.getId(), e.toString());
-			} finally {
-				SENDING.remove(Thread.currentThread());
-			}
-		}, "healdan-password-reset");
-		thread.setDaemon(true);
-		SENDING.add(thread);
-		thread.start();
+		try {
+			OutgoingEmail.sendTemplate(user, TEMPLATE, new HashMap<>(
+					Map.of("url", link, "product", "Healdan", "user", user)));
+		} catch (Exception e) {
+			// The cause's own words, as TemporaryPasswords logs them: the mail server's answer says what to fix
+			log.error("Couldn't email a password reset link to the account {}: {}", user.getId(), e.toString());
+		}
 	}
 
 	private static String newToken() {
