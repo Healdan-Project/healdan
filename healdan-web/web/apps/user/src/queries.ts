@@ -39,6 +39,8 @@ export const keys = {
   document: (docNumber: number) => ['documents', docNumber] as const,
   properties: (docNumber: number) => ['documents', docNumber, 'properties'] as const,
   versions: (docNumber: number) => ['documents', docNumber, 'versions'] as const,
+  // Under ['documents', n], so whatever asks the documents' state again (a filing makes an email's links) asks these too
+  links: (docNumber: number) => ['documents', docNumber, 'links'] as const,
   // A filed email's message, by file version: apart from ['documents', n], which every list refresh asks again
   messages: (docNumber: number) => ['messages', docNumber] as const,
   message: (docNumber: number, fileVersion: string) => ['messages', docNumber, fileVersion] as const,
@@ -111,6 +113,25 @@ export function useProperties(docNumber: number) {
   return useQuery({
     queryKey: keys.properties(docNumber),
     queryFn: () => api.get<PageOf<S['ProfileField']>>(apiPath`/v1/documents/${docNumber}/properties`),
+    meta: ASK_ON_RETURN,
+  })
+}
+
+/** A document's links, typed as the lists' pages are, as the contract's `allOf` leaves the items unknown */
+export type LinksPage = PageOf<S['LinkView']> & Pick<S['LinksPage'], 'canRemove'>
+
+/** The links a request asks for at most: the server's own limit, more than a document has */
+const LINKS_PAGE = 200
+
+/**
+ * A document's links to other documents (user app gaps spec 6.3), asked as the details open: `DocumentView` has no count,
+ * as LogicalDOC's counter goes stale. One page, as a document has few.
+ */
+export function useLinks(docNumber: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.links(docNumber),
+    queryFn: () => api.get<LinksPage>(apiPath`/v1/documents/${docNumber}/links`, { limit: LINKS_PAGE }),
     meta: ASK_ON_RETURN,
   })
 }

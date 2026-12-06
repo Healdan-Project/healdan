@@ -209,6 +209,38 @@ describe('DetailsPanel', () => {
     expect(value('Date Filed')).toBe('Sep 29, 2026')
   })
 
+  // User app gaps spec 6.3 (D10): a Links section at the foot of Properties, only when the document has a link
+  it('puts the links at the foot of Properties, each opening the other document', async () => {
+    const email = document({ docNumber: 10387, name: 'Re Charter Dispute.eml' })
+    const { router } = await renderApp(
+      '/folders/7?sel=10388',
+      routes({ 'GET /v1/documents/10388/links': { ...page([{ id: 70, kind: 'attached-to', document: email }]), canRemove: false } }),
+    )
+    const panel = await details()
+    const properties = await propertiesOf(panel)
+
+    const links = await within(properties).findByRole('group', { name: 'Links (1)' })
+    expect(within(links).getByRole('link').getAttribute('href')).toBe('/app/doc/10387')
+    expect(properties.lastElementChild).toBe(links)
+    expect(links.textContent).toContain('# 10387 · Attached to')
+    expect(within(links).queryByRole('button')).toBeNull()
+    await userEvent.click(within(links).getByRole('link', { name: 'Re Charter Dispute.eml' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/doc/10387'))
+  })
+
+  it('has no Links section for a document with none, or whose links cannot be read', async () => {
+    for (const answer of [{ ...page([]), canRemove: true }, problem(500, 'server-error')]) {
+      const { api, view } = await renderApp('/folders/7?sel=10388', routes({ 'GET /v1/documents/10388/links': answer }))
+      const properties = await propertiesOf(await details())
+      await waitFor(() => expect(api.callsTo('GET /v1/documents/10388/links')).toHaveLength(1))
+      await act(async () => {})
+
+      expect(within(properties).queryByRole('group')).toBeNull()
+      expect(within(properties).getAllByRole('term')).toHaveLength(7)
+      view.unmount()
+    }
+  })
+
   it("shows an email's From, To, Sent and Received", async () => {
     const email = document({ docNumber: 10500, name: 'Re Laytime.eml', size: 4_000 })
     await renderApp(

@@ -356,19 +356,61 @@
   margin-inline-start: auto;
 }
 
-/* The question before a restore (ConfirmRestore): what it does, a refusal under it, then its buttons */
-.restoreText {
+/* The question before a restore (ConfirmRestore) or a link's removal (ConfirmRemoveLink): what it does, a refusal under
+   it, then its buttons */
+.questionText {
   margin: 0 0 var(--hd-space-4);
   overflow-wrap: anywhere;
 }
 
-.restoreRefusal {
+.questionRefusal {
   margin: 0 0 var(--hd-space-4);
   color: var(--hd-danger-text);
 }
 
-.restoreActions {
+.questionActions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--hd-space-3);
+}
+
+/* The Links section at the foot of the Properties tab (user app gaps spec 6.3): each row the other document's icon, its
+   name, which opens it, with its # and kind under it, and Remove at the end */
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hd-space-3);
+}
+
+.linkText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.linkText a {
+  align-self: flex-start;
+  border-radius: var(--hd-radius-small);
+  color: var(--hd-accent-text);
+  overflow-wrap: anywhere;
+}
+
+.linkText a:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+.linkMeta {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
 }

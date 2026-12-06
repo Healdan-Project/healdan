@@ -19,6 +19,7 @@ import { useDetailsTab, type DetailsTab } from './DetailsTab'
 import { isEditable } from './FieldsForm'
 import { clearEditRequest, useEditRequest } from './editRequest'
 import { HoldInfo } from './HoldInfo'
+import { Links } from './Links'
 import { Properties, type DetailsContext } from './Properties'
 import { PropertiesForm } from './PropertiesForm'
 import { Versions } from './Versions'
@@ -41,10 +42,11 @@ export interface DetailsPanelProps {
 /**
  * The selected document's details (spec section 6.2), as the Healdan Helper's Open window has them (changed after M6: the
  * owner's dogfooding punch list, 2026-11-14): a fixed header, with the thumbnail, the name, the doc #, version and size,
- * the document's buttons, and while it's held its Check-Out Info; then the Properties and Versions tabs. The header is
- * tinted, and its buttons are one group of icons (web polish spec 5.2): Preview, which opens Quick Look as a click on the
- * thumbnail does, Open, Download, Copy Link, and Check Out while the document is free. Edit Properties, in the Properties
- * tab, changes them in place. A # that named a version opens Versions with it marked.
+ * the document's buttons, and while it's held its Check-Out Info; then the Properties and Versions tabs, Properties with
+ * the document's Links at its foot when it has any (user app gaps spec 6.3). The header is tinted, and its buttons are
+ * one group of icons (web polish spec 5.2): Preview, which opens Quick Look as a click on the thumbnail does, Open,
+ * Download, Copy Link, and Check Out while the document is free. Edit Properties, in the Properties tab, changes them in
+ * place. A # that named a version opens Versions with it marked.
  */
 export function DetailsPanel({ docNumber, row, version, context = 'folder', onGone }: DetailsPanelProps) {
   const document = useDocument(docNumber, row)
@@ -132,6 +134,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                 ) : (
                   <p className={styles.note}>{t('common.loading')}</p>
                 )}
+                <Links document={doc} />
               </>
             ),
           },

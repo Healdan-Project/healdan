@@ -153,6 +153,20 @@ export const enUS = {
   'restore.lineUnrecorded': 'Version {version} of {name} becomes Version {next}. The other versions stay as they are.',
   'restore.confirm': 'Restore',
   'restore.done': 'Restored Version {from} as Version {to}',
+  // The Links section at the foot of the Properties tab (user app gaps spec 6.3; its heading is the plural links.title):
+  // what the other document is to this one, under its name with its doc #, and Remove, named by the other document
+  'links.kind.attachment': 'Attachment',
+  'links.kind.attached-to': 'Attached to',
+  'links.kind.copied-from': 'Copied from',
+  'links.kind.copy': 'Copy',
+  'links.kind.linked': 'Linked',
+  'links.meta': '# {n} · {kind}',
+  'links.remove': 'Remove link to {name}',
+  // The question before a link is removed, then the toast
+  'links.removeTitle': 'Remove this link?',
+  'links.removeLine': 'The link between {name} and {other} goes. Both documents stay as they are.',
+  'links.removeConfirm': 'Remove Link',
+  'links.removed': 'Removed the link to {name}',
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',
@@ -622,6 +636,8 @@ export const enUSPlurals = {
   filingButton: { one: 'File {n} Item', other: 'File {n} Items' },
   // The details' Versions tab, with how many there are; a plural for the count's grouping (1,234)
   versionsTab: { one: 'Versions ({n})', other: 'Versions ({n})' },
+  // The Links section's heading, in the Properties tab: a plural for the count's grouping, as versionsTab
+  'links.title': { one: 'Links ({n})', other: 'Links ({n})' },
   // A version's earlier rows, on its disclosure; with More, while the next page may hold more of them
   versionsEarlier: { one: '{n} Earlier', other: '{n} Earlier' },
   versionsEarlierMore: { one: '{n}+ Earlier', other: '{n}+ Earlier' },
