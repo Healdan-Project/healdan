@@ -31,13 +31,13 @@ import com.logicaldoc.healdan.TestDatabase;
 import com.logicaldoc.healdan.db.HealdanMigrator.Status;
 
 /**
- * Healdan's tables on PostgreSQL: the {@code postgresql/} scripts, V1 to V15 (spec
+ * Healdan's tables on PostgreSQL: the {@code postgresql/} scripts, V1 to V16 (spec
  * section 6.5), apply on a database with CE's schema.
  */
 public class PostgresMigrationsTest {
 
 	/** How many date columns Healdan's tables have but Flyway's history, V1 to V15 */
-	private static final int DATE_COLUMNS = 46;
+	private static final int DATE_COLUMNS = 49;
 
 	/** The columns declared timestamp(3), V4's, V11's, V12's, V14's and V15's */
 	private static final Set<String> MILLISECOND_COLUMNS = Set.of("hd_hold_device.ld_lastmodified",
@@ -50,10 +50,10 @@ public class PostgresMigrationsTest {
 	/**
 	 * hd_schema_history once every script has applied: Flyway's baseline at
 	 * version 0, which it writes as CE's tables were there first, then a
-	 * successful row for each of the fifteen scripts
+	 * successful row for each of the sixteen scripts
 	 */
 	private static final List<String> HISTORY = Stream
-			.concat(Stream.of("0 BASELINE true"), IntStream.rangeClosed(1, 15).mapToObj(v -> v + " SQL true"))
+			.concat(Stream.of("0 BASELINE true"), IntStream.rangeClosed(1, 16).mapToObj(v -> v + " SQL true"))
 			.toList();
 
 	/** The eight columns V13 widens */
@@ -98,7 +98,7 @@ public class PostgresMigrationsTest {
 
 		assertEquals(Status.MIGRATED, migrator.migrate());
 
-		assertEquals(MigrationVersion.fromVersion("15"), migrator.currentVersion());
+		assertEquals(MigrationVersion.fromVersion("16"), migrator.currentVersion());
 		assertEquals(HISTORY, history());
 	}
 
@@ -111,7 +111,7 @@ public class PostgresMigrationsTest {
 				+ "where table_name = 'hd_api_token' and column_name = 'hd_refresh'", String.class));
 
 		// V11's and V12's auto_increment, and V14's identity
-		for (String table : List.of("hd_trash", "hd_admin_event", "hd_error", "hd_reindex_job"))
+		for (String table : List.of("hd_trash", "hd_admin_event", "hd_error", "hd_reindex_job", "hd_password_reset"))
 			assertEquals(table, "YES", jdbc.queryForObject("select is_identity from information_schema.columns "
 					+ "where table_name = ? and column_name = 'hd_id'", String.class, table));
 
@@ -153,6 +153,8 @@ public class PostgresMigrationsTest {
 		assertEquals("hd_reindex_doc (hd_jobid, hd_docid)", indexes.get("hd_reindex_doc_pkey"));
 		assertEquals("hd_unreadable_text (hd_docid)", indexes.get("hd_unreadable_text_pkey"));
 		assertEquals("hd_unreadable_text (hd_seen)", indexes.get("hd_unreadable_text_seen"));
+		assertEquals("hd_password_reset (hd_hash)", indexes.get("ak_hd_password_reset_hash"));
+		assertEquals("hd_password_reset (hd_userid, hd_created)", indexes.get("hd_password_reset_user"));
 
 		// V12's inline unique index, made unique after its table
 		String definition = "select indexdef from pg_indexes where schemaname = current_schema() and indexname = ?";

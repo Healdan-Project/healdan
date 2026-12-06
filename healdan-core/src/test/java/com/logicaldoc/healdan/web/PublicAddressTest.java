@@ -162,4 +162,22 @@ public class PublicAddressTest extends AbstractHealdanTestCase {
 		SignInTestHooks.allowHttp(false);
 		assertTrue(PublicAddress.of(request("http", "healdan.example", 80)).isEmpty());
 	}
+
+	@Test
+	public void testConfiguredIsServerUrlAlone() {
+		config().remove(SERVER_URL);
+		assertEquals(Optional.empty(), PublicAddress.configured());
+
+		config().setProperty(SERVER_URL, "https://healdan.example/");
+		assertEquals("https://healdan.example", PublicAddress.configured().orElseThrow().base());
+
+		config().setProperty(SERVER_URL, "http://healdan.example");
+		assertEquals(Optional.empty(), PublicAddress.configured());
+
+		config().setProperty(SERVER_URL, "http://localhost:8080");
+		assertTrue(PublicAddress.configured().isPresent());
+
+		config().setProperty(SERVER_URL, PublicAddress.PLACEHOLDER);
+		assertEquals(Optional.empty(), PublicAddress.configured());
+	}
 }
