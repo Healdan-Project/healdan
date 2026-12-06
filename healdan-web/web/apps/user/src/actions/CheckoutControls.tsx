@@ -10,58 +10,56 @@ import { useReleasing } from './ReleaseProvider'
 import { useCheckout, useHoldsBusy } from './useCheckout'
 import styles from './actions.module.css'
 
+type DocumentView = components['schemas']['DocumentView']
+
 /**
- * The details panel's buttons for a hold, under its Check-Out Info (`details/HoldInfo`), labelled, as they say what they
- * do to it (web polish spec 5.2): Check In and Release for the person's own check-out from the web page; Release… for
- * theirs on a computer, which warns that changes there that haven't reached Healdan are lost (ReleaseProvider). A free
- * document's Check Out is an icon in the header's group; someone else's check-out and a lock have none, as the web page
- * never takes a check-out over (R14). While one runs they're pending, not disabled, so the focus stays on the one pressed.
+ * Check-Out Info's buttons, inside its card (`details/HoldInfo`), as they act on what the card shows, labelled, as they
+ * say what they do to it (web polish spec 5.2): Check In and Release… for the person's own check-out from the web page;
+ * Release… alone for theirs on a computer. Every Release… warns first that what wasn't saved back to Healdan is lost
+ * (ReleaseProvider, #345). A free document's Check Out is an icon in the header's group; someone else's check-out has none,
+ * as the web page never takes a check-out over (R14). While one runs they're pending, not disabled, so the focus stays on
+ * the one pressed.
  */
-export function CheckoutControls({ document }: { document: components['schemas']['DocumentView'] }) {
+export function CheckoutControls({ document }: { document: DocumentView }) {
   const checkout = useCheckout(document)
   const releasing = useReleasing()
   const picker = useRef<HTMLInputElement>(null)
+  const kind = checkout.state.kind
+  if (kind !== 'yours' && kind !== 'yourDevice') return null
   return (
-    <>
-      <div className={styles.holdActions}>
-        {checkout.state.kind === 'yours' && (
-          <>
-            <Button isPending={checkout.busy} onPress={() => picker.current?.click()}>
-              {t('checkout.checkIn')}
-            </Button>
-            <Button isPending={checkout.busy} onPress={() => releasing.askRelease([document])}>
-              {t('checkout.release')}
-            </Button>
-            <input
-              ref={picker}
-              type="file"
-              hidden
-              accept={checkInAccept(document.name)}
-              aria-label={t('checkout.file')}
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) void checkout.checkIn(file)
-              }}
-            />
-          </>
-        )}
-        {checkout.state.kind === 'yourDevice' && (
-          <Button isPending={checkout.busy} onPress={() => releasing.askRelease([document])}>
-            {t('checkout.releaseAsk')}
+    <div className={styles.cardActions}>
+      {kind === 'yours' && (
+        <>
+          <Button isPending={checkout.busy} onPress={() => picker.current?.click()}>
+            {t('checkout.checkIn')}
           </Button>
-        )}
-      </div>
-    </>
+          <input
+            ref={picker}
+            type="file"
+            hidden
+            accept={checkInAccept(document.name)}
+            aria-label={t('checkout.file')}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void checkout.checkIn(file)
+            }}
+          />
+        </>
+      )}
+      <Button isPending={checkout.busy} onPress={() => releasing.askRelease([document])}>
+        {t('checkout.release')}
+      </Button>
+    </div>
   )
 }
 
 /**
  * Lock Info's button, inside its card, as it acts on what the card shows: Unlock for the person's own lock, at once, and
  * Unlock… for an administrator's of someone else's, which asks first (ReleaseProvider). Anyone else has none, as the
- * server would refuse them (`409 locked`). Pending while it runs, as Release is.
+ * server would refuse them (`409 locked`). Pending while it runs, as Release… is.
  */
-export function UnlockControls({ document }: { document: components['schemas']['DocumentView'] }) {
+export function UnlockControls({ document }: { document: DocumentView }) {
   const me = useMe()
   const releasing = useReleasing()
   const busy = useHoldsBusy([document.docNumber])

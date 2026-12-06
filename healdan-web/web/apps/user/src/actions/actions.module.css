@@ -1,17 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 The Healdan Project
    SPDX-License-Identifier: LGPL-3.0-only */
 
-.holdActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hd-space-3);
-  margin-bottom: var(--hd-space-4);
-}
-
-.holdActions:empty {
-  display: none;
-}
-
 /* A hold's own buttons, inside its Check-Out Info or Lock Info card, under what it says */
 .cardActions {
   display: flex;
@@ -176,7 +165,8 @@
   overflow-wrap: anywhere;
 }
 
-.unlockList {
+/* The documents a question names: several locks someone else took, or several check-outs from the web page */
+.names {
   margin: 0 0 var(--hd-space-4);
   padding-left: var(--hd-space-5);
   overflow-wrap: anywhere;

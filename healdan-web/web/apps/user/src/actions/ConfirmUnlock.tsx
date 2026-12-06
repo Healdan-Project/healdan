@@ -41,7 +41,7 @@ export function ConfirmUnlock({ documents, meId, onConfirm, onCancel }: ConfirmU
             {one?.hold ? (
               <p className={styles.unlockText}>{lockedSentence(one.hold)}</p>
             ) : (
-              <ul className={styles.unlockList}>
+              <ul className={styles.names}>
                 {others.map((document) => (
                   <li key={document.docNumber}>{t('unlock.item', { name: document.name, sentence: document.hold ? lockedSentence(document.hold) : '' })}</li>
                 ))}

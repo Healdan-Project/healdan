@@ -30,11 +30,12 @@ type S = components['schemas']
 // matter's.
 
 /**
- * A document's row: the toolbar's Open, Preview, Download and Check Out (Check In and Release instead, for the person's
- * own web check-out; Release… for one another of their computers holds; Unlock, or an administrator's Unlock… for
+ * A document's row: the toolbar's Open, Preview, Download and Check Out (Check In and Release… instead, for the person's
+ * own web check-out; Release… alone for one another of their computers holds; Unlock, or an administrator's Unlock… for
  * someone else's, for a lock), More's Rename, Move To…, Delete and Copy Link, and Favorites. With several selected, Move
- * To… and Delete are enabled, and Release when they're all the person's own check-outs, as on the toolbar, and Unlock when
- * they're all locks the person may take off. For an administrator, Reindex, of the one document or all of them, by doc #.
+ * To… and Delete are enabled, and Release… when they're all the person's own check-outs, as on the toolbar, and Unlock
+ * when they're all locks the person may take off. For an administrator, Reindex, of the one document or all of them, by
+ * doc #.
  */
 export function DocumentMenuItems({ documents }: { documents: S['DocumentView'][] }) {
   const one = documents.length === 1 ? documents[0] : undefined

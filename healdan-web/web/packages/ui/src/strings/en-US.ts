@@ -146,9 +146,8 @@ export const enUS = {
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',
-  'checkout.release': 'Release',
-  // Release for a check-out another of the person's computers holds, which warns first
-  'checkout.releaseAsk': 'Release…',
+  // Every release warns first (ConfirmRelease), as what wasn't saved back to Healdan is lost (#345)
+  'checkout.release': 'Release…',
   'checkout.file': 'File to Check In',
   // The warning before releasing a check-out held on a computer: {computer} is its short name ("MacBook"), and {devices}
   // the Signed-in Devices button, inside the sentence
@@ -165,6 +164,9 @@ export const enUS = {
   'release.stolenMany': 'If one of them was lost or stolen, also revoke its sign-in in {devices}.',
   'release.devices': 'Signed-in Devices',
   'release.refusedTitle': "Some Documents Weren't Released",
+  // The warning before releasing a check-out from this web page, which belongs to no computer: the copy the person
+  // downloaded is theirs, and what they haven't checked in isn't in Healdan
+  'release.titleWeb': 'Release {name}?',
   // Unlock, for a lock (CE's Lock action, made in the Classic Interface): the person's own at once, and an administrator's
   // Unlock… for someone else's, which asks first. {date} and {time} are when it was locked, apart, as "on … at …" reads.
   'unlock.button': 'Unlock',
@@ -626,6 +628,21 @@ export const enUSPlurals = {
     other: 'If you get its copies back, upload each one as a new version of its document to rescue those changes.',
   },
   releaseConfirm: { one: 'Release Document', other: 'Release {n} Documents' },
+  // The warning before releasing check-outs from this web page; its title counts them when there are several
+  releaseWebTitle: { one: 'Release {n} Document?', other: 'Release {n} Documents?' },
+  releaseWebLost: {
+    one: "Changes to your copy that you haven't checked in to Healdan will be lost.",
+    other: "Changes to your copies that you haven't checked in to Healdan will be lost.",
+  },
+  releaseWebKeep: {
+    one: "To keep them, upload your copy as a new version of the document once it's released.",
+    other: "To keep them, upload each copy as a new version of its document once they're released.",
+  },
+  // The same, after the computers' warning, when the release takes some from this web page too
+  releaseWebToo: {
+    one: "It also releases {n} document checked out from this web page: changes to your copy that you haven't checked in to Healdan will be lost too.",
+    other: "It also releases {n} documents checked out from this web page: changes to your copies that you haven't checked in to Healdan will be lost too.",
+  },
   released: { one: 'Released {n} document', other: 'Released {n} documents' },
   // An administrator's question before unlocking what someone else locked: the button counts every document it unlocks
   unlockTitle: { one: 'Unlock {n} Document?', other: 'Unlock {n} Documents?' },

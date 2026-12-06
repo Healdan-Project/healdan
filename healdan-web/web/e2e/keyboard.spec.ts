@@ -398,7 +398,7 @@ test('row 6: an email reads in Quick Look, Show Pictures and Save to Matter are 
   await expect(page.getByText(/If nothing opened/)).toBeVisible()
 })
 
-test('row 7: Enter opens in the app, Check Out and Release are keys, and Edit changes a property and saves with Enter', async () => {
+test('row 7: Enter opens in the app, Check Out and Release… are keys, and Edit changes a property and saves with Enter', async () => {
   await openFolder('title&order=asc')
   await row(NAMES.pdf).focus()
   await page.keyboard.press('Enter')
@@ -419,8 +419,15 @@ test('row 7: Enter opens in the app, Check Out and Release are keys, and Edit ch
   await page.keyboard.press('Enter')
   const info = details.getByRole('group', { name: 'Check-Out Info' })
   await expect(info).toBeVisible()
-  await tabTo(page, details.getByRole('button', { name: 'Release' }))
+  await tabTo(page, info.getByRole('button', { name: 'Release…', exact: true }))
   await page.keyboard.press('Enter')
+  // Every release warns first (#345): Cancel has the focus, so the red button is a Shift-Tab before it
+  const warning = page.getByRole('alertdialog', { name: `Release ${NAMES.pdf}?`, exact: true })
+  await expect(warning.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(warning.getByRole('button', { name: 'Release Document', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(warning).toBeHidden()
   await expect(info).toBeHidden()
 
   // Edit Properties is in the Properties tab, which a page load starts on: Tab goes through the tab strip into it

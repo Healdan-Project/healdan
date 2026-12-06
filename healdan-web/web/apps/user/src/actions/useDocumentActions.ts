@@ -50,10 +50,7 @@ export interface DocumentActions {
   checkOut: DocumentAction
   /** Only for the person's own check-out from the web page (R14) */
   checkIn?: DocumentAction
-  /**
-   * Only when every document is the person's own check-out: Release… when another of their computers holds any, which
-   * warns first, and Release when the web page holds them all
-   */
+  /** Only when every document is the person's own check-out: Release…, which warns first (ReleaseProvider) */
   release?: DocumentAction
   /**
    * Only when every document is a lock the person may take off (mayUnlock): Unlock for their own, and Unlock… for an
@@ -132,7 +129,7 @@ export function useDocumentActions({ document, documents, folders = [], preview 
     release: releasable
       ? {
           id: 'release',
-          label: holds.includes('yourDevice') ? t('checkout.releaseAsk') : t('checkout.release'),
+          label: t('checkout.release'),
           icon: 'lockOpen',
           isDisabled: false,
           isPending: releaseBusy,

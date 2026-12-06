@@ -38,8 +38,8 @@ export function useHoldsBusy(docNumbers: readonly number[]): boolean {
 }
 
 /**
- * Check Out and Check In for a document, which follow its `hold`; none is offered without a document. Release is the
- * ReleaseProvider's, which warns first when another of the person's computers holds the check-out. What the server says
+ * Check Out and Check In for a document, which follow its `hold`; none is offered without a document. Release and Unlock
+ * are the ReleaseProvider's, whose Release… always warns first. What the server says
  * is shown from the catalogue, and the document and every list that shows its hold are asked for again, whether it worked
  * or not, as a refusal usually means the hold isn't what the page showed. While one runs, or a release of the document,
  * each control that offers them is busy: the toolbar's, the details' and a right-click menu's alike.

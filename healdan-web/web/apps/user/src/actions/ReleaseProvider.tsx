@@ -20,8 +20,9 @@ type DocumentView = components['schemas']['DocumentView']
 
 export interface Releasing {
   /**
-   * Releases the person's own check-outs: at once when the web page holds them all, and after the warning when another of
-   * their computers holds any (spec 5.3)
+   * Releases the person's own check-outs after the warning (ConfirmRelease), always: that what another of their computers
+   * holds hasn't sent to Healdan is lost (spec 5.3), and that changes to a copy from this web page that they haven't
+   * checked in are lost (#345)
    */
   askRelease: (documents: DocumentView[]) => void
   /**
@@ -89,8 +90,7 @@ export function ReleaseProvider({ children }: { children: ReactNode }) {
         const state = holdState(document.hold, me.data?.id)
         return { ...document, elsewhere: state.kind === 'yourDevice' ? state.hold.device?.id : undefined }
       })
-      if (targets.some((one) => one.elsewhere)) setAsking(targets)
-      else mutation.mutate({ targets, unlock: false })
+      setAsking(targets)
     },
     askUnlock: (documents) => {
       if (documents.length === 0) return

@@ -14,8 +14,9 @@ import { renderApp } from '../test/renderApp'
 
 type S = components['schemas']
 
-// Release… in Checked Out to Me, the toolbar, a row's menu and Check-Out Info (spec 5.3, 5.4): a check-out from the web page
-// is released at once, and one another of the person's computers holds only after the warning, with elsewhere naming
+// Release… in Checked Out to Me, the toolbar, a row's menu and Check-Out Info (spec 5.3, 5.4): every release warns first
+// (#345). A check-out from the web page is released after a short warning that changes to the person's copy they haven't
+// checked in are lost, and one another of the person's computers holds after the computers' warning, with elsewhere naming
 // that computer's device.
 
 const priya = { id: 5, name: 'Priya Nair' }
@@ -64,27 +65,43 @@ const menuNames = async () => within(await screen.findByRole('menu')).getAllByRo
 
 describe('Release', () => {
   // Web polish spec 5.2: an icon in Check Out's place in the toolbar's group
-  it("puts Release in Check Out's place for the person's own check-outs", async () => {
+  it("puts Release… in Check Out's place for the person's own check-outs", async () => {
     const { all } = checkouts()
     await renderApp('/checked-out', all)
     await select(/Cap Table/)
     const group = within(await toolbar()).getByRole('group')
-    expect(within(group).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Open', 'Preview', 'Download', 'Release', 'More'])
-    const release = within(group).getByRole('button', { name: 'Release' })
+    expect(within(group).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Open', 'Preview', 'Download', 'Release…', 'More'])
+    const release = within(group).getByRole('button', { name: 'Release…' })
     expect(release.textContent).toBe('')
     expect(release.querySelector('.tabler-icon-lock-open')).toBeTruthy()
   })
 
-  it("releases a browser's check-out at once", async () => {
+  // The owner's rule (#345): someone works on their copy for a long while, then presses Release before Check In
+  it("warns before releasing a browser's check-out that changes to the copy not checked in are lost, and releases it after", async () => {
     const { all, released } = checkouts()
     const { api } = await renderApp('/checked-out', all)
     await select(/Cap Table/)
     const asked = api.callsTo('GET /v1/me/checkouts').length
-    await userEvent.click(await toolbarButton('Release'))
+    await userEvent.click(await toolbarButton('Release…'))
 
+    const dialog = await warning('Release Cap Table – Series A.xlsx?')
+    // What a screen reader reads as it opens, after the title
+    const loss = globalThis.document.getElementById(dialog.getAttribute('aria-describedby') ?? '')
+    expect(loss?.textContent).toBe(
+      "Changes to your copy that you haven't checked in to Healdan will be lost.To keep them, upload your copy as a new version of the document once it's released.",
+    )
+    // The red button first, naming what it does; Cancel has the focus, so Enter releases nothing
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Release Document', 'Cancel'])
+    expect(globalThis.document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await expectNoAxeViolations(dialog)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(noWarning)
+    expect(released).toEqual([])
+
+    await userEvent.click(await toolbarButton('Release…'))
+    await userEvent.click(within(await warning()).getByRole('button', { name: 'Release Document' }))
     await waitFor(() => expect(released).toEqual([{ docNumber: 10420, query: undefined }]))
     expect(api.callsTo('DELETE /v1/documents/10420/checkout')[0]?.query).toBeUndefined()
-    noWarning()
     expect(await screen.findByText('Released 1 document')).toBeTruthy()
     await waitFor(() => expect(api.callsTo('GET /v1/me/checkouts').length).toBeGreaterThan(asked))
     await waitFor(() => expect(within(screen.getByRole('main')).queryByRole('row', { name: /Cap Table/ })).toBeNull())
@@ -112,8 +129,15 @@ describe('Release', () => {
     await renderApp('/checked-out', all)
     await select(/Report on Lease/, /Cap Table/)
     await userEvent.click(await toolbarButton('Release…'))
-    // The title counts what MacBook holds, which is listed; the button everything it releases, the browser's too
-    await userEvent.click(within(await warning('Release 2 Documents from MacBook?')).getByRole('button', { name: 'Release 3 Documents' }))
+    // The title counts what MacBook holds, which is listed; the button everything it releases, the browser's too, which
+    // one warning covers: what the computer hasn't sent, then the web page's copy
+    const dialog = await warning('Release 2 Documents from MacBook?')
+    const loss = globalThis.document.getElementById(dialog.getAttribute('aria-describedby') ?? '')
+    expect([...(loss?.querySelectorAll('p') ?? [])].map((line) => line.textContent).slice(-2)).toEqual([
+      "It also releases 1 document checked out from this web page: changes to your copy that you haven't checked in to Healdan will be lost too.",
+      "To keep them, upload your copy as a new version of the document once it's released.",
+    ])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Release 3 Documents' }))
     await waitFor(() => expect(released).toHaveLength(3))
     expect(released).toEqual([
       { docNumber: 10447, query: { elsewhere: 'MacBook' } },
@@ -157,7 +181,8 @@ describe('Release', () => {
     const { all } = folderRoutes({ 'GET /v1/folders/7/children': children([folderLetter, lease, mine]), 'DELETE /v1/documents/10433/checkout': doc({ ...plan, hold: null }) })
     await renderApp('/folders/7', all)
     fireEvent.contextMenu(await row(/Plan/))
-    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Release' }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Release…' }))
+    await userEvent.click(within(await warning('Release Plan.pdf?')).getByRole('button', { name: 'Release Document' }))
     expect(await screen.findByText('Released 1 document')).toBeTruthy()
     const focused = () => globalThis.document.activeElement?.getAttribute('data-row-key')
     await waitFor(() => expect(focused()).toBe('d10433'))
@@ -166,7 +191,7 @@ describe('Release', () => {
     expect(focused()).toBe('d10433')
   })
 
-  it("keeps the focus on the toolbar's Release while it releases, and after", async () => {
+  it("gives the focus back to the toolbar's Release… after the warning, and keeps it there while it releases, and after", async () => {
     let answer: (value: S['DocumentView']) => void = () => {}
     let mine = doc({ ...plan, hold: inBrowser })
     const { all } = folderRoutes({
@@ -176,14 +201,19 @@ describe('Release', () => {
       'DELETE /v1/documents/10433/checkout': () => new Promise((resolve) => (answer = resolve)),
     })
     await renderApp('/folders/7?sel=10433', all)
-    const button = await within(await screen.findByRole('toolbar', { name: 'Folder Actions' })).findByRole('button', { name: 'Release' })
+    const button = await within(await screen.findByRole('toolbar', { name: 'Folder Actions' })).findByRole('button', { name: 'Release…' })
     button.focus()
     await userEvent.keyboard('{Enter}')
+    // By keys: Cancel has the focus, and the red button is before it
+    const dialog = await warning('Release Plan.pdf?')
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(globalThis.document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Release Document' }))
+    await userEvent.keyboard('{Enter}')
 
-    // Pending, not disabled: it takes no press, and keeps the focus, which a disabled button loses
+    // Pending, not disabled: it takes no press, and keeps the focus the warning gave back, which a disabled button loses
     await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('true'))
     expect(button.hasAttribute('disabled')).toBe(false)
-    expect(globalThis.document.activeElement).toBe(button)
+    await waitFor(() => expect(globalThis.document.activeElement).toBe(button))
     mine = doc({ ...plan, hold: null })
     await act(async () => answer(mine))
 
@@ -214,11 +244,14 @@ describe('Release', () => {
     await waitFor(noWarning)
     expect(released).toEqual([])
 
-    // The browser's own check-out keeps Check In beside a Release that doesn't ask
+    // The browser's own check-out keeps Check In beside a Release… that asks too (#345)
     fireEvent.contextMenu(await row(/Cap Table/))
-    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release', 'Rename', 'Move To…', 'Delete', 'Copy Link', 'Add to Favorites'])
-    fireEvent.keyDown(await screen.findByRole('menu'), { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release…', 'Rename', 'Move To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Release…' }))
+    expect(await warning('Release Cap Table – Series A.xlsx?')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(noWarning)
+    expect(released).toEqual([])
 
     // Several, all checked out to the person: the toolbar and the menu release them all
     await select(/Grant/, /Cap Table/)
