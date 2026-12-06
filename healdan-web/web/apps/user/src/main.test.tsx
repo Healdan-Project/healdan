@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { act, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLabels, t } from '@healdan/ui'
 import { expectNoAxeViolations } from './test/axe'
 import { start } from './main'
@@ -87,17 +87,75 @@ describe('Starting the app', () => {
     expect(root.childElementCount).toBe(0)
   })
 
-  it("at an address that isn't secure shows only its own page, with the Classic Interface, and asks the server nothing", async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch')
-    root = document.body.appendChild(document.createElement('div'))
-    await act(async () => {
-      unmount = await start(root!, false)
+  // At an address that isn't secure (R91), the page offers the same page at the server's secure address (#345)
+  describe("at an address that isn't secure", () => {
+    const HERE = '/app/doc/48?sel=48#versions'
+    beforeEach(() => window.history.pushState({}, '', HERE))
+    afterEach(() => window.history.pushState({}, '', '/'))
+
+    /** Answers GET /api/v1/server with `answer`, and fails anything else, which the page mustn't ask */
+    const server = (answer: () => Promise<Response>) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => (String(input) === '/api/v1/server' ? answer() : Promise.reject(new Error(`Asked ${String(input)}`))))
+    const info = (secureAddress: unknown) => () => Promise.resolve(new Response(JSON.stringify({ labels: {}, secureAddress }), { headers: { 'Content-Type': 'application/json' } }))
+
+    async function startInsecure() {
+      root = document.body.appendChild(document.createElement('div'))
+      await act(async () => {
+        unmount = await start(root!, false)
+      })
+    }
+
+    const classic = () => screen.getByRole('link', { name: 'Classic Interface (for administrators)' })
+
+    it('offers the same page at the secure address, which it shows, asking only the public GET /v1/server, without the session', async () => {
+      const fetch = server(info('https://healdan.example'))
+      await startInsecure()
+      expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
+      expect(screen.getByText("This address starts with http://, which browsers don't protect, so Healdan can't open here.")).toBeTruthy()
+      const open = await screen.findByRole('link', { name: 'Open the Secure Address' })
+      expect(open.getAttribute('href')).toBe('https://healdan.example/app/doc/48?sel=48#versions')
+      expect(screen.getByText('https://healdan.example/app/doc/48?sel=48#versions')).toBeTruthy()
+      expect(screen.queryByText(/Ask your administrator/)).toBeNull()
+      expect(classic().getAttribute('href')).toBe('/frontend.jsp')
+      expect(screen.queryByRole('banner')).toBeNull()
+      expect(fetch).toHaveBeenCalled()
+      for (const [input, init] of fetch.mock.calls) {
+        expect(input).toBe('/api/v1/server')
+        expect(init?.credentials).toBe('omit')
+      }
+      await expectNoAxeViolations(root!)
     })
-    expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
-    expect(screen.getByText("Open it at an address that starts with https://, or use the Classic Interface, which works at this one.")).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
-    expect(screen.queryByRole('banner')).toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
-    await expectNoAxeViolations(root)
+
+    it('leaves out a slash at the end of the secure address', async () => {
+      server(info('https://healdan.example/'))
+      await startInsecure()
+      expect((await screen.findByRole('link', { name: 'Open the Secure Address' })).getAttribute('href')).toBe('https://healdan.example/app/doc/48?sel=48#versions')
+    })
+
+    for (const [what, answer] of [
+      ['has none', info(null)],
+      ['gives an http:// one', info('http://healdan.example')],
+      ['gives something that is no address', info('healdan.example')],
+      ['answers with an error', () => Promise.resolve(new Response('', { status: 500 }))],
+      ['cannot be reached', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ] as const) {
+      it(`asks the person to get it from their administrator when the server ${what}`, async () => {
+        server(answer)
+        await startInsecure()
+        expect(await screen.findByText("Ask your administrator for Healdan's secure address, which starts with https://.")).toBeTruthy()
+        expect(screen.queryByRole('link', { name: 'Open the Secure Address' })).toBeNull()
+        expect(classic().getAttribute('href')).toBe('/frontend.jsp')
+        await expectNoAxeViolations(root!)
+      })
+    }
+
+    it('shows the message alone until the server answers', async () => {
+      server(() => new Promise<Response>(() => {}))
+      await startInsecure()
+      expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
+      expect(screen.queryByRole('link', { name: 'Open the Secure Address' })).toBeNull()
+      expect(screen.queryByText(/Ask your administrator/)).toBeNull()
+      expect(classic()).toBeTruthy()
+    })
   })
 })

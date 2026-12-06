@@ -17,7 +17,8 @@ const SERVER_INFO_WAIT_MS = 5_000
 /**
  * Draws the app in `root`, and gives back what takes it away again. At an address that isn't secure (plain http://, not
  * the machine itself) the browser sends no Sec-Fetch-Site, so the web session's route refuses every call: the app says
- * so on the User app's page for it, before it asks the server anything (R91).
+ * so on the User app's page for it, before it makes any call of the session's (R91); that page asks only the public
+ * `GET /v1/server` for the secure address it offers (#345).
  */
 export async function start(root: HTMLElement, secure = window.isSecureContext): Promise<() => void> {
   const drawn = createRoot(root)

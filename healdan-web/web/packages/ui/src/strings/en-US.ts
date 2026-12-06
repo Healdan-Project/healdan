@@ -391,8 +391,13 @@ export const enUS = {
   'devices.revokeNote': "It's signed out at once, and has to ask you to sign in again before it's used.",
   'devices.revoked': 'Revoked {name}',
   'devices.close': 'Close',
+  // The page at an address that isn't secure (plain http://, not the machine itself), which offers the server's secure
+  // address when it has one (#345), or else says to ask for it
   'insecure.message': 'Healdan needs a secure address.',
-  'insecure.detail': 'Open it at an address that starts with https://, or use the Classic Interface, which works at this one.',
+  'insecure.detail': "This address starts with http://, which browsers don't protect, so Healdan can't open here.",
+  'insecure.open': 'Open the Secure Address',
+  'insecure.askAdmin': "Ask your administrator for Healdan's secure address, which starts with https://.",
+  'insecure.classic': 'Classic Interface (for administrators)',
   'signedOut.message': "You've been signed out.",
   'signedOut.signIn': 'Sign In',
   'noAdminAccess.message': "You don't have access to Healdan Admin.",
