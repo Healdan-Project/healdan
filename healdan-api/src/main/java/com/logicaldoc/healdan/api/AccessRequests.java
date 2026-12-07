@@ -13,6 +13,8 @@ import javax.sql.DataSource;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.healdan.HealdanRuleException;
@@ -129,17 +131,24 @@ final class AccessRequests {
 	 * Refuses by name a row for a group or a person that went since the caller read the list, which the services
 	 * refuse without one, and a row that gives a person whose account is disabled anything they haven't now, which
 	 * the services don't refuse (User app gaps plan, Review Focus 4). A deleted group the item already grants
-	 * something may stay, as the services let it, and so may a disabled person's row kept as it is, or lowered.
+	 * something may stay, as the services let it, and so may a disabled person's row kept as it is, or lowered. On a
+	 * folder a disabled person's row is judged against their row there; on a document against what they can do with it
+	 * now, their exceptions or, with none, the folder's list, as LogicalDOC decides, so an exception that narrows them
+	 * below what the folder gives may be added. The owner's row on a matter's own folder, which keeps Full Access
+	 * whoever owns it (P2-R20), always passes.
 	 *
 	 * A group or person of another tenant is read as none, so it's refused as an unknown id is.
 	 *
 	 * @param grants the rows, as {@link #grants} made them
 	 * @param current what the item grants now
 	 * @param tenantId the caller's tenant
+	 * @param documentId the document whose exceptions the rows are; null for a folder's rows
+	 * @param ownersFolder whether the rows are a matter's own folder's
 	 * @throws HealdanRuleException with the words that name them
+	 * @throws PersistenceException error at data layer
 	 */
-	static void refuseGone(List<AccessGrant> grants, List<AccessRow> current, long tenantId)
-			throws HealdanRuleException {
+	static void refuseGone(List<AccessGrant> grants, List<AccessRow> current, long tenantId, Long documentId,
+			boolean ownersFolder) throws PersistenceException {
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
 		for (AccessGrant grant : grants) {
 			Long userId = grant.userId();
@@ -178,7 +187,12 @@ final class AccessRequests {
 			if (((Number) person.get("ld_enabled")).intValue() == 0) {
 				Long own = groupId != null ? groupId : FolderAccessService.get().personalGroupId(userId);
 				AccessRow now = own != null ? row(own, current) : null;
-				if (now == null || !now.permissions().containsAll(grant.permissions()))
+				if (ownersFolder && now != null && now.owner())
+					continue;
+				Set<Permission> has = documentId != null
+						? DocumentDAO.get().getAllowedPermissions(documentId, userId)
+						: now != null ? now.permissions() : Set.of();
+				if (!has.containsAll(grant.permissions()))
 					refusePerson(jdbc, userId, tenantId, DISABLED);
 			}
 		}

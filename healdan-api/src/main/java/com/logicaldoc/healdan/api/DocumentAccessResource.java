@@ -11,6 +11,7 @@ import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.admin.AdminContext;
 import com.logicaldoc.healdan.admin.access.AccessGrant;
 import com.logicaldoc.healdan.admin.access.DocumentAccess;
 import com.logicaldoc.healdan.admin.access.DocumentAccessService;
@@ -19,12 +20,14 @@ import com.logicaldoc.healdan.api.model.ExceptionsChange;
 import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.security.AccessChecks;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 
 /**
@@ -61,15 +64,19 @@ public class DocumentAccessResource {
 	/**
 	 * Gives the document exactly these exceptions; an empty list removes them all. The checks come in order: the body
 	 * ({@code 400}), the document ({@code 404}), Security on it ({@code 403 forbidden}), the fields ({@code 422}),
-	 * then a group or person gone since the list was read, and Healdan's rules ({@code 409 refused}).
+	 * then a group or person gone since the list was read, and Healdan's rules ({@code 409 refused}). The change is
+	 * recorded with the request's address, as the Admin app's are ({@link AdminContext}, which {@code ApiServlet}
+	 * clears once the answer is written).
 	 *
 	 * @param docNumber the doc #
 	 * @param body the exceptions
+	 * @param request the request, for its address
 	 * @return who can use the document now
 	 */
 	@PUT
 	@Consumes(MediaType.APPLICATION_JSON)
-	public DocumentAccessView change(@PathParam("docNumber") long docNumber, ExceptionsChange body) {
+	public DocumentAccessView change(@PathParam("docNumber") long docNumber, ExceptionsChange body,
+			@Context HttpServletRequest request) {
 		if (body == null)
 			throw ApiProblem.badRequest("Send the document's exceptions as a JSON object.");
 		AccessRequests.checkBody(body.exceptions());
@@ -89,7 +96,8 @@ public class DocumentAccessResource {
 				throw ApiProblem.validation(fields);
 
 			List<AccessGrant> grants = AccessRequests.grants(body.exceptions(), current.exceptions(), true);
-			AccessRequests.refuseGone(grants, current.exceptions(), user.getTenantId());
+			AccessRequests.refuseGone(grants, current.exceptions(), user.getTenantId(), document.getId(), false);
+			AdminContext.set(request.getRemoteAddr());
 			return DocumentAccessView.of(service.save(document, grants, user));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't change who can use document #" + docNumber, e);

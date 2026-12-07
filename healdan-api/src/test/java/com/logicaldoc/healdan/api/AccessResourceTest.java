@@ -37,6 +37,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.admin.access.AccessLevel;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.matter.MatterLocator;
+import com.logicaldoc.healdan.matter.MatterService;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -474,8 +476,9 @@ public class AccessResourceTest extends ApiTestCase {
 		assertProblem(put(folder(drafts)).webSession(ownerWeb)
 				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", dorasGroup, "full-access"))).send(),
 				409, "refused", "dora dora's account is disabled: they can't be given more access.");
+		// On a document she's judged by what she can do with it now: Read/Write, from the folder
 		assertProblem(put(document(letter)).webSession(ownerWeb)
-				.json(Map.of("exceptions", List.of(row("userId", dora, "read-only")))).send(), 409, "refused",
+				.json(Map.of("exceptions", List.of(row("userId", dora, "full-access")))).send(), 409, "refused",
 				"dora dora's account is disabled: they can't be given more access.");
 		assertProblem(put(document(letter)).webSession(ownerWeb)
 				.json(Map.of("exceptions", List.of(row("groupId", litigation, "read-only")))).send(), 409, "refused",
@@ -484,6 +487,12 @@ public class AccessResourceTest extends ApiTestCase {
 				litigation.getId(), RO, dorasGroup, RW), AclMath.rows(workspace.getId()));
 		assertEquals(Long.valueOf(workspace.getId()), FolderDAO.get().findById(drafts.getId()).getSecurityRef());
 		assertEquals(Map.of(), documentRows(letter));
+
+		// An exception that narrows her below what the folder gives her may be added
+		ApiResponse narrowed = put(document(letter)).webSession(ownerWeb)
+				.json(Map.of("exceptions", List.of(row("userId", dora, "read-only")))).send();
+		assertEquals(narrowed.toString(), 200, narrowed.status());
+		assertEquals(Map.of(dorasGroup, RO), documentRows(letter));
 
 		// Their rows kept as they are may stay: dora's Read/Write, and Litigation's
 		ApiResponse response = put(folder(drafts)).webSession(ownerWeb)
@@ -501,6 +510,56 @@ public class AccessResourceTest extends ApiTestCase {
 		assertEquals(response.toString(), 200, response.status());
 		assertEquals(Map.of(owners.getId(), FULL, litigation.getId(), RO, dorasGroup, RO),
 				AclMath.rows(drafts.getId()));
+	}
+
+	/**
+	 * A read-only owner's row on the matter's own folder is stored with what a read-only person can hold, read back as
+	 * custom: the User app sends it at Full Access, as the Admin app does, and it passes, the owner disabled too
+	 */
+	@Test
+	public void aReadOnlyOwnersRowOnTheMattersFolderGoesAtFullAccess() throws Exception {
+		User viewer = fx.user("viewer");
+		viewer.setType(User.Type.READONLY);
+		UserDAO.get().store(viewer);
+		long viewersGroup = personalGroup(viewer);
+		// LogicalDOC keeps a read-only person in their own group and guest alone, so their own group reads the Store
+		fx.grant(store, GroupDAO.get().findById(viewersGroup), Permission.READ);
+		Matter matter = MatterLocator.get().locate(FolderDAO.get().findById(workspace.getId())).matter();
+		MatterService.get().update(matter.getId(), matter.getName(), null, viewer.getId(), admin);
+		Set<Permission> ownersRow = AclMath.rows(workspace.getId()).get(viewersGroup);
+		jdbc().update("update ld_user set ld_enabled = 0 where ld_id = ?", viewer.getId());
+		UserDAO.get().evict(User.class, viewer.getId());
+
+		// The rows as the dialog sends them: the owner's at Full Access, Partners lowered, the rest as they are
+		List<Map<String, Object>> rows = new ArrayList<>();
+		for (JsonNode one : get(folder(workspace)).webSession(ownerWeb).send().json().path("rows")) {
+			long group = one.path("groupId").asLong();
+			boolean ownersOne = one.path("owner").booleanValue();
+			if (ownersOne)
+				assertEquals("custom", one.path("level").textValue());
+			rows.add(row("groupId", group, ownersOne ? "full-access"
+					: group == partners.getId() ? "read-only" : one.path("level").textValue()));
+		}
+		ApiResponse response = put(folder(workspace)).webSession(ownerWeb).json(Map.of("rows", rows)).send();
+
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals(RO, AclMath.rows(workspace.getId()).get(partners.getId()));
+		assertEquals(ownersRow, AclMath.rows(workspace.getId()).get(viewersGroup));
+	}
+
+	/** A change from the User app is recorded with the request's address, as the Admin app's are */
+	@Test
+	public void aChangeIsRecordedWithTheRequestsAddress() throws Exception {
+		ApiResponse response = put(document(letter)).webSession(ownerWeb).remote("192.0.2.9")
+				.json(Map.of("exceptions", List.of(row("groupId", readers, "read-write")))).send();
+		assertEquals(response.toString(), 200, response.status());
+		response = put(folder(drafts)).webSession(ownerWeb).remote("192.0.2.10")
+				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", readers, "read-only"))).send();
+		assertEquals(response.toString(), 200, response.status());
+
+		assertEquals(List.of("192.0.2.9 document.access-changed", "192.0.2.10 folder.access-changed"),
+				jdbc().query("select hd_address, hd_action from hd_admin_event where hd_action like '%.access-changed'"
+						+ " order by hd_id", (rs, n) -> rs.getString(1) + " " + rs.getString(2)));
 	}
 
 	@Test

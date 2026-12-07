@@ -190,12 +190,28 @@ public class FolderAccessService {
 	 *         an error at data layer
 	 */
 	public FolderAccess read(long folderId, User actor) throws PersistenceException {
+		return read(folderId, actor, AccessActor.ADMIN);
+	}
+
+	/**
+	 * {@link #read(long, User)}, by whichever app asks: for a holder, whether Apply to Subfolders is offered isn't
+	 * worked out, as only the Admin app offers it and, for anyone but an administrator, it walks every folder below
+	 *
+	 * @param folderId a workspace's folder
+	 * @param actor who asks
+	 * @param as the app that asks
+	 * @return who can use the folder: its own rows, or those of the folder it follows; for a holder,
+	 *         {@link FolderAccess#canApplyToSubfolders()} is false
+	 * @throws PersistenceException {@link #NOT_IN_WORKSPACE} for a folder {@link #workspaceFolder} doesn't take, or
+	 *         an error at data layer
+	 */
+	public FolderAccess read(long folderId, User actor, AccessActor as) throws PersistenceException {
 		Folder folder = existing(folderId);
 		long source = AclMath.source(folderId);
 		boolean own = source == folderId;
 		return new FolderAccess(folderId, own, own ? null : source,
 				rows(AclMath.effective(folderId), ownersGroup(locator.locate(folder))),
-				canApplyToSubfolders(folderId, actor));
+				as == AccessActor.ADMIN && canApplyToSubfolders(folderId, actor));
 	}
 
 	/**
@@ -253,7 +269,7 @@ public class FolderAccessService {
 
 		boolean ownBefore = sourceBefore == folderId;
 		if (ownBefore && after.equals(before))
-			return read(folderId, actor);
+			return read(folderId, actor, as);
 
 		Folder stored = FolderDAO.get().findById(folderId, true);
 		stored.setSecurityRef(null);
@@ -273,7 +289,7 @@ public class FolderAccessService {
 			requireStillHolds(actor, Permission.SECURITY, stored);
 		// As stored: a read-only owner's row holds what a read-only person's row can
 		record(folder, ownBefore ? null : sourceBefore, null, before, AclMath.effective(folderId), actor);
-		return read(folderId, actor);
+		return read(folderId, actor, as);
 	}
 
 	/**
@@ -314,7 +330,7 @@ public class FolderAccessService {
 		long sourceBefore = AclMath.source(folderId);
 		long parentSource = AclMath.source(folder.getParentId());
 		if (sourceBefore == parentSource && sourceBefore != folderId)
-			return read(folderId, actor);
+			return read(folderId, actor, as);
 
 		Map<Long, Set<Permission>> before = AclMath.effective(folderId);
 		// LogicalDOC's updateSecurityRef stores the folder, then writes the folders that followed it with a query
@@ -324,7 +340,7 @@ public class FolderAccessService {
 			requireStillHolds(actor, Permission.SECURITY, folder);
 		Map<Long, Set<Permission>> after = AclMath.effective(folderId);
 		record(folder, sourceBefore == folderId ? null : sourceBefore, AclMath.source(folderId), before, after, actor);
-		return read(folderId, actor);
+		return read(folderId, actor, as);
 	}
 
 	/**

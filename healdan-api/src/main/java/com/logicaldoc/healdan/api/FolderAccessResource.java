@@ -14,6 +14,7 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.admin.AdminContext;
 import com.logicaldoc.healdan.admin.access.AccessActor;
 import com.logicaldoc.healdan.admin.access.AccessGrant;
 import com.logicaldoc.healdan.admin.access.FolderAccess;
@@ -24,15 +25,18 @@ import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.api.model.FolderAccessView;
 import com.logicaldoc.healdan.api.model.FolderAccessView.NamedFolder;
 import com.logicaldoc.healdan.matter.FolderPosition;
+import com.logicaldoc.healdan.matter.FolderPosition.Kind;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.security.AccessChecks;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 
 /**
@@ -62,7 +66,7 @@ public class FolderAccessResource {
 		User user = Caller.current().user();
 		try {
 			Folder folder = folder(id, user);
-			return view(FolderAccessService.get().read(id, user), folder, user);
+			return view(FolderAccessService.get().read(id, user, AccessActor.HOLDER), folder, user);
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't read who can use folder #" + id, e);
 		}
@@ -71,15 +75,18 @@ public class FolderAccessResource {
 	/**
 	 * Gives the folder its own rows, exactly these, or makes it follow its parent. The checks come in order: the body
 	 * ({@code 400}), the folder ({@code 404}), Security on it ({@code 403 forbidden}), the fields ({@code 422}), then
-	 * a group or person gone since the list was read, and Healdan's rules ({@code 409 refused}).
+	 * a group or person gone since the list was read, and Healdan's rules ({@code 409 refused}). The change is recorded
+	 * with the request's address, as the Admin app's are ({@link AdminContext}, which {@code ApiServlet} clears once
+	 * the answer is written).
 	 *
 	 * @param id a matter's folder
 	 * @param body its rows, or {@code followParent}
+	 * @param request the request, for its address
 	 * @return who can use it now
 	 */
 	@PUT
 	@Consumes(MediaType.APPLICATION_JSON)
-	public FolderAccessView change(@PathParam("id") long id, AccessChange body) {
+	public FolderAccessView change(@PathParam("id") long id, AccessChange body, @Context HttpServletRequest request) {
 		if (body == null)
 			throw ApiProblem.badRequest("Send the folder's permissions as a JSON object.");
 		AccessRequests.checkBody(body.rows());
@@ -89,7 +96,7 @@ public class FolderAccessResource {
 			if (!AccessChecks.allowed(user, Permission.SECURITY, folder))
 				throw ApiProblem.forbidden(NO_SECURITY);
 			FolderAccessService service = FolderAccessService.get();
-			FolderAccess current = service.read(id, user);
+			FolderAccess current = service.read(id, user, AccessActor.HOLDER);
 
 			boolean follow = Boolean.TRUE.equals(body.followParent());
 			List<FieldError> fields = new ArrayList<>();
@@ -105,10 +112,13 @@ public class FolderAccessResource {
 
 			FolderAccess changed;
 			if (follow) {
+				AdminContext.set(request.getRemoteAddr());
 				changed = service.followParent(id, user, AccessActor.HOLDER);
 			} else {
 				List<AccessGrant> grants = AccessRequests.grants(body.rows(), current.rows(), false);
-				AccessRequests.refuseGone(grants, current.rows(), user.getTenantId());
+				AccessRequests.refuseGone(grants, current.rows(), user.getTenantId(), null,
+						MatterLocator.get().locate(folder).kind() == Kind.MATTER_WORKSPACE);
+				AdminContext.set(request.getRemoteAddr());
 				changed = service.save(id, grants, user, AccessActor.HOLDER);
 			}
 			return view(changed, folder, user);

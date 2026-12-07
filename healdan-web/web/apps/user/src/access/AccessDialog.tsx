@@ -74,12 +74,14 @@ function Waiting({ error, onRetry, close }: { error: unknown; onRetry: () => voi
 }
 
 /**
- * What a refusal says: a `409`'s own sentence, which is the rule's; a `422`'s field errors in their own words, each once,
+ * What a refusal says: a `409`'s own sentence, which is the rule's, and a `403 forbidden`'s, written for the person (no
+ * Security on the item now, or a template's or a search folder); a `422`'s field errors in their own words, each once,
  * or its own sentence when it names no field with words (a row named twice, a Custom row the item hasn't); anything
  * else, and a refusal without words, as the catalogue says it
  */
 function refusalOf(error: unknown): string {
   if (error instanceof ApiError && error.status === 409 && error.detail) return error.detail
+  if (error instanceof ApiError && error.status === 403 && error.code === 'forbidden' && error.detail) return error.detail
   if (error instanceof ApiError && error.status === 422) {
     const fields = (error.body as { fields?: unknown } | null)?.fields
     const words = Array.isArray(fields) ? fields.map((one: { detail?: unknown }) => one?.detail).filter((one): one is string => typeof one === 'string' && one.trim() !== '') : []
@@ -318,7 +320,13 @@ function FolderEditor({ access, folder, ...part }: { access: S['FolderAccessView
   const top = folder.kind === 'matter'
   // The folder it's in, which Follow follows and whose list it may not go beyond: none for a matter's own folder
   const parent = top ? undefined : folder.path.at(-2)
-  const stored = useMemo(() => sortGrants(access.rows.map(grantOf)), [access])
+  // A matter's own folder keeps its owner's row at Full Access, as the server does whoever the owner is (P2-R20), so it's
+  // sent as that: a read-only owner's row is stored with what a read-only person can hold, which `custom` would send back
+  // and the server would refuse, as the Admin app's AccessPanel does
+  const stored = useMemo(
+    () => sortGrants(access.rows.map(grantOf).map((row) => (top && row.owner ? { ...row, permissions: permissionsOf('full-access', 'folder') } : row))),
+    [access, top],
+  )
   const parentRows = useMemo(() => sortGrants(access.parentRows.map(grantOf)), [access])
   const storedOwn = access.follows === null
   const own = !following && (storedOwn || ownPressed)
@@ -360,8 +368,9 @@ function FolderEditor({ access, folder, ...part }: { access: S['FolderAccessView
   }
   function follow() {
     clearRefusal()
-    // Following its parent already, as stored: back to that, with nothing to save
-    if (!storedOwn && access.follows?.id === parent?.id) {
+    // Following, as stored, what its parent grants: back to that, with nothing to save. The rows are compared, as the
+    // folder it follows (`follows`) may be above its parent, where the parent follows that folder too
+    if (!storedOwn && sameGrants(stored, parentRows)) {
       setOwnPressed(false)
       setDraft(null)
     } else setFollowing(true)

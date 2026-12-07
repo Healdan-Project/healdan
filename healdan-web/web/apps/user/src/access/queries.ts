@@ -62,9 +62,10 @@ export function accessSearches(api: Api): { searchGroups: Search; searchPeople: 
 }
 
 /**
- * What a save sends for a row (`Grant`): a row the server listed by its group's id, a person's own group's included, so a
- * person whose account has gone since doesn't stop the save; a person added here by their id. Its level is the named
- * one its permissions are exactly, on the folder or the document, or `custom`, which keeps a row as it's stored.
+ * What a save sends for a row (`Grant`): a row the server listed by its group's id, a person's own group's included, as
+ * it came; a person added here by their id. A row for a group or a person deleted since the list was read is refused by
+ * name (`409 refused`, "… no longer exists."), and the dialog keeps the changes. Its level is the named one its
+ * permissions are exactly, on the folder or the document, or `custom`, which keeps a row as it's stored.
  */
 export function grantBody(grant: Grant, kind: AccessKind): S['Grant'] {
   const level = levelOf(grant.permissions, kind)

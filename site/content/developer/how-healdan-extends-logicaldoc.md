@@ -595,7 +595,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     `{"secret":true}`, with neither value (`AdminEvent.Change.secret()`), so no secret is ever in it. A username, an
     address or a name too long for its column is cut to fit, rather than fail the change; the detail is kept whole.
   - **From where** is the request's address, as Tomcat believes it (a trusted proxy's `X-Forwarded-For` already
-    applied), which `AdminFilter` puts in `AdminContext` for the request. A change made outside an admin request, as
+    applied), which `AdminFilter` puts in `AdminContext` for the request, as the User app's permission routes
+    (`FolderAccessResource`, `DocumentAccessResource`) do for a change. A change made outside those requests, as
     from the Classic Interface, has none.
   - **`AdminEvents` writes it.** `record` writes in the caller's transaction, if one is open, so a change that's one
     database transaction and its record stand or fall together, and a record that fails fails the change.
