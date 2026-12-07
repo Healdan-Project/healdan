@@ -56,6 +56,7 @@ import com.logicaldoc.core.security.user.UserEvent;
 import com.logicaldoc.core.security.user.UserHistory;
 import com.logicaldoc.core.security.user.UserHistoryDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminContext;
@@ -1095,6 +1096,36 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		assertNull(row.changes().get("secret").after());
 		assertEquals(new Change("Wasabi", "Wasabi EU"), row.changes().get("name"));
 		assertEquals(List.of("name", "secret"), List.copyOf(row.changes().keySet()));
+	}
+
+	@Test
+	public void testARemovedLinkSaysSoAndNamesTheOtherDocument() throws Exception {
+		empty();
+		history("ld_history", 1001, T0.plusSeconds(1), 1L, "admin", "event.changed", "Letter.eml", null, null);
+		history("ld_history", 1002, T0.plusSeconds(2), 1L, "admin", "event.changed", "Letter.eml", null, null);
+		history("ld_history", 1003, T0.plusSeconds(3), 1L, "admin", "event.deleted", "Letter.eml", null, null);
+		// As LinkResource writes it: CE has no link event, so the comment says what was done
+		jdbc.update("update ld_history set ld_version = '1.0', ld_comment = ? where ld_id in (1002, 1003)",
+				HealdanConstants.LINK_REMOVED + "# 13, Contract.pdf");
+
+		List<AuditRow> rows = all(kinds("document"));
+
+		AuditRow changed = only(rows, row -> row.id().equals("d1001"));
+		assertEquals("Changed the properties", changed.what());
+		assertEquals("Letter.eml", changed.detail());
+		AuditRow removed = only(rows, row -> row.id().equals("d1002"));
+		assertEquals("event.changed", removed.event());
+		assertEquals("Removed a link", removed.what());
+		assertEquals("Letter.eml, version 1.0; link to # 13, Contract.pdf", removed.detail());
+		// Only a change's comment says so
+		AuditRow deleted = only(rows, row -> row.id().equals("d1003"));
+		assertEquals("Deleted", deleted.what());
+		assertEquals("Letter.eml, version 1.0", deleted.detail());
+
+		StringWriter csv = new StringWriter();
+		AuditCsv.write(feed.prepare(kinds("document"), admin), 100, csv);
+		assertTrue(csv.toString(), csv.toString().contains(",Document,Removed a link,"
+				+ "\"Letter.eml, version 1.0; link to # 13, Contract.pdf\","));
 	}
 
 	@Test

@@ -36,8 +36,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserEvent;
+import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
 import com.logicaldoc.healdan.admin.PersonNames;
@@ -895,9 +897,12 @@ public class AuditFeed {
 				rows.add(switch (raw.source()) {
 				case DOCUMENT -> {
 					Long docNumber = raw.docId() != null ? docNumbers.get(raw.docId()) : null;
-					yield new AuditRow(id, raw.when(), who, AuditRow.DOCUMENT, event, AuditWords.what(event),
-							documentDetail(docNumber, raw.fileName(), raw.version()), blankToNull(raw.from()),
-							docNumber, raw.folderId(), null);
+					String detail = documentDetail(docNumber, raw.fileName(), raw.version());
+					String linked = linkRemoved(event, raw.comment());
+					yield new AuditRow(id, raw.when(), who, AuditRow.DOCUMENT, event,
+							linked != null ? AuditWords.LINK_REMOVED : AuditWords.what(event),
+							linked != null ? oneLine(join(detail, "link to " + linked)) : detail,
+							blankToNull(raw.from()), docNumber, raw.folderId(), null);
 				}
 				case FOLDER -> new AuditRow(id, raw.when(), who, AuditRow.FOLDER, event, AuditWords.what(event),
 						oneLine(raw.path()), blankToNull(raw.from()), null, raw.folderId(), null);
@@ -1148,6 +1153,23 @@ public class AuditFeed {
 		if (version != null && !version.isBlank())
 			parts.add("version " + version.strip());
 		return parts.isEmpty() ? null : oneLine(String.join(", ", parts));
+	}
+
+	/**
+	 * @return the other document a removed link's history entry names, as {@code # 13, Contract.pdf}: the comment
+	 *         after {@link HealdanConstants#LINK_REMOVED}, on an {@code event.changed} entry alone (CE has no link
+	 *         event); null for any other entry
+	 */
+	private static String linkRemoved(String event, String comment) {
+		if (!DocumentEvent.CHANGED.toKey().equals(event) || comment == null
+				|| !comment.startsWith(HealdanConstants.LINK_REMOVED))
+			return null;
+		return blankToNull(comment.substring(HealdanConstants.LINK_REMOVED.length()).strip());
+	}
+
+	/** @return the two parts, joined by a semicolon; the second alone when there's no first */
+	private static String join(String first, String second) {
+		return first != null ? first + "; " + second : second;
 	}
 
 	/** @return the doc # a custom id is, when it's 1 to 18 digits and nothing else; null otherwise */

@@ -124,7 +124,8 @@ public final class DocumentLinks {
 	 * ({@link PessimisticLockingFailureException}). When it ends this one, the
 	 * removal is tried once more, from the start: the delete is idempotent, so
 	 * a second try that finds the link already gone, as another caller removed
-	 * it meanwhile, recounts nothing and returns as for a link that was there.
+	 * it meanwhile, recounts nothing and returns false, as for a link already
+	 * gone, so only the caller that removed it records it.
 	 * A second failure is thrown. The database's lock timeout (55P03) is
 	 * thrown at once: a lock held that long would most likely still be held,
 	 * and a second wait would double the request's. As Spring translates
@@ -136,16 +137,19 @@ public final class DocumentLinks {
 	 * turns on, so that is refused a second try too.
 	 * <p>
 	 * It is called outside any transaction, so the caches are emptied after
-	 * the commit.
+	 * the commit. It records nothing: {@link LinkResource} records the
+	 * removal in both documents' history once this returns true.
 	 *
 	 * @param linkId the link's id; one already gone is left so
+	 * @return true if this call deleted the link's row; false if it was
+	 *         already gone
 	 * @throws IllegalStateException inside a transaction
 	 * @throws PessimisticLockingFailureException when PostgreSQL ended both
 	 *         tries for a deadlock
 	 * @throws org.springframework.dao.DataAccessException when it ended one
 	 *         for its lock timeout, or for anything else
 	 */
-	public static void remove(long linkId) {
+	public static boolean remove(long linkId) {
 		if (TransactionSynchronizationManager.isActualTransactionActive())
 			throw new IllegalStateException("A link is removed outside any transaction, so that it is committed");
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
@@ -164,6 +168,7 @@ public final class DocumentLinks {
 		}
 		CacheEvictor.get().evictDocuments(ends);
 		DocumentLinkDAO.get().evict(linkId);
+		return !ends.isEmpty();
 	}
 
 	/**

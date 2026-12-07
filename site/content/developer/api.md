@@ -831,6 +831,12 @@ it doesn't list, then `403` without Write. Removing an `attachment` link is allo
 longer gives that attachment a `docNumber`, so it can be saved to the matter again. Only `attachment` links count
 there, so a `copy` link on an email never makes one of its attachments look filed.
 
+A removal is recorded in both documents' history, after the link is gone: an `event.changed` entry on each, by the
+caller, with the session's address and client, whose comment names the other document, as in
+`Removed the link to # 13, Contract.pdf`. The Admin app's Audit Trail shows it as "Removed a link". Nothing is
+recorded when the link was already gone, and a failure to record it is logged and leaves the removal and its `204` as
+they are.
+
 ## Filing Email
 
 A client that files email from a mail program asks two things before it files: what is in the message, and whether

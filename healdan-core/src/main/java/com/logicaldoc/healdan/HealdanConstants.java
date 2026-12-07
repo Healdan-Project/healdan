@@ -42,6 +42,15 @@ public final class HealdanConstants {
 	public static final List<String> CHANGE_EVENT_KEYS = CHANGE_EVENTS.stream().map(DocumentEvent::toKey).sorted()
 			.toList();
 
+	/**
+	 * How the comment of a removed link's history entry starts, before the
+	 * other document's doc # and name, as in {@code Removed the link to # 13,
+	 * Contract.pdf}. CE's {@code DocumentEvent} has no link event, so the
+	 * entry is {@code event.changed} with this comment, which the Audit Trail
+	 * reads to show it as a link removed.
+	 */
+	public static final String LINK_REMOVED = "Removed the link to ";
+
 	/** A day in milliseconds */
 	public static final long DAY = Duration.ofDays(1).toMillis();
 

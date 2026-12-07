@@ -15,6 +15,12 @@ public final class AuditWords {
 
 	private static final Map<String, String> WHAT = new HashMap<>();
 
+	/**
+	 * A link removed between two documents: an {@code event.changed} entry whose comment starts with
+	 * {@link com.logicaldoc.healdan.HealdanConstants#LINK_REMOVED}, as CE has no link event
+	 */
+	static final String LINK_REMOVED = "Removed a link";
+
 	private static final Map<String, String> KINDS = Map.of(AuditRow.SIGN_IN, "Sign-In", AuditRow.DOCUMENT,
 			"Document", AuditRow.FOLDER, "Folder", AuditRow.USER, "User", AuditRow.ADMINISTRATION, "Administration");
 
