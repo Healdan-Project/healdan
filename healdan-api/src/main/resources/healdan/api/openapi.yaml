@@ -2657,6 +2657,83 @@ paths:
                 $ref: '#/components/schemas/FolderView'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/folders/{id}/copy:
+    post:
+      operationId: copyFolder
+      summary: Copy a folder to another folder
+      description: |
+        Copies a folder inside a matter into another folder, with what the
+        caller can use inside it, and answers what it made. Each folder the
+        caller can read is made under the copy, top down, with the source's
+        name and its own property values (those set on it, not passed down
+        to it), following its new parent's permissions; none gets
+        permissions of its own. Each document the caller can read and
+        download is copied as `copyDocument` copies one: a new document, with
+        a doc # of its own, filed in the new folder as a new document is.
+
+        What the caller can't use is left out and counted in `leftOut`,
+        without saying which: a folder the caller can't read (what's inside
+        it isn't counted), a document the caller can't read or download, a
+        search folder, a folder alias and a shortcut. A document that fails
+        on the way goes in `failed`, by name with the reason, and the copy
+        goes on, so a copy that stops half way leaves what it made. With
+        `link`, each copied document is linked to its own source, as
+        `copyDocument` links one; a copy whose link can't be made stands,
+        and is in `failed` too, saying so.
+
+        Nothing is made unless every check passes. They run in this order,
+        and the first that fails gives the answer. None names or counts
+        anything the caller can't read.
+
+        1. `400 bad-request` for a body that isn't the JSON expected, or has
+           no `folderId`.
+        2. `404 not-found` for a folder the caller can't read, and for a
+           folder to copy it into that the caller can't read, as
+           `getFolder` answers both.
+        3. `409 not-copyable` for a Store, a matter's own folder and a search
+           folder, administrators included, and into the folder itself or a
+           folder inside it.
+        4. `409 filing-rule` into a Store or a search folder; `403
+           admins-only` with `cause` `into-top-level` into a matter's own
+           folder, unless the caller is an administrator.
+        5. `403 forbidden` with `cause` `no-add` without the Add permission
+           on the folder it goes into.
+        6. `409 name-taken` when another folder in the folder it goes into
+           that the caller can see has its name, compared without regard to
+           case: a hidden folder, or one the caller can't read, doesn't
+           count. Nothing is renamed on the way in.
+        7. `413 too-large` when the folder holds more documents the caller
+           can copy than the server's limit, 200 unless an administrator set
+           `copy.maxDocuments`. What's left out doesn't count.
+        8. `409 already-filed`, with the copy as `document`, when an email
+           that would be copied is one the matter it goes into holds, or two
+           that would be copied are the same message. Only emails the caller
+           can read and download count.
+        9. `409 refused` when one of Healdan's rules refuses the new folder.
+      tags: [Folders]
+      parameters:
+        - $ref: '#/components/parameters/FolderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRequest'
+      responses:
+        '201':
+          description: What the copy made
+          headers:
+            Location:
+              description: The new folder's address, such as `/api/v1/folders/1234`
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderCopy'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/folders/{id}/contents:
     get:
       operationId: getFolderContents
@@ -3335,8 +3412,9 @@ components:
         `fields`, `checked-out` and `locked` add `hold` (a folder's
         `checked-out` adds `holds` instead), `held-elsewhere` adds `hold` and
         `lastSaved`, `version-moved` and `already-filed` add `document`, and
-        `moveFolder`'s `forbidden` and `admins-only`, and `copyDocument`'s
-        `forbidden` for a permission, add `cause`.
+        `moveFolder`'s `forbidden` and `admins-only`, `copyDocument`'s
+        `forbidden` for a permission, and `copyFolder`'s `forbidden` and
+        `admins-only`, add `cause`.
       required: [type, title, status, detail, code]
       properties:
         type:
@@ -3354,7 +3432,7 @@ components:
         code:
           type: string
           description: What clients switch on.
-          examples: [bad-request, unauthenticated, sign-in-failed, password-expired, forbidden, token-only, web-session-only, web-session-refused, not-found, not-browsable, checked-out, locked, held-elsewhere, not-held, version-moved, already-current, filing-rule, not-renamable, not-deletable, not-movable, admins-only, items-not-allowed, name-taken, place-gone, already-filed, filing-in-progress, immutable, refused, too-large, validation, too-many-attempts, storage-unreachable, no-preview, not-an-email, server-error]
+          examples: [bad-request, unauthenticated, sign-in-failed, password-expired, forbidden, token-only, web-session-only, web-session-refused, not-found, not-browsable, checked-out, locked, held-elsewhere, not-held, version-moved, already-current, filing-rule, not-renamable, not-deletable, not-movable, admins-only, items-not-allowed, name-taken, place-gone, not-copyable, already-filed, filing-in-progress, immutable, refused, too-large, validation, too-many-attempts, storage-unreachable, no-preview, not-an-email, server-error]
         fields:
           type: array
           items:
@@ -3391,6 +3469,9 @@ components:
             `copyDocument`'s `forbidden` for a permission: no Download on the
             document (`no-download`) or no Write on the folder the copy goes
             into (`no-write`).
+            For `copyFolder`'s `forbidden`, no Add on the folder the copy goes
+            into (`no-add`), and its `admins-only`, a copy into a matter's top
+            level (`into-top-level`).
         document:
           $ref: '#/components/schemas/DocumentView'
           description: |
@@ -4430,7 +4511,7 @@ components:
       type: object
       additionalProperties: false
       required: [folderId]
-      description: The body of `copyDocument`.
+      description: The body of `copyDocument` and `copyFolder`.
       properties:
         folderId:
           type: integer
@@ -4439,7 +4520,7 @@ components:
         link:
           type: [boolean, 'null']
           default: false
-          description: Whether to link the copy to the document; false when left out or null
+          description: Whether to link the copy, or with `copyFolder` each copied document, to the document it was copied from; false when left out or null
     DocumentCopy:
       type: object
       additionalProperties: false
@@ -4455,6 +4536,52 @@ components:
             Whether the copy was linked to the document: false when no link
             was asked for, and when the link asked for couldn't be made,
             though the copy was.
+    FolderCopy:
+      type: object
+      additionalProperties: false
+      description: What `copyFolder` made.
+      required: [folder, folders, documents, leftOut, failed]
+      properties:
+        folder:
+          $ref: '#/components/schemas/FolderView'
+          description: The new folder, at the top of the copy
+        folders:
+          type: integer
+          minimum: 1
+          description: How many folders were made, the new folder included
+        documents:
+          type: integer
+          minimum: 0
+          description: How many documents were copied
+        leftOut:
+          type: integer
+          minimum: 0
+          description: |
+            How many things were left out: folders the caller can't read,
+            documents the caller can't read or download, search folders,
+            folder aliases and shortcuts. What's inside a folder left out
+            isn't counted.
+        failed:
+          type: array
+          description: |
+            The documents that couldn't be copied, and any folder that
+            couldn't be made (with what's inside it), each by name with the
+            reason; and a copied document whose link to its source couldn't
+            be made. Empty when everything was made.
+          items:
+            $ref: '#/components/schemas/CopyFailure'
+    CopyFailure:
+      type: object
+      additionalProperties: false
+      description: Something `copyFolder` couldn't make.
+      required: [name, detail]
+      properties:
+        name:
+          type: string
+          description: The document's or folder's name
+        detail:
+          type: string
+          description: Why, as an English sentence a client can show as it is
     TrashContents:
       type: object
       description: |

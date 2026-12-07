@@ -603,6 +603,7 @@ export const enUS = {
   'problems.not-renamable': "That can't be renamed here.",
   'problems.not-deletable': "A Store or a {matterLower}'s own folder can't be deleted here.",
   'problems.not-movable': "A Store or a {matterLower}'s own folder can't be moved here.",
+  'problems.not-copyable': 'Only a folder inside a {matterLower} can be copied, and not into itself.',
   'problems.admins-only': 'Only administrators can do that.',
   'problems.items-not-allowed': "It holds items you don't have permission to change.",
   'problems.name-taken': "There's already one with that name here.",

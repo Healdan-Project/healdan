@@ -287,12 +287,13 @@ final class DocumentCopies {
 	}
 
 	/**
-	 * Links the copy to its source, the copy first (spec section 6.1)
+	 * Links the copy to its source, the copy first (spec section 6.1), outside
+	 * any transaction; a folder's copy links each of its documents with it
 	 *
 	 * @return whether the link was made; a failure is logged, and the copy
 	 *         stands
 	 */
-	private static boolean link(Document copy, Document source, long docNumber) {
+	static boolean link(Document copy, Document source, long docNumber) {
 		try {
 			DocumentLinks.link(DocumentDAO.get().findById(copy.getId()), source, DocumentLinks.COPY);
 			return true;

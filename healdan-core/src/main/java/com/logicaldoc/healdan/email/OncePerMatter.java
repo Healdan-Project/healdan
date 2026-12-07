@@ -281,6 +281,32 @@ public class OncePerMatter {
 	}
 
 	/**
+	 * Documents are copied, each as a new document, into the folder's matter:
+	 * the User app's copy of a folder (user app gaps spec section 7.2), which
+	 * copies only what the person can read and download. So it looks at
+	 * nothing but those documents, never at the rest of the tree as
+	 * {@link #checkSubtreeCopy} does, which would refuse over an email the
+	 * person can't see. Each copy's store still checks it.
+	 *
+	 * @param copies the documents that will be copied; shortcuts among them
+	 *        are left out, as they are no messages of their own
+	 * @param target where the copies go
+	 * @param actor who copies them; null for nobody
+	 * @throws AlreadyFiledException if the target's matter holds a copy of one
+	 *         of them that the actor can read, the document itself included,
+	 *         or two of them are one message
+	 * @throws PersistenceException error at data layer
+	 */
+	public void checkCopies(Collection<Document> copies, Folder target, User actor) throws PersistenceException {
+		if (copies.isEmpty())
+			return;
+		Matter matter = matterAt(target.getId());
+		if (matter != null)
+			checkArrivals(index.emailsAmong(copies.stream().map(Document::getId).toList()), matter, false, actor,
+					true);
+	}
+
+	/**
 	 * A deleted folder is restored, also into the matter it was in. The
 	 * restore brings back the documents the folder's Trash item took that are
 	 * in its tree, deleted or, from Removed, removed ({@link TrashRestore}), or

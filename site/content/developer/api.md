@@ -249,10 +249,10 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 401 | `unauthenticated` | No token and no web session the API lets in, or a token that no longer works |
 | 401 | `sign-in-failed` | A wrong username or password, or an account that can't sign in |
 | 401 | `password-expired` | The password has to be changed in the web page first |
-| 403 | `forbidden` | You can see the object, but may not do this to it. A folder move's and a document copy's add `cause`, which says which permission was missing |
+| 403 | `forbidden` | You can see the object, but may not do this to it. A folder move's and a document or folder copy's add `cause`, which says which permission was missing |
 | 403 | `token-only` | `DELETE /auth/tokens/current` on the web session, which has no token |
 | 403 | `web-session-only` | `DELETE /session` with a token, which signs out with `DELETE /auth/tokens/current`; a token on an `/admin` route (see [The Admin App's Routes](#the-admin-apps-routes)) |
-| 403 | `admins-only` | Only an administrator may do this: a folder directly in a matter's workspace, search folders included, or anything in the Templates Store, to rename, move or delete, or into a matter's top level; `GET /trash` with `view=everyone` or `view=removed`; an `/admin` route |
+| 403 | `admins-only` | Only an administrator may do this: a folder directly in a matter's workspace, search folders included, or anything in the Templates Store, to rename, move or delete, or a move or copy into a matter's top level; `GET /trash` with `view=everyone` or `view=removed`; an `/admin` route |
 | 403 | `items-not-allowed` | A folder delete or move that needs a permission on something inside that you lack, hidden or not. The detail names nothing |
 | 403 | `web-session-refused` | A same-origin request on the web session that breaks one of its rules, such as a change without `X-Healdan-Client: web` (see [Two Ways In](#two-ways-in)). Signing in again doesn't mend it |
 | 404 | `not-found` | It doesn't exist, **or you can't read it**: the two get the same answer |
@@ -265,6 +265,7 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 409 | `already-current` | `POST /documents/{docNumber}/versions/{version}/restore` for a version whose file is the document's current one (see [Restoring a Version](#restoring-a-version)) |
 | 409 | `not-renamable` | `PATCH /folders/{id}` on a Store or a matter's own folder, which takes the matter's name through Edit Matter |
 | 409 | `not-deletable`, `not-movable` | `DELETE /folders/{id}` or `POST /folders/{id}/move` on a Store or a matter's own folder, administrators too. The Admin app's routes delete them instead (`DELETE /v1/admin/stores/{id}` and `DELETE /v1/admin/matters/{id}`) and move a matter to another Store (`POST /v1/admin/matters/{id}/move`): see [The Admin App's Routes](#the-admin-apps-routes) |
+| 409 | `not-copyable` | `POST /folders/{id}/copy` on a Store, a matter's own folder or a search folder, administrators too, or into the folder itself or a folder inside it (see [Copying a Folder](#copying-a-folder)) |
 | 409 | `immutable` | A folder delete found an immutable document inside, administrators too |
 | 409 | `name-taken` | Another folder that you can see in the destination has the folder's name, compared without regard to case. A folder you can't read doesn't count |
 | 409 | `place-gone` | `POST /trash/{id}/restore` with no `folderId`: the folder the item was deleted from is deleted, can't be read by you, or the rules or your permissions no longer let the item in. Restore it again with a `folderId` (see [The Trash](#the-trash)) |
@@ -273,7 +274,7 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 409 | `filing-in-progress` | Another request was filing the same email into the matter, and it didn't end within 30 seconds. Nothing was kept: send the request again |
 | 409 | `not-browsable` | A Store's contents were asked for. Find a matter by search, My Matters or Recent Matters instead |
 | 409 | `refused` | Another of Healdan's rules refused it. `detail` says which |
-| 413 | `too-large` | The file is over the upload limit |
+| 413 | `too-large` | The file is over the upload limit, or a folder's copy holds more documents than the copy's limit |
 | 422 | `validation` | Some values are wrong. `fields` lists each one, with its own `code` and `detail` |
 | 429 | `too-many-attempts` | Too many failed sign-ins (see below) |
 | 500 | `server-error` | Anything else. The detail never holds a stack trace |
@@ -342,7 +343,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 |---|---|
 | The server and you | `GET /server`, `GET /me`, `GET /users?q=` for user fields such as Author |
 | Signing in | `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/current`, `DELETE /auth/tokens/{id}`; `DELETE /session` for the web session |
-| Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
+| Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move`, `POST /folders/{id}/copy` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
 | Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
@@ -839,6 +840,46 @@ The checks run in this order, and the first that fails gives the answer, making 
 
 The copy reads the document's file before it stores anything, so storage that can't be reached is
 `503 storage-unreachable` with nothing made. A refused copy can leave a gap in the doc #s, as a refused filing can.
+
+## Copying a Folder
+
+`POST /folders/{id}/copy` with `{"folderId": 1234}` copies a folder inside a matter into another folder, with what you
+can use inside it, and answers `201`, with the new folder's address as `Location`, and:
+
+```json
+{ "folder": { … }, "folders": 3, "documents": 12, "leftOut": 2, "failed": [] }
+```
+
+`folder` is the new folder, as `GET /folders/{id}` shows it; `folders` counts the folders made, the new one included,
+and `documents` the documents copied. Each folder you can read is made under the copy, top down, with its name and
+the property values set on it (not those passed down to it), following its new parent's permissions: none gets
+permissions of its own. Each document you can read and download is copied as [Copying a
+Document](#copying-a-document) copies one. With `"link": true`, each copy is linked to its own source.
+
+What you can't use is left out and counted in `leftOut`, without saying which: a folder you can't read (what's inside
+it isn't counted), a document you can't read or download, a search folder, a folder alias and a shortcut. A document
+that fails on the way, such as one whose file is missing from storage, goes in `failed` as `{"name", "detail"}` and
+the copy goes on, so a copy that stops half way leaves what it made; so does a folder that can't be made, with what's
+inside it. A copied document whose link can't be made stands, and is in `failed` too, saying so.
+
+The checks run in this order, and the first that fails gives the answer, making nothing:
+
+1. no `folderId` (`400`);
+2. read access to the folder and to the folder it goes into (`404`);
+3. a Store, a matter's own folder or a search folder, administrators too, or a folder it goes into that is the
+   folder itself or inside it (`409 not-copyable`);
+4. a folder it goes into that holds no folders, a Store or a search folder (`409 filing-rule`), and a matter's own
+   folder, unless you're an administrator (`403 admins-only`, with `cause` `into-top-level`);
+5. the Add permission on the folder it goes into (`403 forbidden`, with `cause` `no-add`);
+6. a folder there that you can see with its name, compared without regard to case (`409 name-taken`): nothing is
+   renamed on the way in, so a copy into its own parent is refused;
+7. more documents you can copy than the limit, 200 unless an administrator sets `copy.maxDocuments` in `hd_setting`
+   (`413 too-large`); what's left out doesn't count;
+8. an email that would be copied that the target matter already holds, or two that would be copied that are the same
+   message (`409 already-filed`, with the copy as `document`). Only the emails you can read and download count.
+9. one of Healdan's rules refusing the new folder (`409 refused`).
+
+The copy is one request, which runs until everything is made: 200 documents can take a while.
 
 ## Links Between Documents
 
