@@ -1268,7 +1268,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   count's write fail in its flush, which LogicalDOC's DAO swallows: the transaction rolls back at its commit, the
   link with it, unseen and unlogged. Save to Matter then answered `201` for a copy with no link, and the message
   read next named no document for the attachment (the smoke test's step 9, whose Indexer runs every 5 seconds,
-  2026-11-21). So `EmailFiling.link`, which `POST /emails` and Save to Matter both link with, asks the table
+  2026-11-21). So `DocumentLinks.link`, which `POST /emails` and Save to Matter both link with, asks the table
   whether the link's row is there and stores a new link while it isn't, three times at most; a link still not
   stored fails the filing, which takes back what it filed (`MessageResourceTest`'s saves past the Indexer's write
   and `EmailFilingTest#testFilesTickedAttachmentsPastABackgroundWriteAtTheFlush`, with `BackgroundWrite`'s
@@ -1276,7 +1276,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   LogicalDOC's DAO counts the links again in that transaction: a lost delete left the email the count of a link it
   no longer had (`MessageResourceTest#testAFailureAfterTheLinkTakesTheLinkBackPastABackgroundWrite`). `link` refuses
   inside a transaction, where its read-back would count a row that isn't committed yet. A link made in the Classic
-  Interface can still be lost this way.
+  Interface can still be lost this way. Removing a link through the API (`DELETE /v1/documents/{docNumber}/links/{id}`,
+  `DocumentLinks.remove`) doesn't use LogicalDOC's delete, which only marks the row: its unique key on the two
+  documents and the type still counts a marked row, so the same two could never be linked again with that type
+  (`LinkResourceTest#removedPairCanBeLinkedAgain`). It deletes the row with JDBC and sets both documents' count of
+  links in one transaction of its own, then takes them out of Hibernate's cache.
 - **Licence headers.** Every source file Healdan writes opens with two SPDX lines in its own comment syntax, with
   the year the file was created:
 

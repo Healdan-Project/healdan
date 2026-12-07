@@ -345,7 +345,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
 | Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
-| A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move` and `DELETE /documents/{docNumber}` |
+| A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move` and `DELETE /documents/{docNumber}` |
 | Email | `POST /emails/inspect` for what is in an `.eml`, `POST /emails` to file it with its attachments, `GET /emails?messageId=` for where its copies are; `GET /documents/{docNumber}/message` and its `/body`, `/parts/{id}` and `POST /attachments/{id}/file` for reading a filed email |
 | Check-out and saves | `POST` and `DELETE /documents/{docNumber}/checkout`, `POST /documents/{docNumber}/versions`, `POST /documents/{docNumber}/versions/{version}/restore`; `GET /me/checkouts` |
 | The Trash | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `DELETE /trash` |
@@ -806,6 +806,31 @@ check-out the restore made is released, so the document is never left held. A re
 `500 server-error`, whose `detail` says what's left: the document as it was, or its content the file restored, as a
 version that isn't in its timeline. Either way you can try the restore again.
 
+## Links Between Documents
+
+A link joins two documents: an email and an attachment filed with it, or two documents someone linked in the Classic
+Interface. `GET /documents/{docNumber}/links` lists the document's links,
+oldest first, as a page with `canRemove` beside the usual page fields. Each link has its `id`, the other document as a
+list shows it (`document`), and its `kind`, what the other document is to this one:
+
+| `kind` | The other document |
+|---|---|
+| `attachment` | An attachment filed with this email, by `POST /emails` or Save to Matter |
+| `attached-to` | The email this attachment was filed with |
+| `linked` | Any other link |
+
+The contract's `kind` also lists `copied-from` and `copy`, for links of type `copy`, which nothing in Healdan makes yet.
+
+It needs read access to the document. A link whose other document is deleted, outside the Stores or one you can't
+read isn't listed, and isn't counted in `total`. `canRemove` says whether you have the Write permission on the
+document, which removing its links takes.
+
+`DELETE /documents/{docNumber}/links/{id}` removes a link for good and answers `204`. Both documents stay, and the same
+two can be linked again afterwards. It's `404` for a document you can't read, a link that isn't the document's or one
+it doesn't list, then `403` without Write. Removing an `attachment` link is allowed: the email's `/message` then no
+longer gives that attachment a `docNumber`, so it can be saved to the matter again. Only `attachment` links count
+there, so a `copy` link on an email never makes one of its attachments look filed.
+
 ## Filing Email
 
 A client that files email from a mail program asks two things before it files: what is in the message, and whether
@@ -910,7 +935,7 @@ The answer is `201`, with the email's address as `Location`.
   email fields read from the message.
 - **Each attachment ticked** in `attachments`, by the `index` `POST /emails/inspect` gave it, becomes a document of
   its own in the same folder, with its own doc #, named by its file name and linked to the email (a link of type
-  `attachment`, the email first, which the web page's Links tab shows). Leave `attachments` out to file the email
+  `attachment`, the email first, which the app's Links section shows). Leave `attachments` out to file the email
   alone. An inline part, such as a logo the message shows, can't be ticked.
 - **The properties** sent apply to the email and to each attachment. Anything not sent inherits from the folder.
   The email fields can't be sent: each document takes its own from its file, and a value for one is `422` with the

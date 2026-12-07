@@ -60,7 +60,8 @@ Pictures sent inside the message always show, up to 2 MB of them in all. Any mor
 with its own doc #. It takes the properties you filed the email with, so a property you filled in applies to it
 too (the email's own From, To, Subject and dates stay the email's, and so does its legacy doc #), and otherwise the
 folder's, as any upload does. A value the email has that a new document can't take now, such as an author whose
-account has since been deleted, is left out rather than refusing the save. Healdan links it to the email, as it does when you file email from Outlook. The chip then says **Saved as # 10412**, as it does when you open an email
+account has since been deleted, is left out rather than refusing the save. Healdan links it to the email, as it does when you file email from Outlook (see
+[Links Between Documents](../../documents/links-between-documents/)). The chip then says **Saved as # 10412**, as it does when you open an email
 whose attachment was filed already.
 
 Where you can't file into the email's folder, **Save to Matter** is greyed out, and "You can't file into this folder."

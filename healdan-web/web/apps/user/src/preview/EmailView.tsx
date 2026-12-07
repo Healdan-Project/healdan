@@ -77,8 +77,9 @@ function Chip({ attachment, docNumber, version, folderId, canOpen, noFiling, onP
     try {
       const query = version ? `?${new URLSearchParams({ version }).toString()}` : ''
       await api.send('POST', `${apiPath`/v1/documents/${docNumber}/message/attachments/${attachment.index}/file`}${query}`)
-      // The chip's # comes with the message, and the new document with its folder
+      // The chip's # comes with the message, the new document with its folder, and its link with the email's links
       await queryClient.invalidateQueries({ queryKey: keys.messages(docNumber) })
+      await queryClient.invalidateQueries({ queryKey: keys.links(docNumber) })
       await queryClient.invalidateQueries({ queryKey: keys.folder(folderId) })
       await queryClient.invalidateQueries({ queryKey: keys.recentDocuments })
     } catch (error) {

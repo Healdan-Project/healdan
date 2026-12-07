@@ -12,6 +12,7 @@ import { resetPdf } from '../test/fakePdf'
 import { pdfResponse, renderPreview } from '../test/renderPreview'
 import { invalidateDocumentLists } from '../actions/refresh'
 import { useSignedOut } from '../services'
+import { keys } from '../queries'
 import { EmailView } from './EmailView'
 
 vi.mock('./pdfEngine', () => import('../test/fakePdf'))
@@ -300,7 +301,7 @@ describe('EmailView', () => {
 
   it('saves an attachment to the matter, and its chip then shows its #', async () => {
     let filed: number | null = null
-    const { api } = renderPreview(<EmailView document={mail} />, {
+    const { api, queryClient } = renderPreview(<EmailView document={mail} />, {
       [message]: () => messageView({ attachments: messageView().attachments.map((a) => (a.index === 1 ? { ...a, docNumber: filed } : a)) }),
       [save]: () => {
         filed = 10500
@@ -308,6 +309,7 @@ describe('EmailView', () => {
       },
     })
 
+    queryClient.setQueryData(keys.links(10388), { items: [], offset: 0, limit: 200, total: 0, canRemove: true })
     fireEvent.click(await screen.findByRole('button', { name: 'Save to Matter: Contract.pdf' }))
 
     expect(await screen.findByText('Saved as # 10500')).toBeTruthy()
@@ -316,6 +318,8 @@ describe('EmailView', () => {
     expect(api.callsTo(save)[0]?.path).toBe('/v1/documents/10388/message/attachments/1/file')
     // The others can still be saved
     expect(screen.getByRole('button', { name: 'Save to Matter: Site Photo.png' })).toBeTruthy()
+    // The email's Links section, which the details beside the reading pane show, has the new link
+    expect(queryClient.getQueryState(keys.links(10388))?.isInvalidated).toBe(true)
   })
 
   it('keeps the focus in the chip when the Save to Matter it was on gives way to the #', async () => {

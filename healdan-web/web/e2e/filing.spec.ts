@@ -129,3 +129,74 @@ test('a file dropped on the Documents row of the matter\'s top level is filed in
   const inside = await call<{ items: { name: string }[] }>(api!.get(`/api/v1/folders/${documentsFolder}/children?sort=edited&order=desc&limit=20`, authorized(token)), 'Documents')
   expect(inside.items.map((one) => one.name)).toContain(NAME)
 })
+
+// Links Between Documents (user app gaps spec 6.3): an email filed with its attachment links the two, and each one's
+// Properties tab ends with a Links section naming the other, which opens it
+test('an email filed with its attachment shows the link on both documents, and each opens the other', async ({ page }) => {
+  const ATTACHED = `Attached ${RUN}.txt`
+  const message = Buffer.from(
+    [
+      'From: Dunmere Pryce <dunmere@pryce.example>',
+      'To: Priya Nair <priya@example.test>',
+      `Subject: With an attachment ${RUN}`,
+      'Date: Tue, 03 Nov 2026 11:00:00 +0000',
+      `Message-ID: <links-${RUN}@pryce.example>`,
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/mixed; boundary="links-${RUN}"`,
+      '',
+      `--links-${RUN}`,
+      'Content-Type: text/plain; charset="utf-8"',
+      '',
+      `See the attachment, ${RUN}.`,
+      `--links-${RUN}`,
+      `Content-Type: text/plain; charset="utf-8"; name="${ATTACHED}"`,
+      `Content-Disposition: attachment; filename="${ATTACHED}"`,
+      '',
+      `The attachment of ${RUN}`,
+      `--links-${RUN}--`,
+      '',
+    ].join('\r\n'),
+    'utf-8',
+  )
+  const file = { name: `With an attachment ${RUN}.eml`, mimeType: 'message/rfc822', buffer: message }
+  // The attachment's index, as the Save window takes it from inspectEmail
+  const inspected = await call<{ attachments: { index: number; name: string }[] }>(
+    api!.post('/api/v1/emails/inspect', { ...authorized(token), multipart: { file } }),
+    'the email inspected',
+  )
+  const index = inspected.attachments.find((one) => one.name === ATTACHED)?.index
+  expect(index, `${ATTACHED} among the email's attachments`).toBeDefined()
+  const filed = await call<{ email: { docNumber: number; name: string }; attachments: { docNumber: number; name: string }[] }>(
+    api!.post('/api/v1/emails', {
+      ...authorized(token),
+      multipart: {
+        email: { name: 'email.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ folderId: documentsFolder, attachments: [index] })) },
+        file,
+      },
+    }),
+    'the email filed with its attachment',
+  )
+  const mail = filed.email
+  const attached = filed.attachments[0]!
+  expect(attached.name).toBe(ATTACHED)
+
+  await page.goto('/signin/')
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
+  await page.goto(`/app/doc/${mail.docNumber}`)
+  const details = page.getByRole('region', { name: 'Details' })
+  const fromEmail = details.getByRole('group', { name: 'Links (1)' })
+  await expect(fromEmail.getByText(`# ${attached.docNumber} · Attachment`)).toBeVisible()
+  // webuser may change the email, so each link can be removed
+  await expect(fromEmail.getByRole('button', { name: `Remove link to ${ATTACHED} (# ${attached.docNumber})` })).toBeVisible()
+
+  await fromEmail.getByRole('link', { name: ATTACHED }).click()
+  await expect(page).toHaveURL(new RegExp(`/app/doc/${attached.docNumber}$`))
+  await expect(main(page).getByRole('heading', { level: 1, name: `Document # ${attached.docNumber}` })).toBeVisible()
+  const fromAttachment = details.getByRole('group', { name: 'Links (1)' })
+  await expect(fromAttachment.getByText(`# ${mail.docNumber} · Attached to`)).toBeVisible()
+
+  await fromAttachment.getByRole('link', { name: mail.name }).click()
+  await expect(page).toHaveURL(new RegExp(`/app/doc/${mail.docNumber}$`))
+  await expect(details.getByRole('heading', { level: 2, name: mail.name })).toBeVisible()
+})

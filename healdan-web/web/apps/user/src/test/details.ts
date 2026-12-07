@@ -47,7 +47,7 @@ export function propertiesOf(over: Record<string, S['ProfileField']['value']> = 
   return Object.entries(values).map(([name, value]) => field({ name, label: labels[name] ?? name, type: types[name] ?? 'string', value, source: value === null ? null : 'local' }))
 }
 
-/** What the details of `doc` ask for: the document, its properties and its versions. */
+/** What the details of `doc` ask for: the document, its properties, its versions and its links (none). */
 export function detailsRoutes(doc: S['DocumentView'] = letter, over: Routes = {}): Routes {
   return {
     [`GET /v1/documents/${doc.docNumber}`]: doc,
@@ -57,6 +57,7 @@ export function detailsRoutes(doc: S['DocumentView'] = letter, over: Routes = {}
       versionRow({ version: '2.0', fileVersion: '2.0', date: '2026-10-01T10:00:00Z', by: { id: 5, name: 'Priya Nair' } }),
       versionRow({ version: '1.0', fileVersion: '1.0', date: '2026-09-29T09:40:00Z' }),
     ]),
+    [`GET /v1/documents/${doc.docNumber}/links`]: { ...page([]), canRemove: doc.canEdit },
     ...over,
   }
 }

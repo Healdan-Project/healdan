@@ -917,7 +917,7 @@ paths:
         `attachments`, by the `index` that `inspectEmail` gave it, becomes a
         document of its own in the same folder, with its own doc #, named by
         its file name and linked to the email by a link of type `attachment`
-        (the email first), which the web page's Links tab shows. An attached
+        (the email first), which the app's Links section shows. An attached
         message is filed as an `.eml` of its own, so it gets its own email
         fields. The `properties` sent apply to the email and to each
         attachment; anything not sent inherits from the folder. The email
@@ -2176,6 +2176,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentView'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/documents/{docNumber}/links:
+    get:
+      operationId: listLinks
+      summary: A document's links to other documents
+      description: |
+        The document's links, oldest first, each with what the other
+        document is to this one (`kind`) and the other document as a list
+        shows it. It needs Read on the document. A link whose other document
+        is deleted, outside the Stores or one the caller can't read isn't
+        listed, and isn't counted in `total`. `canRemove` says whether the
+        caller may remove the document's links (`removeLink`).
+      tags: [Documents]
+      parameters:
+        - $ref: '#/components/parameters/DocNumber'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinksPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/documents/{docNumber}/links/{id}:
+    delete:
+      operationId: removeLink
+      summary: Remove a link between two documents
+      description: |
+        Removes the link for good. Both documents stay, and each one's
+        links no longer list it. The same two documents can be linked
+        again afterwards. Removing an `attachment` link is allowed: the
+        email's `getMessage` then no longer shows that attachment as filed,
+        so it can be filed again.
+
+        The checks run in this order, and the first that fails gives the
+        answer:
+
+        1. `404 not-found` for a document the caller can't read, a link
+           that isn't the document's, or one whose other document
+           `listLinks` doesn't list.
+        2. `403 forbidden` without the Write permission on the document.
+      tags: [Documents]
+      parameters:
+        - $ref: '#/components/parameters/DocNumber'
+        - name: id
+          in: path
+          required: true
+          description: The link's `id`, from `listLinks`
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        '204':
+          description: Removed
         default:
           $ref: '#/components/responses/Problem'
   /v1/documents/{docNumber}/properties:
@@ -3967,6 +4026,40 @@ components:
           type: [string, 'null']
           description: What produced the version, as CE keys it
           examples: [event.checkedin]
+    LinkView:
+      type: object
+      additionalProperties: false
+      description: One of a document's links, as the document it's listed for sees it
+      required: [id, kind, document]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: The link's id, for `removeLink`
+        kind:
+          type: string
+          enum: [attachment, attached-to, copied-from, copy, linked]
+          description: |
+            What the other document is to this one: an attachment filed with
+            this email (`attachment`), the email this was filed with
+            (`attached-to`), the document this is a copy of (`copied-from`),
+            a copy of this (`copy`), or any other link (`linked`).
+        document:
+          $ref: '#/components/schemas/DocumentView'
+          description: The other document, as a list shows it
+    LinksPage:
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - required: [canRemove]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/LinkView'
+            canRemove:
+              type: boolean
+              description: Whether the caller may remove the document's links, as it has Write on the document
+      unevaluatedProperties: false
     VersionPage:
       allOf:
         - $ref: '#/components/schemas/Page'

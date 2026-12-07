@@ -105,7 +105,7 @@ public class MessageResource {
 	private static final String TEMP_PREFIX = "healdan-upload-";
 
 	/** The type of the CE link between an email and a document filed from its attachment */
-	private static final String LINK_TYPE = EmailFiling.LINK_TYPE;
+	private static final String LINK_TYPE = DocumentLinks.ATTACHMENT;
 
 	/** For tests only: told of the saved attachment once it is linked, before the answer is made; null otherwise */
 	static volatile Consumer<Document> afterLinked;
@@ -322,7 +322,7 @@ public class MessageResource {
 			Document filed = Filer.get().file(folder, EmailFiling.filingName(part), properties, upload, caller);
 			DocumentLink link;
 			try {
-				link = EmailFiling.link(DocumentDAO.get().findById(email.getId()), filed);
+				link = DocumentLinks.link(DocumentDAO.get().findById(email.getId()), filed, DocumentLinks.ATTACHMENT);
 			} catch (PersistenceException | RuntimeException e) {
 				throw EmailFiling.undo(e, List.of(filed), List.of(), caller);
 			}

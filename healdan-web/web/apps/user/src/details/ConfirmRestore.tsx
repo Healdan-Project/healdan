@@ -57,15 +57,15 @@ export function ConfirmRestore({ document, row, onClose }: ConfirmRestoreProps) 
     <Dialog title={t('restore.title', { version })} aria-describedby={textId} isOpen onOpenChange={(open) => !open && !sending.current && onClose()}>
       {(close) => (
         <>
-          <p id={textId} className={styles.restoreText}>
+          <p id={textId} className={styles.questionText}>
             {line}
           </p>
           {refusal && (
-            <p role="alert" className={styles.restoreRefusal}>
+            <p role="alert" className={styles.questionRefusal}>
               {refusal}
             </p>
           )}
-          <div className={styles.restoreActions}>
+          <div className={styles.questionActions}>
             <Button variant="default" autoFocus isPending={restore.isPending} onPress={confirm}>
               {t('restore.confirm')}
             </Button>

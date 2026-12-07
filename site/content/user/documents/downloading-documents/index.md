@@ -39,8 +39,9 @@ In the Classic Interface, select them, then right-click one and choose **Downloa
 button. They come as one zip file, named after their folder, such as `export-Correspondence.zip`. A document you can't
 download is left out of it. The app downloads one document at a time.
 
-**Download package**, on the [Links](../links-between-documents/) tab's right-click menu, zips a document with the
-documents linked to it.
+In the Classic Interface, **Download package**, on the right-click menu of a document's **Links** tab, zips the document
+with the documents linked to it. The app shows a document's links at the foot of its **Properties** tab: see
+[Links Between Documents](../links-between-documents/).
 
 ## A Whole Folder
 
