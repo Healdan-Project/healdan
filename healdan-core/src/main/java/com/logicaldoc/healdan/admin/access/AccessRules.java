@@ -30,7 +30,8 @@ final class AccessRules {
 	}
 
 	/**
-	 * Rule 1: each row names a group or person that still exists, once.
+	 * Rule 1: each row names a group or person that still exists, once. Groups and people are looked up by id with no
+	 * tenant, as LogicalDOC runs one tenant here (the route's refusals by name read the caller's).
 	 *
 	 * @param grants the new rows
 	 * @param current what the folder or document grants now, by group

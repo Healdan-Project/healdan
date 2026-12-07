@@ -43,8 +43,10 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -278,6 +280,41 @@ public class DocumentAccessServiceTest extends AbstractHealdanTestCase {
 		assertEquals(RO, readersAllowed());
 	}
 
+	/**
+	 * A legacy shortcut and a document in a template are refused whoever asks, administrators too, as the folder
+	 * service refuses a holder a template's folder; a document directly in a Store's own folder isn't
+	 */
+	@Test
+	public void aShortcutOrATemplatesDocumentIsRefused() throws Exception {
+		Document shortcut = fx.legacyShortcut(document, drafts);
+		Folder templates = FolderDAO.get().findById(HealdanSettings.get().templatesStoreId());
+		Folder standard = fx.folder(templates, "Standard");
+		setAcl(standard, Map.of(owners.getId(), FOLDER_FULL));
+		// Healdan files documents only inside a matter: these are from before, or past, its rules
+		Document inTemplate = legacyIn(standard, "Precedent.txt");
+		Document inTemplatesStore = legacyIn(templates, "Loose.txt");
+		String shortcutWords = "A shortcut has no permissions of its own: change those of the document it points to.";
+		String templateWords = "Only an administrator can change who can use a template's documents.";
+		DbSnapshot db = fx.snapshot();
+
+		for (User actor : List.of(owner, admin)) {
+			assertDenied(shortcutWords, () -> service.save(shortcut, List.of(group(owners, DOC_FULL)), actor));
+			assertDenied(templateWords, () -> service.save(inTemplate, List.of(group(owners, DOC_FULL)), actor));
+			assertDenied(templateWords,
+					() -> service.save(inTemplatesStore, List.of(group(owners, DOC_FULL)), actor));
+		}
+		db.assertUnchanged();
+		assertFalse(service.read(inTemplate, admin).canChange());
+		assertFalse(service.read(shortcut, owner).canChange());
+
+		// A document directly in a Store's own folder may have exceptions
+		Folder store = FolderDAO.get().findById(workspace.getParentId());
+		Document loose = legacyIn(store, "Loose.txt");
+		assertTrue(service.read(loose, admin).canChange());
+		service.save(loose, List.of(group(owners, DOC_FULL)), admin);
+		assertEquals(DOC_FULL, DocumentDAO.get().getAllowedPermissions(loose.getId(), owner.getId()));
+	}
+
 	@Test
 	public void cantLockThemselvesOut() throws Exception {
 		DbSnapshot db = fx.snapshot();
@@ -468,6 +505,15 @@ public class DocumentAccessServiceTest extends AbstractHealdanTestCase {
 	}
 
 	/** @return what a reader is allowed on the document */
+	/** @return a document put in the folder with JDBC, where Healdan's rules don't file one */
+	private Document legacyIn(Folder folder, String fileName) throws Exception {
+		Document made = fx.upload(drafts, fileName, "Legacy", admin);
+		HealdanFixtures.awaitVersionSaves();
+		jdbc.update("update ld_document set ld_folderid = ? where ld_id = ?", folder.getId(), made.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(made.getId()));
+		return DocumentDAO.get().findById(made.getId());
+	}
+
 	private Set<Permission> readersAllowed() throws Exception {
 		return DocumentDAO.get().getAllowedPermissions(document.getId(), reader.getId());
 	}

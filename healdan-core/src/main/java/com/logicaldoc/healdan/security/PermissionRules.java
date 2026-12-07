@@ -66,9 +66,9 @@ import com.logicaldoc.util.spring.Context;
  * doesn't grant it, flag by flag.</li>
  * <li><b>P2</b>: every group that can read a matter's workspace can read its
  * Store; a person's own group passes if the person can read the Store through
- * any of their groups (the owner's whoever they are, anyone else's while
- * their account is live and enabled), as a Store's list names groups
- * only.</li>
+ * any of their groups, whether or not their account is enabled (a deleted
+ * account never passes: LogicalDOC deletes its own group and memberships), as
+ * a Store's list names groups only.</li>
  * <li><b>Narrowing</b>: when a folder's permissions narrow, the folders below
  * it narrow with it, so that P1 keeps holding.</li>
  * <li><b>Apply to subfolders</b>: CE's {@code applySecurityToTree} replaces
@@ -286,8 +286,8 @@ public class PermissionRules {
 	 * @return the groups that can read the workspace and not the Store, lowest
 	 *         id first; a person's own group passes if the person can read the
 	 *         Store through any of their groups, as a Store's list names groups
-	 *         only: the owner's whoever the owner is, anyone else's while their
-	 *         account is live and enabled
+	 *         only, whether or not their account is enabled; a deleted
+	 *         account never passes
 	 */
 	public List<Long> p2Failures(Map<Long, Set<Permission>> workspaceAcl, long storeId, Long ownerUserId) {
 		Map<Long, Set<Permission>> storeAcl = AclMath.effective(storeId);
@@ -314,7 +314,8 @@ public class PermissionRules {
 	/**
 	 * @param groupIds groups
 	 * @return the person behind each that is a person's own group, by group id, while neither the group nor the
-	 *         person is deleted and the person's account is enabled; other groups left out
+	 *         person is deleted, enabled or not (a disabled account can't sign in, and P2 judges what a person could
+	 *         read); other groups left out
 	 */
 	private Map<Long, Long> livePeople(Collection<Long> groupIds) {
 		Map<Long, Long> people = new HashMap<>();
@@ -324,7 +325,7 @@ public class PermissionRules {
 					  from ld_group g
 					  join ld_user u on g.ld_name = concat('_user_', cast(u.ld_id as varchar(20)))
 					 where g.ld_id in (:ids) and g.ld_type = :type and g.ld_deleted = 0 and g.ld_tenantid = :tenant
-					   and u.ld_deleted = 0 and u.ld_enabled = 1""",
+					   and u.ld_deleted = 0""",
 					new MapSqlParameterSource("ids", chunk).addValue("type", Group.Type.USER.ordinal())
 							.addValue("tenant", Tenant.DEFAULT_ID),
 					rs -> {
@@ -357,8 +358,8 @@ public class PermissionRules {
 	/**
 	 * P2 for every live matter in a Store, before the Store's permissions change: a group that can read a matter's
 	 * folder and couldn't read the Store with its new permissions is refused, a person's own group passing while the
-	 * person could read the Store through any of their groups (the matter's owner whoever they are, anyone else while
-	 * their account is live and enabled), as {@link #checkP2} decides. Only what the change breaks is refused: a
+	 * person could read the Store through any of their groups, enabled or not, a deleted account never, as
+	 * {@link #checkP2} decides. Only what the change breaks is refused: a
 	 * matter that already lets in a group the Store doesn't stops no other change, so the change that puts it right
 	 * goes through. A matter's folder that follows the Store follows it still, so it isn't checked; one in the Trash
 	 * is checked when it's restored ({@link #checkRestore}). It takes a few queries in all, whatever the number of
@@ -381,12 +382,12 @@ public class PermissionRules {
 				  from ld_folder f
 				  join hd_matter m on m.hd_folderid = f.ld_id and m.ld_deleted = 0
 				  left join ld_group g on g.ld_name = concat('_user_', cast(m.hd_ownerid as varchar(20)))
-				   and g.ld_tenantid = ?
+				   and g.ld_tenantid = ? and g.ld_type = ? and g.ld_deleted = 0
 				 where f.ld_parentid = ? and not f.ld_id = f.ld_parentid and f.ld_deleted = 0
 				   and f.ld_foldref is null and not f.ld_type = ?
 				 order by f.ld_id""",
 				(rs, i) -> new Row(rs.getLong(1), rs.getString(2), nullable(rs, 3), nullable(rs, 4), nullable(rs, 5)),
-				Tenant.DEFAULT_ID, storeId, Folder.TYPE_ALIAS);
+				Tenant.DEFAULT_ID, Group.Type.USER.ordinal(), storeId, Folder.TYPE_ALIAS);
 		Map<Long, Workspace> workspaces = new LinkedHashMap<>();
 		for (Row row : rows) {
 			// Its own permissions, or those of the folder it follows: the Store's, which it follows still, or for the
@@ -410,7 +411,7 @@ public class PermissionRules {
 					});
 
 		// The groups of each owner whose own group can read their matter, and of each other person whose own group can
-		// read one, while their account is live and enabled
+		// read one, while their account isn't deleted, enabled or not
 		Set<Long> owners = workspaces.values().stream()
 				.filter(ws -> ws.ownersGroup() != null
 						&& readers.getOrDefault(ws.source(), Set.of()).contains(ws.ownersGroup()))
@@ -454,7 +455,7 @@ public class PermissionRules {
 	/**
 	 * @param group a group that can read a matter
 	 * @param personsGroups the person's groups, when it's a person's own group that P2 lets pass through them (the
-	 *        matter's owner's, or a live, enabled person's); null otherwise
+	 *        matter's owner's, or a person's whose account isn't deleted); null otherwise
 	 * @param storeAcl what the Store grants
 	 * @return whether P2 lets the group read the matter: it can read the Store, or it's such a person's own group and
 	 *         the person is an administrator or in a group that can read the Store, as {@link #canRead} decides
@@ -1095,8 +1096,9 @@ public class PermissionRules {
 	 * @return the user's own group, null if there is none
 	 */
 	private Long personalGroup(long userId) {
-		List<Long> ids = jdbc.queryForList("select ld_id from ld_group where ld_name = ? and ld_tenantid = ?",
-				Long.class, "_user_" + userId, Tenant.DEFAULT_ID);
+		List<Long> ids = jdbc.queryForList(
+				"select ld_id from ld_group where ld_name = ? and ld_tenantid = ? and ld_type = ? and ld_deleted = 0",
+				Long.class, "_user_" + userId, Tenant.DEFAULT_ID, Group.Type.USER.ordinal());
 		return ids.isEmpty() ? null : ids.get(0);
 	}
 

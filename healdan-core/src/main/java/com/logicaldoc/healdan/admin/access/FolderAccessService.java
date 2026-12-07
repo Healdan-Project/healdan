@@ -114,8 +114,9 @@ public class FolderAccessService {
 	/** A holder's change on a search folder, which only the Admin app changes */
 	static final String SEARCH_FOLDER = "Only an administrator can change who can use a search folder.";
 
-	/** What a holder's P2 refusal adds, as only an administrator changes a Store's list */
-	static final String ASK_FOR_THE_STORE = " Ask an administrator to let them read the Store first.";
+	/** What a holder's P2 refusal adds: only an administrator changes a Store's list, or the row can go */
+	static final String ASK_FOR_THE_STORE = " Ask an administrator to let them read the Store first, or take them off "
+			+ "this list.";
 
 	/** A holder's change that would leave them without the right to make it */
 	public static final String LOCKOUT = "This would take away your own right to change these permissions.";

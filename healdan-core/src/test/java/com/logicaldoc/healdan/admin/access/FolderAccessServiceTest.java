@@ -269,6 +269,14 @@ public class FolderAccessServiceTest extends AbstractHealdanTestCase {
 				"paul paul read-only person"), rows(access));
 		assertRefused(P2.formatted("User otto"), () -> service.save(workspace.getId(),
 				List.of(group(ownersGroup, FULL), group(partners, RW), group(clerks, RO), person(otto, RO)), admin));
+
+		// Disabled, paul's row blocks no later save: P2 judges what he could read
+		paul.setEnabled(false);
+		UserDAO.get().store(paul);
+		access = service.save(workspace.getId(),
+				List.of(group(ownersGroup, FULL), group(partners, RO), group(clerks, RO), person(paul, RO)), admin);
+		assertEquals(List.of("Clerks read-only group", "Partners read-only group", name(admin) + " full-access owner",
+				"paul paul read-only person"), rows(access));
 	}
 
 	// Nothing checks a template as it's edited: its problems list what New Matter would refuse (Task 17)

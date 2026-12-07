@@ -41,6 +41,7 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminContext;
@@ -478,7 +479,10 @@ public class StoreServiceTest extends AbstractHealdanTestCase {
 		service.setAccess(store.getId(), List.of(partners.getId(), paralegals.getId()), admin);
 		assertEquals(Map.of(partners.getId(), READ, paralegals.getId(), READ), AclMath.rows(store.getId()));
 
-		// Paralegals can't: dan would no longer read the Store
+		// Paralegals can't: dan would no longer read the Store, and he counts while his account is disabled too, as a
+		// save of the matter's folder judges him
+		dan.setEnabled(false);
+		UserDAO.get().store(dan);
 		DbSnapshot db = fx.snapshot();
 		assertRefused("User dan can read the matter %s but would no longer read its Store.".formatted(name(matter)),
 				() -> service.setAccess(store.getId(), List.of(partners.getId()), admin));

@@ -580,8 +580,8 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 
 	/**
 	 * A Store's list names groups only, so a person's own group on a matter's folder passes P2 when the person reads
-	 * the Store through any group; a person who reads it through none, or whose account is disabled or deleted, is
-	 * refused, as a group without its own Read on the Store is
+	 * the Store through any group, whether or not their account is enabled; a person who reads it through none, or
+	 * whose account is deleted, is refused, as a group without its own Read on the Store is
 	 */
 	@Test
 	public void testP2PassesAPersonWhoReadsTheStoreThroughAGroup() throws Exception {
@@ -615,10 +615,13 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 		withClients.put(clients.getId(), Set.of(Permission.READ));
 		assertEquals(List.of(clients.getId()), rules.p2Failures(withClients, storeId, alice.getId()));
 
-		// Frank disabled, then deleted, no longer passes
+		// Frank disabled still passes: P2 judges what he could read, and his row needn't block every later save
 		frank.setEnabled(false);
 		UserDAO.get().store(frank);
-		assertEquals(List.of(franksGroup.getId()), rules.p2Failures(withFrank, storeId, alice.getId()));
+		assertEquals(List.of(), rules.p2Failures(withFrank, storeId, alice.getId()));
+		allowed(() -> setAcl(workspace, admin, ace(readers, READ_ONLY), ace(it, MODIFY),
+				ace(alicesGroup, Permission.values()), ace(franksGroup, READ_ONLY)));
+		// Deleted, he no longer does
 		UserDAO.get().delete(frank.getId(), null);
 		assertEquals(List.of(franksGroup.getId()), rules.p2Failures(withFrank, storeId, alice.getId()));
 	}

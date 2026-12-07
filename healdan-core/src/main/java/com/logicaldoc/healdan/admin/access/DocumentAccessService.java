@@ -39,6 +39,7 @@ import com.logicaldoc.healdan.admin.AdminEvent;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
 import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.audit.AuditRow;
+import com.logicaldoc.healdan.matter.FolderPosition.Kind;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.rules.FilingRules;
 import com.logicaldoc.healdan.security.AccessChecks;
@@ -80,6 +81,13 @@ public class DocumentAccessService {
 	static final String NO_SECURITY = "You need the security permission on this document to change who can use it.";
 
 	static final String NO_DOCUMENT = "That document no longer exists.";
+
+	/** A legacy shortcut, whose permissions are its document's */
+	static final String SHORTCUT = "A shortcut has no permissions of its own: change those of the document it "
+			+ "points to.";
+
+	/** A document in a template, which isn't a matter's (User app gaps spec, section 9.3) */
+	static final String TEMPLATE = "Only an administrator can change who can use a template's documents.";
 
 	/** The record's action */
 	static final String CHANGED = "document.access-changed";
@@ -140,7 +148,7 @@ public class DocumentAccessService {
 					AccessLevel.ofDocument(row.permissions()), row.permissions(), false));
 		return new DocumentAccess(current.getId(), folder.getId(), folder.getName(),
 				folders.rows(AclMath.effective(folder.getId()), ownersGroup), List.copyOf(exceptions),
-				AccessChecks.allowed(actor, Permission.SECURITY, current));
+				placeRefusal(current, folder) == null && AccessChecks.allowed(actor, Permission.SECURITY, current));
 	}
 
 	/**
@@ -152,9 +160,10 @@ public class DocumentAccessService {
 	 *        ({@link AccessLevel#documentPermissions()})
 	 * @param actor who saves them
 	 * @return who can use it now
-	 * @throws PersistenceException a refusal: an {@link AccessDeniedException} ({@link #NO_SECURITY}) for an actor
-	 *         without Security on the document; a {@link HealdanRuleException} with its sentence for a row a rule
-	 *         refuses, and for rows that would take a non-administrator's Security away
+	 * @throws PersistenceException a refusal: an {@link AccessDeniedException} for a legacy shortcut
+	 *         ({@link #SHORTCUT}) or a document in a template ({@link #TEMPLATE}), whoever asks, and for an actor
+	 *         without Security on the document ({@link #NO_SECURITY}); a {@link HealdanRuleException} with its
+	 *         sentence for a row a rule refuses, and for rows that would take a non-administrator's Security away
 	 *         ({@link FolderAccessService#LOCKOUT}); or an error at data layer
 	 * @throws IllegalArgumentException for a row that names neither a group nor a person, or both, a group or person
 	 *         an earlier row named, or a permission a document's row can't hold (Add, Import, Export or Store)
@@ -166,6 +175,10 @@ public class DocumentAccessService {
 		Objects.requireNonNull(exceptions, "exceptions");
 		Document current = existing(document);
 		long docId = current.getId();
+		// Where it is first, whoever asks, as the folder service refuses a holder a template's folder
+		String refused = placeRefusal(current, FolderDAO.get().findById(current.getFolder().getId()));
+		if (refused != null)
+			throw new AccessDeniedException(refused);
 		// Read afresh: LogicalDOC gives an administrator every permission
 		if (!AccessChecks.allowed(actor, Permission.SECURITY, current))
 			throw new AccessDeniedException(NO_SECURITY);
@@ -223,6 +236,23 @@ public class DocumentAccessService {
 			FolderAccessService.requireStillHolds(actor, Permission.SECURITY, stored);
 		record(stored, before, written, actor);
 		return read(stored, actor);
+	}
+
+	/**
+	 * The documents the User app doesn't change, whoever asks, administrators too, as the folder service refuses a
+	 * {@link AccessActor#HOLDER} a template's folder: a legacy shortcut, and a document in a template. A document
+	 * anywhere else, one directly in a Store's own folder included, is the route's to judge.
+	 *
+	 * @param document the document, read afresh
+	 * @param folder its folder
+	 * @return the refusal's sentence, {@link #SHORTCUT} or {@link #TEMPLATE}; null where a change may be made
+	 * @throws PersistenceException error at data layer
+	 */
+	private String placeRefusal(Document document, Folder folder) throws PersistenceException {
+		if (document.getDocRef() != null)
+			return SHORTCUT;
+		Kind kind = locator.locate(folder).kind();
+		return kind == Kind.IN_TEMPLATES || kind == Kind.TEMPLATES_STORE ? TEMPLATE : null;
 	}
 
 	/**

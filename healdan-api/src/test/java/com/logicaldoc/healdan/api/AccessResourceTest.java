@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -269,6 +270,77 @@ public class AccessResourceTest extends ApiTestCase {
 		assertEquals(response.toString(), 200, response.status());
 		assertEquals(Map.of(partners.getId(), SEVEN, readers.getId(), AccessLevel.READ_WRITE.documentPermissions()),
 				documentRows(letter));
+	}
+
+	/**
+	 * Set Own Permissions on a folder that follows its parent: the followed rows are sent back, a Custom one as
+	 * {@code custom}, and the folder gets its own rows, the Custom one exactly as the parent has it
+	 */
+	@Test
+	public void setOwnPermissionsKeepsAFollowedCustomRowExactly() throws Exception {
+		setAcl(workspace,
+				Map.of(adminsGroup, FULL, owners.getId(), FULL, partners.getId(), SEVEN, readers.getId(), RO));
+		assertEquals(Long.valueOf(workspace.getId()), FolderDAO.get().findById(drafts.getId()).getSecurityRef());
+		JsonNode followed = get(folder(drafts)).webSession(ownerWeb).send().json();
+		assertEquals(workspace.getId(), followed.path("follows").path("id").asLong());
+		assertEquals("custom", rowNamed(followed.path("rows"), "Partners").path("level").textValue());
+
+		// custom for a group the followed rows don't have
+		assertFields(put(folder(drafts)).webSession(ownerWeb)
+				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", partners, "custom"),
+						row("groupId", outsiders, "custom")))
+				.send(), "rows[2].level:invalid");
+		assertEquals(Long.valueOf(workspace.getId()), FolderDAO.get().findById(drafts.getId()).getSecurityRef());
+
+		ApiResponse response = put(folder(drafts)).webSession(ownerWeb)
+				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", partners, "custom"),
+						row("groupId", readers, "read-only")))
+				.send();
+
+		assertEquals(response.toString(), 200, response.status());
+		assertTrue(response.json().path("follows").isNull());
+		assertNull(jdbc().queryForObject("select ld_securityref from ld_folder where ld_id = ?", Long.class,
+				drafts.getId()));
+		Map<Long, Set<Permission>> own = AclMath.rows(drafts.getId());
+		assertEquals(Set.of(owners.getId(), partners.getId(), readers.getId()), own.keySet());
+		assertEquals(AclMath.rows(workspace.getId()).get(partners.getId()), own.get(partners.getId()));
+		assertEquals(SEVEN, own.get(partners.getId()));
+	}
+
+	/**
+	 * A document that's immutable, or checked out to someone else, still has its exceptions changed: LogicalDOC's
+	 * store of its permissions doesn't look at either, and neither flag changes
+	 */
+	@Test
+	public void anImmutableOrCheckedOutDocumentsExceptionsChange() throws Exception {
+		jdbc().update("update ld_document set ld_immutable = 1 where ld_id = ?", letter.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(letter.getId()));
+
+		ApiResponse response = put(document(letter)).webSession(ownerWeb)
+				.json(Map.of("exceptions", List.of(row("groupId", owners, "full-access")))).send();
+
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals(Map.of(owners.getId(), AccessLevel.FULL_ACCESS.documentPermissions()), documentRows(letter));
+		assertEquals(Integer.valueOf(1), jdbc().queryForObject("select ld_immutable from ld_document where ld_id = ?",
+				Integer.class, letter.getId()));
+
+		// Checked out to the admin
+		jdbc().update("update ld_document set ld_immutable = 0, ld_status = 1, ld_lockuserid = ?, ld_lockuser = ? "
+				+ "where ld_id = ?", admin.getId(), admin.getUsername(), letter.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(letter.getId()));
+
+		response = put(document(letter)).webSession(ownerWeb)
+				.json(Map.of("exceptions", List.of(row("groupId", owners, "full-access"),
+						row("groupId", readers, "read-write"))))
+				.send();
+
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals(Map.of(owners.getId(), AccessLevel.FULL_ACCESS.documentPermissions(), readers.getId(),
+				AccessLevel.READ_WRITE.documentPermissions()), documentRows(letter));
+		assertEquals(Integer.valueOf(1), jdbc().queryForObject("select ld_status from ld_document where ld_id = ?",
+				Integer.class, letter.getId()));
+		assertEquals(Long.valueOf(admin.getId()), jdbc().queryForObject(
+				"select ld_lockuserid from ld_document where ld_id = ?", Long.class, letter.getId()));
 	}
 
 	@Test

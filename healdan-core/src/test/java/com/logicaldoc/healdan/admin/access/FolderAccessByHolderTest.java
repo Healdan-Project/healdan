@@ -59,7 +59,7 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 	private static final String P1 = "A folder can't grant more than its parent (%s).";
 
 	private static final String STORE = "%s can read this matter but not its Store. "
-			+ "Ask an administrator to let them read the Store first.";
+			+ "Ask an administrator to let them read the Store first, or take them off this list.";
 
 	private static final String OWNER_ROW = "The matter's owner keeps Full Access to its folder.";
 
