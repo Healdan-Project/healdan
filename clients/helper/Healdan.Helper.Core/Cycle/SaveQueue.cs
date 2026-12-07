@@ -220,6 +220,8 @@ internal sealed class SaveQueue : IDisposable
                     }
                     if (outcome == SaveOutcome.Done)
                         break;
+                    if (wake.IsCompleted)
+                        continue; // a RetryNow came during the send: it goes again at once, without waiting
                     if (!waiting)
                     {
                         waiting = true;
