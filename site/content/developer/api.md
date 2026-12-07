@@ -1051,9 +1051,10 @@ A change's checks run in this order, the first that fails giving the answer, and
 5. the rules (`409 refused`, with the rule's own words in `detail`): a group deleted or a person disabled since you read
    the list, each by name, though a row of theirs kept as it is, or lowered, may stay; a person or group that no longer
    exists; `guest` or a read-only person given more than Read Only; on a folder, P1 inside a matter, and on a matter's
-   own folder its owner's row below Full Access, Follow Parent, and a group or person that can't read the Store, which
-   only an administrator can mend; on a document, a new or changed exception without Read; and anything that would
-   take away your own Security: "This would take away your own right to change these permissions."
+   own folder its owner's row below Full Access, Follow Parent, and a group or person that can't read the Store (an
+   administrator lets them read it, or the change takes them off); on a document, a new or changed exception without
+   Read; and anything that would take away your own Security: "This would take away your own right to change these
+   permissions."
 
 A folder's change is recorded as the Admin app's is (`folder.access-changed`), and a document's in its history, as
 LogicalDOC's permission event, and as `document.access-changed`, so the Audit Trail shows either whoever made it.
@@ -1788,8 +1789,8 @@ as a name taken, `409 refused` with the same sentence.
   group the Store grants something to now may stay), and for a change that would shut a group out of the Store while
   that group can read one of the Store's matters: whoever can read a matter must be able to read its Store (P2).
   That's checked before anything is written, a person's own group passing while the person could read the Store
-  through any of their groups (the matter's owner whoever they are, anyone else while their account is live and
-  enabled), and the sentence names the first group shut out and its matter, or how many of the Store's matters it can
+  through any of their groups, whether or not their account is enabled (a deleted account never passes), and the
+  sentence names the first group shut out and its matter, or how many of the Store's matters it can
   read and the first by name, as in "Group Partners can read the matter 1001.1 – Charter Dispute but would no longer
   read its Store." A matter that already let in a group the Store didn't refuses no other change, so the change that
   puts it right goes through. New Matter's **Let Everyone Read the Store** sends the groups whose rows have `read`, with

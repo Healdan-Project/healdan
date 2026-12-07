@@ -339,6 +339,16 @@ So a document's rows are **exceptions** to its folder's list. They can't shut ou
 document isn't bound by its folder's list either: an exception may let in a person who can't read the folder, who
 then finds the document by its doc # or a search, not by browsing (owner, M1 spec §7.3). The dialog says both.
 
+**Found while building, 2026-12-07: for the owner's decision.** LogicalDOC adds up the document's rows for all of a
+person's groups, and once any of their groups has a row on the document, the folder's list no longer counts for that
+person there. So an exception on a wide group reaches everyone in it: an exception that sets Everyone to Read Only
+leaves every member of Everyone at Read Only on that document, those who hold more through another group on the
+folder and the matter's owner included, unless an exception of their own (or of another group of theirs) gives them
+more. Someone who loses Security that way can't change it back; only the person making the change is protected, by
+rule 6. A search for a document's words also drops a document whose folder the person can't read, so someone let in
+by an exception alone finds it by its doc # or a link. The dialog's fixed sentence is unchanged; the User Guide says
+both.
+
 ### 9.2 Levels
 
 The Admin app's three, by exact match, anything else **Custom**:
@@ -404,8 +414,9 @@ LogicalDOC's `PERMISSION` event, so its history shows it; and an admin record of
 Decided while building:
 
 - **P2 counts a person's groups (decided 2026-12-07 during the build).** A person's own row on a matter's own folder
-  passes P2 when the person reads the Store through any of their groups: the owner whoever they are, and anyone else
-  while their account is live (not deleted) and enabled. It holds in both apps, and for a Store's change too: taking a
+  passes P2 when the person reads the Store through any of their groups, whether or not their account is enabled; a
+  deleted account never passes (changed 2026-12-07 from "live and enabled", as a disabled account on a matter blocked
+  every later change of its permissions). It holds in both apps, and for a Store's change too: taking a
   group off a Store is refused while a person on one of its matters reads the Store only through that group. Before,
   only the owner's row passed this way, so rule 4 would have refused every person a holder added by name.
 - **Every exception includes Read (decided 2026-12-07 during the build).** On a document, each exception a save adds

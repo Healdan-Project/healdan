@@ -32,8 +32,9 @@ but no folder can let in someone its parent doesn't.
 
 Every group a matter lets read it must be able to read its Store, so a matter can't be read through search by people
 who can't see its Store. A person on the matter's own folder, its owner or anyone added there by name, only needs to
-be able to read the Store through one of their groups, as a Store lets in groups only. Taking a group off a
-Store in the Admin app is refused while that group can read one of the Store's matters. See
+be able to read the Store through one of their groups, as a Store lets in groups only, whether or not their account is
+enabled; a deleted account never passes. Taking a group off a Store in the Admin app is refused while that group can
+read one of the Store's matters, or a person on one of them can read the Store only through it. See
 [Stores](../stores/#who-can-see-a-store).
 
 ## Who Can Use This Folder
@@ -133,7 +134,8 @@ template's or a search folder's, and the rules above hold for them as for an adm
 - **They can't lock themselves out.** A change that would leave them without Security on the folder or document is
   refused: "This would take away your own right to change these permissions."
 - **Only an administrator changes who can see a Store.** Adding someone to a matter's own folder who can't see its
-  Store is refused, with words that ask them to get an administrator to let that person see the Store first.
+  Store is refused, with words that ask them to get an administrator to let that person see the Store, or to take
+  that person off the list.
 - **A disabled account can't be given more.** A person whose account is disabled can't be added, or given more than
   they have.
 
@@ -148,6 +150,14 @@ documents. See [Folder and Document Permissions](../../user/working-with-matters
 
 In the User app every exception a save adds or changes must include Read, as an exception can't keep out anyone the
 folder lets in; a row already stored that comes back as it is may stay.
+
+**An exception for a group reaches everyone in it.** LogicalDOC adds up a document's rows for all of a person's groups,
+and once any of their groups has a row on the document, the folder's list no longer counts for that person there.
+So an exception that sets Everyone to Read Only leaves every member of Everyone at Read Only on that document, those
+who get more on the folder through another group and the matter's owner included, unless another exception gives
+them more. Someone who loses Security that way can't change it back: only the person making the change is kept from
+taking away their own. Give the groups that should keep more an exception of their own too, or move the document to
+a folder instead. Administrators keep every permission whatever the rows say.
 
 A row with nothing ticked on a document doesn't keep anyone out. LogicalDOC reads it as no row, so its group keeps
 the folder's access, though LogicalDOC's folder list and search hide the document from them. Healdan
@@ -165,6 +175,10 @@ the next save of that document's **Security** tab asks for the row to be ticked 
 
 Permissions are checked when they're saved, so a change of group membership isn't checked: if someone joins or
 leaves a group later, Healdan doesn't re-check the matters that group can read against their Stores.
+
+So a person on a matter's own folder can come to be someone who can't read its Store, when they're taken out of the
+group they read it through, or that group is deleted. From then on, every change to the permissions of that matter's
+own folder is refused, in either app, until a change takes their row off it or they can read the Store again.
 
 Change who can see a Store on its page in the Admin app, where taking a group off it is checked against the Store's
 matters: see [Who Can See a Store](../stores/#who-can-see-a-store).

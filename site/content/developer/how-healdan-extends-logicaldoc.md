@@ -689,8 +689,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     memberships in a few queries, chunked by 500 ids, whatever the number of matters, skips a matter's folder that
     follows the Store (it follows the new rows too), and checks each against the Store's permissions as they would be,
     as `checkP2` does: a person's own group passes while the person could read the Store through any of their groups,
-    the matter's owner whoever they are and anyone else while their account is live and enabled, as a Store's list
-    names groups only. It refuses only what the change breaks: a group counts only where P2 holds
+    whether or not their account is enabled (a deleted account never passes), as a Store's list names groups
+    only. It refuses only what the change breaks: a group counts only where P2 holds
     against the Store's rows now and fails against the new ones, so a matter that already let in a group the Store
     didn't blocks no other change, and the change that puts it right goes through. A matter in the Trash is checked
     when it's restored (`checkRestore`), and a plain folder left in a Store, with no live matter, isn't checked.

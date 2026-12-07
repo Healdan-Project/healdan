@@ -128,10 +128,10 @@ permissions change and when it moves to another Store, and here, when who can se
   [the Workspace Editor](../top-level-folders/#the-workspace-editor) on each matter's page, then save the Store's.
 - **A person on a matter needs only to read the Store through one of their groups.** A Store lets in groups, not
   people, so a person on a matter's own folder, its owner or anyone added there by name, passes while one of their
-  groups can see the Store. The owner passes whatever their account; anyone else only while their account is enabled
-  and not deleted. So taking a group off is refused too while a person on one of the Store's matters can see the
-  Store only through that group, and **Save** names them by username, as in "User ann can read the matter 1001.1 –
-  Charter Dispute but would no longer read its Store."
+  groups can see the Store, whether or not their account is enabled; a deleted account never passes. So taking a
+  group off is refused too while a person on one of the Store's matters can see the Store only through that group,
+  and **Save** names them by username, as in "User ann can read the matter 1001.1 – Charter Dispute but would no
+  longer read its Store."
 - **Only what the change breaks is refused.** A matter that already lets in a group the Store doesn't stops no other
   change, so the change that lets that group see the Store goes through.
 
