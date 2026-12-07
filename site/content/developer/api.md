@@ -808,8 +808,8 @@ version that isn't in its timeline. Either way you can try the restore again.
 
 ## Links Between Documents
 
-A link joins two documents: an email and an attachment filed with it, a copy and the document it was copied from, or
-two documents someone linked in the Classic Interface. `GET /documents/{docNumber}/links` lists the document's links,
+A link joins two documents: an email and an attachment filed with it, or two documents someone linked in the Classic
+Interface. `GET /documents/{docNumber}/links` lists the document's links,
 oldest first, as a page with `canRemove` beside the usual page fields. Each link has its `id`, the other document as a
 list shows it (`document`), and its `kind`, what the other document is to this one:
 
@@ -817,9 +817,9 @@ list shows it (`document`), and its `kind`, what the other document is to this o
 |---|---|
 | `attachment` | An attachment filed with this email, by `POST /emails` or Save to Matter |
 | `attached-to` | The email this attachment was filed with |
-| `copied-from` | The document this one is a copy of |
-| `copy` | A copy of this document |
 | `linked` | Any other link |
+
+The contract's `kind` also lists `copied-from` and `copy`, for links of type `copy`, which nothing in Healdan makes yet.
 
 It needs read access to the document. A link whose other document is deleted, outside the Stores or one you can't
 read isn't listed, and isn't counted in `total`. `canRemove` says whether you have the Write permission on the

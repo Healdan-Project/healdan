@@ -245,7 +245,7 @@ describe('DetailsPanel', () => {
     const properties = await propertiesOf(await details())
     const links = await within(properties).findByRole('group', { name: 'Links (1)' })
 
-    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to Re Charter Dispute.eml' }))
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to Re Charter Dispute.eml (# 10387)' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove this link?' })).getByRole('button', { name: 'Remove Link' }))
 
     await waitFor(() => expect(within(properties).queryByRole('group', { name: /^Links/ })).toBeNull())
@@ -269,7 +269,7 @@ describe('DetailsPanel', () => {
     const links = await within(properties).findByRole('group', { name: 'Links (1)' })
     expect((within(properties).getByRole('button', { name: 'Edit Properties' }) as HTMLButtonElement).disabled).toBe(true)
 
-    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to Re Charter Dispute.eml' }))
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to Re Charter Dispute.eml (# 10387)' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove this link?' })).getByRole('button', { name: 'Remove Link' }))
 
     await waitFor(() => expect(within(properties).queryByRole('group', { name: /^Links/ })).toBeNull())

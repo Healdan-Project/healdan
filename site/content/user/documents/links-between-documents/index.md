@@ -35,12 +35,13 @@ shown, and isn't counted.
 
 ## Removing a Link
 
-1. Choose the cross at the end of the link. Its tooltip says **Remove link to** and the other document's name.
+1. Choose the cross at the end of the link. Its tooltip says **Remove link to** and the other document's name and
+   doc #.
 2. Healdan asks "Remove this link?". Choose **Remove Link**.
 
 Only the link goes: both documents stay as they are, where they are. You need the Write permission on the document
-whose details you're in, and without it there's no cross. If someone else removed the link first, Healdan says "That
-link has already been removed." and the link leaves the list.
+whose details you're in, and without it there's no cross. If someone else removed the link first, or you can no
+longer see the other document, Healdan says "That link is no longer there for you." and reads the links again.
 
 Removing the link between an email and one of its attachments means the attachment no longer counts as filed from that
 email, so the email's reading pane offers **Save to Matter** for it again.

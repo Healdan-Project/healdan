@@ -45,7 +45,8 @@ export function Links({ document, onEmpty }: { document: S['DocumentView']; onEm
     if (!gone || removing || items.some((one) => one.id === gone.id)) return
     focusAfter.current = undefined
     const names = list.current?.querySelectorAll<HTMLAnchorElement>('a')
-    if (names && names.length > 0) names[Math.min(gone.index, names.length - 1)]?.focus()
+    // A row that left the list while its question was open has no place (-1): the first row takes the focus then
+    if (names && names.length > 0) names[Math.max(0, Math.min(gone.index, names.length - 1))]?.focus()
     else empty()
   }, [items, removing])
 
@@ -68,7 +69,7 @@ export function Links({ document, onEmpty }: { document: S['DocumentView']; onEm
                     size="small"
                     variant="quiet"
                     icon="close"
-                    label={t('links.remove', { name: link.document.name })}
+                    label={t('links.remove', { name: link.document.name, n: link.document.docNumber })}
                     onPress={() => {
                       focusAfter.current = undefined
                       setRemoving(link)
@@ -78,6 +79,9 @@ export function Links({ document, onEmpty }: { document: S['DocumentView']; onEm
               </li>
             ))}
           </ul>
+          {links.data?.total != null && links.data.total > items.length && (
+            <p className={styles.linkMeta}>{t('links.more', { shown: items.length, total: links.data.total })}</p>
+          )}
         </Section>
       )}
       {removing && (

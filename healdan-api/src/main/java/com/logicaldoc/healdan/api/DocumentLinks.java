@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -120,12 +121,14 @@ public final class DocumentLinks {
 	 * the first document and then the second, so a removal and a link of the
 	 * same two documents made at once can each wait for the other's row.
 	 * PostgreSQL then ends one of the two transactions, rolling it back whole
-	 * ({@link PessimisticLockingFailureException}, as the database's lock
-	 * timeout does too). When it ends this one, the removal is tried once
-	 * more, from the start: the delete is idempotent, so a second try that
-	 * finds the link already gone, as another caller removed it meanwhile,
-	 * recounts nothing and returns as for a link that was there. A second
-	 * failure is thrown.
+	 * ({@link PessimisticLockingFailureException}). When it ends this one, the
+	 * removal is tried once more, from the start: the delete is idempotent, so
+	 * a second try that finds the link already gone, as another caller removed
+	 * it meanwhile, recounts nothing and returns as for a link that was there.
+	 * A second failure is thrown. The database's lock timeout
+	 * ({@link CannotAcquireLockException}) is thrown at once: a lock held that
+	 * long would most likely still be held, and a second wait would double
+	 * the request's.
 	 * <p>
 	 * It is called outside any transaction, so the caches are emptied after
 	 * the commit.
@@ -133,7 +136,7 @@ public final class DocumentLinks {
 	 * @param linkId the link's id; one already gone is left so
 	 * @throws IllegalStateException inside a transaction
 	 * @throws PessimisticLockingFailureException when PostgreSQL ended both
-	 *         tries for a lock
+	 *         tries for a deadlock, or one for its lock timeout
 	 */
 	public static void remove(long linkId) {
 		if (TransactionSynchronizationManager.isActualTransactionActive())
@@ -146,9 +149,9 @@ public final class DocumentLinks {
 				ends = transaction.execute(status -> removeRow(jdbc, linkId));
 				break;
 			} catch (PessimisticLockingFailureException e) {
-				if (tries >= REMOVE_TRIES)
+				if (tries >= REMOVE_TRIES || e instanceof CannotAcquireLockException)
 					throw e;
-				log.info("Removing link {} again, as the database ended the first try for a lock: {}", linkId,
+				log.info("Removing link {} again, as the database ended the first try for a deadlock: {}", linkId,
 						e.getMessage());
 			}
 		}

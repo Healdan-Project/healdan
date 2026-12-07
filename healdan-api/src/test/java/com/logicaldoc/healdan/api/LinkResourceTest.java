@@ -18,6 +18,7 @@ import org.apache.commons.io.FileUtils;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -296,6 +297,59 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(1, live(ab.getId()));
 		assertEquals(1, linksOf(a.getId()));
 		assertEquals(1, linksOf(b.getId()));
+	}
+
+	@Test
+	public void removeDoesntTryAgainAfterALockTimeout() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		AtomicInteger tries = new AtomicInteger();
+		// As PostgreSQL ends a statement that waited out lock_timeout (55P03)
+		DocumentLinks.afterLinkDeleted = () -> {
+			tries.incrementAndGet();
+			throw new CannotAcquireLockException("canceling statement due to lock timeout");
+		};
+
+		try {
+			DocumentLinks.remove(ab.getId());
+			fail("Removed, though the database ended the try for its lock timeout");
+		} catch (CannotAcquireLockException expected) {
+			// Thrown at once, so the request waits out one timeout, not two
+		}
+
+		assertEquals(1, tries.get());
+		assertEquals(1, live(ab.getId()));
+	}
+
+	@Test
+	public void theDocumentItselfUnreadableOrOutsideTheStoresIs404() throws Exception {
+		Document secret = upload(elsewhere, "secret.txt", "s");
+		Document secretOther = upload(elsewhere, "secret other.txt", "o");
+		Document outside = upload(documents, "outside.txt", "o");
+		Document readable = upload(documents, "readable.txt", "r");
+		DocumentLink inSecret = DocumentLinks.link(secret, secretOther, "default");
+		DocumentLink fromOutside = DocumentLinks.link(outside, readable, "default");
+		// As a document CE filed before Healdan, in its Default workspace
+		jdbc().update("update ld_document set ld_folderid = ? where ld_id = ?", Folder.DEFAULTWORKSPACEID,
+				outside.getId());
+		DocumentDAO.get().evict(Document.class, outside.getId());
+		String token = signIn(clerk);
+
+		for (long docNumber : List.of(number(secret), number(outside))) {
+			ApiResponse listed = get(path(docNumber)).token(token).send();
+			assertEquals(listed.toString(), 404, listed.status());
+			assertEquals("not-found", listed.json().path("code").textValue());
+		}
+		ApiResponse unreadable = delete(path(number(secret)) + "/" + inSecret.getId()).token(token).send();
+		ApiResponse notShown = delete(path(number(outside)) + "/" + fromOutside.getId()).token(token).send();
+
+		assertEquals(unreadable.toString(), 404, unreadable.status());
+		assertEquals("not-found", unreadable.json().path("code").textValue());
+		assertEquals(notShown.toString(), 404, notShown.status());
+		assertEquals("not-found", notShown.json().path("code").textValue());
+		assertEquals(1, live(inSecret.getId()));
+		assertEquals(1, live(fromOutside.getId()));
 	}
 
 	@Test

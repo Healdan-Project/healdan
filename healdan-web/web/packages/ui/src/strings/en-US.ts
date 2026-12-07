@@ -161,13 +161,16 @@ export const enUS = {
   'links.kind.copy': 'Copy',
   'links.kind.linked': 'Linked',
   'links.meta': '# {n} · {kind}',
-  'links.remove': 'Remove link to {name}',
-  // The question before a link is removed, then the toast; links.gone is the toast when someone else removed it first
+  'links.remove': 'Remove link to {name} (# {n})',
+  // Under the rows when the document has more links than one request gives (the server's limit, 200)
+  'links.more': 'The first {shown} of {total} links are shown.',
+  // The question before a link is removed, then the toast; links.gone is the toast for a 404: someone else removed it
+  // first, or the person can no longer see it or the other document
   'links.removeTitle': 'Remove this link?',
   'links.removeLine': 'The link between {name} and {other} goes. Both documents stay as they are.',
   'links.removeConfirm': 'Remove Link',
   'links.removed': 'Removed the link to {name}',
-  'links.gone': 'That link has already been removed.',
+  'links.gone': 'That link is no longer there for you.',
   'open.notice': 'If nothing opened, [install the Healdan Helper].',
   'checkout.checkOut': 'Check Out',
   'checkout.checkIn': 'Check In',

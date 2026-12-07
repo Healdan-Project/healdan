@@ -23,8 +23,8 @@ const precedent = document({ docNumber: 12, name: 'Lease – Precedent (Retail).
 const LIST = 'GET /v1/documents/52/links'
 const REMOVE = 'DELETE /v1/documents/52/links/*'
 
-function linksPage(items: S['LinkView'][], canRemove = true): S['LinksPage'] {
-  return { items, offset: 0, limit: 200, total: items.length, canRemove }
+function linksPage(items: S['LinkView'][], canRemove = true, total = items.length): S['LinksPage'] {
+  return { items, offset: 0, limit: 200, total, canRemove }
 }
 
 const two: S['LinkView'][] = [
@@ -41,10 +41,11 @@ async function setup({
   canRemove = true,
   remove,
   onEmpty,
-}: { listed?: S['LinkView'][]; canRemove?: boolean; remove?: (drop: () => void) => unknown; onEmpty?: () => void } = {}) {
+  total,
+}: { listed?: S['LinkView'][]; canRemove?: boolean; remove?: (drop: () => void) => unknown; onEmpty?: () => void; total?: number } = {}) {
   let now = listed
   const routes: Routes = {
-    [LIST]: () => linksPage(now, canRemove),
+    [LIST]: () => linksPage(now, canRemove, total ?? now.length),
     [REMOVE]: async ({ params }: { params: string[] }) => {
       const drop = () => (now = now.filter((link) => link.id !== Number(params[0])))
       const answer = await remove?.(drop)
@@ -63,7 +64,8 @@ async function setup({
     </>,
   )
   await router.load()
-  return renderPreview(<RouterProvider router={router} />, routes)
+  // `takeOut` takes a link out of the server's list, as someone else's remove would
+  return { ...renderPreview(<RouterProvider router={router} />, routes), takeOut: (id: number) => (now = now.filter((link) => link.id !== id)) }
 }
 
 /** An answer that comes when the test says */
@@ -122,8 +124,8 @@ describe('Links', () => {
     await setup()
     const links = await section()
     expect(within(links).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Remove link to RE: Engrossment for signature.eml',
-      'Remove link to Lease – Precedent (Retail).docx',
+      'Remove link to RE: Engrossment for signature.eml (# 51)',
+      'Remove link to Lease – Precedent (Retail).docx (# 12)',
     ])
   })
 
@@ -143,7 +145,7 @@ describe('Links', () => {
     const others = [keys.links(51), keys.message(51, '1.0'), keys.message(52, '1.0')]
     for (const key of others) queryClient.setQueryData(key, {})
 
-    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     const asked = await question()
     expect(asked.textContent).toContain('The link between Lease – Engrossment.docx and RE: Engrossment for signature.eml goes. Both documents stay as they are.')
     expect(within(asked).getAllByRole('button').map((button) => button.textContent)).toEqual(['Remove Link', 'Cancel'])
@@ -175,7 +177,7 @@ describe('Links', () => {
     await setup()
     const links = await section()
 
-    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
 
     await waitFor(() => expect(globalThis.document.activeElement?.textContent).toBe('Lease – Precedent (Retail).docx'))
@@ -185,7 +187,7 @@ describe('Links', () => {
     await setup({ listed: [two[0]!] })
     const links = await section()
 
-    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
 
     await waitFor(() => expect(screen.queryByRole('group', { name: /^Links/ })).toBeNull())
@@ -196,7 +198,7 @@ describe('Links', () => {
     const refusal = 'You may not remove the links of document #52.'
     const { api } = await setup({ remove: () => problem(403, 'forbidden', refusal) })
 
-    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to Lease – Precedent (Retail).docx' }))
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to Lease – Precedent (Retail).docx (# 12)' }))
     const asked = await question()
     await userEvent.click(within(asked).getByRole('button', { name: 'Remove Link' }))
 
@@ -219,11 +221,11 @@ describe('Links', () => {
         return problem(404, 'not-found', 'Document #52 has no link 701.')
       },
     })
-    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(await screen.findByText('That link has already been removed.')).toBeTruthy()
+    expect(await screen.findByText('That link is no longer there for you.')).toBeTruthy()
     // In the catalogue's words, never the server's, and not as removed here
     expect(screen.queryByText('Document #52 has no link 701.')).toBeNull()
     expect(screen.queryByText(/^Removed the link/)).toBeNull()
@@ -238,7 +240,7 @@ describe('Links', () => {
     const onEmpty = vi.fn(() => globalThis.document.getElementById('top')?.focus())
     await setup({ listed: [two[0]!], onEmpty })
 
-    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
 
     await waitFor(() => expect(screen.queryByRole('group', { name: /^Links/ })).toBeNull())
@@ -258,7 +260,7 @@ describe('Links', () => {
         return problem(404, 'not-found', 'Document #52 has no link 701.')
       },
     })
-    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Remove Link' }))
     answer.answer(undefined)
 
@@ -269,10 +271,35 @@ describe('Links', () => {
     expect(onEmpty).toHaveBeenCalledTimes(1)
   })
 
+  it('gives the focus to the first row when the link left the list while its question was open', async () => {
+    const { api, container, queryClient, takeOut } = await setup({ remove: () => problem(404, 'not-found', 'Document #52 has no link 701.') })
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
+    const asked = await question()
+    // Asked again meanwhile, as a return to the window does, the list no longer has it: someone else removed it
+    takeOut(701)
+    await act(() => queryClient.invalidateQueries({ queryKey: keys.links(52) }))
+    // Hidden from the accessibility tree behind the question, so its rows are counted as elements
+    await waitFor(() => expect(api.callsTo(LIST)).toHaveLength(2))
+    await waitFor(() => expect(container.querySelectorAll('li')).toHaveLength(1))
+
+    await userEvent.click(within(asked).getByRole('button', { name: 'Remove Link' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(globalThis.document.activeElement?.textContent).toBe('Lease – Precedent (Retail).docx'))
+  })
+
+  it('says how many are shown when the document has more links than one request gives', async () => {
+    await setup({ total: 250 })
+    const links = await section()
+
+    expect(within(links).getByRole('heading', { level: 3 }).textContent).toBe('Links (250)')
+    expect(links.textContent).toContain('The first 2 of 250 links are shown.')
+  })
+
   it("says any other failure in the catalogue's words, never the server's", async () => {
     await setup({ remove: () => problem(503, 'storage-unreachable') })
 
-    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     const asked = await question()
     await userEvent.click(within(asked).getByRole('button', { name: 'Remove Link' }))
 
@@ -282,7 +309,7 @@ describe('Links', () => {
   it('removes nothing on Cancel', async () => {
     const { api } = await setup()
 
-    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml' }))
+    await userEvent.click(within(await section()).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Cancel' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

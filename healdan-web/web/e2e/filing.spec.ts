@@ -188,7 +188,7 @@ test('an email filed with its attachment shows the link on both documents, and e
   const fromEmail = details.getByRole('group', { name: 'Links (1)' })
   await expect(fromEmail.getByText(`# ${attached.docNumber} · Attachment`)).toBeVisible()
   // webuser may change the email, so each link can be removed
-  await expect(fromEmail.getByRole('button', { name: `Remove link to ${ATTACHED}` })).toBeVisible()
+  await expect(fromEmail.getByRole('button', { name: `Remove link to ${ATTACHED} (# ${attached.docNumber})` })).toBeVisible()
 
   await fromEmail.getByRole('link', { name: ATTACHED }).click()
   await expect(page).toHaveURL(new RegExp(`/app/doc/${attached.docNumber}$`))

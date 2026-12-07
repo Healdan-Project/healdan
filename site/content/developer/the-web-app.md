@@ -765,13 +765,13 @@ adds Client and Matter.
 ## Details and the \# Result
 
 `details/DetailsPanel.tsx` is the region's details: `<DetailsPanel docNumber row version context />` asks for the
-document, its properties and its versions (`useDocument`, `useProperties` and `useVersions` in `queries.ts`; the
-list's row shows at once as the placeholder) and renders a fixed header, with the thumbnail, the name,
+document, its properties, its versions and its links (`useDocument`, `useProperties`, `useVersions` and `useLinks` in
+`queries.ts`; the list's row shows at once as the placeholder) and renders a fixed header, with the thumbnail, the name,
 `# n · Version v · size` (`formatSize` in `@healdan/ui`), the actions as one `ButtonGroup` of icons (Preview, Open,
 Download, Copy Link and, while the document is free, Check Out, from `useDocumentActions`), and a held document's
 `HoldInfo`, with `CheckoutControls`' labelled Check In, Release…, Unlock or Unlock… inside its box, all in a tinted header; then `@healdan/ui`'s `Tabs`
 (React Aria's tabs, drawn as the helper's segmented control): **Properties**, with **Edit Properties**, an icon, at its
-top right and `Properties` or the form under it, and **Versions**, with `useVersions`'s
+top right, `Properties` or the form under it, and at its foot `details/Links.tsx`, and **Versions**, with `useVersions`'s
 `total` in brackets once it's known. Only the selected tab's panel is drawn, except Properties while its form is open: `Tabs`' `keepMounted`
 keeps it mounted, hidden and inert, so what's typed in it stays while the person looks at Versions. The tab is `details/DetailsTab.tsx`'s,
 a context in the frame, so it stays as the person left it while each document's panel comes and goes, and a page
@@ -784,6 +784,15 @@ list the server gives, by name; an email's From, To, Sent and Received show when
 server fills them from the message and the browser never parses a file. **Preview** opens Quick Look (see Previews,
 below), as a click on the thumbnail does, which is no Tab stop, and **Copy Link** (`actions/copyLink.ts`) writes `location.origin + '/app/doc/' + n` with the Clipboard API
 and shows a Toast, either way. The other actions are in "Working with a Document", next.
+
+`details/Links.tsx` is the Properties tab's **Links ({n})** section (`GET /v1/documents/{n}/links`, one page of 200
+under `['documents', n, 'links']`, so whatever asks a document's state again asks its links too), drawn only when the
+document has a link the person can see, with a line saying how many are shown when the total is more. Each row's name
+opens the other document at `/app/doc/n`, and its Remove, for `canRemove`, opens `details/ConfirmRemoveLink.tsx`, which
+holds while its request is on its way, as Restore's question does. Done, the row leaves the cached page at once and
+both documents' links and messages are asked again; a `404` closes the question with a toast and asks the list again.
+Once the row has gone, the focus takes its place, the first row if it had already left the list, and with no row left
+goes to `onEmpty`: `DetailsPanel` gives Edit Properties, or the Properties tab while that's greyed out.
 
 `/app/doc/10388`, `/app/doc/10388.2` and the other forms of the lookup are `views/DocResult.tsx`: it asks
 `GET /v1/lookup?q=%2310388.2` and shows a list of that one document (`useDocumentListColumns('documents', …)`, a
