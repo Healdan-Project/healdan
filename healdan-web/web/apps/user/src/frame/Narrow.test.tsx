@@ -118,12 +118,11 @@ describe('the frame at a tablet width', () => {
     await renderApp('/folders/7', routes().all)
     expect(getComputedStyle(await navButton()).color).toBe('rgb(255, 255, 255)')
     expect(getComputedStyle(await sideButton()).color).toBe('rgb(255, 255, 255)')
-    // On the bar's white face, as Help and the person's menu are: the secondary face, which the bar's controls set to its
-    // white (jsdom can't read the face's colour, as it has an alpha)
-    const help = screen.getByRole('button', { name: 'Help' }).className
-    expect(help).toContain('secondary')
-    expect((await navButton()).className).toBe(help)
-    expect((await sideButton()).className).toBe(help)
+    // On the bar's white face: the secondary face, which the bar's controls set to its white (jsdom can't read the face's
+    // colour, as it has an alpha). Help beside them is quiet, with no face.
+    expect((await navButton()).className).toContain('secondary')
+    expect((await sideButton()).className).toContain('secondary')
+    expect(screen.getByRole('button', { name: 'Help' }).className).toContain('quiet')
   })
 
   it("keeps the pane's tint when it opens over the list", async () => {
