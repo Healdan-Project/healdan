@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,14 +16,18 @@ import org.springframework.stereotype.Component;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.core.document.DocumentEvent;
+import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentLink;
 import com.logicaldoc.core.document.DocumentLinkDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.api.model.LinkView;
 import com.logicaldoc.healdan.api.model.LinksPage;
 import com.logicaldoc.healdan.api.model.Page;
 import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.healdan.util.LinkRemovals;
 
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -46,6 +51,13 @@ import jakarta.ws.rs.core.Response;
 public class LinkResource {
 
 	private static final Logger log = LoggerFactory.getLogger(LinkResource.class);
+
+	/**
+	 * For tests only: told of each removed link's history entry just before
+	 * it is stored, so a test can see it or make the record fail; null
+	 * otherwise
+	 */
+	static volatile Consumer<DocumentHistory> beforeRecorded;
 
 	/** A link the caller sees, and its other document */
 	private record Shown(DocumentLink link, Document other) {
@@ -87,7 +99,9 @@ public class LinkResource {
 	 * Removes one of the document's links for good ({@link DocumentLinks#remove}).
 	 * The checks run in this order: {@code 404} for a document the caller
 	 * can't read, or a link it doesn't have or whose other document the
-	 * caller doesn't see; {@code 403} without Write on the document.
+	 * caller doesn't see; {@code 403} without Write on the document. A
+	 * removal this call made is then recorded in both documents' history
+	 * ({@link #recordRemoval}); one another caller made first isn't.
 	 *
 	 * @param docNumber the doc #
 	 * @param id the link's id
@@ -96,21 +110,68 @@ public class LinkResource {
 	@DELETE
 	@Path("{id: [0-9]+}")
 	public Response remove(@PathParam("docNumber") long docNumber, @PathParam("id") long id) {
-		User user = Caller.current().user();
+		Caller caller = Caller.current();
+		User user = caller.user();
 		try {
 			Document document = DocumentResource.readable(docNumber, user);
 			DocumentLink link = DocumentLinkDAO.get().findByDocId(document.getId()).stream()
 					.filter(candidate -> candidate.getId() == id).findFirst().orElse(null);
-			if (link == null || other(link, document, user).isEmpty())
+			Document other = link != null ? other(link, document, user).orElse(null) : null;
+			if (other == null)
 				throw ApiProblem.notFound("Document #%d has no link %d.".formatted(docNumber, id));
 			if (!AccessChecks.allowed(user, Permission.WRITE, document))
 				throw ApiProblem.forbidden("You may not remove the links of document #%d.".formatted(docNumber));
-			DocumentLinks.remove(id);
-			log.debug("Removed link {} of document {}", id, document.getId());
+			if (DocumentLinks.remove(id)) {
+				recordRemoval(document, other, caller);
+				// A link of a document to itself is one entry
+				if (other.getId() != document.getId())
+					recordRemoval(other, document, caller);
+				log.debug("Removed link {} of document {}", id, document.getId());
+			} else {
+				log.debug("Link {} of document {} was already gone", id, document.getId());
+			}
 			return Response.noContent().build();
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't remove link %d of document #%d".formatted(id, docNumber), e);
 		}
+	}
+
+	/**
+	 * Records a removed link in the document's history, after the removal's
+	 * commit: CE's {@code event.changed}, as CE's {@code DocumentEvent} has no
+	 * link event, by the caller, from the caller's session's address and
+	 * client, with a comment that names the other document by doc # and name
+	 * ({@link HealdanConstants#LINK_REMOVED}), marked as a removed link
+	 * ({@link LinkRemovals}), which the Audit Trail reads. It
+	 * isn't activity: CE's event collector, and so its subscriptions and the
+	 * Classic Interface's pushed events, aren't told of it, and the change
+	 * feeds leave it out ({@link HealdanConstants#NOT_LINK_REMOVED}). As for a
+	 * download's ({@link DocumentResource#recordDownload}), a failure to
+	 * record it is logged and leaves the removal as it is.
+	 */
+	private static void recordRemoval(Document document, Document other, Caller caller) {
+		try {
+			DocumentHistory history = new DocumentHistory();
+			history.setDocument(document);
+			history.setUser(caller.user());
+			history.setSession(caller.session());
+			history.setEvent(DocumentEvent.CHANGED);
+			history.setComment(HealdanConstants.LINK_REMOVED + named(other));
+			history.setNotifyEvent(false);
+			Consumer<DocumentHistory> hook = beforeRecorded;
+			if (hook != null)
+				hook.accept(history);
+			LinkRemovals.record(history);
+		} catch (RuntimeException e) {
+			log.warn("The removal of the link of document {} to document {} wasn't recorded in its history: {}",
+					document.getId(), other.getId(), e.getMessage(), e);
+		}
+	}
+
+	/** @return the document as a removed link's history names it: {@code # 13, Contract.pdf} */
+	private static String named(Document document) {
+		return document.getCustomId() != null ? "# " + document.getCustomId() + ", " + document.getFileName()
+				: document.getFileName();
 	}
 
 	/**

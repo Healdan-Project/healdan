@@ -78,7 +78,12 @@ Healdan**, for a row that names a document or a folder, which opens it in the Us
   username no account has.
 - **Document:** what was done to a document, such as filing it, saving a new version, downloading it or reading it
   (see [What Counts as Looking at a Document](#what-counts-as-looking-at-a-document)), from LogicalDOC's history of
-  documents.
+  documents. A link between two documents removed in the User app is a row on each of them, "Removed a link", whose
+  Detail names the other document after the row's own, as in "# 12, Letter.eml, version 1.0; link to # 13,
+  Contract.pdf". Each of the two documents has its own row, so a search for either document's doc # finds its row.
+  A removed link isn't a change to either document: it doesn't put them in anyone's recent documents, matters or
+  folders, nor in a search folder's changed documents. A link removed in the Classic Interface or through
+  LogicalDOC's own REST services has no row.
 - **Folder:** what was done to a folder, from LogicalDOC's history of folders.
 - **User:** the rest of an account's history, such as a new password, under the name of who made the change (see
   [The List](#the-list)).

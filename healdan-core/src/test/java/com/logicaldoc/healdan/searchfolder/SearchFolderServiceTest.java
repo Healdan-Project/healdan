@@ -34,6 +34,7 @@ import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
+import com.logicaldoc.core.document.DocumentHistoryDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.document.DocumentStatus;
 import com.logicaldoc.core.document.FolderAccessControlEntry;
@@ -61,6 +62,7 @@ import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.util.LinkRemovals;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -215,6 +217,26 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 
 		// Anyone's changes
 		assertEquals(List.of(alices.getId(), bobs.getId()), service.evaluate(recent.getId(), alice));
+	}
+
+	@Test
+	public void testARemovedLinkIsntAChange() throws Exception {
+		Folder mine = service.create(workspace.getId(), "My Recent Work", rule(30, true, Kind.ALL, null, null),
+				admin);
+		Document unlinked = upload(documents, "unlinked.txt", alice);
+		Document changed = upload(documents, "changed.txt", alice);
+		changedDaysAgo(unlinked, 40);
+		Document typed = upload(documents, "typed.txt", alice);
+		changedDaysAgo(changed, 40);
+		changedDaysAgo(typed, 40);
+		// Bob removes a link of one, as LinkResource records it, and changes the other's properties
+		recordChange(unlinked, bob, HealdanConstants.LINK_REMOVED + "# 13, other.txt", true);
+		recordChange(changed, bob, "Edited the properties", false);
+		// A change whose comment a person typed the same way isn't marked, and counts
+		recordChange(typed, bob, HealdanConstants.LINK_REMOVED + "# 13, other.txt", false);
+
+		assertEquals(List.of(typed.getId(), changed.getId()), service.evaluate(recent.getId(), alice));
+		assertEquals(List.of(typed.getId(), changed.getId()), service.evaluate(mine.getId(), bob));
 	}
 
 	@Test
@@ -513,6 +535,25 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 	private void changedDaysAgo(Document document, int days) {
 		jdbc.update("update ld_history set ld_date = ? where ld_docid = ?",
 				Timestamp.from(Instant.now().minus(Duration.ofDays(days))), document.getId());
+	}
+
+	/**
+	 * Records an {@code event.changed} entry with the comment on the document,
+	 * without storing the document; marked as a removed link, as
+	 * {@code LinkResource} records one, or not, as a typed comment is
+	 */
+	private static void recordChange(Document document, User as, String comment, boolean marked)
+			throws Exception {
+		DocumentHistory history = new DocumentHistory();
+		history.setDocument(reload(document));
+		history.setUser(as);
+		history.setEvent(DocumentEvent.CHANGED);
+		history.setComment(comment);
+		history.setNotifyEvent(false);
+		if (marked)
+			LinkRemovals.record(history);
+		else
+			DocumentHistoryDAO.get().store(history);
 	}
 
 	private Document upload(Folder folder, String fileName, User as) throws Exception {
