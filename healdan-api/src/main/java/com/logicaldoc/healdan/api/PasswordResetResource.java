@@ -140,8 +140,7 @@ public class PasswordResetResource {
 		PersonSessions.closeAll(user.getId(), user.getUsername());
 
 		Session session = SessionResource.open(user.getUsername(), next, request);
-		BrowserSignIn.handOver(session, request, response);
-		return new WebSignedIn(BrowserSignIn.landingPath(request, session.getUser()));
+		return new WebSignedIn(BrowserSignIn.signIn(session, request, response));
 	}
 
 	/**

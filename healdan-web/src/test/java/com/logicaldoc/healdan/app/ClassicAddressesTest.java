@@ -49,6 +49,12 @@ public class ClassicAddressesTest {
 	static final List<String> ALREADY_REFUSED = List.of("/setup.jsp", "/setup/*", "/pswrecovery", "/login/login",
 			"/login/security", "/login/info");
 
+	/** Where LogicalDOC defines <code>addServlet</code> and <code>addServletMapping</code>, whose calls pass variables */
+	private static final Set<String> PLUGIN_API = Set.of("LogicalDOCPlugin.java", "WebConfigurator.java");
+
+	/** <code>urlrewrite.xml</code>'s types of <code>to</code> that send the browser on, which the gate then sees */
+	private static final Set<String> REDIRECTS = Set.of("redirect", "permanent-redirect", "temporary-redirect");
+
 	/** The repository's root; Maven runs a module's tests in the module's folder */
 	private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
 
@@ -137,8 +143,12 @@ public class ClassicAddressesTest {
 			add(found, jsp, "JSP");
 		for (Path source : javaSources("logicaldoc-")) {
 			String text = Files.readString(source, StandardCharsets.ISO_8859_1);
-			for (String pattern : pluginMappings(text))
-				add(found, pattern, "plugin " + ROOT.relativize(source));
+			if (!PLUGIN_API.contains(source.getFileName().toString()))
+				for (String pattern : pluginMappings(text, source))
+					add(found, pattern, "plugin " + ROOT.relativize(source));
+			// None today; a sync that adds one is classified like Healdan's
+			for (String pattern : annotated(text, source))
+				add(found, pattern, "upstream annotation " + ROOT.relativize(source));
 			Matcher endpoint = Pattern.compile("@ServerEndpoint\\(\\s*(?:value\\s*=\\s*)?\"([^\"]+)\"").matcher(text);
 			while (endpoint.find())
 				add(found, endpoint.group(1), "endpoint " + ROOT.relativize(source));
@@ -209,16 +219,78 @@ public class ClassicAddressesTest {
 	}
 
 	/** @return the paths a LogicalDOC plugin's <code>addServlet</code> and <code>addServletMapping</code> calls map */
-	static List<String> pluginMappings(String text) {
+	static List<String> pluginMappings(String text, Path source) {
 		List<String> patterns = new ArrayList<>();
-		Matcher call = Pattern.compile("\\baddServlet(?:Mapping)?\\(([^;{]*)\\)\\s*;").matcher(text);
+		Matcher call = Pattern.compile("\\baddServlet(Mapping)?\\(([^;{]*)\\)\\s*;").matcher(text);
 		while (call.find()) {
-			Matcher literal = LITERAL.matcher(call.group(1));
-			while (literal.find())
-				if (literal.group(1).startsWith("/"))
-					patterns.add(literal.group(1));
+			List<String> arguments = arguments(call.group(2));
+			String mapping;
+			if (call.group(1) != null)
+				// addServletMapping(name, pattern)
+				mapping = arguments.get(arguments.size() - 1);
+			else if (arguments.size() >= 3 && arguments.get(1).matches("[\\w.]+\\.class"))
+				// LogicalDOCPlugin's addServlet(name, Servlet.class, pattern[, loadOnStartup])
+				mapping = arguments.get(2);
+			else
+				// WebConfigurator's addServlet(name, className[, loadOnStartup]) maps nothing
+				continue;
+			Matcher literal = LITERAL.matcher(mapping);
+			assertTrue(source + ": a servlet mapped to " + mapping + ", which this test can't read. Find the "
+					+ "address it maps, classify it in ClassicAddresses and the spec's tables (user app gaps spec "
+					+ "10.3), and teach ClassicAddressesTest to read it",
+					literal.matches() && literal.group(1).startsWith("/"));
+			patterns.add(literal.group(1));
 		}
 		return patterns;
+	}
+
+	/** @return a call's arguments, split at the commas outside parentheses and string literals */
+	private static List<String> arguments(String list) {
+		List<String> arguments = new ArrayList<>();
+		int depth = 0;
+		boolean quoted = false;
+		StringBuilder current = new StringBuilder();
+		for (char c : list.toCharArray()) {
+			if (c == '"')
+				quoted = !quoted;
+			else if (!quoted && c == '(')
+				depth++;
+			else if (!quoted && c == ')')
+				depth--;
+			else if (!quoted && depth == 0 && c == ',') {
+				arguments.add(current.toString().trim());
+				current.setLength(0);
+				continue;
+			}
+			current.append(c);
+		}
+		arguments.add(current.toString().trim());
+		return arguments;
+	}
+
+	/**
+	 * The gate sees what the browser asks for (<code>REQUEST</code> dispatches), so a rule in LogicalDOC's
+	 * <code>urlrewrite.xml</code> that forwards inside the server could reach the Classic Interface past it. Every rule
+	 * sends the browser on instead, to an address the gate then judges.
+	 */
+	@Test
+	public void testUrlRewriteOnlyRedirects() throws Exception {
+		File file = ROOT.resolve("logicaldoc-webapp/src/main/webapp/WEB-INF/urlrewrite.xml").toFile();
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		Document xml = factory.newDocumentBuilder().parse(file);
+		NodeList targets = xml.getElementsByTagName("to");
+		assertTrue("urlrewrite.xml has no rule", targets.getLength() > 0);
+		for (int i = 0; i < targets.getLength(); i++) {
+			Element to = (Element) targets.item(i);
+			// UrlRewriteFilter's default type is forward
+			String type = to.getAttribute("type").isEmpty() ? "forward" : to.getAttribute("type");
+			assertTrue("urlrewrite.xml's rule to " + to.getTextContent().trim() + " is a " + type + ", which the "
+					+ "gate doesn't see: make it a redirect, or map ClassicGateFilter for that dispatch too",
+					REDIRECTS.contains(type));
+		}
+		assertEquals("urlrewrite.xml has a class-rule, which can forward: check it against the gate", 0,
+				xml.getElementsByTagName("class-rule").getLength());
 	}
 
 	/**
@@ -241,8 +313,8 @@ public class ClassicAddressesTest {
 			else
 				assertFalse(source + ": an annotation with named elements but no urlPatterns or value",
 						arguments.matches("(?s).*\\b\\w+\\s*=.*"));
-			assertTrue(source + ": write its URL patterns as string literals, so ClassicAddressesTest reads them: "
-					+ expression,
+			assertTrue(source + ": write its URL patterns as string literals, so ClassicAddressesTest reads them (in "
+					+ "an upstream file, which Healdan doesn't edit, teach this test to read it instead): " + expression,
 					expression.trim().matches("(?s)\\{?\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")*\\s*,?\\s*\\}?"));
 			Matcher literal = LITERAL.matcher(expression);
 			while (literal.find())
@@ -256,13 +328,25 @@ public class ClassicAddressesTest {
 
 	@Test
 	public void testReadsTheSourcesForms() {
+		Path here = Path.of("X.java");
 		assertEquals(List.of("/frontend/dropbox", "/data/dropbox.xml", "/webdav/*"),
 				pluginMappings("addServlet(\"DropboxService\", DropboxServiceImpl.class, \"/frontend/dropbox\");\n"
 						+ "addServlet(\"DropboxData\", DropboxDataServlet.class, \"/data/dropbox.xml\");\n"
 						+ "config.addServlet(SERVLET_NAME, WebdavServlet.class.getName(), 4);\n"
 						+ "config.addServletInitParam(SERVLET_NAME, \"resource-path-prefix\", \"/webdav\", null);\n"
-						+ "config.addServletMapping(SERVLET_NAME, \"/webdav/*\");"));
-		Path here = Path.of("X.java");
+						+ "config.addServletMapping(SERVLET_NAME, \"/webdav/*\");", here));
+		// A mapping this test can't read fails, naming what to do
+		for (String call : new String[] { "addServlet(\"X\", X.class, MAPPING);",
+				"addServlet(\"X\", X.class, \"x\");", "config.addServletMapping(NAME, PATH);",
+				"addServlet(\"X\", X.class, \"/a\" + B, 4);" }) {
+			try {
+				pluginMappings(call, here);
+				fail(call);
+			} catch (AssertionError expected) {
+				assertTrue(call, expected.getMessage().contains("classify it in ClassicAddresses"));
+			}
+		}
+		assertEquals(List.of("/a"), pluginMappings("addServlet(\"X\", X.class, \"/a\", 4);", here));
 		assertEquals(List.of("/api/*"), annotated("@WebServlet(urlPatterns = \"/api/*\", loadOnStartup = 2, "
 				+ "initParams = @WebInitParam(name = \"hide\", value = \"true\"))\npublic class A {}", here));
 		assertEquals(List.of("/a", "/b"), annotated("@WebFilter({ \"/a\", \"/b\" })\npublic class A {}", here));

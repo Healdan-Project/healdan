@@ -42,8 +42,14 @@ import jakarta.servlet.http.HttpSession;
  * <li>An administrator is a member of <code>admin</code> now ({@link AccessChecks#isAdmin}, the Admin app's test,
  * which reads the groups afresh), and a session opened as another account is that account's.</li>
  * <li>A request with no open session passes: LogicalDOC's own security has sent it to sign in, or the address is
- * public.</li>
- * <li>A shared link's page, {@link ClassicAddresses#VIEWER} with a ticket, passes.</li>
+ * public. Only the first place the lookup finds a sid counts, as for LogicalDOC: a junk sid there passes the gate,
+ * whatever comes after it. LogicalDOC's servlets then find no session either, and Spring Security's context comes from
+ * the same lookup, so one is reachable only where Spring lets a request in without a session. The one service that
+ * takes a sid of its own, <code>SecurityService.getSession(locale, sid)</code>, validates the sid in the RPC body and
+ * shows a person only their own session.</li>
+ * <li>A shared link's page, {@link ClassicAddresses#VIEWER} with a ticket, passes. That relies on LogicalDOC's page,
+ * which shows a document by the ticket alone whenever a <code>ticketId</code> is given: it fails on a ticket it doesn't
+ * know and never falls back to the person's session and their own permissions.</li>
  * <li>An old link to a document or a folder at <code>/frontend.jsp</code> is {@link OldLinkFilter}'s, which sends it
  * to the app for everyone: the container gives the two filters no order, so this one leaves exactly the requests
  * {@link OldLinkFilter#answers} to it, and the two never both answer one.</li>

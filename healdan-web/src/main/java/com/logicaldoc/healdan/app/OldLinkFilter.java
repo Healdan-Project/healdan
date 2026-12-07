@@ -63,11 +63,15 @@ public class OldLinkFilter implements Filter {
 	public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain chain)
 			throws IOException, ServletException {
 		if (!(servletRequest instanceof HttpServletRequest request)
-				|| !(servletResponse instanceof HttpServletResponse response) || !answers(request)) {
+				|| !(servletResponse instanceof HttpServletResponse response)) {
 			chain.doFilter(servletRequest, servletResponse);
 			return;
 		}
-		Optional<OldLink> link = OldLink.of(request);
+		Optional<OldLink> link = followed(request);
+		if (link.isEmpty()) {
+			chain.doFilter(servletRequest, servletResponse);
+			return;
+		}
 
 		// Where it leads depends on who asks
 		response.setHeader("Cache-Control", "no-store");
@@ -86,8 +90,13 @@ public class OldLinkFilter implements Filter {
 	 * @return whether it is an old link this filter sends on
 	 */
 	static boolean answers(HttpServletRequest request) {
-		return ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
-				&& OldLink.of(request).isPresent();
+		return followed(request).isPresent();
+	}
+
+	/** @return the old link a <code>GET</code> or a <code>HEAD</code> follows; empty for anything else */
+	private static Optional<OldLink> followed(HttpServletRequest request) {
+		return "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()) ? OldLink.of(request)
+				: Optional.empty();
 	}
 
 	/**

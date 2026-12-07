@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -167,6 +168,38 @@ public class BrowserSignInTest extends ApiTestCase {
 		// The same session again closes nothing
 		BrowserSignIn.handOver(second, request, new MockHttpServletResponse());
 		assertTrue(SessionManager.get().isOpen(second.getSid()));
+	}
+
+	// The landing is worked out before the browser is given the session, so a failure there leaves no session open
+	@Test
+	public void testSignInClosesTheSessionWhenTheLandingFails() throws Exception {
+		fx.user("jane");
+		Session session = SessionManager.get().newSession("jane", com.logicaldoc.healdan.support.HealdanFixtures.PASSWORD,
+				new com.logicaldoc.core.security.Client("web", "127.0.0.1", "localhost"));
+		MockHttpServletRequest broken = new MockHttpServletRequest() {
+			@Override
+			public HttpSession getSession(boolean create) {
+				throw new IllegalStateException("The landing can't be read");
+			}
+		};
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		try {
+			BrowserSignIn.signIn(session, broken, response);
+			fail("The landing failed");
+		} catch (IllegalStateException expected) {
+			// As thrown
+		}
+		assertFalse(SessionManager.get().isOpen(session.getSid()));
+		assertNull(response.getCookie(SessionManager.COOKIE_SID));
+
+		// Otherwise the landing, with the session handed over
+		Session next = SessionManager.get().newSession("jane", com.logicaldoc.healdan.support.HealdanFixtures.PASSWORD,
+				new com.logicaldoc.core.security.Client("web", "127.0.0.1", "localhost"));
+		MockHttpServletRequest request = request("/app/doc/12.1");
+		MockHttpServletResponse handed = new MockHttpServletResponse();
+		assertEquals("/app/doc/12.1", BrowserSignIn.signIn(next, request, handed));
+		assertEquals(next.getSid(), handed.getCookie(SessionManager.COOKIE_SID).getValue());
+		assertTrue(SessionManager.get().isOpen(next.getSid()));
 	}
 
 	@Test

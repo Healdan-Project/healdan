@@ -102,6 +102,29 @@ public final class BrowserSignIn {
 	}
 
 	/**
+	 * Ends a sign-in on the web page: works out where it lands ({@link #landingPath}), then hands the browser the
+	 * session ({@link #handOver}). The landing comes first, so a failure to work it out, such as a database that
+	 * doesn't answer, closes the session before the browser holds it, as a failed handover does.
+	 *
+	 * @param session the CE session the sign-in opened
+	 * @param request the request
+	 * @param response the response, for the session's cookie
+	 * @return the landing, as a path
+	 * @throws RuntimeException after closing {@code session}, if either failed
+	 */
+	static String signIn(Session session, HttpServletRequest request, HttpServletResponse response) {
+		String landing;
+		try {
+			landing = landingPath(request, session.getUser());
+		} catch (RuntimeException e) {
+			SessionManager.get().kill(session.getSid());
+			throw e;
+		}
+		handOver(session, request, response);
+		return landing;
+	}
+
+	/**
 	 * Where a sign-in lands, as a path: the context path and the page the
 	 * HTTP session's {@code RequestedUrl} waits with, with its query, if that
 	 * is a page on this server under {@code login.jsp}'s conditions; otherwise
