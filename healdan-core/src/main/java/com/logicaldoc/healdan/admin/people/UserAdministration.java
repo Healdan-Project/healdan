@@ -158,8 +158,8 @@ public class UserAdministration {
 	/** The group read-only accounts belong to */
 	static final String GUEST_GROUP = "guest";
 
-	/** The order Status sorts in, the words' own */
-	private static final List<PersonStatus> STATUS_ORDER = List.of(PersonStatus.ACTIVE, PersonStatus.BLOCKED,
+	/** The order the people's lists sort a status by: active, then blocked, then disabled */
+	static final List<PersonStatus> STATUS_ORDER = List.of(PersonStatus.ACTIVE, PersonStatus.BLOCKED,
 			PersonStatus.DISABLED);
 
 	/** What the administration record calls a person */

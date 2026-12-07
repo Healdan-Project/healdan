@@ -1878,8 +1878,11 @@ The routes:
   group, a group a sign-in provider's group map names ("… Take it out of the sign-in provider's group map first.") and
   a group named elsewhere too long to keep as `<name>.<id>` (with the length to rename it to) are `409 refused`.
   Folders' rows for it stay, granting nobody.
-- **`GET /v1/admin/groups/{id}/members`**: a page of its people, `id`, `username`, `name`, `status` and `readOnly`, by
-  name, ignoring case, then username, with `q` as the Users list's. Paging's `400` comes before the group's `404`.
+- **`GET /v1/admin/groups/{id}/members`**: a page of its people, `id`, `username`, `name`, `status` and `readOnly`, with
+  `q` as the Users list's, sorted by `sort` (`name`, the default, `username` or `status`: active, blocked, then
+  disabled) and `order`, ties by name, ignoring case, then username, whichever the order. The whole list is sorted
+  before it's paged (`GroupAdministration.members`, `MemberSort`). A `sort`'s, an `order`'s and paging's `400` come
+  before the group's `404`.
 - **`PUT`** and **`DELETE /v1/admin/groups/{id}/members/{userId}`** add and remove one person, and answer `204`: the
   group's `404` first, then the person's, then the change that would change nothing, then the refusals above.
 

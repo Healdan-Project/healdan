@@ -17,6 +17,7 @@ import com.logicaldoc.healdan.admin.people.GroupDetail;
 import com.logicaldoc.healdan.admin.people.GroupRow;
 import com.logicaldoc.healdan.admin.people.GroupSort;
 import com.logicaldoc.healdan.admin.people.MemberRow;
+import com.logicaldoc.healdan.admin.people.MemberSort;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.Paging;
@@ -175,18 +176,25 @@ public class AdminGroupsResource {
 	/**
 	 * @param id a group
 	 * @param q part of a member's name, username or email, as the Users list reads it
+	 * @param sort the column to sort by, {@code name} by default
+	 * @param order {@code asc}, the default, or {@code desc}
 	 * @param offset how many members to skip
 	 * @param limit the most to return
-	 * @return a page of the people in the group, by name, ignoring case, then username
+	 * @return a page of the people in the group, sorted, ties by name, ignoring case, then username
 	 */
 	@GET
 	@Path("{id: -?[0-9]+}/members")
 	public Page<GroupMember> members(@PathParam("id") long id, @QueryParam("q") String q,
-			@QueryParam("offset") Integer offset, @QueryParam("limit") Integer limit) {
+			@QueryParam("sort") String sort, @QueryParam("order") String order, @QueryParam("offset") Integer offset,
+			@QueryParam("limit") Integer limit) {
+		MemberSort column = sort == null ? MemberSort.NAME : MemberSort.of(sort);
+		if (column == null)
+			throw ApiProblem.badRequest("Sort by name, username or status.");
+		boolean descending = ListOrder.descending(order);
 		Paging paging = Paging.of(offset, limit);
 		checkGroup(id);
-		com.logicaldoc.healdan.admin.Page<MemberRow> page = service().members(id, q, paging.offset(),
-				paging.limit(), caller());
+		com.logicaldoc.healdan.admin.Page<MemberRow> page = service().members(id, q, column, descending,
+				paging.offset(), paging.limit(), caller());
 		return new Page<>(page.items().stream().map(GroupMember::of).toList(), page.offset(), page.limit(),
 				page.total());
 	}

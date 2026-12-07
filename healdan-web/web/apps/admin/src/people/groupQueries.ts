@@ -43,9 +43,27 @@ export function useGroupList(query: GroupListQuery): PagedListing<A['Group']> {
   return usePagedList('/v1/admin/groups', query, GROUPS_PAGE)
 }
 
-/** A group's members, paged, by name: `GET /v1/admin/groups/{id}/members`, those whose name, username or email holds the words */
-export function useGroupMembers(id: number, q: string | undefined): PagedListing<A['GroupMember']> {
-  return usePagedList('/v1/admin/groups/{id}/members', { q }, GROUPS_PAGE, { id })
+/** What the server sorts a group's members by, which are also their columns' ids */
+export const memberSorts = ['name', 'username', 'status'] as const
+export type MemberSort = (typeof memberSorts)[number]
+
+export function isMemberSort(value: unknown): value is MemberSort {
+  return memberSorts.some((sort) => sort === value)
+}
+
+/** The words and order of a group's members: none is every member, by name */
+export interface MemberListQuery {
+  q?: string
+  sort?: MemberSort
+  order?: SortOrder
+}
+
+/**
+ * A group's members, paged: `GET /v1/admin/groups/{id}/members`, those whose name, username or email holds the words, in the
+ * order the server sorts them by, as the browser may hold only some of them
+ */
+export function useGroupMembers(id: number, query: MemberListQuery): PagedListing<A['GroupMember']> {
+  return usePagedList('/v1/admin/groups/{id}/members', query, GROUPS_PAGE, { id })
 }
 
 /** A group, for its page. Each return to the window asks again however fresh it is (spec 7.2). */
@@ -73,9 +91,12 @@ export function groupChanged(queryClient: QueryClient, group?: A['GroupDetail'])
 
 /**
  * After a member is added or taken out: every group and list of groups (the group's count, its members, the others'
- * counts) is asked again, and so is every person's page and list of people, which name their groups.
+ * counts) is asked again, and so is every person's page and list of people, which name their groups. It settles once
+ * those on the page have been read again.
  */
-export function membersChanged(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: groupKeys.groups })
-  void queryClient.invalidateQueries({ queryKey: peopleKeys.users })
+export async function membersChanged(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: groupKeys.groups }),
+    queryClient.invalidateQueries({ queryKey: peopleKeys.users }),
+  ])
 }

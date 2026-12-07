@@ -137,11 +137,6 @@ final class PeopleReads {
 		}
 	}
 
-	/** The order of the people's screens: by name ignoring case, then username ignoring case */
-	static final Comparator<Account> BY_NAME = Comparator
-			.comparing((Account account) -> account.name().toLowerCase(Locale.ROOT))
-			.thenComparing(account -> account.username().toLowerCase(Locale.ROOT)).thenComparingLong(Account::id);
-
 	private final NamedParameterJdbcTemplate jdbc;
 
 	PeopleReads(DataSource dataSource) {

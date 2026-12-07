@@ -489,6 +489,31 @@ public class GroupAdministrationTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testMembersSortedByAColumnTiesByNameWhicheverTheOrder() throws Exception {
+		named(fx.user("zed", "Partners"), "Amy", "Zed");
+		User bob = named(fx.user("bob", "Partners"), "Bob", "Ash");
+		named(fx.user("cid", "Partners"), "amy", "zed");
+		jdbc.update("update ld_user set ld_enabled = 0 where ld_id = ?", bob.getId());
+		UserDAO.get().evict(bob.getId());
+
+		assertEquals(List.of("bob", "cid", "zed"), sorted(MemberSort.USERNAME, false));
+		assertEquals(List.of("zed", "cid", "bob"), sorted(MemberSort.USERNAME, true));
+		// Active, then blocked, then disabled; ties by name, then username, ascending either way
+		assertEquals(List.of("cid", "zed", "bob"), sorted(MemberSort.STATUS, false));
+		assertEquals(List.of("bob", "cid", "zed"), sorted(MemberSort.STATUS, true));
+		assertEquals(List.of("bob", "cid", "zed"), sorted(MemberSort.NAME, true));
+		// Sorted before it's paged
+		Page<MemberRow> page = service.members(partners.getId(), null, MemberSort.USERNAME, true, 1, 1, admin);
+		assertEquals(List.of("cid"), page.items().stream().map(MemberRow::username).toList());
+		assertEquals(3, page.total());
+	}
+
+	private List<String> sorted(MemberSort sort, boolean descending) {
+		return service.members(partners.getId(), null, sort, descending, 0, 50, admin).items().stream()
+				.map(MemberRow::username).toList();
+	}
+
+	@Test
 	public void testAddAndRemoveAMember() throws Exception {
 		User erin = fx.user("erin");
 

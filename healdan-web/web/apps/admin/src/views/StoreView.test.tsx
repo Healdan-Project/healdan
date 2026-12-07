@@ -439,8 +439,8 @@ describe("A Store's storage", () => {
       ]),
     )
     const stuck = within(panel()).getByRole('region', { name: 'Stuck Files' })
-    const table = await within(stuck).findByRole('table')
-    expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['10388', '10390'])
+    const table = await within(stuck).findByRole('grid', { name: 'Stuck Files' })
+    expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['10388', '10390'])
     expect(within(stuck).getByText('Listed: the files of the newest documents, 2 of 3.')).toBeTruthy()
     await expectNoAxeViolations(view.container)
     await userEvent.click(within(stuck).getByRole('button', { name: 'Retry' }))

@@ -2,14 +2,23 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Dialog, formatCount, toast } from '@healdan/ui'
+import { useMemo, useState } from 'react'
+import type { adminComponents } from '@healdan/api'
+import { ErrorPanel, sortByKeys, useApi } from '@healdan/shell'
+import { Button, Dialog, formatCount, Table, toast, type TableSort } from '@healdan/ui'
+import { useListWidths } from '../lists/useListColumns'
+import { useRowsHeight } from '../lists/useRowsHeight'
 import { adminKeys } from '../queries'
 import { t } from '../strings'
 import { stuckKey, useStuckFiles } from './queries'
+import { stuckColumns, stuckRowOf, stuckSortKeys } from './stuckColumns'
 import { Refusal } from '../forms/Refusal'
 import styles from './Storage.module.css'
+
+type A = adminComponents['schemas']
+
+/** The rows the list shows before it scrolls inside */
+const ROWS_SHOWN = 10
 
 export interface StuckFilesProps {
   /** The list's route: `/v1/admin/storage/stuck-files` for the files with no Store, or a Store's `/v1/admin/stores/{id}/stuck-files` */
@@ -56,50 +65,76 @@ export function useStuckRetry({ list, retry, retried, onRetried }: Pick<StuckFil
   return { run, busy, failure }
 }
 
+/** A stuck file whole, below the list: its file name and its last error as long as they are, each on as many lines as it takes */
+function StuckFileDetails({ file }: { file: A['StuckFile'] }) {
+  return (
+    <section className={styles.details} aria-label={t('admin.stuck.details')} tabIndex={0}>
+      <dl className={styles.detailFacts}>
+        <dt>{t('admin.stuck.column.document')}</dt>
+        <dd>{file.docId}</dd>
+        <dt>{t('admin.stuck.column.fileName')}</dt>
+        <dd>{file.fileName ?? t('admin.stuck.deleted')}</dd>
+        <dt>{t('admin.stuck.column.resource')}</dt>
+        <dd>{file.resource}</dd>
+        <dt>{t('admin.stuck.column.attempts')}</dt>
+        <dd>{formatCount(file.attempts)}</dd>
+        <dt>{t('admin.stuck.column.lastError')}</dt>
+        <dd>{file.lastError ?? t('admin.stuck.noError')}</dd>
+      </dl>
+    </section>
+  )
+}
+
 /**
  * The stuck files at a route (spec 8.6), the Storage tab's Stuck Files: each file the mover gave up on after ten failures
  * in a row, the newest documents first, with LogicalDOC's internal id of its document (not its doc #), its file name,
  * which of its files it is, its tries and why its last try failed, all drawn as text, which an author or an S3 service
- * fills. It says how many it lists when there are more than it holds. A Store's page can draw it as it is, with a Retry
- * of its own from useStuckRetry; StuckFilesDialog draws it in a dialog.
+ * fills. It's the shared Table: its columns resize, their widths kept in this browser, and sort, in the browser, as the
+ * route sends the list whole; a sort orders only the files listed. Each row is one line, so selecting one shows it whole
+ * below the list, its file name and error on as many lines as they take. It says how many it lists when there are more
+ * than it holds. A Store's page can draw it as it is, with a Retry of its own from useStuckRetry; StuckFilesDialog draws
+ * it in a dialog.
  */
 export function StuckFiles({ list, stuck }: Pick<StuckFilesProps, 'list' | 'stuck'>) {
   const files = useStuckFiles(list)
+  // Built once, and kept, so a new read doesn't draw every row again
+  const columns = useMemo(() => stuckColumns(), [])
+  const widths = useListWidths('stuckFiles', columns)
+  // None until a heading is chosen: the route's own order, the newest documents first, which no column shows
+  const [sort, setSort] = useState<TableSort>()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const rows = useMemo(() => sortByKeys((files.data ?? []).map(stuckRowOf), sort, stuckSortKeys), [files.data, sort])
+  const selection = useMemo(() => new Set(selectedId === null ? [] : [selectedId]), [selectedId])
+  const selected = rows.find((row) => row.id === selectedId)?.file
+  const { boxRef, height } = useRowsHeight(rows.length, ROWS_SHOWN)
+
   if (files.isError) return <ErrorPanel error={files.error} onRetry={() => void files.refetch()} />
   if (files.data === undefined) return <p className={styles.muted}>{t('common.loading')}</p>
   if (files.data.length === 0) return <p className={styles.muted}>{t('admin.stuck.none')}</p>
-  const shown = files.data
+  const partial = rows.length < stuck
   return (
     <>
-      {shown.length < stuck && <p className={styles.note}>{t('admin.stuck.listed', { shown: formatCount(shown.length), stuck: formatCount(stuck) })}</p>}
-      <div className={styles.tableBox}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col" className={styles.number}>
-                {t('admin.stuck.column.document')}
-              </th>
-              <th scope="col">{t('admin.stuck.column.fileName')}</th>
-              <th scope="col">{t('admin.stuck.column.resource')}</th>
-              <th scope="col" className={styles.number}>
-                {t('admin.stuck.column.attempts')}
-              </th>
-              <th scope="col">{t('admin.stuck.column.lastError')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((file) => (
-              <tr key={`${file.docId}/${file.resource}`}>
-                <td className={styles.number}>{file.docId}</td>
-                <td className={file.fileName === null ? `${styles.wrap} ${styles.muted}` : styles.wrap}>{file.fileName ?? t('admin.stuck.deleted')}</td>
-                <td className={styles.wrap}>{file.resource}</td>
-                <td className={styles.number}>{formatCount(file.attempts)}</td>
-                <td className={styles.wrap}>{file.lastError ?? ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {partial && (
+        <p className={styles.note}>
+          {t('admin.stuck.listed', { shown: formatCount(rows.length), stuck: formatCount(stuck) })}
+          {sort !== undefined && ` ${t('admin.stuck.sortedListed')}`}
+        </p>
+      )}
+      <p className={styles.note}>{t('admin.stuck.select')}</p>
+      <div ref={boxRef} className={styles.stuckList} style={{ height }}>
+        <Table
+          aria-label={t('admin.stuck.list')}
+          columns={columns}
+          {...widths}
+          rows={rows}
+          selectionMode="single"
+          selection={selection}
+          onSelectionChange={(keys) => setSelectedId([...keys][0] ?? null)}
+          sort={sort}
+          onSort={setSort}
+        />
       </div>
+      {selected && <StuckFileDetails file={selected} />}
     </>
   )
 }

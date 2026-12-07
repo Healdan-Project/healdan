@@ -41,6 +41,13 @@ Store**. Each list has:
 The list holds the files of the newest documents, a thousand at most, and says how many it shows when there are
 more, as "Listed: the files of the newest documents, 1,000 of 1,500."
 
+Click a column's heading to sort by it, and again for the other way. **Resource** sorts as versions do, so 1.10 comes
+after 1.9. A file whose document was deleted, or with no error, comes last either way. The sort orders only the files
+listed: where there are more, the list says so. The columns resize, and their widths are kept: see
+[Columns](../../the-admin-app/#columns).
+
+Each file takes one line, so a long file name or error is cut short. Select a file to read it whole, below the list.
+
 Put the cause right, such as the S3 user's permissions or a full disk, then press **Retry**: under the Store's list,
 or, for the files with no Store, in their window or beside **Stuck Files**. Every stuck file goes back to waiting,
 with its tries counted from nought again, and moves with the others. Healdan says so, as "The stuck files of Client

@@ -25,7 +25,7 @@
   max-width: 320px;
 }
 
-/* How many are shown of how many, and Show More, under the list */
+/* How many are shown of how many, under the list */
 .more {
   display: flex;
   flex-wrap: wrap;
@@ -36,4 +36,11 @@
 /* The members take the page's width, up to the sections' own */
 .members {
   max-width: 1200px;
+}
+
+/* The members' list, as high as its rows up to a dozen, then it scrolls inside: the virtualiser needs a height of its own */
+.list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }

@@ -8,8 +8,11 @@ import { createColumnLayouts, preferences } from '@healdan/shell'
 
 /** The lists whose columns are chosen */
 export type ChosenKind = 'matters' | 'users' | 'clients'
-/** Every list whose columns resize. A client's and a Store's matters, and the audit trail wherever it's drawn, are kinds of their own. */
-export type ListKind = ChosenKind | 'clientMatters' | 'storeMatters' | 'groups' | 'stores' | 'backends' | 'templates' | 'errors' | 'audit'
+/**
+ * Every list whose columns resize. A client's and a Store's matters, the audit trail wherever it's drawn, a group's members
+ * and the stuck files wherever they're drawn are kinds of their own.
+ */
+export type ListKind = ChosenKind | 'clientMatters' | 'storeMatters' | 'groups' | 'groupMembers' | 'stores' | 'backends' | 'templates' | 'errors' | 'audit' | 'stuckFiles'
 
 const DEFAULT_SHOWN: Record<ChosenKind, string[]> = {
   matters: ['number', 'name', 'client', 'store', 'owner', 'template', 'documents', 'bytes', 'lastActivity'],
