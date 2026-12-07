@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.security;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -55,11 +56,13 @@ public class PermissionsDocumentListener implements DocumentListener {
 
 	/**
 	 * What CE takes off a guest's row before it stores it
-	 * ({@code HibernateDocumentDAO.removeForbiddenPermissionsForGuests})
+	 * ({@code HibernateDocumentDAO.removeForbiddenPermissionsForGuests}),
+	 * which can't be changed
 	 */
-	private static final Set<Permission> NOT_FOR_GUESTS = EnumSet.of(Permission.ARCHIVE, Permission.AUTOMATION,
-			Permission.CALENDAR, Permission.DELETE, Permission.IMMUTABLE, Permission.MOVE, Permission.PASSWORD,
-			Permission.RENAME, Permission.SECURITY, Permission.SIGN, Permission.WORKFLOW, Permission.WRITE);
+	public static final Set<Permission> NOT_FOR_GUESTS = Collections.unmodifiableSet(EnumSet.of(Permission.ARCHIVE,
+			Permission.AUTOMATION, Permission.CALENDAR, Permission.DELETE, Permission.IMMUTABLE, Permission.MOVE,
+			Permission.PASSWORD, Permission.RENAME, Permission.SECURITY, Permission.SIGN, Permission.WORKFLOW,
+			Permission.WRITE));
 
 	public PermissionsDocumentListener() {
 		// Instantiated by CE

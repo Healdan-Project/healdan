@@ -35,14 +35,22 @@ public enum AccessLevel {
 	/** Any other set of permissions, none included */
 	CUSTOM(null);
 
-	/** What only a folder's row holds: Add, Import, Export and Store */
-	private static final Set<Permission> FOLDER_ONLY = EnumSet.of(Permission.ADD, Permission.IMPORT,
-			Permission.EXPORT, Permission.STORE);
-
 	private final Set<Permission> permissions;
+
+	/** The permissions without Add, Import, Export and Store, which only a folder's row holds */
+	private final Set<Permission> documentPermissions;
 
 	AccessLevel(Set<Permission> permissions) {
 		this.permissions = permissions != null ? Collections.unmodifiableSet(permissions) : null;
+		if (permissions != null) {
+			// Written out here: an enum's constants are made before its static fields
+			Set<Permission> document = EnumSet.noneOf(Permission.class);
+			document.addAll(permissions);
+			document.removeAll(EnumSet.of(Permission.ADD, Permission.IMPORT, Permission.EXPORT, Permission.STORE));
+			this.documentPermissions = Collections.unmodifiableSet(document);
+		} else {
+			this.documentPermissions = null;
+		}
 	}
 
 	/**
@@ -75,10 +83,9 @@ public enum AccessLevel {
 	 * @throws UnsupportedOperationException for {@link #CUSTOM}, which is any set but the others'
 	 */
 	public Set<Permission> documentPermissions() {
-		Set<Permission> flags = EnumSet.noneOf(Permission.class);
-		flags.addAll(permissions());
-		flags.removeAll(FOLDER_ONLY);
-		return Collections.unmodifiableSet(flags);
+		if (documentPermissions == null)
+			throw new UnsupportedOperationException("Custom is any set of permissions but the levels'");
+		return documentPermissions;
 	}
 
 	/**

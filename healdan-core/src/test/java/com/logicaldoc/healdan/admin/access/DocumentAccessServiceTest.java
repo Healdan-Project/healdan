@@ -43,7 +43,6 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.security.AccessChecks;
-import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.util.spring.Context;
@@ -324,6 +323,94 @@ public class DocumentAccessServiceTest extends AbstractHealdanTestCase {
 		assertThrows(IllegalArgumentException.class, () -> service.save(document,
 				List.of(group(property, RO), group(property, DOC_RW)), owner));
 
+		db.assertUnchanged();
+	}
+
+	/** Under LogicalDOC's rule a row without Read would keep its group out of a document the folder lets them read */
+	@Test
+	public void aRowWithoutReadIsRefused() throws Exception {
+		DbSnapshot db = fx.snapshot();
+
+		assertRefused("An exception must let group Property read the document: an exception can't keep out anyone "
+				+ "the folder lets in. To keep someone out of a document, move it to a folder they can't read.",
+				() -> service.save(document,
+						List.of(group(readers, RO), group(property, EnumSet.of(Permission.DOWNLOAD, Permission.PREVIEW))),
+						owner));
+
+		db.assertUnchanged();
+	}
+
+	/** A group of theirs that gives them nothing on the folder's side counts too: its exception is their access */
+	@Test
+	public void cantLockThemselvesOutThroughASecondGroup() throws Exception {
+		User both = fx.user("both", owners.getName(), property.getName());
+		assertTrue(AccessChecks.allowed(both, Permission.SECURITY, reload(document)));
+		DbSnapshot db = fx.snapshot();
+
+		assertRefused(LOCKOUT, () -> service.save(document, List.of(group(property, RO)), both));
+
+		db.assertUnchanged();
+		assertEquals(0, aclRows());
+		assertTrue(AccessChecks.allowed(both, Permission.SECURITY, reload(document)));
+		assertEquals(List.of(), events());
+
+		// The same exception from someone it doesn't touch
+		service.save(document, List.of(group(property, RO)), owner);
+		assertEquals(RO, DocumentDAO.get().getAllowedPermissions(document.getId(), both.getId()));
+	}
+
+	/** Removing the exceptions sends them back to the folder's Read/Write, which has no Security */
+	@Test
+	public void anEmptyListThatTakesAwayTheirSecurityIsRefused() throws Exception {
+		service.save(document, List.of(group(property, DOC_FULL)), owner);
+		assertTrue(AccessChecks.allowed(member, Permission.SECURITY, reload(document)));
+		DbSnapshot db = fx.snapshot();
+
+		assertRefused(LOCKOUT, () -> service.save(document, List.of(), member));
+
+		db.assertUnchanged();
+		assertEquals(List.of("Property full-access group"), rows(service.read(document, member).exceptions()));
+		assertTrue(AccessChecks.allowed(member, Permission.SECURITY, reload(document)));
+	}
+
+	/**
+	 * A read-only person's row that LogicalDOC's copy of a folder's rows left with more than a guest can have: kept as
+	 * it is, it passes the cap, and is stored and recorded as LogicalDOC stores it
+	 */
+	@Test
+	public void aGuestsRowIsStoredAsLogicalDocStoresIt() throws Exception {
+		User viewer = fx.user("viewer");
+		viewer.setType(User.Type.READONLY);
+		UserDAO.get().store(viewer);
+		long viewersGroup = GroupDAO.get().findByName(viewer.getUserGroupName(), Tenant.DEFAULT_ID).getId();
+		fx.documentRow(document.getId(), viewersGroup, Permission.READ, Permission.DOWNLOAD, Permission.WRITE);
+
+		service.save(document, List.of(person(viewer, EnumSet.of(Permission.READ, Permission.DOWNLOAD,
+				Permission.WRITE)), group(property, RO)), owner);
+
+		assertEquals(EnumSet.of(Permission.READ, Permission.DOWNLOAD),
+				DocumentDAO.get().getAllowedPermissions(document.getId(), viewer.getId()));
+		assertEquals(List.of("Property read-only group", name(viewer) + " custom person"),
+				rows(service.read(document, owner).exceptions()));
+		String event = events().get(0);
+		assertEquals("{\"group Property\":{\"before\":null,\"after\":\"read, download, print, email, preview\"},"
+				+ "\"user viewer\":{\"before\":\"read, download, write\",\"after\":\"read, download\"}}",
+				event.substring(event.indexOf('{')));
+
+		// A row kept as it is with nothing a guest can have is the listener's to refuse
+		User visitor = fx.user("visitor");
+		visitor.setType(User.Type.READONLY);
+		UserDAO.get().store(visitor);
+		long visitorsGroup = GroupDAO.get().findByName(visitor.getUserGroupName(), Tenant.DEFAULT_ID).getId();
+		fx.documentRow(document.getId(), visitorsGroup, Permission.WRITE);
+		DbSnapshot db = fx.snapshot();
+		assertRefused("Nothing is ticked for " + name(visitor) + " that a read-only account can have: Write, Delete, "
+				+ "Move and the other changes don't count for one. A row that grants nothing keeps no one out: they'd "
+				+ "still have the folder's access. Tick what they may do, or remove the row. To keep someone out of a "
+				+ "document, move it to a folder they can't read.",
+				() -> service.save(document, List.of(person(visitor, EnumSet.of(Permission.WRITE)),
+						person(viewer, EnumSet.of(Permission.READ, Permission.DOWNLOAD)), group(property, RO)),
+						owner));
 		db.assertUnchanged();
 	}
 

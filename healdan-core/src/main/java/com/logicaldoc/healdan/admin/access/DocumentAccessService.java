@@ -33,13 +33,12 @@ import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminEvent;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
 import com.logicaldoc.healdan.admin.AdminEvents;
-import com.logicaldoc.healdan.matter.FolderPosition;
+import com.logicaldoc.healdan.admin.audit.AuditRow;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.rules.FilingRules;
 import com.logicaldoc.healdan.security.AccessChecks;
@@ -54,8 +53,8 @@ import com.logicaldoc.util.spring.Context;
  * people get what the folder gives. So a row can lower a group, raise one, or let in someone the folder doesn't, but
  * can't keep out anyone the folder lets in.
  * <p>
- * Anyone with Security on the document changes them, administrators included, under these rules, each checked before
- * anything is written, so a refusal changes nothing:
+ * Anyone with Security on the document changes them, administrators included, under these rules, the first two the
+ * folder's ({@link AccessRules}), each checked before anything is written, so a refusal changes nothing:
  * <ul>
  * <li>a group or person that no longer exists is refused, but a deleted group the document already grants something
  * may stay;</li>
@@ -63,6 +62,8 @@ import com.logicaldoc.util.spring.Context;
  * a row adds to what the document grants that group now;</li>
  * <li>a row that grants nothing is refused, with {@link PermissionsDocumentListener}'s words, as it would keep no one
  * out;</li>
+ * <li>a row without Read is refused ({@link #NO_READ}), as LogicalDOC would keep its group out of a document the folder
+ * lets them read;</li>
  * <li>and, checked after the store so its refusal rolls the store back, someone who isn't an administrator still holds
  * Security on the document afterwards ({@link FolderAccessService#LOCKOUT}).</li>
  * </ul>
@@ -82,21 +83,14 @@ public class DocumentAccessService {
 	/** The record's action */
 	static final String CHANGED = "document.access-changed";
 
-	/** What the administration record calls a document, as the Search Index's records do */
-	private static final String DOCUMENT = "document";
+	/** A row without Read, which under LogicalDOC's rule would keep its group out */
+	static final String NO_READ = "An exception must let %s read the document: an exception can't keep out anyone "
+			+ "the folder lets in. To keep someone out of a document, move it to a folder they can't read.";
 
 	/** A document's rows */
 	private static final String ROWS = "select ld_groupid, " + String.join(", ", AccessChecks.PERMISSION_COLUMNS)
 			+ " from ld_document_acl where ld_docid = ?";
 
-	/** What leaves out the rows of groups deleted with no one left in them, as {@link AclMath} leaves them out */
-	private static final String LIVE = " and ld_groupid not in (select G.ld_id from ld_group G where not G.ld_deleted = 0"
-			+ " and not exists (select 1 from ld_usergroup UG where UG.ld_groupid = G.ld_id))";
-
-	/** What LogicalDOC takes off a guest's row before it stores it ({@code removeForbiddenPermissionsForGuests}) */
-	private static final Set<Permission> NOT_FOR_GUESTS = EnumSet.of(Permission.ARCHIVE, Permission.AUTOMATION,
-			Permission.CALENDAR, Permission.DELETE, Permission.IMMUTABLE, Permission.MOVE, Permission.PASSWORD,
-			Permission.RENAME, Permission.SECURITY, Permission.SIGN, Permission.WORKFLOW, Permission.WRITE);
 
 	private final FolderAccessService folders;
 
@@ -136,10 +130,7 @@ public class DocumentAccessService {
 		Objects.requireNonNull(actor, "actor");
 		Document current = existing(document);
 		Folder folder = FolderDAO.get().findById(current.getFolder().getId());
-		FolderPosition position = locator.locate(folder);
-		Long ownersGroup = position.isInsideMatter() && position.matter() != null
-				? folders.personalGroupId(position.matter().getOwnerId())
-				: null;
+		Long ownersGroup = folders.ownersGroup(locator.locate(folder));
 
 		// The owner has no rule of their own on a document: their exception is anyone's
 		List<AccessRow> exceptions = new ArrayList<>();
@@ -178,22 +169,31 @@ public class DocumentAccessService {
 		if (!AccessChecks.allowed(actor, Permission.SECURITY, current))
 			throw new AccessDeniedException(NO_SECURITY);
 
+		for (AccessGrant grant : exceptions)
+			for (Permission flag : Objects.requireNonNull(grant.permissions(), "permissions"))
+				if (!AccessLevel.FULL_ACCESS.documentPermissions().contains(flag))
+					throw new IllegalArgumentException("A document's row can't hold " + flag);
+
+		// The folder's rules 1 and 2, rows that grant nothing kept for the listener's rule
 		Map<Long, Set<Permission>> before = rows(docId);
-		Map<Long, Set<Permission>> after = resolve(exceptions, before);
+		Map<Long, Set<Permission>> after = AccessRules.resolve(exceptions, before, folders::personalGroupId, true);
 		List<DocumentAccessControlEntry> entries = new ArrayList<>();
 		for (Map.Entry<Long, Set<Permission>> row : after.entrySet()) {
+			AccessRules.checkReadOnlyCap(row.getKey(), AccessRules.added(row.getValue(), before.get(row.getKey())));
 			Group group = GroupDAO.get().findById(row.getKey());
-			if (group != null && group.isGuest()) {
-				checkReadOnlyCap(row.getKey(), row.getValue(), before.get(row.getKey()));
+			if (group != null && group.isGuest())
 				// As LogicalDOC stores a guest's row, so what's recorded is what's stored
-				row.getValue().removeAll(NOT_FOR_GUESTS);
-			}
+				row.getValue().removeAll(PermissionsDocumentListener.NOT_FOR_GUESTS);
 			DocumentAccessControlEntry entry = new DocumentAccessControlEntry(row.getKey());
 			entry.grantPermissions(row.getValue());
 			entries.add(entry);
 		}
 		// The listener's rule, before the store: LogicalDOC's store logs a listener's refusal as an error
 		PermissionsDocumentListener.check(entries);
+		// Under LogicalDOC's rule a row without Read would keep its group out of what the folder lets them read
+		for (Map.Entry<Long, Set<Permission>> row : after.entrySet())
+			if (!row.getValue().contains(Permission.READ))
+				throw new HealdanRuleException(NO_READ.formatted(AclMath.describe(row.getKey())));
 
 		if (after.equals(before))
 			return read(current, actor);
@@ -244,7 +244,7 @@ public class DocumentAccessService {
 	 */
 	private Map<Long, Set<Permission>> rows(long docId, boolean live) {
 		Map<Long, Set<Permission>> rows = new TreeMap<>();
-		jdbc.query(live ? ROWS + LIVE : ROWS, rs -> {
+		jdbc.query(live ? ROWS + " and " + AclMath.LIVE_GROUPS : ROWS, rs -> {
 			Set<Permission> granted = EnumSet.noneOf(Permission.class);
 			for (String column : AccessChecks.PERMISSION_COLUMNS)
 				if (rs.getInt(column) == 1)
@@ -253,66 +253,6 @@ public class DocumentAccessService {
 				rows.put(rs.getLong("ld_groupid"), granted);
 		}, docId);
 		return rows;
-	}
-
-	/**
-	 * @param grants the document's new rows
-	 * @param current what the document grants now
-	 * @return the groups the grants name, each with its flags, rows that grant nothing included, for the listener's
-	 *         rule to refuse
-	 * @throws HealdanRuleException for a group or person that no longer exists; a deleted group the document already
-	 *         grants something may stay
-	 */
-	private Map<Long, Set<Permission>> resolve(List<AccessGrant> grants, Map<Long, Set<Permission>> current)
-			throws PersistenceException {
-		Map<Long, Set<Permission>> rows = new TreeMap<>();
-		for (AccessGrant grant : grants) {
-			if ((grant.groupId() == null) == (grant.userId() == null))
-				throw new IllegalArgumentException("A grant names a group or a person, one of the two");
-			Objects.requireNonNull(grant.permissions(), "permissions");
-			for (Permission flag : grant.permissions())
-				if (!AccessLevel.FULL_ACCESS.documentPermissions().contains(flag))
-					throw new IllegalArgumentException("A document's row can't hold " + flag);
-			long group;
-			if (grant.userId() != null) {
-				Long own = UserDAO.get().findById(grant.userId()) != null ? folders.personalGroupId(grant.userId())
-						: null;
-				if (own == null)
-					throw new HealdanRuleException(FolderAccessService.NO_PERSON);
-				group = own;
-			} else {
-				group = grant.groupId();
-				if (GroupDAO.get().findById(group) == null && !current.containsKey(group))
-					throw new HealdanRuleException(FolderAccessService.NO_GROUP);
-			}
-			if (rows.containsKey(group))
-				throw new IllegalArgumentException("Group " + group + " is named twice");
-			Set<Permission> flags = EnumSet.noneOf(Permission.class);
-			flags.addAll(grant.permissions());
-			rows.put(group, flags);
-		}
-		return rows;
-	}
-
-	/**
-	 * {@code guest}, or a read-only person's own group, can't be given anything beyond Read Only's five permissions
-	 * that the document doesn't grant it now
-	 *
-	 * @param groupId a guest's group
-	 * @param flags what its row is to grant
-	 * @param granted what the document grants it now, null for nothing
-	 */
-	private static void checkReadOnlyCap(long groupId, Set<Permission> flags, Set<Permission> granted)
-			throws HealdanRuleException {
-		Set<Permission> added = EnumSet.noneOf(Permission.class);
-		added.addAll(flags);
-		if (granted != null)
-			added.removeAll(granted);
-		if (AccessLevel.READ_ONLY.permissions().containsAll(added))
-			return;
-		String described = AclMath.describe(groupId);
-		throw new HealdanRuleException(FolderAccessService.READ_ONLY_CAP
-				.formatted(Character.toUpperCase(described.charAt(0)) + described.substring(1)));
 	}
 
 	/**
@@ -329,7 +269,7 @@ public class DocumentAccessService {
 				changes.put(FolderAccessService.rowName(group), new Change(FolderAccessService.flags(before.get(group)),
 						FolderAccessService.flags(after.get(group))));
 		if (!changes.isEmpty())
-			events.record(new AdminEvent(AdminArea.MATTERS, CHANGED, DOCUMENT, document.getId(), label(document),
+			events.record(new AdminEvent(AdminArea.MATTERS, CHANGED, AuditRow.DOCUMENT, document.getId(), label(document),
 					changes), actor);
 	}
 

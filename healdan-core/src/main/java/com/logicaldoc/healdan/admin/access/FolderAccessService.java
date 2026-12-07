@@ -13,7 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -35,10 +34,7 @@ import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
-import com.logicaldoc.core.security.user.Group;
-import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminEvent;
@@ -243,14 +239,14 @@ public class FolderAccessService {
 		FolderPosition position = locator.locate(folder);
 		long sourceBefore = AclMath.source(folderId);
 		Map<Long, Set<Permission>> before = AclMath.effective(folderId);
-		Map<Long, Set<Permission>> after = resolve(grants, before);
+		Map<Long, Set<Permission>> after = AccessRules.resolve(grants, before, this::personalGroupId, false);
 
 		// The owner's row on a matter's own folder keeps Full Access, whoever owns it (P2-R20)
 		Long owner = ownersGroup(position);
 		boolean ownFolder = position.kind() == Kind.MATTER_WORKSPACE && owner != null;
 		for (Map.Entry<Long, Set<Permission>> row : after.entrySet())
 			if (!ownFolder || !owner.equals(row.getKey()))
-				checkReadOnlyCap(row.getKey(), added(row.getValue(), before.get(row.getKey())));
+				AccessRules.checkReadOnlyCap(row.getKey(), AccessRules.added(row.getValue(), before.get(row.getKey())));
 		if (ownFolder && !after.getOrDefault(owner, Set.of()).containsAll(Permission.all()))
 			throw new HealdanRuleException(OWNER_ROW.formatted(matterLabel()));
 
@@ -572,69 +568,10 @@ public class FolderAccessService {
 	/**
 	 * @return the matter's owner's own group, for a folder of a matter whose owner is there; null otherwise
 	 */
-	private Long ownersGroup(FolderPosition position) {
+	Long ownersGroup(FolderPosition position) {
 		if (!position.isInsideMatter() || position.matter() == null)
 			return null;
 		return personalGroupId(position.matter().getOwnerId());
-	}
-
-	/**
-	 * @param grants a folder's new rows
-	 * @param current what the folder grants now
-	 * @return the groups the grants name, each with its flags, those granting nothing left out
-	 * @throws HealdanRuleException for a group or person that no longer exists; a deleted group the folder already
-	 *         grants something may stay, so a save needn't take away what's there
-	 */
-	private Map<Long, Set<Permission>> resolve(List<AccessGrant> grants, Map<Long, Set<Permission>> current)
-			throws PersistenceException {
-		Map<Long, Set<Permission>> rows = new TreeMap<>();
-		Set<Long> named = new TreeSet<>();
-		for (AccessGrant grant : grants) {
-			if ((grant.groupId() == null) == (grant.userId() == null))
-				throw new IllegalArgumentException("A grant names a group or a person, one of the two");
-			long group;
-			if (grant.userId() != null) {
-				Long own = UserDAO.get().findById(grant.userId()) != null ? personalGroupId(grant.userId()) : null;
-				if (own == null)
-					throw new HealdanRuleException(NO_PERSON);
-				group = own;
-			} else {
-				group = grant.groupId();
-				if (GroupDAO.get().findById(group) == null && !current.containsKey(group))
-					throw new HealdanRuleException(NO_GROUP);
-			}
-			if (!named.add(group))
-				throw new IllegalArgumentException("Group " + group + " is named twice");
-			if (!grant.permissions().isEmpty())
-				rows.put(group, EnumSet.copyOf(grant.permissions()));
-		}
-		return rows;
-	}
-
-	/**
-	 * @param flags what a row is to grant
-	 * @param granted what the folder grants that group now, null for nothing
-	 * @return the flags it doesn't grant now
-	 */
-	private static Set<Permission> added(Set<Permission> flags, Set<Permission> granted) {
-		Set<Permission> added = EnumSet.noneOf(Permission.class);
-		added.addAll(flags);
-		if (granted != null)
-			added.removeAll(granted);
-		return added;
-	}
-
-	/**
-	 * {@code guest}, or a read-only person's own group, can't be given anything beyond Read Only's five permissions here
-	 *
-	 * @param flags what the row is to grant that the folder doesn't grant it now
-	 */
-	private static void checkReadOnlyCap(long groupId, Set<Permission> flags) throws PersistenceException {
-		if (AccessLevel.READ_ONLY.permissions().containsAll(flags))
-			return;
-		Group group = GroupDAO.get().findById(groupId);
-		if (group != null && group.isGuest())
-			throw new HealdanRuleException(READ_ONLY_CAP.formatted(capitalize(AclMath.describe(groupId))));
 	}
 
 	/**
@@ -715,9 +652,5 @@ public class FolderAccessService {
 
 	private String matterLabel() {
 		return settings.matterLabel().toLowerCase(Locale.ROOT);
-	}
-
-	private static String capitalize(String text) {
-		return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
 	}
 }
