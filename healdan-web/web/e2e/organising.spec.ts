@@ -80,8 +80,8 @@ async function open(page: Page) {
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await page.goto(folderPath())
   const list = main(page).getByRole('grid')
-  // A document the other test leaves alone
-  await expect(list.getByRole('row', { name: escape(NAMES.deleteTwo) })).toBeVisible()
+  // A document every test leaves in the folder: the copy's original, which stays where it was
+  await expect(list.getByRole('row', { name: escape(NAMES.copy) })).toBeVisible()
   return list
 }
 
