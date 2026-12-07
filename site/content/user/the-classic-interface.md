@@ -10,8 +10,8 @@ The app doesn't have everything yet, so the Classic Interface is still there for
 ## What's Still There
 
 Everything the app doesn't do yet is in the Classic Interface, such as the screens for notes, tags, sharing a
-document, locking, permissions, your profile and your messages. Changing your password and unlocking a document are
-in the app.
+document, locking, permissions, your profile and your messages. Changing your password, unlocking a document and
+downloading several documents or a folder as one ZIP are in the app.
 
 ## Its Links Open in the App
 

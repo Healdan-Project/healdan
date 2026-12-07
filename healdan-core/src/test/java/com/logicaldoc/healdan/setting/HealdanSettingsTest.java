@@ -77,6 +77,28 @@ public class HealdanSettingsTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testZipLimits() {
+		HealdanSettings settings = HealdanSettings.get();
+		// 1,000 documents and 2 GB until set, and for a value that isn't a whole number from 1 up
+		assertEquals(1000, settings.zipMaxDocuments());
+		assertEquals(2147483648L, settings.zipMaxBytes());
+		settings.set(HealdanSettings.ZIP_MAX_DOCUMENTS, "12");
+		settings.set(HealdanSettings.ZIP_MAX_BYTES, "99999999999");
+		assertEquals(12, settings.zipMaxDocuments());
+		assertEquals(99999999999L, settings.zipMaxBytes());
+		settings.set(HealdanSettings.ZIP_MAX_DOCUMENTS, "0");
+		settings.set(HealdanSettings.ZIP_MAX_BYTES, "-1");
+		assertEquals(1000, settings.zipMaxDocuments());
+		assertEquals(2147483648L, settings.zipMaxBytes());
+		settings.set(HealdanSettings.ZIP_MAX_DOCUMENTS, "many");
+		settings.set(HealdanSettings.ZIP_MAX_BYTES, "lots");
+		assertEquals(1000, settings.zipMaxDocuments());
+		assertEquals(2147483648L, settings.zipMaxBytes());
+		settings.set(HealdanSettings.ZIP_MAX_DOCUMENTS, "99999999999");
+		assertEquals(Integer.MAX_VALUE, settings.zipMaxDocuments());
+	}
+
+	@Test
 	public void testDeleteRemovesAKey() {
 		HealdanSettings settings = HealdanSettings.get();
 		settings.set("test.delete.me", "x");

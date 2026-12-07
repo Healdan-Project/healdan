@@ -26,18 +26,22 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *        where it goes, and what it holds, aren't counted
  * @param canDelete whether the folder itself lets the caller delete it, on
  *        the same terms; what it holds isn't counted
+ * @param canExport whether the caller may download the folder as a ZIP
+ *        (user app gaps spec section 8.1): the Export permission on it; never
+ *        for a search folder
  * @param lastUsed when the caller last changed a document in it; only in
  *        Recent's list, and left out of every other answer
  */
 public record FolderView(String type, long id, String name, String kind, MatterRef matter, StoreRef store,
 		List<FolderRef> path, boolean canFile, boolean canRename, boolean canMove, boolean canDelete,
-		@JsonInclude(JsonInclude.Include.NON_NULL) Date lastUsed) {
+		boolean canExport, @JsonInclude(JsonInclude.Include.NON_NULL) Date lastUsed) {
 
 	/**
 	 * @param used when the caller last used the folder
 	 * @return this view with {@code lastUsed} set
 	 */
 	public FolderView withLastUsed(Date used) {
-		return new FolderView(type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete, used);
+		return new FolderView(type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete, canExport,
+				used);
 	}
 }

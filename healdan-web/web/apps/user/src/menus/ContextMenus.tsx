@@ -12,7 +12,7 @@ import { useFavorite, type Starred } from '../actions/FavoriteStar'
 import { anyCopyable } from '../actions/copy'
 import { anyDeletable, anyMovable, movingFolder } from '../actions/folders'
 import { useMyMattersChange } from '../actions/myMatters'
-import { favoriteAction, newTabAction, useDocumentActions, type DocumentAction, type LinkAction } from '../actions/useDocumentActions'
+import { favoriteAction, newTabAction, useDocumentActions, useZipAction, type DocumentAction, type LinkAction } from '../actions/useDocumentActions'
 import { useReindex } from '../actions/useReindex'
 import { adminMatterHref, docHref, folderHref } from '../addresses'
 import { placeOf } from '../filing/dropTargets'
@@ -31,7 +31,7 @@ type S = components['schemas']
 // matter's.
 
 /**
- * A document's row: the toolbar's Open, Preview, Download and Check Out (Check In and Release… instead, for the person's
+ * A document's row: the toolbar's Open, Preview, Download (Download as ZIP for several) and Check Out (Check In and Release… instead, for the person's
  * own web check-out; Release… alone for one another of their computers holds; Unlock, or an administrator's Unlock… for
  * someone else's, for a lock), More's Rename, Move To…, Copy To…, Delete and Copy Link, and Favorites. With several
  * selected, Move To…, Copy To… and Delete are enabled, and Release… when they're all the person's own check-outs, as on the toolbar, and Unlock
@@ -113,9 +113,10 @@ export function FolderMenuItems({ folder, renameIn }: { folder: S['FolderView'];
 }
 
 /**
- * Move To…, Copy To… and Delete for one folder, greyed out where its `canMove` and `canDelete` say no (folders and Trash spec
- * 7.5), and Copy To… for a search folder, which can't be copied (user app gaps spec 7.4): in its right-click menu, the tree's
- * ⋯ and the open folder's heading ⋯, after Rename. A matter's own folder has none of them.
+ * Move To…, Copy To…, Download as ZIP and Delete for one folder, greyed out where its `canMove` and `canDelete` say no (folders
+ * and Trash spec 7.5), Copy To… for a search folder, which can't be copied (user app gaps spec 7.4), and Download as ZIP
+ * without the Export permission (spec 8.4): in its right-click menu, the tree's ⋯ and the open folder's heading ⋯, after
+ * Rename. A matter's own folder has none of them but Download as ZIP, which its heading's ⋯ offers (ZipItem).
  */
 export function FolderChangeItems({ folder }: { folder: S['FolderView'] }) {
   const organising = useOrganising()
@@ -128,6 +129,7 @@ export function FolderChangeItems({ folder }: { folder: S['FolderView'] }) {
       <MenuItem id="copy" icon="copy" isDisabled={!anyCopyable(items)} onAction={() => organising.askCopy(items)}>
         {t('copy.to')}
       </MenuItem>
+      <ZipItem items={items} />
       <MenuItem id="delete" icon="trash" isDisabled={!folder.canDelete} onAction={() => organising.askDelete(items)}>
         {t('delete.menu')}
       </MenuItem>
@@ -137,8 +139,9 @@ export function FolderChangeItems({ folder }: { folder: S['FolderView'] }) {
 
 /**
  * A selection of several with a folder in it: Move To…, Copy To… and Delete, which take folders and documents together, each
- * its own call (folders and Trash spec 7.5; user app gaps spec 7.4). Each is there while anything in it can be moved, copied
- * or deleted: a folder that can't is said in Refusals while the rest is moved, copied or deleted.
+ * its own call (folders and Trash spec 7.5; user app gaps spec 7.4), and Download as ZIP, one archive of all of it (spec
+ * 8.4). Move To…, Copy To… and Delete are there while anything in it can be moved, copied or deleted: a folder that can't is
+ * said in Refusals while the rest is moved, copied or deleted.
  */
 export function SelectionMenuItems({ items }: { items: OrganisingItems }) {
   const organising = useOrganising()
@@ -150,11 +153,17 @@ export function SelectionMenuItems({ items }: { items: OrganisingItems }) {
       <MenuItem id="copy" icon="copy" isDisabled={!anyCopyable(items)} onAction={() => organising.askCopy(items)}>
         {t('copy.to')}
       </MenuItem>
+      <ZipItem items={items} />
       <MenuItem id="delete" icon="trash" isDisabled={!anyDeletable(items)} onAction={() => organising.askDelete(items)}>
         {t('delete.menu')}
       </MenuItem>
     </>
   )
+}
+
+/** Download as ZIP, of a folder or a selection, greyed out and named by why where it can't be (useZipAction) */
+export function ZipItem({ items }: { items: OrganisingItems }) {
+  return <ActionItem action={useZipAction(items)} />
 }
 
 /**

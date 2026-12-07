@@ -52,13 +52,13 @@ describe("a document row's menu", () => {
     expect(selectedRows()).toEqual(['d10433'])
   })
 
-  it('keeps a selection it’s inside, and then enables only what takes several: Move To… and Delete', async () => {
+  it('keeps a selection it’s inside, and then enables only what takes several: Download as ZIP, Move To…, Copy To… and Delete', async () => {
     await renderApp('/folders/7', routes().all)
     await select(/Lease/, /Plan/)
     fireEvent.contextMenu(await row(/Plan/))
     expect(await screen.findByRole('menu', { name: 'Actions for 2 documents' })).toBeTruthy()
     expect(selectedRows()).toEqual(['d10432', 'd10433'])
-    expect(await enabled()).toEqual(['Move To…', 'Copy To…', 'Delete'])
+    expect(await enabled()).toEqual(['Download as ZIP', 'Move To…', 'Copy To…', 'Delete'])
     // As the toolbar decides: its Open is disabled too
     fireEvent.keyDown(await menu(), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
@@ -184,7 +184,7 @@ describe('Copy To…', () => {
     await renderApp('/folders/7', routes().all)
     await select(/Lease/, /Plan/)
     fireEvent.contextMenu(await row(/Plan/))
-    expect(await enabled()).toEqual(['Move To…', 'Copy To…', 'Delete'])
+    expect(await enabled()).toEqual(['Download as ZIP', 'Move To…', 'Copy To…', 'Delete'])
     await userEvent.click(await item('Copy To…'))
     expect(await screen.findByRole('dialog', { name: 'Copy 2 Documents to…' })).toBeTruthy()
     await userEvent.keyboard('{Escape}')
@@ -219,7 +219,7 @@ describe('Copy To…', () => {
     await user.click(within(await row(/Drafts/)).getByRole('rowheader'))
     await user.keyboard('{/Control}')
     fireEvent.contextMenu(await row(/Lease/))
-    expect(await names()).toEqual(['Move To…', 'Copy To…', 'Delete'])
+    expect(await names()).toEqual(['Move To…', 'Copy To…', 'Download as ZIP', 'Delete'])
     await userEvent.click(await item('Copy To…'))
     expect(await screen.findByRole('dialog', { name: 'Copy 2 Items to…' })).toBeTruthy()
   })
@@ -251,7 +251,7 @@ describe("a folder row's menu", () => {
     const { router } = await renderApp('/folders/7', routes().all)
     await select(/Lease/)
     fireEvent.contextMenu(await row(/Drafts/))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
     expect((await item('Open in New Tab')).getAttribute('href')).toBe('/app/folders/8')
     expect(selectedRows()).toEqual(['f8'])
     // A folder is never in the address
@@ -265,7 +265,7 @@ describe("a folder row's menu", () => {
     const { all } = routes({ 'GET /v1/folders/7/children': children([recentHere, letter]) })
     await renderApp('/folders/7', all)
     fireEvent.contextMenu(await row(/Recent Here/))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
   })
 
   it('keeps a selection of folders and documents it’s inside, and then offers Move To… and Delete, for all of it', async () => {
@@ -277,7 +277,7 @@ describe("a folder row's menu", () => {
     await user.keyboard('{/Control}')
     fireEvent.contextMenu(await row(/Lease/))
     expect(await screen.findByRole('menu', { name: 'Actions for 2 items' })).toBeTruthy()
-    expect(await names()).toEqual(['Move To…', 'Copy To…', 'Delete'])
+    expect(await names()).toEqual(['Move To…', 'Copy To…', 'Download as ZIP', 'Delete'])
     expect(selectedRows()).toEqual(['f8', 'd10432'])
     await userEvent.click(await item('Delete'))
     const question = await screen.findByRole('dialog', { name: 'Move 2 items to the Trash?' })
@@ -339,12 +339,12 @@ describe("the left pane's menus", () => {
     correspondence.focus()
     await userEvent.keyboard('{Shift>}{F10}{/Shift}')
     expect(await screen.findByRole('menu', { name: 'Actions for Correspondence' })).toBeTruthy()
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(document.activeElement).toBe(correspondence))
 
     fireEvent.contextMenu(within(tree).getByRole('row', { name: /My Recent Docs Here/ }))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
   })
 
   it('keeps the browser menu on Recent’s links, which open a list of the app', async () => {
@@ -481,14 +481,14 @@ describe('Reindex, for an administrator', () => {
     await select(/Lease/, /Plan/)
     await openMenu(() => row(/Plan/))
     expect(await screen.findByRole('menu', { name: 'Actions for 2 documents' })).toBeTruthy()
-    expect(await enabled()).toEqual(['Move To…', 'Copy To…', 'Delete', 'Reindex'])
+    expect(await enabled()).toEqual(['Download as ZIP', 'Move To…', 'Copy To…', 'Delete', 'Reindex'])
   })
 
   it('is a folder row’s last item, and a folder’s in the tree, but not a search folder’s', async () => {
     const recentHere = folder({ id: 9, name: 'Recent Here', kind: 'searchFolder' })
     await renderApp('/folders/7', admin({ 'GET /v1/folders/7/children': () => children([drafts, recentHere, letter]) }))
     await openMenu(() => row(/Drafts/))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Add to Favorites', 'Reindex'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites', 'Reindex'])
     expect(await lastGroup()).toEqual(['Reindex'])
     fireEvent.keyDown(await menu(), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
