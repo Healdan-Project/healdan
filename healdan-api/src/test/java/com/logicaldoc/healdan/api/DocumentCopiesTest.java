@@ -8,6 +8,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.io.FileUtils;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -114,6 +116,14 @@ public class DocumentCopiesTest extends ApiTestCase {
 		Document source = upload(documents, "Lease.txt", "the lease");
 		// Saved again, so the source is past its first version and its file isn't the first one
 		saved(number(source), "the lease, signed");
+		// A tag and a property of its own, as a person's edit gives them
+		Document edited = DocumentDAO.get().findById(source.getId(), true);
+		edited.addTag("lease");
+		edited.setValue(HealdanConstants.ATTR_COMMENTS, "The signed lease");
+		DocumentHistory change = fx.documentHistory(boss);
+		change.setEvent(DocumentEvent.CHANGED);
+		DocumentDAO.get().store(edited, change);
+		awaitAsyncWork();
 		Instant before = Instant.now().minusSeconds(1);
 
 		ApiResponse response = copy(source, drafts.getId(), null, token);
@@ -136,6 +146,13 @@ public class DocumentCopiesTest extends ApiTestCase {
 		// Its version record is there when the answer is
 		assertEquals(List.of(Filer.firstVersion() + " event.stored"), versions(copy));
 		assertArrayEquals("the lease, signed".getBytes(StandardCharsets.UTF_8), content(copyNumber));
+		// What it carries: the tags, the properties and their template
+		Document read = DocumentDAO.get().findById(copy.getId(), true);
+		assertEquals(java.util.Set.of("lease"), read.getTagsAsWords());
+		assertEquals("The signed lease", value(copy, HealdanConstants.ATTR_COMMENTS));
+		assertEquals(jdbc().queryForObject("select ld_templateid from ld_document where ld_id = ?", Long.class,
+				source.getId()), jdbc().queryForObject("select ld_templateid from ld_document where ld_id = ?",
+						Long.class, copy.getId()));
 		// The source is as it was
 		assertEquals("2.0", DocumentDAO.get().findById(source.getId()).getVersion());
 		assertEquals(documents.getId(), DocumentDAO.get().findById(source.getId()).getFolder().getId());
@@ -144,6 +161,13 @@ public class DocumentCopiesTest extends ApiTestCase {
 	@Test
 	public void stampsTheCopyWithItsOwnDocId() throws Exception {
 		Document source = upload(documents, "Lease.docx", StampFixtures.docx("#999 v9.9"));
+		// Its digest, as CE's digest task writes it, and a revision past the first, as an older document may have
+		DocumentDAO.get().updateDigest(DocumentDAO.get().findById(source.getId(), true));
+		jdbc().update("update ld_document set ld_revision = '7.3' where ld_id = ?", source.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(source.getId()));
+		String sourceDigest = jdbc().queryForObject("select ld_digest from ld_document where ld_id = ?", String.class,
+				source.getId());
+		assertNotNull(sourceDigest);
 
 		ApiResponse response = copy(source, drafts.getId(), null, token);
 
@@ -153,6 +177,13 @@ public class DocumentCopiesTest extends ApiTestCase {
 				StampFixtures.docxProperty(content(copyNumber), PROPERTY));
 		// The source's file is as it was
 		assertEquals("#999 v9.9", StampFixtures.docxProperty(content(number(source)), PROPERTY));
+		// Its bytes are its own, so the source's digest isn't its; CE's digest task fills a missing one
+		long copyId = byNumber(copyNumber).getId();
+		for (String table : List.of("ld_document where ld_id = ?", "ld_version where ld_documentid = ?")) {
+			Map<String, Object> row = jdbc().queryForMap("select ld_digest, ld_revision from " + table, copyId);
+			assertNotEquals(table, sourceDigest, row.get("ld_digest"));
+			assertEquals(table, Filer.firstVersion(), row.get("ld_revision"));
+		}
 	}
 
 	@Test
@@ -385,6 +416,24 @@ public class DocumentCopiesTest extends ApiTestCase {
 	}
 
 	@Test
+	public void aLinkThatFailsLeavesTheCopy() throws Exception {
+		Document source = upload(documents, "Lease.txt", "the lease");
+		DocumentLinks.beforeLinkStored = () -> {
+			throw new IllegalStateException("The link can't be stored");
+		};
+
+		ApiResponse response = copy(source, drafts.getId(), true, token);
+
+		assertEquals(response.toString(), 201, response.status());
+		assertFalse(response.json().path("linked").booleanValue());
+		Document copy = byNumber(response.json().path("document").path("docNumber").asLong());
+		assertEquals(0, copy.getDeleted());
+		assertEquals(drafts.getId(), copy.getFolder().getId());
+		assertEquals(0, count("select count(*) from ld_link where ld_docid1 = ? or ld_docid2 = ?", copy.getId(),
+				copy.getId()));
+	}
+
+	@Test
 	public void recordsTheCopyOnTheSource() throws Exception {
 		Document source = upload(documents, "Lease.txt", "the lease");
 
@@ -400,6 +449,12 @@ public class DocumentCopiesTest extends ApiTestCase {
 		assertEquals(clerk.getId(), ((Number) rows.get(0).get("ld_userid")).longValue());
 		// The copy's own history starts with its filing
 		long copyId = byNumber(response.json().path("document").path("docNumber").asLong()).getId();
+		// Filed by the person who copied it, not the source's uploader
+		Map<String, Object> filer = jdbc().queryForMap(
+				"select ld_creatorid, ld_publisherid from ld_document where ld_id = ?", copyId);
+		assertEquals(clerk.getId(), ((Number) filer.get("ld_creatorid")).longValue());
+		assertEquals(clerk.getId(), ((Number) filer.get("ld_publisherid")).longValue());
+		assertEquals(boss.getId(), DocumentDAO.get().findById(source.getId()).getPublisherId());
 		assertEquals(List.of(DocumentEvent.STORED.toString()), jdbc().queryForList(
 				"select ld_event from ld_history where ld_docid = ? order by ld_id", String.class, copyId));
 	}
@@ -412,6 +467,11 @@ public class DocumentCopiesTest extends ApiTestCase {
 				.json(Map.of("folderId", drafts.getId())).send();
 
 		assertEquals(response.toString(), 201, response.status());
+	}
+
+	@After
+	public void putBackTheSeam() {
+		DocumentLinks.beforeLinkStored = null;
 	}
 
 	private ApiResponse copy(Document source, long folderId, Boolean link, String as) {

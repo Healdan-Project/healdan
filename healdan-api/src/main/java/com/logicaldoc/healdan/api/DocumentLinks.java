@@ -53,6 +53,12 @@ public final class DocumentLinks {
 	 */
 	static volatile Runnable afterLinkDeleted;
 
+	/**
+	 * For tests only: run in {@link #link} before CE's DAO is asked to store
+	 * the link, so a test can make the link fail as CE would; null otherwise
+	 */
+	static volatile Runnable beforeLinkStored;
+
 	private DocumentLinks() {
 	}
 
@@ -89,6 +95,9 @@ public final class DocumentLinks {
 			link.setDocument1(first);
 			link.setDocument2(DocumentDAO.get().findById(second.getId()));
 			link.setTenantId(first.getTenantId());
+			Runnable hook = beforeLinkStored;
+			if (hook != null)
+				hook.run();
 			// A failure CE throws stands: the write it loses here, it loses in a flush, saying nothing
 			DocumentLinkDAO.get().store(link);
 			if (stored(link.getId()))

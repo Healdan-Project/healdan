@@ -133,6 +133,7 @@ final class DocumentCopies {
 	 * @throws PersistenceException error at data layer
 	 */
 	static void checkTarget(Folder target, User user) throws PersistenceException {
+		// As FormResource.fileable answers the rule: keep the two in step
 		try {
 			FilingRules.get().checkDocumentTarget(target);
 		} catch (HealdanRuleException e) {
@@ -205,7 +206,8 @@ final class DocumentCopies {
 	 * @return a new document with the source's name, properties and tags, in
 	 *         the target, and nothing else of the source's: no id or doc #,
 	 *         no permission rows, no legacy doc #, no hold, no comment, not
-	 *         immutable; CE's create gives it its first version and Date Filed
+	 *         immutable, no digest or revision; CE's create gives it its first
+	 *         version and Date Filed
 	 */
 	static Document clean(Document source, Folder target) {
 		Document clean = new Document(source);
@@ -237,6 +239,10 @@ final class DocumentCopies {
 		clean.setCreatorId(0L);
 		clean.setStamped(false);
 		clean.setSigned(false);
+		// Its own: the stamp makes its bytes differ, and CE's digest task fills a missing digest. A revision CE keeps
+		// when one is given, and takes the first version's when none is
+		clean.setDigest(null);
+		clean.setRevision(null);
 		clean.setIndexingStatus(IndexingStatus.TO_INDEX);
 		return clean;
 	}
