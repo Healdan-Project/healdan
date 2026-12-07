@@ -11,13 +11,18 @@ public sealed class SaveQueueTests : IDisposable
     /// <summary>Long enough for a job that shouldn't be sent yet to have been.</summary>
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>A retry waits longer than any test, so one that went did so at once.</summary>
+    private static readonly CycleTimings LongRetries =
+        CycleTimings.Default with { RetryDelays = [TimeSpan.FromMinutes(5)] };
+
     private readonly object _lock = new();
     private readonly List<(string Hash, string Kind)> _sent = [];
     private readonly Dictionary<string, TaskCompletionSource> _held = [];
+    private readonly HashSet<string> _retryOnce = [];
     private readonly List<Exception> _failures = [];
     private readonly SaveQueue _queue;
 
-    public SaveQueueTests() => _queue = new SaveQueue(SendAsync, CycleTimings.Default, _ => { }, Failed);
+    public SaveQueueTests() => _queue = new SaveQueue(SendAsync, LongRetries, _ => { }, Failed);
 
     public void Dispose()
     {
@@ -47,6 +52,13 @@ public sealed class SaveQueueTests : IDisposable
         return held;
     }
 
+    /// <summary>The job with this hash is answered <see cref="SaveOutcome.Retry"/> the first time it's sent.</summary>
+    private void RetryOnce(string hash)
+    {
+        lock (_lock)
+            _retryOnce.Add(hash);
+    }
+
     private async Task<SaveOutcome> SendAsync(SaveJob job, CancellationToken ct)
     {
         TaskCompletionSource? held;
@@ -57,7 +69,8 @@ public sealed class SaveQueueTests : IDisposable
         }
         if (held is not null)
             await held.Task.WaitAsync(ct);
-        return SaveOutcome.Done;
+        lock (_lock)
+            return _retryOnce.Remove(job.Hash!) ? SaveOutcome.Retry : SaveOutcome.Done;
     }
 
     private void Failed(SaveJob job, Exception e)
@@ -134,5 +147,23 @@ public sealed class SaveQueueTests : IDisposable
         b.SetResult();
         await Done();
         Assert.Equal([("A", "snapshot"), ("B", "version"), ("C", "snapshot")], Sent);
+    }
+
+    [Fact]
+    public async Task ARetryNowWhileASendIsUnderWayEndsTheWaitAfterIt()
+    {
+        // Signing in again, or Sign Out's flush, while A is still being sent: when A's answer says to retry, it goes
+        // at once.
+        var a = Hold("A");
+        RetryOnce("A");
+        _queue.Enqueue(Job("A"));
+        await Wait.Until(() => Sent.Length == 1, "A being sent");
+
+        _queue.RetryNow();
+        a.SetResult();
+
+        await Wait.Until(() => Sent.Length == 2, "A sent again at once, not after the wait");
+        await Done();
+        Assert.Equal(["A", "A"], Sent.Select(s => s.Hash));
     }
 }

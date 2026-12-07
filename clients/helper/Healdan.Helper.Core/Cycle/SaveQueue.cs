@@ -153,7 +153,10 @@ internal sealed class SaveQueue : IDisposable
             _queued = null;
     }
 
-    /// <summary>Ends the wait before a retry now, as after signing in again.</summary>
+    /// <summary>
+    /// Ends the wait before a retry now, as after signing in again or at Sign Out. Called while a send is under way, it
+    /// ends the wait after that send, should its answer say to retry.
+    /// </summary>
     public void RetryNow()
     {
         TaskCompletionSource wake;
@@ -199,6 +202,11 @@ internal sealed class SaveQueue : IDisposable
                 var waiting = false;
                 for (var attempt = 0; ; attempt++)
                 {
+                    // Taken before the send, so a RetryNow that comes while it's under way ends the wait after it
+                    // at once, instead of waking nothing. One from before the send needs nothing: the send came after it.
+                    Task wake;
+                    lock (_lock)
+                        wake = _wake.Task;
                     SaveOutcome outcome;
                     try
                     {
@@ -217,9 +225,6 @@ internal sealed class SaveQueue : IDisposable
                         waiting = true;
                         _waiting(true);
                     }
-                    Task wake;
-                    lock (_lock)
-                        wake = _wake.Task;
                     await Task.WhenAny(Task.Delay(_timings.RetryDelay(attempt), ct), wake);
                     ct.ThrowIfCancellationRequested();
                 }
