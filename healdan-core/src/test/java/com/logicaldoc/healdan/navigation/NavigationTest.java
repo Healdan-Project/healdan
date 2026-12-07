@@ -52,6 +52,7 @@ import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanOperation;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.matter.Client;
@@ -345,6 +346,25 @@ public class NavigationTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testRecentIgnoresARemovedLink() throws Exception {
+		Matter unlinked = bareMatter(1, "Unlinked");
+		Matter changed = bareMatter(2, "Changed");
+		Matter typed = bareMatter(3, "Typed");
+		// As LinkResource records a removal: event.changed, with the comment that says so, marked
+		recordEvent(alice, unlinked.getFolderId(), DocumentEvent.CHANGED, now.minus(Duration.ofMinutes(5)),
+				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
+		markLinkRemoval();
+		recordEvent(alice, changed.getFolderId(), DocumentEvent.CHANGED, now.minus(Duration.ofMinutes(10)),
+				"Edited the properties");
+		// A change whose comment a person typed the same way isn't marked, and counts
+		recordEvent(alice, typed.getFolderId(), DocumentEvent.CHANGED, now.minus(Duration.ofMinutes(7)),
+				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
+
+		assertEquals(List.of("998.3 \u2013 Typed", "998.2 \u2013 Changed"),
+				displays(recentMatters.list(alice.getId())));
+	}
+
+	@Test
 	public void testRecentHidesUnreadableWorkspace() throws Exception {
 		Matter open = bareMatter(1, "Open");
 		Matter closed = bareMatter(2, "Closed");
@@ -433,15 +453,24 @@ public class NavigationTest extends AbstractHealdanTestCase {
 	 * Writes a document history entry, as CE does when the user acts on a
 	 * document in that folder
 	 */
+	/** Marks the history entry recorded last as a removed link, as {@code LinkRemovals} does */
+	private void markLinkRemoval() {
+		jdbc.update("insert into hd_link_removal (hd_historyid) values (?)", nextHistoryId - 1);
+	}
+
 	private void recordEvent(User user, long folderId, DocumentEvent event, Instant when) {
+		recordEvent(user, folderId, event, when, null);
+	}
+
+	private void recordEvent(User user, long folderId, DocumentEvent event, Instant when, String comment) {
 		Timestamp date = Timestamp.from(when);
 		jdbc.update("""
 				insert into ld_history (ld_id, ld_lastmodified, ld_creation, ld_recordversion, ld_deleted,
 				                        ld_tenantid, ld_folderid, ld_userid, ld_username, ld_date, ld_event,
-				                        ld_notified)
-				values (?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, 0)
+				                        ld_notified, ld_comment)
+				values (?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, 0, ?)
 				""", nextHistoryId++, date, date, Tenant.DEFAULT_ID, folderId, user.getId(), user.getUsername(), date,
-				event.toKey());
+				event.toKey(), comment);
 	}
 
 	/**

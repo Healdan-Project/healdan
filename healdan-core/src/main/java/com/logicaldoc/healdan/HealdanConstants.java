@@ -38,9 +38,35 @@ public final class HealdanConstants {
 	public static final Set<DocumentEvent> CHANGE_EVENTS = Set.of(DocumentEvent.STORED, DocumentEvent.CHECKEDIN,
 			DocumentEvent.CHANGED, DocumentEvent.RENAMED, DocumentEvent.MOVED);
 
-	/** The {@link #CHANGE_EVENTS} as CE stores them in the history, sorted */
+	/**
+	 * The {@link #CHANGE_EVENTS} as CE stores them in the history, sorted. A
+	 * feed that reads them leaves out a removed link's entry, an
+	 * {@code event.changed} too, with {@link #NOT_LINK_REMOVED}.
+	 */
 	public static final List<String> CHANGE_EVENT_KEYS = CHANGE_EVENTS.stream().map(DocumentEvent::toKey).sorted()
 			.toList();
+
+	/**
+	 * How the comment of a removed link's history entry starts, before the
+	 * other document's doc # and name, as in {@code Removed the link to # 13,
+	 * Contract.pdf}. CE's {@code DocumentEvent} has no link event, so the
+	 * entry is {@code event.changed} with this comment, which the Audit Trail
+	 * shows. The comment doesn't mark the entry: CE's routes store
+	 * {@code event.changed} with a comment a person types. Its row in
+	 * {@code hd_link_removal} does ({@code LinkRemovals}), which the Audit
+	 * Trail and the change feeds ({@link #NOT_LINK_REMOVED}) read.
+	 */
+	public static final String LINK_REMOVED = "Removed the link to ";
+
+	/**
+	 * The condition that leaves a removed link's history entry out of a feed
+	 * of changes ({@link #CHANGE_EVENT_KEYS}): one marked in
+	 * {@code hd_link_removal}, as a removal isn't a change to the document.
+	 * Its {@code %s} is the history's alias and its dot ({@code h.}, or
+	 * nothing).
+	 */
+	public static final String NOT_LINK_REMOVED = "not exists (select 1 from hd_link_removal lr"
+			+ " where lr.hd_historyid = %1$sld_id)";
 
 	/** A day in milliseconds */
 	public static final long DAY = Duration.ofDays(1).toMillis();

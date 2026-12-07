@@ -41,7 +41,7 @@ public class RecentMatters {
 	/** The most matters listed */
 	static final int MAX_ENTRIES = 20;
 
-	/** The latest change of the user in each folder, inside the window */
+	/** The latest change of the user in each folder, inside the window; a removed link isn't a change */
 	private static final String QUERY = """
 			select ld_folderid, max(ld_date)
 			  from ld_history
@@ -50,8 +50,9 @@ public class RecentMatters {
 			   and ld_event in (:events)
 			   and ld_date >= :since
 			   and ld_folderid is not null
+			   and %s
 			 group by ld_folderid
-			""";
+			""".formatted(HealdanConstants.NOT_LINK_REMOVED.formatted(""));
 
 	private final MatterLocator locator;
 

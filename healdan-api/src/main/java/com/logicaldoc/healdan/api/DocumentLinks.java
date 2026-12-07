@@ -59,6 +59,13 @@ public final class DocumentLinks {
 	 */
 	static volatile Runnable beforeLinkStored;
 
+	/**
+	 * For tests only: run in {@link #remove} after its commit, before the
+	 * caches are emptied, so a test can make the eviction fail; null
+	 * otherwise
+	 */
+	static volatile Runnable beforeEvicted;
+
 	private DocumentLinks() {
 	}
 
@@ -133,7 +140,8 @@ public final class DocumentLinks {
 	 * ({@link PessimisticLockingFailureException}). When it ends this one, the
 	 * removal is tried once more, from the start: the delete is idempotent, so
 	 * a second try that finds the link already gone, as another caller removed
-	 * it meanwhile, recounts nothing and returns as for a link that was there.
+	 * it meanwhile, recounts nothing and returns false, as for a link already
+	 * gone, so only the caller that removed it records it.
 	 * A second failure is thrown. The database's lock timeout (55P03) is
 	 * thrown at once: a lock held that long would most likely still be held,
 	 * and a second wait would double the request's. As Spring translates
@@ -145,24 +153,28 @@ public final class DocumentLinks {
 	 * turns on, so that is refused a second try too.
 	 * <p>
 	 * It is called outside any transaction, so the caches are emptied after
-	 * the commit.
+	 * the commit; a failure there is logged, as the removal stands and is
+	 * still recorded. It records nothing: {@link LinkResource} records the
+	 * removal in both documents' history once this returns true.
 	 *
 	 * @param linkId the link's id; one already gone is left so
+	 * @return true if this call deleted the link's row while it was live;
+	 *         false if it was already gone, or marked deleted by CE's delete
 	 * @throws IllegalStateException inside a transaction
 	 * @throws PessimisticLockingFailureException when PostgreSQL ended both
 	 *         tries for a deadlock
 	 * @throws org.springframework.dao.DataAccessException when it ended one
 	 *         for its lock timeout, or for anything else
 	 */
-	public static void remove(long linkId) {
+	public static boolean remove(long linkId) {
 		if (TransactionSynchronizationManager.isActualTransactionActive())
 			throw new IllegalStateException("A link is removed outside any transaction, so that it is committed");
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
 		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
-		List<Long> ends;
+		Removed removed;
 		for (int tries = 1;; tries++) {
 			try {
-				ends = transaction.execute(status -> removeRow(jdbc, linkId));
+				removed = transaction.execute(status -> removeRow(jdbc, linkId));
 				break;
 			} catch (PessimisticLockingFailureException e) {
 				if (tries >= REMOVE_TRIES || e instanceof CannotAcquireLockException)
@@ -171,24 +183,49 @@ public final class DocumentLinks {
 						e.getMessage());
 			}
 		}
-		CacheEvictor.get().evictDocuments(ends);
-		DocumentLinkDAO.get().evict(linkId);
+		// The removal has committed: a cache that keeps an old copy is logged, and the removal still answered and
+		// recorded
+		List<Long> ends = removed.documents();
+		try {
+			Runnable hook = beforeEvicted;
+			if (hook != null)
+				hook.run();
+			CacheEvictor.get().evictDocuments(ends);
+			DocumentLinkDAO.get().evict(linkId);
+		} catch (RuntimeException e) {
+			log.warn("Link {} was removed, but documents {} or the link stayed in Hibernate's cache: {}", linkId,
+					ends, e.getMessage(), e);
+		}
+		return removed.live();
+	}
+
+	/**
+	 * What {@link #removeRow} deleted: the link's documents, in id order, none when the row was already gone; and
+	 * whether the row was live, not one CE's delete ({@link #unlink}) had marked deleted
+	 */
+	private record Removed(List<Long> documents, boolean live) {
 	}
 
 	/**
 	 * Deletes the link's row and recounts its two documents' links, inside
 	 * the caller's transaction
 	 *
-	 * @return the ids of the link's documents, in id order; none when the
-	 *         link was already gone
+	 * @return the ids of the link's documents, in id order, none when the
+	 *         link was already gone, and whether its row was live
 	 */
-	private static List<Long> removeRow(JdbcTemplate jdbc, long linkId) {
+	private static Removed removeRow(JdbcTemplate jdbc, long linkId) {
 		List<Long> documents = new ArrayList<>();
-		for (Map<String, Object> row : jdbc
-				.queryForList("delete from ld_link where ld_id = ? returning ld_docid1, ld_docid2", linkId))
-			for (Object docId : row.values())
+		boolean live = false;
+		// A row CE's delete marked is deleted too, as ak_link still counts it, but it was gone already
+		for (Map<String, Object> row : jdbc.queryForList(
+				"delete from ld_link where ld_id = ? returning ld_docid1, ld_docid2, ld_deleted", linkId)) {
+			live |= ((Number) row.get("ld_deleted")).intValue() == 0;
+			for (String column : List.of("ld_docid1", "ld_docid2")) {
+				Object docId = row.get(column);
 				if (docId != null && !documents.contains(((Number) docId).longValue()))
 					documents.add(((Number) docId).longValue());
+			}
+		}
 		Collections.sort(documents);
 		Runnable hook = afterLinkDeleted;
 		if (hook != null)
@@ -196,7 +233,7 @@ public final class DocumentLinks {
 		for (long docId : documents)
 			jdbc.update("update ld_document set ld_links = (select count(*) from ld_link where ld_deleted = 0 "
 					+ "and (ld_docid1 = ? or ld_docid2 = ?)) where ld_id = ?", docId, docId, docId);
-		return documents;
+		return new Removed(documents, live);
 	}
 
 	/**

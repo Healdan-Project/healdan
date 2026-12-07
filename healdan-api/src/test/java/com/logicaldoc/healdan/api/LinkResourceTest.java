@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -12,9 +13,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.io.FileUtils;
+import org.apache.logging.log4j.Level;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -22,16 +28,32 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.logicaldoc.core.communication.EventCollector;
+import com.logicaldoc.core.communication.EventListener;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.core.document.DocumentEvent;
+import com.logicaldoc.core.document.DocumentHistory;
+import com.logicaldoc.core.document.DocumentHistoryDAO;
 import com.logicaldoc.core.document.DocumentLink;
+import com.logicaldoc.core.document.DocumentLinkDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.history.History;
+import com.logicaldoc.core.runtime.Aspect;
+import com.logicaldoc.core.runtime.RunLevel;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.core.threading.ThreadPools;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.audit.AuditFeed;
+import com.logicaldoc.healdan.admin.audit.AuditPage;
+import com.logicaldoc.healdan.admin.audit.AuditQuery;
+import com.logicaldoc.healdan.admin.audit.AuditRow;
+import com.logicaldoc.healdan.support.LogCapture;
 
 /**
  * {@code /v1/documents/{docNumber}/links}: listing and removing a document's
@@ -73,8 +95,10 @@ public class LinkResourceTest extends ApiTestCase {
 	}
 
 	@After
-	public void putBackTheSeam() {
+	public void putBackTheSeams() {
 		DocumentLinks.afterLinkDeleted = null;
+		DocumentLinks.beforeEvicted = null;
+		LinkResource.beforeRecorded = null;
 	}
 
 	@Test
@@ -203,6 +227,7 @@ public class LinkResourceTest extends ApiTestCase {
 
 		assertEquals(response.toString(), 403, response.status());
 		assertEquals(1, live(link.getId()));
+		assertEquals(0, removals());
 	}
 
 	@Test
@@ -224,6 +249,7 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(none.toString(), 404, none.status());
 		assertEquals(1, live(ab.getId()));
 		assertEquals(1, live(toSecret.getId()));
+		assertEquals(0, removals());
 	}
 
 	@Test
@@ -242,6 +268,7 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(none.toString(), 404, none.status());
 		assertEquals("not-found", none.json().path("code").textValue());
 		assertEquals(1, live(toSecret.getId()));
+		assertEquals(0, removals());
 	}
 
 	@Test
@@ -267,10 +294,13 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(1, linksOf(a.getId()));
 		assertEquals(0, linksOf(b.getId()));
 		assertEquals(0, DocumentDAO.get().findById(b.getId()).getLinks());
+		// The removal is recorded once on each document, though it took two tries
+		assertEquals(1, removals(a.getId()).size());
+		assertEquals(1, removals(b.getId()).size());
 
-		// A try that finds the link gone, as another caller removed it, recounts nothing and returns
+		// A try that finds the link gone, as another caller removed it, recounts nothing and says so
 		DocumentLinks.afterLinkDeleted = null;
-		DocumentLinks.remove(ab.getId());
+		assertFalse(DocumentLinks.remove(ab.getId()));
 		assertEquals(1, linksOf(a.getId()));
 	}
 
@@ -352,6 +382,207 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals("not-found", notShown.json().path("code").textValue());
 		assertEquals(1, live(inSecret.getId()));
 		assertEquals(1, live(fromOutside.getId()));
+		assertEquals(0, removals());
+	}
+
+	@Test
+	public void removeRecordsItInBothDocumentsHistory() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		String token = signIn(clerk);
+
+		ApiResponse removed = delete(path(number(b)) + "/" + ab.getId()).token(token).send();
+
+		assertEquals(removed.toString(), 204, removed.status());
+		Map<String, Object> onA = only(removals(a.getId()));
+		Map<String, Object> onB = only(removals(b.getId()));
+		// Each names the other document, by doc # and name
+		assertEquals("Removed the link to # %d, b.txt".formatted(number(b)), onA.get("ld_comment"));
+		assertEquals("Removed the link to # %d, a.txt".formatted(number(a)), onB.get("ld_comment"));
+		for (Map<String, Object> entry : List.of(onA, onB)) {
+			assertEquals("event.changed", entry.get("ld_event"));
+			assertEquals(clerk.getId(), ((Number) entry.get("ld_userid")).longValue());
+			assertEquals("clerk", entry.get("ld_userlogin"));
+			assertEquals("127.0.0.1", entry.get("ld_ip"));
+			assertNotNull(entry.get("ld_sessionid"));
+			assertEquals(documents.getId(), ((Number) entry.get("ld_folderid")).longValue());
+			assertEquals(FolderDAO.get().computePathExtended(documents.getId()), entry.get("ld_path"));
+			assertEquals(Tenant.DEFAULT_ID, ((Number) entry.get("ld_tenantid")).longValue());
+		}
+		assertEquals("a.txt", onA.get("ld_filename"));
+		assertEquals(a.getVersion(), onA.get("ld_version"));
+		assertEquals("b.txt", onB.get("ld_filename"));
+
+		// Gone now: removing it again is 404, and records nothing more
+		ApiResponse again = delete(path(number(a)) + "/" + ab.getId()).token(token).send();
+		assertEquals(again.toString(), 404, again.status());
+		assertEquals(2, removals());
+	}
+
+	@Test
+	public void removeStandsWhenItsHistoryCantBeRecorded() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		String token = signIn(clerk);
+		LinkResource.beforeRecorded = history -> {
+			if (history.getDocId() == b.getId())
+				throw new IllegalStateException("the history is full");
+		};
+
+		ApiResponse removed;
+		List<String> lines;
+		try (LogCapture log = LogCapture.of(LinkResource.class, Level.WARN)) {
+			removed = delete(path(number(b)) + "/" + ab.getId()).token(token).send();
+			lines = log.lines();
+		}
+
+		assertEquals(removed.toString(), 204, removed.status());
+		assertEquals(0, live(ab.getId()));
+		assertEquals(0, linksOf(b.getId()));
+		// The other document's entry is written all the same
+		assertEquals(0, removals(b.getId()).size());
+		assertEquals(1, removals(a.getId()).size());
+		assertTrue(lines.toString(), lines.stream().anyMatch(line -> line.startsWith("WARN")
+				&& line.contains("document " + b.getId()) && line.contains("the history is full")));
+	}
+
+	@Test
+	public void removeIsntToldToCEsEventCollector() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		List<History> heard = new CopyOnWriteArrayList<>();
+		EventListener listener = heard::add;
+		// As on a server, where it's on; the tests' run level has it off
+		RunLevel level = RunLevel.current();
+		boolean gathering = level.aspectEnabled(Aspect.EVENTSGATHERING);
+		level.setAspect(Aspect.EVENTSGATHERING, true);
+		EventCollector.get().addListener(listener);
+		try {
+			ApiResponse removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+			assertEquals(removed.toString(), 204, removed.status());
+			assertEquals(2, removals());
+
+			// An entry the collector is told of, stored after the removal's, reaches the listener
+			DocumentHistory control = new DocumentHistory();
+			control.setDocument(DocumentDAO.get().findById(a.getId()));
+			control.setUser(clerk);
+			control.setEvent(DocumentEvent.CHANGED);
+			control.setComment("The control entry");
+			DocumentHistoryDAO.get().store(control);
+			long deadline = System.currentTimeMillis() + 20_000L;
+			ThreadPoolExecutor pool = ThreadPools.get().getPool("EventCollector");
+			while (heard.stream().noneMatch(h -> "The control entry".equals(h.getComment()))
+					|| !pool.getQueue().isEmpty() || pool.getActiveCount() > 0) {
+				if (System.currentTimeMillis() > deadline)
+					fail("CE's event collector didn't pass on the control entry: " + heard);
+				Thread.sleep(50L);
+			}
+		} finally {
+			EventCollector.get().removeListener(listener);
+			level.setAspect(Aspect.EVENTSGATHERING, gathering);
+		}
+
+		// Not activity: no subscription, no pushed event
+		assertTrue(heard.toString(), heard.stream().noneMatch(
+				h -> h.getComment() != null && h.getComment().startsWith(HealdanConstants.LINK_REMOVED)));
+	}
+
+	@Test
+	public void removeOfALinkCEMarkedDeletedRecordsNothing() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		// As CE's delete leaves it, after the route found it live
+		DocumentLinks.unlink(ab.getId());
+
+		// The marked row is deleted all the same, for ak_link, but this call didn't remove the link
+		assertFalse(DocumentLinks.remove(ab.getId()));
+		assertEquals(0, jdbc().queryForObject("select count(*) from ld_link where ld_id = ?", Integer.class,
+				ab.getId()).intValue());
+		assertEquals(0, removals());
+	}
+
+	@Test
+	public void removeOfALinkToItselfRecordsOneEntry() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink link = DocumentLinks.link(a, b, "default");
+		// As CE's REST link makes it, with the same document at both ends
+		jdbc().update("update ld_link set ld_docid2 = ld_docid1 where ld_id = ?", link.getId());
+		DocumentLinkDAO.get().evict(link.getId());
+
+		ApiResponse removed = delete(path(number(a)) + "/" + link.getId()).token(signIn(clerk)).send();
+
+		assertEquals(removed.toString(), 204, removed.status());
+		assertEquals("Removed the link to # %d, a.txt".formatted(number(a)),
+				only(removals(a.getId())).get("ld_comment"));
+		assertEquals(1, removals());
+	}
+
+	@Test
+	public void removeIsRecordedWhenTheCachesCantBeEmptied() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		DocumentLinks.beforeEvicted = () -> {
+			throw new IllegalStateException("the cache is down");
+		};
+
+		ApiResponse removed;
+		List<String> lines;
+		try (LogCapture log = LogCapture.of(DocumentLinks.class, Level.WARN)) {
+			removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+			lines = log.lines();
+		}
+
+		// The removal committed before the eviction, so it is answered and recorded as any other
+		assertEquals(removed.toString(), 204, removed.status());
+		assertEquals(0, live(ab.getId()));
+		assertEquals(1, removals(a.getId()).size());
+		assertEquals(1, removals(b.getId()).size());
+		assertTrue(lines.toString(), lines.stream()
+				.anyMatch(line -> line.startsWith("WARN") && line.contains("the cache is down")));
+	}
+
+	@Test
+	public void removeShowsInTheAuditTrailOfBothDocuments() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+
+		ApiResponse removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+		assertEquals(removed.toString(), 204, removed.status());
+
+		for (Document[] pair : List.of(new Document[] { a, b }, new Document[] { b, a })) {
+			AuditPage page = AuditFeed.get().page(new AuditQuery(Set.of(AuditRow.DOCUMENT), null, null,
+					number(pair[0]), null, null, null, null, 50, null), fx.admin());
+			List<AuditRow> rows = page.items().stream().filter(row -> row.what().equals("Removed a link")).toList();
+			assertEquals(page.items().toString(), 1, rows.size());
+			AuditRow row = rows.get(0);
+			assertEquals("event.changed", row.event());
+			assertEquals(Long.valueOf(number(pair[0])), row.docNumber());
+			assertTrue(row.detail(), row.detail().startsWith("# %d, %s".formatted(number(pair[0]),
+					pair[0].getFileName())));
+			assertTrue(row.detail(), row.detail().endsWith(
+					"; link to # %d, %s".formatted(number(pair[1]), pair[1].getFileName())));
+			assertEquals("127.0.0.1", row.from());
+		}
+	}
+
+	@Test
+	public void unlinkRecordsNothing() throws Exception {
+		Document email = upload(documents, "a.txt", "a");
+		Document attachment = upload(documents, "b.txt", "b");
+		DocumentLink link = DocumentLinks.link(email, attachment, DocumentLinks.ATTACHMENT);
+
+		// As a failed filing is undone
+		DocumentLinks.unlink(link.getId());
+
+		assertEquals(0, live(link.getId()));
+		assertEquals(0, removals());
 	}
 
 	@Test
@@ -482,6 +713,27 @@ public class LinkResourceTest extends ApiTestCase {
 	private int live(long linkId) {
 		return jdbc().queryForObject("select count(*) from ld_link where ld_deleted = 0 and ld_id = ?",
 				Integer.class, linkId).intValue();
+	}
+
+	/**
+	 * @return the history entries that record a link's removal on the document, marked as such in
+	 *         {@code hd_link_removal}, oldest first
+	 */
+	private List<Map<String, Object>> removals(long docId) {
+		return jdbc().queryForList("select h.* from ld_history h join hd_link_removal lr on lr.hd_historyid = h.ld_id"
+				+ " where h.ld_deleted = 0 and h.ld_docid = ? and h.ld_comment like ? order by h.ld_id", docId,
+				HealdanConstants.LINK_REMOVED + "%");
+	}
+
+	/** @return how many history entries record a link's removal, on any document, marked or not */
+	private int removals() {
+		return jdbc().queryForObject("select count(*) from ld_history where ld_comment like ?", Integer.class,
+				HealdanConstants.LINK_REMOVED + "%").intValue();
+	}
+
+	private static Map<String, Object> only(List<Map<String, Object>> rows) {
+		assertEquals(rows.toString(), 1, rows.size());
+		return rows.get(0);
 	}
 
 	/** @return the count of links CE keeps on the document's row */

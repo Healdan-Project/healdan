@@ -55,6 +55,10 @@ own, and only the link that said where it came from goes.
 Removing the link between an email and one of its attachments means the attachment no longer counts as filed from that
 email, so the email's reading pane offers **Save to Matter** for it again.
 
+Removing a link is recorded in both documents' history, under your name, each naming the other document by its doc #
+and name, so an administrator can see who removed it and when in the Admin app's
+[Audit Trail](../../../admin/monitoring/audit-trail/).
+
 ## Links and Matters
 
 A link doesn't put a document in a second matter, and doesn't share it with anyone: each document keeps its own folder

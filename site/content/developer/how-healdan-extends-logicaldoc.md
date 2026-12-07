@@ -1280,7 +1280,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   `DocumentLinks.remove`) doesn't use LogicalDOC's delete, which only marks the row: its unique key on the two
   documents and the type still counts a marked row, so the same two could never be linked again with that type
   (`LinkResourceTest#removedPairCanBeLinkedAgain`). It deletes the row with JDBC and sets both documents' count of
-  links in one transaction of its own, then takes them out of Hibernate's cache.
+  links in one transaction of its own, then takes them out of Hibernate's cache. It says whether it deleted a live
+  row, and only then does `LinkResource` record the removal on both documents: LogicalDOC's `event.changed`, whose
+  comment names the other document, stored with its row in `hd_link_removal` (`V17__link_removal.sql`, the history
+  entry's id) in one transaction (`LinkRemovals`). LogicalDOC's routes store `event.changed` with a comment a person
+  types, so the row, which only Healdan writes, is what the Audit Trail's "Removed a link" and the change feeds,
+  which leave those entries out, go by. LogicalDOC's own delete of a link records nothing.
 - **Licence headers.** Every source file Healdan writes opens with two SPDX lines in its own comment syntax, with
   the year the file was created:
 

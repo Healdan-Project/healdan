@@ -303,7 +303,8 @@ public class SearchFolderService {
 				   and h.ld_date >= :since
 				   and d.ld_deleted = 0
 				   and d.ld_folderid in (:folders)
-				""");
+				   and %s
+				""".formatted(HealdanConstants.NOT_LINK_REMOVED.formatted("h.")));
 		MapSqlParameterSource params = new MapSqlParameterSource("events", HealdanConstants.CHANGE_EVENT_KEYS)
 				// From the start of the epoch at the earliest, whatever the window
 				.addValue("since", new Timestamp(Math.max(0L, System.currentTimeMillis() - rule.days() * HealdanConstants.DAY)));
