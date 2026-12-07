@@ -18,7 +18,8 @@ export interface PersonMenuProps {
   otherApp?: ReactNode
   /**
    * Whether the person is an administrator, who alone has Classic Interface: the server sends anyone else who opens it to
-   * the User app (spec 10.5). The Admin app, which only administrators see, passes `true`; the User app passes `me.admin`.
+   * the User app (user app gaps spec 10.5). The Admin app, which only administrators see, passes `true`; the User app
+   * passes `me.admin`.
    */
   admin?: boolean
   /** After the person changes their password, for what the app shows of their devices, which the change signed out */

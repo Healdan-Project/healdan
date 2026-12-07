@@ -32,7 +32,7 @@ describe('the person menu', () => {
   })
 
   // Admin spec 6.4: the way to Healdan Admin, for administrators only. The server decides who gets in; this only offers it.
-  // The Classic Interface is closed to everyone else (spec 10.5), so it's an administrator's alone too.
+  // The Classic Interface is closed to everyone else (user app gaps spec 10.5), so it's an administrator's alone too.
   it('offers an administrator Admin, a link to Healdan Admin, just before Classic Interface', async () => {
     await renderApp('/', { 'GET /v1/me': { ...me, admin: true } })
     const menu = await openMenu('Priya Nair')

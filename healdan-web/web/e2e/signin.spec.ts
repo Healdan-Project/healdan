@@ -5,10 +5,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { PASSWORD, apiContext, authorized, deviceToken, fileDocument, matterFolders, signIn } from './helpers'
 
 // Signing in to the User app (M6 spec sections 2.1 and 8): links into the app come back after the sign-in, the sign-in page
-// lands in the app, the Classic Interface's address lands webuser, who isn't an administrator, back in the app (user app
-// gaps spec 10; an administrator's way there and back is classic-block.spec.ts'), and Sign Out. The document a doc # link
-// names is this run's own, filed through the API with a device token in matter 1.1's Documents folder (which the smoke
-// fixture makes).
+// lands in the app, and Sign Out (the way to the Classic Interface, an administrator's alone now, is classic-block.spec.ts').
+// The document a doc # link names is this run's own, filed through the API with a device token in matter 1.1's Documents
+// folder (which the smoke fixture makes).
 const RUN = `sgn${Date.now().toString(36)}`
 const NAME = `Linked ${RUN}.txt`
 
@@ -54,19 +53,6 @@ test("a doc # link with its version, followed signed out, signs in and comes bac
 test('signing in from the sign-in page lands in the app', async ({ page }) => {
   await page.goto('/signin/')
   await signIn(page)
-  await expect(page).toHaveURL(/\/app\/$/)
-  await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
-})
-
-test("signed in, someone who isn't an administrator has no Classic Interface, and its address lands in the app", async ({ page }) => {
-  await page.goto('/signin/')
-  await signIn(page)
-  await expect(page).toHaveURL(/\/app\/$/)
-  await personMenu(page)
-  await expect(page.getByRole('menuitem', { name: 'Sign Out' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Classic Interface' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await page.goto('/frontend.jsp')
   await expect(page).toHaveURL(/\/app\/$/)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 })
