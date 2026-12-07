@@ -4,6 +4,9 @@
 - **Status:** designed with the owner on 2026-12-06, question by question and through the mockup in
   [`2026-12-06-user-app-gaps-mockups/`](2026-12-06-user-app-gaps-mockups/README.md), from
   Healdan-Project/healdan#345's "Should add before the cut" list and its block. The owner approved it the same day.
+  **Built** on 2026-12-06 and 2026-12-07, in six pull requests, as D15 says: Restore This Version (#355), Links
+  (#357), Copy To… (#359, with #365 lowering the folder copy's limit to 50), Download as ZIP (#364), Permissions
+  (#366), and the block, the sixth, with no upstream edit (§12).
 - **Follows:** the [must-fix design](2026-12-06-classic-must-fix-design.md) (its §8 left all of this out) and the
   [sign-in page design](2026-12-06-sign-in-page-design.md) (its §2.2 left the block out). Both have merged.
 
