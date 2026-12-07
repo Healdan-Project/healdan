@@ -12,6 +12,7 @@ import java.util.Optional;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.spring.LDDeferredSecurityContext;
+import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.healdan.web.PublicAddress.Address;
@@ -104,17 +105,19 @@ public final class BrowserSignIn {
 	 * Where a sign-in lands, as a path: the context path and the page the
 	 * HTTP session's {@code RequestedUrl} waits with, with its query, if that
 	 * is a page on this server under {@code login.jsp}'s conditions; otherwise
-	 * the context path and {@link Landing#page()}. A path, so a person stays on
-	 * the host name they used.
+	 * the context path and {@link Landing#page(User)}, the app for anyone
+	 * outside the {@code admin} group. A path, so a person stays on the host
+	 * name they used.
 	 *
 	 * @param request the request
+	 * @param user who signed in, the account the session is of
 	 * @return a path that starts with one {@code /}, never {@code //} and
 	 *         never a scheme
 	 */
-	public static String landingPath(HttpServletRequest request) {
+	public static String landingPath(HttpServletRequest request, User user) {
 		String context = request.getContextPath() == null ? "" : request.getContextPath();
 		String page = onThisServer(requested(request), context, origins(request));
-		return page != null ? page : context + Landing.page();
+		return page != null ? page : context + Landing.page(user);
 	}
 
 	/**
@@ -122,13 +125,14 @@ public final class BrowserSignIn {
 	 *
 	 * @param request the callback's request
 	 * @param address the server's public address
+	 * @param user who signed in, the account the session is of
 	 * @return an absolute address: the waiting page if it's on this server,
-	 *         else the start page
+	 *         else the start page ({@link Landing#page(User)})
 	 */
-	static String landingAddress(HttpServletRequest request, Address address) {
+	static String landingAddress(HttpServletRequest request, Address address, User user) {
 		String root = address.base().substring(address.origin().length());
 		String page = onThisServer(requested(request), root, List.of(address.origin()));
-		return page != null ? address.origin() + page : address.base() + Landing.page();
+		return page != null ? address.origin() + page : address.base() + Landing.page(user);
 	}
 
 	/** The page the HTTP session waits with, or null for none, as for an HTTP session that has ended */

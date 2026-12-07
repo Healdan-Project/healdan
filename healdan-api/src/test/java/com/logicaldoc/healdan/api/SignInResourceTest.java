@@ -29,7 +29,9 @@ import org.springframework.mock.web.MockHttpSession;
 
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
+import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
@@ -301,9 +303,15 @@ public class SignInResourceTest extends ApiTestCase {
 		ApiResponse plain = signIn("fake", new MockHttpSession());
 		assertEquals(APP, plain.header("Location"));
 
+		// The Classic Interface is for administrators only (user app gaps spec 10.4): jane isn't one
 		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
-		assertEquals(FRONTEND, signIn("fake", new MockHttpSession()).header("Location"));
+		assertEquals(APP, signIn("fake", new MockHttpSession()).header("Location"));
 		assertEquals(BASE + "/app/doc/5", landing("/app/doc/5"));
+
+		User admin = UserDAO.get().findById(jane.getId(), true);
+		admin.addGroup(GroupDAO.get().findByName(Group.GROUP_ADMIN, Tenant.DEFAULT_ID));
+		UserDAO.get().store(admin);
+		assertEquals(FRONTEND, signIn("fake", new MockHttpSession()).header("Location"));
 	}
 
 	/*

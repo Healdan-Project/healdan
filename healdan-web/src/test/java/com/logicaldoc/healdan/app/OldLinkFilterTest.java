@@ -37,7 +37,10 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.healdan.web.OldLink;
 import com.logicaldoc.util.spring.Context;
+
+import jakarta.servlet.annotation.WebFilter;
 
 /**
  * The Classic Interface's old links land in the User app (issue #345), with real people signed in to real CE web
@@ -282,5 +285,12 @@ public class OldLinkFilterTest extends AbstractHealdanTestCase {
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		filter.doFilter(raw, response, new MockFilterChain());
 		assertEquals("/healdan/app/doc/" + number(doc), response.getRedirectedUrl());
+	}
+
+	// Written as literals, which ClassicAddressesTest reads
+	@Test
+	public void testPatternsAreTheOldLinksAddresses() {
+		assertEquals(List.of(OldLink.DISPLAY, OldLink.DISPLAY + "/*", "/frontend.jsp"),
+				List.of(OldLinkFilter.class.getAnnotation(WebFilter.class).urlPatterns()));
 	}
 }

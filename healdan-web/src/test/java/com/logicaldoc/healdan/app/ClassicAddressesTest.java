@@ -1,0 +1,277 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.junit.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
+import jakarta.servlet.annotation.WebFilter;
+
+/**
+ * Every address the WAR maps is in exactly one of the block's lists (user app gaps spec 10.2, 10.3): what the gate
+ * closes, what it sends to the app, what stays open, and what's refused to everyone already. The addresses are read from
+ * the sources: <code>web.xml</code>'s servlet mappings, the JSPs the WAR serves, the mappings LogicalDOC's plugins add to
+ * <code>web.xml</code> at install time, LogicalDOC's web socket endpoints, and the <code>@WebServlet</code> and
+ * <code>@WebFilter</code> values of the <code>healdan-*</code> modules. So an address a sync adds fails here until
+ * someone classifies it: one that serves the Classic Interface and nothing else closes, any other stays open, and the
+ * spec's tables name it either way.
+ */
+public class ClassicAddressesTest {
+
+	/** Refused to everyone before the gate: the image's <code>/setup*</code>, and the GWT sign-in's retired routes */
+	static final List<String> ALREADY_REFUSED = List.of("/setup.jsp", "/setup/*", "/pswrecovery", "/login/login",
+			"/login/security", "/login/info");
+
+	/** The repository's root; Maven runs a module's tests in the module's folder */
+	private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
+
+	private static final Pattern LITERAL = Pattern.compile("\"([^\"\\\\]*)\"");
+
+	private static Map<String, List<String>> lists() {
+		Map<String, List<String>> lists = new LinkedHashMap<>();
+		lists.put("CLOSED", ClassicAddresses.CLOSED);
+		lists.put("REDIRECTED", ClassicAddresses.REDIRECTED);
+		lists.put("OPEN", ClassicAddresses.OPEN);
+		lists.put("ALREADY_REFUSED", ALREADY_REFUSED);
+		return lists;
+	}
+
+	/** @return the names of the lists that cover the address */
+	private static List<String> listsCovering(String address) {
+		List<String> names = new ArrayList<>();
+		lists().forEach((name, patterns) -> {
+			if (patterns.stream().anyMatch(pattern -> ClassicAddresses.covers(pattern, address)))
+				names.add(name);
+		});
+		return names;
+	}
+
+	@Test
+	public void testEveryAddressIsInExactlyOneList() throws Exception {
+		Map<String, Set<String>> found = addresses();
+		// Each source was read: a moved file would otherwise leave this test checking nothing
+		for (String source : new String[] { "web.xml", "JSP", "plugin", "endpoint", "annotation" })
+			assertTrue(source + " found nothing", found.values().stream().flatMap(Set::stream).anyMatch(s -> s.startsWith(source)));
+		assertTrue(found.containsKey("/frontend/document"));
+		assertTrue(found.containsKey("/frontend.jsp"));
+		assertTrue(found.containsKey("/wk-event"));
+		assertTrue(found.containsKey("/app/*"));
+
+		List<String> wrong = new ArrayList<>();
+		found.forEach((address, sources) -> {
+			List<String> names = listsCovering(address);
+			if (names.size() != 1)
+				wrong.add(address + " (from " + sources + ") is in " + (names.isEmpty() ? "no list" : names));
+		});
+		if (!wrong.isEmpty())
+			fail("Classify each in ClassicAddresses and the spec's tables (user app gaps spec 10.3):\n"
+					+ String.join("\n", wrong));
+	}
+
+	@Test
+	public void testTheListsDontOverlap() {
+		lists().forEach((name, patterns) -> {
+			assertEquals(name + " names a pattern twice", patterns.size(), new TreeSet<>(patterns).size());
+			for (String pattern : patterns)
+				assertEquals(name + ": " + pattern, List.of(name), listsCovering(pattern));
+		});
+	}
+
+	@Test
+	public void testTheFilterIsMappedToWhatItCloses() {
+		List<String> mapped = Arrays.asList(ClassicGateFilter.class.getAnnotation(WebFilter.class).urlPatterns());
+		List<String> expected = new ArrayList<>(ClassicAddresses.REDIRECTED);
+		expected.addAll(ClassicAddresses.CLOSED);
+		assertEquals(new TreeSet<>(expected), new TreeSet<>(mapped));
+		assertEquals(expected.size(), mapped.size());
+		assertEquals(0, ClassicGateFilter.class.getAnnotation(WebFilter.class).value().length);
+	}
+
+	@Test
+	public void testCovers() {
+		assertTrue(ClassicAddresses.covers("/frontend/*", "/frontend/document"));
+		assertTrue(ClassicAddresses.covers("/frontend/*", "/frontend"));
+		assertTrue(ClassicAddresses.covers("/frontend/*", "/frontend/*"));
+		assertFalse(ClassicAddresses.covers("/frontend/*", "/frontend.jsp"));
+		assertFalse(ClassicAddresses.covers("/frontend/*", "/frontendx/a"));
+		assertTrue(ClassicAddresses.covers("/echo", "/echo"));
+		assertFalse(ClassicAddresses.covers("/echo", "/echo/x"));
+		assertTrue(ClassicAddresses.redirected("/mobile/index.html"));
+		assertTrue(ClassicAddresses.redirected("/frontend.jsp"));
+		assertFalse(ClassicAddresses.redirected("/frontend/document"));
+	}
+
+	/** @return every address the sources map, each with where it was found */
+	private static Map<String, Set<String>> addresses() throws Exception {
+		Map<String, Set<String>> found = new TreeMap<>();
+		for (String pattern : webXml())
+			add(found, pattern, "web.xml");
+		for (String jsp : jsps())
+			add(found, jsp, "JSP");
+		for (Path source : javaSources("logicaldoc-")) {
+			String text = Files.readString(source, StandardCharsets.ISO_8859_1);
+			for (String pattern : pluginMappings(text))
+				add(found, pattern, "plugin " + ROOT.relativize(source));
+			Matcher endpoint = Pattern.compile("@ServerEndpoint\\(\\s*(?:value\\s*=\\s*)?\"([^\"]+)\"").matcher(text);
+			while (endpoint.find())
+				add(found, endpoint.group(1), "endpoint " + ROOT.relativize(source));
+		}
+		for (Path source : javaSources("healdan-")) {
+			String text = Files.readString(source, StandardCharsets.UTF_8);
+			for (String pattern : annotated(text, source))
+				add(found, pattern, "annotation " + ROOT.relativize(source));
+		}
+		return found;
+	}
+
+	private static void add(Map<String, Set<String>> found, String address, String source) {
+		found.computeIfAbsent(address, a -> new TreeSet<>()).add(source);
+	}
+
+	/** @return the URL patterns of <code>web.xml</code>'s servlet mappings (its filters' patterns are no address) */
+	private static List<String> webXml() throws Exception {
+		File file = ROOT.resolve("logicaldoc-webapp/src/main/webapp/WEB-INF/web.xml").toFile();
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setNamespaceAware(false);
+		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		Document xml = factory.newDocumentBuilder().parse(file);
+		List<String> patterns = new ArrayList<>();
+		NodeList mappings = xml.getElementsByTagName("servlet-mapping");
+		for (int i = 0; i < mappings.getLength(); i++) {
+			NodeList urls = ((Element) mappings.item(i)).getElementsByTagName("url-pattern");
+			for (int j = 0; j < urls.getLength(); j++)
+				patterns.add(urls.item(j).getTextContent().trim());
+		}
+		assertTrue("web.xml maps no servlet", patterns.size() > 50);
+		return patterns;
+	}
+
+	/** @return the JSPs the WAR serves, as addresses: the GWT module's war folder, and each module's webapp folder */
+	private static List<String> jsps() throws IOException {
+		List<Path> roots = new ArrayList<>();
+		roots.add(ROOT.resolve("logicaldoc-gui/war"));
+		try (Stream<Path> modules = Files.list(ROOT)) {
+			modules.filter(m -> m.getFileName().toString().startsWith("logicaldoc-"))
+					.map(m -> m.resolve("src/main/webapp")).filter(Files::isDirectory).forEach(roots::add);
+		}
+		List<String> addresses = new ArrayList<>();
+		for (Path root : roots) {
+			try (Stream<Path> files = Files.walk(root)) {
+				files.filter(f -> f.toString().endsWith(".jsp"))
+						.map(f -> "/" + root.relativize(f).toString().replace(File.separatorChar, '/'))
+						.filter(a -> !a.startsWith("/WEB-INF/")).forEach(addresses::add);
+			}
+		}
+		return addresses;
+	}
+
+	private static List<Path> javaSources(String modulePrefix) throws IOException {
+		List<Path> sources = new ArrayList<>();
+		try (Stream<Path> modules = Files.list(ROOT)) {
+			for (Path module : modules.filter(m -> m.getFileName().toString().startsWith(modulePrefix)).toList()) {
+				Path main = module.resolve("src/main/java");
+				if (!Files.isDirectory(main))
+					continue;
+				try (Stream<Path> files = Files.walk(main)) {
+					files.filter(f -> f.toString().endsWith(".java")).forEach(sources::add);
+				}
+			}
+		}
+		assertFalse(modulePrefix + " has no sources", sources.isEmpty());
+		return sources;
+	}
+
+	/** @return the paths a LogicalDOC plugin's <code>addServlet</code> and <code>addServletMapping</code> calls map */
+	static List<String> pluginMappings(String text) {
+		List<String> patterns = new ArrayList<>();
+		Matcher call = Pattern.compile("\\baddServlet(?:Mapping)?\\(([^;{]*)\\)\\s*;").matcher(text);
+		while (call.find()) {
+			Matcher literal = LITERAL.matcher(call.group(1));
+			while (literal.find())
+				if (literal.group(1).startsWith("/"))
+					patterns.add(literal.group(1));
+		}
+		return patterns;
+	}
+
+	/**
+	 * @return the URL patterns of each <code>@WebServlet</code> and <code>@WebFilter</code> in a source, which must be
+	 *         string literals, so this test can read them
+	 */
+	static List<String> annotated(String text, Path source) {
+		List<String> patterns = new ArrayList<>();
+		Matcher annotation = Pattern.compile("@Web(?:Servlet|Filter)\\((.*?)\\)\\s*\\R\\s*public ", Pattern.DOTALL)
+				.matcher(text);
+		int read = 0;
+		while (annotation.find()) {
+			read++;
+			String arguments = annotation.group(1);
+			String expression = arguments;
+			Matcher named = Pattern.compile("\\b(?:urlPatterns|value)\\s*=\\s*(\\{[^}]*\\}|\"[^\"]*\")")
+					.matcher(arguments);
+			if (named.find())
+				expression = named.group(1);
+			else
+				assertFalse(source + ": an annotation with named elements but no urlPatterns or value",
+						arguments.matches("(?s).*\\b\\w+\\s*=.*"));
+			assertTrue(source + ": write its URL patterns as string literals, so ClassicAddressesTest reads them: "
+					+ expression,
+					expression.trim().matches("(?s)\\{?\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")*\\s*,?\\s*\\}?"));
+			Matcher literal = LITERAL.matcher(expression);
+			while (literal.find())
+				patterns.add(literal.group(1));
+		}
+		// Each annotation is read, not only the ones right before their class
+		assertEquals(source + ": an annotation this test can't read", read,
+				Pattern.compile("@Web(?:Servlet|Filter)\\(").matcher(text).results().count());
+		return patterns;
+	}
+
+	@Test
+	public void testReadsTheSourcesForms() {
+		assertEquals(List.of("/frontend/dropbox", "/data/dropbox.xml", "/webdav/*"),
+				pluginMappings("addServlet(\"DropboxService\", DropboxServiceImpl.class, \"/frontend/dropbox\");\n"
+						+ "addServlet(\"DropboxData\", DropboxDataServlet.class, \"/data/dropbox.xml\");\n"
+						+ "config.addServlet(SERVLET_NAME, WebdavServlet.class.getName(), 4);\n"
+						+ "config.addServletInitParam(SERVLET_NAME, \"resource-path-prefix\", \"/webdav\", null);\n"
+						+ "config.addServletMapping(SERVLET_NAME, \"/webdav/*\");"));
+		Path here = Path.of("X.java");
+		assertEquals(List.of("/api/*"), annotated("@WebServlet(urlPatterns = \"/api/*\", loadOnStartup = 2, "
+				+ "initParams = @WebInitParam(name = \"hide\", value = \"true\"))\npublic class A {}", here));
+		assertEquals(List.of("/a", "/b"), annotated("@WebFilter({ \"/a\", \"/b\" })\npublic class A {}", here));
+		assertEquals(List.of("/a"), annotated("@WebServlet(\"/a\")\npublic class A {}", here));
+		try {
+			annotated("@WebFilter(urlPatterns = { OldLink.DISPLAY, \"/a\" })\npublic class A {}", here);
+			fail("A constant is no literal");
+		} catch (AssertionError expected) {
+			assertTrue(expected.getMessage().contains("string literals"));
+		}
+	}
+}

@@ -44,9 +44,10 @@ import jakarta.servlet.http.HttpServletResponse;
  * </ul>
  * Registered by annotation, as the Docker image rebuilds <code>web.xml</code>, so it runs after the filters
  * <code>web.xml</code> names, Spring Security's among them: a signed-out link with a query is sent to the sign-in page
- * there, and the path form, which <code>/display/*</code> lets anyone reach, here.
+ * there, and the path form, which <code>/display/*</code> lets anyone reach, here. Its patterns are literals, which
+ * <code>ClassicAddressesTest</code> reads ({@link OldLink#DISPLAY} is <code>/display</code>).
  */
-@WebFilter(urlPatterns = { OldLink.DISPLAY, OldLink.DISPLAY + "/*", "/frontend.jsp" })
+@WebFilter(urlPatterns = { "/display", "/display/*", "/frontend.jsp" })
 public class OldLinkFilter implements Filter {
 
 	/** An address of the User app that names nothing, where the app says what it says of anything it can't show */
@@ -62,16 +63,11 @@ public class OldLinkFilter implements Filter {
 	public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain chain)
 			throws IOException, ServletException {
 		if (!(servletRequest instanceof HttpServletRequest request)
-				|| !(servletResponse instanceof HttpServletResponse response)
-				|| !("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))) {
+				|| !(servletResponse instanceof HttpServletResponse response) || !answers(request)) {
 			chain.doFilter(servletRequest, servletResponse);
 			return;
 		}
 		Optional<OldLink> link = OldLink.of(request);
-		if (link.isEmpty()) {
-			chain.doFilter(servletRequest, servletResponse);
-			return;
-		}
 
 		// Where it leads depends on who asks
 		response.setHeader("Cache-Control", "no-store");
@@ -79,6 +75,19 @@ public class OldLinkFilter implements Filter {
 		String context = request.getServletContext().getContextPath();
 		User user = WebSessionRoute.session(request).map(WebSessionRoute::user).orElse(null);
 		response.sendRedirect(context + (user == null ? link.get().signInPath() : destination(link.get(), user)));
+	}
+
+	/**
+	 * Whether this filter answers the request, whoever asks: a <code>GET</code> or a <code>HEAD</code> that is an
+	 * {@link OldLink}. {@link ClassicGateFilter}, also on <code>/frontend.jsp</code>, leaves exactly these to it, so the
+	 * two never both answer one, in either order.
+	 *
+	 * @param request a request to one of this filter's addresses
+	 * @return whether it is an old link this filter sends on
+	 */
+	static boolean answers(HttpServletRequest request) {
+		return ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
+				&& OldLink.of(request).isPresent();
 	}
 
 	/**

@@ -97,7 +97,7 @@ public class SessionResource {
 		Session session = open(username, password, request);
 
 		BrowserSignIn.handOver(session, request, response);
-		return new WebSignedIn(BrowserSignIn.landingPath(request));
+		return new WebSignedIn(BrowserSignIn.landingPath(request, session.getUser()));
 	}
 
 	/**
@@ -193,7 +193,7 @@ public class SessionResource {
 
 		Session session = open(username, next, request);
 		BrowserSignIn.handOver(session, request, response);
-		return new WebSignedIn(BrowserSignIn.landingPath(request));
+		return new WebSignedIn(BrowserSignIn.landingPath(request, session.getUser()));
 	}
 
 	private static User load(String account) {
