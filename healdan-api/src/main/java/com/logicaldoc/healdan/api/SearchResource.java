@@ -216,25 +216,35 @@ public class SearchResource {
 		boolean complete;
 		// Each hit is checked once, however often the window grows
 		Map<Long, Optional<Found>> checked = new HashMap<>();
+		List<Object> items;
 		while (true) {
-			options.setMaxHits((int) window);
-			List<Hit> hits = search.search();
-			shown = shown(hits, options.getType(), user, wanted, checked, within);
-			// Fewer hits than asked for: the search has no more. A matters or clients search also says whether it had
-			// more, so one that fills its window exactly is complete too; CE's folder search never says.
-			complete = hits.size() < window || search instanceof MatterSearch && !search.isMoreHitsPresent();
-			if (shown.size() >= wanted || complete || window >= MAX_WINDOW)
-				break;
-			window = Math.min(window * 2, MAX_WINDOW);
-		}
-		if (sort != null)
-			shown = sorted(shown, sort, descending);
+			while (true) {
+				options.setMaxHits((int) window);
+				List<Hit> hits = search.search();
+				shown = shown(hits, options.getType(), user, wanted, checked, within);
+				// Fewer hits than asked for: the search has no more. A matters or clients search also says whether it
+				// had more, so one that fills its window exactly is complete too; CE's folder search never says.
+				complete = hits.size() < window || search instanceof MatterSearch && !search.isMoreHitsPresent();
+				if (shown.size() >= wanted || complete || window >= MAX_WINDOW)
+					break;
+				window = Math.min(window * 2, MAX_WINDOW);
+			}
+			if (sort != null)
+				shown = sorted(shown, sort, descending);
 
-		int from = (int) Math.min(paging.offset(), shown.size());
-		int to = (int) Math.min((long) paging.offset() + paging.limit(), shown.size());
-		List<Object> items = new ArrayList<>();
-		for (Found found : shown.subList(from, to))
-			view(found, user).ifPresent(items::add);
+			// The page from the offset; a hit whose view is empty, such as a folder deleted since it was checked,
+			// gives its place to the next, so that a short page still means the last
+			items = new ArrayList<>();
+			for (int i = (int) Math.min(paging.offset(), shown.size()); i < shown.size()
+					&& items.size() < paging.limit(); i++)
+				view(shown.get(i), user).ifPresent(items::add);
+			// Without a sort the hits found end at the page's end: a page left short while the search has more
+			// reads that many further
+			if (items.size() >= paging.limit() || complete || shown.size() < wanted || wanted >= MAX_WINDOW)
+				break;
+			wanted = Math.min(wanted + paging.limit() - items.size(), MAX_WINDOW);
+			window = Math.max(window, wanted);
+		}
 		Long total = sort != null && complete ? (long) shown.size() : null;
 		Long totalAtLeast = sort != null && !complete ? (long) shown.size() : null;
 		return new SearchPage(List.copyOf(items), paging.offset(), paging.limit(), total, totalAtLeast, null);

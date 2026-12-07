@@ -128,7 +128,8 @@ public class MatterLocator {
 		for (Folder parent : FolderDAO.get().findParents(folder.getId()))
 			chain.add(new Link(parent.getId(), parent.getType()));
 		chain.add(new Link(folder.getId(), folder.getType()));
-		return classify(chain, search, workspaceId -> MatterDAO.get().findByFolderId(workspaceId));
+		return classify(chain, search, HealdanSettings.get().templatesStoreId(),
+				workspaceId -> MatterDAO.get().findByFolderId(workspaceId));
 	}
 
 	/** A folder of a chain: its id and its type */
@@ -143,10 +144,12 @@ public class MatterLocator {
 
 	/**
 	 * @param chain the folder's live parents, root first, then the folder
+	 * @param templatesStoreId the Templates Store's id, or null; read once by
+	 *        the caller, as it is a query of its own
 	 * @return where the folder sits, by the chain's ids and types
 	 */
-	private static FolderPosition classify(List<Link> chain, boolean search, Matters matters)
-			throws PersistenceException {
+	private static FolderPosition classify(List<Link> chain, boolean search, Long templatesStoreId,
+			Matters matters) throws PersistenceException {
 		if (chain.size() < 2 || chain.get(0).id() != Folder.ROOTID)
 			return position(Kind.OUTSIDE, null, null, null, -1, search);
 
@@ -154,7 +157,7 @@ public class MatterLocator {
 		if (top.id() == Folder.DEFAULTWORKSPACEID)
 			return position(chain.size() == 2 ? Kind.DEFAULT_WORKSPACE : Kind.OUTSIDE, null, null, null, -1, search);
 
-		if (Long.valueOf(top.id()).equals(HealdanSettings.get().templatesStoreId()))
+		if (Long.valueOf(top.id()).equals(templatesStoreId))
 			return position(chain.size() == 2 ? Kind.TEMPLATES_STORE : Kind.IN_TEMPLATES, null, null, null, -1,
 					search);
 
@@ -261,6 +264,8 @@ public class MatterLocator {
 		}
 
 		Map<Long, Matter> matters = MatterDAO.get().findByFolderIds(workspaceIds);
+		// Once for every folder, not once each
+		Long templatesStoreId = HealdanSettings.get().templatesStoreId();
 		Map<Long, Located> located = new HashMap<>();
 		for (Map.Entry<Long, List<Link>> entry : chains.entrySet()) {
 			List<Link> chain = entry.getValue();
@@ -269,7 +274,7 @@ public class MatterLocator {
 			long parentId = rows.get(folder.id())[0];
 			FolderPosition position = folder.id() == Folder.ROOTID || folder.id() == parentId
 					? position(Kind.ROOT, null, null, null, -1, search)
-					: classify(chain, search, matters::get);
+					: classify(chain, search, templatesStoreId, matters::get);
 			located.put(folder.id(),
 					new Located(position, chain.subList(0, chain.size() - 1).stream().map(Link::id).toList()));
 		}

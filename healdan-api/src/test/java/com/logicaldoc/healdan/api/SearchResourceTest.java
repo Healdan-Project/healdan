@@ -31,10 +31,12 @@ import java.util.function.Predicate;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.Level;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.document.Document;
@@ -63,6 +65,7 @@ import com.logicaldoc.healdan.search.ClientSearch;
 import com.logicaldoc.healdan.search.ExtensionFilteredSearch;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.BulkHits;
+import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -546,18 +549,26 @@ public class SearchResourceTest extends ApiTestCase {
 	}
 
 	/**
-	 * @return how many statements Hibernate prepared while the query was
-	 *         answered: the one-at-a-time checks read each hit's matter with
-	 *         one, and those of the folders it is in, unless cached
+	 * @return how many statements were sent while the query was answered:
+	 *         those Hibernate prepared (the one-at-a-time checks read each
+	 *         hit's matter with one, and those of the folders it is in, unless
+	 *         cached), then those sent through Spring's {@code JdbcTemplate},
+	 *         which the bulk checks and the settings use, by the line it logs
+	 *         at debug for each
 	 */
-	private long hibernateStatements(String query, String token) {
+	private long[] statements(String query, String token) {
 		Statistics statistics = Context.get(SessionFactory.class).getStatistics();
 		boolean enabled = statistics.isStatisticsEnabled();
 		statistics.setStatisticsEnabled(true);
-		try {
+		try (LogCapture jdbc = LogCapture.of(JdbcTemplate.class, Level.DEBUG)) {
 			statistics.clear();
 			page(query, token);
-			return statistics.getPrepareStatementCount();
+			return new long[] { statistics.getPrepareStatementCount(),
+					jdbc.lines().stream()
+							.filter(line -> line.startsWith("DEBUG Executing prepared SQL statement")
+									|| line.startsWith("DEBUG Executing SQL query")
+									|| line.startsWith("DEBUG Executing SQL statement"))
+							.count() };
 		} finally {
 			statistics.setStatisticsEnabled(enabled);
 		}
@@ -587,8 +598,10 @@ public class SearchResourceTest extends ApiTestCase {
 				"scope=folders&q=correspondence&sort=matter&offset=2000&limit=1",
 				"scope=folders&q=correspondence&offset=2999&limit=1"))
 			for (String token : List.of(clerkToken, adminToken)) {
-				long statements = hibernateStatements(query, token);
-				assertTrue(query + ": " + statements, statements < 100);
+				long[] statements = statements(query, token);
+				assertTrue(query + ": Hibernate " + statements[0], statements[0] < 100);
+				// Some there must be, so a change in what Spring logs fails here rather than counting nothing
+				assertTrue(query + ": JDBC " + statements[1], statements[1] > 0 && statements[1] < 100);
 			}
 	}
 
