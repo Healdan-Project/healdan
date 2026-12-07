@@ -81,7 +81,7 @@ anything for.
 | D18 | Copying a folder with things inside the person can't use | **(call)** They are left out and counted, as in a ZIP. A move refuses instead, as moving hidden things is dangerous; leaving them out of a copy isn't. |
 | D19 | A matter's own folder | **(call)** Its permissions can be changed in the User app too, by someone with Security on it, under the Admin app's rules (the owner's row stays, everyone on it must be able to see the Store). Without that a matter's owners couldn't add a person to the matter, as no folder inside may grant what the matter's own folder doesn't. |
 | D20 | Document copy's permission on the target | **(call)** Write on the target folder, as filing and moving a document need. A folder copy needs Add, as a folder move does, and Write too when the tree holds a document the person can copy, as its documents are filed into folders that follow the target; a copy of folders alone needs only Add, as New Folder does. (In the session the owner was shown "Add" for both.) |
-| D21 | Limits | **(call)** A ZIP: at most 1,000 documents and 2 GB. A folder copy: at most 200 documents. Each is a setting in `hd_setting` with that default and no screen yet (#343). A folder copy also makes at most 1,000 folders, a fixed cap in the code rather than a setting (the final review), and a ZIP takes at most 1,000 folders, the same cap (the ZIP's task review). |
+| D21 | Limits | **(call)** A ZIP: at most 1,000 documents and 2 GB. A folder copy: at most 50 documents (changed after the build: 200 until the owner lowered it on 2026-12-07, as each copied document takes about 1.2 seconds, so 200 took about four minutes in one request; §7.2). Each is a setting in `hd_setting` with that default and no screen yet (#343). A folder copy also makes at most 1,000 folders, a fixed cap in the code rather than a setting (the final review), and a ZIP takes at most 1,000 folders, the same cap (the ZIP's task review). |
 | D22 | Classic-only servlets beside the page | **(call)** The block closes them to non-admins too (§10.2), not only the page, its RPC and its data. |
 
 ## 4. Approaches
@@ -230,7 +230,9 @@ Checks, in order, before anything is made:
    (Write on the target, D20), asked only when the tree holds a document the person can copy.
 4. `409 name-taken` when the target already has a folder of that name. **(call)** No renaming on the way in.
 5. `413 too-large` when the tree holds more documents the person can copy than the limit, or more than 1,000 folders
-   the person can read, the folder itself included (D21). The reading of the tree stops once either is passed.
+   the person can read, the folder itself included (D21). The reading of the tree stops once either is passed. The
+   limit on documents is 50 by default (changed after the build: the owner lowered it from 200 on 2026-12-07; a
+   copied document takes about 1.2 seconds, so 200 took about four minutes in one request, and 50 take about one).
 6. `409 already-filed`, naming the first email, when an email that would be copied is one the target matter already
    holds, or two that would be copied are the same message. Only the emails the person can read and download count:
    `OncePerMatter.checkSubtreeCopy` checks every email in the tree, so using it as it is would refuse the copy over
