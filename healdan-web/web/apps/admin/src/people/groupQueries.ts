@@ -91,9 +91,12 @@ export function groupChanged(queryClient: QueryClient, group?: A['GroupDetail'])
 
 /**
  * After a member is added or taken out: every group and list of groups (the group's count, its members, the others'
- * counts) is asked again, and so is every person's page and list of people, which name their groups.
+ * counts) is asked again, and so is every person's page and list of people, which name their groups. It settles once
+ * those on the page have been read again.
  */
-export function membersChanged(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: groupKeys.groups })
-  void queryClient.invalidateQueries({ queryKey: peopleKeys.users })
+export async function membersChanged(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: groupKeys.groups }),
+    queryClient.invalidateQueries({ queryKey: peopleKeys.users }),
+  ])
 }

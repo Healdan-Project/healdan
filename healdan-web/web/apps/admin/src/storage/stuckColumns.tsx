@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { numberKey, textKey, type SortKeys } from '@healdan/shell'
+import { numberKey, textKey, textPart, type SortKey, type SortKeys } from '@healdan/shell'
 import { formatCount, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
 import styles from './Storage.module.css'
@@ -41,11 +41,19 @@ export function stuckColumns(): TableColumn<StuckTableRow>[] {
   return columns.map((column) => ({ ...column, allowsSorting: true }))
 }
 
+/**
+ * A resource's key, its runs of digits as numbers between the text around them, so a version's files sort as versions do:
+ * `1.2`, `1.9`, `1.10`, then `1.10-thumb.png`. Split on digits, the parts alternate text and number, text first.
+ */
+export function resourceKey(resource: string): SortKey {
+  return resource.split(/(\d+)/).map((part, i) => (i % 2 === 1 ? Number(part) : textPart(part)))
+}
+
 /** How each column sorts: a deleted document's file name, and a file with no error, last whichever the order */
 export const stuckSortKeys: SortKeys<StuckTableRow> = {
   document: ({ file }) => numberKey(file.docId),
   fileName: ({ file }) => textKey(file.fileName),
-  resource: ({ file }) => textKey(file.resource),
+  resource: ({ file }) => resourceKey(file.resource),
   attempts: ({ file }) => numberKey(file.attempts),
   lastError: ({ file }) => textKey(file.lastError),
 }

@@ -29,6 +29,7 @@ import {
   memberOf,
   type Routes,
 } from '../test/fakeApi'
+import { bringObservedIntoView } from '../test/intersection'
 import { renderApp } from '../test/renderApp'
 
 type A = adminComponents['schemas']
@@ -298,15 +299,15 @@ describe("A group's members", () => {
     expect(await within(main()).findByText('No member matches these words.')).toBeTruthy()
   })
 
-  it('shows 100 at a time, with Show More for the next', async () => {
+  it('shows 100 at a time, asking for the next 100 as the end of the list comes into view', async () => {
     const many = Array.from({ length: 150 }, (_, i) => memberOf(userRow({ id: 2000 + i, username: `p${i}`, name: `Person ${String(i + 1).padStart(3, '0')}` })))
     const { api } = await openGroup(trainees.id, { 'GET /v1/admin/groups/4/members': ({ query }: { query?: Record<string, unknown> }) => memberList(query, many) })
     await within(main()).findByRole('grid', { name: 'Members of Trainees' })
     expect(memberRows('Trainees')).toHaveLength(100)
     expect(within(main()).getByText('100 of 150 shown')).toBeTruthy()
-    await userEvent.click(within(main()).getByRole('button', { name: 'Show More' }))
+    act(() => bringObservedIntoView())
     await waitFor(() => expect(memberRows('Trainees')).toHaveLength(150))
-    expect(within(main()).queryByRole('button', { name: 'Show More' })).toBeNull()
+    expect(within(main()).queryByText(/of 150 shown/)).toBeNull()
     expect(memberQueries(api, trainees.id).map((query) => [query?.offset, query?.limit])).toEqual([
       [0, 100],
       [100, 100],
@@ -463,11 +464,14 @@ describe("A group's members", () => {
         removed = true
         return undefined
       },
-      'GET /v1/admin/groups/4/members': ({ query }: { query?: Record<string, unknown> }) =>
-        memberList(
+      // The read after the removal comes slowly, as over a network: long after the dialog would have put the focus back
+      'GET /v1/admin/groups/4/members': async ({ query }: { query?: Record<string, unknown> }) => {
+        if (removed) await new Promise((resolve) => setTimeout(resolve, 200))
+        return memberList(
           query,
           [jamieRow, priyaRow, sallyRow].filter((row) => !removed || row.id !== priyaRow.id).map(memberOf),
-        ),
+        )
+      },
     })
     const table = await within(main()).findByRole('grid', { name: 'Members of Trainees' })
     await userEvent.click(within(table).getByRole('button', { name: 'Remove Priya Nair' }))

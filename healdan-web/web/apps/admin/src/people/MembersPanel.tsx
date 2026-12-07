@@ -28,14 +28,15 @@ const ROWS_SHOWN = 12
 
 /**
  * A group's members, on its page (spec 8.7): each person in it, by name, with their username and status, their name
- * opening their page; found by the words typed (a name, a username or an email), 100 at a time, with Show More for the
- * next. It's the shared Table: its columns resize, their widths kept in this browser, and Name, Username and Status sort,
- * on the server, as the browser may hold only some of the members (by name until a heading is chosen). Add Member adds
+ * opening their page; found by the words typed (a name, a username or an email), 100 at a time, the next as the end of
+ * the list, which scrolls inside, comes into view, with how many are shown of how many under it. It's the shared Table:
+ * its columns resize, their widths kept in this browser, and Name, Username and Status sort, on the server, as the
+ * browser may hold only some of the members (by name until a heading is chosen). Add Member adds
  * someone found by name, and Remove takes one out, asking first. What the server would refuse is said in place of a
  * member's Remove: a read-only account stays in `guest`, and the `admin` account and the person signed in here in `admin`.
  * Everyone keeps everyone, so it offers neither. A member's name and Remove are reached by a click, or by the arrow keys
- * along their row. Once a member taken out has gone from the list, and their Remove with it, the focus goes to the
- * section's heading. While a new read fails, the list it had stays, with a note (P4-R15).
+ * along their row. Remove's question stays until the list has been read again without the member taken out, and then
+ * the focus goes to the section's heading. While a new read fails, the list it had stays, with a note (P4-R15).
  */
 export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
   const api = useApi()
@@ -52,7 +53,11 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
   const [removing, setRemoving] = useState<A['GroupMember']>()
   const [removed, setRemoved] = useState<number>()
   const members = listing.items
-  useFocusWhenGone(removed !== undefined && listing.total !== undefined && !members.some((member) => member.id === removed), heading)
+  // Once Remove's question has closed, the member it took out having gone with their Remove
+  useFocusWhenGone(
+    removing === undefined && removed !== undefined && listing.total !== undefined && !members.some((member) => member.id === removed),
+    heading,
+  )
   // Every account but a read-only one is in Everyone, and a read-only one is in no group but its own and guest
   const changes = !isEveryone(group)
   const kept = listing.total !== undefined
@@ -72,8 +77,10 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
   async function remove(member: A['GroupMember']) {
     await api.send<void>('DELETE', apiPath`/v1/admin/groups/${group.id}/members/${member.id}`)
     toast(t('admin.removeMember.done', { name: member.name, group: group.name }))
+    // The list is read again before the question closes, so the member's row, and their Remove the dialog would put the
+    // focus back on, have gone by then: the focus goes to the heading, not to the next member's Remove
+    await membersChanged(queryClient)
     setRemoved(member.id)
-    membersChanged(queryClient)
   }
 
   function list() {
@@ -90,6 +97,9 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
           selectionMode="none"
           sort={shown}
           onSort={sortBy}
+          loadMore={listing.loadMore}
+          isLoadingMore={listing.isLoadingMore}
+          total={listing.total}
           busy={listing.isStale}
         />
       </div>
@@ -119,9 +129,6 @@ export function MembersPanel({ group }: { group: A['GroupDetail'] }) {
       {listing.loadMore !== undefined && (
         <div className={groupStyles.more}>
           <span className={styles.note}>{t('admin.groupMembers.shown', { shown: formatCount(members.length), total: formatCount(listing.total ?? members.length) })}</span>
-          <Button isPending={listing.isLoadingMore} onPress={listing.loadMore}>
-            {t('admin.groupMembers.more')}
-          </Button>
         </div>
       )}
       {adding && <AddMemberDialog group={group} onClose={() => setAdding(false)} />}

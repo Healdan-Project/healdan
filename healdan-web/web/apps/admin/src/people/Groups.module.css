@@ -25,7 +25,7 @@
   max-width: 320px;
 }
 
-/* How many are shown of how many, and Show More, under the list */
+/* How many are shown of how many, under the list */
 .more {
   display: flex;
   flex-wrap: wrap;

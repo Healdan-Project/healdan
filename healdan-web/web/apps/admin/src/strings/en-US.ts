@@ -1090,7 +1090,6 @@ export const adminEnUS = {
   'admin.groupMembers.actions': 'Actions',
   'admin.groupMembers.remove': 'Remove',
   'admin.groupMembers.removeName': 'Remove {name}',
-  'admin.groupMembers.more': 'Show More',
   'admin.groupMembers.shown': '{shown} of {total} shown',
   // Said in place of a member's Remove, as the server would refuse it
   'admin.groupMembers.guest': 'A read-only account is always in guest.',

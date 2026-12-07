@@ -368,11 +368,13 @@ as one naming a personal group or a deleted one does.
 
 **Members**, below, lists the people in the group by name and then username, each with their username and status, a
 read-only account marked **Read-Only**, and each name opening their page. **Name, Username or Email** keeps the members
-whose name, username or email holds what you type. It shows 100, and **Show More** the next 100.
+whose name, username or email holds what you type. It shows 100, and the next 100 as you reach the end of the list.
 
 Click **Name**, **Username** or **Status** to sort by it, and again for the other way. Healdan sorts every member, not
 only those shown, and keeps the order as you type; ties go by name. By status, active members come first, then
-blocked, then disabled. The order lasts until you leave the page. The columns resize, and their widths are kept for
+blocked, then disabled, each 100 sorted by their status as it's read: a member whose status changes while you scroll,
+as a block starts or ends, can move into the part already shown and be missed until the list is read again. The order
+lasts until you leave the page. The columns resize, and their widths are kept for
 every group's members: see [Columns](../the-admin-app/#columns). With the keyboard, Tab into the list, the Up and Down
 keys choose a member, and the Left and Right keys move along their row to their name, which Enter opens, and to
 **Remove**.
