@@ -50,6 +50,7 @@ import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.FolderPosition.Kind;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.rules.FilingRules;
+import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.security.PermissionRules;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -74,7 +75,13 @@ import com.logicaldoc.util.spring.Context;
  * </ul>
  * In a template neither P1 nor P2 is checked as it's edited (Admin app plan, P2-R7): its problems list what New
  * Matter would refuse. The stores go through {@link FolderDAO} with the event {@code PERMISSION}, so Healdan's
- * listeners still check P1 and P2 and narrow the folders below. Only administrators make the changes.
+ * listeners still check P1 and P2 and narrow the folders below.
+ * <p>
+ * Who makes the changes depends on the app ({@link AccessActor}, User app gaps spec, section 9.5): in the Admin app
+ * only administrators; in the User app anyone who holds Security on the folder, on a matter's folder only, never a
+ * template's, under the same rules, with words that send them to an administrator where only one can mend it (a
+ * Store's list), and one rule more, checked after the store so its refusal rolls the store back: they still hold
+ * Security on the folder afterwards ({@link #requireStillHolds}). Apply to Subfolders stays the administrators'.
  * <p>
  * Each change is recorded in the administration record, a save and Follow Parent inside their transaction and Apply
  * to Subfolders, which is LogicalDOC's own transaction, straight after it, each with the rows as they're stored. A
@@ -99,6 +106,18 @@ public class FolderAccessService {
 	static final String NOTHING_BELOW = "This folder has no folders below it.";
 
 	static final String ONLY_ADMINS = "Only an administrator can change who can use a workspace's folder.";
+
+	/** A holder's change without Security on the folder */
+	static final String NO_SECURITY = "You need the security permission on this folder to change who can use it.";
+
+	/** A holder's change on a template's folder, which only the Admin app changes */
+	static final String TEMPLATE = "Only an administrator can change who can use a template's folder.";
+
+	/** What a holder's P2 refusal adds, as only an administrator changes a Store's list */
+	static final String ASK_FOR_THE_STORE = " Ask an administrator to let them read the Store first.";
+
+	/** A holder's change that would leave them without the right to make it */
+	public static final String LOCKOUT = "This would take away your own right to change these permissions.";
 
 	/** What the administration record calls a folder */
 	private static final String FOLDER = "folder";
@@ -193,8 +212,29 @@ public class FolderAccessService {
 	 */
 	@Transactional(rollbackFor = Exception.class)
 	public FolderAccess save(long folderId, List<AccessGrant> grants, User actor) throws PersistenceException {
-		requireAdmin(actor);
-		Folder folder = existing(folderId);
+		return save(folderId, grants, actor, AccessActor.ADMIN);
+	}
+
+	/**
+	 * {@link #save(long, List, User)}, by whichever app asks: the same rules, but for who may and, for a holder,
+	 * that they keep Security on the folder.
+	 *
+	 * @param folderId a workspace's folder
+	 * @param grants its rows, each group or person once
+	 * @param actor who saves it
+	 * @param as the app that asks, which decides who may
+	 * @return who can use it now
+	 * @throws PersistenceException a refusal: an {@link AccessDeniedException} for a holder without Security on the
+	 *         folder, or on a template's folder; a {@link HealdanRuleException} with its sentence for an actor in the
+	 *         Admin app who isn't an administrator, for rows a rule refuses, and for rows that would take a holder's
+	 *         Security away ({@link #LOCKOUT}); or an error at data layer
+	 * @throws IllegalArgumentException for a grant that names neither a group nor a person, or both, or a group or
+	 *         person an earlier grant named
+	 */
+	@Transactional(rollbackFor = Exception.class)
+	public FolderAccess save(long folderId, List<AccessGrant> grants, User actor, AccessActor as)
+			throws PersistenceException {
+		Folder folder = allowed(folderId, actor, as);
 		FolderPosition position = locator.locate(folder);
 		long sourceBefore = AclMath.source(folderId);
 		Map<Long, Set<Permission>> before = AclMath.effective(folderId);
@@ -222,11 +262,13 @@ public class FolderAccessService {
 		if (position.kind() == Kind.IN_MATTER)
 			rules.checkP1(stored);
 		else if (position.kind() == Kind.MATTER_WORKSPACE)
-			rules.checkP2(after, stored.getParentId(), position.matter().getOwnerId(), folderId);
+			checkP2(after, stored.getParentId(), position.matter().getOwnerId(), folderId, as);
 
 		// The cache isn't transactional: a rollback, such as a record that fails, mustn't leave the new rows cached
 		evictor.evictFoldersOnRollback(List.of(folderId));
 		FolderDAO.get().store(stored, history(actor, FolderEvent.PERMISSION));
+		if (as == AccessActor.HOLDER)
+			requireStillHolds(actor, Permission.SECURITY, stored);
 		// As stored: a read-only owner's row holds what a read-only person's row can
 		record(folder, ownBefore ? null : sourceBefore, null, before, AclMath.effective(folderId), actor);
 		return read(folderId, actor);
@@ -245,8 +287,25 @@ public class FolderAccessService {
 	 */
 	@Transactional(rollbackFor = Exception.class)
 	public FolderAccess followParent(long folderId, User actor) throws PersistenceException {
-		requireAdmin(actor);
-		Folder folder = existing(folderId);
+		return followParent(folderId, actor, AccessActor.ADMIN);
+	}
+
+	/**
+	 * {@link #followParent(long, User)}, by whichever app asks: the same rule, but for who may and, for a holder,
+	 * that they keep Security on the folder.
+	 *
+	 * @param folderId a workspace's folder
+	 * @param actor who changes it
+	 * @param as the app that asks, which decides who may
+	 * @return who can use it now
+	 * @throws PersistenceException a refusal: an {@link AccessDeniedException} for a holder without Security on the
+	 *         folder, or on a template's folder; a {@link HealdanRuleException} with its sentence for an actor in the
+	 *         Admin app who isn't an administrator, on a matter's own folder, and when a holder would lose Security
+	 *         ({@link #LOCKOUT}); or an error at data layer
+	 */
+	@Transactional(rollbackFor = Exception.class)
+	public FolderAccess followParent(long folderId, User actor, AccessActor as) throws PersistenceException {
+		Folder folder = allowed(folderId, actor, as);
 		if (locator.locate(folder).kind() == Kind.MATTER_WORKSPACE)
 			throw new HealdanRuleException(OWNER_FOLLOWS.formatted(matterLabel()));
 
@@ -259,6 +318,8 @@ public class FolderAccessService {
 		// LogicalDOC's updateSecurityRef stores the folder, then writes the folders that followed it with a query
 		evictor.evictFoldersOnRollback(List.of(folderId));
 		FolderDAO.get().updateSecurityRef(folderId, folder.getParentId(), history(actor, FolderEvent.PERMISSION));
+		if (as == AccessActor.HOLDER)
+			requireStillHolds(actor, Permission.SECURITY, folder);
 		Map<Long, Set<Permission>> after = AclMath.effective(folderId);
 		record(folder, sourceBefore == folderId ? null : sourceBefore, AclMath.source(folderId), before, after, actor);
 		return read(folderId, actor);
@@ -372,6 +433,38 @@ public class FolderAccessService {
 		return ids.isEmpty() ? null : ids.get(0);
 	}
 
+	/**
+	 * @param folderId a folder inside a matter, or a matter's own
+	 * @return the rows its parent grants, as {@link #read} lists them, for a folder inside a matter, whose rows can't
+	 *         grant more (P1); empty for a matter's own folder and any folder outside a matter
+	 * @throws PersistenceException error at data layer
+	 */
+	public List<AccessRow> parentRows(long folderId) throws PersistenceException {
+		Folder folder = workspaceFolder(folderId);
+		if (folder == null)
+			return List.of();
+		FolderPosition position = locator.locate(folder);
+		if (position.kind() != Kind.IN_MATTER)
+			return List.of();
+		return rows(AclMath.effective(folder.getParentId()), ownersGroup(position));
+	}
+
+	/**
+	 * The rule that keeps a holder from locking themselves out (User app gaps spec, section 9.5, rule 6). Called after
+	 * the store, inside its transaction, so the refusal rolls the store back. The permission is read fresh, as
+	 * LogicalDOC decides it, so an administrator always holds it.
+	 *
+	 * @param actor who made the change
+	 * @param permission the permission the change needed, Security
+	 * @param folder the folder changed, or the folder of the document changed
+	 * @throws PersistenceException {@link #LOCKOUT}, as a {@link HealdanRuleException}, if the actor no longer holds
+	 *         the permission; or an error at data layer
+	 */
+	public static void requireStillHolds(User actor, Permission permission, Folder folder) throws PersistenceException {
+		if (!AccessChecks.allowed(actor, permission, folder))
+			throw new HealdanRuleException(LOCKOUT);
+	}
+
 	/*
 	 * FilingRules reloads the user's groups, which are transient
 	 */
@@ -379,6 +472,44 @@ public class FolderAccessService {
 		Objects.requireNonNull(actor, "actor");
 		if (!FilingRules.get().isAdmin(actor))
 			throw new HealdanRuleException(ONLY_ADMINS);
+	}
+
+	/**
+	 * Whether the actor may change the folder's permissions from this app: in the Admin app an administrator, on any
+	 * workspace's folder; in the User app anyone who holds Security on it, on a matter's folder, never a template's
+	 *
+	 * @return the folder
+	 * @throws PersistenceException {@link #ONLY_ADMINS} or {@link #NOT_IN_WORKSPACE} as a {@link HealdanRuleException},
+	 *         {@link #TEMPLATE} or {@link #NO_SECURITY} as an {@link AccessDeniedException}, or an error at data layer
+	 */
+	private Folder allowed(long folderId, User actor, AccessActor as) throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		Objects.requireNonNull(as, "as");
+		if (as == AccessActor.ADMIN) {
+			requireAdmin(actor);
+			return existing(folderId);
+		}
+		Folder folder = existing(folderId);
+		if (locator.locate(folder).kind() == Kind.IN_TEMPLATES)
+			throw new AccessDeniedException(TEMPLATE);
+		if (!AccessChecks.allowed(actor, Permission.SECURITY, folder))
+			throw new AccessDeniedException(NO_SECURITY);
+		return folder;
+	}
+
+	/**
+	 * P2 on a matter's own folder: to a holder, who can't change a Store's list, the refusal says to ask an
+	 * administrator
+	 */
+	private void checkP2(Map<Long, Set<Permission>> after, long storeId, long ownerId, long folderId, AccessActor as)
+			throws HealdanRuleException {
+		try {
+			rules.checkP2(after, storeId, ownerId, folderId);
+		} catch (HealdanRuleException e) {
+			if (as == AccessActor.ADMIN)
+				throw e;
+			throw new HealdanRuleException(e.getMessage() + ASK_FOR_THE_STORE, e);
+		}
 	}
 
 	/**
