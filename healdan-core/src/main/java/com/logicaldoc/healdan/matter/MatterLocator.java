@@ -4,10 +4,18 @@
 package com.logicaldoc.healdan.matter;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import javax.sql.DataSource;
+
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
@@ -116,30 +124,156 @@ public class MatterLocator {
 
 	private FolderPosition walk(Folder folder, boolean search) throws PersistenceException {
 		// Root first; the folder itself last
-		List<Folder> chain = new ArrayList<>(FolderDAO.get().findParents(folder.getId()));
-		chain.add(folder);
-		if (chain.size() < 2 || chain.get(0).getId() != Folder.ROOTID)
+		List<Link> chain = new ArrayList<>();
+		for (Folder parent : FolderDAO.get().findParents(folder.getId()))
+			chain.add(new Link(parent.getId(), parent.getType()));
+		chain.add(new Link(folder.getId(), folder.getType()));
+		return classify(chain, search, workspaceId -> MatterDAO.get().findByFolderId(workspaceId));
+	}
+
+	/** A folder of a chain: its id and its type */
+	private record Link(long id, int type) {
+	}
+
+	/** The matter of a workspace folder, or null */
+	@FunctionalInterface
+	private interface Matters {
+		Matter of(long workspaceId) throws PersistenceException;
+	}
+
+	/**
+	 * @param chain the folder's live parents, root first, then the folder
+	 * @return where the folder sits, by the chain's ids and types
+	 */
+	private static FolderPosition classify(List<Link> chain, boolean search, Matters matters)
+			throws PersistenceException {
+		if (chain.size() < 2 || chain.get(0).id() != Folder.ROOTID)
 			return position(Kind.OUTSIDE, null, null, null, -1, search);
 
-		Folder top = chain.get(1);
-		if (top.getId() == Folder.DEFAULTWORKSPACEID)
+		Link top = chain.get(1);
+		if (top.id() == Folder.DEFAULTWORKSPACEID)
 			return position(chain.size() == 2 ? Kind.DEFAULT_WORKSPACE : Kind.OUTSIDE, null, null, null, -1, search);
 
-		if (Long.valueOf(top.getId()).equals(HealdanSettings.get().templatesStoreId()))
+		if (Long.valueOf(top.id()).equals(HealdanSettings.get().templatesStoreId()))
 			return position(chain.size() == 2 ? Kind.TEMPLATES_STORE : Kind.IN_TEMPLATES, null, null, null, -1,
 					search);
 
 		// Only a workspace directly under the root is a Store
-		if (top.getType() != Folder.TYPE_WORKSPACE)
+		if (top.type() != Folder.TYPE_WORKSPACE)
 			return position(Kind.OUTSIDE, null, null, null, -1, search);
 
 		if (chain.size() == 2)
-			return position(Kind.STORE, top.getId(), null, null, -1, search);
+			return position(Kind.STORE, top.id(), null, null, -1, search);
 
-		Folder workspace = chain.get(2);
-		Matter matter = MatterDAO.get().findByFolderId(workspace.getId());
-		return position(chain.size() == 3 ? Kind.MATTER_WORKSPACE : Kind.IN_MATTER, top.getId(), matter,
-				workspace.getId(), chain.size() - 3, search);
+		long workspaceId = chain.get(2).id();
+		Matter matter = matters.of(workspaceId);
+		return position(chain.size() == 3 ? Kind.MATTER_WORKSPACE : Kind.IN_MATTER, top.id(), matter, workspaceId,
+				chain.size() - 3, search);
+	}
+
+	/**
+	 * Where a folder sits, as {@link MatterLocator#locateAll} finds it
+	 *
+	 * @param position where the folder sits
+	 * @param parentIds the ids of its live parents, root first, as CE's
+	 *        {@code FolderDAO.findParents} gives them; empty for the root
+	 */
+	public record Located(FolderPosition position, List<Long> parentIds) {
+
+		/**
+		 * @param folderId a folder's id
+		 * @return whether that folder is one of the parents, as CE's
+		 *         {@code FolderDAO.isInPath} answers
+		 */
+		public boolean isInside(long folderId) {
+			return parentIds.contains(folderId);
+		}
+	}
+
+	/** Ids per query, to stay under the databases' limits on a list */
+	private static final int CHUNK = 500;
+
+	/**
+	 * The live folders of a chunk of ids and all their live parents, walked up
+	 * by id in one query. The walk stops at the root, at a folder that is its
+	 * own parent and at a parent that is deleted or missing, as CE's
+	 * {@code findParents} does.
+	 */
+	private static final String UP = """
+			with recursive up (ld_id, ld_parentid, ld_type) as (
+			    select ld_id, ld_parentid, ld_type
+			      from ld_folder
+			     where ld_id in (:ids)
+			       and ld_deleted = 0
+			  union
+			    select f.ld_id, f.ld_parentid, f.ld_type
+			      from up
+			      join ld_folder f on f.ld_id = up.ld_parentid
+			     where up.ld_id <> up.ld_parentid
+			       and up.ld_id <> :root
+			       and f.ld_deleted = 0
+			)
+			select ld_id, ld_parentid, ld_type from up
+			""";
+
+	/**
+	 * {@link #locate(long)} for many folders, such as a search's hits, in a
+	 * query per {@value #CHUNK} ids and their matters in a few more. Nothing is
+	 * kept between calls, nor taken from {@link #remember(Map)}.
+	 *
+	 * @param folderIds the folders' ids
+	 * @return where each live folder sits, by its id, with its parents; a
+	 *         folder that doesn't exist or is deleted has no entry
+	 * @throws PersistenceException error at data layer
+	 */
+	public Map<Long, Located> locateAll(Collection<Long> folderIds) throws PersistenceException {
+		List<Long> ids = new ArrayList<>(new LinkedHashSet<>(folderIds));
+		// Each row's parent and type, by id
+		Map<Long, long[]> rows = new HashMap<>();
+		NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(Context.get(DataSource.class));
+		for (int from = 0; from < ids.size(); from += CHUNK)
+			jdbc.query(UP, Map.of("ids", ids.subList(from, Math.min(from + CHUNK, ids.size())), "root",
+					Folder.ROOTID), rs -> {
+						rows.put(rs.getLong(1), new long[] { rs.getLong(2), rs.getInt(3) });
+					});
+
+		Map<Long, List<Link>> chains = new LinkedHashMap<>();
+		Set<Long> workspaceIds = new HashSet<>();
+		for (long id : ids) {
+			long[] row = rows.get(id);
+			if (row == null)
+				continue;
+			List<Link> chain = new ArrayList<>();
+			chain.add(new Link(id, (int) row[1]));
+			// As findParents: up to the root, or a folder that is its own parent; at most every row, if they loop
+			long current = id;
+			for (int step = 0; step <= rows.size(); step++) {
+				long parentId = rows.get(current)[0];
+				long[] parent = rows.get(parentId);
+				if (current == Folder.ROOTID || current == parentId || parent == null)
+					break;
+				chain.add(0, new Link(parentId, (int) parent[1]));
+				current = parentId;
+			}
+			chains.put(id, chain);
+			if (chain.size() > 2)
+				workspaceIds.add(chain.get(2).id());
+		}
+
+		Map<Long, Matter> matters = MatterDAO.get().findByFolderIds(workspaceIds);
+		Map<Long, Located> located = new HashMap<>();
+		for (Map.Entry<Long, List<Link>> entry : chains.entrySet()) {
+			List<Link> chain = entry.getValue();
+			Link folder = chain.get(chain.size() - 1);
+			boolean search = folder.type() == HealdanConstants.FOLDER_TYPE_SEARCH;
+			long parentId = rows.get(folder.id())[0];
+			FolderPosition position = folder.id() == Folder.ROOTID || folder.id() == parentId
+					? position(Kind.ROOT, null, null, null, -1, search)
+					: classify(chain, search, matters::get);
+			located.put(folder.id(),
+					new Located(position, chain.subList(0, chain.size() - 1).stream().map(Link::id).toList()));
+		}
+		return located;
 	}
 
 	private static FolderPosition position(Kind kind, Long storeId, Matter matter, Long workspaceId, int depth,
