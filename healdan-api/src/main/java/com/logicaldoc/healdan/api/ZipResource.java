@@ -8,7 +8,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -26,7 +30,9 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.api.model.ZipPlanView;
+import com.logicaldoc.healdan.matter.MatterLocator;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
@@ -68,23 +74,30 @@ public class ZipResource {
 	}
 
 	/**
-	 * The archive, streamed. Every check is made, and the first document's
-	 * file opened, before the answer starts, so storage that can't be reached
-	 * is a {@code 503}, never a {@code 200} that stops short; a file that
-	 * fails after that cuts the archive short. Each document is recorded as
-	 * downloaded once its file is in the archive, and each folder named as
-	 * exported before the first byte. {@code HEAD} answers the headers alone,
-	 * opening and recording nothing.
+	 * The archive, streamed. Every check is made before the answer starts, and
+	 * storage is tried there too: the first document's file is opened, and
+	 * kept for the body ({@link HeldStreams}), and the first file of each other
+	 * Store the archive takes from is opened and closed again, as each Store
+	 * has a storage backend of its own. Storage that can't be reached is then
+	 * a {@code 503}, never a {@code 200} that stops short. A file that fails
+	 * after the answer began cuts it short: the archive is left unfinished,
+	 * with no central directory, and the connection closed with no end to the
+	 * body ({@link ConnectionAbort}), so the browser shows a failed download.
+	 * Each document is recorded as downloaded once its file is in the archive,
+	 * and each folder that goes in as exported before the first byte.
+	 * {@code HEAD} answers the headers alone, opening and recording nothing.
 	 *
 	 * @param docNumbers the doc #s to put at the archive's top
 	 * @param folderIds the folders to put in, each under its own name
 	 * @param request the request, to tell a {@code HEAD}
+	 * @param response the servlet's response, to close its connection on a
+	 *        failure partway
 	 * @return the archive, as an attachment
 	 */
 	@GET
 	@Produces(MediaType.WILDCARD)
 	public Response download(@QueryParam("doc") List<String> docNumbers, @QueryParam("folder") List<String> folderIds,
-			@Context Request request) {
+			@Context Request request, @Context HttpServletResponse response) {
 		// JAX-RS answers HEAD with this method too
 		boolean head = HttpMethod.HEAD.equals(request.getMethod());
 		Caller caller = Caller.current();
@@ -97,15 +110,53 @@ public class ZipResource {
 				// No body
 			}, ZIP).header(HttpHeaders.CONTENT_DISPOSITION, disposition).build();
 
-		// Opened before the answer starts. The body closes it
 		ZipPlan.Entry first = plan.entries().stream().filter(e -> !e.folder()).findFirst().orElse(null);
-		InputStream firstStream = first == null ? null : DocumentResource.openStream(resource(first.document()));
+		// Held, so it's closed at the request's end if the body never takes it
+		InputStream firstStream = first == null ? null
+				: HeldStreams.hold(DocumentResource.openStream(resource(first.document())));
+		tryEachStore(plan, first);
 
 		for (Folder folder : plan.folders())
 			recordExport(folder, user, session);
 
-		StreamingOutput body = out -> write(plan, first, firstStream, out, user, session);
+		StreamingOutput body = out -> write(plan, first, firstStream, out, response, user, session);
 		return Response.ok(body, ZIP).header(HttpHeaders.CONTENT_DISPOSITION, disposition).build();
+	}
+
+	/**
+	 * Opens and closes again the first file of each Store the archive takes
+	 * from, but the first document's, which is open already: a Store's files
+	 * are on its storage backend, so one that can't be reached is answered
+	 * {@code 503} before the first byte. Each is closed at once, as a stream
+	 * left waiting while other files are sent could be closed by the far end.
+	 */
+	private static void tryEachStore(ZipPlan plan, ZipPlan.Entry first) {
+		Map<Long, Long> storeOfFolder = new HashMap<>();
+		Set<Long> tried = new HashSet<>();
+		try {
+			for (ZipPlan.Entry entry : plan.entries()) {
+				if (entry.folder())
+					continue;
+				long folderId = entry.document().getFolder().getId();
+				Long store = storeOfFolder.get(folderId);
+				if (store == null) {
+					Long located = MatterLocator.get().locate(folderId).storeId();
+					store = located != null ? located : Long.valueOf(-1L);
+					storeOfFolder.put(folderId, store);
+				}
+				if (!tried.add(store) || entry == first)
+					continue;
+				// Opened, the Store's storage answers; one that can't be is answered as the first file's would be
+				InputStream probe = DocumentResource.openStream(resource(entry.document()));
+				try {
+					probe.close();
+				} catch (IOException e) {
+					log.debug("Couldn't close a file opened to try its storage", e);
+				}
+			}
+		} catch (PersistenceException e) {
+			throw new IllegalStateException("Can't tell which Stores a ZIP takes from", e);
+		}
 	}
 
 	private static ZipPlan plan(List<String> docNumbers, List<String> folderIds, User user) {
@@ -147,12 +198,17 @@ public class ZipResource {
 	/**
 	 * Writes the archive: each entry in turn, a folder's as a name ending in
 	 * {@code /}, a document's with its current file, recorded as downloaded
-	 * once it's in. The first document's file comes already open.
+	 * once it's in. The first document's file comes already open. A file that
+	 * can't be opened or read cuts the archive short ({@link #cutShort}); a
+	 * failure to write, the client gone, goes up as it is, the archive left
+	 * unfinished too.
 	 */
-	private static void write(ZipPlan plan, ZipPlan.Entry first, InputStream firstStream, OutputStream out, User user,
-			Session session) throws IOException {
+	private static void write(ZipPlan plan, ZipPlan.Entry first, InputStream firstStream, OutputStream out,
+			HttpServletResponse response, User user, Session session) throws IOException {
 		InputStream waiting = firstStream;
-		try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
+		Unfinished zip = new Unfinished(out);
+		boolean finished = false;
+		try {
 			for (ZipPlan.Entry entry : plan.entries()) {
 				if (entry.folder()) {
 					zip.putNextEntry(new ZipEntry(entry.path() + "/"));
@@ -162,7 +218,7 @@ public class ZipResource {
 				Document document = entry.document();
 				InputStream in;
 				if (entry == first) {
-					in = waiting;
+					in = HeldStreams.release(waiting);
 					waiting = null;
 				} else {
 					in = open(document);
@@ -172,27 +228,93 @@ public class ZipResource {
 					if (document.getLastModified() != null)
 						file.setTime(document.getLastModified().getTime());
 					zip.putNextEntry(file);
-					in.transferTo(zip);
+					copy(in, zip, document);
 					zip.closeEntry();
 				}
 				DocumentResource.recordDownload(document, user, session);
 			}
+			zip.close();
+			finished = true;
+		} catch (FileFailed e) {
+			cutShort(e, out, response);
 		} finally {
+			if (!finished)
+				zip.abandon();
 			if (waiting != null)
-				waiting.close();
+				HeldStreams.release(waiting).close();
+		}
+	}
+
+	/** Copies a file into the archive, telling a failure to read it from a failure to write */
+	private static void copy(InputStream in, OutputStream zip, Document document) throws IOException {
+		byte[] buffer = new byte[64 * 1024];
+		while (true) {
+			int read;
+			try {
+				read = in.read(buffer);
+			} catch (IOException | RuntimeException e) {
+				throw new FileFailed(document, e);
+			}
+			if (read < 0)
+				return;
+			zip.write(buffer, 0, read);
 		}
 	}
 
 	/**
-	 * @return the document's current file
-	 * @throws IOException if it can't be opened, which cuts the archive short
+	 * Ends an archive cut short by a file: what was written goes to the
+	 * client, unfinished, and the connection is closed with no end to the
+	 * body, so the browser shows a failed download. Nothing is thrown: CXF
+	 * would write its error answer after the archive's bytes and end the body
+	 * as if it were whole.
 	 */
-	private static InputStream open(Document document) throws IOException {
+	private static void cutShort(FileFailed failure, OutputStream out, HttpServletResponse response) {
+		log.warn("A ZIP was cut short: the file of document {} couldn't be read: {}", failure.docId,
+				failure.getCause().toString());
+		try {
+			out.flush();
+		} catch (IOException e) {
+			log.debug("Couldn't send the start of a ZIP cut short", e);
+		}
+		if (!ConnectionAbort.closeNow(response))
+			log.debug("The connection of a ZIP cut short couldn't be closed, so its body ends unfinished");
+	}
+
+	/**
+	 * @return the document's current file
+	 * @throws FileFailed if it can't be opened
+	 */
+	private static InputStream open(Document document) throws FileFailed {
 		try {
 			return DocumentResource.openStream(resource(document));
-		} catch (IllegalStateException e) {
-			log.warn("A ZIP was cut short: the file of document {} can't be read", document.getId());
-			throw new IOException(e.getMessage(), e.getCause());
+		} catch (RuntimeException e) {
+			throw new FileFailed(document, e.getCause() != null ? e.getCause() : e);
+		}
+	}
+
+	/** A document's file that couldn't be opened or read partway through the archive */
+	private static final class FileFailed extends IOException {
+
+		private static final long serialVersionUID = 1L;
+
+		final long docId;
+
+		FileFailed(Document document, Throwable cause) {
+			super("The file of document " + document.getId() + " couldn't be read", cause);
+			this.docId = document.getId();
+		}
+	}
+
+	/** A ZIP that can be left unfinished: no central directory, which only a whole archive has */
+	private static final class Unfinished extends ZipOutputStream {
+
+		Unfinished(OutputStream out) {
+			super(out, StandardCharsets.UTF_8);
+		}
+
+		/** Frees the compressor and writes nothing more */
+		void abandon() {
+			def.end();
 		}
 	}
 

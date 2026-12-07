@@ -81,7 +81,7 @@ anything for.
 | D18 | Copying a folder with things inside the person can't use | **(call)** They are left out and counted, as in a ZIP. A move refuses instead, as moving hidden things is dangerous; leaving them out of a copy isn't. |
 | D19 | A matter's own folder | **(call)** Its permissions can be changed in the User app too, by someone with Security on it, under the Admin app's rules (the owner's row stays, everyone on it must be able to see the Store). Without that a matter's owners couldn't add a person to the matter, as no folder inside may grant what the matter's own folder doesn't. |
 | D20 | Document copy's permission on the target | **(call)** Write on the target folder, as filing and moving a document need. A folder copy needs Add, as a folder move does, and Write too when the tree holds a document the person can copy, as its documents are filed into folders that follow the target; a copy of folders alone needs only Add, as New Folder does. (In the session the owner was shown "Add" for both.) |
-| D21 | Limits | **(call)** A ZIP: at most 1,000 documents and 2 GB. A folder copy: at most 200 documents. Each is a setting in `hd_setting` with that default and no screen yet (#343). A folder copy also makes at most 1,000 folders, a fixed cap in the code rather than a setting (the final review). |
+| D21 | Limits | **(call)** A ZIP: at most 1,000 documents and 2 GB. A folder copy: at most 200 documents. Each is a setting in `hd_setting` with that default and no screen yet (#343). A folder copy also makes at most 1,000 folders, a fixed cap in the code rather than a setting (the final review), and a ZIP takes at most 1,000 folders, the same cap (the ZIP's task review). |
 | D22 | Classic-only servlets beside the page | **(call)** The block closes them to non-admins too (§10.2), not only the page, its RPC and its data. |
 
 ## 4. Approaches
@@ -295,12 +295,18 @@ would share a path get ` (2)`, ` (3)` before the extension.
 
 ### 8.3 Limits and the record (D21)
 
-- Over 1,000 documents or 2 GB of files, both answer `413 too-large`, saying the limit and the size asked for. The
-  settings are `zip.maxDocuments` and `zip.maxBytes`; the folder copy's (§7.2) is `copy.maxDocuments`.
+- Over 1,000 documents, 2 GB of files or 1,000 folders, the folders named included, both answer `413 too-large`. The
+  reading stops as soon as a limit is passed, as the folder copy's does (§7.2), so the answer says the limit and that
+  the selection holds more ("at least" a size for the files), not the whole size asked for, which only reading all
+  of it would give. The settings are `zip.maxDocuments` and `zip.maxBytes`; the folders' cap is the folder copy's
+  fixed one, not a setting; the folder copy's (§7.2) setting is `copy.maxDocuments`.
 - Each document that goes in is recorded as downloaded (`event.downloaded`, as `/content` records it), and each
   folder named gets LogicalDOC's folder event `EXPORTED`. Nothing is recorded for what was left out.
-- A file that fails once the stream has begun cuts the archive short, and the browser shows a failed download. That
-  can't be reported better from inside a stream.
+- Before the first byte the download opens the first document's file and the first file of each other Store it takes
+  from, as each Store has a storage backend of its own, so storage that can't be reached is a `503`.
+- A file that fails once the stream has begun cuts the archive short, and the browser shows a failed download: the
+  archive is left with no central directory, and the connection is closed with no end to the body (Tomcat's
+  `CLOSE_NOW`, as CXF would otherwise end the body cleanly). That can't be reported better from inside a stream.
 
 ### 8.4 In the app (D12)
 

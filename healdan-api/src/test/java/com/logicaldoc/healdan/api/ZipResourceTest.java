@@ -6,19 +6,26 @@ package com.logicaldoc.healdan.api;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 import org.apache.commons.io.FileUtils;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -40,6 +47,7 @@ import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.stamp.StampFixtures;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 import com.logicaldoc.util.spring.Context;
@@ -60,6 +68,10 @@ public class ZipResourceTest extends ApiTestCase {
 	private User clerk;
 
 	private User readOnly;
+
+	private Folder store;
+
+	private Folder workspace;
 
 	private Folder documents;
 
@@ -87,13 +99,13 @@ public class ZipResourceTest extends ApiTestCase {
 		readOnly = fx.user("readonly");
 		User boss = fx.user("boss", "admin");
 		Group partners = fx.group("partners");
-		Folder store = fx.store("Client Work");
+		store = fx.store("Client Work");
 		fx.grant(store, clerk.getUserGroup(), Permission.READ, Permission.DOWNLOAD, Permission.PREVIEW,
 				Permission.EXPORT);
 		fx.grant(store, readOnly.getUserGroup(), Permission.READ, Permission.PREVIEW, Permission.DOWNLOAD,
 				Permission.PRINT, Permission.EMAIL);
 		fx.grant(store, partners, Permission.READ, Permission.DOWNLOAD, Permission.EXPORT);
-		Folder workspace = FolderDAO.get()
+		workspace = FolderDAO.get()
 				.findById(fx.matter(fx.client(998, "Healdan"), 1, "Demo", store, "Documents").getFolderId(), true);
 		documents = FolderDAO.get().findByName(workspace, "Documents", Tenant.DEFAULT_ID, true).get(0);
 		oldDrafts = fx.folder(documents, "Old Drafts");
@@ -115,6 +127,11 @@ public class ZipResourceTest extends ApiTestCase {
 		fx.documentRow(three.getId(), clerk.getUserGroup().getId(), Permission.READ);
 		Context.get(CacheEvictor.class).evictDocuments(List.of(three.getId()));
 		token = signIn(clerk);
+	}
+
+	@After
+	public void putBackTheSeams() {
+		ZipPlan.maxFolders = FolderCopies.MAX_FOLDERS;
 	}
 
 	@Test
@@ -382,12 +399,222 @@ public class ZipResourceTest extends ApiTestCase {
 				assertTrue(item.path("canExport").booleanValue());
 	}
 
+	@Test
+	public void refusesOverTheFolderCap() {
+		// Old Drafts and Sub; Hidden, which Clerk can't read, doesn't count
+		ZipPlan.maxFolders = 2;
+		assertEquals(200, get("/api/v1/zip/plan?folder=" + oldDrafts.getId()).token(token).send().status());
+
+		ZipPlan.maxFolders = 1;
+		assertTooLarge("?folder=" + oldDrafts.getId());
+		// Documents alone make no folder
+		assertEquals(200, get("/api/v1/zip/plan" + query(List.of(one, two), List.of())).token(token).send().status());
+	}
+
+	@Test
+	public void aFileThatCantBeOpenedCutsTheArchiveShort() throws Exception {
+		failing(two, false);
+
+		ApiResponse zip;
+		try (LogCapture log = LogCapture.of(ZipResource.class)) {
+			zip = get("/api/v1/zip" + query(List.of(one, two, three), List.of(oldDrafts))).token(token).send();
+			assertTrue(log.lines().toString(), log.lines().stream()
+					.anyMatch(l -> l.startsWith("WARN") && l.contains("cut short") && l.contains("" + two.getId())));
+		}
+
+		// The answer had begun: what was sent stays, unfinished
+		assertEquals(200, zip.status());
+		assertUnfinished(zip);
+		assertEquals(1, downloads(one));
+		for (Document d : List.of(two, a, b))
+			assertEquals(0, downloads(d));
+		assertEquals(0, HeldStreams.count());
+	}
+
+	@Test
+	public void aFileThatBreaksPartwayCutsTheArchiveShort() throws Exception {
+		failing(two, true);
+
+		ApiResponse zip;
+		try (LogCapture log = LogCapture.of(ZipResource.class)) {
+			zip = get("/api/v1/zip" + query(List.of(one, two), List.of(oldDrafts))).token(token).send();
+			assertTrue(log.lines().toString(),
+					log.lines().stream().anyMatch(l -> l.startsWith("WARN") && l.contains("cut short")));
+		}
+
+		assertEquals(200, zip.status());
+		assertUnfinished(zip);
+		assertEquals(1, downloads(one));
+		assertEquals(0, downloads(two));
+	}
+
+	@Test
+	public void eachStoresStorageIsTriedBeforeTheFirstByte() throws Exception {
+		Folder second = fx.store("Second Store");
+		fx.grant(second, clerk.getUserGroup(), Permission.READ, Permission.DOWNLOAD);
+		Folder otherWorkspace = FolderDAO.get()
+				.findById(fx.matter(fx.client(999, "Other"), 7, "Elsewhere", second, "Documents").getFolderId());
+		Folder otherDocuments = FolderDAO.get().findByName(otherWorkspace, "Documents", Tenant.DEFAULT_ID, true)
+				.get(0);
+		Document elsewhere = fx.upload(otherDocuments, "elsewhere.txt", "in the second Store", fx.admin());
+		awaitAsyncWork();
+		List<Tracked> opened = new ArrayList<>();
+		swapStore(resource -> {
+			if (resource.getDocId() == elsewhere.getId())
+				throw new StorageUnreachableException("Smoke", true, new IOException("down"));
+			return null;
+		}, opened);
+
+		ApiResponse refused = get("/api/v1/zip" + query(List.of(one, two, elsewhere), List.of())).token(token)
+				.send();
+
+		assertEquals(refused.toString(), 503, refused.status());
+		assertEquals("storage-unreachable", refused.code());
+		for (Document d : List.of(one, two, elsewhere))
+			assertEquals(0, downloads(d));
+		// The first file, opened before the answer, was closed with the request
+		assertEquals(1, opened.size());
+		assertTrue(opened.get(0).closed);
+		assertEquals(0, HeldStreams.count());
+	}
+
+	@Test
+	public void storesThatAnswerAreTriedAndTheArchiveIsWhole() throws Exception {
+		List<Tracked> opened = new ArrayList<>();
+		swapStore(resource -> null, opened);
+
+		ApiResponse zip = get("/api/v1/zip" + query(List.of(one, two), List.of(oldDrafts))).token(token).send();
+
+		assertEquals(200, zip.status());
+		assertEquals(6, entries(zip).size());
+		// One Store: the first file alone was opened before the answer, then each file once
+		assertEquals(4, opened.size());
+		for (Tracked stream : opened)
+			assertTrue(stream.closed);
+	}
+
+	@Test
+	public void storeAndMatterFolderSayCanExport() throws Exception {
+		String as = signIn(readOnly);
+		for (Folder folder : List.of(store, workspace)) {
+			JsonNode mine = get("/api/v1/folders/" + folder.getId()).token(token).send().json();
+			JsonNode theirs = get("/api/v1/folders/" + folder.getId()).token(as).send().json();
+			assertTrue(folder.getName(), mine.path("canExport").booleanValue());
+			assertFalse(folder.getName(), theirs.path("canExport").booleanValue());
+			// Neither is renamed, moved or deleted here, as before
+			for (JsonNode view : List.of(mine, theirs))
+				for (String flag : List.of("canRename", "canMove", "canDelete", "canFile"))
+					assertFalse(folder.getName() + " " + flag, view.path(flag).booleanValue());
+		}
+		// An administrator's flags on them are as before too
+		JsonNode admin = get("/api/v1/folders/" + workspace.getId()).token(signInAdmin()).send().json();
+		assertTrue(admin.path("canExport").booleanValue());
+		for (String flag : List.of("canRename", "canMove", "canDelete", "canFile"))
+			assertFalse(flag, admin.path(flag).booleanValue());
+	}
+
 	private void assertTooLarge(String query) {
 		for (String route : List.of("/api/v1/zip/plan", "/api/v1/zip")) {
 			ApiResponse refused = get(route + query).token(token).send();
 			assertEquals(refused.toString(), 413, refused.status());
 			assertEquals("too-large", refused.code());
 		}
+	}
+
+	/** A stream the swapped Store gave, and whether it was closed */
+	private static final class Tracked extends FilterInputStream {
+
+		boolean closed;
+
+		Tracked(InputStream in) {
+			super(in);
+		}
+
+		@Override
+		public void close() throws IOException {
+			closed = true;
+			super.close();
+		}
+	}
+
+	/** What the swapped Store does with a resource before reading it: a stream to give, or null to read it */
+	@FunctionalInterface
+	private interface Fault {
+		InputStream apply(StoreResource resource) throws IOException;
+	}
+
+	/**
+	 * Puts a Store in place of the test's that reads as it does, but for what
+	 * the fault gives, and keeps each stream it gives
+	 */
+	private void swapStore(Fault fault, List<Tracked> opened) {
+		DefaultListableBeanFactory beans = ((GenericApplicationContext) context).getDefaultListableBeanFactory();
+		String name = beans.getBeanNamesForType(Store.class)[0];
+		FSStore real = (FSStore) beans.getBean(name);
+		FSStore swapped = new FSStore() {
+			@Override
+			public InputStream getStream(StoreResource resource) throws IOException {
+				InputStream given = fault.apply(resource);
+				Tracked stream = new Tracked(given != null ? given : real.getStream(resource));
+				opened.add(stream);
+				return stream;
+			}
+		};
+		swapped.setId(real.getId());
+		beans.destroySingleton(name);
+		beans.registerSingleton(name, swapped);
+	}
+
+	/**
+	 * Makes a document's file fail: to open, or partway, after its first
+	 * bytes
+	 */
+	private void failing(Document document, boolean partway) {
+		swapStore(resource -> {
+			if (resource.getDocId() != document.getId())
+				return null;
+			if (!partway)
+				throw new IOException("The file isn't there");
+			return new InputStream() {
+				private int given;
+
+				@Override
+				public int read() throws IOException {
+					if (given++ < 4)
+						return 'x';
+					throw new IOException("The read broke off");
+				}
+			};
+		}, new ArrayList<>());
+	}
+
+	/** The answer is no whole ZIP: no central directory, which only a finished archive has */
+	private static void assertUnfinished(ApiResponse zip) throws IOException {
+		byte[] body = zip.body();
+		assertTrue("Nothing was sent", body.length > 0);
+		assertFalse("A central directory was written", contains(body, new byte[] { 'P', 'K', 1, 2 }));
+		assertFalse("The archive was ended", contains(body, new byte[] { 'P', 'K', 5, 6 }));
+		Path file = Files.createTempFile(Path.of("target"), "cut", ".zip");
+		try {
+			Files.write(file, body);
+			try (ZipFile whole = new ZipFile(file.toFile())) {
+				fail("It opened as a whole ZIP, of " + whole.size() + " entries");
+			} catch (ZipException e) {
+				// No end of central directory: not a whole archive
+			}
+		} finally {
+			Files.deleteIfExists(file);
+		}
+	}
+
+	private static boolean contains(byte[] body, byte[] signature) {
+		outer: for (int i = 0; i + signature.length <= body.length; i++) {
+			for (int j = 0; j < signature.length; j++)
+				if (body[i + j] != signature[j])
+					continue outer;
+			return true;
+		}
+		return false;
 	}
 
 	/**

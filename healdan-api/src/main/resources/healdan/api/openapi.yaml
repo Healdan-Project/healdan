@@ -2925,15 +2925,21 @@ paths:
            Download.
         4. `413 too-large` when the documents that go in are more than the
            server's limit, 1,000 unless an administrator set
-           `zip.maxDocuments`, or their files more than 2 GB
-           (2,147,483,648 bytes) unless an administrator set `zip.maxBytes`.
-           What's left out doesn't count. The `detail` says the limit.
+           `zip.maxDocuments`, their files more than 2 GB
+           (2,147,483,648 bytes) unless an administrator set `zip.maxBytes`,
+           or the folders that go in more than 1,000, the folders named
+           included, a fixed cap. What's left out doesn't count. The reading
+           stops at the limit, so the `detail` says the limit and that the
+           selection holds more, not its whole size.
         5. `403 forbidden` with `cause` `no-download` when nothing would go
            in.
-        6. `503 storage-unreachable` when the first document's file is in
-           storage that can't be reached right now, as for
-           `getDocumentContent`. A file that fails once the archive has
-           begun cuts it short, and the client sees a failed download.
+        6. `503 storage-unreachable` when storage can't be reached right now,
+           as for `getDocumentContent`: the first document's file is opened,
+           and the first file of each other Store the archive takes from, as
+           each Store has a storage backend of its own. A file that fails
+           once the archive has begun cuts it short: the archive is left
+           with no central directory and the connection is closed with no
+           end to the body, so the client sees a failed download.
 
         Each document that goes in is recorded as downloaded once its file
         is in the archive, as `getDocumentContent` records one, and each

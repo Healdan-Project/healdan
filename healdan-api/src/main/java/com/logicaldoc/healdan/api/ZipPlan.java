@@ -39,8 +39,11 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
  * without the Export permission; a search folder is left out instead, as it
  * holds no documents of its own;</li>
  * <li>{@code 413 too-large} as soon as the documents that go in are more than
- * {@link HealdanSettings#zipMaxDocuments()}, or their files more than
- * {@link HealdanSettings#zipMaxBytes()}: the reading stops there;</li>
+ * {@link HealdanSettings#zipMaxDocuments()}, their files more than
+ * {@link HealdanSettings#zipMaxBytes()}, or the folders that go in more than
+ * the folder copy's fixed cap, {@link FolderCopies#MAX_FOLDERS}, the ones
+ * named included: the reading stops there, so the refusal says the limit and
+ * "more", not the whole size;</li>
  * <li>{@code 403 forbidden} with {@code cause} {@code no-download} when
  * nothing would go in: no document and no folder.</li>
  * </ol>
@@ -58,6 +61,9 @@ final class ZipPlan {
 
 	/** The most doc #s and folder ids a request names together */
 	static final int MAX_ITEMS = 200;
+
+	/** Test seam: the cap on folders, {@link FolderCopies#MAX_FOLDERS} but in a test that sets it lower */
+	static volatile int maxFolders = FolderCopies.MAX_FOLDERS;
 
 	/** The archive's name for anything but one folder alone */
 	static final String DOCUMENTS = "Documents.zip";
@@ -101,6 +107,8 @@ final class ZipPlan {
 
 		final long maxBytes = HealdanSettings.get().zipMaxBytes();
 
+		final int folderCap = maxFolders;
+
 		final List<Entry> entries = new ArrayList<>();
 
 		/** Paths are kept apart without regard to case, as a computer that unpacks the archive may ignore it */
@@ -111,6 +119,9 @@ final class ZipPlan {
 		long bytes;
 
 		int leftOut;
+
+		/** The folders that go in so far, the ones named included */
+		int folders;
 
 		Walk(User user) {
 			this.user = user;
@@ -137,6 +148,10 @@ final class ZipPlan {
 
 		/** Puts a folder in, with what the caller can use inside it */
 		void folder(String parentPath, Folder folder) throws PersistenceException {
+			if (++folders > folderCap)
+				throw new ApiProblem(413, "too-large",
+						"A ZIP can take at most %s folders, and this selection holds more that you can download."
+								.formatted(String.format(Locale.ROOT, "%,d", folderCap)));
 			String path = ZipNames.folder(parentPath, folder.getName(), taken);
 			entries.add(new Entry(path, null));
 

@@ -68,7 +68,8 @@ public class ApiServlet extends CXFNonSpringServlet {
 	 * request after another. Only here is it cleared, so that a streamed body
 	 * (a document's content) still has its caller. The admin API's address
 	 * ({@link AdminContext}) goes with it, here only too, so an export's
-	 * streamed body still has it.
+	 * streamed body still has it, and so does what a route opened for its
+	 * body ({@link HeldStreams}), closed if the body didn't take it.
 	 */
 	@Override
 	protected void invoke(HttpServletRequest request, HttpServletResponse response) throws ServletException {
@@ -83,5 +84,7 @@ public class ApiServlet extends CXFNonSpringServlet {
 	private static void clear() {
 		TokenFilter.clear();
 		AdminContext.clear();
+		// What a streamed body didn't take, such as a ZIP's first file when the answer never began
+		HeldStreams.closeAll();
 	}
 }

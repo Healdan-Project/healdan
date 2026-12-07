@@ -930,14 +930,18 @@ The checks run in this order, before the first byte, and the first that fails gi
 3. the Export permission on each folder named (`403 forbidden`, with `cause` `no-export`); documents alone need only
    Download;
 4. more documents that go in than the limit, 1,000 unless an administrator sets `zip.maxDocuments` in `hd_setting`,
-   or more bytes of their files than 2 GB (2,147,483,648) unless an administrator sets `zip.maxBytes` (`413
-   too-large`, the `detail` saying the limit); what's left out doesn't count, and the reading stops at the limit;
+   more bytes of their files than 2 GB (2,147,483,648) unless an administrator sets `zip.maxBytes`, or more than
+   1,000 folders that go in, the folders named included, a fixed cap as a folder's copy has (`413 too-large`); what's
+   left out doesn't count, and the reading stops at the limit, so the `detail` says the limit and that the selection
+   holds more, not its whole size;
 5. nothing that would go in (`403 forbidden`, with `cause` `no-download`);
-6. for the download, the first document's file in storage that can't be reached right now (`503
-   storage-unreachable`), as for a single document's content.
+6. for the download, storage that can't be reached right now (`503 storage-unreachable`), as for a single
+   document's content: the first document's file is opened, and so is the first file of each other Store the archive
+   takes from, as each Store keeps its files on a storage backend of its own.
 
-A file that fails once the archive has begun cuts it short, and the browser shows a failed download: that can't be
-said better from inside a stream. Each document that goes in is recorded as downloaded once its file is in the archive,
+A file that fails once the archive has begun cuts it short: the archive is left unfinished, with no central
+directory, and the connection is closed with no end to the body, so the browser shows a failed download rather than a
+whole one with files missing. That can't be said better from inside a stream. Each document that goes in is recorded as downloaded once its file is in the archive,
 as `/content` records one, and each folder named gets LogicalDOC's folder event `EXPORTED`. Nothing is recorded for
 what's left out, nor for a `HEAD`, which answers the headers alone.
 
