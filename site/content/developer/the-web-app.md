@@ -19,7 +19,7 @@ Router and TanStack Query do the work, and every package version in `package.jso
 |---|---|
 | `packages/api` | `@healdan/api`: the client for `/api/v1`, with its types generated from `healdan-api`'s `openapi.yaml` by `npm run generate`, and the admin API's from `openapi-admin.yaml`, exported as `adminPaths` and `adminComponents` (the generated files aren't committed). A change to a contract that breaks an app fails the type check |
 | `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the colour, type and spacing settings, the icons, and the string catalogue |
-| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters. It registers no router |
+| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters, and in `access/` who can use a folder or a document, which both apps draw (the levels, `AccessRows` with its level picker, a `labelledBy` for a table its heading names, and an `AccessLimit` that greys what the parent doesn't allow, and Add Person or Group, whose two `Search`es take `(q, signal)` so a search nobody waits for is called off, and its pause, `TYPING_DELAY_MS`). It registers no router |
 | `apps/user` | the User app: its frame (top bar, left pane), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
 | `apps/signin` | `@healdan/signin`, the sign-in page (see [The Sign-In Page](#the-sign-in-page)) |
@@ -313,7 +313,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   each time the rows change, and a short list whose run has stopped has its end in view, so without that the list
   would read on over nothing, or ask a failing server again and again. `lists/useWords(q, send)` is such a list's
   words field: what's typed shows at once and goes into the address, trimmed, once the typing pauses
-  (`TYPING_DELAY_MS`, 150 ms, in `pickers/typing.ts`), and the field follows the address when something else changes
+  (`TYPING_DELAY_MS`, 150 ms, in `@healdan/shell`'s `access/typing.ts`, which the app's `pickers/typing.ts`
+  re-exports), and the field follows the address when something else changes
   it, as the left pane's entry does. `lists/useChosen(id)` holds what was picked for a filter, shown at once while the
   address, which names it by id, follows a moment later, so a picker doesn't wait for the address with its list open:
   the Matters list's Client and Owner and the Users list's Group.
@@ -333,9 +334,11 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   reason said in place of its Remove, carry a `tag` or a `note`, and be `linked` to the group's page; `adding={false}`
   offers no group to add, as to a read-only account. Stores and templates are plain menus.
 - **The Workspace Editor** is `workspace/`: `WorkspaceEditor.tsx` (the tree, the chosen folder's panels, the dialogs and
-  the questions), `FolderTree.tsx`, `AccessPanel.tsx` with `AddPersonOrGroup.tsx`, `EveryPermission.tsx`, `levels.ts`
-  and `grants.ts`, `PropertiesPanel.tsx`, `SearchFolderPanel.tsx` and `FolderDialogs.tsx`, beside `queries.ts`
-  (`workspaceKeys`), `tree.ts`, `text.ts` and `edits.ts`. Each panel tells the editor whether it's `clean`, `dirty` or
+  the questions), `FolderTree.tsx`, `AccessPanel.tsx` (which draws `@healdan/shell`'s `AccessRows` and
+  `AddPersonOrGroup`, from `packages/shell/src/access/`) with `EveryPermission.tsx`, `levels.ts` and `grants.ts` (thin
+  wrappers over the shell's, for a folder's levels and the admin route's exact flags), `PropertiesPanel.tsx`,
+  `SearchFolderPanel.tsx` and `FolderDialogs.tsx`, beside `queries.ts` (`workspaceKeys`), `tree.ts`, `text.ts` and
+  `edits.ts`. Each panel tells the editor whether it's `clean`, `dirty` or
   `saving` (`edits.ts`' `useEditState`), which the questions before choosing another folder and before leaving the page
   read. While a panel saves, its fields are in a disabled `<fieldset>` (and `DatePicker` takes `isDisabled`, as React
   Aria's date segments aren't form controls), and it cancels the folder's queries before it writes the answer into the
@@ -777,7 +780,7 @@ Download, Copy Link and, while the document is free, Check Out, from `useDocumen
 `HoldInfo`, with `CheckoutControls`' labelled Check In, Release…, Unlock or Unlock… inside its box, all in a tinted header; then `@healdan/ui`'s `Tabs`
 (React Aria's tabs, drawn as the helper's segmented control): **Properties**, with **Edit Properties**, an icon, at its
 top right, `Properties` or the form under it, and at its foot `details/Links.tsx`, and **Versions**, with `useVersions`'s
-`total` in brackets once it's known. Only the selected tab's panel is drawn, except Properties while its form is open: `Tabs`' `keepMounted`
+`total` in brackets once it's known, and **Access** (`access/AccessTab.tsx`). Only the selected tab's panel is drawn, except Properties while its form is open: `Tabs`' `keepMounted`
 keeps it mounted, hidden and inert, so what's typed in it stays while the person looks at Versions. The tab is `details/DetailsTab.tsx`'s,
 a context in the frame, so it stays as the person left it while each document's panel comes and goes, and a page
 load starts on Properties; a `version` (a `#` that named one) switches it to Versions, and the filing tray's **Edit**
@@ -805,6 +808,21 @@ Documents search's layout, with no sort), selected, with its details beside it o
 version marked. `useSelection` takes the number from the address on this route. A `404` shows "No document # 10388 that you can see.", the same for a
 document that isn't there and one that can't be read, and says only the number as typed; a `400` shows the not-found
 view.
+
+**Who can use a document or a folder** is `access/` (user app gaps spec §9.6). `AccessTab.tsx` is the details' third
+tab: `AccessLists.tsx`'s **From the Folder {name}** (the folder's rows, at a folder's levels) and **Exceptions for
+This Document** (at a document's), or **None**, each table named by its heading, and **Change…** for `canChange`.
+`AccessProvider.tsx`, in `Frame`, draws the one dialog that Change…, **Permissions…** in More and a document's menu,
+and a folder's and a matter's menus (`usePermissionsAction`, for a folder of kind `matter` or `folder`, never a Store or a search folder) open,
+through `useAccess().open(...)`. `AccessDialog.tsx` reads the item again as it opens (`queries.ts`' `fresh`,
+`['folders', id, 'access']` or `['documents', n, 'access']`), so a change is made to what the server has now. A
+document's dialog edits only the exceptions; a folder's shows its rows, or those it follows with **Set Own
+Permissions**, and **Follow {parent}**, the parent being `useFolder(id).path`'s last but one, as the access view
+doesn't name it. Below a matter's own folder the parent's rows (`parentRows`) bound it: a level is allowed only when
+the parent's row for that same group or person holds all its permissions, and the finder greys out anyone the parent
+has no row for. A save is sent once at a time; its answer becomes the item's access, the folder's listing or the
+document's state is asked again, a toast says it's saved and the dialog closes. A `409` shows its `detail` in an alert
+and the dialog keeps its changes. Without `canChange` the dialog has no controls, only **Close**.
 
 ## Working with a Document
 
@@ -1092,7 +1110,10 @@ don't fit is an element of its own with a `tabindex` of -1, as Firefox and Chrom
 with nothing focusable in it (the options have none, as the focus stays in the box). `ComboBox.test.tsx` runs axe on a
 whole page with the list open, and fails if React Aria hides anything again. Enter with
 none under the arrow keys is `onSubmit`, which React Aria itself never reports (it only commits a custom value), so the
-wrapper reads the focused option from the combobox state. The scope follows the address (the start page and Recent's
+wrapper reads the focused option from the combobox state. An option with `isDisabled`, such as one Add Person or Group
+greys out with "Not on {parent}. Add them there first.", stays within the arrow keys' reach, so a screen reader says
+why: React Aria's per-item `disabledBehavior: 'selection'`, which `ListBoxItem` doesn't declare, so it's spread in
+(`ComboBox.test.tsx` checks it still holds). It's drawn with `data-unavailable`, and Enter on it does nothing. The scope follows the address (the start page and Recent's
 entries are Documents or their kind, `/search` names its own), and so do the words, so Back and a reload show them.
 `/` focuses the box unless the target is a field, an editable element, or the box is hidden from assistive technology,
 which React Aria does to everything outside a modal dialog.

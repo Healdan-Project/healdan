@@ -339,6 +339,16 @@ So a document's rows are **exceptions** to its folder's list. They can't shut ou
 document isn't bound by its folder's list either: an exception may let in a person who can't read the folder, who
 then finds the document by its doc # or a search, not by browsing (owner, M1 spec §7.3). The dialog says both.
 
+**Found while building, 2026-12-07: for the owner's decision.** LogicalDOC adds up the document's rows for all of a
+person's groups, and once any of their groups has a row on the document, the folder's list no longer counts for that
+person there. So an exception on a wide group reaches everyone in it: an exception that sets Everyone to Read Only
+leaves every member of Everyone at Read Only on that document, those who hold more through another group on the
+folder and the matter's owner included, unless an exception of their own (or of another group of theirs) gives them
+more. Someone who loses Security that way can't change it back; only the person making the change is protected, by
+rule 6. A search for a document's words also drops a document whose folder the person can't read, so someone let in
+by an exception alone finds it by its doc # or a link. The dialog's fixed sentence is unchanged; the User Guide says
+both.
+
 ### 9.2 Levels
 
 The Admin app's three, by exact match, anything else **Custom**:
@@ -400,6 +410,23 @@ difference being who may: an administrator there, a holder of Security here, and
 For a document: Security on it; rule 1, 2 and 6; no row that grants nothing (the listener's rule); stored with
 LogicalDOC's `PERMISSION` event, so its history shows it; and an admin record of its own kind,
 `document.access-changed`.
+
+Decided while building:
+
+- **P2 counts a person's groups (decided 2026-12-07 during the build).** A person's own row on a matter's own folder
+  passes P2 when the person reads the Store through any of their groups, whether or not their account is enabled; a
+  deleted account never passes (changed 2026-12-07 from "live and enabled", as a disabled account on a matter blocked
+  every later change of its permissions). It holds in both apps, and for a Store's change too: taking a
+  group off a Store is refused while a person on one of its matters reads the Store only through that group. Before,
+  only the owner's row passed this way, so rule 4 would have refused every person a holder added by name.
+- **Every exception includes Read (decided 2026-12-07 during the build).** On a document, each exception a save adds
+  or changes must grant Read, as under LogicalDOC's rule a row without it keeps its group out of what the folder lets
+  them read: "An exception must let {who} read the document: …". A row already stored that comes back unchanged may
+  stay, so one the Classic Interface left doesn't block every other change.
+- **No template's folder or search folder for a holder, in the service too (decided 2026-12-07 during the build).**
+  `FolderAccessService` refuses a holder (`AccessActor.HOLDER`) a template's folder and a search folder itself, as
+  `AccessDeniedException` (`403`), as well as the route answering `404` for them, so no other caller of the service
+  reaches them.
 
 ### 9.6 In the app
 

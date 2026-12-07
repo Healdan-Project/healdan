@@ -102,7 +102,7 @@ export const enUS = {
   'details.open': 'Open',
   'details.download': 'Download',
   'details.editProperties': 'Edit Properties',
-  'details.tabs': 'Properties and Versions',
+  'details.tabs': 'Properties, Versions and Access',
   'details.copyLink': 'Copy Link',
   'details.linkCopied': 'Link copied',
   'details.linkNotCopied': "The link couldn't be copied.",
@@ -667,6 +667,50 @@ export const enUS = {
   'reindex.title': 'Reindex',
   'reindex.counting': 'Counting the documents…',
   'reindex.tooMany': 'Reindex at most 1,000 documents at a time.',
+  // Who can use a folder or a document, in both apps (@healdan/shell's access/; User app gaps spec 9.2 and 9.6): the
+  // rows, their levels and Add Person or Group, the dialog's title and the lines it says. Custom with its count is in
+  // enUSPlurals.
+  'access.title': 'Who Can Use {name}',
+  'access.who': 'Person or Group',
+  'access.access': 'Access',
+  'access.levelFor': 'Access for {name}',
+  'access.level.read-only': 'Read Only',
+  'access.level.read-write': 'Read/Write',
+  'access.level.full-access': 'Full Access',
+  'access.level.custom': 'Custom',
+  'access.owner': 'Owner',
+  'access.remove': 'Remove {name}',
+  'access.removeColumn': 'Remove',
+  'access.add': 'Add Person or Group',
+  'access.find': 'Find a Person or Group',
+  'access.findPlaceholder': 'Name or username',
+  'access.findHint': "A group's name, or a person's name or username.",
+  'access.groups': 'Groups',
+  'access.people': 'People',
+  'access.setOwn': 'Set Own Permissions',
+  'access.follow': 'Follow {parent}',
+  'access.narrows': 'A folder inside can narrow this list, never widen it.',
+  'access.exceptionsLine':
+    "An exception changes one group's or person's access to this document. It can't keep out anyone the folder lets in: to do that, move the document to a folder they can't use.",
+  // A level a folder's parent doesn't grant, greyed out in the Access menu
+  'access.moreThan': 'More than {parent} allows',
+  'access.greyed': '{level} ({why})',
+  // Someone the parent doesn't have at all, who can't be added below a matter's own folder
+  'access.notOnParent': 'Not on {parent}. Add them there first.',
+  // The User app's Access tab, third in a document's details (spec 9.6), and the dialog it and Permissions… open
+  'access.tab': 'Access',
+  'access.fromFolder': 'From the Folder {name}',
+  'access.exceptions': 'Exceptions for This Document',
+  'access.none': 'None',
+  'access.change': 'Change…',
+  'access.menu': 'Permissions…',
+  'access.unavailable': "Who can use it isn't available right now.",
+  'access.own': 'This folder has its own permissions.',
+  'access.follows': 'This folder follows the permissions of {name}.',
+  'access.willFollow': 'Once saved, this folder follows the permissions of {parent}.',
+  'access.save': 'Save',
+  'access.close': 'Close',
+  'access.saved': 'Saved who can use {name}',
 } as const
 
 export type StringKey = keyof typeof enUS
@@ -786,6 +830,8 @@ export const enUSPlurals = {
   },
   'reindex.confirm': { one: 'Reindex {n} Document', other: 'Reindex {n} Documents' },
   'reindex.started': { one: 'Reindexing {n} document. [View Progress]', other: 'Reindexing {n} documents. [View Progress]' },
+  // A row that is none of the three levels, with how many permissions it holds (User app gaps spec 9.2)
+  'access.custom': { one: 'Custom ({n} permission)', other: 'Custom ({n} permissions)' },
 } as const
 
 export type PluralKey = keyof typeof enUSPlurals

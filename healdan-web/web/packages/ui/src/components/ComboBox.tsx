@@ -24,6 +24,11 @@ export interface ComboBoxOption {
   label: ReactNode
   /** Smaller and muted, at the end */
   meta?: ReactNode
+  /**
+   * Shown greyed out, and can't be picked: its `meta` says why. The arrow keys still reach it, so a screen reader reads
+   * that reason; Enter and a click on it pick nothing, and the list stays open.
+   */
+  isDisabled?: boolean
 }
 
 export interface ComboBoxSection {
@@ -53,8 +58,14 @@ export interface ComboBoxProps {
 }
 
 // Enter with no option under the arrow keys is the person's own words, which React Aria would only commit as a custom
-// value and never report; the state says whether an option has the focus.
-function SubmitInput({ onSubmit, closerRef, ...props }: { onSubmit: (text: string) => void; closerRef: MutableRefObject<(() => void) | null> } & Record<string, unknown>) {
+// value and never report; the state says whether an option has the focus. Enter on an option that can't be picked does
+// nothing at all: it's stopped before React Aria's own handler, which would otherwise close the list and lose the focus.
+function SubmitInput({
+  onSubmit,
+  closerRef,
+  unavailable,
+  ...props
+}: { onSubmit: (text: string) => void; closerRef: MutableRefObject<(() => void) | null>; unavailable: ReadonlySet<string> } & Record<string, unknown>) {
   const state = useContext(ComboBoxStateContext)
   // The caller's pick closes the list from outside the state
   useEffect(() => {
@@ -71,7 +82,35 @@ function SubmitInput({ onSubmit, closerRef, ...props }: { onSubmit: (text: strin
     state?.close()
     onSubmit(event.currentTarget.value)
   }
-  return <Input {...props} onKeyDown={onKeyDown} />
+  function onKeyDownCapture(event: KeyboardEvent<HTMLInputElement>) {
+    const focused = state?.selectionManager.focusedKey
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || focused == null || !unavailable.has(String(focused))) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  return <Input {...props} onKeyDownCapture={onKeyDownCapture} onKeyDown={onKeyDown} />
+}
+
+/**
+ * What keeps an option that can't be picked within the arrow keys' reach: React Aria's collections read an item's own
+ * `disabledBehavior`, and with `selection` it can't be chosen but can still have the focus (its ListKeyboardDelegate and
+ * SelectionManager check it). ListBoxItem doesn't declare the prop, so it's spread; ComboBox.test.tsx checks it holds.
+ * Otherwise the arrow keys pass a greyed-out option by, and a screen reader never hears why it is.
+ */
+const REACHABLE = { disabledBehavior: 'selection' } as const
+
+/**
+ * Says an option that can't be picked is unavailable, as `aria-disabled`, which a screen reader reads with it. React Aria
+ * sets the attribute only on an option it also takes out of the arrow keys' reach, and passes none of its own through
+ * ListBoxItem, so it's set here on the element; React leaves it, as the props it renders never name it.
+ */
+function markUnavailable(element: HTMLDivElement | null) {
+  element?.setAttribute('aria-disabled', 'true')
+}
+
+/** And takes the mark off an option that can be picked again, while it's drawn */
+function markAvailable(element: HTMLDivElement | null) {
+  element?.removeAttribute('aria-disabled')
 }
 
 // React Aria's mark for a layer it leaves shown when an overlay hides the rest of the page (its toasts' region carries it)
@@ -138,7 +177,9 @@ export function ListPopover({ layer, triggerRef, children }: { layer: HTMLElemen
 }
 
 /**
- * A text box that offers options as it is typed in (a React Aria ComboBox). The options are the caller's, grouped in
+ * A text box that offers options as it is typed in (a React Aria ComboBox). An option that can't be picked
+ * (`isDisabled`) stays within the arrow keys' reach through React Aria's per-item `disabledBehavior`, which ListBoxItem
+ * doesn't declare (REACHABLE): ComboBox.test.tsx pins it, so an upgrade of React Aria that drops it fails there. The options are the caller's, grouped in
  * named sections, and aren't filtered here: the caller decides what the text matches. Focus stays in the box, and the
  * arrow keys move through the options. The list comes right after the box in the page, so it is in the caller's landmark,
  * and the page around it stays shown to a screen reader while it's open (see ListPopover). It is drawn in a layer fixed
@@ -148,6 +189,7 @@ export function ListPopover({ layer, triggerRef, children }: { layer: HTMLElemen
 export function ComboBox({ value, onValueChange, sections, onSelect, onSubmit, inputRef, anchorRef, className, inputClassName, placeholder, ...labels }: ComboBoxProps) {
   const closerRef = useRef<(() => void) | null>(null)
   const [layer, layerElement] = useListLayer()
+  const unavailable = new Set(sections.flatMap((section) => section.options.filter((option) => option.isDisabled).map((option) => option.id)))
   return (
     <>
       <AriaComboBox
@@ -168,7 +210,7 @@ export function ComboBox({ value, onValueChange, sections, onSelect, onSubmit, i
         allowsCustomValue
         menuTrigger="input"
       >
-        <SubmitInput ref={inputRef} className={inputClassName} placeholder={placeholder} onSubmit={onSubmit} closerRef={closerRef} />
+        <SubmitInput ref={inputRef} className={inputClassName} placeholder={placeholder} onSubmit={onSubmit} closerRef={closerRef} unavailable={unavailable} />
         {/* Options worked out from the first character come in the same render as it, too late for React Aria */}
         <OpensWhenOptionsCome text={value} hasOptions={sections.length > 0} />
         <ListPopover layer={layer} triggerRef={anchorRef}>
@@ -178,7 +220,15 @@ export function ComboBox({ value, onValueChange, sections, onSelect, onSubmit, i
                 {section.showTitle !== false && <Header className={styles.heading}>{section.title}</Header>}
                 <Collection items={section.options}>
                   {(option: ComboBoxOption) => (
-                    <ListBoxItem id={option.id} textValue={option.textValue} className={styles.option}>
+                    <ListBoxItem
+                      id={option.id}
+                      textValue={option.textValue}
+                      isDisabled={option.isDisabled}
+                      {...(option.isDisabled ? REACHABLE : {})}
+                      ref={option.isDisabled ? markUnavailable : markAvailable}
+                      data-unavailable={option.isDisabled || undefined}
+                      className={styles.option}
+                    >
                       {option.icon}
                       <span className={styles.label}>{option.label}</span>
                       {option.meta !== undefined && <span className={styles.meta}>{option.meta}</span>}

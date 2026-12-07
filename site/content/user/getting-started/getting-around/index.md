@@ -172,7 +172,7 @@ whichever tab is showing, they have:
   for an administrator, **Unlock…** on anyone's lock: see
   [Checking Out and Checking In](../../documents/checking-out-and-checking-in/#in-the-app).
 
-Under them are two tabs, **Properties** and **Versions**:
+Under them are three tabs, **Properties**, **Versions** and **Access**:
 
 - **Properties:** Client, Matter, Class, Subclass, Author, Typist and Date Filed, and, for an email, From, To, Sent
   and Received. In search results, Recent lists and a document's own page (`/app/doc/` and its doc #) there is also
@@ -182,6 +182,8 @@ Under them are two tabs, **Properties** and **Versions**:
 - **Versions,** with how many there are in brackets: the document's timeline, newest first, each version once with
   its earlier snapshots folded under it, the newest tagged **Current**, and who saved each and when: see
   [Versions](../../documents/versions/).
+- **Access:** who can use the document, from its folder and through its own exceptions, and **Change…** if you can
+  change it: see [Folder and Document Permissions](../../working-with-matters/document-permissions/#a-documents-access).
 
 The arrow keys move between the tabs once one has the keyboard's focus. Click another document to see its details
 instead, on the same tab, or select several and the details close. The details start on **Properties** each time you

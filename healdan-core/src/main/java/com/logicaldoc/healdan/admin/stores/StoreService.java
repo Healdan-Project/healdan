@@ -426,8 +426,9 @@ public class StoreService {
 	 * @throws PersistenceException a refusal, a {@link HealdanRuleException} with its sentence: the actor isn't an
 	 *         administrator, the folder isn't a Store, a group no longer exists (a deleted group the Store already
 	 *         grants something may stay, so a change needn't take away what's there), or a group the change would
-	 *         shut out of the Store can read one of its live matters, the owner's own group passing while the owner
-	 *         could read the Store (P2; a matter that already let in a group the Store didn't stops no other change).
+	 *         shut out of the Store can read one of its live matters, a person's own group passing while the person
+	 *         could read the Store through any of their groups (P2, {@link PermissionRules#checkStoreP2}; a matter
+	 *         that already let in a group the Store didn't stops no other change).
 	 *         Or an error at data layer
 	 * @throws IllegalArgumentException for a group listed twice, or a null one
 	 */

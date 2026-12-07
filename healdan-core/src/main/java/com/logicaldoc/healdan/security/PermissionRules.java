@@ -65,7 +65,10 @@ import com.logicaldoc.util.spring.Context;
  * <li><b>P1</b>: inside a matter, a folder grants no group anything its parent
  * doesn't grant it, flag by flag.</li>
  * <li><b>P2</b>: every group that can read a matter's workspace can read its
- * Store; the owner's own group passes if the owner can read the Store.</li>
+ * Store; a person's own group passes if the person can read the Store through
+ * any of their groups, whether or not their account is enabled (a deleted
+ * account never passes: LogicalDOC deletes its own group and memberships), as
+ * a Store's list names groups only.</li>
  * <li><b>Narrowing</b>: when a folder's permissions narrow, the folders below
  * it narrow with it, so that P1 keeps holding.</li>
  * <li><b>Apply to subfolders</b>: CE's {@code applySecurityToTree} replaces
@@ -281,8 +284,10 @@ public class PermissionRules {
 	 * @param storeId the Store it is, or goes, in
 	 * @param ownerUserId the matter's owner, null if there is none yet
 	 * @return the groups that can read the workspace and not the Store, lowest
-	 *         id first; the owner's own group passes if the owner can read the
-	 *         Store
+	 *         id first; a person's own group passes if the person can read the
+	 *         Store through any of their groups, as a Store's list names groups
+	 *         only, whether or not their account is enabled; a deleted
+	 *         account never passes
 	 */
 	public List<Long> p2Failures(Map<Long, Set<Permission>> workspaceAcl, long storeId, Long ownerUserId) {
 		Map<Long, Set<Permission>> storeAcl = AclMath.effective(storeId);
@@ -297,7 +302,36 @@ public class PermissionRules {
 				continue;
 			unreadable.add(group);
 		}
+		if (unreadable.isEmpty())
+			return unreadable;
+
+		// A person on the list reads the Store through their groups
+		Map<Long, Long> people = livePeople(unreadable);
+		unreadable.removeIf(group -> people.containsKey(group) && canRead(people.get(group), storeAcl));
 		return unreadable;
+	}
+
+	/**
+	 * @param groupIds groups
+	 * @return the person behind each that is a person's own group, by group id, while neither the group nor the
+	 *         person is deleted, enabled or not (a disabled account can't sign in, and P2 judges what a person could
+	 *         read); other groups left out
+	 */
+	private Map<Long, Long> livePeople(Collection<Long> groupIds) {
+		Map<Long, Long> people = new HashMap<>();
+		for (List<Long> chunk : chunks(groupIds))
+			named.query("""
+					select g.ld_id, u.ld_id
+					  from ld_group g
+					  join ld_user u on g.ld_name = concat('_user_', cast(u.ld_id as varchar(20)))
+					 where g.ld_id in (:ids) and g.ld_type = :type and g.ld_deleted = 0 and g.ld_tenantid = :tenant
+					   and u.ld_deleted = 0""",
+					new MapSqlParameterSource("ids", chunk).addValue("type", Group.Type.USER.ordinal())
+							.addValue("tenant", Tenant.DEFAULT_ID),
+					rs -> {
+						people.put(rs.getLong(1), rs.getLong(2));
+					});
+		return people;
 	}
 
 	/**
@@ -323,8 +357,9 @@ public class PermissionRules {
 
 	/**
 	 * P2 for every live matter in a Store, before the Store's permissions change: a group that can read a matter's
-	 * folder and couldn't read the Store with its new permissions is refused, the matter's owner's own group passing
-	 * while the owner could read the Store, as {@link #checkP2} decides. Only what the change breaks is refused: a
+	 * folder and couldn't read the Store with its new permissions is refused, a person's own group passing while the
+	 * person could read the Store through any of their groups, enabled or not, a deleted account never, as
+	 * {@link #checkP2} decides. Only what the change breaks is refused: a
 	 * matter that already lets in a group the Store doesn't stops no other change, so the change that puts it right
 	 * goes through. A matter's folder that follows the Store follows it still, so it isn't checked; one in the Trash
 	 * is checked when it's restored ({@link #checkRestore}). It takes a few queries in all, whatever the number of
@@ -347,12 +382,12 @@ public class PermissionRules {
 				  from ld_folder f
 				  join hd_matter m on m.hd_folderid = f.ld_id and m.ld_deleted = 0
 				  left join ld_group g on g.ld_name = concat('_user_', cast(m.hd_ownerid as varchar(20)))
-				   and g.ld_tenantid = ?
+				   and g.ld_tenantid = ? and g.ld_type = ? and g.ld_deleted = 0
 				 where f.ld_parentid = ? and not f.ld_id = f.ld_parentid and f.ld_deleted = 0
 				   and f.ld_foldref is null and not f.ld_type = ?
 				 order by f.ld_id""",
 				(rs, i) -> new Row(rs.getLong(1), rs.getString(2), nullable(rs, 3), nullable(rs, 4), nullable(rs, 5)),
-				Tenant.DEFAULT_ID, storeId, Folder.TYPE_ALIAS);
+				Tenant.DEFAULT_ID, Group.Type.USER.ordinal(), storeId, Folder.TYPE_ALIAS);
 		Map<Long, Workspace> workspaces = new LinkedHashMap<>();
 		for (Row row : rows) {
 			// Its own permissions, or those of the folder it follows: the Store's, which it follows still, or for the
@@ -375,13 +410,19 @@ public class PermissionRules {
 						readers.computeIfAbsent(rs.getLong(1), folder -> new TreeSet<>()).add(rs.getLong(2));
 					});
 
-		// The groups of each owner whose own group can read their matter
+		// The groups of each owner whose own group can read their matter, and of each other person whose own group can
+		// read one, while their account isn't deleted, enabled or not
 		Set<Long> owners = workspaces.values().stream()
 				.filter(ws -> ws.ownersGroup() != null
 						&& readers.getOrDefault(ws.source(), Set.of()).contains(ws.ownersGroup()))
 				.map(Workspace::ownerId).collect(Collectors.toSet());
+		Set<Long> readerGroups = new TreeSet<>();
+		readers.values().forEach(readerGroups::addAll);
+		Map<Long, Long> people = livePeople(readerGroups);
+		Set<Long> persons = new HashSet<>(owners);
+		persons.addAll(people.values());
 		Map<Long, Set<Long>> memberships = new HashMap<>();
-		for (List<Long> chunk : chunks(owners))
+		for (List<Long> chunk : chunks(persons))
 			named.query("select ld_userid, ld_groupid from ld_usergroup where ld_userid in (:ids)",
 					new MapSqlParameterSource("ids", chunk), rs -> {
 						memberships.computeIfAbsent(rs.getLong(1), user -> new HashSet<>()).add(rs.getLong(2));
@@ -391,11 +432,11 @@ public class PermissionRules {
 		Map<Long, List<String>> shutOut = new TreeMap<>();
 		for (Workspace ws : workspaces.values())
 			for (long group : readers.getOrDefault(ws.source(), Set.of())) {
-				// The owner's own group passes while the owner can read the Store
-				Set<Long> ownersGroups = ws.ownersGroup() != null && ws.ownersGroup() == group
+				// A person's own group passes while the person can read the Store: the owner's, whoever the owner is
+				Set<Long> personsGroups = ws.ownersGroup() != null && ws.ownersGroup() == group
 						? memberships.getOrDefault(ws.ownerId(), Set.of())
-						: null;
-				if (!reads(group, ownersGroups, storeAcl) && reads(group, ownersGroups, current))
+						: people.containsKey(group) ? memberships.getOrDefault(people.get(group), Set.of()) : null;
+				if (!reads(group, personsGroups, storeAcl) && reads(group, personsGroups, current))
 					shutOut.computeIfAbsent(group, key -> new ArrayList<>()).add(ws.name());
 			}
 		if (shutOut.isEmpty())
@@ -413,15 +454,16 @@ public class PermissionRules {
 
 	/**
 	 * @param group a group that can read a matter
-	 * @param ownersGroups the owner's groups, when it's the matter's owner's own group; null otherwise
+	 * @param personsGroups the person's groups, when it's a person's own group that P2 lets pass through them (the
+	 *        matter's owner's, or a person's whose account isn't deleted); null otherwise
 	 * @param storeAcl what the Store grants
-	 * @return whether P2 lets the group read the matter: it can read the Store, or it's the owner's own group and the
-	 *         owner is an administrator or in a group that can read the Store, as {@link #canRead} decides
+	 * @return whether P2 lets the group read the matter: it can read the Store, or it's such a person's own group and
+	 *         the person is an administrator or in a group that can read the Store, as {@link #canRead} decides
 	 */
-	private static boolean reads(long group, Set<Long> ownersGroups, Map<Long, Set<Permission>> storeAcl) {
+	private static boolean reads(long group, Set<Long> personsGroups, Map<Long, Set<Permission>> storeAcl) {
 		if (storeAcl.getOrDefault(group, Set.of()).contains(Permission.READ))
 			return true;
-		return ownersGroups != null && (ownersGroups.contains(Group.GROUPID_ADMIN) || ownersGroups.stream()
+		return personsGroups != null && (personsGroups.contains(Group.GROUPID_ADMIN) || personsGroups.stream()
 				.anyMatch(member -> storeAcl.getOrDefault(member, Set.of()).contains(Permission.READ)));
 	}
 
@@ -1054,8 +1096,9 @@ public class PermissionRules {
 	 * @return the user's own group, null if there is none
 	 */
 	private Long personalGroup(long userId) {
-		List<Long> ids = jdbc.queryForList("select ld_id from ld_group where ld_name = ? and ld_tenantid = ?",
-				Long.class, "_user_" + userId, Tenant.DEFAULT_ID);
+		List<Long> ids = jdbc.queryForList(
+				"select ld_id from ld_group where ld_name = ? and ld_tenantid = ? and ld_type = ? and ld_deleted = 0",
+				Long.class, "_user_" + userId, Tenant.DEFAULT_ID, Group.Type.USER.ordinal());
 		return ids.isEmpty() ? null : ids.get(0);
 	}
 

@@ -4,6 +4,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, apiPath, type components } from '@healdan/api'
 import { ButtonGroup, formatSize, formatVersion, Icon, IconButton, plural, t, Tabs } from '@healdan/ui'
+import { AccessTab } from '../access/AccessTab'
 import { ActionIconButton } from '../actions/ActionControls'
 import { FavoriteStar } from '../actions/FavoriteStar'
 import { useOpenInApp } from '../actions/OpenInAppState'
@@ -42,7 +43,8 @@ export interface DetailsPanelProps {
 /**
  * The selected document's details (spec section 6.2), as the Healdan Helper's Open window has them (changed after M6: the
  * owner's dogfooding punch list, 2026-11-14): a fixed header, with the thumbnail, the name, the doc #, version and size,
- * the document's buttons, and while it's held its Check-Out Info; then the Properties and Versions tabs, Properties with
+ * the document's buttons, and while it's held its Check-Out Info; then the Properties, Versions and Access tabs (Access: user
+ * app gaps spec 9.6), Properties with
  * the document's Links at its foot when it has any (user app gaps spec 6.3). The header is tinted, and its buttons are
  * one group of icons (web polish spec 5.2): Preview, which opens Quick Look as a click on the thumbnail does, Open,
  * Download, Copy Link, and Check Out while the document is free. Edit Properties, in the Properties tab, changes them in
@@ -169,6 +171,8 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
               <p className={styles.note}>{t('common.loading')}</p>
             ),
           },
+          // Who can use the document, for anyone who can read it, with Change… for someone who may change it
+          { id: 'access', label: t('access.tab'), content: <AccessTab document={doc} /> },
         ]}
       />
       {restoring && <ConfirmRestore document={doc} row={restoring} onClose={() => setRestoring(undefined)} />}

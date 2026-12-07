@@ -490,7 +490,7 @@ describe('DetailsPanel', () => {
 
 // The helper's Open window has a fixed header and two tabs, and so do the details (the owner's dogfooding punch list,
 // 2026-11-14)
-describe('the Properties and Versions tabs', () => {
+describe('the Properties, Versions and Access tabs', () => {
   const other = document({ docNumber: 10431, name: 'Letter to Dunmere Pryce.docx' })
   const both = (over: Routes = {}) => routes({ 'GET /v1/folders/7/children': children([letter, other]), ...detailsRoutes(other), ...over })
   const tab = (panel: HTMLElement, name: string | RegExp) => within(panel).getByRole('tab', { name })
@@ -500,7 +500,7 @@ describe('the Properties and Versions tabs', () => {
     const panel = await details()
     await propertiesOf(panel)
 
-    expect(within(panel).getByRole('tablist', { name: 'Properties and Versions' })).toBeTruthy()
+    expect(within(panel).getByRole('tablist', { name: 'Properties, Versions and Access' })).toBeTruthy()
     expect(tab(panel, 'Properties').getAttribute('aria-selected')).toBe('true')
     await waitFor(() => expect(tab(panel, 'Versions (3)').getAttribute('aria-selected')).toBe('false'))
     // Only the selected tab is drawn

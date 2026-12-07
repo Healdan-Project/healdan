@@ -52,6 +52,15 @@ public class ProblemMapperTest extends ApiTestCase {
 
 		@GET
 		@Public
+		@Path("denied")
+		public String denied() throws Exception {
+			// As a resource meets it: wrapped, as a route wraps a PersistenceException
+			throw new IllegalStateException("Can't change it",
+					new com.logicaldoc.healdan.admin.access.AccessDeniedException("You need the security permission."));
+		}
+
+		@GET
+		@Public
 		@Path("unreachable")
 		public String unreachable() throws Exception {
 			throw new com.logicaldoc.core.PersistenceException("Can't read the file",
@@ -150,6 +159,15 @@ public class ProblemMapperTest extends ApiTestCase {
 
 		assertProblem(response, 409, "refused");
 		assertEquals("No.", response.json().path("detail").textValue());
+	}
+
+	// Who asks, not what they ask for: 403, with its words, where a rule's refusal is 409
+	@Test
+	public void testAccessDeniedIsForbidden() {
+		ApiResponse response = get("/api/v1/test/denied").send();
+
+		assertProblem(response, 403, "forbidden");
+		assertEquals("You need the security permission.", response.json().path("detail").textValue());
 	}
 
 	@Test

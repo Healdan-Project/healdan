@@ -328,8 +328,9 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   at once, its record, a create whose record fails leaving no folder, the create's refusals, Read given and other
   permissions kept, each row as Can See or Custom, a change of nothing neither written nor recorded, a Store that
   followed another folder's permissions getting its own, what's a Store, and the refusals, P2's among them: a group a
-  matter lets in refused while it can still read the matter, the owner passing while they can read the Store, a matter
-  that already let in more blocking no other change, and only live matters with their own permissions checked; and a
+  matter lets in refused while it can still read the matter, a person on a matter, its owner or another, passing while
+  they can read the Store, a matter that already let in more blocking no other change, and only live matters with
+  their own permissions checked; and a
   Store's rename (a change of case, its own name, a name taken under the root) and restore, deleted and removed, back
   under the root with its matters, and their refusals. `AdminStoresResourceTest`, in `healdan-api`, checks the Stores'
   routes, their check order and refusals, P2's among them: the list's rows before and after the summary, with and

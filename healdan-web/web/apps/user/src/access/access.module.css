@@ -1,0 +1,104 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Who can use a document or a folder: the Access tab and the permissions dialog (user app gaps spec 9.6) */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+}
+
+/* From the Folder {name} and Exceptions for This Document, as the details' section titles are drawn */
+.heading {
+  margin: var(--hd-space-5) 0 var(--hd-space-2);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.heading:first-child,
+.hold > .heading:first-of-type {
+  margin-top: 0;
+}
+
+.none,
+.note {
+  margin: 0;
+  color: var(--hd-text-secondary);
+}
+
+/* Change…, under the lists */
+.change {
+  margin-top: var(--hd-space-5);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
+/* What's held while a save is on its way: a fieldset drawn as nothing */
+.hold {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Whether the folder has its own permissions or follows another's, with Set Own Permissions or Follow {parent} */
+.follows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+  margin-bottom: var(--hd-space-4);
+}
+
+.follows > svg {
+  color: var(--hd-text-secondary);
+}
+
+.followsText {
+  flex: 1;
+  min-width: 12em;
+}
+
+.withIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+}
+
+/* A line of what the rows mean, with the information sign */
+.line,
+.refusal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hd-space-2);
+  margin: 0;
+}
+
+.line {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.line > svg,
+.refusal > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.refusal {
+  color: var(--hd-danger-text);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--hd-space-3);
+}

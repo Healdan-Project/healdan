@@ -6,9 +6,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { launch } from '../actions/launch'
 import { letter } from '../filing/testing'
-import { drafts, lease, matterTop, plan, routes, row, select, toolbar } from '../organising/testing'
+import { closeMenu, drafts, lease, matterTop, plan, routes, row, select, toolbar } from '../organising/testing'
+import { documentAccess, folderAccess } from '../access/testing'
 import { expectNoAxeViolations } from '../test/axe'
-import { children, document as doc, folder, matter, me, page } from '../test/fakeApi'
+import { children, document as doc, folder, matter, me, page, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { setViewport } from '../test/viewport'
 
@@ -34,7 +35,7 @@ describe("a document row's menu", () => {
     expect(fireEvent.contextMenu(target)).toBe(false)
 
     expect(await screen.findByRole('menu', { name: 'Actions for Lease.docx' })).toBeTruthy()
-    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check Out', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check Out', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Permissions…', 'Copy Link', 'Add to Favorites'])
     for (const entry of await items()) expect(entry.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     expect(within(await menu()).getAllByRole('separator')).toHaveLength(3)
     const newTab = await item('Open in New Tab')
@@ -131,7 +132,7 @@ describe("a document row's menu", () => {
     const { all } = routes({ 'GET /v1/folders/7/children': children([letter, lease, mine]) })
     const { api } = await renderApp('/folders/7', { ...all, 'DELETE /v1/documents/10433/checkout': () => doc({ ...plan, hold: null }) })
     fireEvent.contextMenu(await row(/Plan/))
-    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release…', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release…', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Permissions…', 'Copy Link', 'Add to Favorites'])
     await userEvent.click(await item('Release…'))
     // Every release warns first (Release.test.tsx)
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Release Plan.pdf?' })).getByRole('button', { name: 'Release Document' }))
@@ -225,6 +226,68 @@ describe('Copy To…', () => {
   })
 })
 
+describe('Permissions…', () => {
+  const access: Routes = {
+    'GET /v1/documents/*/access': documentAccess(),
+    'GET /v1/folders/*/access': folderAccess(),
+  }
+  const opens = async (title: string) => {
+    expect(await screen.findByRole('dialog', { name: title })).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+
+  it("is in More for one document, after a separator, and in the document's menu, and greyed out for several", async () => {
+    await renderApp('/folders/7', { ...routes().all, ...access })
+    await select(/Lease/)
+    await userEvent.click(within(await toolbar()).getByRole('button', { name: 'More' }))
+    const more = await names()
+    expect(more.slice(more.indexOf('Delete'))).toEqual(['Delete', 'Permissions…', 'Copy Link'])
+    expect((await item('Permissions…')).querySelector('.tabler-icon-shield-lock')).toBeTruthy()
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use Lease.docx')
+
+    fireEvent.contextMenu(await row(/Lease/))
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use Lease.docx')
+
+    await select(/Lease/, /Plan/)
+    fireEvent.contextMenu(await row(/Plan/))
+    expect((await item('Permissions…')).getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it("is in a folder's row menu, the tree's ⋯ and the heading's ⋯, and a matter's, but not a search folder's", async () => {
+    const recentHere = folder({ id: 9, name: 'Recent Here', kind: 'searchFolder' })
+    await renderApp('/folders/7', { ...routes({ 'GET /v1/folders/7/children': children([drafts, recentHere, lease]) }).all, ...access })
+    fireEvent.contextMenu(await row(/Drafts/))
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use Drafts')
+
+    fireEvent.contextMenu(await row(/Recent Here/))
+    expect(await names()).not.toContain('Permissions…')
+    await closeMenu()
+
+    fireEvent.click(await within(main()).findByRole('button', { name: 'More for Correspondence' }))
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use Correspondence')
+
+    const tree = await screen.findByRole('treegrid', { name: 'My Matters' })
+    fireEvent.click(within(tree).getByRole('button', { name: 'More for 1001.1 – Charter Dispute' }))
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use 1001.1 – Charter Dispute')
+    fireEvent.click(within(tree).getByRole('button', { name: /expand/i }))
+    await within(tree).findByRole('row', { name: /Correspondence/ })
+    fireEvent.click(within(tree).getByRole('button', { name: 'More for Correspondence' }))
+    expect(await names()).toEqual(['Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Permissions…'])
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use Correspondence')
+
+    fireEvent.contextMenu(await within(pane()).findByRole('link', { name: /1002\.1/ }))
+    await userEvent.click(await item('Permissions…'))
+    await opens('Who Can Use 1002.1 – Commercial Lease')
+  })
+})
+
 describe("a column heading's menu", () => {
   it('is the column’s own, never a row’s', async () => {
     await renderApp('/folders/7', routes().all)
@@ -251,7 +314,7 @@ describe("a folder row's menu", () => {
     const { router } = await renderApp('/folders/7', routes().all)
     await select(/Lease/)
     fireEvent.contextMenu(await row(/Drafts/))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Permissions…', 'Add to Favorites'])
     expect((await item('Open in New Tab')).getAttribute('href')).toBe('/app/folders/8')
     expect(selectedRows()).toEqual(['f8'])
     // A folder is never in the address
@@ -312,7 +375,7 @@ describe("the left pane's menus", () => {
   it('Recent Matters: Open, Open in New Tab, Rename greyed out, and Add to My Matters for one that isn’t in it', async () => {
     const { api } = await renderApp('/folders/7', { ...routes().all, 'PUT /v1/me/matters/*': undefined })
     fireEvent.contextMenu(await within(pane()).findByRole('link', { name: /1002\.1/ }))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Add to My Matters'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Add to My Matters'])
     expect((await item('Rename')).getAttribute('aria-disabled')).toBe('true')
     expect((await item('Open in New Tab')).getAttribute('href')).toBe('/app/folders/120')
     await userEvent.click(await item('Add to My Matters'))
@@ -322,7 +385,7 @@ describe("the left pane's menus", () => {
   it('Recent Matters: Remove from My Matters for one that is', async () => {
     await renderApp('/folders/7', { ...routes().all, 'GET /v1/matters/recent': page([matter()]) })
     fireEvent.contextMenu(await within(pane()).findByRole('link', { name: /1001\.1/ }))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Remove from My Matters'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Remove from My Matters'])
   })
 
   it('the tree: a matter’s menu, and its folders’, opened by keys too', async () => {
@@ -330,7 +393,7 @@ describe("the left pane's menus", () => {
     const tree = await screen.findByRole('treegrid', { name: 'My Matters' })
     const matterRow = within(tree).getByRole('row', { name: /1001\.1/ })
     fireEvent.contextMenu(matterRow)
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Remove from My Matters'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Remove from My Matters'])
     await userEvent.click(await item('Remove from My Matters'))
     await waitFor(() => expect(api.callsTo('DELETE /v1/me/matters/110')).toHaveLength(1))
 
@@ -339,7 +402,7 @@ describe("the left pane's menus", () => {
     correspondence.focus()
     await userEvent.keyboard('{Shift>}{F10}{/Shift}')
     expect(await screen.findByRole('menu', { name: 'Actions for Correspondence' })).toBeTruthy()
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Permissions…', 'Add to Favorites'])
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(document.activeElement).toBe(correspondence))
 
@@ -360,7 +423,7 @@ describe("the left pane's menus", () => {
     const matterRow = within(tree).getByRole('row', { name: /1001\.1/ })
     matterRow.focus()
     await userEvent.keyboard('{Shift>}{F10}{/Shift}')
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Remove from My Matters'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Remove from My Matters'])
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(screen.getByRole('navigation', { name: 'Navigation' })).toBeTruthy()
@@ -373,7 +436,7 @@ describe('the other lists', () => {
     await renderApp('/recent/documents', routes().all)
     const grid = await within(screen.getByRole('main')).findByRole('grid')
     fireEvent.contextMenu(await within(grid).findByRole('row', { name: /Letter from Dunmere/ }))
-    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check Out', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check Out', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Permissions…', 'Copy Link', 'Add to Favorites'])
   })
 
   it('the # result', async () => {
@@ -389,7 +452,7 @@ describe('the other lists', () => {
     await renderApp('/search?scope=matters&q=lease', { ...routes().all, 'GET /v1/search': page([matter({ id: 12, folderId: 120, display: '1002.1 – Commercial Lease' })]) })
     const grid = await within(screen.getByRole('main')).findByRole('grid')
     fireEvent.contextMenu(await within(grid).findByRole('row', { name: /1002\.1/ }))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Add to My Matters'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Add to My Matters'])
     // A matter's own folder takes the matter's name: Rename is greyed out
     expect((await item('Rename')).getAttribute('aria-disabled')).toBe('true')
   })
@@ -401,7 +464,7 @@ describe('Manage in Admin, on a matter’s menu', () => {
   it('is an administrator’s last item, after Reindex, and opens the matter’s Admin page in a new tab', async () => {
     await renderApp('/folders/7', admin)
     fireEvent.contextMenu(await within(pane()).findByRole('link', { name: /1002\.1/ }))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Add to My Matters', 'Reindex', 'Manage in Admin'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Add to My Matters', 'Reindex', 'Manage in Admin'])
     const manage = await item('Manage in Admin')
     expect(manage.getAttribute('href')).toBe('/admin/matters/12')
     expect(manage.getAttribute('target')).toBe('_blank')
@@ -425,14 +488,14 @@ describe('Manage in Admin, on a matter’s menu', () => {
     await renderApp('/recent/folders', { ...admin, 'GET /v1/folders/recent': page([matterTop]) })
     fireEvent.contextMenu(await within(await within(main()).findByRole('grid')).findByRole('row', { name: /Charter Dispute/ }))
     // 1001.1 is in My Matters
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Remove from My Matters', 'Reindex', 'Manage in Admin'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Remove from My Matters', 'Reindex', 'Manage in Admin'])
     expect((await item('Manage in Admin')).getAttribute('href')).toBe('/admin/matters/11')
   })
 
   it('keeps a matter’s own folder on the matter’s menu without it or Reindex when the server names no matter, so Rename stays greyed out', async () => {
     await renderApp('/recent/folders', { ...admin, 'GET /v1/folders/recent': page([{ ...matterTop, matter: null }]) })
     fireEvent.contextMenu(await within(await within(main()).findByRole('grid')).findByRole('row', { name: /Charter Dispute/ }))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Remove from My Matters'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'Rename', 'Permissions…', 'Remove from My Matters'])
     expect((await item('Rename')).getAttribute('aria-disabled')).toBe('true')
   })
 
@@ -473,7 +536,7 @@ describe('Reindex, for an administrator', () => {
   it('is a document’s last item, and a selection of documents’, enabled', async () => {
     await renderApp('/folders/7', admin())
     await openMenu(() => row(/Lease/))
-    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check Out', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites', 'Reindex'])
+    expect(await names()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check Out', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Permissions…', 'Copy Link', 'Add to Favorites', 'Reindex'])
     expect(await lastGroup()).toEqual(['Reindex'])
     fireEvent.keyDown(await menu(), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
@@ -488,7 +551,7 @@ describe('Reindex, for an administrator', () => {
     const recentHere = folder({ id: 9, name: 'Recent Here', kind: 'searchFolder' })
     await renderApp('/folders/7', admin({ 'GET /v1/folders/7/children': () => children([drafts, recentHere, letter]) }))
     await openMenu(() => row(/Drafts/))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites', 'Reindex'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Permissions…', 'Add to Favorites', 'Reindex'])
     expect(await lastGroup()).toEqual(['Reindex'])
     fireEvent.keyDown(await menu(), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())

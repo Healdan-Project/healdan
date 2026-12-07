@@ -5,7 +5,6 @@ package com.logicaldoc.healdan.api.admin;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -16,6 +15,7 @@ import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.access.AccessGrant;
 import com.logicaldoc.healdan.admin.access.FolderAccessService;
+import com.logicaldoc.healdan.api.AccessRowChecks;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.model.FieldError;
@@ -100,7 +100,7 @@ public class AdminFolderAccessResource {
 		try {
 			existing(id);
 			FolderAccessService service = FolderAccessService.get();
-			List<FieldError> fields = fields(body, service);
+			List<FieldError> fields = fields(body);
 			if (!fields.isEmpty())
 				throw ApiProblem.validation(fields);
 
@@ -178,45 +178,28 @@ public class AdminFolderAccessResource {
 	/**
 	 * @return what's wrong with the fields, in order: {@code rows} missing, or sent with {@code followParent: true};
 	 *         a row naming neither a group nor a person, or both, or one an earlier row named, a person and their
-	 *         own group being the same; and a row's permissions missing or empty
+	 *         own group being the same ({@link AccessRowChecks}); and a row's permissions missing or empty
 	 */
-	private static List<FieldError> fields(AccessChange body, FolderAccessService service) {
+	private static List<FieldError> fields(AccessChange body) {
 		List<FieldError> fields = new ArrayList<>();
 		boolean follow = Boolean.TRUE.equals(body.followParent());
-		if (body.rows() == null) {
-			if (!follow)
-				fields.add(new FieldError("rows", "required", "Give the folder's rows, or make it follow its parent."));
-			return fields;
-		}
-		if (follow) {
-			fields.add(new FieldError("rows", "invalid",
-					"Give the folder's rows or make it follow its parent, not both."));
+		if (body.rows() == null || follow) {
+			FieldError which = AccessRowChecks.rowsOrFollowParent(body.rows() != null, follow);
+			if (which != null)
+				fields.add(which);
 			return fields;
 		}
 
-		Set<String> named = new HashSet<>();
+		AccessRowChecks.Rows named = AccessRowChecks.rows();
 		for (int i = 0; i < body.rows().size(); i++) {
 			Grant row = body.rows().get(i);
 			String field = "rows[%d]".formatted(i);
-			if (row.groupId() == null && row.userId() == null)
-				fields.add(new FieldError(field, "required", "Name a group or a person."));
-			else if (row.groupId() != null && row.userId() != null)
-				fields.add(new FieldError(field, "invalid", "Name a group or a person, not both."));
-			else if (!named.add(who(row, service)))
-				fields.add(new FieldError(field, "duplicate", "Give each group or person one row."));
+			FieldError who = named.check(field, row.groupId(), row.userId());
+			if (who != null)
+				fields.add(who);
 			if (row.permissions() == null || row.permissions().isEmpty())
 				fields.add(new FieldError(field + ".permissions", "required", "Give it at least one permission."));
 		}
 		return fields;
-	}
-
-	/**
-	 * @return whom a row names: its group, a person's own group for a person who has one
-	 */
-	private static String who(Grant row, FolderAccessService service) {
-		if (row.groupId() != null)
-			return "group " + row.groupId();
-		Long own = service.personalGroupId(row.userId());
-		return own != null ? "group " + own : "user " + row.userId();
 	}
 }

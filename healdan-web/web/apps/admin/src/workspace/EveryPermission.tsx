@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { inOrder, PERMISSIONS, type Grant, type Permission } from '@healdan/shell'
 import { CheckField, formatList } from '@healdan/ui'
 import { t } from '../strings'
-import type { Grant } from './grants'
-import { inOrder, PERMISSIONS, type Permission } from './levels'
 import styles from './Workspace.module.css'
 
 /** A permission's name, as Show Every Permission lists it */

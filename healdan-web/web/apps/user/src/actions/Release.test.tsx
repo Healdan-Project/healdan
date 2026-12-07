@@ -237,7 +237,7 @@ describe('Release', () => {
     await waitFor(noWarning)
 
     fireEvent.contextMenu(await row(/Laytime/))
-    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Release…', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Release…', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Permissions…', 'Copy Link', 'Add to Favorites'])
     await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Release…' }))
     expect(await warning()).toBeTruthy()
     await userEvent.keyboard('{Escape}')
@@ -246,7 +246,7 @@ describe('Release', () => {
 
     // The browser's own check-out keeps Check In beside a Release… that asks too (#345)
     fireEvent.contextMenu(await row(/Cap Table/))
-    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release…', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Check In', 'Release…', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Permissions…', 'Copy Link', 'Add to Favorites'])
     await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Release…' }))
     expect(await warning('Release Cap Table – Series A.xlsx?')).toBeTruthy()
     await userEvent.keyboard('{Escape}')

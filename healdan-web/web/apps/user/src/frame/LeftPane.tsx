@@ -12,7 +12,7 @@ import { useMyMattersChange } from '../actions/myMatters'
 import { whyNotRename } from '../actions/rename'
 import { carriesRows, placeOf, ROWS_TYPE, takesDrag, type Place } from '../filing/dropTargets'
 import { useFiling } from '../filing/FilingProvider'
-import { FavoriteMenuItems, FolderChangeItems, folderMenu, MatterMenuItems } from '../menus/ContextMenus'
+import { FavoriteMenuItems, FolderChangeItems, folderMenu, MatterMenuItems, PermissionsItems } from '../menus/ContextMenus'
 import { useOrganising } from '../organising/OrganisingProvider'
 import { FolderName } from '../organising/RenameField'
 import { rowsPayload } from '../organising/rows'
@@ -139,7 +139,7 @@ function RecentMattersSection() {
     label: (key) => t('menu.for', { name: matterAt(key)?.display ?? '' }),
     items: (key) => {
       const matter = matterAt(key)
-      return matter && <MatterMenuItems folderId={matter.folderId} matterId={matter.id} />
+      return matter && <MatterMenuItems folderId={matter.folderId} matterId={matter.id} name={matter.display} />
     },
   }
   return (
@@ -253,6 +253,7 @@ function MyMattersSection() {
             {t('rename.menu')}
           </MenuItem>
           <FolderChangeItems folder={folder} />
+          <PermissionsItems folder={folder} />
         </Menu>
       ),
     }
@@ -279,6 +280,7 @@ function MyMattersSection() {
           <MenuItem id="rename" icon="edit" isDisabled>
             {t('rename.menu')}
           </MenuItem>
+          <PermissionsItems folder={{ id: matter.folderId, name: matter.display, kind: 'matter' }} />
           <MenuItem id="remove" icon="minus" onAction={() => void change('DELETE', matter.folderId)}>
             {t('myMatters.remove')}
           </MenuItem>
@@ -307,7 +309,7 @@ function MyMattersSection() {
             // A matter has its own menu, as its ⋯ has, and a folder its row's in a list; a folder that failed to load has none
             items: (id) => {
               const matter = matters.find((one) => String(one.folderId) === id)
-              if (matter) return <MatterMenuItems folderId={matter.folderId} matterId={matter.id} />
+              if (matter) return <MatterMenuItems folderId={matter.folderId} matterId={matter.id} name={matter.display} />
               const folder = folders.get(id)
               return folder && folderMenu(folder, 'tree')
             },

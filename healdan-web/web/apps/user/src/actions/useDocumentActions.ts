@@ -4,6 +4,7 @@
 import { useIsMutating, useMutation } from '@tanstack/react-query'
 import type { components } from '@healdan/api'
 import { t, type IconName } from '@healdan/ui'
+import { useAccess } from '../access/AccessProvider'
 import { APP_BASE } from '../addresses'
 import { useOrganising } from '../organising/OrganisingProvider'
 import { useQuickLook } from '../preview/QuickLookState'
@@ -68,6 +69,8 @@ export interface DocumentActions {
   copy: DocumentAction
   delete: DocumentAction
   copyLink: DocumentAction
+  /** Permissions…, for one document: who can use it, and its exceptions to change for someone who may (spec 9.6) */
+  permissions: DocumentAction
 }
 
 export interface DocumentActionsOf {
@@ -94,6 +97,7 @@ export function useDocumentActions({ document, documents, folders = [], preview 
   const app = useOpenInApp()
   const quickLook = useQuickLook()
   const organising = useOrganising()
+  const access = useAccess()
   const releasing = useReleasing()
   const me = useMe()
   const checkout = useCheckout(document)
@@ -167,6 +171,13 @@ export function useDocumentActions({ document, documents, folders = [], preview 
     copy: { id: 'copy', label: t('copy.to'), icon: 'copy', isDisabled: none || !anyCopyable({ documents, folders }), perform: () => organising.askCopy({ documents, folders }) },
     delete: { id: 'delete', label: t('delete.menu'), icon: 'trash', isDisabled: !anyDeletable({ documents, folders }), perform: () => organising.askDelete({ documents, folders }) },
     copyLink: { id: 'copyLink', label: t('details.copyLink'), icon: 'link', isDisabled: !one, perform: () => one && void copyLink(one.docNumber) },
+    permissions: {
+      id: 'permissions',
+      label: t('access.menu'),
+      icon: 'shieldLock',
+      isDisabled: !one,
+      perform: () => one && access.open({ kind: 'document', docNumber: one.docNumber, name: one.name }),
+    },
   }
 }
 

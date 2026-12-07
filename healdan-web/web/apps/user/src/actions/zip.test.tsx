@@ -149,7 +149,7 @@ describe('Download as ZIP in the menus', () => {
   it("is in a matter's own folder's heading ⋯, which has no Move To… or Delete, so the matter can be downloaded whole", async () => {
     const { api } = await renderApp('/folders/110', zipRoutes({ name: 'Charter Dispute.zip', documents: 40, bytes: 4096, leftOut: 0 }, { 'GET /v1/folders/110/children': children([]) }))
     fireEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: 'More for 1001.1 – Charter Dispute' }))
-    expect(within(await screen.findByRole('menu')).getAllByRole('menuitem').map((one) => one.textContent)).toEqual(['Rename', 'Download as ZIP'])
+    expect(within(await screen.findByRole('menu')).getAllByRole('menuitem').map((one) => one.textContent)).toEqual(['Rename', 'Download as ZIP', 'Permissions…'])
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Download as ZIP' }))
 
     await waitFor(() => expect(launchDownload).toHaveBeenCalledOnce())

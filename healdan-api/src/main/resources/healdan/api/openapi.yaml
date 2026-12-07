@@ -642,6 +642,39 @@ paths:
                 $ref: '#/components/schemas/UserHitPage'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/groups:
+    get:
+      operationId: findGroups
+      summary: Find groups, for Add Person or Group
+      description: |
+        The caller's tenant's groups whose name contains `q`, in any case,
+        once the whitespace at either end of `q` is left out; `%` and `_`
+        are plain characters. Sorted by name, at most 20, in a plain array,
+        not a page. Anyone signed in may look, as `findUsers` finds people.
+        It lists what the Admin app's groups list lists, LogicalDOC's own
+        groups (`admin`, `guest` and the like) among them, never a person's
+        own group or a deleted group.
+      tags: [Users]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: What to look for. A blank `q` is `400`.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: The groups found
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items:
+                  $ref: '#/components/schemas/GroupHit'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/documents:
     get:
       operationId: findDocumentsByLegacyDocNumber
@@ -2253,6 +2286,85 @@ paths:
                 $ref: '#/components/schemas/DocumentView'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/documents/{docNumber}/access:
+    get:
+      operationId: getDocumentAccess
+      summary: Who can use a document
+      description: |
+        The document's folder (`folder`), what the folder grants (`rows`),
+        and the document's own rows (`exceptions`). A group or person with
+        an exception gets what it grants, whatever the folder says; everyone
+        else gets what the folder gives. So an exception can raise or lower
+        a group or let in someone the folder doesn't, but can't keep out
+        anyone the folder lets in. An exception's `level` is one of a
+        document's: Read/Write without Add, Full Access the 21 permissions a
+        document's row holds, anything else `custom`. `canChange` says
+        whether the caller holds the Security permission on the document.
+
+        Anyone who can read the document may look, as for its other routes:
+        one the caller can't read, outside the Stores, or a legacy shortcut
+        is `404 not-found`.
+      tags: [Permissions]
+      parameters:
+        - $ref: '#/components/parameters/DocNumber'
+      responses:
+        '200':
+          description: Who can use the document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentAccessView'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: setDocumentAccess
+      summary: Change a document's exceptions
+      description: |
+        Gives the document exactly the exceptions sent; an empty list
+        removes them all, so everyone gets what the folder gives. A row is
+        as `setFolderAccess` takes it, a named level setting a document's
+        permissions. The change is stored in the document's history as
+        LogicalDOC's permission event, and recorded as
+        `document.access-changed`.
+
+        The checks run in this order, and the first that fails gives the
+        answer; a refusal changes nothing:
+
+        1. `400 bad-request` for a body that isn't the JSON expected, such
+           as a `level` the contract doesn't list.
+        2. `404 not-found` for a document `getDocumentAccess` doesn't take.
+        3. `403 forbidden` without the Security permission on it.
+        4. `422 validation`, each field named in `fields`: `exceptions` missing
+           (`required`), or more than 200 (`invalid`); a row as
+           `setFolderAccess`'s, `exceptions[0]` and
+           so on, `custom` for a group or person the document has no
+           exception for (`invalid`).
+        5. `409 refused`, with the rule's own words in `detail`: a group
+           deleted or a person disabled since the list was read, each by
+           name (a row of theirs kept as it is, or lowered, may stay); a
+           person or group that no longer exists; `guest` or a read-only
+           person given more than Read Only; a new or changed exception without Read,
+           as it would keep its group out of what the folder lets them
+           read; and a change that would take away the caller's own Security
+           on the document.
+      tags: [Permissions]
+      parameters:
+        - $ref: '#/components/parameters/DocNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExceptionsChange'
+      responses:
+        '200':
+          description: Who can use the document now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentAccessView'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/documents/{docNumber}/links:
     get:
       operationId: listLinks
@@ -2828,6 +2940,92 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FolderChildPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/folders/{id}/access:
+    get:
+      operationId: getFolderAccess
+      summary: Who can use a matter's folder
+      description: |
+        The folder's rows: its own, or those of the folder it follows,
+        named in `follows`. `parentRows` are what its parent grants, for a
+        folder inside a matter, whose rows can't grant more, so a client
+        can grey out a level the parent doesn't allow; a matter's own
+        folder has none. `canChange` says whether the caller holds the
+        Security permission on it, which `setFolderAccess` needs.
+
+        Anyone who can read the folder may look. It takes a matter's own
+        folder and the folders inside it: a Store, a template's folder, a
+        search folder, a folder in the Trash and one the caller can't read
+        are `404 not-found`, as an unknown id is.
+      tags: [Permissions]
+      parameters:
+        - $ref: '#/components/parameters/FolderId'
+      responses:
+        '200':
+          description: Who can use the folder
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderAccessView'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: setFolderAccess
+      summary: Change who can use a matter's folder
+      description: |
+        Gives the folder exactly the rows sent, of its own (Set Own
+        Permissions), or makes it follow its parent (`followParent: true`).
+        A row is a group or a person at a level: a named level sets exactly
+        its permissions, and `custom` keeps the row's permissions as they
+        are stored when the change arrives (`getFolderAccess` gives them),
+        so a row someone changed since it was read keeps its new ones. A
+        group or person left out gets
+        nothing here; inside a matter, the folders below narrow with it.
+        The change is recorded as the Admin app's is
+        (`folder.access-changed`).
+
+        The checks run in this order, and the first that fails gives the
+        answer; a refusal changes nothing:
+
+        1. `400 bad-request` for a body that isn't the JSON expected, such
+           as a `level` the contract doesn't list.
+        2. `404 not-found` for a folder `getFolderAccess` doesn't take.
+        3. `403 forbidden` without the Security permission on it.
+        4. `422 validation`, each field named in `fields`: `rows`
+           missing without `followParent: true`, or sent with it
+           (`required`, `invalid`), or more than 200 rows (`invalid`); a
+           row that names neither a group nor a
+           person (`required`), both (`invalid`), or one an earlier row
+           names, a person and their own group being one (`duplicate`); a
+           row's `level` missing (`required`), or `custom` for a group or
+           person the folder grants nothing now (`invalid`).
+        5. `409 refused`, with the rule's own words in `detail`: a group
+           deleted or a person disabled since the list was read, each by
+           name (a row of theirs kept as it is, or lowered, may stay); a
+           person or group that no longer exists; `guest` or a read-only
+           person given more than Read Only; inside a matter, a row that grants
+           more than the parent; on a matter's own folder, the owner's row
+           below Full Access, a group or person that can't read its Store
+           (ask an administrator), and Follow Parent; and a change that
+           would take away the caller's own Security on the folder ("This
+           would take away your own right to change these permissions.").
+      tags: [Permissions]
+      parameters:
+        - $ref: '#/components/parameters/FolderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessChange'
+      responses:
+        '200':
+          description: Who can use the folder now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FolderAccessView'
         default:
           $ref: '#/components/responses/Problem'
   /v1/folders/{folderId}/form:
@@ -4002,6 +4200,194 @@ components:
           format: int64
         name:
           type: [string, 'null']
+    GroupHit:
+      type: object
+      description: A group `findGroups` found
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    Permission:
+      type: string
+      description: |
+        One of LogicalDOC's 25 permissions, in its order, which **Show Every
+        Permission** lists
+      enum: [read, download, write, add, security, immutable, delete, rename, import, export, sign, archive, workflow,
+        calendar, subscription, print, password, move, email, automation, store, readingreq, preview, customid,
+        revision]
+    AccessLevel:
+      type: string
+      description: |
+        A row's permissions as a level, an exact match (Admin app spec
+        section 8.4):
+
+        - `read-only`: read, preview, download, print and email;
+        - `read-write`: Read Only's, plus write, add, rename, move and
+          delete;
+        - `full-access`: all 25, what a matter's owner gets;
+        - `can-see`: read alone, a Store's one level; the Workspace Editor
+          shows it as Custom on a folder;
+        - `custom`: anything else.
+      enum: [read-only, read-write, full-access, can-see, custom]
+    AccessRow:
+      type: object
+      description: What a folder or Store grants a group or a person
+      additionalProperties: false
+      required: [groupId, name, person, userId, level, permissions, owner]
+      properties:
+        groupId:
+          type: integer
+          format: int64
+          description: The group, or the person's own group
+        name:
+          type: string
+          description: The group's name, or the person's first and last name (the username when both are blank)
+        person:
+          type: boolean
+          description: True for a person's own group
+        userId:
+          type: [integer, 'null']
+          format: int64
+          description: The person, for a person's own group; null for a group
+        level:
+          $ref: '#/components/schemas/AccessLevel'
+        permissions:
+          type: array
+          description: What it grants, at least one, in the order `Permission` lists them
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Permission'
+        owner:
+          type: boolean
+          description: |
+            True for the matter's owner's own group, on any folder of the
+            matter; false elsewhere, and on a Store
+    NamedFolder:
+      type: object
+      description: A folder, by its id and name
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    FolderAccessView:
+      type: object
+      description: Who can use a matter's folder
+      additionalProperties: false
+      required: [folderId, follows, rows, parentRows, canChange]
+      properties:
+        folderId:
+          type: integer
+          format: int64
+        follows:
+          description: |
+            The folder whose permissions it takes, which may be above its
+            parent; null when it has its own
+          oneOf:
+            - $ref: '#/components/schemas/NamedFolder'
+            - type: 'null'
+        rows:
+          type: array
+          description: |
+            What it grants, groups first, then people, each by name, ignoring
+            case; a group or person it grants nothing isn't listed
+          items:
+            $ref: '#/components/schemas/AccessRow'
+        parentRows:
+          type: array
+          description: |
+            What its parent grants, as `rows`, for a folder inside a matter,
+            which can't grant more; empty for a matter's own folder
+          items:
+            $ref: '#/components/schemas/AccessRow'
+        canChange:
+          type: boolean
+          description: Whether the caller holds the Security permission on it
+    DocumentAccessView:
+      type: object
+      description: Who can use a document
+      additionalProperties: false
+      required: [folder, rows, exceptions, canChange]
+      properties:
+        folder:
+          $ref: '#/components/schemas/NamedFolder'
+        rows:
+          type: array
+          description: What the folder grants, as `getFolderAccess` gives its `rows`
+          items:
+            $ref: '#/components/schemas/AccessRow'
+        exceptions:
+          type: array
+          description: |
+            The document's own rows, groups first, then people, each by name;
+            each `owner` is false, as no owner's rule binds a document
+          items:
+            $ref: '#/components/schemas/AccessRow'
+        canChange:
+          type: boolean
+          description: Whether the caller holds the Security permission on it
+    Grant:
+      type: object
+      description: |
+        One row: a group, by `groupId`, or a person, by `userId`, whose own
+        group gets it, one of the two, at a level. A person's own group may
+        be named by its `groupId` too, as `AccessRow` gives it, so a row can
+        be sent back as it came.
+      additionalProperties: false
+      required: [level]
+      properties:
+        groupId:
+          type: integer
+          format: int64
+          description: A group, or a person's own group
+        userId:
+          type: integer
+          format: int64
+          description: A person
+        level:
+          type: string
+          description: |
+            A named level, which sets exactly its permissions (a document's,
+            on a document), or `custom`, which keeps the row's permissions as
+            they are stored when the change arrives, so a row someone changed
+            since it was read keeps its new permissions
+          enum: [read-only, read-write, full-access, custom]
+    AccessChange:
+      type: object
+      description: |
+        A folder's new permissions: `rows`, its own; or `followParent: true`,
+        its parent's. One of the two, never both.
+      additionalProperties: false
+      properties:
+        followParent:
+          type: boolean
+          description: True to give up its own permissions and follow its parent's
+        rows:
+          type: array
+          description: Its own rows, each group or person once
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Grant'
+    ExceptionsChange:
+      type: object
+      description: A document's new exceptions, all of them
+      additionalProperties: false
+      required: [exceptions]
+      properties:
+        exceptions:
+          type: array
+          description: Each group or person once; empty to remove them all
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Grant'
     UserHit:
       type: object
       additionalProperties: false

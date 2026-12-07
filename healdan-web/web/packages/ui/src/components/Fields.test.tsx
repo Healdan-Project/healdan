@@ -121,6 +121,19 @@ describe('Fields', () => {
     expect(ref.current).toBe(screen.getByRole('combobox', { name: 'Class' }))
   })
 
+  it("shows a greyed-out option, which can't be chosen", async () => {
+    const onChange = vi.fn()
+    const options = [
+      { value: 'read-write', label: 'Read/Write' },
+      { value: 'full-access', label: 'Full Access (More than Drafts allows)', disabled: true },
+    ]
+    render(<SelectField label="Access" value="read-write" options={options} onChange={onChange} />)
+    const select = screen.getByRole('combobox', { name: 'Access' }) as HTMLSelectElement
+    expect(select.options[1]!.disabled).toBe(true)
+    await userEvent.selectOptions(select, 'full-access')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('shows nothing chosen, not the first option, for a required list with no value yet', () => {
     const options = [{ value: 'Letters', label: 'Letters' }]
     render(<SelectField label="Class" value="" options={options} onChange={() => {}} required />)

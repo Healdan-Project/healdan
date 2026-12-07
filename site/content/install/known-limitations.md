@@ -153,11 +153,10 @@ weight: 13
 - **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits the
   properties of (Author and Typist included), renames, copies, moves and deletes documents and folders, makes folders,
   restores and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks
-  documents, shows and removes links between documents, downloads several documents or a folder as one ZIP, and changes
-  your password. Other things are done in the Classic Interface, one
-  choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists
-  them. They are:
-  - permissions on documents and folders;
+  documents, shows and removes links between documents, downloads several documents or a folder as one ZIP, changes
+  who can use a matter's folders and documents, and changes your password. Other things are done in the Classic
+  Interface, one choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/)
+  lists them. They are:
   - a document's history;
   - notes;
   - sharing: shared links, and emailing a document from the server;
@@ -185,6 +184,12 @@ weight: 13
   and what it held as one item, but LogicalDOC's Trash screen lists every deleted row, so a deleted folder's documents
   and subfolders show beside it. It also restores into the folder open in its tree, not where the item was deleted
   from. See [The Trash and Removed Items](../../admin/the-trash-and-removed-items/#in-the-classic-interface).
+- **A Custom row in a folder above limits the folders below.** Inside a matter, where the folder above gives a group
+  or person a Custom set, such as one without Print or Email, none of the three levels can be chosen for them in a
+  folder below it, and once their row there is removed, **Add Person or Group** can't add them back: the app only
+  sets named levels. Only **Follow** and the folder above, which takes that folder's list as it is, brings their row
+  back in the app; otherwise an administrator sets it permission by permission in the Admin app's Workspace Editor.
+  See [Folder and Document Permissions](../../user/working-with-matters/document-permissions/#folders-narrow-never-widen).
 - **A moved or created folder takes a number when a name is already there out of sight.** Moving a folder through
   the [API](../../developer/api/) into a folder that holds a same-named folder you can't read makes LogicalDOC name it
   `Letters(1)`, as creating one does, so that nothing tells you the other exists.
@@ -214,8 +219,9 @@ weight: 13
   index so far.** The Admin app at `/admin/` has its Dashboard, the clients and matters with a page for each, each
   matter's workspace, the workspace templates, the Stores with a page for each, the storage backends, the users and
   groups with a page for each, the errors, the server's log, the Audit Trail and the background jobs, and the Search
-  Index with reindexing. The permissions of documents, Healdan Settings and the search index's settings are all in the
-  Classic Interface, which the Admin app's left pane and its links open, and so are the Security settings, making
+  Index with reindexing. A document's permissions are set in the User app (its **Access** tab) or the Classic
+  Interface, not the Admin app. Healdan Settings and the search index's settings are in the Classic Interface, which
+  the Admin app's left pane and its links open, and so are the Security settings, making
   read-only accounts, deleting accounts and unlinking one from its sign-in provider. A Store's **Who Can See It** adds
   groups, not people: to let one person see a Store, add a group they're in. See
   [The Admin App](../../admin/the-admin-app/), [Users and Groups](../../admin/users-and-groups/),
@@ -227,6 +233,10 @@ weight: 13
   that account, with nothing of who signed in. A change to an account whose row doesn't name who made it shows "Not
   recorded" under Who. See the Admin Guide's
   [Audit Trail](../../admin/monitoring/audit-trail/#what-isnt-recorded).
+- **The Audit Trail's Matter filter leaves out a document's permission changes.** A change to who can use one
+  document, made in the User app, is recorded as "Changed who can use a document", which the Audit Trail lists
+  without a filter, or filtered by person, but not when it's filtered by matter. The document's own history row, "The
+  document permissions have been modified", is listed under the matter.
 - **As the User app,** it needs a [secure address](#the-user-app) and a host name of its own, is made for current
   browsers, works on a tablet but not a phone, and is in US English.
 

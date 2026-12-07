@@ -45,7 +45,7 @@ public final class AclMath {
 	private static final int MAX_CHAIN = 50;
 
 	/** Keeps the {@code ld_folder_acl} rows of live groups only: not deleted, or deleted with members (R31) */
-	static final String LIVE_GROUPS = "ld_groupid not in (select G.ld_id from ld_group G where not G.ld_deleted = 0 "
+	public static final String LIVE_GROUPS = "ld_groupid not in (select G.ld_id from ld_group G where not G.ld_deleted = 0 "
 			+ "and not exists (select 1 from ld_usergroup UG where UG.ld_groupid = G.ld_id))";
 
 	private AclMath() {

@@ -4,7 +4,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 
 /** The details panel's tabs (changed after M6: the owner's dogfooding punch list, 2026-11-14) */
-export type DetailsTab = 'properties' | 'versions'
+export type DetailsTab = 'properties' | 'versions' | 'access'
 
 interface State {
   tab: DetailsTab

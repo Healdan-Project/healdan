@@ -2,70 +2,25 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
+import { levelOf as levelOn, permissionsOf as permissionsOn, type Level, type NamedLevel, type Permission } from '@healdan/shell'
 
-/** One of LogicalDOC's 25 permissions, as openapi-admin.yaml names it */
-export type Permission = adminComponents['schemas']['Permission']
+// The levels and the 25 permissions are @healdan/shell's, which both apps share. The Admin app's rows are a folder's
+// (a matter's, a template's, a Store's), so its helpers here take a folder's levels; the fake API and the tests take
+// those, and the rest they use, from here.
+export { inOrder, PERMISSIONS, type NamedLevel } from '@healdan/shell'
 
-/** LogicalDOC's 25 permissions, in its order (`Permission.values()`), which Show Every Permission lists */
-export const PERMISSIONS = [
-  'read',
-  'download',
-  'write',
-  'add',
-  'security',
-  'immutable',
-  'delete',
-  'rename',
-  'import',
-  'export',
-  'sign',
-  'archive',
-  'workflow',
-  'calendar',
-  'subscription',
-  'print',
-  'password',
-  'move',
-  'email',
-  'automation',
-  'store',
-  'readingreq',
-  'preview',
-  'customid',
-  'revision',
-] as const satisfies readonly Permission[]
+// The admin contract's Permission is the shell's, name for name: a permission added to or taken from either fails to
+// compile here
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+const contractNamesThem: Same<adminComponents['schemas']['Permission'], Permission> = true
+void contractNamesThem
 
-// Every permission the contract names is in the list: a new one fails to compile here
-const everyOne: Exclude<Permission, (typeof PERMISSIONS)[number]> extends never ? true : never = true
-void everyOne
-
-/** The levels a folder's row is shown at (spec 8.4, P2-R8): the three named ones, and Custom for any other set */
-export type FolderLevel = 'read-only' | 'read-write' | 'full-access' | 'custom'
-export type NamedLevel = Exclude<FolderLevel, 'custom'>
-
-/** The levels a row can be set to, in the order the Access menu offers them */
-export const NAMED_LEVELS: readonly NamedLevel[] = ['read-only', 'read-write', 'full-access']
-
-const READ_ONLY: readonly Permission[] = ['read', 'preview', 'download', 'print', 'email']
-const LEVELS: Record<NamedLevel, readonly Permission[]> = {
-  'read-only': READ_ONLY,
-  'read-write': [...READ_ONLY, 'write', 'add', 'rename', 'move', 'delete'],
-  'full-access': PERMISSIONS,
-}
-
-/** The permissions, each once, in LogicalDOC's order, as the server lists them */
-export function inOrder(permissions: Iterable<Permission>): Permission[] {
-  const set = new Set(permissions)
-  return PERMISSIONS.filter((permission) => set.has(permission))
-}
-
-/** Exactly what a named level grants (`AccessLevel` in the contract), in LogicalDOC's order */
+/** Exactly what a named level grants on a folder (`AccessLevel` in the contract), in LogicalDOC's order */
 export function permissionsOf(level: NamedLevel): Permission[] {
-  return inOrder(LEVELS[level])
+  return permissionsOn(level, 'folder')
 }
 
-/** The level a set of permissions is, by an exact match; anything else is Custom, a Store's Can See among them */
-export function levelOf(permissions: readonly Permission[]): FolderLevel {
-  const set = new Set(permissions)
-  return NAMED_LEVELS.find((level) => LEVELS[level].length === set.size && LEVELS[level].every((one) => set.has(one))) ?? 'custom'
+/** The level a folder's row is, by an exact match; anything else is Custom, a Store's Can See among them */
+export function levelOf(permissions: readonly Permission[]): Level {
+  return levelOn(permissions, 'folder')
 }

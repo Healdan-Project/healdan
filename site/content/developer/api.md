@@ -347,6 +347,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
+| Permissions | `GET` and `PUT /folders/{id}/access` and `/documents/{docNumber}/access`, `GET /groups?q=` for groups to add |
 | Several at once | `GET /zip/plan` and `GET /zip` with `doc` and `folder` for several documents, or a folder's tree, as one ZIP |
 | Email | `POST /emails/inspect` for what is in an `.eml`, `POST /emails` to file it with its attachments, `GET /emails?messageId=` for where its copies are; `GET /documents/{docNumber}/message` and its `/body`, `/parts/{id}` and `POST /attachments/{id}/file` for reading a filed email |
 | Check-out and saves | `POST` and `DELETE /documents/{docNumber}/checkout`, `POST /documents/{docNumber}/versions`, `POST /documents/{docNumber}/versions/{version}/restore`; `GET /me/checkouts` |
@@ -987,6 +988,81 @@ own routes, and a failure to record it is logged and leaves the removal and its 
 
 Only this route records a removal. A link removed through LogicalDOC's own routes, its REST `deleteLink` or the Classic
 Interface, leaves no history entry.
+
+## Permissions
+
+Who can use a matter's folder or a document, as the User app's Permissions… dialog shows and changes it. Anyone who can
+read the folder or the document may look; a change needs the Security permission on it, which administrators always
+hold. The Admin app's own routes, with the 25 permissions flag by flag, are under
+[A Workspace's Folders](#a-workspaces-folders).
+
+`GET /folders/{id}/access` answers the folder's rows, its own or those of the folder it follows:
+
+```json
+{
+  "folderId": 1234,
+  "follows": { "id": 1200, "name": "1001.1 Charter Dispute" },
+  "rows": [
+    { "groupId": 12, "name": "Partners", "person": false, "userId": null, "level": "read-write",
+      "permissions": ["read", "download", "write", "add", "delete", "rename", "print", "move", "email", "preview"],
+      "owner": false }
+  ],
+  "parentRows": [],
+  "canChange": true
+}
+```
+
+`follows` is null when the folder has rows of its own. A row is a group, or a person's own group with `person` true and
+the person's `userId`, at a `level`: `read-only` (Read, Preview, Download, Print and Email), `read-write` (those, and
+Write, Add, Rename, Move and Delete), `full-access` (all 25), `can-see` (Read alone, a Store's level) or `custom` for
+any other set. `owner` marks the matter's owner's row. `parentRows` are what the folder's parent grants, for a folder
+inside a matter, which can't grant more, so a client can grey out what the parent doesn't allow; a matter's own folder
+has none. `canChange` is whether you hold Security on the folder.
+
+It takes a matter's own folder and the folders inside it. A Store, a template's folder, a search folder, a folder in
+the Trash and a folder you can't read are `404`, as an unknown id is: only an administrator changes those, in the
+Admin app.
+
+`PUT /folders/{id}/access` takes `{ "rows": [...] }`, the folder's own rows, all of them (Set Own Permissions), or
+`{ "followParent": true }`. Each row is `{ "groupId", "level" }` or `{ "userId", "level" }`: a named level sets exactly
+its permissions, and `custom` keeps the row's permissions as `GET` gives them, so a row the User app can't edit flag by
+flag can still be sent back as it is. `custom` keeps the row as it's stored when the change arrives: a row someone
+changed since you read it keeps its new permissions. A group or person left out gets nothing on the folder, and inside a matter the
+folders below narrow with it. It answers the folder's rows as `GET` does.
+
+`GET /documents/{docNumber}/access` answers the document's folder by id and name (`folder`), what the folder grants
+(`rows`), the document's own rows (`exceptions`), and `canChange`. An exception is the group's or person's access to
+the document, whatever the folder says: it can raise them, lower them, or let in someone the folder doesn't, but it
+can't keep out anyone the folder lets in. Its level is a document's: Read/Write without Add, and Full Access the 21
+permissions a document's row holds (no Add, Import, Export or Store). The document is one the other document routes
+take, so one you can't read, one outside the Stores and a legacy shortcut are `404`. `PUT /documents/{docNumber}/access`
+takes `{ "exceptions": [...] }`, rows as a folder's, and gives the document exactly those; an empty list removes them
+all.
+
+A change's checks run in this order, the first that fails giving the answer, and a refusal changes nothing:
+
+1. a body that isn't the JSON expected, a level the contract doesn't list among them (`400`);
+2. read access, and for a folder one these routes take (`404`);
+3. the Security permission on it (`403 forbidden`);
+4. the fields (`422 validation`, each in `fields`): `rows` missing without `followParent: true`, or sent with it;
+   `exceptions` missing; more than 200 rows (`invalid`, on `rows` or `exceptions`); a row that names nobody (`required`), both a group and a person (`invalid`), or one an earlier
+   row named, a person and their own group being one (`duplicate`); a row's `level` missing, or `custom` for a group or
+   person with no row now (`invalid`);
+5. the rules (`409 refused`, with the rule's own words in `detail`): a group deleted or a person disabled since you read
+   the list, each by name, though a row of theirs kept as it is, or lowered, may stay; a person or group that no longer
+   exists; `guest` or a read-only person given more than Read Only; on a folder, P1 inside a matter, and on a matter's
+   own folder its owner's row below Full Access, Follow Parent, and a group or person that can't read the Store (an
+   administrator lets them read it, or the change takes them off); on a document, a new or changed exception without
+   Read; and anything that would take away your own Security: "This would take away your own right to change these
+   permissions."
+
+A folder's change is recorded as the Admin app's is (`folder.access-changed`), and a document's in its history, as
+LogicalDOC's permission event, and as `document.access-changed`, so the Audit Trail shows either whoever made it.
+
+`GET /groups?q=` finds groups to add, for anyone signed in, as `GET /users?q=` finds people: up to 20 whose name holds
+`q`, in any case, the whitespace at either end of `q` left out, sorted by name, as a plain array of `{ "id", "name" }`.
+It lists what the Admin app's groups list lists, LogicalDOC's own groups such as `admin` and `guest` among them, never a
+person's own group or a deleted one. A blank `q` is `400`.
 
 ## Filing Email
 
@@ -1712,8 +1788,9 @@ as a name taken, `409 refused` with the same sentence.
   and an empty list leaves it to administrators. It's `409 refused` for a group that no longer exists (but a deleted
   group the Store grants something to now may stay), and for a change that would shut a group out of the Store while
   that group can read one of the Store's matters: whoever can read a matter must be able to read its Store (P2).
-  That's checked before anything is written, the matter's owner's own group passing while the owner could read the
-  Store, and the sentence names the first group shut out and its matter, or how many of the Store's matters it can
+  That's checked before anything is written, a person's own group passing while the person could read the Store
+  through any of their groups, whether or not their account is enabled (a deleted account never passes), and the
+  sentence names the first group shut out and its matter, or how many of the Store's matters it can
   read and the first by name, as in "Group Partners can read the matter 1001.1 – Charter Dispute but would no longer
   read its Store." A matter that already let in a group the Store didn't refuses no other change, so the change that
   puts it right goes through. New Matter's **Let Everyone Read the Store** sends the groups whose rows have `read`, with

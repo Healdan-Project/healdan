@@ -37,8 +37,20 @@ public enum AccessLevel {
 
 	private final Set<Permission> permissions;
 
+	/** The permissions without Add, Import, Export and Store, which only a folder's row holds */
+	private final Set<Permission> documentPermissions;
+
 	AccessLevel(Set<Permission> permissions) {
 		this.permissions = permissions != null ? Collections.unmodifiableSet(permissions) : null;
+		if (permissions != null) {
+			// Written out here: an enum's constants are made before its static fields
+			Set<Permission> document = EnumSet.noneOf(Permission.class);
+			document.addAll(permissions);
+			document.removeAll(EnumSet.of(Permission.ADD, Permission.IMPORT, Permission.EXPORT, Permission.STORE));
+			this.documentPermissions = Collections.unmodifiableSet(document);
+		} else {
+			this.documentPermissions = null;
+		}
 	}
 
 	/**
@@ -61,5 +73,32 @@ public enum AccessLevel {
 		if (permissions == null)
 			throw new UnsupportedOperationException("Custom is any set of permissions but the levels'");
 		return permissions;
+	}
+
+	/**
+	 * A document's row holds 21 of the 25 permissions (User app gaps spec, section 9.2): a folder's Add, Import,
+	 * Export and Store mean nothing on a document, so its Read/Write has no Add, and its Full Access is the 21.
+	 *
+	 * @return the level's permissions without Add, Import, Export and Store, which can't be changed
+	 * @throws UnsupportedOperationException for {@link #CUSTOM}, which is any set but the others'
+	 */
+	public Set<Permission> documentPermissions() {
+		if (documentPermissions == null)
+			throw new UnsupportedOperationException("Custom is any set of permissions but the levels'");
+		return documentPermissions;
+	}
+
+	/**
+	 * @param granted what a document's row grants
+	 * @return Read Only, Read/Write or Full Access, whose {@link #documentPermissions()} are exactly those;
+	 *         {@link #CUSTOM} for any other set, a Store's {@link #CAN_SEE} included, as a document offers only the
+	 *         three
+	 */
+	public static AccessLevel ofDocument(Set<Permission> granted) {
+		Objects.requireNonNull(granted, "granted");
+		for (AccessLevel level : new AccessLevel[] { READ_ONLY, READ_WRITE, FULL_ACCESS })
+			if (level.documentPermissions().equals(granted))
+				return level;
+		return CUSTOM;
 	}
 }
