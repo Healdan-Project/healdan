@@ -93,12 +93,10 @@ public class FolderAccessResource {
 
 			boolean follow = Boolean.TRUE.equals(body.followParent());
 			List<FieldError> fields = new ArrayList<>();
-			if (body.rows() == null) {
-				if (!follow)
-					fields.add(new FieldError("rows", "required", "Give the folder's rows, or make it follow its parent."));
-			} else if (follow) {
-				fields.add(new FieldError("rows", "invalid",
-						"Give the folder's rows or make it follow its parent, not both."));
+			if (body.rows() == null || follow) {
+				FieldError which = AccessRowChecks.rowsOrFollowParent(body.rows() != null, follow);
+				if (which != null)
+					fields.add(which);
 			} else {
 				fields.addAll(AccessRequests.fields("rows", body.rows(), current.rows()));
 			}
@@ -110,7 +108,7 @@ public class FolderAccessResource {
 				changed = service.followParent(id, user, AccessActor.HOLDER);
 			} else {
 				List<AccessGrant> grants = AccessRequests.grants(body.rows(), current.rows(), false);
-				AccessRequests.refuseGone(grants, current.rows());
+				AccessRequests.refuseGone(grants, current.rows(), user.getTenantId());
 				changed = service.save(id, grants, user, AccessActor.HOLDER);
 			}
 			return view(changed, folder, user);
@@ -137,14 +135,17 @@ public class FolderAccessResource {
 
 	/**
 	 * @return who can use the folder as the contract gives it, with the folder it follows by name, what its parent
-	 *         grants, and whether the caller may change it, read afresh
+	 *         grants, and whether the caller may change it, read afresh. The folder it follows is named whether the
+	 *         caller can read it or not, as it's a folder above, which the path names anyway; one that's gone, or in
+	 *         the Trash, is {@code Folder <id>}, so a deleted folder's name never shows.
 	 */
 	private static FolderAccessView view(FolderAccess access, Folder folder, User user) throws PersistenceException {
 		NamedFolder follows = null;
 		if (access.followsFolderId() != null) {
 			Folder followed = FolderDAO.get().findById(access.followsFolderId());
 			follows = new NamedFolder(access.followsFolderId(),
-					followed != null ? followed.getName() : "Folder " + access.followsFolderId());
+					followed != null && followed.getDeleted() == 0 ? followed.getName()
+							: "Folder " + access.followsFolderId());
 		}
 		return new FolderAccessView(access.folderId(), follows, AccessRowView.of(access.rows()),
 				AccessRowView.of(FolderAccessService.get().parentRows(access.folderId())),

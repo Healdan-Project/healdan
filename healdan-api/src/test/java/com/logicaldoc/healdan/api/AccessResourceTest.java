@@ -39,6 +39,8 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * Who can use a folder or a document, in the User app (User app gaps spec, section 9.4), every answer checked against
@@ -166,7 +168,14 @@ public class AccessResourceTest extends ApiTestCase {
 		Folder search = fx.searchFolder(drafts, "Recent");
 		MockHttpSession adminWeb = signInWeb(fx.user("boss", "admin"));
 		Document shortcut = fx.legacyShortcut(letter, drafts);
-		List<Long> outside = List.of(store.getId(), template.getId(), search.getId(),
+		// Healdan files nothing in a template: one there is data from before, or LogicalDOC's own routes
+		Document templates = fx.upload(drafts, "standard.txt", "Standard terms", admin);
+		jdbc().update("update ld_document set ld_folderid = ? where ld_id = ?", template.getId(), templates.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(templates.getId()));
+		Folder trashed = fx.folder(drafts, "Trashed");
+		FolderDAO.get().delete(trashed.getId(), fx.folderHistory(admin));
+		Folder alias = fx.legacyAlias(workspace, "Shortcut to Drafts", drafts);
+		List<Long> outside = List.of(store.getId(), template.getId(), search.getId(), trashed.getId(), alias.getId(),
 				HealdanSettings.get().templatesStoreId(), FolderDAO.get().findRoot(Tenant.DEFAULT_ID).getId(),
 				FolderDAO.get().findDefaultWorkspace(Tenant.DEFAULT_ID).getId(), 999999L);
 
@@ -177,8 +186,8 @@ public class AccessResourceTest extends ApiTestCase {
 				assertProblem(put("/api/v1/folders/" + id + "/access").webSession(web)
 						.json(Map.of("followParent", true)).send(), 404, "not-found", null);
 			}
-			// A shortcut has no address of its own, and nor has a doc # that names nothing
-			for (String path : List.of(document(shortcut), "/api/v1/documents/999999/access")) {
+			// A shortcut has no address of its own, nor has a template's document, nor a doc # that names nothing
+			for (String path : List.of(document(shortcut), document(templates), "/api/v1/documents/999999/access")) {
 				assertProblem(get(path).webSession(web).send(), 404, "not-found", null);
 				assertProblem(put(path).webSession(web).json("{\"exceptions\": []}").send(), 404, "not-found", null);
 			}
@@ -367,13 +376,15 @@ public class AccessResourceTest extends ApiTestCase {
 		fx.grant(store, litigation, Permission.READ);
 		User dora = fx.user("dora", partners.getName());
 		long dorasGroup = personalGroup(dora);
+		User pat = fx.user("pat", partners.getName());
 		setAcl(workspace, Map.of(adminsGroup, FULL, owners.getId(), FULL, partners.getId(), RW, readers.getId(), RO,
-				litigation.getId(), RO, dorasGroup, RO));
+				litigation.getId(), RO, dorasGroup, RW));
 		Group tax = fx.group("Tax");
 		fx.user("tom", tax.getName());
 		// Between the dialog's opening and its save, Litigation and Tax are deleted and dora disabled
 		GroupDAO.get().delete(litigation.getId(), 1);
 		GroupDAO.get().delete(tax.getId(), 1);
+		UserDAO.get().delete(pat.getId(), null);
 		jdbc().update("update ld_user set ld_enabled = 0 where ld_id = ?", dora.getId());
 		UserDAO.get().evict(User.class, dora.getId());
 
@@ -383,10 +394,13 @@ public class AccessResourceTest extends ApiTestCase {
 						row("groupId", tax, "read-only")))
 				.send(), 409, "refused", "Group Tax no longer exists.");
 		assertProblem(put(folder(drafts)).webSession(ownerWeb)
-				.json(rowsBody(row("groupId", owners, "full-access"), row("userId", dora, "read-write"))).send(), 409,
+				.json(rowsBody(row("groupId", owners, "full-access"), row("userId", pat, "read-only"))).send(), 409,
+				"refused", "pat pat no longer exists.");
+		assertProblem(put(folder(drafts)).webSession(ownerWeb)
+				.json(rowsBody(row("groupId", owners, "full-access"), row("userId", dora, "full-access"))).send(), 409,
 				"refused", "dora dora's account is disabled: they can't be given more access.");
 		assertProblem(put(folder(drafts)).webSession(ownerWeb)
-				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", dorasGroup, "read-write"))).send(),
+				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", dorasGroup, "full-access"))).send(),
 				409, "refused", "dora dora's account is disabled: they can't be given more access.");
 		assertProblem(put(document(letter)).webSession(ownerWeb)
 				.json(Map.of("exceptions", List.of(row("userId", dora, "read-only")))).send(), 409, "refused",
@@ -395,18 +409,58 @@ public class AccessResourceTest extends ApiTestCase {
 				.json(Map.of("exceptions", List.of(row("groupId", litigation, "read-only")))).send(), 409, "refused",
 				"Group Litigation no longer exists.");
 		assertEquals(Map.of(adminsGroup, FULL, owners.getId(), FULL, partners.getId(), RW, readers.getId(), RO,
-				litigation.getId(), RO, dorasGroup, RO), AclMath.rows(workspace.getId()));
+				litigation.getId(), RO, dorasGroup, RW), AclMath.rows(workspace.getId()));
 		assertEquals(Long.valueOf(workspace.getId()), FolderDAO.get().findById(drafts.getId()).getSecurityRef());
 		assertEquals(Map.of(), documentRows(letter));
 
-		// Their rows kept as they are may stay, or be lowered
+		// Their rows kept as they are may stay: dora's Read/Write, and Litigation's
 		ApiResponse response = put(folder(drafts)).webSession(ownerWeb)
+				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", litigation, "read-only"),
+						row("userId", dora, "read-write")))
+				.send();
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals(Map.of(owners.getId(), FULL, litigation.getId(), RO, dorasGroup, RW),
+				AclMath.rows(drafts.getId()));
+		// Or be lowered
+		response = put(folder(drafts)).webSession(ownerWeb)
 				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", litigation, "read-only"),
 						row("userId", dora, "read-only")))
 				.send();
 		assertEquals(response.toString(), 200, response.status());
 		assertEquals(Map.of(owners.getId(), FULL, litigation.getId(), RO, dorasGroup, RO),
 				AclMath.rows(drafts.getId()));
+	}
+
+	@Test
+	public void guestOrAReadOnlyPersonGetsReadOnlyAtMost() throws Exception {
+		Group guest = GroupDAO.get().findByName("guest", Tenant.DEFAULT_ID);
+		User viewer = fx.user("viewer");
+		viewer.setType(User.Type.READONLY);
+		UserDAO.get().store(viewer);
+
+		assertProblem(put(folder(drafts)).webSession(ownerWeb)
+				.json(rowsBody(row("groupId", owners, "full-access"), row("groupId", guest, "read-write"))).send(), 409,
+				"refused", "Group guest can't be given more than Read Only.");
+		assertProblem(put(document(letter)).webSession(ownerWeb)
+				.json(Map.of("exceptions", List.of(row("userId", viewer, "read-write")))).send(), 409, "refused",
+				"User viewer can't be given more than Read Only.");
+
+		assertEquals(Long.valueOf(workspace.getId()), FolderDAO.get().findById(drafts.getId()).getSecurityRef());
+		assertEquals(Map.of(), documentRows(letter));
+	}
+
+	@Test
+	public void atMost200Rows() throws Exception {
+		List<Map<String, Object>> many = new ArrayList<>();
+		for (long id = 1; id <= 201; id++)
+			many.add(row("groupId", 100000 + id, "read-only"));
+
+		assertFields(put(folder(drafts)).webSession(ownerWeb).json(Map.of("rows", many)).send(), "rows:invalid");
+		assertFields(put(document(letter)).webSession(ownerWeb).json(Map.of("exceptions", many)).send(),
+				"exceptions:invalid");
+		// 200 are judged row by row: here, a group that names nothing is refused
+		assertProblem(put(document(letter)).webSession(ownerWeb).json(Map.of("exceptions", many.subList(0, 200)))
+				.send(), 409, "refused", "That group no longer exists.");
 	}
 
 	@Test

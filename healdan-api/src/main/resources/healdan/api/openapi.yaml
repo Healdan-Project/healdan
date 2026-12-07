@@ -2335,7 +2335,8 @@ paths:
         2. `404 not-found` for a document `getDocumentAccess` doesn't take.
         3. `403 forbidden` without the Security permission on it.
         4. `422 validation`, each field named in `fields`: `exceptions` missing
-           (`required`); a row as `setFolderAccess`'s, `exceptions[0]` and
+           (`required`), or more than 200 (`invalid`); a row as
+           `setFolderAccess`'s, `exceptions[0]` and
            so on, `custom` for a group or person the document has no
            exception for (`invalid`).
         5. `409 refused`, with the rule's own words in `detail`: a group
@@ -2976,8 +2977,10 @@ paths:
         Gives the folder exactly the rows sent, of its own (Set Own
         Permissions), or makes it follow its parent (`followParent: true`).
         A row is a group or a person at a level: a named level sets exactly
-        its permissions, and `custom` keeps the row's permissions as
-        `getFolderAccess` gives them. A group or person left out gets
+        its permissions, and `custom` keeps the row's permissions as they
+        are stored when the change arrives (`getFolderAccess` gives them),
+        so a row someone changed since it was read keeps its new ones. A
+        group or person left out gets
         nothing here; inside a matter, the folders below narrow with it.
         The change is recorded as the Admin app's is
         (`folder.access-changed`).
@@ -2991,7 +2994,8 @@ paths:
         3. `403 forbidden` without the Security permission on it.
         4. `422 validation`, each field named in `fields`: `rows`
            missing without `followParent: true`, or sent with it
-           (`required`, `invalid`); a row that names neither a group nor a
+           (`required`, `invalid`), or more than 200 rows (`invalid`); a
+           row that names neither a group nor a
            person (`required`), both (`invalid`), or one an earlier row
            names, a person and their own group being one (`duplicate`); a
            row's `level` missing (`required`), or `custom` for a group or
@@ -4353,7 +4357,8 @@ components:
           description: |
             A named level, which sets exactly its permissions (a document's,
             on a document), or `custom`, which keeps the row's permissions as
-            they are
+            they are stored when the change arrives, so a row someone changed
+            since it was read keeps its new permissions
           enum: [read-only, read-write, full-access, custom]
     AccessChange:
       type: object
@@ -4368,6 +4373,7 @@ components:
         rows:
           type: array
           description: Its own rows, each group or person once
+          maxItems: 200
           items:
             $ref: '#/components/schemas/Grant'
     ExceptionsChange:
@@ -4379,6 +4385,7 @@ components:
         exceptions:
           type: array
           description: Each group or person once; empty to remove them all
+          maxItems: 200
           items:
             $ref: '#/components/schemas/Grant'
     UserHit:

@@ -1026,7 +1026,8 @@ Admin app.
 `PUT /folders/{id}/access` takes `{ "rows": [...] }`, the folder's own rows, all of them (Set Own Permissions), or
 `{ "followParent": true }`. Each row is `{ "groupId", "level" }` or `{ "userId", "level" }`: a named level sets exactly
 its permissions, and `custom` keeps the row's permissions as `GET` gives them, so a row the User app can't edit flag by
-flag can still be sent back as it is. A group or person left out gets nothing on the folder, and inside a matter the
+flag can still be sent back as it is. `custom` keeps the row as it's stored when the change arrives: a row someone
+changed since you read it keeps its new permissions. A group or person left out gets nothing on the folder, and inside a matter the
 folders below narrow with it. It answers the folder's rows as `GET` does.
 
 `GET /documents/{docNumber}/access` answers the document's folder by id and name (`folder`), what the folder grants
@@ -1044,7 +1045,7 @@ A change's checks run in this order, the first that fails giving the answer, and
 2. read access, and for a folder one these routes take (`404`);
 3. the Security permission on it (`403 forbidden`);
 4. the fields (`422 validation`, each in `fields`): `rows` missing without `followParent: true`, or sent with it;
-   `exceptions` missing; a row that names nobody (`required`), both a group and a person (`invalid`), or one an earlier
+   `exceptions` missing; more than 200 rows (`invalid`, on `rows` or `exceptions`); a row that names nobody (`required`), both a group and a person (`invalid`), or one an earlier
    row named, a person and their own group being one (`duplicate`); a row's `level` missing, or `custom` for a group or
    person with no row now (`invalid`);
 5. the rules (`409 refused`, with the rule's own words in `detail`): a group deleted or a person disabled since you read

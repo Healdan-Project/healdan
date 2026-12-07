@@ -89,7 +89,7 @@ public class DocumentAccessResource {
 				throw ApiProblem.validation(fields);
 
 			List<AccessGrant> grants = AccessRequests.grants(body.exceptions(), current.exceptions(), true);
-			AccessRequests.refuseGone(grants, current.exceptions());
+			AccessRequests.refuseGone(grants, current.exceptions(), user.getTenantId());
 			return DocumentAccessView.of(service.save(document, grants, user));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't change who can use document #" + docNumber, e);

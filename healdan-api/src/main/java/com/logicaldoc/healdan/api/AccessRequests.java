@@ -4,7 +4,6 @@
 package com.logicaldoc.healdan.api;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,6 +47,12 @@ final class AccessRequests {
 	/** A row for a person deleted since the list was read */
 	static final String PERSON_GONE = "%s no longer exists.";
 
+	/** A person the refusal can't name, in the services' words ({@code FolderAccessService.NO_PERSON}) */
+	static final String NO_PERSON = "That person no longer exists.";
+
+	/** The most rows a change may send, as the contract says */
+	static final int MAX_ROWS = 200;
+
 	private AccessRequests() {
 	}
 
@@ -71,23 +76,24 @@ final class AccessRequests {
 	 * @param list the body's member, {@code rows} or {@code exceptions}, which names the fields
 	 * @param rows the rows sent
 	 * @param current what the item grants now, as the services read it
-	 * @return what's wrong with the rows, in order: a row naming neither a group nor a person, or both, or one an
-	 *         earlier row named, a person and their own group being the same; a row's level missing, or
-	 *         {@code custom} for a row the item hasn't
+	 * @return what's wrong with the rows, in order: more than {@link #MAX_ROWS}, alone; else a row naming neither a
+	 *         group nor a person, or both, or one an earlier row named, a person and their own group being the same
+	 *         ({@link AccessRowChecks}, the Admin app's check); a row's level missing, or {@code custom} for a row the
+	 *         item hasn't
 	 */
 	static List<FieldError> fields(String list, List<Grant> rows, List<AccessRow> current) {
 		List<FieldError> fields = new ArrayList<>();
-		Set<String> named = new HashSet<>();
-		FolderAccessService service = FolderAccessService.get();
+		if (rows.size() > MAX_ROWS) {
+			fields.add(new FieldError(list, "invalid", "Give at most %d rows.".formatted(MAX_ROWS)));
+			return fields;
+		}
+		AccessRowChecks.Rows named = AccessRowChecks.rows();
 		for (int i = 0; i < rows.size(); i++) {
 			Grant row = rows.get(i);
 			String field = "%s[%d]".formatted(list, i);
-			if (row.groupId() == null && row.userId() == null)
-				fields.add(new FieldError(field, "required", "Name a group or a person."));
-			else if (row.groupId() != null && row.userId() != null)
-				fields.add(new FieldError(field, "invalid", "Name a group or a person, not both."));
-			else if (!named.add(who(row, service)))
-				fields.add(new FieldError(field, "duplicate", "Give each group or person one row."));
+			FieldError who = named.check(field, row.groupId(), row.userId());
+			if (who != null)
+				fields.add(who);
 			if (row.level() == null)
 				fields.add(new FieldError(field + ".level", "required", "Give it a level."));
 			else if ("custom".equals(row.level()) && stored(row, current) == null)
@@ -125,18 +131,23 @@ final class AccessRequests {
 	 * the services don't refuse (User app gaps plan, Review Focus 4). A deleted group the item already grants
 	 * something may stay, as the services let it, and so may a disabled person's row kept as it is, or lowered.
 	 *
+	 * A group or person of another tenant is read as none, so it's refused as an unknown id is.
+	 *
 	 * @param grants the rows, as {@link #grants} made them
 	 * @param current what the item grants now
+	 * @param tenantId the caller's tenant
 	 * @throws HealdanRuleException with the words that name them
 	 */
-	static void refuseGone(List<AccessGrant> grants, List<AccessRow> current) throws HealdanRuleException {
+	static void refuseGone(List<AccessGrant> grants, List<AccessRow> current, long tenantId)
+			throws HealdanRuleException {
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
 		for (AccessGrant grant : grants) {
 			Long userId = grant.userId();
 			Long groupId = grant.groupId();
 			if (groupId != null) {
 				List<Map<String, Object>> found = jdbc.queryForList(
-						"select ld_name, ld_type, ld_deleted from ld_group where ld_id = ?", groupId);
+						"select ld_name, ld_type, ld_deleted from ld_group where ld_id = ? and ld_tenantid = ?", groupId,
+						tenantId);
 				if (found.isEmpty())
 					continue;
 				String name = undeleted((String) found.get(0).get("ld_name"), groupId);
@@ -152,34 +163,38 @@ final class AccessRequests {
 					continue;
 				}
 				if (deleted && row(groupId, current) == null)
-					refusePerson(jdbc, userId, PERSON_GONE);
+					refusePerson(jdbc, userId, tenantId, PERSON_GONE);
 			}
 			List<Map<String, Object>> people = jdbc.queryForList(
-					"select ld_firstname, ld_name, ld_username, ld_deleted, ld_enabled from ld_user where ld_id = ?",
-					userId);
+					"select ld_deleted, ld_enabled from ld_user where ld_id = ? and ld_tenantid = ?", userId, tenantId);
 			if (people.isEmpty())
 				continue;
 			Map<String, Object> person = people.get(0);
 			if (((Number) person.get("ld_deleted")).intValue() != 0) {
 				if (grant.userId() != null)
-					refusePerson(jdbc, userId, PERSON_GONE);
+					refusePerson(jdbc, userId, tenantId, PERSON_GONE);
 				continue;
 			}
 			if (((Number) person.get("ld_enabled")).intValue() == 0) {
 				Long own = groupId != null ? groupId : FolderAccessService.get().personalGroupId(userId);
 				AccessRow now = own != null ? row(own, current) : null;
 				if (now == null || !now.permissions().containsAll(grant.permissions()))
-					refusePerson(jdbc, userId, DISABLED);
+					refusePerson(jdbc, userId, tenantId, DISABLED);
 			}
 		}
 	}
 
 	/**
-	 * @throws HealdanRuleException the words, with the person's name
+	 * @throws HealdanRuleException the words, with the person's name; {@link #NO_PERSON} if their row is gone
 	 */
-	private static void refusePerson(JdbcTemplate jdbc, long userId, String words) throws HealdanRuleException {
-		Map<String, Object> person = jdbc.queryForMap(
-				"select ld_firstname, ld_name, ld_username from ld_user where ld_id = ?", userId);
+	private static void refusePerson(JdbcTemplate jdbc, long userId, long tenantId, String words)
+			throws HealdanRuleException {
+		List<Map<String, Object>> found = jdbc.queryForList(
+				"select ld_firstname, ld_name, ld_username from ld_user where ld_id = ? and ld_tenantid = ?", userId,
+				tenantId);
+		if (found.isEmpty())
+			throw new HealdanRuleException(NO_PERSON);
+		Map<String, Object> person = found.get(0);
 		String username = undeleted((String) person.get("ld_username"), userId);
 		throw new HealdanRuleException(
 				words.formatted(PersonNames.of((String) person.get("ld_firstname"), (String) person.get("ld_name"),
@@ -210,15 +225,5 @@ final class AccessRequests {
 			if (stored.groupId() == groupId)
 				return stored;
 		return null;
-	}
-
-	/**
-	 * @return whom a row names: its group, a person's own group for a person who has one
-	 */
-	private static String who(Grant row, FolderAccessService service) {
-		if (row.groupId() != null)
-			return "group " + row.groupId();
-		Long own = service.personalGroupId(row.userId());
-		return own != null ? "group " + own : "user " + row.userId();
 	}
 }
