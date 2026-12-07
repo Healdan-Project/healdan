@@ -6,10 +6,11 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call,
 
 // Healdan's own sign-in page, /signin/ (sign-in page spec 13.1), on the smoke stack: a sign-in landing in the app and at a
 // link's address (a link into the app, a doc # link and the Classic Interface's old one), a wrong password, the forced
-// change of a temporary password, Sign Out's words, the way to the Classic Interface, and that Forgot Your Password? isn't
-// offered on a stack with no public address and no mail server. The stack's sign-in throttle is on, so the sign-ins that
-// fail, and the one for a temporary password, are for people of this run's own, made as the stack's admin through the
-// Admin API (webuser, whom the other specs sign in as, is never failed or changed). Each browser runs it.
+// change of a temporary password, Sign Out's words, the Classic Interface's address, which lands webuser (no administrator)
+// in the app (user app gaps spec 10), and that Forgot Your Password? isn't offered on a stack with no public address and
+// no mail server. The stack's sign-in throttle is on, so the sign-ins that fail, and the one for a temporary password, are
+// for people of this run's own, made as the stack's admin through the Admin API (webuser, whom the other specs sign in as,
+// is never failed or changed). Each browser runs it.
 const RUN = `sgp${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 3).toString(36)}`
 const NAME = `Signed In ${RUN}.txt`
 /** What the person chooses where the page asks for a new password: one the default rules take (see admin-people.spec.ts) */
@@ -134,14 +135,19 @@ test('Sign Out says so', async ({ page }) => {
   await expect(page.getByText("You've signed out.")).toBeVisible()
 })
 
-test('the Classic Interface comes through the page', async ({ page }) => {
+test("the Classic Interface's address comes through the page, and lands someone who isn't an administrator in the app", async ({ page }) => {
   await page.goto('/frontend.jsp')
   await expect(page).toHaveURL(/\/signin\//)
   await signIn(page)
   await expect(page).toHaveURL(/\/app\/$/)
+  await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
+  // Signed in now, the address still lands in the app, and the person menu offers no way there
+  await page.goto('/frontend.jsp')
+  await expect(page).toHaveURL(/\/app\/$/)
+  await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
   await personMenu(page)
-  await page.getByRole('menuitem', { name: 'Classic Interface' }).click()
-  await expect(page).toHaveURL(/\/frontend\.jsp/)
+  await expect(page.getByRole('menuitem', { name: 'Sign Out' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Classic Interface' })).toHaveCount(0)
 })
 
 test("Forgot Your Password? isn't offered on a stack without a public address or mail", async ({ page }) => {

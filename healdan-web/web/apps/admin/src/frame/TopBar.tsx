@@ -48,6 +48,7 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
       <div className={`${styles.right} ${styles.controls}`}>
         <HelpMenu guide={ADMIN_GUIDE} label={t('admin.help.guide')} />
         <PersonMenu
+          admin
           otherApp={
             <MenuItem id="openHealdan" icon="arrowUpRight" href="/app/">
               {t('admin.frame.openHealdan')}
