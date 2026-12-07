@@ -58,7 +58,7 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 
 	private static final String P1 = "A folder can't grant more than its parent (%s).";
 
-	private static final String STORE = "Group Outsiders can read this matter but not its Store. "
+	private static final String STORE = "%s can read this matter but not its Store. "
 			+ "Ask an administrator to let them read the Store first.";
 
 	private static final String OWNER_ROW = "The matter's owner keeps Full Access to its folder.";
@@ -70,6 +70,8 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 	private static final String NO_SECURITY = "You need the security permission on this folder to change who can use it.";
 
 	private static final String TEMPLATE = "Only an administrator can change who can use a template's folder.";
+
+	private static final String SEARCH_FOLDER = "Only an administrator can change who can use a search folder.";
 
 	private static final Set<Permission> RO = AccessLevel.READ_ONLY.permissions();
 
@@ -145,11 +147,10 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void aHolderChangesTheMattersOwnFolder() throws Exception {
-		// P2 takes each row alone: pat's own row needs a row on the Store, whatever pat's groups have
-		User pat = fx.user("pat");
-		Group patsOwn = GroupDAO.get().findByName(pat.getUserGroupName(), Tenant.DEFAULT_ID);
-		fx.grant(store, patsOwn, Permission.READ);
-		long patsGroup = patsOwn.getId();
+		// Pat reads the Store through Partners, with no row of pat's own on it
+		User pat = fx.user("pat", partners.getName());
+		long patsGroup = GroupDAO.get().findByName(pat.getUserGroupName(), Tenant.DEFAULT_ID).getId();
+		assertFalse(AclMath.effective(store.getId()).containsKey(patsGroup));
 
 		service.save(workspace.getId(), List.of(group(adminsGroup, FULL), group(owners, FULL), group(partners, RW),
 				group(readers, RO), person(pat, RO)), owner, AccessActor.HOLDER);
@@ -187,11 +188,20 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void theStoreRuleHolds() throws Exception {
-		assertRefused(STORE, () -> service.save(workspace.getId(), List.of(group(adminsGroup, FULL),
-				group(owners, FULL), group(partners, RW), group(readers, RO), group(outsiders, RO)), owner,
-				AccessActor.HOLDER));
+		// A group without Read on the Store
+		assertRefused(STORE.formatted("Group Outsiders"), () -> service.save(workspace.getId(),
+				List.of(group(adminsGroup, FULL), group(owners, FULL), group(partners, RW), group(readers, RO),
+						group(outsiders, RO)),
+				owner, AccessActor.HOLDER));
+		// A person who reads the Store through none of their groups
+		User olga = fx.user("olga", outsiders.getName());
+		assertRefused(STORE.formatted("User olga"), () -> service.save(workspace.getId(),
+				List.of(group(adminsGroup, FULL), group(owners, FULL), group(partners, RW), group(readers, RO),
+						person(olga, RO)),
+				owner, AccessActor.HOLDER));
 
-		assertFalse(AclMath.effective(workspace.getId()).containsKey(outsiders.getId()));
+		assertEquals(Set.of(adminsGroup, owners.getId(), partners.getId(), readers.getId()),
+				AclMath.effective(workspace.getId()).keySet());
 	}
 
 	@Test
@@ -239,6 +249,10 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(), events());
 	}
 
+	/**
+	 * In the Admin app an administrator may take their own row off a folder: they keep every permission through the
+	 * admin group, which the rows don't decide
+	 */
 	@Test
 	public void anAdminMayRemoveTheirOwnRow() throws Exception {
 		service.save(drafts.getId(), List.of(group(owners, FULL), group(partners, RO)), admin, AccessActor.ADMIN);
@@ -267,6 +281,24 @@ public class FolderAccessByHolderTest extends AbstractHealdanTestCase {
 				AccessActor.HOLDER));
 
 		db.assertUnchanged();
+	}
+
+	@Test
+	public void aSearchFolderIsRefusedToAHolder() throws Exception {
+		Folder recent = fx.searchFolder(drafts, "Recent");
+		assertTrue(AccessChecks.allowed(owner, Permission.SECURITY, recent));
+		DbSnapshot db = fx.snapshot();
+
+		assertDenied(SEARCH_FOLDER, () -> service.save(recent.getId(), List.of(group(owners, FULL)), owner,
+				AccessActor.HOLDER));
+		assertDenied(SEARCH_FOLDER, () -> service.followParent(recent.getId(), owner, AccessActor.HOLDER));
+		assertDenied(SEARCH_FOLDER, () -> service.save(recent.getId(), List.of(group(owners, FULL)), admin,
+				AccessActor.HOLDER));
+
+		db.assertUnchanged();
+		// The Admin app still sets one's own permissions
+		service.save(recent.getId(), List.of(group(owners, FULL)), admin);
+		assertEquals(Map.of(owners.getId(), FULL), AclMath.effective(recent.getId()));
 	}
 
 	@Test

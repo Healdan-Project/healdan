@@ -542,10 +542,11 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 		assertFalse(acl(store).containsKey(alicesGroup.getId()));
 		allowed(() -> setAcl(workspace, admin, ace(readers, READ_ONLY), ace(alicesGroup, Permission.values())));
 
-		// Bob reads the Store too, but he isn't the owner
+		// Bob isn't the owner, but he reads the Store through readers, so his own group passes too
 		Group bobsGroup = GroupDAO.get().findByName(bob.getUserGroupName(), Tenant.DEFAULT_ID);
-		assertRefused(P2.formatted("User bob"), () -> setAcl(workspace, admin, ace(readers, READ_ONLY),
-				ace(alicesGroup, Permission.values()), ace(bobsGroup, Permission.READ)));
+		assertFalse(acl(store).containsKey(bobsGroup.getId()));
+		allowed(() -> setAcl(workspace, admin, ace(readers, READ_ONLY), ace(alicesGroup, Permission.values()),
+				ace(bobsGroup, Permission.READ)));
 
 		// An owner who can't read the Store gets no exception
 		User dave = fx.user("dave");
@@ -558,14 +559,68 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testP2OnWorkspaceCreation() throws Exception {
-		// Created without inheriting, CE gives it its creator's own group; there is no owner yet
-		assertRefused(P2.formatted("User alice"), () -> HealdanOperation.run(HealdanOperation.Kind.MATTER_CREATE,
-				() -> folderDao.create(reload(store), folderVO("New matter", Folder.TYPE_DEFAULT), false,
-						folderHistory(alice))));
+		// Created without inheriting, CE gives it its creator's own group; there is no owner yet. Erin's own group may
+		// add to the Store but not read it, and Erin is in no group that reads it
+		User erin = fx.user("erin");
+		Group erinsGroup = GroupDAO.get().findByName(erin.getUserGroupName(), Tenant.DEFAULT_ID);
+		Set<Permission> addOnly = EnumSet.allOf(Permission.class);
+		addOnly.remove(Permission.READ);
+		fx.grant(store, erinsGroup, addOnly.toArray(Permission[]::new));
+		assertRefused(P2.formatted("User erin"), () -> HealdanOperation.run(HealdanOperation.Kind.MATTER_CREATE,
+				() -> folderDao.create(reload(store), folderVO("Erin's matter", Folder.TYPE_DEFAULT), false,
+						folderHistory(erin))));
 
+		// Alice reads the Store through lawyers, so her own group passes
+		allowed(() -> HealdanOperation.run(HealdanOperation.Kind.MATTER_CREATE, () -> folderDao.create(reload(store),
+				folderVO("Alice's matter", Folder.TYPE_DEFAULT), false, folderHistory(alice))));
 		allowed(() -> HealdanOperation.run(HealdanOperation.Kind.MATTER_CREATE, () -> folderDao.create(reload(store),
 				folderVO("New matter", Folder.TYPE_DEFAULT), true, folderHistory(alice))));
 		assertEquals(1, folderDao.findByName(store, "New matter", Tenant.DEFAULT_ID, true).size());
+	}
+
+	/**
+	 * A Store's list names groups only, so a person's own group on a matter's folder passes P2 when the person reads
+	 * the Store through any group; a person who reads it through none, or whose account is disabled or deleted, is
+	 * refused, as a group without its own Read on the Store is
+	 */
+	@Test
+	public void testP2PassesAPersonWhoReadsTheStoreThroughAGroup() throws Exception {
+		User frank = fx.user("frank", it.getName());
+		Group franksGroup = GroupDAO.get().findByName(frank.getUserGroupName(), Tenant.DEFAULT_ID);
+		assertFalse(acl(store).containsKey(franksGroup.getId()));
+		long storeId = store.getId();
+		Map<Long, Set<Permission>> base = Map.of(readers.getId(), Set.of(Permission.READ), it.getId(),
+				Set.of(Permission.READ), alicesGroup.getId(), EnumSet.allOf(Permission.class));
+
+		Map<Long, Set<Permission>> withFrank = new TreeMap<>(base);
+		withFrank.put(franksGroup.getId(), Set.of(Permission.READ));
+		PermissionRules rules = PermissionRules.get();
+		assertEquals(List.of(), rules.p2Failures(withFrank, storeId, alice.getId()));
+		allowed(() -> setAcl(workspace, admin, ace(readers, READ_ONLY), ace(it, MODIFY),
+				ace(alicesGroup, Permission.values()), ace(franksGroup, READ_ONLY)));
+
+		// Gina reads it through no group
+		User gina = fx.user("gina");
+		Group ginasGroup = GroupDAO.get().findByName(gina.getUserGroupName(), Tenant.DEFAULT_ID);
+		Map<Long, Set<Permission>> withGina = new TreeMap<>(base);
+		withGina.put(ginasGroup.getId(), Set.of(Permission.READ));
+		assertEquals(List.of(ginasGroup.getId()), rules.p2Failures(withGina, storeId, alice.getId()));
+		assertRefused(P2.formatted("User gina"), () -> setAcl(workspace, admin, ace(readers, READ_ONLY),
+				ace(it, MODIFY), ace(alicesGroup, Permission.values()), ace(ginasGroup, READ_ONLY)));
+
+		// A group is judged by its own row on the Store, whoever is in it
+		Group clients = fx.group("clients");
+		fx.user("henry", clients.getName(), it.getName());
+		Map<Long, Set<Permission>> withClients = new TreeMap<>(base);
+		withClients.put(clients.getId(), Set.of(Permission.READ));
+		assertEquals(List.of(clients.getId()), rules.p2Failures(withClients, storeId, alice.getId()));
+
+		// Frank disabled, then deleted, no longer passes
+		frank.setEnabled(false);
+		UserDAO.get().store(frank);
+		assertEquals(List.of(franksGroup.getId()), rules.p2Failures(withFrank, storeId, alice.getId()));
+		UserDAO.get().delete(frank.getId(), null);
+		assertEquals(List.of(franksGroup.getId()), rules.p2Failures(withFrank, storeId, alice.getId()));
 	}
 
 	@Test

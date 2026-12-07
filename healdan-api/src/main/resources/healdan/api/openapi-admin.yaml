@@ -750,8 +750,9 @@ paths:
           markup, or too long for the folder's name; a description over
           4,000 characters; and the permission rules: a folder of the
           template that grants more than its parent (P1), or a group that
-          could read the matter but can't read its Store (P2; the owner's
-          own group passes when the owner can read the Store). Of two
+          could read the matter but can't read its Store (P2; a person's
+          own group passes when the person can read the Store through any of
+          their groups). Of two
           creates of one number at the same moment, the second is refused
           as a used number, with the same sentence.
 
@@ -2298,13 +2299,13 @@ paths:
           take away what's there); for a change that would leave a matter in
           the Store letting in a group the Store wouldn't (P2: whoever can
           read a matter can read its Store), checked before anything is written,
-          the matter's owner's own group passing while the owner could read
-          the Store, with a sentence that names the first such group and its
-          matter, or how many of the Store's matters it can read and the
-          first by name; and for what Healdan's rules refuse. A matter that
-          already let in a group the Store didn't refuses no other change,
-          so the change that puts it right goes through, and a matter in the
-          Trash is checked when it's restored.
+          a person's own group passing while the person could read the
+          Store through any of their groups, with a sentence that names the
+          first such group and its matter, or how many of the Store's
+          matters it can read and the first by name; and for what Healdan's
+          rules refuse. A matter that already let in a group the Store didn't
+          refuses no other change, so the change that puts it right goes
+          through, and a matter in the Trash is checked when it's restored.
 
         Recorded as `store.access-changed`, with `follows` (the folder it
         followed, null after) when it followed another folder's permissions,

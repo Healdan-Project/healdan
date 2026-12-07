@@ -685,10 +685,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     removed. All of them refuse anyone but an administrator first.
   - **P2 for a Store's matters** is `PermissionRules.checkStoreP2(storeId, storeAcl)`, which `setAccess` calls before
     it writes, as `HibernateFolderDAO.store` logs a listener's refusal at error level. It reads the Store's live
-    matters' own folders, the groups each lets read it and the owners' memberships in a few queries, chunked by 500
-    ids, whatever the number of matters, skips a matter's folder that follows the Store (it follows the new rows too),
-    and checks each against the Store's permissions as they would be, as `checkP2` does, the owner's own group passing
-    while the owner could read the Store. It refuses only what the change breaks: a group counts only where P2 holds
+    matters' own folders, the groups each lets read it, the people behind those that are people's own groups and their
+    memberships in a few queries, chunked by 500 ids, whatever the number of matters, skips a matter's folder that
+    follows the Store (it follows the new rows too), and checks each against the Store's permissions as they would be,
+    as `checkP2` does: a person's own group passes while the person could read the Store through any of their groups,
+    the matter's owner whoever they are and anyone else while their account is live and enabled, as a Store's list
+    names groups only. It refuses only what the change breaks: a group counts only where P2 holds
     against the Store's rows now and fails against the new ones, so a matter that already let in a group the Store
     didn't blocks no other change, and the change that puts it right goes through. A matter in the Trash is checked
     when it's restored (`checkRestore`), and a plain folder left in a Store, with no live matter, isn't checked.

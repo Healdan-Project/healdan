@@ -80,9 +80,10 @@ import com.logicaldoc.util.spring.Context;
  * <p>
  * Who makes the changes depends on the app ({@link AccessActor}, User app gaps spec, section 9.5): in the Admin app
  * only administrators; in the User app anyone who holds Security on the folder, on a matter's folder only, never a
- * template's, under the same rules, with words that send them to an administrator where only one can mend it (a
- * Store's list), and one rule more, checked after the store so its refusal rolls the store back: they still hold
- * Security on the folder afterwards ({@link #requireStillHolds}). Apply to Subfolders stays the administrators'.
+ * template's or a search folder, under the same rules, with words that send them to an administrator where only one
+ * can mend it (a Store's list), and one rule more, checked after the store so its refusal rolls the store back: they
+ * still hold Security on the folder afterwards ({@link #requireStillHolds}). Apply to Subfolders stays the
+ * administrators'.
  * <p>
  * Each change is recorded in the administration record, a save and Follow Parent inside their transaction and Apply
  * to Subfolders, which is LogicalDOC's own transaction, straight after it, each with the rows as they're stored. A
@@ -113,6 +114,9 @@ public class FolderAccessService {
 
 	/** A holder's change on a template's folder, which only the Admin app changes */
 	static final String TEMPLATE = "Only an administrator can change who can use a template's folder.";
+
+	/** A holder's change on a search folder, which only the Admin app changes */
+	static final String SEARCH_FOLDER = "Only an administrator can change who can use a search folder.";
 
 	/** What a holder's P2 refusal adds, as only an administrator changes a Store's list */
 	static final String ASK_FOR_THE_STORE = " Ask an administrator to let them read the Store first.";
@@ -226,9 +230,9 @@ public class FolderAccessService {
 	 * @param as the app that asks, which decides who may
 	 * @return who can use it now
 	 * @throws PersistenceException a refusal: an {@link AccessDeniedException} for a holder without Security on the
-	 *         folder, or on a template's folder; a {@link HealdanRuleException} with its sentence for an actor in the
-	 *         Admin app who isn't an administrator, for rows a rule refuses, and for rows that would take a holder's
-	 *         Security away ({@link #LOCKOUT}); or an error at data layer
+	 *         folder, or on a template's folder or a search folder; a {@link HealdanRuleException} with its sentence
+	 *         for an actor in the Admin app who isn't an administrator, for rows a rule refuses, and for rows that
+	 *         would take a holder's Security away ({@link #LOCKOUT}); or an error at data layer
 	 * @throws IllegalArgumentException for a grant that names neither a group nor a person, or both, or a group or
 	 *         person an earlier grant named
 	 */
@@ -300,9 +304,9 @@ public class FolderAccessService {
 	 * @param as the app that asks, which decides who may
 	 * @return who can use it now
 	 * @throws PersistenceException a refusal: an {@link AccessDeniedException} for a holder without Security on the
-	 *         folder, or on a template's folder; a {@link HealdanRuleException} with its sentence for an actor in the
-	 *         Admin app who isn't an administrator, on a matter's own folder, and when a holder would lose Security
-	 *         ({@link #LOCKOUT}); or an error at data layer
+	 *         folder, or on a template's folder or a search folder; a {@link HealdanRuleException} with its sentence
+	 *         for an actor in the Admin app who isn't an administrator, on a matter's own folder, and when a holder
+	 *         would lose Security ({@link #LOCKOUT}); or an error at data layer
 	 */
 	@Transactional(rollbackFor = Exception.class)
 	public FolderAccess followParent(long folderId, User actor, AccessActor as) throws PersistenceException {
@@ -457,7 +461,7 @@ public class FolderAccessService {
 	 *
 	 * @param actor who made the change
 	 * @param permission the permission the change needed, Security
-	 * @param folder the folder changed, or the folder of the document changed
+	 * @param folder the folder changed
 	 * @throws PersistenceException {@link #LOCKOUT}, as a {@link HealdanRuleException}, if the actor no longer holds
 	 *         the permission; or an error at data layer
 	 */
@@ -492,11 +496,13 @@ public class FolderAccessService {
 
 	/**
 	 * Whether the actor may change the folder's permissions from this app: in the Admin app an administrator, on any
-	 * workspace's folder; in the User app anyone who holds Security on it, on a matter's folder, never a template's
+	 * workspace's folder; in the User app anyone who holds Security on it, on a matter's folder, never a template's or
+	 * a search folder (User app gaps spec, section 9.3)
 	 *
 	 * @return the folder
 	 * @throws PersistenceException {@link #ONLY_ADMINS} or {@link #NOT_IN_WORKSPACE} as a {@link HealdanRuleException},
-	 *         {@link #TEMPLATE} or {@link #NO_SECURITY} as an {@link AccessDeniedException}, or an error at data layer
+	 *         {@link #TEMPLATE}, {@link #SEARCH_FOLDER} or {@link #NO_SECURITY} as an {@link AccessDeniedException}, or
+	 *         an error at data layer
 	 */
 	private Folder allowed(long folderId, User actor, AccessActor as) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
@@ -506,8 +512,11 @@ public class FolderAccessService {
 			return existing(folderId);
 		}
 		Folder folder = existing(folderId);
-		if (locator.locate(folder).kind() == Kind.IN_TEMPLATES)
+		FolderPosition position = locator.locate(folder);
+		if (position.kind() == Kind.IN_TEMPLATES)
 			throw new AccessDeniedException(TEMPLATE);
+		if (position.searchFolder())
+			throw new AccessDeniedException(SEARCH_FOLDER);
 		if (!AccessChecks.allowed(actor, Permission.SECURITY, folder))
 			throw new AccessDeniedException(NO_SECURITY);
 		return folder;

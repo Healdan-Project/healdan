@@ -458,6 +458,33 @@ public class StoreServiceTest extends AbstractHealdanTestCase {
 		db.assertUnchanged();
 	}
 
+	/** A person on a matter's folder, not its owner, passes as the owner does while they can read the Store */
+	@Test
+	public void testAPersonOnAMatterPassesWhileTheyCanReadTheStore() throws Exception {
+		Group paralegals = fx.group("Paralegals");
+		User dan = fx.user("dan", "Paralegals");
+		long dansGroup = GroupDAO.get().findByName(dan.getUserGroupName(), Tenant.DEFAULT_ID).getId();
+		long adminsGroup = GroupDAO.get().findByName(admin.getUserGroupName(), Tenant.DEFAULT_ID).getId();
+		Folder store = fx.store("Client Work");
+		setAcl(store, Map.of(partners.getId(), READ, clerks.getId(), READ, paralegals.getId(), READ));
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter Dispute", store);
+		// Its owner, the admin, has every permission on its folder, Partners and dan Read Only
+		FolderAccessService.get().save(matter.getFolderId(),
+				List.of(new AccessGrant(adminsGroup, null, AccessLevel.FULL_ACCESS.permissions()),
+						new AccessGrant(partners.getId(), null, RO), new AccessGrant(null, dan.getId(), RO)),
+				admin);
+
+		// Clerks can go: dan still reads the Store as a paralegal, so his own group's row on the matter passes
+		service.setAccess(store.getId(), List.of(partners.getId(), paralegals.getId()), admin);
+		assertEquals(Map.of(partners.getId(), READ, paralegals.getId(), READ), AclMath.rows(store.getId()));
+
+		// Paralegals can't: dan would no longer read the Store
+		DbSnapshot db = fx.snapshot();
+		assertRefused("User dan can read the matter %s but would no longer read its Store.".formatted(name(matter)),
+				() -> service.setAccess(store.getId(), List.of(partners.getId()), admin));
+		db.assertUnchanged();
+	}
+
 	@Test
 	public void testAMatterThatAlreadyLetsInMoreStopsNoOtherChange() throws Exception {
 		Group outsiders = fx.group("Outsiders");

@@ -29,7 +29,8 @@ but no folder can let in someone its parent doesn't.
 ## A Matter and Its Store
 
 Every group a matter lets read it must be able to read its Store, so a matter can't be read through search by people
-who can't see its Store. The matter's owner only needs to be able to read the Store themselves. Taking a group off a
+who can't see its Store. A person on the matter's own folder, its owner or anyone added there by name, only needs to
+be able to read the Store through one of their groups, as a Store lets in groups only. Taking a group off a
 Store in the Admin app is refused while that group can read one of the Store's matters. See
 [Stores](../stores/#who-can-see-a-store).
 
