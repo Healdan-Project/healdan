@@ -22,6 +22,7 @@ import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.admin.access.AccessDeniedException;
 import com.logicaldoc.healdan.email.AlreadyFiledException;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
@@ -40,6 +41,9 @@ import jakarta.ws.rs.ext.ExceptionMapper;
  * <li>a file that can't be read because its storage can't be reached as
  * {@code 503 storage-unreachable}, with its message, which names the Store
  * (S3 storage spec \u00a76.5);</li>
+ * <li>a change of permissions refused because of who asks, an
+ * {@link AccessDeniedException}, as {@code 403 forbidden}, with its message
+ * (User app gaps spec, section 9.4);</li>
  * <li>any other Healdan veto as {@code 409 refused}, with its message;</li>
  * <li>JSON that can't be read as {@code 400 bad-request};</li>
  * <li>what JAX-RS raises with its own status: {@code 404 not-found},
@@ -77,7 +81,7 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 
 	/** How {@link #toResponse} answers an exception, in the order it checks: {@link #kind} decides */
 	private enum Kind {
-		CLIENT_GONE, PROBLEM, ALREADY_FILED, STORAGE_UNREACHABLE, VETO, BAD_JSON, WEB_APPLICATION, UNEXPECTED
+		CLIENT_GONE, PROBLEM, ALREADY_FILED, STORAGE_UNREACHABLE, ACCESS_DENIED, VETO, BAD_JSON, WEB_APPLICATION, UNEXPECTED
 	}
 
 	@Override
@@ -94,6 +98,7 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 		case ALREADY_FILED -> problem(alreadyFiled(find(exception, AlreadyFiledException.class)));
 		case STORAGE_UNREACHABLE -> problem(new ApiProblem(503, "storage-unreachable",
 				StorageUnreachableException.in(exception).getMessage()));
+		case ACCESS_DENIED -> problem(ApiProblem.forbidden(find(exception, AccessDeniedException.class).getMessage()));
 		case VETO -> problem(new ApiProblem(409, "refused", find(exception, HealdanVetoException.class).getMessage()));
 		case BAD_JSON -> problem(ApiProblem.badRequest(describe((JsonProcessingException) exception)));
 		case WEB_APPLICATION -> webApplicationProblem((WebApplicationException) exception);
@@ -108,7 +113,8 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 	 * @return how {@link #toResponse} answers the exception, with no side
 	 *         effect: the client went away; it's an {@link ApiProblem}; it or
 	 *         one of its causes is an {@link AlreadyFiledException}, a
-	 *         {@link StorageUnreachableException} or another
+	 *         {@link StorageUnreachableException}, an
+	 *         {@link AccessDeniedException} or another
 	 *         {@link HealdanVetoException}; it's a
 	 *         {@link JsonProcessingException} or a
 	 *         {@link WebApplicationException}; otherwise an unexpected failure
@@ -122,6 +128,9 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 			return Kind.ALREADY_FILED;
 		if (StorageUnreachableException.in(exception) != null)
 			return Kind.STORAGE_UNREACHABLE;
+		// A veto too, so before the others
+		if (find(exception, AccessDeniedException.class) != null)
+			return Kind.ACCESS_DENIED;
 		if (find(exception, HealdanVetoException.class) != null)
 			return Kind.VETO;
 		if (exception instanceof JsonProcessingException)

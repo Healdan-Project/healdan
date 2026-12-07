@@ -45,13 +45,15 @@ import io.swagger.v3.parser.core.models.SwaggerParseResult;
  * session and repeats a few of the first file's components: {@code Page},
  * {@code FieldError} and the {@code Problem} response as they are, but for
  * their words, and {@code Problem} with fewer members, and {@code sealed} of
- * its own.
+ * its own. The first file repeats the admin file's {@code Permission},
+ * {@code AccessLevel} and {@code AccessRow} for the User app's permissions
+ * (User app gaps spec, section 9.4), which must stay the same too.
  */
 public class OpenApiFileTest {
 
 	/** What the admin file repeats of the first file's components: "kind/name" */
 	private static final Set<String> REPEATED = Set.of("schemas/Problem", "schemas/FieldError", "schemas/Page",
-			"responses/Problem");
+			"responses/Problem", "schemas/Permission", "schemas/AccessLevel", "schemas/AccessRow");
 
 	/** The keywords that only say things, which copies may word their own way */
 	private static final Set<String> WORDS = Set.of("description", "examples");
