@@ -297,7 +297,7 @@ would share a path get ` (2)`, ` (3)` before the extension.
 
 - Over 1,000 documents, 2 GB of files or 1,000 folders, the folders named included, both answer `413 too-large`. The
   reading stops as soon as a limit is passed, as the folder copy's does (§7.2), so the answer says the limit and that
-  the selection holds more ("at least" a size for the files), not the whole size asked for, which only reading all
+  the selection holds more, not the whole size asked for, which only reading all
   of it would give. The settings are `zip.maxDocuments` and `zip.maxBytes`; the folders' cap is the folder copy's
   fixed one, not a setting; the folder copy's (§7.2) setting is `copy.maxDocuments`.
 - Each document that goes in is recorded as downloaded (`event.downloaded`, as `/content` records it), and each

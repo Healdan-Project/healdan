@@ -15,6 +15,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Date;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -316,6 +318,97 @@ public class ZipResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void theBytesRefusalSaysTheLimitAndMore() {
+		HealdanSettings.get().set(HealdanSettings.ZIP_MAX_BYTES, "1");
+
+		ApiResponse refused = get("/api/v1/zip/plan" + query(List.of(one), List.of())).token(token).send();
+
+		assertEquals(413, refused.status());
+		assertEquals("A ZIP can take at most 1 byte of files, and this selection holds more than that.",
+				refused.json().path("detail").textValue());
+	}
+
+	@Test
+	public void sizesReadAsPeopleReadThem() {
+		assertEquals("1 byte", ZipPlan.size(1));
+		assertEquals("1.5 MB", ZipPlan.size(1_572_864));
+		assertEquals("2 GB", ZipPlan.size(2_147_483_648L));
+		// Just past a limit is the limit, said as "more than that" by the refusal, and never 1024.0 of a unit
+		assertEquals("2 GB", ZipPlan.size(2_147_483_649L));
+		assertEquals("1 MB", ZipPlan.size(1_048_535));
+		assertEquals("1023.9 KB", ZipPlan.size(1_048_473));
+	}
+
+	@Test
+	public void aDocumentNamedInsideAFolderNamedGoesInOnce() throws Exception {
+		String query = query(List.of(a), List.of(oldDrafts));
+
+		JsonNode plan = get("/api/v1/zip/plan" + query).token(token).send().json();
+		assertEquals(2, plan.path("documents").asInt());
+		assertEquals(size(a) + size(b), plan.path("bytes").asLong());
+		// Hidden alone
+		assertEquals(1, plan.path("leftOut").asInt());
+
+		ApiResponse zip = get("/api/v1/zip" + query).token(token).send();
+		// At the archive's top, where it's met first, and not again in its folder
+		assertEquals(List.of("a.docx", "Old Drafts/", "Old Drafts/Sub/", "Old Drafts/Sub/b.pdf"),
+				List.copyOf(entries(zip).keySet()));
+		assertEquals(1, downloads(a));
+	}
+
+	@Test
+	public void aFolderNamedInsideAFolderNamedGoesInOnce() throws Exception {
+		Folder sub = folder(oldDrafts, "Sub");
+
+		// The outer one first: Sub goes in inside it, and isn't read again
+		ApiResponse zip = get("/api/v1/zip" + query(List.of(), List.of(oldDrafts, sub))).token(token).send();
+		assertEquals(List.of("Old Drafts/", "Old Drafts/a.docx", "Old Drafts/Sub/", "Old Drafts/Sub/b.pdf"),
+				List.copyOf(entries(zip).keySet()));
+		assertEquals(1, exports(oldDrafts));
+		assertEquals(0, exports(sub));
+		assertEquals(1, downloads(b));
+
+		// The inner one first: it goes in at the top, and its outer folder goes in without it
+		JsonNode plan = get("/api/v1/zip/plan" + query(List.of(), List.of(sub, oldDrafts))).token(token).send()
+				.json();
+		assertEquals(2, plan.path("documents").asInt());
+		ApiResponse reversed = get("/api/v1/zip" + query(List.of(), List.of(sub, oldDrafts))).token(token).send();
+		assertEquals(List.of("Sub/", "Sub/b.pdf", "Old Drafts/", "Old Drafts/a.docx"),
+				List.copyOf(entries(reversed).keySet()));
+	}
+
+	@Test
+	public void aDocumentWhoseDocNumberIsntANumberIsntReadFromAFolder() throws Exception {
+		jdbc().update("update ld_document set ld_customid = 'INV-2024' where ld_id = ?", a.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(a.getId()));
+
+		JsonNode plan = get("/api/v1/zip/plan?folder=" + oldDrafts.getId()).token(token).send().json();
+		assertEquals(1, plan.path("documents").asInt());
+		// Hidden alone: the API shows no such document, so it isn't counted either
+		assertEquals(1, plan.path("leftOut").asInt());
+		ApiResponse zip = get("/api/v1/zip?folder=" + oldDrafts.getId()).token(token).send();
+		assertEquals(List.of("Old Drafts/", "Old Drafts/Sub/", "Old Drafts/Sub/b.pdf"),
+				List.copyOf(entries(zip).keySet()));
+		assertEquals(0, downloads(a));
+	}
+
+	@Test
+	public void eachFileIsDatedInUtc() throws Exception {
+		Date dated = DocumentDAO.get().findById(one.getId()).getDate();
+
+		ApiResponse zip = get("/api/v1/zip" + query(List.of(one), List.of())).token(token).send();
+
+		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip.body()))) {
+			ZipEntry entry = in.getNextEntry();
+			assertEquals("one.txt", entry.getName());
+			// The extended timestamp (0x5455), in UTC seconds, which extractors read whatever their zone
+			byte[] extra = entry.getExtra();
+			assertTrue("an extended timestamp", extra != null && extra.length >= 2 && extra[0] == 0x55 && extra[1] == 0x54);
+			assertEquals(FileTime.fromMillis(dated.getTime() / 1000 * 1000), entry.getLastModifiedTime());
+		}
+	}
+
+	@Test
 	public void refusesMoreThan200Items() {
 		StringBuilder many = new StringBuilder("?folder=" + oldDrafts.getId());
 		for (int i = 0; i < 200; i++)
@@ -476,9 +569,8 @@ public class ZipResourceTest extends ApiTestCase {
 		assertEquals("storage-unreachable", refused.code());
 		for (Document d : List.of(one, two, elsewhere))
 			assertEquals(0, downloads(d));
-		// The first file, opened before the answer, was closed with the request
-		assertEquals(1, opened.size());
-		assertTrue(opened.get(0).closed);
+		// The other Store is tried before the first file is opened, so nothing was opened or left held
+		assertEquals(0, opened.size());
 		assertEquals(0, HeldStreams.count());
 	}
 

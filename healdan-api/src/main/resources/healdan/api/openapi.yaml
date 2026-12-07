@@ -2946,7 +2946,7 @@ paths:
 
         Each document that goes in is recorded as downloaded once its file
         is in the archive, as `getDocumentContent` records one, and each
-        folder that goes in gets LogicalDOC's folder event `EXPORTED`.
+        folder named gets LogicalDOC's folder event `EXPORTED`.
         Nothing is recorded for what's left out. `HEAD` answers the headers
         alone, and records nothing.
       tags: [Documents]

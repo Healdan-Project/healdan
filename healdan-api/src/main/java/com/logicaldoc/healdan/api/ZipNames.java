@@ -3,9 +3,13 @@
 
 package com.logicaldoc.healdan.api;
 
+import java.text.Normalizer;
+import java.util.Comparator;
 import java.util.Set;
+import java.util.TreeSet;
 
 import com.logicaldoc.healdan.email.FileNames;
+import com.logicaldoc.healdan.util.StorableText;
 
 /**
  * The names in a ZIP (user app gaps spec section 8.2). Each name, a file's or
@@ -16,14 +20,28 @@ import com.logicaldoc.healdan.email.FileNames;
  * one with nothing left is {@code _}, so no entry leaves the archive's root.
  * Two entries that would share a path, once their names are made, get
  * {@code " (2)"}, {@code " (3)"}, a file's before its extension and a
- * folder's at the end.
+ * folder's at the end, the name cut first where it would then pass 255
+ * characters.
  */
 final class ZipNames {
 
 	/** The name of a name that is none */
 	private static final String PLACEHOLDER = "_";
 
+	/** The longest name, a segment of a path, Windows, macOS and Linux take */
+	private static final int MAX_SEGMENT = 255;
+
 	private ZipNames() {
+	}
+
+	/**
+	 * @return an empty set of paths that keeps them apart without regard to
+	 *         case or Unicode form (NFC or NFD), as a computer that unpacks the
+	 *         archive may ignore both (macOS ignores both)
+	 */
+	static Set<String> taken() {
+		return new TreeSet<>(Comparator.comparing((String path) -> Normalizer.normalize(path, Normalizer.Form.NFC),
+				String.CASE_INSENSITIVE_ORDER));
 	}
 
 	/**
@@ -67,8 +85,12 @@ final class ZipNames {
 	private static String unique(String parentPath, String base, String extension, Set<String> taken) {
 		String prefix = parentPath.isEmpty() ? "" : parentPath + "/";
 		String path = prefix + base + extension;
-		for (int n = 2; taken.contains(path); n++)
-			path = prefix + base + " (" + n + ")" + extension;
+		for (int n = 2; taken.contains(path); n++) {
+			String suffix = " (" + n + ")";
+			// A name already cut to the longest is cut again, so the suffix keeps it within it, extension and all
+			String stem = StorableText.cut(base, Math.max(1, MAX_SEGMENT - suffix.length() - extension.length()));
+			path = prefix + stem + suffix + extension;
+		}
 		taken.add(path);
 		return path;
 	}

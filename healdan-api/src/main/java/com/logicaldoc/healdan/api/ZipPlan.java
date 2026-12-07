@@ -5,11 +5,11 @@ package com.logicaldoc.healdan.api;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.TreeSet;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
@@ -55,7 +55,11 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
  * can't read, a hidden folder, a search folder, a folder alias, a document the
  * caller can't read or download, one protected by a password, and a shortcut
  * are left out and counted, and what is inside a folder left out isn't. Only
- * each document's current file goes in. A thing named twice goes in once.
+ * each document's current file goes in. A thing named twice, or named and
+ * inside a folder named too, goes in once, at the first place it's met: a
+ * document named at the archive's top, a folder where it was read first. A
+ * document whose doc # isn't a number, which the API doesn't show, isn't
+ * read from a folder at all.
  */
 final class ZipPlan {
 
@@ -119,8 +123,14 @@ final class ZipPlan {
 
 		final List<Entry> entries = new ArrayList<>();
 
-		/** Paths are kept apart without regard to case, as a computer that unpacks the archive may ignore it */
-		final Set<String> taken = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		/** The paths given so far, kept apart as a computer that unpacks the archive would need */
+		final Set<String> taken = ZipNames.taken();
+
+		/** The documents met so far, so one named and inside a folder named too is put in, or left out, once */
+		final Set<Long> documentsMet = new HashSet<>();
+
+		/** The folders read so far, so one named and inside a folder named too is put in once */
+		final Set<Long> foldersRead = new HashSet<>();
 
 		int documents;
 
@@ -140,6 +150,9 @@ final class ZipPlan {
 
 		/** Puts a document in, or leaves it out and counts it */
 		void document(String folderPath, Document document) throws PersistenceException {
+			// Named and in a folder named too: in once, at the first place it's met
+			if (!documentsMet.add(document.getId()))
+				return;
 			if (!downloadable(document, user)) {
 				leftOut++;
 				return;
@@ -153,12 +166,15 @@ final class ZipPlan {
 								.formatted(String.format(Locale.ROOT, "%,d", maxDocuments)));
 			if (bytes > maxBytes)
 				throw new ApiProblem(413, "too-large",
-						"A ZIP can take at most %s of files, and this selection holds at least %s."
-								.formatted(size(maxBytes), size(bytes)));
+						"A ZIP can take at most %s of files, and this selection holds more than that."
+								.formatted(size(maxBytes)));
 		}
 
 		/** Puts a folder in, with what the caller can use inside it */
 		void folder(String parentPath, Folder folder) throws PersistenceException {
+			// Named and inside a folder named too: in once, where it was read first
+			if (!foldersRead.add(folder.getId()))
+				return;
 			if (++folders > folderCap)
 				throw new ApiProblem(413, "too-large",
 						"A ZIP can take at most %s folders, and this selection holds more that you can download."
@@ -167,7 +183,9 @@ final class ZipPlan {
 			entries.add(new Entry(path, null, top));
 
 			DocumentDAO documentDao = DocumentDAO.get();
-			List<Document> all = documentDao.findByFolder(folder.getId(), null);
+			// As a folder's listing has them: a document whose doc # isn't a number is one the API doesn't show
+			List<Document> all = new ArrayList<>(documentDao.findByFolder(folder.getId(), null));
+			all.removeIf(document -> !ApiViews.hasDocNumber(document));
 			List<Document> readable = new ArrayList<>(AccessChecks.readableDocuments(folder, all, user));
 			leftOut += all.size() - readable.size();
 			readable.sort(Comparator.comparing(Document::getFileName, String.CASE_INSENSITIVE_ORDER)
@@ -238,6 +256,9 @@ final class ZipPlan {
 				walk.leftOut++;
 				continue;
 			}
+			// Already read inside another folder named
+			if (walk.foldersRead.contains(named.get(i).getId()))
+				continue;
 			going.add(named.get(i));
 			walk.top = named.get(i);
 			walk.folder("", named.get(i));
@@ -273,6 +294,12 @@ final class ZipPlan {
 		double value = bytes;
 		int unit = -1;
 		while (value >= 1024 && unit < units.length - 1) {
+			value /= 1024;
+			unit++;
+		}
+		// Rounded to a tenth, which can reach the next unit: 1023.96 KB is 1 MB, not 1024.0 KB
+		value = Math.round(value * 10) / 10.0;
+		if (value >= 1024 && unit < units.length - 1) {
 			value /= 1024;
 			unit++;
 		}

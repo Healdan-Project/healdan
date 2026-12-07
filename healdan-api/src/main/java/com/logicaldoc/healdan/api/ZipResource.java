@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -75,16 +77,17 @@ public class ZipResource {
 
 	/**
 	 * The archive, streamed. Every check is made before the answer starts, and
-	 * storage is tried there too: the first document's file is opened, and
-	 * kept for the body ({@link HeldStreams}), and the first file of each other
-	 * Store the archive takes from is opened and closed again, as each Store
-	 * has a storage backend of its own. Storage that can't be reached is then
+	 * storage is tried there too: the first file of each Store the archive
+	 * takes from but the first document's is opened and closed again, as each
+	 * Store has a storage backend of its own, and then the first document's
+	 * file is opened and kept for the body ({@link HeldStreams}), so it never
+	 * waits unread while another is fetched. Storage that can't be reached is then
 	 * a {@code 503}, never a {@code 200} that stops short. A file that fails
 	 * after the answer began cuts it short: the archive is left unfinished,
 	 * with no central directory, and the connection closed with no end to the
 	 * body ({@link ConnectionAbort}), so the browser shows a failed download.
 	 * Each document is recorded as downloaded once its file is in the archive,
-	 * and each folder that goes in as exported before the first byte.
+	 * and each folder named as exported before the first byte.
 	 * {@code HEAD} answers the headers alone, opening and recording nothing.
 	 *
 	 * @param docNumbers the doc #s to put at the archive's top
@@ -111,10 +114,11 @@ public class ZipResource {
 			}, ZIP).header(HttpHeaders.CONTENT_DISPOSITION, disposition).build();
 
 		ZipPlan.Entry first = plan.entries().stream().filter(e -> !e.folder()).findFirst().orElse(null);
+		// The other Stores first: a try can fetch a whole file, while the first file's stream would wait unread
+		tryEachStore(plan, first);
 		// Held, so it's closed at the request's end if the body never takes it
 		InputStream firstStream = first == null ? null
 				: HeldStreams.hold(DocumentResource.openStream(resource(first.document())));
-		tryEachStore(plan, first);
 
 		for (Folder folder : plan.folders())
 			recordExport(folder, user, session);
@@ -134,7 +138,7 @@ public class ZipResource {
 
 	/**
 	 * Opens and closes again the first file of each Store the archive takes
-	 * from, but the first document's, which is open already: a Store's files
+	 * from, but the first document's, which is opened after it: a Store's files
 	 * are on its storage backend, so one that can't be reached is answered
 	 * {@code 503} before the first byte. Each is closed at once, as a stream
 	 * left waiting while other files are sent could be closed by the far end.
@@ -239,8 +243,10 @@ public class ZipResource {
 				boolean read = false;
 				try {
 					ZipEntry file = new ZipEntry(entry.path());
-					if (document.getLastModified() != null)
-						file.setTime(document.getLastModified().getTime());
+					// The file's date, written in UTC as well as in the DOS form, which is read in the extractor's own zone
+					Date dated = document.getDate() != null ? document.getDate() : document.getLastModified();
+					if (dated != null)
+						file.setLastModifiedTime(FileTime.fromMillis(dated.getTime()));
 					zip.putNextEntry(file);
 					copy(in, zip, document);
 					zip.closeEntry();
@@ -263,8 +269,9 @@ public class ZipResource {
 		} finally {
 			if (!finished)
 				zip.abandon();
+			// Never thrown: it would take the place of the failure that left it unread
 			if (waiting != null)
-				HeldStreams.release(waiting).close();
+				close(HeldStreams.release(waiting), first.document(), false);
 		}
 	}
 

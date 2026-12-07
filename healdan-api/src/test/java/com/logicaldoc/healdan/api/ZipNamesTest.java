@@ -51,6 +51,34 @@ public class ZipNamesTest {
 	}
 
 	@Test
+	public void theArchivesSetKeepsNamesApartWithoutRegardToUnicodeForm() {
+		Set<String> taken = ZipNames.taken();
+
+		// Caf\u00e9 as Windows sends it (NFC), then as a Mac often does (NFD): one name on macOS
+		assertEquals("Caf\u00e9.docx", ZipNames.entry("", "Caf\u00e9.docx", taken));
+		assertEquals("Cafe\u0301 (2).docx", ZipNames.entry("", "Cafe\u0301.docx", taken));
+		// And without regard to case, as before
+		assertEquals("CAF\u00c9 (3).docx", ZipNames.entry("", "CAF\u00c9.docx", taken));
+	}
+
+	@Test
+	public void aNumberedNameStaysWithin255Characters() {
+		Set<String> taken = ZipNames.taken();
+		String name = "x".repeat(251) + ".eml";
+
+		assertEquals(name, ZipNames.entry("", name, taken));
+		String second = ZipNames.entry("", name, taken);
+		assertEquals("x".repeat(247) + " (2).eml", second);
+		assertEquals(255, second.length());
+		// A folder's too, and one past (9)
+		String folder = "y".repeat(255);
+		assertEquals(folder, ZipNames.folder("", folder, taken));
+		for (int n = 2; n <= 10; n++)
+			assertTrue(ZipNames.folder("", folder, taken).length() <= 255);
+		assertEquals("y".repeat(250) + " (11)", ZipNames.folder("", folder, taken));
+	}
+
+	@Test
 	public void aSetThatIgnoresCaseKeepsNamesApartWithoutRegardToCase() {
 		Set<String> taken = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
