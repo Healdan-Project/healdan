@@ -484,6 +484,12 @@ A Healdan filter (`@WebFilter`, in `healdan-web`), on:
 Every refusal sets `Cache-Control: no-store` and its status directly (not `sendError`, which could reach LogicalDOC's
 error page).
 
+Accepted in the build's review (2026-12-07): `/legal`, `/echo`, `/prev/legal.jsp` and `/upload`'s branch that reads
+the HTTP session alone answer a request with no LogicalDOC session as they did before, so their `403` closes them to a
+signed-in non-admin and is no security boundary of its own; and `SecurityService.getSession(locale, sid)` takes a
+`sid` in its body, reachable only where Spring Security already lets the request in, and shows a person only their
+own session.
+
 ### 10.3 What stays open
 
 `/signin/*`, `/login.jsp` (which goes to `/signin/`) and `/j_spring_security_check`; `/api/*`; `/app/*` and
@@ -493,9 +499,13 @@ LogicalDOC's notification emails, which check Download themselves); `/download-t
 pages (`android/`, `ios/`, `androidstatus.jsp`); `/index.jsp`; `/error.jsp` (the WAR's error page); and static files. `/setup*` is already refused to
 everyone by the image.
 
-The two lists are meant to cover every address `web.xml`, the JSPs in the WAR and Healdan's annotations map. The
-builder checks that against them in pull request 6. One in neither list closes if it serves the Classic Interface and
-nothing else, stays open otherwise, and is added to its list here either way, so that §14's test covers it.
+The two lists are meant to cover every address the WAR can serve. `ClassicAddressesTest` checks that against them:
+`web.xml`'s servlet mappings, every JSP the WAR serves (`logicaldoc-gui/war` and each `logicaldoc-*` module's
+webapp), the `addServlet` and `addServletMapping` calls of LogicalDOC's plugins, `@ServerEndpoint` values, the
+`@WebServlet` and `@WebFilter` values of every module, and `urlrewrite.xml`, whose rules may only redirect. It fails
+on an address in no list or in two, and when the filter's mapping differs from §10.2's closed and redirected
+addresses. One in neither list closes if it serves the Classic Interface and nothing else, stays open otherwise, and
+is added to its list here either way, so that §14's test covers it.
 
 ### 10.4 Start In
 

@@ -444,8 +444,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     nothing. It then redirects to `/signin/`, passing on only a `signin` parameter that is a short code (the
     refusal M4 sends), so `login.jsp` is never drawn and a bookmark or the Classic Interface's own Sign Out comes to
     the new page. `BrowserSignIn` lands the sign-in routes and `SignInResource` a provider's sign-in on the same
-    `RequestedUrl` under `login.jsp`'s conditions, or on `Landing.page()`: the routes as a path, on the name the
-    person used, and the provider's callback as an address at the public address, where its sign-in always happens.
+    `RequestedUrl` under `login.jsp`'s conditions, or on the start page for the person signed in,
+    `Landing.page(User)`: where Start In says for an administrator, and `/app/` for anyone else, as the Classic
+    Interface is for administrators only. The routes land as a path, on the name the person used, and the provider's
+    callback as an address at the public address, where its sign-in always happens. Where the person isn't known yet,
+    as in `LoginLandingFilter`, the start page is Start In's, and `healdan-web`'s `ClassicGateFilter` sends anyone
+    outside `admin` from `/frontend.jsp` on to `/app/`.
   - **The Classic Interface's old links.** Its Permalinks (`OldLink`: `/display?docId=N`, `/display/docId/N`,
     `/frontend.jsp?docId=N`, and the same with `folderId`, `N` being LogicalDOC's id) land in the User app, for
     everyone, with no edit to LogicalDOC's `DisplayServlet` or `frontend.jsp`. `OldLinkFilter` (`@WebFilter`, so it

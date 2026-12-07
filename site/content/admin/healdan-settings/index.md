@@ -87,7 +87,9 @@ Interface, signs out every device. Deleting a person stops their devices at once
    top bar, **Security → API Keys**, right-click a key and choose **Delete**. Only a key's owner can delete it, an
    administrator included. A device token can't make a key, but whoever had the device may have had the web page too,
    and a key outlasts a new password. That's in the Classic Interface, which only administrators can open, so someone
-   else can't delete a key they made before: keep their account disabled while it may be in the wrong hands.
+   else can't delete a key they made before. Linking their account to a sign-in provider, or unlinking it, deletes
+   its keys (see [What Linking Changes](#what-linking-changes)); otherwise keep the account disabled while a key may
+   be in the wrong hands.
 3. **Then Sign Out Everywhere again,** once the keys have gone, which closes any session a key opened meanwhile.
 
 An account that [signs in through a provider](#sign-in-providers) has no password in Healdan, so **Reset Password** is

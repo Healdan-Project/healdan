@@ -23,13 +23,16 @@ weight: 13
   app, signs out every device and closes their open sessions too. For a lost device, also delete any LogicalDOC API
   keys the person doesn't recognise, under the person icon, **Security → API Keys** in the Classic Interface: a key
   outlasts a password change. Only administrators can open the Classic Interface, so anyone else can neither make a
-  key nor delete one they made before: keep their account disabled while such a key may be in the wrong hands. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
+  key there nor delete one they made before. Linking the account to a sign-in provider, or unlinking it, deletes its
+  keys; otherwise keep the account disabled while such a key may be in the wrong hands. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
   Guide's [Signed-in Devices](../../user/getting-started/signed-in-devices/).
 - **The Admin app leaves a person's LogicalDOC API keys.** **Reset Password** and **Sign Out Everywhere**, on a person's
   page, don't delete them: a key the person made signs in again once they've chosen their new password after a reset,
   and straight away after Sign Out Everywhere, until it's deleted. Only the key's owner can delete it, under the person
-  icon, **Security → API Keys** in the Classic Interface, which only administrators can open, so a key someone else
-  made before can't be deleted at all. While the account is disabled, no key signs it in. See
+  icon, **Security → API Keys** in the Classic Interface, which only administrators can open, so someone else can't
+  delete a key they made before. Linking the account to a sign-in provider, or unlinking it, deletes its keys (see
+  [What Linking Changes](../../admin/healdan-settings/#what-linking-changes)). While the account is disabled, no key
+  signs it in. See
   [Reset Password](../../admin/users-and-groups/#reset-password).
 - **Microsoft Entra ID is experimental.** Signing in through Entra ID hasn't been tried against a real Entra tenant
   yet, only through Authentik and a stand-in provider. See [Microsoft Entra ID](../sign-in/entra-id/).
