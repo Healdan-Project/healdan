@@ -413,9 +413,8 @@ public final class ApiViews {
 		String kind = folderKind(position);
 		path.add(new FolderRef(f.getId(), f.getName(), kind));
 
-		// One lookup of the caller's permissions serves every flag; a Store and a matter's own folder need none
-		Set<Permission> allowed = changeableKind(kind) ? folders.getAllowedPermissions(f.getId(), caller.getId())
-				: Set.of();
+		// One lookup of the caller's permissions serves every flag, canExport's on a Store and a matter's own folder too
+		Set<Permission> allowed = folders.getAllowedPermissions(f.getId(), caller.getId());
 		boolean canFile = "folder".equals(kind) && position.depth() >= 1 && allowed.contains(Permission.WRITE);
 		boolean topLevel = position.isMatterTopLevel();
 		AdminCheck admin = new AdminCheck(caller);
@@ -423,7 +422,7 @@ public final class ApiViews {
 				storeRef(position.storeId()), List.copyOf(path), canFile,
 				may(Permission.RENAME, kind, topLevel, allowed, admin),
 				may(Permission.MOVE, kind, topLevel, allowed, admin),
-				may(Permission.DELETE, kind, topLevel, allowed, admin), null));
+				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null));
 	}
 
 	/**
@@ -451,7 +450,20 @@ public final class ApiViews {
 		return new FolderView("folder", f.getId(), f.getName(), kind, parent.matter(), parent.store(),
 				List.copyOf(path), canFile, may(Permission.RENAME, kind, topLevel, allowed, admin),
 				may(Permission.MOVE, kind, topLevel, allowed, admin),
-				may(Permission.DELETE, kind, topLevel, allowed, admin), null);
+				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null);
+	}
+
+	/**
+	 * @param kind the folder's kind, as its view has it
+	 * @param allowed the caller's permissions on it
+	 * @return whether the caller may download the folder as a ZIP, as
+	 *         {@code GET /v1/zip} decides (user app gaps spec section 8.1, D7):
+	 *         the Export permission on it, a Store and a matter's own folder
+	 *         included, wherever it sits; never a search folder, which holds no
+	 *         documents of its own
+	 */
+	static boolean canExport(String kind, Set<Permission> allowed) {
+		return !"searchFolder".equals(kind) && allowed.contains(Permission.EXPORT);
 	}
 
 	/**
