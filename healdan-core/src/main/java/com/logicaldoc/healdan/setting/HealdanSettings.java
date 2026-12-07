@@ -56,7 +56,7 @@ public class HealdanSettings {
 	/** The most documents a folder's copy in the User app takes (user app gaps spec D21) */
 	public static final String COPY_MAX_DOCUMENTS = "copy.maxDocuments";
 
-	public static final int DEFAULT_COPY_MAX_DOCUMENTS = 200;
+	public static final int DEFAULT_COPY_MAX_DOCUMENTS = 50;
 
 	/** The most documents one ZIP takes in the User app (user app gaps spec D21) */
 	public static final String ZIP_MAX_DOCUMENTS = "zip.maxDocuments";
@@ -237,7 +237,7 @@ public class HealdanSettings {
 
 	/**
 	 * @return the most documents a folder's copy takes, the documents the
-	 *         person can copy in its tree; 200 by default, and for a value
+	 *         person can copy in its tree; 50 by default, and for a value
 	 *         below 1
 	 */
 	public int copyMaxDocuments() {

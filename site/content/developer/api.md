@@ -884,15 +884,15 @@ The checks run in this order, and the first that fails gives the answer, making 
    `no-write`); a copy of folders alone needs only Add;
 6. a folder there that you can see with its name, compared without regard to case (`409 name-taken`): nothing is
    renamed on the way in, so a copy into its own parent is refused;
-7. more documents you can copy than the limit, 200 unless an administrator sets `copy.maxDocuments` in `hd_setting`,
+7. more documents you can copy than the limit, 50 unless an administrator sets `copy.maxDocuments` in `hd_setting`,
    or more than 1,000 folders you can read, the folder itself included, a fixed cap (`413 too-large`); what's left out
    doesn't count;
 8. an email that would be copied that the target matter already holds, or two that would be copied that are the same
    message (`409 already-filed`, with the copy as `document`); only the emails you can read and download count;
 9. one of Healdan's rules refusing the new folder (`409 refused`).
 
-The copy is one request, which runs until everything is made, at about 1.2 seconds a document, so 200 documents take
-about four minutes and can outlast a reverse proxy's timeout (see [Known
+The copy is one request, which runs until everything is made, at about 1.2 seconds a document, so 50 documents take
+about one minute and can outlast a reverse proxy's timeout (see [Known
 Limitations](../../install/known-limitations/#the-user-app)). If the request is cut off, the copy carries on at the
 server.
 
