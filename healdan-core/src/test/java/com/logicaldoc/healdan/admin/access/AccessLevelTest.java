@@ -73,6 +73,31 @@ public class AccessLevelTest {
 		assertEquals(AccessLevel.READ_WRITE, AccessLevel.of(demo));
 	}
 
+	/** A document's row has 21 of the 25: no Add, Import, Export or Store (User app gaps spec, section 9.2) */
+	@Test
+	public void testADocumentsLevels() {
+		Set<Permission> folderOnly = EnumSet.of(Permission.ADD, Permission.IMPORT, Permission.EXPORT,
+				Permission.STORE);
+		assertEquals(READ_ONLY, AccessLevel.READ_ONLY.documentPermissions());
+		assertEquals(EnumSet.of(Permission.READ, Permission.PREVIEW, Permission.DOWNLOAD, Permission.PRINT,
+				Permission.EMAIL, Permission.WRITE, Permission.RENAME, Permission.MOVE, Permission.DELETE),
+				AccessLevel.READ_WRITE.documentPermissions());
+		assertEquals(EnumSet.complementOf(EnumSet.copyOf(folderOnly)), AccessLevel.FULL_ACCESS.documentPermissions());
+		assertThrows(UnsupportedOperationException.class, AccessLevel.CUSTOM::documentPermissions);
+		assertThrows(UnsupportedOperationException.class,
+				() -> AccessLevel.READ_ONLY.documentPermissions().add(Permission.WRITE));
+
+		// The three named levels by exact match; anything else, a Store's Can See included, is Custom
+		for (AccessLevel level : List.of(AccessLevel.READ_ONLY, AccessLevel.READ_WRITE, AccessLevel.FULL_ACCESS))
+			assertEquals(level, AccessLevel.ofDocument(new HashSet<>(level.documentPermissions())));
+		assertEquals(AccessLevel.CUSTOM, AccessLevel.ofDocument(READ_WRITE));
+		assertEquals(AccessLevel.CUSTOM, AccessLevel.ofDocument(Permission.all()));
+		assertEquals(AccessLevel.CUSTOM, AccessLevel.ofDocument(Set.of(Permission.READ)));
+		assertEquals(AccessLevel.CUSTOM, AccessLevel.ofDocument(EnumSet.noneOf(Permission.class)));
+		// What a folder's level is doesn't change
+		assertEquals(AccessLevel.CAN_SEE, AccessLevel.of(Set.of(Permission.READ)));
+	}
+
 	@Test
 	public void testThePermissionsCantBeChanged() {
 		assertThrows(UnsupportedOperationException.class,

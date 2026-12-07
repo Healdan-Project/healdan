@@ -134,6 +134,7 @@ public final class AuditWords {
 		words("matter.deleted", "Deleted a matter");
 		words("folder.access-changed", "Changed who can use a folder");
 		words("folder.access-applied", "Applied a folder's access to its subfolders");
+		words("document.access-changed", "Changed who can use a document");
 		words("folder.created", "Created a folder");
 		words("folder.renamed", "Renamed a folder");
 		words("folder.moved", "Moved a folder");

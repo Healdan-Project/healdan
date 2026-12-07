@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.FolderAccessControlEntry;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
@@ -462,6 +463,21 @@ public class FolderAccessService {
 	 */
 	public static void requireStillHolds(User actor, Permission permission, Folder folder) throws PersistenceException {
 		if (!AccessChecks.allowed(actor, permission, folder))
+			throw new HealdanRuleException(LOCKOUT);
+	}
+
+	/**
+	 * {@link #requireStillHolds(User, Permission, Folder)} for a document, whose own rows decide before its folder's
+	 *
+	 * @param actor who made the change
+	 * @param permission the permission the change needed, Security
+	 * @param document the document changed
+	 * @throws PersistenceException {@link #LOCKOUT}, as a {@link HealdanRuleException}, if the actor no longer holds
+	 *         the permission; or an error at data layer
+	 */
+	public static void requireStillHolds(User actor, Permission permission, Document document)
+			throws PersistenceException {
+		if (!AccessChecks.allowed(actor, permission, document))
 			throw new HealdanRuleException(LOCKOUT);
 	}
 
