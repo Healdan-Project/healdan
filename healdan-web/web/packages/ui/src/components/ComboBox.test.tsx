@@ -91,6 +91,17 @@ describe('ComboBox', () => {
     expect(onSelect).toHaveBeenCalledWith('g20')
   })
 
+  it('takes the mark off an option that can be picked again while the list is open', async () => {
+    const options = (isDisabled: boolean): ComboBoxSection[] => [
+      { id: 'groups', title: 'Groups', options: [{ id: 'g21', textValue: 'Paralegals', label: 'Paralegals', isDisabled }] },
+    ]
+    const { rerender } = render(<Example shown={options(true)} />)
+    type('pa')
+    expect((await screen.findByRole('option', { name: /Paralegals/ })).getAttribute('aria-disabled')).toBe('true')
+    rerender(<Example shown={options(false)} />)
+    await waitFor(() => expect(screen.getByRole('option', { name: /Paralegals/ }).hasAttribute('aria-disabled')).toBe(false))
+  })
+
   it('draws a kind\'s icon in its colour, and in the fill\'s own on the option the arrow keys are on', async () => {
     const withIcons: ComboBoxSection[] = [
       {

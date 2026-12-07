@@ -108,6 +108,11 @@ function markUnavailable(element: HTMLDivElement | null) {
   element?.setAttribute('aria-disabled', 'true')
 }
 
+/** And takes the mark off an option that can be picked again, while it's drawn */
+function markAvailable(element: HTMLDivElement | null) {
+  element?.removeAttribute('aria-disabled')
+}
+
 // React Aria's mark for a layer it leaves shown when an overlay hides the rest of the page (its toasts' region carries it)
 const SHOWN_LAYER = 'data-react-aria-top-layer'
 
@@ -220,7 +225,7 @@ export function ComboBox({ value, onValueChange, sections, onSelect, onSubmit, i
                       textValue={option.textValue}
                       isDisabled={option.isDisabled}
                       {...(option.isDisabled ? REACHABLE : {})}
-                      ref={option.isDisabled ? markUnavailable : undefined}
+                      ref={option.isDisabled ? markUnavailable : markAvailable}
                       data-unavailable={option.isDisabled || undefined}
                       className={styles.option}
                     >

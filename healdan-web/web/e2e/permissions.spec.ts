@@ -34,6 +34,9 @@ const PERSON = { find: 'apiuser', name: 'User Api' }
 interface AccessRow {
   name: string
   owner: boolean
+  person: boolean
+  level: string
+  permissions: string[]
 }
 
 let api: APIRequestContext | undefined
@@ -51,12 +54,27 @@ test.beforeAll(async ({ playwright }, testInfo) => {
   folderId = (await call<{ id: number }>(api.post('/api/v1/folders', { ...authorized(token), data: { parentId: home, name: FOLDER } }), `making ${FOLDER}`)).id
   docNumber = await fileDocument(api, token, folderId, DOCUMENT, 'text/plain', Buffer.from(`Permissions ${RUN}`))
   // A new folder follows the folders above it, so it lists the matter's rows, the owner's among them
-  const access = await call<{ rows: AccessRow[]; canChange: boolean }>(api.get(`/api/v1/folders/${folderId}/access`, authorized(token)), `who can use ${FOLDER}`)
+  const access = await call<{ rows: AccessRow[]; parentRows: AccessRow[]; canChange: boolean }>(
+    api.get(`/api/v1/folders/${folderId}/access`, authorized(token)),
+    `who can use ${FOLDER}`,
+  )
   expect(access.canChange, 'webuser holds Security in matter 1.4 (smoke-matter-owner)').toBe(true)
   const owner = access.rows.find((row) => row.owner)
   expect(owner, "matter 1.4's owner is on its list").toBeTruthy()
   ownerName = owner!.name
   expect(access.rows.map((row) => row.name), "Everyone is on matter 1.4's list (the Smoke template's)").toContain('Everyone')
+  // The greyed-out check counts on Everyone's row on E2E being the fixture's: Custom, without Print or Email
+  const everyone = access.parentRows.find((row) => !row.person && row.name === 'Everyone')
+  expect(everyone, `Everyone is on ${PARENT}'s list`).toBeTruthy()
+  expect(everyone!.level, "Everyone is at Custom on matter 1.4 (smoke-fixture's EVERYONE_GETS and smoke-organising's Rename, Move and Delete)").toBe('custom')
+  expect(everyone!.permissions, "Everyone's row on matter 1.4 holds no Print or Email (smoke-fixture's EVERYONE_GETS)").not.toContain('print')
+  expect(everyone!.permissions, "Everyone's row on matter 1.4 holds no Print or Email (smoke-fixture's EVERYONE_GETS)").not.toContain('email')
+  // The person the exception is added for, as the finder will name them
+  const people = await call<{ items: { id: number; username: string; name: string }[] }>(api.get(`/api/v1/users?q=${PERSON.find}`, authorized(token)), `finding ${PERSON.find}`)
+  expect(
+    people.items.find((one) => one.username === PERSON.find)?.name,
+    `the smoke fixture's ${PERSON.find} (smoke-api-user) is found by GET /v1/users and named ${PERSON.name}`,
+  ).toBe(PERSON.name)
 })
 
 test.afterAll(async () => {
@@ -88,7 +106,7 @@ async function openFolderPermissions(page: Page): Promise<Locator> {
  * out first, so the toast seen is this save's.
  */
 async function save(page: Page, dialog: Locator, name: string) {
-  const saved = page.getByText(`Saved who can use ${name}`)
+  const saved = page.getByText(`Saved who can use ${name}`, { exact: true })
   await expect(saved).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Save' }).click()
   // The dialog closes only once the server has taken the change; a refusal keeps it open, saying why

@@ -4,7 +4,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { components } from '@healdan/api'
+import { ApiError, type components } from '@healdan/api'
 import { routes as organising, row } from '../organising/testing'
 import { expectNoAxeViolations } from '../test/axe'
 import { page, problem, type Routes } from '../test/fakeApi'
@@ -169,7 +169,7 @@ describe("a document's permissions", () => {
 describe("a document's permissions, when something fails", () => {
   it.each([
     ['403', problem(403, 'forbidden'), "You don't have permission to do that."],
-    ['422', problem(422, 'validation'), 'Some details need fixing.'],
+    ['a 422 with no words of its own', new ApiError(422, 'validation', '', { status: 422, code: 'validation' }), 'Some details need fixing.'],
     ['a network error', new TypeError('Failed to fetch'), 'Something went wrong.'],
   ])("says the catalogue's message for %s, and keeps the dialog and the changes", async (_, failure, message) => {
     const { routes, sent } = setup({ answer: () => Promise.reject(failure) })
@@ -184,6 +184,28 @@ describe("a document's permissions, when something fails", () => {
     expect(within(dialog).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it("says a 422's own words: its fields' when it names them, else its own sentence", async () => {
+    let refusal: ApiError = new ApiError(422, 'validation', 'Some fields are wrong.', {
+      status: 422,
+      code: 'validation',
+      detail: 'Some fields are wrong.',
+      fields: [
+        { field: 'exceptions[0].level', code: 'invalid', detail: 'Custom keeps a row as it is: give a new row Read Only, Read/Write or Full Access.' },
+        { field: 'exceptions[1].level', code: 'invalid', detail: 'Custom keeps a row as it is: give a new row Read Only, Read/Write or Full Access.' },
+      ],
+    })
+    const { routes } = setup({ answer: () => Promise.reject(refusal) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Chris Doyle' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    // The same words once
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Custom keeps a row as it is: give a new row Read Only, Read/Write or Full Access.')
+    refusal = new ApiError(422, 'validation', 'Give at most 200 rows.', { status: 422, code: 'validation', detail: 'Give at most 200 rows.', fields: [{ field: 'exceptions', code: 'invalid' }] })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('Give at most 200 rows.'))
   })
 
   it('says why its first read failed, with Try Again, and shows the rows once it answers', async () => {
@@ -238,6 +260,15 @@ describe("a document's permissions, when something fails", () => {
     expect((await within(dialog).findByRole('alert')).textContent).toBe(LOCKED_OUT)
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('gives the focus to Add Person or Group once the bottom exception of two is removed, as none follows it', async () => {
+    const { routes } = setup()
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Chris Doyle' }))
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Add Person or Group' })))
+    expect(listed(within(dialog).getByRole('table', { name: 'Exceptions for This Document' })).map((one) => one[0])).toEqual(['Property Group'])
   })
 
   it('gives the focus to Add Person or Group once the last exception is removed', async () => {
@@ -385,6 +416,24 @@ describe("a folder's permissions", () => {
       ['read-write', false],
       ['full-access', true],
     ])
+  })
+
+  it("refuses in the finder a group whose row on the parent holds less than Read Only, which a new row starts at", async () => {
+    // Partners can only read Correspondence: Read Only, a new row's level, would grant more
+    const { routes } = setup({ folderView: folderAccess({ parentRows: [owners, property, accessRow(20, 'Partners', ['read'])] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Person or Group' }))
+    const finder = await screen.findByRole('dialog', { name: 'Add Person or Group' })
+    await userEvent.type(within(finder).getByRole('combobox', { name: 'Find a Person or Group' }), 'part')
+    const partners = await screen.findByRole('option', { name: /Partners/ })
+    expect(partners.textContent).toBe('PartnersMore than Correspondence allows')
+    expect(partners.getAttribute('aria-disabled')).toBe('true')
+    await userEvent.click(partners)
+    expect(screen.getByRole('dialog', { name: 'Add Person or Group' })).toBe(finder)
+    await userEvent.click(within(finder).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Person or Group' })).toBeNull())
+    expect(listed(within(dialog).getByRole('table', { name: 'Who Can Use Drafts' })).map((one) => one[0])).toEqual(['Lease Team – Owners Owner', 'Property Group'])
   })
 
   it('has no controls for someone who may only look', async () => {

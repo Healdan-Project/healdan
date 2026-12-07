@@ -73,9 +73,20 @@ function Waiting({ error, onRetry, close }: { error: unknown; onRetry: () => voi
   )
 }
 
-/** What a refusal says: a `409`'s own sentence, which is the rule's; anything else as the catalogue says it */
+/**
+ * What a refusal says: a `409`'s own sentence, which is the rule's; a `422`'s field errors in their own words, each once,
+ * or its own sentence when it names no field with words (a row named twice, a Custom row the item hasn't); anything
+ * else, and a refusal without words, as the catalogue says it
+ */
 function refusalOf(error: unknown): string {
-  return error instanceof ApiError && error.status === 409 && error.detail ? error.detail : messageFor(error)
+  if (error instanceof ApiError && error.status === 409 && error.detail) return error.detail
+  if (error instanceof ApiError && error.status === 422) {
+    const fields = (error.body as { fields?: unknown } | null)?.fields
+    const words = Array.isArray(fields) ? fields.map((one: { detail?: unknown }) => one?.detail).filter((one): one is string => typeof one === 'string' && one.trim() !== '') : []
+    if (words.length > 0) return [...new Set(words)].join(' ')
+    if (error.detail) return error.detail
+  }
+  return messageFor(error)
 }
 
 /**
@@ -249,6 +260,8 @@ function DocumentEditor({ docNumber, access, ...part }: { docNumber: number; acc
             lastRemovedRef.current = rows.length === 1
             change(rows.filter((one) => one.key !== row.key))
           }}
+          // The bottom row removed with others above it: the table stays, and says where the focus goes
+          afterLastRemoved={() => addButton.current?.focus()}
           disabled={pending}
         />
       </EditorFrame>
@@ -316,20 +329,21 @@ function FolderEditor({ access, folder, ...part }: { access: S['FolderAccessView
   const bounded = parent !== undefined && access.parentRows.length > 0
   const onParent = (row: { person: boolean; groupId: number | null; userId: number | null }) =>
     access.parentRows.find((one) => (row.person ? one.person && one.userId === row.userId : !one.person && one.groupId === row.groupId))
-  const limit: AccessLimit | undefined = bounded
-    ? {
-        parent: parent.name,
-        allowed: (row) => {
-          const granted = new Set(onParent(row)?.permissions ?? [])
-          return NAMED_LEVELS.filter((level) => permissionsOf(level, 'folder').every((one) => granted.has(one)))
-        },
-      }
-    : undefined
+  // The named levels the parent's row allows a row: none for a group or person the parent hasn't
+  const allowedBy = (row: { person: boolean; groupId: number | null; userId: number | null }) => {
+    const granted = new Set(onParent(row)?.permissions ?? [])
+    return NAMED_LEVELS.filter((level) => permissionsOf(level, 'folder').every((one) => granted.has(one)))
+  }
+  const limit: AccessLimit | undefined = bounded ? { parent: parent.name, allowed: allowedBy } : undefined
+  // A group or person the parent hasn't, or whose row there holds less than Read Only's five (Read alone, or a Custom set
+  // without Print or Email), can't be added below a matter's own folder: a new row starts at Read Only, which P1 refuses
   const disabledReason = bounded
-    ? (found: Found & { kind: 'group' | 'person' }) =>
-        onParent(found.kind === 'group' ? { person: false, groupId: found.id, userId: null } : { person: true, groupId: null, userId: found.id })
-          ? undefined
-          : t('access.notOnParent', { parent: parent.name })
+    ? (found: Found & { kind: 'group' | 'person' }) => {
+        const row = found.kind === 'group' ? { person: false, groupId: found.id, userId: null } : { person: true, groupId: null, userId: found.id }
+        if (!onParent(row)) return t('access.notOnParent', { parent: parent.name })
+        if (allowedBy(row).length === 0) return t('access.moreThan', { parent: parent.name })
+        return undefined
+      }
     : undefined
 
   const change = (next: Grant[]) => {
