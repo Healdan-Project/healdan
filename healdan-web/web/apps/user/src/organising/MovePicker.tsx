@@ -213,12 +213,15 @@ function whyNotHere(items: OrganisingItems, view: S['FolderView'], admin: boolea
 }
 
 /**
- * Why Copy Here is greyed out (user app gaps spec 7.4): only where none of the items can be copied (planCopy), never because
- * they're there already. Documents at a matter's top level are told to open a folder inside it, folders there are an
- * administrator's, and anywhere else the person can't add. With nothing that can be copied, the server says why.
+ * Why Copy Here is greyed out (user app gaps spec 7.4): where none of the items can be copied (planCopy), and for folders
+ * alone in the folder they're all in, where the server always finds the name taken. Documents may be copied where they
+ * are (CE gives the copy a new name), so a selection with documents is never greyed out for being there already.
+ * Documents at a matter's top level are told to open a folder inside it, folders there are an administrator's, and
+ * anywhere else the person can't add. With nothing that can be copied, the server says why.
  */
 function whyNotCopyHere(items: OrganisingItems, view: S['FolderView'], admin: boolean | undefined): StringKey | undefined {
   if (items.documents.length + items.folders.length === 0) return undefined
+  if (items.documents.length === 0 && items.folders.every((folder) => folder.parentId === view.id)) return 'problems.name-taken'
   const plan = planCopy(items, placeOf(view), admin)
   if (plan.documents.length + plan.folders.length > 0) return undefined
   if (view.kind === 'matter') return items.documents.length > 0 ? 'copy.chooseFolder' : 'move.adminsOnly'

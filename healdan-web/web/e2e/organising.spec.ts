@@ -11,7 +11,8 @@ import { PASSWORD, apiContext, authorized, call, deviceToken, escape, fileDocume
 // documents are this run's own, in a folder of its own inside the specs' E2E folder in matter 1.1's Documents folder (which the
 // smoke fixture makes), so the list they are in holds nothing else, whatever earlier runs left; the folders they are moved to
 // are beside it in E2E, so no run adds a row to Documents' own list (helpers' specsFolder). Copy To… (user app gaps spec 7.4)
-// copies one into a folder of this run's own inside matter 1.4's Documents, the smoke fixture's Second Matter, linked.
+// copies one, linked, into a folder of this run's own in the E2E folder of matter 1.4's Documents, the smoke fixture's
+// Second Matter.
 const RUN = `org${Date.now().toString(36)}`
 const name = (what: string) => `${what} ${RUN}.txt`
 const NAMES = {
@@ -54,8 +55,9 @@ test.beforeAll(async ({ playwright }, testInfo) => {
     numbers[key] = await fileDocument(api, token, workFolder, NAMES[key], 'text/plain', Buffer.from(`${key} ${RUN}`))
   folders.picked = await makeFolder(specsHome, PICKED)
   folders.dragged = await makeFolder(specsHome, DRAGGED)
-  // In the second matter, so the copy takes another matter's client and matter; its own folder, so Documents gains no row
-  folders.copies = await makeFolder((await secondMatterFolders(api, token)).documents, COPIES)
+  // In the second matter, so the copy takes another matter's client and matter; inside its E2E folder, as the folders above
+  // are inside this matter's, so no run adds a row to the second matter's Documents either
+  folders.copies = await makeFolder(await specsFolder(api, token, (await secondMatterFolders(api, token)).documents), COPIES)
   // The tree is My Matters: it opens to the folder shown, where the drag's target is
   await call(api.put(`/api/v1/me/matters/${matterFolder}`, authorized(token)), 'adding the matter to My Matters')
 })
@@ -217,6 +219,7 @@ test('copies a document into another matter, linked to the original, and Show op
   await picker.getByRole('textbox', { name: 'Find a Matter' }).fill('Second Matter')
   await picker.getByRole('button', { name: /Second Matter/ }).first().click()
   await picker.getByRole('button', { name: /^Documents/ }).click()
+  await picker.getByRole('button', { name: /^E2E/ }).click()
   await picker.getByRole('button', { name: escape(COPIES) }).click()
   await expect(picker.getByRole('heading', { name: `Folders in ${COPIES}` })).toBeVisible()
   await box.check()

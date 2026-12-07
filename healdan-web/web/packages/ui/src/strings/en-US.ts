@@ -526,7 +526,12 @@ export const enUS = {
   'copy.cantAdd': "You can't add here",
   'copy.chooseFolder': 'Open a folder inside the {matterLower} to copy the documents into it.',
   'copy.intoItself': "A folder can't be copied into itself or a folder inside it.",
-  'copy.working': 'Copying {name} to {place}…',
+  // While a folder's copy runs, one request that can take minutes; the bar under it is named common.working, so the two
+  // aren't heard as one sentence twice
+  'copy.working': 'Copying {name} to {place}… A large folder can take a few minutes.',
+  // A folder's copy that got no answer from the server (the network, or a gateway that gave up waiting): it may still be
+  // running there. Show opens the place it was copied to
+  'copy.lost': 'The copy of {name} may still be running. Check {place} in a few minutes before copying again.',
   'copy.done': 'Copied to {place} as # {number}',
   // {folders} and {documents} are the plurals folders and documents: "3 folders, 14 documents"
   'copy.doneFolder': 'Copied {name} to {place}: {folders}, {documents}',
@@ -540,7 +545,8 @@ export const enUS = {
   'copy.noAdd': "You don't have permission to add folders there.",
   'copy.noDownload': "You don't have permission to download it, so it can't be copied.",
   'copy.adminsOnlyInto': "Only administrators can copy folders into a {matterLower}'s top level.",
-  'copy.tooLarge': 'That folder holds more documents than can be copied at once. Copy the folders inside it one at a time.',
+  // Too many documents, or too many folders, in the tree: one sentence true of both
+  'copy.tooLarge': 'That folder holds too much to copy at once. Copy the folders inside it one at a time.',
   // The question before a folder leaves its matter: {matter} here is the matter it goes into, as people read it
   'crossMatter.title': 'Move "{name}" into {matter}?',
   'crossMatter.confirm': 'Move',
@@ -682,6 +688,11 @@ export const enUSPlurals = {
   'copy.manyTitle': { one: 'Copy {n} Item to…', other: 'Copy {n} Items to…' },
   'copy.doneMany': { one: 'Copied {n} document to {place}', other: 'Copied {n} documents to {place}' },
   'copy.doneItems': { one: 'Copied {n} item to {place}', other: 'Copied {n} items to {place}' },
+  // While folders and documents are copied in one run
+  'copy.workingItems': {
+    one: 'Copying {n} item to {place}… A large folder can take a few minutes.',
+    other: 'Copying {n} items to {place}… A large folder can take a few minutes.',
+  },
   'copy.leftOut': { one: '{n} was left out', other: '{n} were left out' },
   'copy.noLinkMany': { one: '{n} copy was made without its link', other: '{n} copies were made without their links' },
   // What the documents of a folder leaving its matter take; {number} is the matter it goes into, `1003.2`

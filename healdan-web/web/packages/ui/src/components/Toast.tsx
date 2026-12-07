@@ -91,7 +91,8 @@ export function Toast({ toast: item }: { toast: QueuedToast<ToastMessage> }) {
         <Text slot="title" role="status" className={styles.message}>
           <Message {...item.content} />
         </Text>
-        {item.content.working && <ProgressBar label={item.content.message} />}
+        {/* Named apart from the message, which the status says already: a screen reader would hear it twice */}
+        {item.content.working && <ProgressBar label={t('common.working')} />}
       </ToastContent>
       {item.content.action && (
         <Button

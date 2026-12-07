@@ -150,17 +150,20 @@ shows the box.
 
 In the window, a choice Healdan won't allow is greyed out with its reason:
 
-- **"You can't add here,"** a folder you don't have permission to add to. It doesn't open.
+- **"You can't add here,"** a folder where you can't add documents, as you don't have the Write permission there. It
+  doesn't open.
 - **"The folder itself,"** a folder you're copying, and what's in it.
 - At the top of a matter, **Copy Here** is greyed out for documents, "Open a folder inside the matter to copy the
   documents into it.", and for folders, "Administrators only", for anyone but an administrator.
+- In the folder that holds the folders you're copying, **Copy Here** is greyed out, "There's already one with that name
+  here.", as a folder can't sit beside one with its name.
 
-A copy can go into the folder its original is in: unlike **Move Here**, **Copy Here** isn't greyed out there.
+A copy of a document can go into the folder its original is in: unlike **Move Here**, **Copy Here** isn't greyed out
+there for documents, and the copy gets a number, such as `Lease(1).docx`.
 
 Healdan then says what it made, with **Show**, which opens it in a new tab: "Copied to Drafts as # 10612" for one
 document, or "Copied Precedents to 1002.1 – Commercial Lease: 3 folders, 14 documents" for a folder. While a folder is
-being copied, a message with a moving bar says so, as a large one takes a while. There's no **Undo**: delete the copy if
-you don't want it.
+being copied, a message with a moving bar says so. There's no **Undo**: delete the copy if you don't want it.
 
 ### What a Copy of a Document Is
 
@@ -185,12 +188,16 @@ A folder is copied with what's inside it that you can use: each folder you can r
 its own properties, and each document you can read and download, copied as a document is. The new folders follow the
 permissions of the folder you copy into, and none gets permissions of its own.
 
+A large folder can take a few minutes. If the page loses touch with Healdan meanwhile, the copy carries on at the
+server, and Healdan says "The copy of Precedents may still be running. Check Drafts in a few minutes before copying
+again.", with **Show**: look there before you copy it again, or you'll have two.
+
 - **What you can't use is left out,** and counted, but never named: a folder you can't read (with everything in it),
   a document you can't read or download, a search folder and a shortcut. Healdan says so after what it made: "2 were
   left out".
-- **At most 200 documents at a time.** A folder that holds more that you can copy is refused: "That folder holds more
-  documents than can be copied at once. Copy the folders inside it one at a time." Your administrator can change the
-  limit.
+- **At most 200 documents and 1,000 folders at a time,** the folder you copy among them. A folder that holds more that
+  you can copy is refused: "That folder holds too much to copy at once. Copy the folders inside it one at a time." Your
+  administrator can change the limit on documents.
 - **You need the Add permission** on the folder you copy into, and the Write permission there too when the folder holds
   documents: "You don't have permission to add folders there." or "You don't have permission to add documents there."
 - **Only administrators copy a folder to the top of a matter's workspace:** "Only administrators can copy folders into
@@ -247,8 +254,8 @@ The rename is in the folder's history. Its documents keep their doc #s and prope
 ## In the Classic Interface
 
 Right-click a document for its menu. **Cut**, **Rename** and **Delete** are there, with everything else you can do to
-it. To act on several documents at once, select them all, then right-click one of them. Copy in the app (see
-[Copying in the App](#copying-in-the-app)), which never copies what you can't use or the original's permissions.
+it. To act on several documents at once, select them all, then right-click one of them. To copy, use the app: see
+[Copying in the App](#copying-in-the-app). Its copies never take what you can't use, nor the original's permissions.
 
 ## Moving a Document in the Classic Interface
 

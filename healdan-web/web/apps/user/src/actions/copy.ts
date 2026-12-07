@@ -81,8 +81,10 @@ const COPY_CAUSES: Partial<Record<NonNullable<S['Problem']['cause']>, StringKey>
 
 /**
  * Why a document or a folder wasn't copied, from the catalogue: a `forbidden` or an `admins-only` by its `cause`, a folder
- * too large to copy at once in the copy's words (the shared `too-large` is a file's), and the rest as any refusal is said
- * (an `already-filed` names the copy the matter holds, `not-copyable` and `name-taken` their catalogue's words).
+ * too large to copy at once in the copy's words (the shared `too-large` is a file's), a `409 refused` by its own sentence,
+ * which is the rule's (a listener's veto, a folder gone while it was copied), as the app's other dialogs say one, and the
+ * rest as any refusal is said (an `already-filed` names the copy the matter holds, `not-copyable` and `name-taken` their
+ * catalogue's words; a `refused` without a sentence the catalogue's).
  */
 export function copyRefusal(error: unknown, meId: number | undefined): string {
   if (error instanceof ApiError) {
@@ -90,6 +92,7 @@ export function copyRefusal(error: unknown, meId: number | undefined): string {
     const copyCause = cause !== undefined && cause !== null && Object.hasOwn(COPY_CAUSES, cause) ? COPY_CAUSES[cause] : undefined
     if ((error.code === 'forbidden' || error.code === 'admins-only') && copyCause !== undefined) return t(copyCause)
     if (error.code === 'too-large') return t('copy.tooLarge')
+    if (error.status === 409 && error.code === 'refused' && error.detail) return error.detail
   }
   return refusalText(error, meId)
 }

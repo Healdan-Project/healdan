@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@healdan/api'
-import { fieldErrors, messageFor } from './errors'
+import { fieldErrors, isLostRequest, messageFor } from './errors'
 
 // The shared catalogue's messages, for every code the User app's contract lists, are the User app's errors.test.ts.
 describe("messageFor with an app's own catalogue", () => {
@@ -38,5 +38,21 @@ describe('fieldErrors', () => {
   it("says a field's too-many in general words, which fit any route, never one screen's limit", () => {
     const refusal = new ApiError(422, 'validation', 'x', { code: 'validation', fields: [{ field: 'items', code: 'too-many' }] })
     expect(fieldErrors(refusal).get('items')).toBe("That's more than can be taken at once.")
+  })
+})
+
+// A request that got no answer from the server: the network failed, or a gateway between gave up and answered with a page of
+// its own, while the server may still be at work on it
+describe('isLostRequest', () => {
+  it('is true for a network failure and a gateway that answered instead of the server', () => {
+    expect(isLostRequest(new TypeError('Failed to fetch'))).toBe(true)
+    for (const status of [502, 503, 504]) expect(isLostRequest(new ApiError(status, 'server-error', 'Gateway Timeout', '<html>'))).toBe(true)
+  })
+
+  it("is false for the server's own answers, a 503 among them", () => {
+    expect(isLostRequest(new ApiError(503, 'storage-unreachable', 'x', {}))).toBe(false)
+    expect(isLostRequest(new ApiError(500, 'server-error', 'x', {}))).toBe(false)
+    expect(isLostRequest(new ApiError(409, 'refused', 'x', {}))).toBe(false)
+    expect(isLostRequest(new Error('something else'))).toBe(false)
   })
 })

@@ -139,7 +139,8 @@ describe('Toast', () => {
         close = toastWorking('Copying Drafts to Pleadings…')
       })
       expect((await screen.findByRole('status')).textContent).toBe('Copying Drafts to Pleadings…')
-      expect(screen.getByRole('progressbar', { name: 'Copying Drafts to Pleadings…' })).toBeTruthy()
+      // Named apart from the message, so a screen reader doesn't hear the message twice
+      expect(screen.getByRole('progressbar', { name: 'Working…' })).toBeTruthy()
       await expectNoAxeViolations(container)
       act(() => void vi.advanceTimersByTime(60000))
       expect(screen.getByRole('progressbar')).toBeTruthy()

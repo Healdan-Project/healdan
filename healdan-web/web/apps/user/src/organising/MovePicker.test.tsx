@@ -433,8 +433,39 @@ describe('The Copy To… picker', () => {
     await waitFor(() => expect(why(here)).toBe('Administrators only'))
     await userEvent.click(within(dialog).getByRole('button', { name: /^Correspondence/ }))
     expect(await within(dialog).findByRole('button', { name: 'Drafts The folder itself' })).toBeTruthy()
-    // Into its own parent: the server says whether the name is taken
+    // Into its own parent, where the server always finds its name taken
+    await waitFor(() => expect(why(within(dialog).getByRole('button', { name: 'Copy Here' }))).toBe("There's already one with that name here."))
+    expect(within(dialog).getByRole('button', { name: 'Copy Here' }).hasAttribute('disabled')).toBe(true)
+    // Anywhere else it can go
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Up One Level' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Pleadings/ }))
+    await within(dialog).findByRole('heading', { name: 'Folders in Pleadings' })
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Copy Here' }).hasAttribute('disabled')).toBe(false))
+  })
+
+  it('leaves Copy Here for documents and a folder together in the folder they are in, where the documents are copied as CE names them', async () => {
+    const { all } = copyRoutes()
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    await addRow(/Drafts/)
+    const dialog = await openCopy('Copy 2 Items to…')
+    await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Correspondence/ }))
+    await within(dialog).findByRole('heading', { name: 'Folders in Correspondence' })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Copy Here' }).hasAttribute('disabled')).toBe(false))
+  })
+
+  it('opens with the box unticked again after a Cancel', async () => {
+    const { all } = copyRoutes()
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    let dialog = await openCopy('Copy "Lease.docx" to…')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }))
+    expect((within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }) as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    dialog = await openCopy('Copy "Lease.docx" to…')
+    expect((within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }) as HTMLInputElement).checked).toBe(false)
   })
 
   it('never shows the box for a move', async () => {

@@ -26,6 +26,7 @@ import { docHref, folderHref } from '../addresses'
 import { removeDocument } from '../actions/remove'
 import { carriesRows, ROWS_TYPE, type Place } from '../filing/dropTargets'
 import { refusalText } from '../filing/refusal'
+import { isLostRequest } from '../frame/errors'
 import { idFrom, keys, useMe } from '../queries'
 import { useSelection } from '../selection'
 import { useApi } from '../services'
@@ -122,6 +123,16 @@ type CopyAnswer = { kind: 'document'; copy: S['DocumentCopy'] } | { kind: 'folde
 function withShow(sentences: string[]): string {
   const said = sentences.length > 1 ? `${sentences.join('. ')}.` : sentences.join('')
   return `${said} [${t('copy.show')}]`
+}
+
+/**
+ * What the toast says while folders are copied, which can take minutes: the one folder by its name, several by how many,
+ * and with documents too, how many items in all
+ */
+function workingText(plan: CopyPlan, where: string): string {
+  const [one] = plan.folders
+  if (plan.documents.length > 0) return plural('copy.workingItems', plan.folders.length + plan.documents.length, { place: where })
+  return t('copy.working', { name: plan.folders.length === 1 && one ? one.name : plural('folders', plan.folders.length), place: where })
 }
 
 /**
@@ -277,7 +288,8 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
   async function copy(items: OrganisingItems, place: Place, { link }: PickerOptions) {
     const plan = planCopy(items, place, me.data?.admin)
     if (plan.documents.length + plan.folders.length === 0) return nothingCopied(plan.refused, items.documents.length + items.folders.length)
-    const working = plan.folders.length > 0 ? toastWorking(t('copy.working', { name: plan.folders.length === 1 ? (plan.folders[0]?.name ?? '') : plural('folders', plan.folders.length), place: place.name || t('move.thisFolder') })) : undefined
+    const where = place.name || t('move.thisFolder')
+    const working = plan.folders.length > 0 ? toastWorking(workingText(plan, where)) : undefined
     let outcome
     try {
       outcome = await eachItem<CopyAnswer>(
@@ -290,24 +302,29 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
     } finally {
       working?.()
     }
-    // The place's list, and the tree's folders under it, show what was made
-    if (outcome.done.length > 0) await invalidateDocumentLists(queryClient)
+    // A folder's copy that got no answer may still be running at the server: not a refusal, so it's said apart, with Show
+    // to the place, where the copy will be once it's done
+    const lost = outcome.refused.filter((one) => 'folder' in one && isLostRequest(one.error))
+    const refusals = outcome.refused.filter((one) => !lost.includes(one))
+    // The place's list, and the tree's folders under it, show what was made, and what a lost copy has made so far
+    if (outcome.done.length + lost.length > 0) await invalidateDocumentLists(queryClient)
     if (outcome.done.length > 0) {
       const said = copiedText(outcome.done, place, link)
       toastWithLink(said.text, said.href)
     }
+    for (const one of lost) toastWithLink(withShow([t('copy.lost', { name: nameOf(one), place: where })]), folderHref(place.id))
     const failedInside = outcome.done.flatMap(({ answer }) => {
       if (answer.kind !== 'folder') return []
       const made = answer.copy
       return made.failed.map((failure, i) => ({ key: `f${made.folder.id}-${i}`, name: failure.name, reason: failure.detail }))
     })
-    const lines = copyLines(items, plan.refused, outcome.refused)
+    const lines = copyLines(items, plan.refused, refusals)
     if (lines.length + failedInside.length > 0) {
       const title = failedInside.length > 0 ? t('copy.failedTitle') : items.folders.length > 0 ? t('copy.refusedItemsTitle') : t('copy.refusedTitle')
       setRefused({ title, lines: [...lines, ...failedInside] })
     }
     // The picker that had the focus is gone; the rows stay where they were
-    if (outcome.done.length > 0) focusIfLost()
+    if (outcome.done.length + lost.length > 0) focusIfLost()
   }
 
   /** Each refusal of a copy as a line of Refusals, in the order the list shows the items, as moveLines does a move's */
