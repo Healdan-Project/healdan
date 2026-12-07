@@ -989,22 +989,23 @@ and `drag` props and the selected documents and folders for the toolbar's More m
   the tree's ⋯ and the open folder's ⋯ (`DocumentActions.copy`, `FolderChangeItems`, `SelectionMenuItems`), there while
   anything selected can be copied (`anyCopyable`: a search folder can't). `askCopy` opens `MovePicker` with
   `mode="copy"`: its title ("Copy "Lease.docx" to…", `copyTitle`, `copy.manyTitle`), **Copy Here**, and the box **Link
-  the copy to the original**, unticked each time, which `onChoose(place, { link })` passes on (a move's is always
+  the Copy to the Original**, unticked each time, which `onChoose(place, { link })` passes on (a move's is always
   false). Where nothing can be copied, `whyNotCopyHere` greys Copy Here out by `planCopy` (`actions/copy.ts`), never for
   "Already there", and for folders alone in their own parent, where the server always answers `name-taken`; a subfolder
   without `canFile` is a greyed-out choice, "You can't add here", that doesn't open. A second press of the picker's
   button chooses nothing more. Each item is its own call through `eachItem` (`copyDocument`, `POST /documents/{n}/copy`;
-  `copyFolder`, `POST /folders/{id}/copy`), and while a folder's runs, `@healdan/ui`'s `toastWorking` shows the job, and
-  that a large folder can take a few minutes, over an indeterminate `ProgressBar` (one without `value` and `total`),
+  `copyFolder`, `POST /folders/{id}/copy`), and while a folder's runs, or two documents or more (`WORKING_FROM`, about a
+  second each), `@healdan/ui`'s `toastWorking` shows the job, and with a folder that a large one can take a few minutes, over an indeterminate `ProgressBar` (one without `value` and `total`),
   named "Working…" so the message isn't heard twice, until it answers. The toast (`toastWithLink`) says what was made,
   with **Show**: one document's doc #, one folder's counts and its `leftOut`, the copies made without the link asked for
   (`linked: false`). A refusal is a line of `Refusals` in the copy's words (`copyRefusal`: `cause` `no-write`,
-  `no-download`, `no-add` and `into-top-level`, a folder copy's `413 too-large`, too many documents or folders, which
+  `no-download`, `protected`, `no-add` and `into-top-level`, a folder copy's `413 too-large`, too many documents or folders, which
   isn't a file's, and a `409 refused`'s own sentence), and a folder copy's `failed`, a copied document whose link failed
   included, are lines in the server's own sentences, which the contract gives to be shown, under "Not Everything Was
   Copied as Asked". A copy that got no answer (`@healdan/shell`'s `isLostRequest`: the network, or a gateway's 502, 503
   or 504) is no refusal: a toast of its own says a folder's may still be running and a document's may have been made,
-  with **Show** to the place. The lists are asked again after anything made or lost. No Undo.
+  with **Show** to the place, and the run stops there, the toast counting what wasn't sent after it (`copy.notSent`).
+  The lists are asked again after every copy, whether it worked or not, as a move's are. No Undo.
 - **Dragging rows.** The Table's `drag` prop makes its selectable rows draggable, with the browser's own drag and drop (React
   Aria's would add some 140 kB to the app's chunk of it), so a drag of a selected row carries every selected row, and of another row only that one. A drag carries `ROWS_TYPE` with the documents, and the folders dragged with them, as JSON (`rows.ts`);
   the tree's own folders drag the same way (`Tree`'s `drag` prop), and a matter in it doesn't. `FilingProvider` leaves the

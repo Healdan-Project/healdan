@@ -125,12 +125,19 @@ function withShow(sentences: string[]): string {
   return `${said} [${t('copy.show')}]`
 }
 
+/** From this many documents alone a copy shows itself working, as each takes about a second */
+const WORKING_FROM = 2
+
+/** Thrown in place of a call the run didn't send, once one got no answer */
+const NOT_SENT = new Error('Not sent: an earlier copy got no answer')
+
 /**
- * What the toast says while folders are copied, which can take minutes: the one folder by its name, several by how many,
- * and with documents too, how many items in all
+ * What the toast says while a copy runs: folders, which can take minutes, the one folder by its name, several by how many,
+ * and with documents too, how many items in all; documents alone by how many
  */
 function workingText(plan: CopyPlan, where: string): string {
   const [one] = plan.folders
+  if (plan.folders.length === 0) return plural('copy.workingDocuments', plan.documents.length, { place: where })
   if (plan.documents.length > 0) return plural('copy.workingItems', plan.folders.length + plan.documents.length, { place: where })
   return t('copy.working', { name: plan.folders.length === 1 && one ? one.name : plural('folders', plan.folders.length), place: where })
 }
@@ -289,30 +296,47 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
     const plan = planCopy(items, place, me.data?.admin)
     if (plan.documents.length + plan.folders.length === 0) return nothingCopied(plan.refused, items.documents.length + items.folders.length)
     const where = place.name || t('move.thisFolder')
-    const working = plan.folders.length > 0 ? toastWorking(workingText(plan, where)) : undefined
+    const working = plan.folders.length > 0 || plan.documents.length >= WORKING_FROM ? toastWorking(workingText(plan, where)) : undefined
+    // Once a call gets no answer the rest aren't sent: the network may be gone, and each would only fail in turn
+    let gone = false
+    async function send<T>(call: () => Promise<T>): Promise<T> {
+      if (gone) throw NOT_SENT
+      try {
+        return await call()
+      } catch (error) {
+        if (isLostRequest(error)) gone = true
+        throw error
+      }
+    }
     let outcome
     try {
       outcome = await eachItem<CopyAnswer>(
         { documents: plan.documents, folders: plan.folders },
         {
-          document: async (document) => ({ kind: 'document', copy: await copyDocument(api, document.docNumber, place.id, link) }),
-          folder: async (folder) => ({ kind: 'folder', copy: await copyFolder(api, folder.id, place.id, link) }),
+          document: (document) => send(async () => ({ kind: 'document', copy: await copyDocument(api, document.docNumber, place.id, link) })),
+          folder: (folder) => send(async () => ({ kind: 'folder', copy: await copyFolder(api, folder.id, place.id, link) })),
         },
       )
     } finally {
       working?.()
     }
     // A copy that got no answer may have been made, or (a folder's) may still be running at the server: not a refusal, so
-    // it's said apart, with Show to the place, where the copy will be once it's done
-    const lost = outcome.refused.filter((one) => isLostRequest(one.error))
-    const refusals = outcome.refused.filter((one) => !lost.includes(one))
-    // The place's list, and the tree's folders under it, show what was made, and what a lost copy has made so far
-    if (outcome.done.length + lost.length > 0) await invalidateDocumentLists(queryClient)
+    // it's said apart, with Show to the place, where the copy will be once it's done, and with how many weren't sent after it
+    const [lost] = outcome.refused.filter((one) => isLostRequest(one.error))
+    const unsent = outcome.refused.filter((one) => one.error === NOT_SENT).length
+    const refusals = outcome.refused.filter((one) => one !== lost && one.error !== NOT_SENT)
+    // The place's list, and the tree's folders under it, show what was made, what a lost copy has made so far, and what a
+    // copy the server stored before it failed made: asked again whether it worked or not, as a move does
+    await invalidateDocumentLists(queryClient)
     if (outcome.done.length > 0) {
       const said = copiedText(outcome.done, place, link)
       toastWithLink(said.text, said.href)
     }
-    for (const one of lost) toastWithLink(withShow([t('document' in one ? 'copy.lostDocument' : 'copy.lost', { name: nameOf(one), place: where })]), folderHref(place.id))
+    if (lost) {
+      // Its own sentence ends with a full stop already
+      const said = t('document' in lost ? 'copy.lostDocument' : 'copy.lost', { name: nameOf(lost), place: where })
+      toastWithLink(withShow([unsent > 0 ? `${said} ${plural('copy.notSent', unsent)}.` : said]), folderHref(place.id))
+    }
     const failedInside = outcome.done.flatMap(({ answer }) => {
       if (answer.kind !== 'folder') return []
       const made = answer.copy
@@ -324,7 +348,7 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
       setRefused({ title, lines: [...lines, ...failedInside] })
     }
     // The picker that had the focus is gone; the rows stay where they were
-    if (outcome.done.length + lost.length > 0) focusIfLost()
+    if (outcome.done.length > 0 || lost) focusIfLost()
   }
 
   /** Each refusal of a copy as a line of Refusals, in the order the list shows the items, as moveLines does a move's */

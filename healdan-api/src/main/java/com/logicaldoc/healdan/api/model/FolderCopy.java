@@ -12,7 +12,8 @@ import java.util.List;
  * @param folders how many folders were made, the new folder included
  * @param documents how many documents were copied
  * @param leftOut how many things the copy left out: folders the caller
- *        can't read, documents the caller can't read or download, search
+ *        can't read, documents the caller can't read or download or that
+ *        are protected by a password, search
  *        folders, folder aliases and shortcuts; what was inside a folder left
  *        out isn't counted
  * @param failed the documents, and any folder, that couldn't be copied, each

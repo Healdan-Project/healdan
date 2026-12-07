@@ -392,7 +392,7 @@ describe('The Copy To… picker', () => {
     await select(/Lease/)
     const dialog = await openCopy('Copy "Lease.docx" to…')
     expect(within(dialog).getByRole('heading', { name: 'Copy "Lease.docx" to…' })).toBeTruthy()
-    const box = within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }) as HTMLInputElement
+    const box = within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }) as HTMLInputElement
     expect(box.checked).toBe(false)
     await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
     await userEvent.click(await within(dialog).findByRole('button', { name: /^Correspondence/ }))
@@ -460,12 +460,12 @@ describe('The Copy To… picker', () => {
     await renderApp('/folders/7', all)
     await select(/Lease/)
     let dialog = await openCopy('Copy "Lease.docx" to…')
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }))
-    expect((within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }) as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }))
+    expect((within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }) as HTMLInputElement).checked).toBe(true)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     dialog = await openCopy('Copy "Lease.docx" to…')
-    expect((within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }) as HTMLInputElement).checked).toBe(false)
+    expect((within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }) as HTMLInputElement).checked).toBe(false)
   })
 
   it('never shows the box for a move', async () => {

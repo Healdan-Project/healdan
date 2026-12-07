@@ -143,7 +143,7 @@ them and choose **Copy To…**. On a folder in the **My Matters** tree and on th
 Documents to…" or "Copy 4 Items to…" for several. It's the window **Move To…** opens: choose the matter, open the
 folders until you're in the one to copy into, and choose **Copy Here**.
 
-Under the places is a box, **Link the copy to the original**, which isn't ticked to begin with. Tick it to link each copy
+Under the places is a box, **Link the Copy to the Original**, which isn't ticked to begin with. Tick it to link each copy
 to the document it was copied from: the copy then shows **Copied from** in its links, and the original **Copy** (see
 [Links Between Documents](../links-between-documents/)). Without it, nothing ties the two together. **Move To…** never
 shows the box.
@@ -190,11 +190,12 @@ permissions of the folder you copy into, and none gets permissions of its own.
 
 A large folder can take a few minutes. If the page loses touch with Healdan meanwhile, the copy carries on at the
 server, and Healdan says "The copy of Precedents may still be running. Check Drafts in a few minutes before copying
-again.", with **Show**: look there before you copy it again, or you'll have two.
+again.", with **Show**: look there before you copy it again, or you'll have two. Nothing else you chose is copied
+after it, and the same message says how many weren't.
 
 - **What you can't use is left out,** and counted, but never named: a folder you can't read (with everything in it),
-  a document you can't read or download, a search folder and a shortcut. Healdan says so after what it made: "2 were
-  left out".
+  a document you can't read or download, one protected by a password, a search folder and a shortcut. Healdan says so
+  after what it made: "2 were left out".
 - **At most 200 documents and 1,000 folders at a time,** the folder you copy among them. A folder that holds more that
   you can copy is refused: "That folder holds too much to copy at once. Copy the folders inside it one at a time." Your
   administrator can change the limit on documents.

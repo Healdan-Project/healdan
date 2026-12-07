@@ -213,7 +213,7 @@ test('copies a document into another matter, linked to the original, and Show op
   await page.getByRole('menuitem', { name: 'Copy To…' }).click()
   const picker = page.getByRole('dialog', { name: `Copy "${NAMES.copy}" to…` })
   // Not linked unless asked (spec D5)
-  const box = picker.getByRole('checkbox', { name: 'Link the copy to the original' })
+  const box = picker.getByRole('checkbox', { name: 'Link the Copy to the Original' })
   await expect(box).not.toBeChecked()
   // Matter 1.4 is found by its name, so the spec leaves My Matters as it is
   await picker.getByRole('textbox', { name: 'Find a Matter' }).fill('Second Matter')

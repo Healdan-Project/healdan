@@ -71,6 +71,12 @@ final class DocumentCopies {
 	/** The {@code cause} of a {@code 403} without the Write permission on the target */
 	static final String NO_WRITE = "no-write";
 
+	/** The {@code cause} of a {@code 403} for a document protected by a password, which a copy can't open */
+	static final String PROTECTED = "protected";
+
+	/** The refusal of a document whose file is empty, as CE stores no empty file */
+	static final String EMPTY = "The file of document #%d is empty, so it can't be copied.";
+
 	/** The refusal of a shortcut */
 	static final String ALIAS = "Copy the document it points to.";
 
@@ -89,9 +95,10 @@ final class DocumentCopies {
 	 * <li>the target's ({@link #checkTarget}): {@code 409 filing-rule}, then
 	 * {@code 403 forbidden} with {@code cause} {@code no-write};</li>
 	 * <li>the document's ({@link #copy}): {@code 403 forbidden} with
-	 * {@code cause} {@code no-download}, {@code 403} for a document protected
-	 * by a password, {@code 409 refused} for a shortcut and {@code 409
-	 * already-filed} for an email the target matter holds.</li>
+	 * {@code cause} {@code no-download}, {@code 403 forbidden} with
+	 * {@code cause} {@code protected} for a document protected by a password,
+	 * {@code 409 refused} for a shortcut and for an empty file, and
+	 * {@code 409 already-filed} for an email the target matter holds.</li>
 	 * </ol>
 	 * With {@code link}, the copy is then linked to its source (spec section
 	 * 7.3), outside any transaction, as {@link DocumentLinks#link} asks. A
@@ -162,8 +169,10 @@ final class DocumentCopies {
 	 * Copies one document into a folder whose checks ({@link #checkTarget})
 	 * have passed, after the document's own checks, in this order:
 	 * {@code 403 forbidden} with {@code cause} {@value #NO_DOWNLOAD} without
-	 * the Download permission; {@code 403} for a document protected by a
-	 * password; {@code 409 refused} for a shortcut ({@value #ALIAS}). The
+	 * the Download permission; {@code 403 forbidden} with {@code cause}
+	 * {@value #PROTECTED} for a document protected by a password;
+	 * {@code 409 refused} for a shortcut ({@value #ALIAS}), and for a file
+	 * that is empty, which CE can't store. The
 	 * store then refuses an email the target matter already holds, its own
 	 * matter included, {@code 409 already-filed} with the copy the matter
 	 * holds as {@code document}; it holds the message's
@@ -192,12 +201,15 @@ final class DocumentCopies {
 			if (!AccessChecks.allowed(user, Permission.DOWNLOAD, source))
 				throw ApiProblem.forbidden("You may not download document #%d.".formatted(docNumber)).with("cause",
 						NO_DOWNLOAD);
-			DocumentResource.refuseProtected(source, caller.session(), docNumber);
+			if (caller.session() != null ? !ApiViews.opens(source, caller.session()) : source.isPasswordProtected())
+				throw ApiProblem.forbidden(DocumentResource.PROTECTED.formatted(docNumber)).with("cause", PROTECTED);
 			if (source.getDocRef() != null)
 				throw ApiProblem.conflict("refused", ALIAS);
 
 			file = File.createTempFile(PREFIX, ".tmp");
 			read(source, docNumber, file);
+			if (file.length() == 0L)
+				throw ApiProblem.conflict("refused", EMPTY.formatted(docNumber));
 			Document clean = clean(source, target);
 			String messageId = Filer.messageIdOf(file, clean.getFileName());
 			Document copy;

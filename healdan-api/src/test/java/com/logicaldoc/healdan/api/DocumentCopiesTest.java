@@ -13,6 +13,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -46,6 +47,7 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.stamp.StampFixtures;
 import com.logicaldoc.healdan.support.DbSnapshot;
@@ -386,6 +388,25 @@ public class DocumentCopiesTest extends ApiTestCase {
 
 		assertEquals(refused.toString(), 403, refused.status());
 		assertTrue(refused.json().path("detail").textValue().contains("protected by a password"));
+		// Its own cause, so a client can say why rather than speak of permissions
+		assertEquals("protected", refused.json().path("cause").textValue());
+		before.assertUnchanged();
+	}
+
+	@Test
+	public void refusesAnEmptyFile() throws Exception {
+		Document source = upload(documents, "Lease.txt", "the lease");
+		Document stored = DocumentDAO.get().findById(source.getId());
+		// Emptied in storage, as CE stores no empty file of its own
+		Store.get().store(new ByteArrayInputStream(new byte[0]),
+				StoreResource.builder().docId(source.getId()).fileVersion(stored.getFileVersion()).build());
+		DbSnapshot before = fx.snapshot();
+
+		ApiResponse refused = copy(source, drafts.getId(), null, token);
+
+		assertEquals(refused.toString(), 409, refused.status());
+		assertEquals("refused", refused.code());
+		assertEquals(DocumentCopies.EMPTY.formatted(number(source)), refused.json().path("detail").textValue());
 		before.assertUnchanged();
 	}
 

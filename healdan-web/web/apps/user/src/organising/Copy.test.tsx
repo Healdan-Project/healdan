@@ -58,7 +58,7 @@ async function copyToPleadings(title: string, { link = false, from = 'more' }: {
   await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
   await userEvent.click(await within(dialog).findByRole('button', { name: /^Pleadings/ }))
   await within(dialog).findByRole('heading', { name: 'Folders in Pleadings' })
-  if (link) await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Link the copy to the original' }))
+  if (link) await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }))
   const here = within(dialog).getByRole('button', { name: 'Copy Here' })
   await waitFor(() => expect(here.hasAttribute('disabled')).toBe(false))
   return here
@@ -187,6 +187,62 @@ describe('Copy To…, for documents', () => {
     expect(await toastWith('/app/folders/113')).toBe('The copy of Lease.docx may have been made. Check Pleadings before copying again. Show')
     await waitFor(() => expect(api.callsTo('GET /v1/folders/7/children').length).toBeGreaterThan(asked))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('sends nothing more once a copy gets no answer, and says in its one toast how many more weren\'t copied', async () => {
+    const { all, sent } = copyRoutes()
+    all['POST /v1/documents/10432/copy'] = ({ body }: { body?: unknown }) => {
+      sent.push({ path: '/v1/documents/10432/copy', body })
+      return new TypeError('Failed to fetch')
+    }
+    await renderApp('/folders/7', all)
+    await select(/Lease/, /Plan/)
+    await userEvent.click(await copyToPleadings('Copy 2 Documents to…'))
+
+    expect(await toastWith('/app/folders/113')).toBe(
+      "The copy of Lease.docx may have been made. Check Pleadings before copying again. 1 more wasn't copied. Show",
+    )
+    expect(sent.map((one) => one.path)).toEqual(['/v1/documents/10432/copy'])
+    expect(screen.getAllByRole('link', { name: 'Show' })).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('asks again for the list after a refused copy too, as the server may have stored it before it failed', async () => {
+    const { all } = copyRoutes({ 'POST /v1/documents/*/copy': problem(500, 'server-error') })
+    const { api } = await renderApp('/folders/7', all)
+    await select(/Lease/)
+    const here = await copyToPleadings('Copy "Lease.docx" to…')
+    const asked = api.callsTo('GET /v1/folders/7/children').length
+    await userEvent.click(here)
+    await screen.findByRole('dialog', { name: "Some Documents Weren't Copied" })
+    await waitFor(() => expect(api.callsTo('GET /v1/folders/7/children').length).toBeGreaterThan(asked))
+  })
+
+  it('says a document protected by a password is why it wasn\'t copied', async () => {
+    const refusal = problem(403, 'forbidden')
+    ;(refusal.body as Record<string, unknown>).cause = 'protected'
+    const { all } = copyRoutes({ 'POST /v1/documents/*/copy': refusal })
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    await userEvent.click(await copyToPleadings('Copy "Lease.docx" to…'))
+    const dialog = await screen.findByRole('dialog', { name: "Some Documents Weren't Copied" })
+    expect(within(dialog).getByRole('listitem').textContent).toBe(
+      "Lease.docx: It's protected by a password, which Healdan doesn't open. Ask an administrator to remove it.",
+    )
+  })
+
+  it('shows two documents or more working while they are copied', async () => {
+    let finish: (value: S['DocumentCopy']) => void = () => {}
+    const { all } = copyRoutes()
+    all['POST /v1/documents/10432/copy'] = () => new Promise<S['DocumentCopy']>((resolve) => (finish = resolve))
+    await renderApp('/folders/7', all)
+    await select(/Lease/, /Plan/)
+    await userEvent.click(await copyToPleadings('Copy 2 Documents to…'))
+
+    expect(await screen.findByText('Copying 2 documents to Pleadings…')).toBeTruthy()
+    act(() => finish({ document: doc({ docNumber: 10690, name: 'Lease.docx' }), linked: false }))
+    expect(await toastWith('/app/folders/113')).toBe('Copied 2 documents to Pleadings Show')
+    await waitFor(() => expect(screen.queryByText('Copying 2 documents to Pleadings…')).toBeNull())
   })
 })
 

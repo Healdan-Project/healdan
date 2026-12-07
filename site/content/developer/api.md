@@ -835,8 +835,9 @@ The checks run in this order, and the first that fails gives the answer, making 
 3. a folder that can't hold documents: a Store, a matter's top level, a search folder (`409 filing-rule`);
 4. the Write permission on the folder (`403 forbidden`, with `cause` `no-write`);
 5. the Download permission on the document (`403 forbidden`, with `cause` `no-download`), and a document protected
-   by a password (`403 forbidden`);
-6. an email the target matter already holds, its own matter included (`409 already-filed`, with the copy the matter
+   by a password (`403 forbidden`, with `cause` `protected`);
+6. a document whose file is empty, which can't be stored (`409 refused`);
+7. an email the target matter already holds, its own matter included (`409 already-filed`, with the copy the matter
    holds as `document`).
 
 The copy reads the document's file before it stores anything, so storage that can't be reached is
@@ -858,7 +859,8 @@ permissions of its own. Each document you can read and download is copied as [Co
 Document](#copying-a-document) copies one. With `"link": true`, each copy is linked to its own source.
 
 What you can't use is left out and counted in `leftOut`, without saying which: a folder you can't read (what's inside
-it isn't counted), a document you can't read or download, a search folder, a folder alias and a shortcut. A document
+it isn't counted), a document you can't read or download, one protected by a password, a search folder, a folder
+alias and a shortcut. A document
 that fails on the way, such as one whose file is missing from storage, goes in `failed` as `{"name", "detail"}` and
 the copy goes on, so a copy that stops half way leaves what it made; so does a folder that can't be made, or that was
 deleted or closed to you before its turn, and nothing inside it is made. A copied document whose link can't be made

@@ -241,8 +241,8 @@ Then Healdan walks the tree itself:
 - Each folder the person can read is made under the target, following its new parent's permissions, with the
   source's name and its own property values.
 - Each document the person can read and download is copied by §7.1's rules, and commits on its own.
-- **(D18)** A folder the person can't read, a document they can't read or download, a search folder and an alias are
-  left out and counted in `leftOut`. Nothing says which.
+- **(D18)** A folder the person can't read, a document they can't read or download (or open, one protected by a
+  password), a search folder and an alias are left out and counted in `leftOut`. Nothing says which.
 - A document that fails on the way (storage, a rule) goes in `failed` and the copy goes on. So a copy that stops
   half-way leaves what it made; the answer and the toast say what was made.
 - With `link`, every copied document is linked to its own source.

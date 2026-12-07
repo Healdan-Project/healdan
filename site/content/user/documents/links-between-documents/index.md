@@ -14,7 +14,7 @@ links two documents by hand in the app:
   [Filing Email from Outlook](../../office/filing-email/#attachments)).
 - **Save to Matter** on an attachment in an email's reading pane links the document it files to the email (see
   [Emails](../../working-with-matters/emails/#save-to-matter)).
-- **Copy To…** with **Link the copy to the original** ticked links each copy to the document it was copied from (see
+- **Copy To…** with **Link the Copy to the Original** ticked links each copy to the document it was copied from (see
   [Copying in the App](../copying-moving-and-deleting/#copying-in-the-app)). The box isn't ticked to begin with, and a
   copy made without it has no link.
 

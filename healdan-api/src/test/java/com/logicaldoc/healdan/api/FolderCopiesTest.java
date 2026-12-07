@@ -43,6 +43,7 @@ import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.stamp.StampFixtures;
 import com.logicaldoc.healdan.support.DbSnapshot;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
 
@@ -422,6 +423,25 @@ public class FolderCopiesTest extends ApiTestCase {
 		assertEquals("Refused by the test.", answer.path("failed").get(0).path("detail").textValue());
 		long copyId = answer.path("folder").path("id").asLong();
 		assertEquals(List.of("a.docx"), documentNames(copyId));
+	}
+
+	@Test
+	public void leavesOutADocumentProtectedByAPassword() throws Exception {
+		HealdanFixtures.protectFromBefore(a, "S3cret-pw!");
+		HealdanFixtures.protectFromBefore(b, "S3cret-pw!");
+		Context.get(CacheEvictor.class).evictDocuments(List.of(a.getId(), b.getId()));
+		String asNoWrite = signIn(noWrite);
+
+		// Nothing left that a copy can open, so the folders alone need only Add
+		ApiResponse response = copy(oldDrafts, filed.getId(), null, asNoWrite);
+
+		assertEquals(response.toString(), 201, response.status());
+		JsonNode answer = response.json();
+		assertEquals(0, answer.path("documents").asInt());
+		assertEquals(2, answer.path("folders").asInt());
+		assertTrue(answer.toString(), answer.path("failed").isEmpty());
+		// a.docx and b.pdf, beside the folder No Write can't read
+		assertEquals(3, answer.path("leftOut").asInt());
 	}
 
 	@Test

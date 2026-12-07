@@ -75,6 +75,7 @@ function folderRule(folder: MovingFolder, place: Place, admin: boolean | undefin
 const COPY_CAUSES: Partial<Record<NonNullable<S['Problem']['cause']>, StringKey>> = {
   'no-write': 'copy.noWrite',
   'no-download': 'copy.noDownload',
+  protected: 'copy.protected',
   'no-add': 'copy.noAdd',
   'into-top-level': 'copy.adminsOnlyInto',
 }

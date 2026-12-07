@@ -84,7 +84,8 @@ import com.logicaldoc.healdan.util.StorageUnreachableException;
  * transaction (D17, D18).
  * <p>
  * A folder the caller can't read, a hidden folder, a search folder, a folder
- * alias, a document the caller can't read or download, and a shortcut are
+ * alias, a document the caller can't read, download or open (one protected by
+ * a password), and a shortcut are
  * left out and counted in {@code leftOut}, without saying which; what is
  * inside a folder left out isn't counted (D18). A document that fails on the
  * way, a folder that can't be made or is gone by its turn (with what's
@@ -262,7 +263,7 @@ final class FolderCopies {
 		Folder target = folders.findById(folderId);
 		int limit = HealdanSettings.get().copyMaxDocuments();
 		Tree tree = new Tree(limit, maxFolders);
-		Node root = gather(source, user, tree);
+		Node root = gather(source, caller, tree);
 		// The documents are filed into folders that follow the target, as a document's copy is filed into it (spec
 		// section 7.1, D20); a copy of folders alone needs only Add, as New Folder does
 		if (!tree.copies.isEmpty())
@@ -321,12 +322,15 @@ final class FolderCopies {
 
 	/**
 	 * Reads the folder's tree as the caller may use it: the documents to copy
-	 * and the subfolders to make, each sorted by name, and what's left out.
-	 * It stops as soon as the documents to copy are more than the limit, or
-	 * the folders to make more than the cap, which the tree then says
-	 * ({@code over}, {@code tooManyFolders}).
+	 * and the subfolders to make, each sorted by name, and what's left out. A
+	 * document protected by a password, which a copy can't open, is left out
+	 * as one the caller can't download is. It stops as soon as the documents
+	 * to copy are more than the limit, or the folders to make more than the
+	 * cap, inside a folder as well as between folders, which the tree then
+	 * says ({@code over}, {@code tooManyFolders}).
 	 */
-	private static Node gather(Folder folder, User user, Tree tree) throws PersistenceException {
+	private static Node gather(Folder folder, Caller caller, Tree tree) throws PersistenceException {
+		User user = caller.user();
 		if (++tree.folders > tree.folderCap) {
 			tree.tooManyFolders = true;
 			return new Node(folder, List.of(), List.of());
@@ -336,10 +340,15 @@ final class FolderCopies {
 		tree.leftOut += all.size() - readable.size();
 		List<Document> documents = new ArrayList<>();
 		for (Document document : readable) {
-			if (document.getDocRef() == null && AccessChecks.allowed(user, Permission.DOWNLOAD, document))
+			if (document.getDocRef() == null && opens(document, caller)
+					&& AccessChecks.allowed(user, Permission.DOWNLOAD, document)) {
 				documents.add(document);
-			else
+				// Past the limit: no need to ask about the rest
+				if (tree.copies.size() + documents.size() > tree.limit)
+					break;
+			} else {
 				tree.leftOut++;
+			}
 		}
 		tree.copies.addAll(documents);
 		if (tree.copies.size() > tree.limit) {
@@ -353,6 +362,9 @@ final class FolderCopies {
 		List<Folder> subfolders = new ArrayList<>();
 		// findChildren(long, long) ignores the read flag of folders with an ACL of their own
 		for (Folder child : folders.findChildren(folder.getId(), (Integer) null)) {
+			// Enough to pass the cap once they're read: no need to ask about the rest
+			if (tree.folders + subfolders.size() > tree.folderCap)
+				break;
 			if (child.getId() == folder.getId() || child.getDeleted() != 0)
 				continue;
 			if (child.getType() == Folder.TYPE_DEFAULT && child.getFoldRef() == null && !child.isHidden()
@@ -367,9 +379,14 @@ final class FolderCopies {
 		for (Folder child : subfolders) {
 			if (tree.stopped())
 				break;
-			children.add(gather(child, user, tree));
+			children.add(gather(child, caller, tree));
 		}
 		return new Node(folder, documents, children);
+	}
+
+	/** @return whether the caller's session can open the document: false for one protected by a password */
+	private static boolean opens(Document document, Caller caller) {
+		return !document.isPasswordProtected() || caller.session() != null && ApiViews.opens(document, caller.session());
 	}
 
 	/**

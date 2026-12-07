@@ -522,7 +522,7 @@ export const enUS = {
   'copy.to': 'Copy To…',
   'copy.oneTitle': 'Copy "{name}" to…',
   'copy.here': 'Copy Here',
-  'copy.link': 'Link the copy to the original',
+  'copy.link': 'Link the Copy to the Original',
   'copy.cantAdd': "You can't add here",
   'copy.chooseFolder': 'Open a folder inside the {matterLower} to copy the documents into it.',
   'copy.intoItself': "A folder can't be copied into itself or a folder inside it.",
@@ -546,6 +546,7 @@ export const enUS = {
   'copy.noWrite': "You don't have permission to add documents there.",
   'copy.noAdd': "You don't have permission to add folders there.",
   'copy.noDownload': "You don't have permission to download it, so it can't be copied.",
+  'copy.protected': "It's protected by a password, which Healdan doesn't open. Ask an administrator to remove it.",
   'copy.adminsOnlyInto': "Only administrators can copy folders into a {matterLower}'s top level.",
   // Too many documents, or too many folders, in the tree: one sentence true of both
   'copy.tooLarge': 'That folder holds too much to copy at once. Copy the folders inside it one at a time.',
@@ -696,6 +697,10 @@ export const enUSPlurals = {
     other: 'Copying {n} items to {place}… A large folder can take a few minutes.',
   },
   'copy.leftOut': { one: '{n} was left out', other: '{n} were left out' },
+  // While documents alone are copied, about a second each
+  'copy.workingDocuments': { one: 'Copying {n} document to {place}…', other: 'Copying {n} documents to {place}…' },
+  // After a copy that got no answer, the rest of the run isn't sent
+  'copy.notSent': { one: "{n} more wasn't copied", other: "{n} more weren't copied" },
   'copy.noLinkMany': { one: '{n} copy was made without its link', other: '{n} copies were made without their links' },
   // What the documents of a folder leaving its matter take; {number} is the matter it goes into, `1003.2`
   'crossMatter.line': {

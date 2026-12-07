@@ -1452,9 +1452,10 @@ paths:
         4. `403 forbidden` with `cause` `no-write` without the Write
            permission on the folder.
         5. `403 forbidden` with `cause` `no-download` without the Download
-           permission on the document, and `403 forbidden` for a document
-           protected by a password.
-        6. `409 already-filed`, with the copy the matter holds as
+           permission on the document, and with `cause` `protected` for a
+           document protected by a password.
+        6. `409 refused` for a document whose file is empty.
+        7. `409 already-filed`, with the copy the matter holds as
            `document`, for an email the target matter already holds, its own
            matter included.
 
@@ -2676,8 +2677,9 @@ paths:
 
         What the caller can't use is left out and counted in `leftOut`,
         without saying which: a folder the caller can't read (what's inside
-        it isn't counted), a document the caller can't read or download, a
-        search folder, a folder alias and a shortcut. A document that fails
+        it isn't counted), a document the caller can't read or download, one
+        protected by a password, a search folder, a folder alias and a
+        shortcut. A document that fails
         on the way goes in `failed`, by name with the reason, and the copy
         goes on, so a copy that stops half way leaves what it made. With
         `link`, each copied document is linked to its own source, as
@@ -3425,8 +3427,8 @@ components:
         `checked-out` adds `holds` instead), `held-elsewhere` adds `hold` and
         `lastSaved`, `version-moved` and `already-filed` add `document`, and
         `moveFolder`'s `forbidden` and `admins-only`, `copyDocument`'s
-        `forbidden` for a permission, and `copyFolder`'s `forbidden` and
-        `admins-only`, add `cause`.
+        `forbidden` for a permission or a password, and `copyFolder`'s
+        `forbidden` and `admins-only`, add `cause`.
       required: [type, title, status, detail, code]
       properties:
         type:
@@ -3471,7 +3473,7 @@ components:
             the server's data doesn't say.
         cause:
           type: string
-          enum: [no-move, no-add, top-level, into-top-level, no-download, no-write]
+          enum: [no-move, no-add, top-level, into-top-level, no-download, no-write, protected]
           description: |
             For `moveFolder`'s `forbidden` and `admins-only`, which check
             refused it, as each code has two: no Move on the folder (`no-move`)
@@ -3480,7 +3482,8 @@ components:
             level (`into-top-level`), which only an administrator makes. For
             `copyDocument`'s `forbidden` for a permission: no Download on the
             document (`no-download`) or no Write on the folder the copy goes
-            into (`no-write`).
+            into (`no-write`); and for a document protected by a password,
+            which a copy can't open (`protected`).
             For `copyFolder`'s `forbidden`, no Add (`no-add`) or no Write
             (`no-write`) on the folder the copy goes into, and its
             `admins-only`, a copy into a matter's top level
@@ -4571,9 +4574,9 @@ components:
           minimum: 0
           description: |
             How many things were left out: folders the caller can't read,
-            documents the caller can't read or download, search folders,
-            folder aliases and shortcuts. What's inside a folder left out
-            isn't counted.
+            documents the caller can't read or download or that are
+            protected by a password, search folders, folder aliases and
+            shortcuts. What's inside a folder left out isn't counted.
         failed:
           type: array
           description: |
