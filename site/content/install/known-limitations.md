@@ -173,7 +173,7 @@ weight: 13
   Admin app's Stores page, or in the Classic Interface.
 - **Setting properties on many documents at once isn't there yet,** in the app or the Classic Interface.
 - **A folder's copy is one long request.** Copy To… on a folder copies it in one request, at about 1.2 seconds a
-  document, so a copy of the most a copy takes, 200 documents, runs about four minutes and can outlast a reverse
+  document, so a copy of the most a copy takes, 50 documents, runs about one minute and can outlast a reverse
   proxy's timeout: the examples in [Reverse Proxy](../reverse-proxy/) allow 300 seconds, and a proxy's own default is
   often 60. If the request is cut off, the copy still carries on at the server: open the folder it went into to see
   what was made.

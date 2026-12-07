@@ -65,13 +65,13 @@ public class HealdanSettingsTest extends AbstractHealdanTestCase {
 	public void testCopyMaxDocuments() {
 		HealdanSettings settings = HealdanSettings.get();
 		// 200 until set, and for a value that isn't a whole number from 1 up
-		assertEquals(200, settings.copyMaxDocuments());
+		assertEquals(50, settings.copyMaxDocuments());
 		settings.set(HealdanSettings.COPY_MAX_DOCUMENTS, "12");
 		assertEquals(12, settings.copyMaxDocuments());
 		settings.set(HealdanSettings.COPY_MAX_DOCUMENTS, "0");
-		assertEquals(200, settings.copyMaxDocuments());
+		assertEquals(50, settings.copyMaxDocuments());
 		settings.set(HealdanSettings.COPY_MAX_DOCUMENTS, "many");
-		assertEquals(200, settings.copyMaxDocuments());
+		assertEquals(50, settings.copyMaxDocuments());
 		settings.set(HealdanSettings.COPY_MAX_DOCUMENTS, "99999999999");
 		assertEquals(Integer.MAX_VALUE, settings.copyMaxDocuments());
 	}

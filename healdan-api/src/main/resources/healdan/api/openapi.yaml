@@ -2711,7 +2711,7 @@ paths:
            case: a hidden folder, or one the caller can't read, doesn't
            count. Nothing is renamed on the way in.
         7. `413 too-large` when the folder holds more documents the caller
-           can copy than the server's limit, 200 unless an administrator set
+           can copy than the server's limit, 50 unless an administrator set
            `copy.maxDocuments`, or more than 1,000 folders the caller can
            read, the folder itself included, a fixed cap. What's left out
            doesn't count.

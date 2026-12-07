@@ -196,7 +196,7 @@ after it, and the same message says how many weren't.
 - **What you can't use is left out,** and counted, but never named: a folder you can't read (with everything in it),
   a document you can't read or download, one protected by a password, a search folder and a shortcut. Healdan says so
   after what it made: "2 were left out".
-- **At most 200 documents and 1,000 folders at a time,** the folder you copy among them. A folder that holds more that
+- **At most 50 documents and 1,000 folders at a time,** the folder you copy among them. A folder that holds more that
   you can copy is refused: "That folder holds too much to copy at once. Copy the folders inside it one at a time." Your
   administrator can change the limit on documents.
 - **You need the Add permission** on the folder you copy into, and the Write permission there too when the folder holds
