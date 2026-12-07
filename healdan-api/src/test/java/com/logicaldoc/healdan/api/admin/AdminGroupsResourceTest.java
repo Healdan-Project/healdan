@@ -385,6 +385,29 @@ public class AdminGroupsResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testMembersSorted() throws Exception {
+		Group partners = GroupDAO.get().findByName("Partners", Tenant.DEFAULT_ID);
+		User dave = fx.user("dave", "Partners");
+		named(fx.user("erin", "Partners"), "Erin", "Abbot", "erin@firm.example");
+		named(fx.user("abe", "Partners"), "Zoe", "Young", "zoe@firm.example");
+		PeopleFixtures.disableDirectly(dave);
+		String members = GROUPS + "/" + partners.getId() + "/members";
+
+		assertEquals(List.of("abe", "dave", "erin"), usernames(get(members + "?sort=username").webSession(web).send().json()));
+		assertEquals(List.of("erin", "dave", "abe"),
+				usernames(get(members + "?sort=username&order=desc").webSession(web).send().json()));
+		assertEquals(List.of("abe", "erin", "dave"), usernames(get(members + "?sort=name&order=desc").webSession(web).send().json()));
+		// Active first, ties by name
+		assertEquals(List.of("erin", "abe", "dave"), usernames(get(members + "?sort=status").webSession(web).send().json()));
+		JsonNode page = get(members + "?sort=status&order=desc&offset=1&limit=1").webSession(web).send().json();
+		assertEquals(List.of("erin"), usernames(page));
+		assertEquals(3, page.path("total").asLong());
+
+		for (String query : List.of("?sort=groups", "?sort=Name", "?order=up"))
+			assertProblem(get(members + query).webSession(web).send(), 400, "bad-request", null);
+	}
+
+	@Test
 	public void testAddAndTakeOutMembers() throws Exception {
 		Group clerks = GroupDAO.get().findByName("Clerks", Tenant.DEFAULT_ID);
 		String carolInClerks = GROUPS + "/" + clerks.getId() + "/members/" + carol.getId();

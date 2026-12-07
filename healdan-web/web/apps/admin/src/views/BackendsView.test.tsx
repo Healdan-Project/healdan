@@ -178,10 +178,10 @@ describe('The files with no Store', () => {
     ])
     await userEvent.click(within(section).getByRole('button', { name: 'Stuck Files' }))
     const dialog = await screen.findByRole('dialog', { name: 'Stuck Files with No Store' })
-    const table = await within(dialog).findByRole('table')
+    const table = await within(dialog).findByRole('grid', { name: 'Stuck Files' })
     expect(within(table).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Document ID', 'File Name', 'Resource', 'Tries', 'Last Error'])
     const listed = within(table).getAllByRole('row').slice(1)
-    expect(listed.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+    expect(listed.map((row) => Array.from(row.children, (cell) => cell.textContent))).toEqual([
       ['10388', 'Heads of Terms.pdf', '1.2', '10', 'Access denied by the S3 service.'],
       ['10390', 'Document deleted', '1.0-thumb.png', '12', ''],
     ])
@@ -195,6 +195,50 @@ describe('The files with no Store', () => {
     expect(await screen.findByText('The stuck files with no Store wait to move again')).toBeTruthy()
     // The counts are asked for again
     await waitFor(() => expect(api.callsTo('GET /v1/admin/backends').length).toBeGreaterThanOrEqual(2))
+  })
+
+  it('sorts the stuck files in the browser, saying a sort orders only those listed, and shows a selected one whole', async () => {
+    const long = `Access denied by the S3 service. ${'The bucket policy refuses PutObject for this user. '.repeat(6)}`
+    const files = [
+      stuckFile(),
+      stuckFile({ docId: 10390, fileName: null, resource: '1.0-thumb.png', attempts: 12, lastError: null }),
+      stuckFile({ docId: 10380, fileName: 'Witness Statement.docx', resource: '2.0', attempts: 11, lastError: long }),
+    ]
+    const { view } = await renderApp('/backends', {
+      'GET /v1/admin/backends': backendOverview({ otherFiles: { waiting: 0, waitingBytes: 0, stuck: 1500 } }),
+      'GET /v1/admin/storage/stuck-files': files,
+    })
+    const section = await within(main()).findByRole('region', { name: 'Files with No Store' })
+    await userEvent.click(within(section).getByRole('button', { name: 'Stuck Files' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Stuck Files with No Store' })
+    const table = await within(dialog).findByRole('grid', { name: 'Stuck Files' })
+    const ids = () => within(table).getAllByRole('rowheader').map((cell) => cell.textContent)
+    // As the server sends them, the newest documents first, with no column's arrow
+    expect(ids()).toEqual(['10388', '10390', '10380'])
+    expect(within(table).getAllByRole('columnheader').map((one) => one.getAttribute('aria-sort'))).toEqual(['none', 'none', 'none', 'none', 'none'])
+    await userEvent.click(within(table).getByRole('columnheader', { name: /^Tries/ }))
+    expect(ids()).toEqual(['10388', '10380', '10390'])
+    await userEvent.click(within(table).getByRole('columnheader', { name: /^Tries/ }))
+    expect(ids()).toEqual(['10390', '10380', '10388'])
+    // A deleted document's file name comes last whichever the order
+    await userEvent.click(within(table).getByRole('columnheader', { name: /^File Name/ }))
+    expect(ids()).toEqual(['10388', '10380', '10390'])
+    expect(within(dialog).getByText('Listed: the files of the newest documents, 3 of 1,500. A sort orders only the files listed.')).toBeTruthy()
+
+    // Its row is one line, so the whole of it is below the list once selected
+    await userEvent.click(within(table).getByRole('rowheader', { name: '10380' }))
+    const details = within(dialog).getByRole('region', { name: 'Selected Stuck File' })
+    expect(Array.from(details.querySelectorAll('dt'), (term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+      ['Document ID', '10380'],
+      ['File Name', 'Witness Statement.docx'],
+      ['Resource', '2.0'],
+      ['Tries', '11'],
+      ['Last Error', long],
+    ])
+    await expectNoAxeViolations(view.baseElement)
+    await userEvent.click(within(table).getByRole('rowheader', { name: '10390' }))
+    expect(within(dialog).getByRole('region', { name: 'Selected Stuck File' }).textContent).toContain('Document deleted')
+    expect(within(dialog).getByRole('region', { name: 'Selected Stuck File' }).textContent).toContain('None recorded')
   })
 
   it('retries them from the page too, and says a refusal in its own words', async () => {
@@ -234,7 +278,7 @@ describe('The files with no Store', () => {
     const section = await within(main()).findByRole('region', { name: 'Files with No Store' })
     await userEvent.click(within(section).getByRole('button', { name: 'Stuck Files' }))
     const dialog = await screen.findByRole('dialog', { name: 'Stuck Files with No Store' })
-    await within(dialog).findByRole('table')
+    await within(dialog).findByRole('grid', { name: 'Stuck Files' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Stuck Files with No Store' })).toBeNull())
     await waitFor(() => expect(within(section).queryByRole('button', { name: 'Stuck Files' })).toBeNull())

@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.matter;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.logicaldoc.core.PersistenceException;
@@ -30,6 +31,16 @@ public interface MatterDAO extends PersistentObjectDAO<Matter> {
 	 * @throws PersistenceException error at data layer
 	 */
 	public Matter findByFolderId(long folderId) throws PersistenceException;
+
+	/**
+	 * {@link #findByFolderId(long)} for many folders, in a few queries
+	 *
+	 * @param folderIds the ids of workspace folders
+	 * @return the live matter of each folder that is a matter's workspace, by
+	 *         the folder's id; of two matters of one folder, the lower id
+	 * @throws PersistenceException error at data layer
+	 */
+	public Map<Long, Matter> findByFolderIds(Collection<Long> folderIds) throws PersistenceException;
 
 	/**
 	 * @param clientId the id of the client

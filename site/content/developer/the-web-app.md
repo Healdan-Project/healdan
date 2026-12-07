@@ -636,6 +636,11 @@ The Admin app's are `apps/admin/src/lists/`: `columnLayouts.ts` (the kinds, kept
 `matters`, `users` and `clients` are chosen, the others keep widths) and `useListColumns.ts` (`useListColumns(kind,
 offered)`, `useListWidths(kind, columns)` and `useListSort(columns, own, address)`). Stores, Backends and Workspace
 Templates sort in the browser; Clients, Matters, Users and Groups by the server. Errors and the audit trail don't sort.
+A group's members (`groupMembers`, `people/memberColumns.tsx`) sort by the server too, as they come 100 at a time, the
+order in the panel's state, not the address, as their words are; their name is a link and Remove a button in a cell,
+reached by the grid's arrow keys (React Aria's cells focus their first control). The stuck files (`stuckFiles`,
+`storage/stuckColumns.tsx`) sort in the browser (`sortByKeys`), the order in state, as a Store's page's address has
+its matters' `sort`; a selected row shows whole in a region below the list, as the audit trail's does.
 
 The User app's layouts are `views/columnLayouts.ts`, one per kind of list, kept in this browser's `localStorage` under
 `healdan.columns.<kind>` through `@healdan/shell`'s `readJson` and `keepJson`, each in `try`. The document kinds are

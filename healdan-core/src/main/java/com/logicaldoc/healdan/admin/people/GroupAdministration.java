@@ -205,36 +205,69 @@ public class GroupAdministration {
 	}
 
 	/**
-	 * A group's members: the people in it, disabled and read-only ones too, by name ignoring case, then username.
+	 * A group's members, by name: {@link #members(long, String, MemberSort, boolean, int, int, User)} by name,
+	 * ascending.
 	 *
 	 * @param groupId a group
-	 * @param q text a member's name, username or email holds, any case, as the Users list's {@code q}; null or blank
-	 *        for every member
+	 * @param q as that method's
 	 * @param offset how many members to skip
 	 * @param limit the most to return
 	 * @param reader who reads it
 	 * @return the page; empty for what isn't a group of the reader's tenant
 	 */
 	public Page<MemberRow> members(long groupId, String q, int offset, int limit, User reader) {
+		return members(groupId, q, MemberSort.NAME, false, offset, limit, reader);
+	}
+
+	/**
+	 * A group's members: the people in it, disabled and read-only ones too, sorted by a column, ties by name ignoring
+	 * case, then username, whichever the order.
+	 *
+	 * @param groupId a group
+	 * @param q text a member's name, username or email holds, any case, as the Users list's {@code q}; null or blank
+	 *        for every member
+	 * @param sort the column to sort by
+	 * @param descending true for the highest first
+	 * @param offset how many members to skip
+	 * @param limit the most to return
+	 * @param reader who reads it
+	 * @return the page; empty for what isn't a group of the reader's tenant
+	 */
+	public Page<MemberRow> members(long groupId, String q, MemberSort sort, boolean descending, int offset, int limit,
+			User reader) {
+		Objects.requireNonNull(sort, "sort");
 		long tenantId = reader.getTenantId();
 		if (!isGroup(groupId, reader))
 			return new Page<>(List.of(), offset, limit, 0);
 		String text = q != null ? q.strip().toLowerCase(Locale.ROOT) : "";
-		List<Account> members = reads.accounts(tenantId, null, groupId).stream()
-				.filter(account -> text.isEmpty() || account.matches(text)).sorted(PeopleReads.BY_NAME).toList();
 		Map<String, Counter> counters = reads.counters(null);
 		Throttle throttle = Throttle.now();
 		Instant now = Instant.now();
+		// Every member's status is worked out, as the list may sort by it
+		List<MemberRow> members = reads.accounts(tenantId, null, groupId).stream()
+				.filter(account -> text.isEmpty() || account.matches(text)).map(account -> {
+					PersonStatus status = !account.enabled() ? PersonStatus.DISABLED
+							: throttle.blockedUntil(counters.get(PeopleReads.throttleAccount(account.username())),
+									now) != null ? PersonStatus.BLOCKED : PersonStatus.ACTIVE;
+					return new MemberRow(account.id(), account.username(), account.name(), status,
+							account.readOnly());
+				}).sorted(memberOrder(sort, descending)).toList();
 		int from = Math.min(Math.max(offset, 0), members.size());
 		int to = Math.min(from + Math.max(limit, 0), members.size());
-		List<MemberRow> rows = members.subList(from, to).stream().map(account -> {
-			PersonStatus status = !account.enabled() ? PersonStatus.DISABLED
-					: throttle.blockedUntil(counters.get(PeopleReads.throttleAccount(account.username())), now) != null
-							? PersonStatus.BLOCKED
-							: PersonStatus.ACTIVE;
-			return new MemberRow(account.id(), account.username(), account.name(), status, account.readOnly());
-		}).toList();
-		return new Page<>(rows, offset, limit, members.size());
+		return new Page<>(members.subList(from, to), offset, limit, members.size());
+	}
+
+	private static Comparator<MemberRow> memberOrder(MemberSort sort, boolean descending) {
+		Comparator<MemberRow> byName = UserAdministration.byText(MemberRow::name, false)
+				.thenComparing(UserAdministration.byText(MemberRow::username, false)).thenComparingLong(MemberRow::id);
+		Comparator<MemberRow> column = switch (sort) {
+		case NAME -> UserAdministration.byText(MemberRow::name, descending);
+		case USERNAME -> UserAdministration.byText(MemberRow::username, descending);
+		case STATUS -> UserAdministration.directed(
+				Comparator.comparingInt((MemberRow row) -> UserAdministration.STATUS_ORDER.indexOf(row.status())),
+				descending);
+		};
+		return column.thenComparing(byName);
 	}
 
 	// Changes

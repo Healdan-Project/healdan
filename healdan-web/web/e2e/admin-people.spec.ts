@@ -165,7 +165,7 @@ test("the run's own New Group, with the person added from its members, each page
     await expect(add).toBeHidden()
   })
 
-  const members = main(admin).getByRole('table', { name: `Members of ${names.group}` })
+  const members = main(admin).getByRole('grid', { name: `Members of ${names.group}` })
   const member = members.getByRole('row').filter({ has: admin.getByRole('rowheader', { name: names.person }) })
   await expect(member).toBeVisible()
   await expect(member).toContainText(names.username)

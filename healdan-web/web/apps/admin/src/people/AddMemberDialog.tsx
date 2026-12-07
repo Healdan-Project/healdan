@@ -62,7 +62,7 @@ export function AddMemberDialog({ group, onClose }: AddMemberDialogProps) {
   /** Adds them, or throws what it was refused with, for whoever asked to say it */
   async function add(who: A['PersonBrief']) {
     await api.send<void>('PUT', apiPath`/v1/admin/groups/${group.id}/members/${who.id}`)
-    membersChanged(queryClient)
+    void membersChanged(queryClient)
     toast(t('admin.addMember.done', { name: who.name, group: group.name }))
     onClose()
   }

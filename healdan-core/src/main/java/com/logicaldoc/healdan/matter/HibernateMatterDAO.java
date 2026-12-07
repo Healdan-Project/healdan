@@ -5,7 +5,9 @@ package com.logicaldoc.healdan.matter;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +38,20 @@ public class HibernateMatterDAO extends HibernatePersistentObjectDAO<Matter> imp
 	public Matter findByFolderId(long folderId) throws PersistenceException {
 		return findByWhere("_entity.folderId = :folderId", Map.of("folderId", folderId), null, null).stream()
 				.findFirst().orElse(null);
+	}
+
+	/** Ids per query, to stay under the databases' limits on a list */
+	private static final int CHUNK = 500;
+
+	@Override
+	public Map<Long, Matter> findByFolderIds(Collection<Long> folderIds) throws PersistenceException {
+		List<Long> ids = new ArrayList<>(new LinkedHashSet<>(folderIds));
+		Map<Long, Matter> found = new HashMap<>();
+		for (int from = 0; from < ids.size(); from += CHUNK)
+			for (Matter matter : findByWhere("_entity.folderId in (:ids)",
+					Map.of("ids", List.copyOf(ids.subList(from, Math.min(from + CHUNK, ids.size())))), "_entity.id", null))
+				found.putIfAbsent(matter.getFolderId(), matter);
+		return found;
 	}
 
 	@Override

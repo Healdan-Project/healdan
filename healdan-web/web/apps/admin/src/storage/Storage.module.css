@@ -236,3 +236,54 @@
 .wrap {
   overflow-wrap: anywhere;
 }
+
+/* The stuck files' list, as high as its rows up to ten, then it scrolls inside: the virtualiser needs a height of its own */
+.stuckList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A deleted document's file name, in its cell */
+.cellMuted {
+  overflow: hidden;
+  color: var(--hd-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The selected stuck file, whole, below the list: its facts in two columns, the long ones on as many lines as they take,
+   in a box that scrolls when it's long */
+.details {
+  flex: none;
+  max-height: 35vh;
+  overflow: auto;
+  padding: var(--hd-space-3) var(--hd-space-4);
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+  background: var(--hd-window);
+  color: var(--hd-text);
+}
+
+.details:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+.detailFacts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--hd-space-2) var(--hd-space-5);
+  margin: 0;
+}
+
+.detailFacts dt {
+  color: var(--hd-text-secondary);
+}
+
+.detailFacts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

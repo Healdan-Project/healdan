@@ -90,7 +90,8 @@ pixels wide or more, and works at a tablet's 768.
 ### Columns
 
 The columns of these lists resize: **Clients**, **Matters**, **Users**, **Groups**, **Stores**, **Backends**,
-**Workspace Templates**, **Errors**, the audit trail, and the matters on a client's page and on a Store's page.
+**Workspace Templates**, **Errors**, the audit trail, the matters on a client's page and on a Store's page, a group's
+members, and the stuck files.
 
 - **Resize a column** by dragging the right edge of its heading. Double-click the edge to put its usual width back.
 - **The heading's menu** opens on a right-click, or on Shift-F10 or the menu key while a heading has the keyboard's

@@ -1051,9 +1051,16 @@ export function groupList(query?: Record<string, unknown>, rows: A['Group'][] = 
   return pageOf(sortedBy(rows, key, query?.order === 'desc'), query, (row) => [row.name], 50)
 }
 
-/** GET /v1/admin/groups/{id}/members: the members whose name or username holds `q`, a page from `offset` */
+/**
+ * GET /v1/admin/groups/{id}/members: the members whose name or username holds `q`, in the order `sort` and `order` ask (as
+ * given without one, which is by name), ties as given, a page from `offset`
+ */
 export function memberList(query?: Record<string, unknown>, members: A['GroupMember'][] = []): A['GroupMemberList'] {
-  return pageOf(members, query, (member) => [member.name, member.username], 100)
+  const statuses = ['active', 'blocked', 'disabled']
+  const key = (member: A['GroupMember']) =>
+    query?.sort === 'username' ? member.username.toLowerCase() : query?.sort === 'status' ? String(statuses.indexOf(member.status)) : member.name.toLowerCase()
+  const sorted = query?.sort === undefined ? members : sortedBy(members, key, query.order === 'desc')
+  return pageOf(sorted, query, (member) => [member.name, member.username], 100)
 }
 
 /** GET /v1/users, the people picker's, over the people above: those who can sign in whose name or username holds `q` */
