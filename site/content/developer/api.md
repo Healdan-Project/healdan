@@ -833,9 +833,13 @@ there, so a `copy` link on an email never makes one of its attachments look file
 
 A removal is recorded in both documents' history, after the link is gone: an `event.changed` entry on each, by the
 caller, with the session's address and client, whose comment names the other document, as in
-`Removed the link to # 13, Contract.pdf`. The Admin app's Audit Trail shows it as "Removed a link". Nothing is
-recorded when the link was already gone, and a failure to record it is logged and leaves the removal and its `204` as
-they are.
+`Removed the link to # 13, Contract.pdf`, and marked as a removed link in Healdan's own table, so a comment typed the
+same way elsewhere doesn't count as one. The Admin app's Audit Trail shows it as "Removed a link". A link to the
+document itself gets one entry. Nothing is recorded when the link was already gone, or already deleted by LogicalDOC's
+own routes, and a failure to record it is logged and leaves the removal and its `204` as they are.
+
+Only this route records a removal. A link removed through LogicalDOC's own routes, its REST `deleteLink` or the Classic
+Interface, leaves no history entry.
 
 ## Filing Email
 

@@ -62,6 +62,7 @@ import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.util.LinkRemovals;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -225,13 +226,17 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 		Document unlinked = upload(documents, "unlinked.txt", alice);
 		Document changed = upload(documents, "changed.txt", alice);
 		changedDaysAgo(unlinked, 40);
+		Document typed = upload(documents, "typed.txt", alice);
 		changedDaysAgo(changed, 40);
+		changedDaysAgo(typed, 40);
 		// Bob removes a link of one, as LinkResource records it, and changes the other's properties
-		recordChange(unlinked, bob, HealdanConstants.LINK_REMOVED + "# 13, other.txt");
-		recordChange(changed, bob, "Edited the properties");
+		recordChange(unlinked, bob, HealdanConstants.LINK_REMOVED + "# 13, other.txt", true);
+		recordChange(changed, bob, "Edited the properties", false);
+		// A change whose comment a person typed the same way isn't marked, and counts
+		recordChange(typed, bob, HealdanConstants.LINK_REMOVED + "# 13, other.txt", false);
 
-		assertEquals(List.of(changed.getId()), service.evaluate(recent.getId(), alice));
-		assertEquals(List.of(changed.getId()), service.evaluate(mine.getId(), bob));
+		assertEquals(List.of(typed.getId(), changed.getId()), service.evaluate(recent.getId(), alice));
+		assertEquals(List.of(typed.getId(), changed.getId()), service.evaluate(mine.getId(), bob));
 	}
 
 	@Test
@@ -534,17 +539,21 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 
 	/**
 	 * Records an {@code event.changed} entry with the comment on the document,
-	 * as {@code LinkResource} records a removed link, without storing the
-	 * document
+	 * without storing the document; marked as a removed link, as
+	 * {@code LinkResource} records one, or not, as a typed comment is
 	 */
-	private static void recordChange(Document document, User as, String comment) throws Exception {
+	private static void recordChange(Document document, User as, String comment, boolean marked)
+			throws Exception {
 		DocumentHistory history = new DocumentHistory();
 		history.setDocument(reload(document));
 		history.setUser(as);
 		history.setEvent(DocumentEvent.CHANGED);
 		history.setComment(comment);
 		history.setNotifyEvent(false);
-		DocumentHistoryDAO.get().store(history);
+		if (marked)
+			LinkRemovals.record(history);
+		else
+			DocumentHistoryDAO.get().store(history);
 	}
 
 	private Document upload(Folder folder, String fileName, User as) throws Exception {

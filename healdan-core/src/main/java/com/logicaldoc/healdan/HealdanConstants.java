@@ -7,8 +7,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-
 import com.logicaldoc.core.document.DocumentEvent;
 
 /**
@@ -53,45 +51,22 @@ public final class HealdanConstants {
 	 * other document's doc # and name, as in {@code Removed the link to # 13,
 	 * Contract.pdf}. CE's {@code DocumentEvent} has no link event, so the
 	 * entry is {@code event.changed} with this comment, which the Audit Trail
-	 * reads to show it as a link removed, and which the change feeds
-	 * ({@link #NOT_LINK_REMOVED}) leave out, as a removal isn't a change to
-	 * the document.
-	 * <p>
-	 * It is stored data: never reword it. Rows already stored carry it, and
-	 * the Audit Trail and the change feeds recognise them by it alone.
+	 * shows. The comment doesn't mark the entry: CE's routes store
+	 * {@code event.changed} with a comment a person types. Its row in
+	 * {@code hd_link_removal} does ({@code LinkRemovals}), which the Audit
+	 * Trail and the change feeds ({@link #NOT_LINK_REMOVED}) read.
 	 */
 	public static final String LINK_REMOVED = "Removed the link to ";
 
 	/**
-	 * The {@code like} pattern of a removed link's comment
-	 * ({@link #LINK_REMOVED}), bound as {@code :linkRemoved} with
-	 * {@link #NOT_LINK_REMOVED}
-	 */
-	public static final String LINK_REMOVED_LIKE = LINK_REMOVED + "%";
-
-	/**
 	 * The condition that leaves a removed link's history entry out of a feed
-	 * of changes ({@link #CHANGE_EVENT_KEYS}): an {@code event.changed} entry
-	 * whose comment starts with {@link #LINK_REMOVED}. Any other event keeps
-	 * its comment, which a person may have typed, such as a check-in's. Its
-	 * {@code %s} is the history's alias and its dot ({@code h.}, or nothing);
-	 * {@link #bindNotLinkRemoved} binds its two parameters.
+	 * of changes ({@link #CHANGE_EVENT_KEYS}): one marked in
+	 * {@code hd_link_removal}, as a removal isn't a change to the document.
+	 * Its {@code %s} is the history's alias and its dot ({@code h.}, or
+	 * nothing).
 	 */
-	public static final String NOT_LINK_REMOVED = "(%1$sld_event <> :changedEvent or %1$sld_comment is null"
-			+ " or %1$sld_comment not like :linkRemoved)";
-
-	/**
-	 * Binds the parameters of {@link #NOT_LINK_REMOVED}: {@code :changedEvent}
-	 * to {@code event.changed} and {@code :linkRemoved} to
-	 * {@link #LINK_REMOVED_LIKE}
-	 *
-	 * @param params a query's parameters
-	 * @return the same parameters
-	 */
-	public static MapSqlParameterSource bindNotLinkRemoved(MapSqlParameterSource params) {
-		return params.addValue("changedEvent", DocumentEvent.CHANGED.toKey()).addValue("linkRemoved",
-				LINK_REMOVED_LIKE);
-	}
+	public static final String NOT_LINK_REMOVED = "not exists (select 1 from hd_link_removal lr"
+			+ " where lr.hd_historyid = %1$sld_id)";
 
 	/** A day in milliseconds */
 	public static final long DAY = Duration.ofDays(1).toMillis();

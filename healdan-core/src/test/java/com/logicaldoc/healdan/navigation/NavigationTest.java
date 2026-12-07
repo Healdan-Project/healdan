@@ -349,13 +349,19 @@ public class NavigationTest extends AbstractHealdanTestCase {
 	public void testRecentIgnoresARemovedLink() throws Exception {
 		Matter unlinked = bareMatter(1, "Unlinked");
 		Matter changed = bareMatter(2, "Changed");
-		// As LinkResource records a removal: event.changed, with the comment that says so
+		Matter typed = bareMatter(3, "Typed");
+		// As LinkResource records a removal: event.changed, with the comment that says so, marked
 		recordEvent(alice, unlinked.getFolderId(), DocumentEvent.CHANGED, now.minus(Duration.ofMinutes(5)),
 				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
+		markLinkRemoval();
 		recordEvent(alice, changed.getFolderId(), DocumentEvent.CHANGED, now.minus(Duration.ofMinutes(10)),
 				"Edited the properties");
+		// A change whose comment a person typed the same way isn't marked, and counts
+		recordEvent(alice, typed.getFolderId(), DocumentEvent.CHANGED, now.minus(Duration.ofMinutes(7)),
+				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
 
-		assertEquals(List.of("998.2 \u2013 Changed"), displays(recentMatters.list(alice.getId())));
+		assertEquals(List.of("998.3 \u2013 Typed", "998.2 \u2013 Changed"),
+				displays(recentMatters.list(alice.getId())));
 	}
 
 	@Test
@@ -447,6 +453,11 @@ public class NavigationTest extends AbstractHealdanTestCase {
 	 * Writes a document history entry, as CE does when the user acts on a
 	 * document in that folder
 	 */
+	/** Marks the history entry recorded last as a removed link, as {@code LinkRemovals} does */
+	private void markLinkRemoval() {
+		jdbc.update("insert into hd_link_removal (hd_historyid) values (?)", nextHistoryId - 1);
+	}
+
 	private void recordEvent(User user, long folderId, DocumentEvent event, Instant when) {
 		recordEvent(user, folderId, event, when, null);
 	}

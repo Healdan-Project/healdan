@@ -115,13 +115,17 @@ public class RecentFoldersTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testARemovedLinkIsntAChange() throws Exception {
-		// As LinkResource records a removal: event.changed, with the comment that says so
+		// As LinkResource records a removal: event.changed, with the comment that says so, marked
 		record(alice, sub.getId(), DocumentEvent.CHANGED, now.minus(Duration.ofHours(1)),
 				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
+		markLinkRemoval();
 		record(alice, documents.getId(), DocumentEvent.CHANGED, now.minus(Duration.ofHours(2)),
 				"Edited the properties");
+		// A change whose comment a person typed the same way isn't marked, and counts
+		record(alice, sub.getId(), DocumentEvent.CHANGED, now.minus(Duration.ofHours(3)),
+				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
 
-		assertEquals(List.of(documents.getId()),
+		assertEquals(List.of(documents.getId(), sub.getId()),
 				RecentFolders.get().list(alice.getId()).stream().map(RecentFolder::folderId).toList());
 	}
 
@@ -175,6 +179,11 @@ public class RecentFoldersTest extends AbstractHealdanTestCase {
 
 		assertEquals(List.of(documents.getId()),
 				RecentFolders.get().list(alice.getId()).stream().map(RecentFolder::folderId).toList());
+	}
+
+	/** Marks the history entry recorded last as a removed link, as {@code LinkRemovals} does */
+	private void markLinkRemoval() {
+		jdbc.update("insert into hd_link_removal (hd_historyid) values (?)", nextHistoryId - 1);
 	}
 
 	private void record(User user, long folderId, DocumentEvent event, Instant when) {

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.io.FileUtils;
@@ -27,17 +28,26 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.logicaldoc.core.communication.EventCollector;
+import com.logicaldoc.core.communication.EventListener;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
+import com.logicaldoc.core.document.DocumentHistoryDAO;
 import com.logicaldoc.core.document.DocumentLink;
+import com.logicaldoc.core.document.DocumentLinkDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.history.History;
+import com.logicaldoc.core.runtime.Aspect;
+import com.logicaldoc.core.runtime.RunLevel;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.admin.audit.AuditFeed;
 import com.logicaldoc.healdan.admin.audit.AuditPage;
@@ -443,17 +453,73 @@ public class LinkResourceTest extends ApiTestCase {
 		Document a = upload(documents, "a.txt", "a");
 		Document b = upload(documents, "b.txt", "b");
 		DocumentLink ab = DocumentLinks.link(a, b, "default");
-		List<DocumentHistory> recorded = new CopyOnWriteArrayList<>();
-		LinkResource.beforeRecorded = recorded::add;
+		List<History> heard = new CopyOnWriteArrayList<>();
+		EventListener listener = heard::add;
+		// As on a server, where it's on; the tests' run level has it off
+		RunLevel level = RunLevel.current();
+		boolean gathering = level.aspectEnabled(Aspect.EVENTSGATHERING);
+		level.setAspect(Aspect.EVENTSGATHERING, true);
+		EventCollector.get().addListener(listener);
+		try {
+			ApiResponse removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+			assertEquals(removed.toString(), 204, removed.status());
+			assertEquals(2, removals());
 
-		ApiResponse removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+			// An entry the collector is told of, stored after the removal's, reaches the listener
+			DocumentHistory control = new DocumentHistory();
+			control.setDocument(DocumentDAO.get().findById(a.getId()));
+			control.setUser(clerk);
+			control.setEvent(DocumentEvent.CHANGED);
+			control.setComment("The control entry");
+			DocumentHistoryDAO.get().store(control);
+			long deadline = System.currentTimeMillis() + 20_000L;
+			ThreadPoolExecutor pool = ThreadPools.get().getPool("EventCollector");
+			while (heard.stream().noneMatch(h -> "The control entry".equals(h.getComment()))
+					|| !pool.getQueue().isEmpty() || pool.getActiveCount() > 0) {
+				if (System.currentTimeMillis() > deadline)
+					fail("CE's event collector didn't pass on the control entry: " + heard);
+				Thread.sleep(50L);
+			}
+		} finally {
+			EventCollector.get().removeListener(listener);
+			level.setAspect(Aspect.EVENTSGATHERING, gathering);
+		}
+
+		// Not activity: no subscription, no pushed event
+		assertTrue(heard.toString(), heard.stream().noneMatch(
+				h -> h.getComment() != null && h.getComment().startsWith(HealdanConstants.LINK_REMOVED)));
+	}
+
+	@Test
+	public void removeOfALinkCEMarkedDeletedRecordsNothing() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		// As CE's delete leaves it, after the route found it live
+		DocumentLinks.unlink(ab.getId());
+
+		// The marked row is deleted all the same, for ak_link, but this call didn't remove the link
+		assertFalse(DocumentLinks.remove(ab.getId()));
+		assertEquals(0, jdbc().queryForObject("select count(*) from ld_link where ld_id = ?", Integer.class,
+				ab.getId()).intValue());
+		assertEquals(0, removals());
+	}
+
+	@Test
+	public void removeOfALinkToItselfRecordsOneEntry() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink link = DocumentLinks.link(a, b, "default");
+		// As CE's REST link makes it, with the same document at both ends
+		jdbc().update("update ld_link set ld_docid2 = ld_docid1 where ld_id = ?", link.getId());
+		DocumentLinkDAO.get().evict(link.getId());
+
+		ApiResponse removed = delete(path(number(a)) + "/" + link.getId()).token(signIn(clerk)).send();
 
 		assertEquals(removed.toString(), 204, removed.status());
-		assertEquals(List.of(a.getId(), b.getId()), recorded.stream().map(DocumentHistory::getDocId).toList());
-		// Not activity: no subscription, no pushed event
-		for (DocumentHistory history : recorded)
-			assertFalse(history.toString(), history.isNotifyEvent());
-		assertEquals(2, removals());
+		assertEquals("Removed the link to # %d, a.txt".formatted(number(a)),
+				only(removals(a.getId())).get("ld_comment"));
+		assertEquals(1, removals());
 	}
 
 	@Test
@@ -649,13 +715,17 @@ public class LinkResourceTest extends ApiTestCase {
 				Integer.class, linkId).intValue();
 	}
 
-	/** @return the history entries that record a link's removal on the document, oldest first */
+	/**
+	 * @return the history entries that record a link's removal on the document, marked as such in
+	 *         {@code hd_link_removal}, oldest first
+	 */
 	private List<Map<String, Object>> removals(long docId) {
-		return jdbc().queryForList("select * from ld_history where ld_deleted = 0 and ld_docid = ?"
-				+ " and ld_comment like ? order by ld_id", docId, HealdanConstants.LINK_REMOVED + "%");
+		return jdbc().queryForList("select h.* from ld_history h join hd_link_removal lr on lr.hd_historyid = h.ld_id"
+				+ " where h.ld_deleted = 0 and h.ld_docid = ? and h.ld_comment like ? order by h.ld_id", docId,
+				HealdanConstants.LINK_REMOVED + "%");
 	}
 
-	/** @return how many history entries record a link's removal, on any document */
+	/** @return how many history entries record a link's removal, on any document, marked or not */
 	private int removals() {
 		return jdbc().queryForObject("select count(*) from ld_history where ld_comment like ?", Integer.class,
 				HealdanConstants.LINK_REMOVED + "%").intValue();

@@ -138,18 +138,23 @@ public class RecentDocumentsTest extends AbstractHealdanTestCase {
 	public void testARemovedLinkIsntWorkingWithTheDocument() throws Exception {
 		Document unlinked = bare("unlinked.txt");
 		Document changed = bare("changed.txt");
-		// As LinkResource records a removal: event.changed, with the comment that says so
+		// As LinkResource records a removal: event.changed, with the comment that says so, marked
 		record(alice, unlinked, DocumentEvent.CHANGED, now.minus(Duration.ofHours(1)),
 				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
+		markLinkRemoval();
 		// Any other change, with a comment or without one, still counts
 		record(alice, changed, DocumentEvent.CHANGED, now.minus(Duration.ofHours(2)), "Edited the properties");
 		// and so does another event whose comment, typed by a person, starts the same way
 		Document checkedIn = bare("checkedin.txt");
 		record(alice, checkedIn, DocumentEvent.CHECKEDIN, now.minus(Duration.ofHours(3)),
 				HealdanConstants.LINK_REMOVED + "the old schedule");
+		// and so does a change whose comment a person typed the same way, as it isn't marked
+		Document typed = bare("typed.txt");
+		record(alice, typed, DocumentEvent.CHANGED, now.minus(Duration.ofHours(4)),
+				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
 
-		assertEquals(List.of(changed.getId(), checkedIn.getId()), ids(alice));
-		assertEquals(List.of(changed.getId(), checkedIn.getId()),
+		assertEquals(List.of(changed.getId(), checkedIn.getId(), typed.getId()), ids(alice));
+		assertEquals(List.of(changed.getId(), checkedIn.getId(), typed.getId()),
 				RecentDocuments.get().list(alice.getId(), Set.of("txt"), document -> true).stream()
 						.map(RecentDocument::docId).toList());
 	}
@@ -264,6 +269,11 @@ public class RecentDocumentsTest extends AbstractHealdanTestCase {
 		// No types is every type
 		assertEquals(List.of(letter.getId(), mail.getId(), notes.getId(), upper.getId()), RecentDocuments.get()
 				.list(alice.getId(), Set.<String>of(), d -> true).stream().map(RecentDocument::docId).toList());
+	}
+
+	/** Marks the history entry recorded last as a removed link, as {@code LinkRemovals} does */
+	private void markLinkRemoval() {
+		jdbc.update("insert into hd_link_removal (hd_historyid) values (?)", nextHistoryId - 1);
 	}
 
 	private void record(User user, Document doc, DocumentEvent event, Instant when) {

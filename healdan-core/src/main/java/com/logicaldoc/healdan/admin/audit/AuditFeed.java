@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -873,6 +874,7 @@ public class AuditFeed {
 			Set<String> authors = new LinkedHashSet<>();
 			Set<Long> docIds = new LinkedHashSet<>();
 			Set<Long> backendIds = new LinkedHashSet<>();
+			Set<Long> linkRemovalIds = new LinkedHashSet<>();
 			for (Raw raw : raws) {
 				if (raw.userId() != null)
 					userIds.add(raw.userId());
@@ -882,11 +884,14 @@ public class AuditFeed {
 					docIds.add(raw.docId());
 				if (raw.backendId() != null)
 					backendIds.add(raw.backendId());
+				if (raw.source() == Source.DOCUMENT && linkRemoved(raw.event(), raw.comment()) != null)
+					linkRemovalIds.add(raw.id());
 			}
 			Map<Long, Person> people = people(userIds);
 			Map<String, Person> byUsername = byUsername(authors);
 			Map<Long, Long> docNumbers = docNumbers(docIds);
 			Map<Long, String> backends = backends(backendIds);
+			Set<Long> linkRemovals = linkRemovals(linkRemovalIds);
 
 			List<AuditRow> rows = new ArrayList<>(raws.size());
 			for (Raw raw : raws) {
@@ -898,7 +903,8 @@ public class AuditFeed {
 				case DOCUMENT -> {
 					Long docNumber = raw.docId() != null ? docNumbers.get(raw.docId()) : null;
 					String detail = documentDetail(docNumber, raw.fileName(), raw.version());
-					String linked = linkRemoved(event, raw.comment());
+					// Only an entry Healdan marked: CE's routes store event.changed with a comment a person types
+					String linked = linkRemovals.contains(raw.id()) ? linkRemoved(event, raw.comment()) : null;
 					yield new AuditRow(id, raw.when(), who, AuditRow.DOCUMENT, event,
 							linked != null ? AuditWords.LINK_REMOVED : AuditWords.what(event),
 							linked != null ? oneLine(join(detail, "link to " + linked)) : detail,
@@ -970,6 +976,17 @@ public class AuditFeed {
 								numbers.put(rs.getLong(1), number);
 						});
 			return numbers;
+		}
+
+		/** @return those of the {@code ld_history} ids that {@code hd_link_removal} marks as a removed link */
+		private Set<Long> linkRemovals(Set<Long> historyIds) {
+			Set<Long> marked = new HashSet<>();
+			if (!historyIds.isEmpty())
+				jdbc.query("select hd_historyid from hd_link_removal where hd_historyid = any(?)",
+						ps -> bind(ps, new Object[] { new Ids(historyIds) }), rs -> {
+							marked.add(rs.getLong(1));
+						});
+			return marked;
 		}
 
 		private Map<Long, String> backends(Set<Long> backendIds) {
@@ -1158,13 +1175,15 @@ public class AuditFeed {
 	/**
 	 * @return the other document a removed link's history entry names, as {@code # 13, Contract.pdf}: the comment
 	 *         after {@link HealdanConstants#LINK_REMOVED}, on an {@code event.changed} entry alone (CE has no link
-	 *         event); null for any other entry
+	 *         event), cut to {@link #COMMENT_LIMIT}; null for any other entry. Whether the entry is a removed link is
+	 *         {@code hd_link_removal}'s to say.
 	 */
 	private static String linkRemoved(String event, String comment) {
 		if (!DocumentEvent.CHANGED.toKey().equals(event) || comment == null
 				|| !comment.startsWith(HealdanConstants.LINK_REMOVED))
 			return null;
-		return blankToNull(comment.substring(HealdanConstants.LINK_REMOVED.length()).strip());
+		String other = blankToNull(comment.substring(HealdanConstants.LINK_REMOVED.length()).strip());
+		return other != null ? Texts.cut(other, COMMENT_LIMIT) : null;
 	}
 
 	/** @return the two parts, joined by a semicolon; the second alone when there's no first */

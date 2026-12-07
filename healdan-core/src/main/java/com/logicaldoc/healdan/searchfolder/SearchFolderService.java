@@ -308,8 +308,6 @@ public class SearchFolderService {
 		MapSqlParameterSource params = new MapSqlParameterSource("events", HealdanConstants.CHANGE_EVENT_KEYS)
 				// From the start of the epoch at the earliest, whatever the window
 				.addValue("since", new Timestamp(Math.max(0L, System.currentTimeMillis() - rule.days() * HealdanConstants.DAY)));
-		// A removed link isn't a change to the document
-		HealdanConstants.bindNotLinkRemoved(params);
 		if (rule.onlyMine()) {
 			sql.append(" and h.ld_userid = :viewer");
 			params.addValue("viewer", viewerId);

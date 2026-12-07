@@ -18,7 +18,6 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
-import com.logicaldoc.core.document.DocumentHistoryDAO;
 import com.logicaldoc.core.document.DocumentLink;
 import com.logicaldoc.core.document.DocumentLinkDAO;
 import com.logicaldoc.core.security.Permission;
@@ -28,6 +27,7 @@ import com.logicaldoc.healdan.api.model.LinkView;
 import com.logicaldoc.healdan.api.model.LinksPage;
 import com.logicaldoc.healdan.api.model.Page;
 import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.healdan.util.LinkRemovals;
 
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -123,9 +123,13 @@ public class LinkResource {
 				throw ApiProblem.forbidden("You may not remove the links of document #%d.".formatted(docNumber));
 			if (DocumentLinks.remove(id)) {
 				recordRemoval(document, other, caller);
-				recordRemoval(other, document, caller);
+				// A link of a document to itself is one entry
+				if (other.getId() != document.getId())
+					recordRemoval(other, document, caller);
+				log.debug("Removed link {} of document {}", id, document.getId());
+			} else {
+				log.debug("Link {} of document {} was already gone", id, document.getId());
 			}
-			log.debug("Removed link {} of document {}", id, document.getId());
 			return Response.noContent().build();
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't remove link %d of document #%d".formatted(id, docNumber), e);
@@ -137,7 +141,8 @@ public class LinkResource {
 	 * commit: CE's {@code event.changed}, as CE's {@code DocumentEvent} has no
 	 * link event, by the caller, from the caller's session's address and
 	 * client, with a comment that names the other document by doc # and name
-	 * ({@link HealdanConstants#LINK_REMOVED}), which the Audit Trail reads. It
+	 * ({@link HealdanConstants#LINK_REMOVED}), marked as a removed link
+	 * ({@link LinkRemovals}), which the Audit Trail reads. It
 	 * isn't activity: CE's event collector, and so its subscriptions and the
 	 * Classic Interface's pushed events, aren't told of it, and the change
 	 * feeds leave it out ({@link HealdanConstants#NOT_LINK_REMOVED}). As for a
@@ -156,8 +161,8 @@ public class LinkResource {
 			Consumer<DocumentHistory> hook = beforeRecorded;
 			if (hook != null)
 				hook.accept(history);
-			DocumentHistoryDAO.get().store(history);
-		} catch (PersistenceException | RuntimeException e) {
+			LinkRemovals.record(history);
+		} catch (RuntimeException e) {
 			log.warn("The removal of the link of document {} to document {} wasn't recorded in its history: {}",
 					document.getId(), other.getId(), e.getMessage(), e);
 		}

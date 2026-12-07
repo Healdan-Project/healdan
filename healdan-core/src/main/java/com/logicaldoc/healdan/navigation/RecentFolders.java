@@ -82,7 +82,6 @@ public class RecentFolders {
 		long since = Math.max(0L, System.currentTimeMillis() - settings.recentMattersDays() * HealdanConstants.DAY);
 		MapSqlParameterSource params = new MapSqlParameterSource("user", userId)
 				.addValue("events", HealdanConstants.CHANGE_EVENT_KEYS).addValue("since", new Timestamp(since));
-		HealdanConstants.bindNotLinkRemoved(params);
 		List<RecentFolder> changes = new ArrayList<>(
 				jdbc.query(QUERY, params, (rs, i) -> new RecentFolder(rs.getLong(1), rs.getTimestamp(2))));
 		// Newest first, and a fixed order between equal times
