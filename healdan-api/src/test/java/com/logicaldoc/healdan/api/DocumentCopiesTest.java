@@ -234,6 +234,9 @@ public class DocumentCopiesTest extends ApiTestCase {
 		// Last, as a store of the document writes its rows as Hibernate holds them
 		fx.documentRow(source.getId(), clerk.getUserGroup().getId(), Permission.READ, Permission.WRITE,
 				Permission.DOWNLOAD);
+		// A workflow's status, a filler and a colour, as LogicalDOC's own screens can give them
+		jdbc().update("update ld_document set ld_workflowstatus = 'Approved', ld_workflowstatusdisp = '<b>Approved</b>',"
+				+ " ld_fillerid = 9999, ld_color = 'red' where ld_id = ?", source.getId());
 		// The row was written past Hibernate: the source as the route reads it has it
 		Context.get(CacheEvictor.class).evictDocuments(List.of(source.getId()));
 		Document read = DocumentDAO.get().findById(source.getId(), true);
@@ -262,7 +265,16 @@ public class DocumentCopiesTest extends ApiTestCase {
 		assertEquals(0, ((Number) row.get("ld_links")).intValue());
 		assertNull(row.get("ld_comment"));
 		assertNull(row.get("ld_password"));
+		// A new document: no workflow's status, no filler but the folder's, no colour
+		Map<String, Object> marks = jdbc().queryForMap("select ld_workflowstatus, ld_workflowstatusdisp, ld_fillerid,"
+				+ " ld_color from ld_document where ld_id = ?", copyId);
+		assertNull(marks.get("ld_workflowstatus"));
+		assertNull(marks.get("ld_workflowstatusdisp"));
+		assertNull(marks.get("ld_fillerid"));
+		assertNull(marks.get("ld_color"));
 		// The source keeps all of it
+		assertEquals("red", jdbc().queryForObject("select ld_color from ld_document where ld_id = ?", String.class,
+				source.getId()));
 		assertEquals(1, count("select count(*) from ld_document_acl where ld_docid = ?", source.getId()));
 		assertTrue(DocumentDAO.get().findById(source.getId()).isImmutable());
 	}

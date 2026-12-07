@@ -132,6 +132,7 @@ public class FolderCopiesTest extends ApiTestCase {
 	public void putBackTheSeam() {
 		FolderCopies.beforeEachDocument = null;
 		FolderCopies.beforeEachFolder = null;
+		FolderCopies.maxFolders = FolderCopies.MAX_FOLDERS;
 		DocumentLinks.beforeLinkStored = null;
 	}
 
@@ -327,6 +328,55 @@ public class FolderCopiesTest extends ApiTestCase {
 		// What it leaves out doesn't count: two copyable documents fit a limit of two
 		HealdanSettings.get().set(HealdanSettings.COPY_MAX_DOCUMENTS, "2");
 		assertEquals(201, copy(oldDrafts, filed.getId(), null, token).status());
+	}
+
+	@Test
+	public void refusesOverTheFolderCap() throws Exception {
+		fx.folder(oldDrafts, "Third");
+		FolderCopies.maxFolders = 2;
+		DbSnapshot before = fx.snapshot();
+
+		// Old Drafts, Sub and Third: one more than the cap
+		ApiResponse refused = copy(oldDrafts, filed.getId(), null, token);
+
+		assertEquals(refused.toString(), 413, refused.status());
+		assertEquals("too-large", refused.code());
+		assertTrue(refused.toString(), refused.json().path("detail").textValue().contains("2 folders"));
+		before.assertUnchanged();
+		// What it leaves out doesn't count: Hidden, which Clerk can't read, isn't a fourth
+		FolderCopies.maxFolders = 3;
+		ApiResponse copied = copy(oldDrafts, filed.getId(), null, token);
+		assertEquals(copied.toString(), 201, copied.status());
+		assertEquals(3, copied.json().path("folders").asInt());
+	}
+
+	@Test
+	public void aTopFolderDeletedMeanwhileStillAnswersWhatWasMade() throws Exception {
+		FolderCopies.beforeEachFolder = source -> {
+			if ("Sub".equals(source.getName())) {
+				// The new top folder, deleted after a.docx was copied into it
+				jdbc().update("update ld_folder set ld_deleted = 1 where ld_parentid = ? and ld_name = 'Old Drafts'",
+						filed.getId());
+				Context.get(CacheEvictor.class).evictFolders(List.of(filed.getId()));
+				Context.get(CacheEvictor.class).evictFolders(jdbc().queryForList(
+						"select ld_id from ld_folder where ld_parentid = ?", Long.class, filed.getId()));
+			}
+		};
+
+		ApiResponse response = copy(oldDrafts, filed.getId(), null, token);
+
+		assertEquals(response.toString(), 201, response.status());
+		JsonNode answer = response.json();
+		long copyId = answer.path("folder").path("id").asLong();
+		assertEquals(1, jdbc().queryForObject("select ld_deleted from ld_folder where ld_id = ?", Integer.class,
+				copyId).intValue());
+		assertEquals("Old Drafts", answer.path("folder").path("name").textValue());
+		assertEquals(1, answer.path("documents").asInt());
+		assertEquals("/api/v1/folders/" + copyId, response.header("Location"));
+		// Sub had nowhere to go
+		assertEquals(1, answer.path("folders").asInt());
+		assertEquals("Sub", answer.path("failed").get(0).path("name").textValue());
+		assertEquals(FolderCopies.PARENT_GONE, answer.path("failed").get(0).path("detail").textValue());
 	}
 
 	@Test

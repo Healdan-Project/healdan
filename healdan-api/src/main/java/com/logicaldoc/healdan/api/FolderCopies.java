@@ -61,7 +61,9 @@ import com.logicaldoc.healdan.util.StorageUnreachableException;
  * see has the folder's name, without regard to case: nothing is renamed on
  * the way in;</li>
  * <li>{@code 413 too-large} when the tree holds more documents the caller can
- * copy than {@link HealdanSettings#copyMaxDocuments()} (D21);</li>
+ * copy than {@link HealdanSettings#copyMaxDocuments()} (D21), or more
+ * folders the caller can read, the folder itself included, than
+ * {@value #MAX_FOLDERS}, a fixed cap;</li>
  * <li>{@code 409 already-filed} when an email that would be copied is one the
  * target matter holds, or two that would be copied are one message
  * ({@link OncePerMatter#checkCopies}): only the emails the caller can read and
@@ -88,7 +90,12 @@ import com.logicaldoc.healdan.util.StorageUnreachableException;
  * way, a folder that can't be made or is gone by its turn (with what's
  * inside it), go in
  * {@code failed} by name with the reason, and the copy goes on, so a copy
- * that stops half way leaves what it made.
+ * that stops half way leaves what it made. A new folder at the top that is
+ * gone by the end is answered as it was made.
+ * <p>
+ * The copy runs in the request, each document waiting for CE's version
+ * record, which CE writes a second or more after the document: about 1.2
+ * seconds a document.
  */
 final class FolderCopies {
 
@@ -106,6 +113,10 @@ final class FolderCopies {
 	/** The {@code failed} reason for a folder gone since the tree was read */
 	static final String FOLDER_GONE = "It was deleted, or you lost access to it, while the folder was copied, so "
 			+ "nothing in it was copied.";
+
+	/** The {@code failed} reason for a folder whose new parent, a folder of the copy, is gone */
+	static final String PARENT_GONE = "The folder it was to go in was deleted while the folder was copied, so nothing "
+			+ "in it was copied.";
 
 	/** The {@code failed} reason for a failure that is no refusal */
 	static final String SERVER_ERROR = "Something went wrong on the server.";
@@ -128,6 +139,12 @@ final class FolderCopies {
 	/** Test seam: run before each subfolder of the copy is read again and made */
 	static volatile FolderStep beforeEachFolder;
 
+	/** The most folders a copy makes, the new one at the top included: fixed, not a setting */
+	static final int MAX_FOLDERS = 1_000;
+
+	/** Test seam: the cap on folders, {@value #MAX_FOLDERS} but in a test that sets it lower */
+	static volatile int maxFolders = MAX_FOLDERS;
+
 	private FolderCopies() {
 	}
 
@@ -138,13 +155,35 @@ final class FolderCopies {
 	/** What the checks found in the tree */
 	private static final class Tree {
 
+		/** The most documents to copy */
+		final int limit;
+
+		/** The most folders to make */
+		final int folderCap;
+
 		/** The documents that will be copied */
 		final List<Document> copies = new ArrayList<>();
+
+		/** The folders that will be made, the new one at the top included */
+		int folders;
 
 		int leftOut;
 
 		/** Whether the documents to copy are more than the limit, where the reading stopped */
 		boolean over;
+
+		/** Whether the folders to make are more than the cap, where the reading stopped */
+		boolean tooManyFolders;
+
+		Tree(int limit, int folderCap) {
+			this.limit = limit;
+			this.folderCap = folderCap;
+		}
+
+		/** @return whether the reading stopped at a limit */
+		boolean stopped() {
+			return over || tooManyFolders;
+		}
 	}
 
 	/** What the copy has made so far */
@@ -181,12 +220,29 @@ final class FolderCopies {
 		Made made = new Made();
 		made.folders = 1;
 		try {
+			// Before the walk, so the answer still says what was made if the new folder is deleted meanwhile
+			FolderView before = ApiViews.folder(started.top(), user).orElse(null);
 			fill(started.root(), started.top(), link, caller, made);
-			FolderView view = FolderResource.view(started.top().getId(), user);
-			return new FolderCopy(view, made.folders, made.documents, started.tree().leftOut,
-					List.copyOf(made.failed));
+			return new FolderCopy(viewAfter(started.top().getId(), user, before), made.folders, made.documents,
+					started.tree().leftOut, List.copyOf(made.failed));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException(failure, e);
+		}
+	}
+
+	/**
+	 * @return the new folder as it is once the copy is done; as it was before
+	 *         the walk when it's gone by then, deleted or closed to the
+	 *         caller, as what was made is still the answer
+	 */
+	private static FolderView viewAfter(long id, User user, FolderView before) throws PersistenceException {
+		try {
+			return FolderResource.view(id, user);
+		} catch (ApiProblem problem) {
+			if (problem.status() != 404 || before == null)
+				throw problem;
+			log.info("Folder {}, a folder's copy, was gone when the copy was done", id);
+			return before;
 		}
 	}
 
@@ -205,8 +261,8 @@ final class FolderCopies {
 		Folder source = folders.findById(id);
 		Folder target = folders.findById(folderId);
 		int limit = HealdanSettings.get().copyMaxDocuments();
-		Tree tree = new Tree();
-		Node root = gather(source, user, tree, limit);
+		Tree tree = new Tree(limit, maxFolders);
+		Node root = gather(source, user, tree);
 		// The documents are filed into folders that follow the target, as a document's copy is filed into it (spec
 		// section 7.1, D20); a copy of folders alone needs only Add, as New Folder does
 		if (!tree.copies.isEmpty())
@@ -218,6 +274,10 @@ final class FolderCopies {
 			throw new ApiProblem(413, "too-large",
 					"A folder's copy can take at most %d documents, and this folder holds more that you can copy."
 							.formatted(limit));
+		if (tree.tooManyFolders)
+			throw new ApiProblem(413, "too-large",
+					"A folder's copy can make at most %d folders, and this folder holds more that you can copy."
+							.formatted(tree.folderCap));
 		// The rule's AlreadyFiledException is answered 409 already-filed by the ProblemMapper
 		OncePerMatter.get().checkCopies(tree.copies, target, user);
 
@@ -262,10 +322,15 @@ final class FolderCopies {
 	/**
 	 * Reads the folder's tree as the caller may use it: the documents to copy
 	 * and the subfolders to make, each sorted by name, and what's left out.
-	 * It stops as soon as the documents to copy are more than the limit,
-	 * which the tree then says ({@code over}).
+	 * It stops as soon as the documents to copy are more than the limit, or
+	 * the folders to make more than the cap, which the tree then says
+	 * ({@code over}, {@code tooManyFolders}).
 	 */
-	private static Node gather(Folder folder, User user, Tree tree, int limit) throws PersistenceException {
+	private static Node gather(Folder folder, User user, Tree tree) throws PersistenceException {
+		if (++tree.folders > tree.folderCap) {
+			tree.tooManyFolders = true;
+			return new Node(folder, List.of(), List.of());
+		}
 		List<Document> all = DocumentDAO.get().findByFolder(folder.getId(), null);
 		List<Document> readable = AccessChecks.readableDocuments(folder, all, user);
 		tree.leftOut += all.size() - readable.size();
@@ -277,7 +342,7 @@ final class FolderCopies {
 				tree.leftOut++;
 		}
 		tree.copies.addAll(documents);
-		if (tree.copies.size() > limit) {
+		if (tree.copies.size() > tree.limit) {
 			tree.over = true;
 			return new Node(folder, documents, List.of());
 		}
@@ -300,9 +365,9 @@ final class FolderCopies {
 				.thenComparingLong(Folder::getId));
 		List<Node> children = new ArrayList<>();
 		for (Folder child : subfolders) {
-			if (tree.over)
+			if (tree.stopped())
 				break;
-			children.add(gather(child, user, tree, limit));
+			children.add(gather(child, user, tree));
 		}
 		return new Node(folder, documents, children);
 	}
@@ -396,7 +461,11 @@ final class FolderCopies {
 			history.setUser(caller.user());
 		history.setEvent(FolderEvent.CREATED);
 		// CE copies the parent's values from the object it is given, so give it the parent as stored
-		return folders.create(folders.findById(parent.getId()), vo, true, history);
+		Folder stored = folders.findById(parent.getId());
+		// A folder of the copy deleted meanwhile, which CE's create would fail on
+		if (stored == null || stored.getDeleted() != 0)
+			throw ApiProblem.conflict("refused", PARENT_GONE);
+		return folders.create(stored, vo, true, history);
 	}
 
 	/**

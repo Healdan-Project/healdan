@@ -220,8 +220,9 @@ final class DocumentCopies {
 	 * @return a new document with the source's name, properties and tags, in
 	 *         the target, and nothing else of the source's: no id or doc #,
 	 *         no permission rows, no legacy doc #, no hold, no comment, not
-	 *         immutable, no digest or revision; CE's create gives it its first
-	 *         version and Date Filed
+	 *         immutable, no digest or revision, no workflow's status, colour
+	 *         or filler of its own; CE's create gives it its first version
+	 *         and Date Filed
 	 */
 	static Document clean(Document source, Folder target) {
 		Document clean = new Document(source);
@@ -253,6 +254,12 @@ final class DocumentCopies {
 		clean.setCreatorId(0L);
 		clean.setStamped(false);
 		clean.setSigned(false);
+		// A new document (D17): no workflow's status, no colour, and the target folder's filler, as CE's store gives
+		// a document with none
+		clean.setWorkflowStatus(null);
+		clean.setWorkflowStatusDisplay(null);
+		clean.setColor(null);
+		clean.setFillerId(null);
 		// Its own: the stamp makes its bytes differ, and CE's digest task fills a missing digest. A revision CE keeps
 		// when one is given, and takes the first version's when none is
 		clean.setDigest(null);

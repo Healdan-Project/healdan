@@ -80,8 +80,8 @@ anything for.
 | D17 | What a copy carries | **(call)** The file and its properties. Never permissions of its own, notes, links (but D5's), a legacy doc #, a check-out, a lock or the immutable flag. |
 | D18 | Copying a folder with things inside the person can't use | **(call)** They are left out and counted, as in a ZIP. A move refuses instead, as moving hidden things is dangerous; leaving them out of a copy isn't. |
 | D19 | A matter's own folder | **(call)** Its permissions can be changed in the User app too, by someone with Security on it, under the Admin app's rules (the owner's row stays, everyone on it must be able to see the Store). Without that a matter's owners couldn't add a person to the matter, as no folder inside may grant what the matter's own folder doesn't. |
-| D20 | Document copy's permission on the target | **(call)** Write on the target folder, as filing and moving a document need. A folder copy needs Add, as a folder move does. (In the session the owner was shown "Add" for both.) |
-| D21 | Limits | **(call)** A ZIP: at most 1,000 documents and 2 GB. A folder copy: at most 200 documents. Each is a setting in `hd_setting` with that default and no screen yet (#343). |
+| D20 | Document copy's permission on the target | **(call)** Write on the target folder, as filing and moving a document need. A folder copy needs Add, as a folder move does, and Write too when the tree holds a document the person can copy, as its documents are filed into folders that follow the target; a copy of folders alone needs only Add, as New Folder does. (In the session the owner was shown "Add" for both.) |
+| D21 | Limits | **(call)** A ZIP: at most 1,000 documents and 2 GB. A folder copy: at most 200 documents. Each is a setting in `hd_setting` with that default and no screen yet (#343). A folder copy also makes at most 1,000 folders, a fixed cap in the code rather than a setting (the final review). |
 | D22 | Classic-only servlets beside the page | **(call)** The block closes them to non-admins too (§10.2), not only the page, its RPC and its data. |
 
 ## 4. Approaches
@@ -222,12 +222,15 @@ any document that failed, by name with the reason.
 What can be copied is a folder inside a matter (kind `folder`), into a matter's own folder or a folder inside one.
 Checks, in order, before anything is made:
 
-1. `404`, then `409 not-copyable` (a new code: a matter's own folder, a Store, a search folder, a template's folder,
-   or a target inside the folder itself).
+1. `404`, then `409 not-copyable` (a new code: a matter's own folder, a Store, a search folder, or a target that is
+   the folder itself or inside it). A template's folder is `404`, as the public API never shows a folder outside a
+   Store.
 2. `409 filing-rule` for the target, and `403 admins-only` with `cause` `into-top-level` where a move would say it.
-3. `403 forbidden` with `cause` `no-add` (Add on the target, D20).
+3. `403 forbidden` with `cause` `no-add` (Add on the target, D20), then `403 forbidden` with `cause` `no-write`
+   (Write on the target, D20), asked only when the tree holds a document the person can copy.
 4. `409 name-taken` when the target already has a folder of that name. **(call)** No renaming on the way in.
-5. `413 too-large` when the tree holds more documents the person can copy than the limit (D21).
+5. `413 too-large` when the tree holds more documents the person can copy than the limit, or more than 1,000 folders
+   the person can read, the folder itself included (D21). The reading of the tree stops once either is passed.
 6. `409 already-filed`, naming the first email, when an email that would be copied is one the target matter already
    holds, or two that would be copied are the same message. Only the emails the person can read and download count:
    `OncePerMatter.checkSubtreeCopy` checks every email in the tree, so using it as it is would refuse the copy over
