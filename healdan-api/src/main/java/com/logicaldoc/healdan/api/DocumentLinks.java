@@ -53,6 +53,13 @@ public final class DocumentLinks {
 	 */
 	static volatile Runnable afterLinkDeleted;
 
+	/**
+	 * For tests only: run in {@link #remove} after its commit, before the
+	 * caches are emptied, so a test can make the eviction fail; null
+	 * otherwise
+	 */
+	static volatile Runnable beforeEvicted;
+
 	private DocumentLinks() {
 	}
 
@@ -137,7 +144,8 @@ public final class DocumentLinks {
 	 * turns on, so that is refused a second try too.
 	 * <p>
 	 * It is called outside any transaction, so the caches are emptied after
-	 * the commit. It records nothing: {@link LinkResource} records the
+	 * the commit; a failure there is logged, as the removal stands and is
+	 * still recorded. It records nothing: {@link LinkResource} records the
 	 * removal in both documents' history once this returns true.
 	 *
 	 * @param linkId the link's id; one already gone is left so
@@ -166,8 +174,18 @@ public final class DocumentLinks {
 						e.getMessage());
 			}
 		}
-		CacheEvictor.get().evictDocuments(ends);
-		DocumentLinkDAO.get().evict(linkId);
+		// The removal has committed: a cache that keeps an old copy is logged, and the removal still answered and
+		// recorded
+		try {
+			Runnable hook = beforeEvicted;
+			if (hook != null)
+				hook.run();
+			CacheEvictor.get().evictDocuments(ends);
+			DocumentLinkDAO.get().evict(linkId);
+		} catch (RuntimeException e) {
+			log.warn("Link {} was removed, but documents {} or the link stayed in Hibernate's cache: {}", linkId,
+					ends, e.getMessage(), e);
+		}
 		return !ends.isEmpty();
 	}
 

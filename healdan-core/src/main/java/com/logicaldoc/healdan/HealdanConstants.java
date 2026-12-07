@@ -38,7 +38,11 @@ public final class HealdanConstants {
 	public static final Set<DocumentEvent> CHANGE_EVENTS = Set.of(DocumentEvent.STORED, DocumentEvent.CHECKEDIN,
 			DocumentEvent.CHANGED, DocumentEvent.RENAMED, DocumentEvent.MOVED);
 
-	/** The {@link #CHANGE_EVENTS} as CE stores them in the history, sorted */
+	/**
+	 * The {@link #CHANGE_EVENTS} as CE stores them in the history, sorted. A
+	 * feed that reads them leaves out a removed link's entry, an
+	 * {@code event.changed} too, with {@link #NOT_LINK_REMOVED}.
+	 */
 	public static final List<String> CHANGE_EVENT_KEYS = CHANGE_EVENTS.stream().map(DocumentEvent::toKey).sorted()
 			.toList();
 
@@ -47,9 +51,30 @@ public final class HealdanConstants {
 	 * other document's doc # and name, as in {@code Removed the link to # 13,
 	 * Contract.pdf}. CE's {@code DocumentEvent} has no link event, so the
 	 * entry is {@code event.changed} with this comment, which the Audit Trail
-	 * reads to show it as a link removed.
+	 * reads to show it as a link removed, and which the change feeds
+	 * ({@link #NOT_LINK_REMOVED}) leave out, as a removal isn't a change to
+	 * the document.
+	 * <p>
+	 * It is stored data: never reword it. Rows already stored carry it, and
+	 * the Audit Trail and the change feeds recognise them by it alone.
 	 */
 	public static final String LINK_REMOVED = "Removed the link to ";
+
+	/**
+	 * The {@code like} pattern of a removed link's comment
+	 * ({@link #LINK_REMOVED}), bound as {@code :linkRemoved} with
+	 * {@link #NOT_LINK_REMOVED}
+	 */
+	public static final String LINK_REMOVED_LIKE = LINK_REMOVED + "%";
+
+	/**
+	 * The condition that leaves a removed link's history entry out of a feed
+	 * of changes ({@link #CHANGE_EVENT_KEYS}), with {@code %s} for the
+	 * history's alias and its dot ({@code h.}, or nothing), and
+	 * {@link #LINK_REMOVED_LIKE} bound as the named parameter
+	 * {@code :linkRemoved}
+	 */
+	public static final String NOT_LINK_REMOVED = "(%1$sld_comment is null or %1$sld_comment not like :linkRemoved)";
 
 	/** A day in milliseconds */
 	public static final long DAY = Duration.ofDays(1).toMillis();

@@ -53,11 +53,11 @@ public class LinkResource {
 	private static final Logger log = LoggerFactory.getLogger(LinkResource.class);
 
 	/**
-	 * For tests only: told of each document before a removed link's history
-	 * entry for it is stored, so a test can make the record fail; null
+	 * For tests only: told of each removed link's history entry just before
+	 * it is stored, so a test can see it or make the record fail; null
 	 * otherwise
 	 */
-	static volatile Consumer<Document> beforeRecorded;
+	static volatile Consumer<DocumentHistory> beforeRecorded;
 
 	/** A link the caller sees, and its other document */
 	private record Shown(DocumentLink link, Document other) {
@@ -137,21 +137,25 @@ public class LinkResource {
 	 * commit: CE's {@code event.changed}, as CE's {@code DocumentEvent} has no
 	 * link event, by the caller, from the caller's session's address and
 	 * client, with a comment that names the other document by doc # and name
-	 * ({@link HealdanConstants#LINK_REMOVED}), which the Audit Trail reads. As
-	 * for a download's ({@link DocumentResource#recordDownload}), a failure to
+	 * ({@link HealdanConstants#LINK_REMOVED}), which the Audit Trail reads. It
+	 * isn't activity: CE's event collector, and so its subscriptions and the
+	 * Classic Interface's pushed events, aren't told of it, and the change
+	 * feeds leave it out ({@link HealdanConstants#NOT_LINK_REMOVED}). As for a
+	 * download's ({@link DocumentResource#recordDownload}), a failure to
 	 * record it is logged and leaves the removal as it is.
 	 */
 	private static void recordRemoval(Document document, Document other, Caller caller) {
 		try {
-			Consumer<Document> hook = beforeRecorded;
-			if (hook != null)
-				hook.accept(document);
 			DocumentHistory history = new DocumentHistory();
 			history.setDocument(document);
 			history.setUser(caller.user());
 			history.setSession(caller.session());
 			history.setEvent(DocumentEvent.CHANGED);
 			history.setComment(HealdanConstants.LINK_REMOVED + named(other));
+			history.setNotifyEvent(false);
+			Consumer<DocumentHistory> hook = beforeRecorded;
+			if (hook != null)
+				hook.accept(history);
 			DocumentHistoryDAO.get().store(history);
 		} catch (PersistenceException | RuntimeException e) {
 			log.warn("The removal of the link of document {} to document {} wasn't recorded in its history: {}",

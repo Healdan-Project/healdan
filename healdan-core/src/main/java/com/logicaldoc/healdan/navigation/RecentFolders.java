@@ -39,7 +39,7 @@ public class RecentFolders {
 	/** The most folders listed */
 	public static final int MAX_ENTRIES = 20;
 
-	/** The latest change of the user in each folder, inside the window */
+	/** The latest change of the user in each folder, inside the window; a removed link isn't a change */
 	private static final String QUERY = """
 			select ld_folderid, max(ld_date)
 			  from ld_history
@@ -48,8 +48,9 @@ public class RecentFolders {
 			   and ld_event in (:events)
 			   and ld_date >= :since
 			   and ld_folderid is not null
+			   and %s
 			 group by ld_folderid
-			""";
+			""".formatted(HealdanConstants.NOT_LINK_REMOVED.formatted(""));
 
 	private final MatterLocator locator;
 
@@ -80,7 +81,8 @@ public class RecentFolders {
 	public List<RecentFolder> list(long userId) throws PersistenceException {
 		long since = Math.max(0L, System.currentTimeMillis() - settings.recentMattersDays() * HealdanConstants.DAY);
 		MapSqlParameterSource params = new MapSqlParameterSource("user", userId)
-				.addValue("events", HealdanConstants.CHANGE_EVENT_KEYS).addValue("since", new Timestamp(since));
+				.addValue("events", HealdanConstants.CHANGE_EVENT_KEYS).addValue("since", new Timestamp(since))
+				.addValue("linkRemoved", HealdanConstants.LINK_REMOVED_LIKE);
 		List<RecentFolder> changes = new ArrayList<>(
 				jdbc.query(QUERY, params, (rs, i) -> new RecentFolder(rs.getLong(1), rs.getTimestamp(2))));
 		// Newest first, and a fixed order between equal times

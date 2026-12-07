@@ -34,6 +34,7 @@ import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
+import com.logicaldoc.core.document.DocumentHistoryDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.document.DocumentStatus;
 import com.logicaldoc.core.document.FolderAccessControlEntry;
@@ -215,6 +216,22 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 
 		// Anyone's changes
 		assertEquals(List.of(alices.getId(), bobs.getId()), service.evaluate(recent.getId(), alice));
+	}
+
+	@Test
+	public void testARemovedLinkIsntAChange() throws Exception {
+		Folder mine = service.create(workspace.getId(), "My Recent Work", rule(30, true, Kind.ALL, null, null),
+				admin);
+		Document unlinked = upload(documents, "unlinked.txt", alice);
+		Document changed = upload(documents, "changed.txt", alice);
+		changedDaysAgo(unlinked, 40);
+		changedDaysAgo(changed, 40);
+		// Bob removes a link of one, as LinkResource records it, and changes the other's properties
+		recordChange(unlinked, bob, HealdanConstants.LINK_REMOVED + "# 13, other.txt");
+		recordChange(changed, bob, "Edited the properties");
+
+		assertEquals(List.of(changed.getId()), service.evaluate(recent.getId(), alice));
+		assertEquals(List.of(changed.getId()), service.evaluate(mine.getId(), bob));
 	}
 
 	@Test
@@ -513,6 +530,21 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 	private void changedDaysAgo(Document document, int days) {
 		jdbc.update("update ld_history set ld_date = ? where ld_docid = ?",
 				Timestamp.from(Instant.now().minus(Duration.ofDays(days))), document.getId());
+	}
+
+	/**
+	 * Records an {@code event.changed} entry with the comment on the document,
+	 * as {@code LinkResource} records a removed link, without storing the
+	 * document
+	 */
+	private static void recordChange(Document document, User as, String comment) throws Exception {
+		DocumentHistory history = new DocumentHistory();
+		history.setDocument(reload(document));
+		history.setUser(as);
+		history.setEvent(DocumentEvent.CHANGED);
+		history.setComment(comment);
+		history.setNotifyEvent(false);
+		DocumentHistoryDAO.get().store(history);
 	}
 
 	private Document upload(Folder folder, String fileName, User as) throws Exception {

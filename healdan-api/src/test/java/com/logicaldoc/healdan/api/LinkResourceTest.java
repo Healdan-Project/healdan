@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.io.FileUtils;
@@ -27,6 +29,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentLink;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
@@ -36,6 +39,10 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.audit.AuditFeed;
+import com.logicaldoc.healdan.admin.audit.AuditPage;
+import com.logicaldoc.healdan.admin.audit.AuditQuery;
+import com.logicaldoc.healdan.admin.audit.AuditRow;
 import com.logicaldoc.healdan.support.LogCapture;
 
 /**
@@ -80,6 +87,7 @@ public class LinkResourceTest extends ApiTestCase {
 	@After
 	public void putBackTheSeams() {
 		DocumentLinks.afterLinkDeleted = null;
+		DocumentLinks.beforeEvicted = null;
 		LinkResource.beforeRecorded = null;
 	}
 
@@ -408,8 +416,8 @@ public class LinkResourceTest extends ApiTestCase {
 		Document b = upload(documents, "b.txt", "b");
 		DocumentLink ab = DocumentLinks.link(a, b, "default");
 		String token = signIn(clerk);
-		LinkResource.beforeRecorded = document -> {
-			if (document.getId() == b.getId())
+		LinkResource.beforeRecorded = history -> {
+			if (history.getDocId() == b.getId())
 				throw new IllegalStateException("the history is full");
 		};
 
@@ -428,6 +436,74 @@ public class LinkResourceTest extends ApiTestCase {
 		assertEquals(1, removals(a.getId()).size());
 		assertTrue(lines.toString(), lines.stream().anyMatch(line -> line.startsWith("WARN")
 				&& line.contains("document " + b.getId()) && line.contains("the history is full")));
+	}
+
+	@Test
+	public void removeIsntToldToCEsEventCollector() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		List<DocumentHistory> recorded = new CopyOnWriteArrayList<>();
+		LinkResource.beforeRecorded = recorded::add;
+
+		ApiResponse removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+
+		assertEquals(removed.toString(), 204, removed.status());
+		assertEquals(List.of(a.getId(), b.getId()), recorded.stream().map(DocumentHistory::getDocId).toList());
+		// Not activity: no subscription, no pushed event
+		for (DocumentHistory history : recorded)
+			assertFalse(history.toString(), history.isNotifyEvent());
+		assertEquals(2, removals());
+	}
+
+	@Test
+	public void removeIsRecordedWhenTheCachesCantBeEmptied() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+		DocumentLinks.beforeEvicted = () -> {
+			throw new IllegalStateException("the cache is down");
+		};
+
+		ApiResponse removed;
+		List<String> lines;
+		try (LogCapture log = LogCapture.of(DocumentLinks.class, Level.WARN)) {
+			removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+			lines = log.lines();
+		}
+
+		// The removal committed before the eviction, so it is answered and recorded as any other
+		assertEquals(removed.toString(), 204, removed.status());
+		assertEquals(0, live(ab.getId()));
+		assertEquals(1, removals(a.getId()).size());
+		assertEquals(1, removals(b.getId()).size());
+		assertTrue(lines.toString(), lines.stream()
+				.anyMatch(line -> line.startsWith("WARN") && line.contains("the cache is down")));
+	}
+
+	@Test
+	public void removeShowsInTheAuditTrailOfBothDocuments() throws Exception {
+		Document a = upload(documents, "a.txt", "a");
+		Document b = upload(documents, "b.txt", "b");
+		DocumentLink ab = DocumentLinks.link(a, b, "default");
+
+		ApiResponse removed = delete(path(number(a)) + "/" + ab.getId()).token(signIn(clerk)).send();
+		assertEquals(removed.toString(), 204, removed.status());
+
+		for (Document[] pair : List.of(new Document[] { a, b }, new Document[] { b, a })) {
+			AuditPage page = AuditFeed.get().page(new AuditQuery(Set.of(AuditRow.DOCUMENT), null, null,
+					number(pair[0]), null, null, null, null, 50, null), fx.admin());
+			List<AuditRow> rows = page.items().stream().filter(row -> row.what().equals("Removed a link")).toList();
+			assertEquals(page.items().toString(), 1, rows.size());
+			AuditRow row = rows.get(0);
+			assertEquals("event.changed", row.event());
+			assertEquals(Long.valueOf(number(pair[0])), row.docNumber());
+			assertTrue(row.detail(), row.detail().startsWith("# %d, %s".formatted(number(pair[0]),
+					pair[0].getFileName())));
+			assertTrue(row.detail(), row.detail().endsWith(
+					"; link to # %d, %s".formatted(number(pair[1]), pair[1].getFileName())));
+			assertEquals("127.0.0.1", row.from());
+		}
 	}
 
 	@Test

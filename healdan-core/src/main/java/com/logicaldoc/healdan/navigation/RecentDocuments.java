@@ -47,7 +47,10 @@ public class RecentDocuments {
 					java.util.stream.Stream.of(DocumentEvent.CHECKEDOUT.toKey(), DocumentEvent.DOWNLOADED.toKey()))
 			.distinct().sorted().toList();
 
-	/** The latest event of the user on each document, inside the window */
+	/**
+	 * The latest event of the user on each document, inside the window; a
+	 * removed link's entry isn't working with the document
+	 */
 	private static final String QUERY = """
 			select h.ld_docid, max(h.ld_date)
 			  from ld_history h
@@ -56,9 +59,10 @@ public class RecentDocuments {
 			   and h.ld_event in (:events)
 			   and h.ld_date >= :since
 			   and h.ld_docid is not null
-			%s
+			   and %s
+			%%s
 			 group by h.ld_docid
-			""";
+			""".formatted(HealdanConstants.NOT_LINK_REMOVED.formatted("h."));
 
 	/** The documents of the types asked for alone, so the others never reach the read checks */
 	private static final String OF_TYPES = """
@@ -122,7 +126,7 @@ public class RecentDocuments {
 
 		long since = Math.max(0L, System.currentTimeMillis() - settings.recentMattersDays() * HealdanConstants.DAY);
 		MapSqlParameterSource params = new MapSqlParameterSource("user", userId).addValue("events", EVENT_KEYS)
-				.addValue("since", new Timestamp(since));
+				.addValue("since", new Timestamp(since)).addValue("linkRemoved", HealdanConstants.LINK_REMOVED_LIKE);
 		String query = QUERY.formatted("");
 		if (!types.isEmpty()) {
 			query = QUERY.formatted(OF_TYPES);
