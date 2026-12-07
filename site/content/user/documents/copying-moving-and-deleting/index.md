@@ -155,8 +155,8 @@ In the window, a choice Healdan won't allow is greyed out with its reason:
 - **"The folder itself,"** a folder you're copying, and what's in it.
 - At the top of a matter, **Copy Here** is greyed out for documents, "Open a folder inside the matter to copy the
   documents into it.", and for folders, "Administrators only", for anyone but an administrator.
-- In the folder that holds the folders you're copying, **Copy Here** is greyed out, "There's already one with that name
-  here.", as a folder can't sit beside one with its name.
+- When you copy only folders, **Copy Here** is greyed out in the folder that holds them, "There's already one with that
+  name here.", as a folder can't sit beside one with its name. With documents among them, it isn't.
 
 A copy of a document can go into the folder its original is in: unlike **Move Here**, **Copy Here** isn't greyed out
 there for documents, and the copy gets a number, such as `Lease(1).docx`.

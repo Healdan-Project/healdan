@@ -532,6 +532,8 @@ export const enUS = {
   // A folder's copy that got no answer from the server (the network, or a gateway that gave up waiting): it may still be
   // running there. Show opens the place it was copied to
   'copy.lost': 'The copy of {name} may still be running. Check {place} in a few minutes before copying again.',
+  // A document's copy that got no answer: it may have been made
+  'copy.lostDocument': 'The copy of {name} may have been made. Check {place} before copying again.',
   'copy.done': 'Copied to {place} as # {number}',
   // {folders} and {documents} are the plurals folders and documents: "3 folders, 14 documents"
   'copy.doneFolder': 'Copied {name} to {place}: {folders}, {documents}',

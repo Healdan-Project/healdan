@@ -1002,9 +1002,9 @@ and `drag` props and the selected documents and folders for the toolbar's More m
   `no-download`, `no-add` and `into-top-level`, a folder copy's `413 too-large`, too many documents or folders, which
   isn't a file's, and a `409 refused`'s own sentence), and a folder copy's `failed`, a copied document whose link failed
   included, are lines in the server's own sentences, which the contract gives to be shown, under "Not Everything Was
-  Copied as Asked". A folder's copy that got no answer (`@healdan/shell`'s `isLostRequest`: the network, or a gateway's
-  502, 503 or 504) is no refusal: a toast of its own says it may still be running, with **Show** to the place. The
-  lists are asked again after anything made or lost. No Undo.
+  Copied as Asked". A copy that got no answer (`@healdan/shell`'s `isLostRequest`: the network, or a gateway's 502, 503
+  or 504) is no refusal: a toast of its own says a folder's may still be running and a document's may have been made,
+  with **Show** to the place. The lists are asked again after anything made or lost. No Undo.
 - **Dragging rows.** The Table's `drag` prop makes its selectable rows draggable, with the browser's own drag and drop (React
   Aria's would add some 140 kB to the app's chunk of it), so a drag of a selected row carries every selected row, and of another row only that one. A drag carries `ROWS_TYPE` with the documents, and the folders dragged with them, as JSON (`rows.ts`);
   the tree's own folders drag the same way (`Tree`'s `drag` prop), and a matter in it doesn't. `FilingProvider` leaves the

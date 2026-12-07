@@ -302,9 +302,9 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
     } finally {
       working?.()
     }
-    // A folder's copy that got no answer may still be running at the server: not a refusal, so it's said apart, with Show
-    // to the place, where the copy will be once it's done
-    const lost = outcome.refused.filter((one) => 'folder' in one && isLostRequest(one.error))
+    // A copy that got no answer may have been made, or (a folder's) may still be running at the server: not a refusal, so
+    // it's said apart, with Show to the place, where the copy will be once it's done
+    const lost = outcome.refused.filter((one) => isLostRequest(one.error))
     const refusals = outcome.refused.filter((one) => !lost.includes(one))
     // The place's list, and the tree's folders under it, show what was made, and what a lost copy has made so far
     if (outcome.done.length + lost.length > 0) await invalidateDocumentLists(queryClient)
@@ -312,7 +312,7 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
       const said = copiedText(outcome.done, place, link)
       toastWithLink(said.text, said.href)
     }
-    for (const one of lost) toastWithLink(withShow([t('copy.lost', { name: nameOf(one), place: where })]), folderHref(place.id))
+    for (const one of lost) toastWithLink(withShow([t('document' in one ? 'copy.lostDocument' : 'copy.lost', { name: nameOf(one), place: where })]), folderHref(place.id))
     const failedInside = outcome.done.flatMap(({ answer }) => {
       if (answer.kind !== 'folder') return []
       const made = answer.copy

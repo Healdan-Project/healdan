@@ -177,6 +177,17 @@ describe('Copy To…, for documents', () => {
     await screen.findAllByRole('link', { name: 'Show' })
     await waitFor(() => expect(api.callsTo('GET /v1/folders/7/children').length).toBeGreaterThan(asked))
   })
+  it("says a document's copy whose answer was lost may have been made, not that it wasn't copied, and asks again for the list", async () => {
+    const { all } = copyRoutes({ 'POST /v1/documents/*/copy': new TypeError('Failed to fetch') })
+    const { api } = await renderApp('/folders/7', all)
+    await select(/Lease/)
+    const here = await copyToPleadings('Copy "Lease.docx" to…')
+    const asked = api.callsTo('GET /v1/folders/7/children').length
+    await userEvent.click(here)
+    expect(await toastWith('/app/folders/113')).toBe('The copy of Lease.docx may have been made. Check Pleadings before copying again. Show')
+    await waitFor(() => expect(api.callsTo('GET /v1/folders/7/children').length).toBeGreaterThan(asked))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
 
 describe('Copy To…, for a folder', () => {
