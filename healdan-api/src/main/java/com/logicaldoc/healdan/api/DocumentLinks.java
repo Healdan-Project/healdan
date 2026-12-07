@@ -125,10 +125,15 @@ public final class DocumentLinks {
 	 * removal is tried once more, from the start: the delete is idempotent, so
 	 * a second try that finds the link already gone, as another caller removed
 	 * it meanwhile, recounts nothing and returns as for a link that was there.
-	 * A second failure is thrown. The database's lock timeout
-	 * ({@link CannotAcquireLockException}) is thrown at once: a lock held that
-	 * long would most likely still be held, and a second wait would double
-	 * the request's.
+	 * A second failure is thrown. The database's lock timeout (55P03) is
+	 * thrown at once: a lock held that long would most likely still be held,
+	 * and a second wait would double the request's. As Spring translates
+	 * PostgreSQL's errors here, by SQL state, it isn't a
+	 * {@link PessimisticLockingFailureException} at all but an
+	 * {@code UncategorizedSQLException}, which nothing here catches; it would
+	 * be a {@link CannotAcquireLockException} only with Spring's translation
+	 * by error codes, which a {@code sql-error-codes.xml} on the classpath
+	 * turns on, so that is refused a second try too.
 	 * <p>
 	 * It is called outside any transaction, so the caches are emptied after
 	 * the commit.
@@ -136,7 +141,9 @@ public final class DocumentLinks {
 	 * @param linkId the link's id; one already gone is left so
 	 * @throws IllegalStateException inside a transaction
 	 * @throws PessimisticLockingFailureException when PostgreSQL ended both
-	 *         tries for a deadlock, or one for its lock timeout
+	 *         tries for a deadlock
+	 * @throws org.springframework.dao.DataAccessException when it ended one
+	 *         for its lock timeout, or for anything else
 	 */
 	public static void remove(long linkId) {
 		if (TransactionSynchronizationManager.isActualTransactionActive())

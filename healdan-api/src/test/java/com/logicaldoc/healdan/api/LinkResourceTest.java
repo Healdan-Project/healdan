@@ -305,7 +305,9 @@ public class LinkResourceTest extends ApiTestCase {
 		Document b = upload(documents, "b.txt", "b");
 		DocumentLink ab = DocumentLinks.link(a, b, "default");
 		AtomicInteger tries = new AtomicInteger();
-		// As PostgreSQL ends a statement that waited out lock_timeout (55P03)
+		// As Spring's translation by error codes names a statement that waited out lock_timeout (55P03). By
+		// SQL state, as it translates here, that is an UncategorizedSQLException, which remove doesn't catch;
+		// this pins the guard for the other translation, where it is a PessimisticLockingFailureException
 		DocumentLinks.afterLinkDeleted = () -> {
 			tries.incrementAndGet();
 			throw new CannotAcquireLockException("canceling statement due to lock timeout");
