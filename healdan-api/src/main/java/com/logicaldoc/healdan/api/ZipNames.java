@@ -5,18 +5,23 @@ package com.logicaldoc.healdan.api;
 
 import java.util.Set;
 
+import com.logicaldoc.healdan.email.FileNames;
+
 /**
  * The names in a ZIP (user app gaps spec section 8.2). Each name, a file's or
- * a folder's, is one segment: {@code /}, {@code \} and control characters
- * become {@code _}, spaces at either end go, and a segment of dots alone, or
- * none at all, is {@code _}, so no entry leaves the archive's root. Two
- * entries that would share a path get {@code " (2)"}, {@code " (3)"}, a
- * file's before its extension and a folder's at the end.
+ * a folder's, is one segment, made as an email's parts' file names are
+ * ({@link FileNames#fromFileName}): {@code / \ : * ? " < > |} and control
+ * characters become {@code _}, spaces at either end and dots at the end go,
+ * as Windows' extractor refuses them, a name is cut to 255 characters, and
+ * one with nothing left is {@code _}, so no entry leaves the archive's root.
+ * Two entries that would share a path, once their names are made, get
+ * {@code " (2)"}, {@code " (3)"}, a file's before its extension and a
+ * folder's at the end.
  */
 final class ZipNames {
 
-	/** What takes the place of a character a name can't keep, and of a name that is none */
-	private static final char PLACEHOLDER = '_';
+	/** The name of a name that is none */
+	private static final String PLACEHOLDER = "_";
 
 	private ZipNames() {
 	}
@@ -70,17 +75,10 @@ final class ZipNames {
 
 	/**
 	 * @param name a file's or a folder's name
-	 * @return the name as one segment of a path in the archive
+	 * @return the name as one segment of a path in the archive, one that
+	 *         Windows, macOS and Linux all take
 	 */
 	static String segment(String name) {
-		if (name == null)
-			return String.valueOf(PLACEHOLDER);
-		StringBuilder clean = new StringBuilder(name.length());
-		for (char c : name.toCharArray())
-			clean.append(c == '/' || c == '\\' || Character.isISOControl(c) ? PLACEHOLDER : c);
-		String segment = clean.toString().strip();
-		if (segment.isEmpty() || segment.chars().allMatch(c -> c == '.'))
-			return String.valueOf(PLACEHOLDER).repeat(Math.max(1, segment.length()));
-		return segment;
+		return FileNames.fromFileName(name, PLACEHOLDER);
 	}
 }

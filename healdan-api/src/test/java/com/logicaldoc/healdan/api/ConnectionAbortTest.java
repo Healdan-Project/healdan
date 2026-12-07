@@ -8,9 +8,16 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.apache.catalina.connector.TomcatShapedResponses;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import com.logicaldoc.healdan.support.LogCapture;
+
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 
 /**
@@ -76,10 +83,31 @@ public class ConnectionAbortTest {
 	}
 
 	@Test
-	public void leavesAnyOtherResponseAsItIs() {
+	public void leavesAnyOtherResponseAsItIsQuietly() {
 		MockHttpServletResponse mock = new MockHttpServletResponse();
 
-		assertFalse(ConnectionAbort.closeNow(mock));
-		assertFalse(mock.isCommitted());
+		try (LogCapture log = LogCapture.of(ConnectionAbort.class)) {
+			assertFalse(ConnectionAbort.closeNow(mock));
+			assertFalse(mock.isCommitted());
+			assertTrue(log.lines().toString(), log.lines().stream().noneMatch(l -> l.startsWith("WARN")));
+		}
+	}
+
+	@Test
+	public void warnsWhenATomcatResponseDoesntTakeIt() {
+		Map<HttpServletResponse, String> shapes = new LinkedHashMap<>();
+		shapes.put(new TomcatShapedResponses.WithoutField(), "no field response");
+		shapes.put(new TomcatShapedResponses.WithoutCoyote(), "has no getCoyoteResponse()");
+		shapes.put(new TomcatShapedResponses.WithoutCloseNow(), "has no CLOSE_NOW");
+		for (Map.Entry<HttpServletResponse, String> shape : shapes.entrySet()) {
+			try (LogCapture log = LogCapture.of(ConnectionAbort.class)) {
+				assertFalse(ConnectionAbort.closeNow(new HttpServletResponseWrapper(shape.getKey())));
+
+				String what = shape.getKey().getClass().getName();
+				assertTrue(what + ": " + log.lines(), log.lines().stream()
+						.anyMatch(l -> l.startsWith("WARN") && l.contains(what) && l.contains(shape.getValue())
+								&& l.contains("take it as complete")));
+			}
+		}
 	}
 }

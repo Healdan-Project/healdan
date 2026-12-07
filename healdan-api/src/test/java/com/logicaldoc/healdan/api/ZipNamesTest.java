@@ -93,9 +93,35 @@ public class ZipNamesTest {
 	}
 
 	@Test
+	public void noNameHoldsWhatWindowsRefuses() {
+		Set<String> taken = new HashSet<>();
+
+		assertEquals("a_b_c_d_e_f_g_h.txt", ZipNames.entry("", "a:b*c?d\"e<f>g|h.txt", taken));
+		// Dots and spaces at the end go, as Windows' extractor refuses them
+		assertEquals("report", ZipNames.entry("", "report. . ", taken));
+		assertEquals("Drafts", ZipNames.folder("", "Drafts... ", taken));
+		assertEquals("Q3_ plan", ZipNames.folder("Drafts", " Q3: plan. ", taken).substring("Drafts/".length()));
+		for (String entry : taken)
+			for (String segment : entry.split("/"))
+				assertFalse(entry, segment.matches(".*[:*?\"<>|].*") || segment.endsWith(".") || segment.endsWith(" "));
+	}
+
+	@Test
+	public void namesAreKeptApartOnceMade() {
+		Set<String> taken = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+
+		assertEquals("a_b.txt", ZipNames.entry("", "a:b.txt", taken));
+		assertEquals("a_b (2).txt", ZipNames.entry("", "a?b.txt", taken));
+		assertEquals("A_B (3).txt", ZipNames.entry("", "A_B.txt", taken));
+		assertEquals("Notes", ZipNames.entry("", "Notes.", taken));
+		assertEquals("Notes (2)", ZipNames.entry("", "Notes", taken));
+	}
+
+	@Test
 	public void theArchiveIsNamedAfterItsFolder() {
 		assertEquals("Old Drafts.zip", ZipNames.archive("Old Drafts"));
 		assertEquals("a_b.zip", ZipNames.archive("a/b"));
+		assertEquals("Q3_ plan.zip", ZipNames.archive("Q3: plan."));
 	}
 
 	private static void assertSafe(String name, String entry) {

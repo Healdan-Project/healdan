@@ -2901,10 +2901,13 @@ paths:
         every folder inside it, at every level, that the caller can read
         (each as an entry of its own, ending in `/`, so an empty one is
         kept) and every document in them the caller can read and download.
-        Only each document's current file goes in. Two entries that would
+        Only each document's current file goes in. In each name
+        `/ \ : * ? " < > |` and control characters become `_`, spaces at
+        either end and dots at the end go (Windows' extractor refuses them),
+        a name is cut to 255 characters, and one with nothing left is `_`,
+        so no entry leaves the archive's root. Two entries that would then
         share a path, compared without regard to case, get ` (2)`, ` (3)`
-        before the extension; `/`, `\` and control characters in a name
-        become `_`, so no entry leaves the archive's root.
+        before the extension, or at the end of a folder's name.
 
         Left out and counted (`getZipPlan`'s `leftOut`), never named: a
         document the caller can't read or download, one protected by a

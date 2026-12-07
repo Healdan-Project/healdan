@@ -68,8 +68,16 @@ final class ZipPlan {
 	/** The archive's name for anything but one folder alone */
 	static final String DOCUMENTS = "Documents.zip";
 
-	/** An entry of the archive: a folder's, with no document, or a document's file */
-	record Entry(String path, Document document) {
+	/**
+	 * An entry of the archive: a folder's, with no document, or a document's
+	 * file
+	 *
+	 * @param path its path in the archive
+	 * @param document the document whose file it is; null for a folder's
+	 * @param top the folder named whose tree it is in; null for a document
+	 *        named, at the archive's top
+	 */
+	record Entry(String path, Document document, Folder top) {
 
 		/** @return whether it is a folder's entry, which holds no file */
 		boolean folder() {
@@ -123,6 +131,9 @@ final class ZipPlan {
 		/** The folders that go in so far, the ones named included */
 		int folders;
 
+		/** The folder named whose tree is being read; null while the documents named are */
+		Folder top;
+
 		Walk(User user) {
 			this.user = user;
 		}
@@ -133,7 +144,7 @@ final class ZipPlan {
 				leftOut++;
 				return;
 			}
-			entries.add(new Entry(ZipNames.entry(folderPath, document.getFileName(), taken), document));
+			entries.add(new Entry(ZipNames.entry(folderPath, document.getFileName(), taken), document, top));
 			documents++;
 			bytes += Math.max(0L, document.getFileSize());
 			if (documents > maxDocuments)
@@ -153,7 +164,7 @@ final class ZipPlan {
 						"A ZIP can take at most %s folders, and this selection holds more that you can download."
 								.formatted(String.format(Locale.ROOT, "%,d", folderCap)));
 			String path = ZipNames.folder(parentPath, folder.getName(), taken);
-			entries.add(new Entry(path, null));
+			entries.add(new Entry(path, null, top));
 
 			DocumentDAO documentDao = DocumentDAO.get();
 			List<Document> all = documentDao.findByFolder(folder.getId(), null);
@@ -228,6 +239,7 @@ final class ZipPlan {
 				continue;
 			}
 			going.add(named.get(i));
+			walk.top = named.get(i);
 			walk.folder("", named.get(i));
 		}
 		if (walk.entries.isEmpty())

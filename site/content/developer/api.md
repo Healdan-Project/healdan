@@ -914,8 +914,13 @@ starts the download.
 A document named with `doc` goes in at the archive's top, if you may download it. A folder named with `folder` goes in
 under its own name, with every folder inside it, at every level, that you can read, each as an entry of its own ending
 in `/`, so an empty one is kept, and every document in them that you can read and download. Only each document's
-current file goes in. Two entries that would share a path, compared without regard to case, get ` (2)`, ` (3)` before
-the extension, and `/`, `\` and control characters in a name become `_`, so no entry leaves the archive's root.
+current file goes in.
+
+Each name in the archive is made as a filed email's attachments' file names are: `/ \ : * ? " < > |` and control
+characters become `_`, spaces at either end and dots at the end go, as Windows' extractor refuses them, a name is cut
+to 255 characters, and one with nothing left is `_`. So no entry leaves the archive's root, and Windows, macOS and
+Linux all unpack it. Two entries that would then share a path, compared without regard to case, get ` (2)`, ` (3)`
+before the extension, or at the end of a folder's name.
 
 What you can't use is left out and counted in `leftOut`, without saying which: a document you can't read or download,
 one protected by a password, a shortcut, a folder you can't read, a hidden folder, a search folder (a named one too)
@@ -941,9 +946,11 @@ The checks run in this order, before the first byte, and the first that fails gi
 
 A file that fails once the archive has begun cuts it short: the archive is left unfinished, with no central
 directory, and the connection is closed with no end to the body, so the browser shows a failed download rather than a
-whole one with files missing. That can't be said better from inside a stream. Each document that goes in is recorded as downloaded once its file is in the archive,
-as `/content` records one, and each folder named gets LogicalDOC's folder event `EXPORTED`. Nothing is recorded for
-what's left out, nor for a `HEAD`, which answers the headers alone.
+whole one with files missing. That can't be said better from inside a stream.
+
+Each document that goes in is recorded as downloaded once its file is in the archive, as `/content` records one, and
+each folder named gets LogicalDOC's folder event `EXPORTED`. Nothing is recorded for what's left out, nor for a
+`HEAD`, which answers the headers alone.
 
 ## Links Between Documents
 

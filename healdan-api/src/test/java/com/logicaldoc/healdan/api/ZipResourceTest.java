@@ -132,7 +132,11 @@ public class ZipResourceTest extends ApiTestCase {
 	@After
 	public void putBackTheSeams() {
 		ZipPlan.maxFolders = FolderCopies.MAX_FOLDERS;
+		ZipResource.storeOf = STORE_OF;
 	}
+
+	/** The way a folder's Store is found, as the class has it */
+	private static final ZipResource.StoreOf STORE_OF = ZipResource.storeOf;
 
 	@Test
 	public void documentsNeedOnlyDownload() throws Exception {
@@ -459,7 +463,7 @@ public class ZipResourceTest extends ApiTestCase {
 		Document elsewhere = fx.upload(otherDocuments, "elsewhere.txt", "in the second Store", fx.admin());
 		awaitAsyncWork();
 		List<Tracked> opened = new ArrayList<>();
-		swapStore(resource -> {
+		swapStore((resource, real) -> {
 			if (resource.getDocId() == elsewhere.getId())
 				throw new StorageUnreachableException("Smoke", true, new IOException("down"));
 			return null;
@@ -479,9 +483,67 @@ public class ZipResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void aCloseThatFailsAfterAFullReadKeepsTheFile() throws Exception {
+		failingClose(two, new IOException("The close went wrong"));
+
+		ApiResponse zip;
+		try (LogCapture log = LogCapture.of(ZipResource.class)) {
+			zip = get("/api/v1/zip" + query(List.of(one, two), List.of(oldDrafts))).token(token).send();
+			assertTrue(log.lines().toString(), log.lines().stream().anyMatch(
+					l -> l.startsWith("WARN") && l.contains("read in full") && l.contains("" + two.getId())));
+		}
+
+		// The file is in, and the archive whole
+		assertEquals(200, zip.status());
+		Map<String, String> entries = entries(zip);
+		assertEquals("the two file", entries.get("two.txt"));
+		assertEquals(6, entries.size());
+		assertWhole(zip, 6);
+		assertEquals(1, downloads(two));
+	}
+
+	@Test
+	public void anyOtherFailureAfterBytesHaveGoneCutsTheArchiveShort() throws Exception {
+		failingClose(two, new IllegalStateException("Something else went wrong"));
+
+		ApiResponse zip;
+		try (LogCapture log = LogCapture.of(ZipResource.class)) {
+			zip = get("/api/v1/zip" + query(List.of(one, two), List.of(oldDrafts))).token(token).send();
+			assertTrue(log.lines().toString(),
+					log.lines().stream().anyMatch(l -> l.startsWith("ERROR") && l.contains("cut short")));
+		}
+
+		// No problem after the archive's bytes, and no end
+		assertEquals(200, zip.status());
+		assertUnfinished(zip);
+		assertFalse(new String(zip.body(), StandardCharsets.ISO_8859_1).contains("server-error"));
+		assertEquals(1, downloads(one));
+		assertEquals(0, downloads(two));
+	}
+
+	@Test
+	public void eachStoreIsLookedForOncePerThingNamed() throws Exception {
+		List<Long> looked = new ArrayList<>();
+		ZipResource.storeOf = folderId -> {
+			looked.add(folderId);
+			return STORE_OF.of(folderId);
+		};
+		List<Tracked> opened = new ArrayList<>();
+		swapStore((resource, real) -> null, opened);
+
+		// Two documents in Documents, and Old Drafts' tree of two folders with a file each
+		ApiResponse zip = get("/api/v1/zip" + query(List.of(one, two), List.of(oldDrafts))).token(token).send();
+
+		assertEquals(200, zip.status());
+		assertEquals(List.of(documents.getId(), oldDrafts.getId()), looked);
+		// One Store: no file is tried beside the first, so each is opened once
+		assertEquals(4, opened.size());
+	}
+
+	@Test
 	public void storesThatAnswerAreTriedAndTheArchiveIsWhole() throws Exception {
 		List<Tracked> opened = new ArrayList<>();
-		swapStore(resource -> null, opened);
+		swapStore((resource, real) -> null, opened);
 
 		ApiResponse zip = get("/api/v1/zip" + query(List.of(one, two), List.of(oldDrafts))).token(token).send();
 
@@ -537,10 +599,13 @@ public class ZipResourceTest extends ApiTestCase {
 		}
 	}
 
-	/** What the swapped Store does with a resource before reading it: a stream to give, or null to read it */
+	/**
+	 * What the swapped Store does with a resource: a stream to give, which may
+	 * wrap the real Store's, or null to read it as the real Store does
+	 */
 	@FunctionalInterface
 	private interface Fault {
-		InputStream apply(StoreResource resource) throws IOException;
+		InputStream apply(StoreResource resource, Store real) throws IOException;
 	}
 
 	/**
@@ -554,7 +619,7 @@ public class ZipResourceTest extends ApiTestCase {
 		FSStore swapped = new FSStore() {
 			@Override
 			public InputStream getStream(StoreResource resource) throws IOException {
-				InputStream given = fault.apply(resource);
+				InputStream given = fault.apply(resource, real);
 				Tracked stream = new Tracked(given != null ? given : real.getStream(resource));
 				opened.add(stream);
 				return stream;
@@ -570,7 +635,7 @@ public class ZipResourceTest extends ApiTestCase {
 	 * bytes
 	 */
 	private void failing(Document document, boolean partway) {
-		swapStore(resource -> {
+		swapStore((resource, real) -> {
 			if (resource.getDocId() != document.getId())
 				return null;
 			if (!partway)
@@ -583,6 +648,23 @@ public class ZipResourceTest extends ApiTestCase {
 					if (given++ < 4)
 						return 'x';
 					throw new IOException("The read broke off");
+				}
+			};
+		}, new ArrayList<>());
+	}
+
+	/** Makes a document's file fail as it's closed, once read in full */
+	private void failingClose(Document document, Exception failure) {
+		swapStore((resource, real) -> {
+			if (resource.getDocId() != document.getId())
+				return null;
+			return new FilterInputStream(real.getStream(resource)) {
+				@Override
+				public void close() throws IOException {
+					super.close();
+					if (failure instanceof IOException io)
+						throw io;
+					throw (RuntimeException) failure;
 				}
 			};
 		}, new ArrayList<>());
@@ -601,6 +683,19 @@ public class ZipResourceTest extends ApiTestCase {
 				fail("It opened as a whole ZIP, of " + whole.size() + " entries");
 			} catch (ZipException e) {
 				// No end of central directory: not a whole archive
+			}
+		} finally {
+			Files.deleteIfExists(file);
+		}
+	}
+
+	/** The answer is a whole ZIP of so many entries, as a reader of its central directory finds it */
+	private static void assertWhole(ApiResponse zip, int size) throws IOException {
+		Path file = Files.createTempFile(Path.of("target"), "whole", ".zip");
+		try {
+			Files.write(file, zip.body());
+			try (ZipFile whole = new ZipFile(file.toFile())) {
+				assertEquals(size, whole.size());
 			}
 		} finally {
 			Files.deleteIfExists(file);

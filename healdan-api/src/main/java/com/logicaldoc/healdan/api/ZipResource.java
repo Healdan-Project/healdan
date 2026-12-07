@@ -123,26 +123,38 @@ public class ZipResource {
 		return Response.ok(body, ZIP).header(HttpHeaders.CONTENT_DISPOSITION, disposition).build();
 	}
 
+	/** Where a folder sits: its Store's id, null outside one */
+	@FunctionalInterface
+	interface StoreOf {
+		Long of(long folderId) throws PersistenceException;
+	}
+
+	/** Test seam: how a folder's Store is found, {@link MatterLocator}'s way but in a test that counts */
+	static volatile StoreOf storeOf = folderId -> MatterLocator.get().locate(folderId).storeId();
+
 	/**
 	 * Opens and closes again the first file of each Store the archive takes
 	 * from, but the first document's, which is open already: a Store's files
 	 * are on its storage backend, so one that can't be reached is answered
 	 * {@code 503} before the first byte. Each is closed at once, as a stream
 	 * left waiting while other files are sent could be closed by the far end.
+	 * A Store is looked for once for each document named, by its folder, and
+	 * once for each folder named, whose whole tree is in one Store.
 	 */
 	private static void tryEachStore(ZipPlan plan, ZipPlan.Entry first) {
-		Map<Long, Long> storeOfFolder = new HashMap<>();
+		// By the folder looked at: a document named's folder, or a folder named
+		Map<Long, Long> stores = new HashMap<>();
 		Set<Long> tried = new HashSet<>();
 		try {
 			for (ZipPlan.Entry entry : plan.entries()) {
 				if (entry.folder())
 					continue;
-				long folderId = entry.document().getFolder().getId();
-				Long store = storeOfFolder.get(folderId);
+				long folderId = entry.top() != null ? entry.top().getId() : entry.document().getFolder().getId();
+				Long store = stores.get(folderId);
 				if (store == null) {
-					Long located = MatterLocator.get().locate(folderId).storeId();
+					Long located = storeOf.of(folderId);
 					store = located != null ? located : Long.valueOf(-1L);
-					storeOfFolder.put(folderId, store);
+					stores.put(folderId, store);
 				}
 				if (!tried.add(store) || entry == first)
 					continue;
@@ -199,9 +211,10 @@ public class ZipResource {
 	 * Writes the archive: each entry in turn, a folder's as a name ending in
 	 * {@code /}, a document's with its current file, recorded as downloaded
 	 * once it's in. The first document's file comes already open. A file that
-	 * can't be opened or read cuts the archive short ({@link #cutShort}); a
-	 * failure to write, the client gone, goes up as it is, the archive left
-	 * unfinished too.
+	 * can't be opened or read, or any other failure once bytes have gone,
+	 * cuts the archive short ({@link #cutShort}); a file read in full whose
+	 * close fails is in, and logged; a failure to write, the client gone,
+	 * goes up as it is, the archive left unfinished too.
 	 */
 	private static void write(ZipPlan plan, ZipPlan.Entry first, InputStream firstStream, OutputStream out,
 			HttpServletResponse response, User user, Session session) throws IOException {
@@ -223,25 +236,53 @@ public class ZipResource {
 				} else {
 					in = open(document);
 				}
-				try (in) {
+				boolean read = false;
+				try {
 					ZipEntry file = new ZipEntry(entry.path());
 					if (document.getLastModified() != null)
 						file.setTime(document.getLastModified().getTime());
 					zip.putNextEntry(file);
 					copy(in, zip, document);
 					zip.closeEntry();
+					read = true;
+				} finally {
+					close(in, document, read);
 				}
 				DocumentResource.recordDownload(document, user, session);
 			}
 			zip.close();
 			finished = true;
 		} catch (FileFailed e) {
-			cutShort(e, out, response);
+			log.warn("A ZIP was cut short: the file of document {} couldn't be read: {}", e.docId,
+					e.getCause().toString());
+			cutShort(out, response);
+		} catch (RuntimeException e) {
+			// A fault, as ProblemMapper would log it, but its answer would follow the archive's bytes as if whole
+			log.error("A ZIP was cut short by a failure", e);
+			cutShort(out, response);
 		} finally {
 			if (!finished)
 				zip.abandon();
 			if (waiting != null)
 				HeldStreams.release(waiting).close();
+		}
+	}
+
+	/**
+	 * Closes a document's file. A file read in full whose close fails is in
+	 * the archive, so that's a warn line and the archive goes on, as
+	 * {@code TextReads.closeFailed} has it for a reader; after a failure the
+	 * close's own is a debug line.
+	 */
+	private static void close(InputStream in, Document document, boolean read) {
+		try {
+			in.close();
+		} catch (IOException e) {
+			if (read)
+				log.warn("The file of document {} was read in full into a ZIP, but couldn't be closed: {}",
+						document.getId(), e.toString());
+			else
+				log.debug("Couldn't close the file of document {} after a failure", document.getId(), e);
 		}
 	}
 
@@ -262,22 +303,20 @@ public class ZipResource {
 	}
 
 	/**
-	 * Ends an archive cut short by a file: what was written goes to the
-	 * client, unfinished, and the connection is closed with no end to the
-	 * body, so the browser shows a failed download. Nothing is thrown: CXF
-	 * would write its error answer after the archive's bytes and end the body
-	 * as if it were whole.
+	 * Ends an archive cut short, once the failure is logged: what was written
+	 * goes to the client, unfinished, and the connection is closed with no end
+	 * to the body, so the browser shows a failed download. Nothing is thrown:
+	 * CXF would write its error answer after the archive's bytes and end the
+	 * body as if it were whole.
 	 */
-	private static void cutShort(FileFailed failure, OutputStream out, HttpServletResponse response) {
-		log.warn("A ZIP was cut short: the file of document {} couldn't be read: {}", failure.docId,
-				failure.getCause().toString());
+	private static void cutShort(OutputStream out, HttpServletResponse response) {
 		try {
 			out.flush();
 		} catch (IOException e) {
 			log.debug("Couldn't send the start of a ZIP cut short", e);
 		}
-		if (!ConnectionAbort.closeNow(response))
-			log.debug("The connection of a ZIP cut short couldn't be closed, so its body ends unfinished");
+		// ConnectionAbort warns when a Tomcat response doesn't take it
+		ConnectionAbort.closeNow(response);
 	}
 
 	/**
