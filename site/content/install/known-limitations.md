@@ -22,12 +22,14 @@ weight: 13
   person's password or disabling them signs every device out, and **Sign Out Everywhere**, on their page in the Admin
   app, signs out every device and closes their open sessions too. For a lost device, also delete any LogicalDOC API
   keys the person doesn't recognise, under the person icon, **Security → API Keys** in the Classic Interface: a key
-  outlasts a password change. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
+  outlasts a password change. Only administrators can open the Classic Interface, so anyone else can neither make a
+  key nor delete one they made before: keep their account disabled while such a key may be in the wrong hands. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
   Guide's [Signed-in Devices](../../user/getting-started/signed-in-devices/).
 - **The Admin app leaves a person's LogicalDOC API keys.** **Reset Password** and **Sign Out Everywhere**, on a person's
   page, don't delete them: a key the person made signs in again once they've chosen their new password after a reset,
   and straight away after Sign Out Everywhere, until it's deleted. Only the key's owner can delete it, under the person
-  icon, **Security → API Keys** in the Classic Interface. While the account is disabled, no key signs it in. See
+  icon, **Security → API Keys** in the Classic Interface, which only administrators can open, so a key someone else
+  made before can't be deleted at all. While the account is disabled, no key signs it in. See
   [Reset Password](../../admin/users-and-groups/#reset-password).
 - **Microsoft Entra ID is experimental.** Signing in through Entra ID hasn't been tried against a real Entra tenant
   yet, only through Authentik and a stand-in provider. See [Microsoft Entra ID](../sign-in/entra-id/).
@@ -150,13 +152,14 @@ weight: 13
 
 ## The User App
 
-- **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits the
-  properties of (Author and Typist included), renames, copies, moves and deletes documents and folders, makes folders,
-  restores and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks
-  documents, shows and removes links between documents, downloads several documents or a folder as one ZIP, changes
-  who can use a matter's folders and documents, and changes your password. Other things are done in the Classic
-  Interface, one choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/)
-  lists them. They are:
+- **Some things are only in the Classic Interface, which is for administrators only.** The app at `/app/` finds,
+  previews, files, checks out, edits the properties of (Author and Typist included), renames, copies, moves and
+  deletes documents and folders, makes folders, restores and removes what was deleted, restores an earlier version,
+  adds documents and folders to My Favorites and takes them off, unlocks documents, shows and removes links between
+  documents, downloads several documents or a folder as one ZIP, changes who can use a matter's folders and documents,
+  and changes your password. Other things are done only in the Classic Interface, which only members of `admin` can
+  open, one choice away in their menu in the app on the same sign-in. Nobody else has them at all:
+  [The Classic Interface](../../user/the-classic-interface/) lists them. They are:
   - a document's history;
   - notes;
   - sharing: shared links, and emailing a document from the server;
@@ -178,7 +181,7 @@ weight: 13
   often 60. If the request is cut off, the copy still carries on at the server: open the folder it went into to see
   what was made.
 - **Documents can't be given a password.** Healdan refuses it on every route. A document given one before keeps it
-  until it's removed in the Classic Interface (**More → Unset password**), and until then the app, the Healdan Helper
+  until an administrator removes it in the Classic Interface (**More → Unset password**), and until then the app, the Healdan Helper
   and the API won't open it.
 - **The Classic Interface's Trash lists a deleted folder's contents as rows of their own.** Healdan records a folder
   and what it held as one item, but LogicalDOC's Trash screen lists every deleted row, so a deleted folder's documents
@@ -227,7 +230,8 @@ weight: 13
   [The Admin App](../../admin/the-admin-app/), [Users and Groups](../../admin/users-and-groups/),
   [Monitoring](../../admin/monitoring/) and [Search and Indexing](../../admin/system/search-and-indexing/).
 - **For the `admin` group only.** A group given Administration screens through the Classic Interface's menus doesn't
-  get the Admin app, and keeps using those screens there.
+  get the Admin app, and, as the Classic Interface is for administrators only, can't use those screens there either.
+  Only members of `admin` administer Healdan.
 - **The Audit Trail names the account acted as.** What someone does in a session opened as another account, as an
   [allowed impersonator](../../user/getting-started/your-profile-and-password/#allowed-impersonators), is listed under
   that account, with nothing of who signed in. A change to an account whose row doesn't name who made it shows "Not

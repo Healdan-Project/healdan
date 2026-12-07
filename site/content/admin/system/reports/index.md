@@ -43,7 +43,8 @@ Each report opens from a menu, and each menu can be given to a group:
 3. Choose the group in **Add Group**, and click **Apply Rights**.
 4. Do the same for **Administration** itself and for **Reports**.
 
-Each menu is checked on its own, so the group needs all three. **Permanently Delete** on Deleted documents also
+Each menu is checked on its own, so the group needs all three. The Classic Interface is for members of `admin` only,
+so a report given to another group reaches only those of its members who are administrators too. **Permanently Delete** on Deleted documents also
 needs **Destroy documents**, which is under Deleted documents in the tree.
 
 Without a deleted-items report, people see only what they deleted themselves, in their own Trash.

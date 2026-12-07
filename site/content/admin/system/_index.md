@@ -19,3 +19,9 @@ administrators have **Settings** and its screens. LogicalDOC's **poweruser** gro
 The server checks the screen's own menu, and lets the group change only the settings that screen shows. A group given
 **Proxy** can't change the storage backends. **Parameters** shows its list to a group given it, but only
 administrators can change the list. Settings no screen shows, such as the database's, stay with administrators.
+
+{{< callout type="info" >}}
+The Classic Interface is for members of `admin` only (see the User Guide's
+[The Classic Interface](../../user/the-classic-interface/)), so a screen given to another group reaches only those of
+its members who are administrators too. Everyone else is sent to the User app.
+{{< /callout >}}
