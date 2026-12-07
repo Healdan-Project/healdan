@@ -50,6 +50,29 @@
   }
 }
 
+/* A third of the track, moving across it while the job runs; standing still in the middle when motion is reduced */
+.indeterminate {
+  width: 33%;
+  margin-inline-start: 33%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indeterminate {
+    margin-inline-start: 0;
+    animation: hd-progress-sweep 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes hd-progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
 .detail {
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);

@@ -927,10 +927,10 @@ with a `DataTransfer` built in the page.
 
 ## Organising
 
-`organising/` is New Folder, rename, move and delete (M6 spec 6.7; folders and Trash spec 7.4 and 7.5).
-`OrganisingProvider` sits in the frame under the filing's and owns what outlives a view: which document's title is a
-field now, and the dialogs that ask (`ConfirmDelete`, `MovePicker`, `NewFolderDialog`) and say what was refused
-(`Refusals`). Views reach it through `useOrganising`, whose `askDelete` and `askMove` take `OrganisingItems`, the
+`organising/` is New Folder, rename, copy, move and delete (M6 spec 6.7; folders and Trash spec 7.4 and 7.5; user app
+gaps spec 7.4). `OrganisingProvider` sits in the frame under the filing's and owns what outlives a view: which document's
+title is a field now, and the dialogs that ask (`ConfirmDelete`, `MovePicker`, `NewFolderDialog`) and say what was refused
+(`Refusals`). Views reach it through `useOrganising`, whose `askDelete`, `askMove` and `askCopy` take `OrganisingItems`, the
 documents and folders together, and `useOrganisingTable(rows, selection)` gives a list its `onRename` (F2), `onDelete`
 and `drag` props and the selected documents and folders for the toolbar's More menu (`actions/MoreMenu.tsx`).
 
@@ -941,8 +941,8 @@ and `drag` props and the selected documents and folders for the toolbar's More m
   was done stays done, and the refusals come back as lines, each the item's name and why, from the catalogue
   (`filing/refusal.ts`: a hold says who holds it, an `already-filed` names the copy).
 - **Deleting folders.** The Delete key on a folder's row or on a folder in the tree, the folder's right-click menu, the
-  tree's ⋯ and the open folder's ⋯ all ask (**Move To…** and **Delete** follow **Rename** in each, and a matter's own
-  folder has neither). For one folder, `canDelete` greys **Delete** out, and `whyNotDelete` says why the key does
+  tree's ⋯ and the open folder's ⋯ all ask (**Move To…**, **Copy To…** and **Delete** follow **Rename** in each, and a
+  matter's own folder has none of them). For one folder, `canDelete` greys **Delete** out, and `whyNotDelete` says why the key does
   nothing, as `whyNotRename` does for F2. In a selection of several, **Delete** stays while anything in it can be
   deleted: a folder that can't makes no call and is a line of `Refusals` with `whyNotDelete`'s reason, while the rest is
   deleted. The question names one item, "Move "Old Drafts" to the Trash?", with what a folder holds
@@ -985,6 +985,22 @@ and `drag` props and the selected documents and folders for the toolbar's More m
   for each such folder, in turn, counting its documents with `GET /folders/{id}/contents`; **Cancel** keeps only that folder
   where it is. The toast names a folder by the name the server answered, which CE changes on its way in when a folder the
   person can't see already has its name.
+- **Copying.** **Copy To…** follows **Move To…** in More, a document's, a folder's and a selection's right-click menus,
+  the tree's ⋯ and the open folder's ⋯ (`DocumentActions.copy`, `FolderChangeItems`, `SelectionMenuItems`), there while
+  anything selected can be copied (`anyCopyable`: a search folder can't). `askCopy` opens `MovePicker` with
+  `mode="copy"`: its title ("Copy "Lease.docx" to…", `copyTitle`, `copy.manyTitle`), **Copy Here**, and the box **Link
+  the copy to the original**, unticked each time, which `onChoose(place, { link })` passes on (a move's is always
+  false). Where nothing can be copied, `whyNotCopyHere` greys Copy Here out by `planCopy` (`actions/copy.ts`), never for
+  "Already there"; a subfolder without `canFile` is a greyed-out choice, "You can't add here", that doesn't open. A
+  second press of the picker's button chooses nothing more. Each item is its own call through `eachItem`
+  (`copyDocument`, `POST /documents/{n}/copy`; `copyFolder`, `POST /folders/{id}/copy`), and while a folder's runs,
+  `@healdan/ui`'s `toastWorking` shows the job with an indeterminate `ProgressBar` (one without `value` and `total`)
+  until it answers. The toast (`toastWithLink`) says what was made, with **Show**: one document's doc #, one folder's
+  counts and its `leftOut`, the copies made without the link asked for (`linked: false`). A refusal is a line of
+  `Refusals` in the copy's words (`copyRefusal`: `cause` `no-write`, `no-download`, `no-add` and `into-top-level`, and a
+  folder copy's `413 too-large`, which isn't a file's), and a folder copy's `failed`, a copied document whose link
+  failed included, are lines in the server's own sentences, which the contract gives to be shown, under "Not
+  Everything Was Copied as Asked". The place's lists are asked again. No Undo.
 - **Dragging rows.** The Table's `drag` prop makes its selectable rows draggable, with the browser's own drag and drop (React
   Aria's would add some 140 kB to the app's chunk of it), so a drag of a selected row carries every selected row, and of another row only that one. A drag carries `ROWS_TYPE` with the documents, and the folders dragged with them, as JSON (`rows.ts`);
   the tree's own folders drag the same way (`Tree`'s `drag` prop), and a matter in it doesn't. `FilingProvider` leaves the
@@ -1000,7 +1016,7 @@ and `drag` props and the selected documents and folders for the toolbar's More m
   `useListing.ts`), and a click opens it. It keeps only the selected rows still listed, so once they're deleted or moved
   F2 and Delete take the focused row.
 
-Test it with `organising/*.test.tsx`; `testing.tsx` has routes for a folder that rename, move, delete and restore as the
+Test it with `organising/*.test.tsx` (copying in `Copy.test.tsx`, and the picker's copy mode in `MovePicker.test.tsx`); `testing.tsx` has routes for a folder that rename, move, delete and restore as the
 server would, a second matter for moves out of a matter, a `DataTransfer` that keeps what a drag writes, and `closeMenu`,
 which waits after Esc for React Aria to give the focus back a frame later, before the next control is pressed. `e2e/organising.spec.ts` does it in a real browser, and `e2e/folders.spec.ts` for renaming folders.
 

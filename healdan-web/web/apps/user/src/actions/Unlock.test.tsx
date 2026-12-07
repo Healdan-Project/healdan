@@ -112,14 +112,14 @@ describe('Unlock', () => {
     const { all, unlocked } = locked({ [letter.docNumber]: lockBy(priya) })
     await renderApp('/folders/7', all)
     fireEvent.contextMenu(await row(/Letter/))
-    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Unlock', 'Rename', 'Move To…', 'Delete', 'Copy Link', 'Add to Favorites'])
+    expect(await menuNames()).toEqual(['Open', 'Preview', 'Open in New Tab', 'Download', 'Unlock', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link', 'Add to Favorites'])
     await closeMenu()
 
     await select(/Letter/)
     // The toolbar's own Check Out stays where it is, greyed out for a lock
     await waitFor(async () => expect(within(await toolbar()).getByRole('button', { name: 'Check Out' }).hasAttribute('disabled')).toBe(true))
     await userEvent.click(within(await toolbar()).getByRole('button', { name: 'More' }))
-    expect(await menuNames()).toEqual(['Unlock', 'Rename', 'Move To…', 'Delete', 'Copy Link'])
+    expect(await menuNames()).toEqual(['Unlock', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Copy Link'])
     await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Unlock' }))
     await waitFor(() => expect(unlocked).toEqual([{ docNumber: letter.docNumber, query: undefined }]))
     expect(await screen.findByText('Unlocked 1 document')).toBeTruthy()

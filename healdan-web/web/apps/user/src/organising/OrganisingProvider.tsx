@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { createContext, useContext, useState, type DragEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { plural, t, toast, toastWithAction } from '@healdan/ui'
+import { plural, t, toast, toastWithAction, toastWithLink, toastWorking } from '@healdan/ui'
+import { anyCopyable, copyDocument, copyFolder, copyRefusal, planCopy, type CopyPlan } from '../actions/copy'
 import { eachItem, nameOf, type ItemDone, type ItemRefusal, type Movable, type OneItem, type OrganisingItems, type RefusalLine } from '../actions/batch'
 import {
   anyMovable,
@@ -21,6 +22,7 @@ import {
 } from '../actions/folders'
 import { moveDocument, planMove, type MovePlan } from '../actions/move'
 import { invalidateDocumentLists } from '../actions/refresh'
+import { docHref, folderHref } from '../addresses'
 import { removeDocument } from '../actions/remove'
 import { carriesRows, ROWS_TYPE, type Place } from '../filing/dropTargets'
 import { refusalText } from '../filing/refusal'
@@ -29,7 +31,7 @@ import { useSelection } from '../selection'
 import { useApi } from '../services'
 import { ConfirmDelete } from './ConfirmDelete'
 import { CrossMatter } from './CrossMatter'
-import { MovePicker } from './MovePicker'
+import { MovePicker, type PickerOptions } from './MovePicker'
 import { NewFolderDialog } from './NewFolder'
 import { Refusals, type RefusalsProps } from './Refusals'
 import { focusIfLost, focusLater, readRows, rowAfterKeys } from './rows'
@@ -61,6 +63,11 @@ export interface Organising {
   askDelete: (items: OrganisingItems) => void
   /** Opens the picker, then moves the folders and documents where it's told, asking first for a folder leaving its matter */
   askMove: (items: OrganisingItems) => void
+  /**
+   * Opens the picker in its copy mode, then copies the folders and documents where it's told, each with its own call, linked
+   * to their originals when its box was ticked (user app gaps spec 7.4)
+   */
+  askCopy: (items: OrganisingItems) => void
   askNewFolder: (parent: Place) => void
   /**
    * Rows dropped on a folder of the tree move there, folders and documents. A drop that doesn't carry them is left alone (the
@@ -108,6 +115,40 @@ function movedText(done: readonly ItemDone<{ name: string }>[], where: string): 
   return plural('move.doneMany', done.length, { folder: where })
 }
 
+/** What a document's or a folder's copy answered */
+type CopyAnswer = { kind: 'document'; copy: S['DocumentCopy'] } | { kind: 'folder'; copy: S['FolderCopy'] }
+
+/** The sentences of a toast, each but the last ending where the next begins, and then Show, the link the toast opens */
+function withShow(sentences: string[]): string {
+  const said = sentences.length > 1 ? `${sentences.join('. ')}.` : sentences.join('')
+  return `${said} [${t('copy.show')}]`
+}
+
+/**
+ * What a copy says it made, and where Show opens it (spec 7.4): one document by the copy's doc #, one folder by its counts
+ * and what was left out, else how many, which opens the place they went to. A copy made without the link asked for says so.
+ */
+function copiedText(done: readonly ItemDone<CopyAnswer>[], place: Place, link: boolean): { text: string; href: string } {
+  const where = place.name || t('move.thisFolder')
+  const [one] = done
+  const unlinked = link ? done.filter((item) => item.answer.kind === 'document' && !item.answer.copy.linked).length : 0
+  const leftOut = done.reduce((sum, item) => sum + (item.answer.kind === 'folder' ? item.answer.copy.leftOut : 0), 0)
+  const sentences: string[] = []
+  let href = folderHref(place.id)
+  if (done.length === 1 && one?.answer.kind === 'document') {
+    sentences.push(t('copy.done', { place: where, number: one.answer.copy.document.docNumber }))
+    href = docHref(one.answer.copy.document.docNumber)
+  } else if (done.length === 1 && one?.answer.kind === 'folder') {
+    const made = one.answer.copy
+    sentences.push(t('copy.doneFolder', { name: made.folder.name, place: where, folders: plural('folders', made.folders), documents: plural('documents', made.documents) }))
+    href = folderHref(made.folder.id)
+  } else if (done.every((item) => item.answer.kind === 'document')) sentences.push(plural('copy.doneMany', done.length, { place: where }))
+  else sentences.push(plural('copy.doneItems', done.length, { place: where }))
+  if (leftOut > 0) sentences.push(plural('copy.leftOut', leftOut))
+  if (unlinked > 0) sentences.push(done.length === 1 ? t('copy.noLink') : plural('copy.noLinkMany', unlinked))
+  return { text: withShow(sentences), href }
+}
+
 /**
  * Renaming documents and folders, moving and deleting folders and documents, and making folders (spec 6.7; folders and
  * Trash spec 7.4, 7.5): what is being renamed, the dialogs that ask and the one that says what was refused. Each item is
@@ -124,6 +165,7 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
   const [renaming, setRenaming] = useState<Renaming | undefined>()
   const [deleting, setDeleting] = useState<OrganisingItems | undefined>()
   const [moving, setMoving] = useState<OrganisingItems | undefined>()
+  const [copying, setCopying] = useState<OrganisingItems | undefined>()
   const [parent, setParent] = useState<Place | undefined>()
   const [refused, setRefused] = useState<Pick<RefusalsProps, 'title' | 'lines'> | undefined>()
   // The question a folder leaving its matter asks before it moves: the folder, the matter it goes into, and its answer
@@ -225,6 +267,65 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
     if (done.length > 0 && next && !dragged) focusLater(next.key)
   }
 
+  /**
+   * Copies the items into the place, each with its own call, one after another, the folders first, as eachItem makes them
+   * (spec 7.4). What can't go there makes no call and is said in Refusals while the rest is copied, as a move's is. A folder's
+   * copy is one request that can take a while, so a toast shows it working until it answers. Then the toast says what was
+   * made, with Show, and Refusals what was refused, and what a folder's copy couldn't make inside it, by the server's own
+   * sentences, which the contract gives to be shown.
+   */
+  async function copy(items: OrganisingItems, place: Place, { link }: PickerOptions) {
+    const plan = planCopy(items, place, me.data?.admin)
+    if (plan.documents.length + plan.folders.length === 0) return nothingCopied(plan.refused, items.documents.length + items.folders.length)
+    const working = plan.folders.length > 0 ? toastWorking(t('copy.working', { name: plan.folders.length === 1 ? (plan.folders[0]?.name ?? '') : plural('folders', plan.folders.length), place: place.name || t('move.thisFolder') })) : undefined
+    let outcome
+    try {
+      outcome = await eachItem<CopyAnswer>(
+        { documents: plan.documents, folders: plan.folders },
+        {
+          document: async (document) => ({ kind: 'document', copy: await copyDocument(api, document.docNumber, place.id, link) }),
+          folder: async (folder) => ({ kind: 'folder', copy: await copyFolder(api, folder.id, place.id, link) }),
+        },
+      )
+    } finally {
+      working?.()
+    }
+    // The place's list, and the tree's folders under it, show what was made
+    if (outcome.done.length > 0) await invalidateDocumentLists(queryClient)
+    if (outcome.done.length > 0) {
+      const said = copiedText(outcome.done, place, link)
+      toastWithLink(said.text, said.href)
+    }
+    const failedInside = outcome.done.flatMap(({ answer }) => {
+      if (answer.kind !== 'folder') return []
+      const made = answer.copy
+      return made.failed.map((failure, i) => ({ key: `f${made.folder.id}-${i}`, name: failure.name, reason: failure.detail }))
+    })
+    const lines = copyLines(items, plan.refused, outcome.refused)
+    if (lines.length + failedInside.length > 0) {
+      const title = failedInside.length > 0 ? t('copy.failedTitle') : items.folders.length > 0 ? t('copy.refusedItemsTitle') : t('copy.refusedTitle')
+      setRefused({ title, lines: [...lines, ...failedInside] })
+    }
+    // The picker that had the focus is gone; the rows stay where they were
+    if (outcome.done.length > 0) focusIfLost()
+  }
+
+  /** Each refusal of a copy as a line of Refusals, in the order the list shows the items, as moveLines does a move's */
+  function copyLines(items: OrganisingItems, early: CopyPlan['refused'], failed: readonly ItemRefusal[]): RefusalLine[] {
+    const lines = new Map<string, RefusalLine>()
+    for (const one of early) lines.set(lineKey(one), { key: lineKey(one), name: nameOf(one), reason: t(one.reason) })
+    for (const one of failed) lines.set(lineKey(one), { key: lineKey(one), name: nameOf(one), reason: copyRefusal(one.error, me.data?.id) })
+    return rowKeys(items).flatMap((key) => lines.get(key) ?? [])
+  }
+
+  /** Nothing to copy: why is said without a dialog, as nothingMoved says it, by the first reason */
+  function nothingCopied(refused: CopyPlan['refused'], count: number) {
+    const [first] = refused
+    if (!first) return
+    if (count === 1 || refused.every((one) => 'document' in one)) toast(t(first.reason))
+    else toast(t('organising.refused', { name: nameOf(first), reason: t(first.reason) }))
+  }
+
   /** Why each refused item wasn't deleted: a folder's line names its readable check-outs under it */
   function deleteRefusals(refusals: readonly (OneItem & { error: unknown })[]): RefusalLine[] {
     return refusals.map((refusal) => {
@@ -313,6 +414,9 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
       }
       setMoving(items)
     },
+    askCopy: (items) => {
+      if (anyCopyable(items)) setCopying(items)
+    },
     askNewFolder: setParent,
     dropRows: (event, place) => {
       if (!carriesRows(Array.from(event.dataTransfer.types))) return
@@ -346,6 +450,18 @@ export function OrganisingProvider({ children }: { children: ReactNode }) {
             const items = moving
             setMoving(undefined)
             void move(items, place)
+          }}
+        />
+      )}
+      {copying && (
+        <MovePicker
+          items={copying}
+          mode="copy"
+          onCancel={() => setCopying(undefined)}
+          onChoose={(place, options) => {
+            const items = copying
+            setCopying(undefined)
+            void copy(items, place, options)
           }}
         />
       )}
