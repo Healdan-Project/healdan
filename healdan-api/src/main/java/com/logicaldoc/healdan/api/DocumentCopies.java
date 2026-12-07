@@ -139,6 +139,20 @@ final class DocumentCopies {
 		} catch (HealdanRuleException e) {
 			throw ApiProblem.conflict("filing-rule", e.getMessage());
 		}
+		checkWrite(target, user);
+	}
+
+	/**
+	 * The Write half of {@link #checkTarget}, which a folder's copy asks of its
+	 * target, whose documents go into folders that follow it
+	 *
+	 * @param target the folder, which the caller can read
+	 * @param user the caller
+	 * @throws ApiProblem {@code 403 forbidden} with {@code cause}
+	 *         {@value #NO_WRITE} without the Write permission on it (D20)
+	 * @throws PersistenceException error at data layer
+	 */
+	static void checkWrite(Folder target, User user) throws PersistenceException {
 		if (!AccessChecks.allowed(user, Permission.WRITE, target))
 			throw ApiProblem.forbidden("You may not file documents into folder %d.".formatted(target.getId()))
 					.with("cause", NO_WRITE);

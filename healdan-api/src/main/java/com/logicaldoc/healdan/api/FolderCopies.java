@@ -52,6 +52,11 @@ import com.logicaldoc.healdan.util.StorageUnreachableException;
  * administrator;</li>
  * <li>{@code 403 forbidden} with {@code cause} {@code no-add} without the Add
  * permission on the target (D20);</li>
+ * <li>{@code 403 forbidden} with {@code cause} {@code no-write} without the
+ * Write permission on the target, when the tree holds a document to copy:
+ * its documents are filed into folders that follow the target, as a
+ * document's copy is filed into it (section 7.1, D20); folders alone need only
+ * Add, as New Folder does;</li>
  * <li>{@code 409 name-taken} when a folder in the target that the caller can
  * see has the folder's name, without regard to case: nothing is renamed on
  * the way in;</li>
@@ -80,7 +85,8 @@ import com.logicaldoc.healdan.util.StorageUnreachableException;
  * alias, a document the caller can't read or download, and a shortcut are
  * left out and counted in {@code leftOut}, without saying which; what is
  * inside a folder left out isn't counted (D18). A document that fails on the
- * way, and a folder that can't be made (with what's inside it), go in
+ * way, a folder that can't be made or is gone by its turn (with what's
+ * inside it), go in
  * {@code failed} by name with the reason, and the copy goes on, so a copy
  * that stops half way leaves what it made.
  */
@@ -97,6 +103,10 @@ final class FolderCopies {
 	/** The {@code failed} reason for a document gone since the tree was read */
 	static final String GONE = "It was deleted, or you lost access to it, while the folder was copied.";
 
+	/** The {@code failed} reason for a folder gone since the tree was read */
+	static final String FOLDER_GONE = "It was deleted, or you lost access to it, while the folder was copied, so "
+			+ "nothing in it was copied.";
+
 	/** The {@code failed} reason for a failure that is no refusal */
 	static final String SERVER_ERROR = "Something went wrong on the server.";
 
@@ -108,6 +118,15 @@ final class FolderCopies {
 
 	/** Test seam: run before each document's copy */
 	static volatile DocumentStep beforeEachDocument;
+
+	/** A step a test runs before each subfolder is read again and made; null otherwise */
+	@FunctionalInterface
+	interface FolderStep {
+		void before(Folder source) throws PersistenceException;
+	}
+
+	/** Test seam: run before each subfolder of the copy is read again and made */
+	static volatile FolderStep beforeEachFolder;
 
 	private FolderCopies() {
 	}
@@ -123,6 +142,9 @@ final class FolderCopies {
 		final List<Document> copies = new ArrayList<>();
 
 		int leftOut;
+
+		/** Whether the documents to copy are more than the limit, where the reading stopped */
+		boolean over;
 	}
 
 	/** What the copy has made so far */
@@ -182,12 +204,20 @@ final class FolderCopies {
 		FolderDAO folders = FolderDAO.get();
 		Folder source = folders.findById(id);
 		Folder target = folders.findById(folderId);
+		int limit = HealdanSettings.get().copyMaxDocuments();
+		Tree tree = new Tree();
+		Node root = gather(source, user, tree, limit);
+		// The documents are filed into folders that follow the target, as a document's copy is filed into it (spec
+		// section 7.1, D20); a copy of folders alone needs only Add, as New Folder does
+		if (!tree.copies.isEmpty())
+			DocumentCopies.checkWrite(target, user);
 		if (FolderRenames.taken(folderId, 0L, source.getName(), user))
 			throw ApiProblem.conflict("name-taken",
 					"Another folder in folder %d is called %s.".formatted(folderId, source.getName()));
-
-		Tree tree = new Tree();
-		Node root = gather(source, user, tree, HealdanSettings.get().copyMaxDocuments());
+		if (tree.over)
+			throw new ApiProblem(413, "too-large",
+					"A folder's copy can take at most %d documents, and this folder holds more that you can copy."
+							.formatted(limit));
 		// The rule's AlreadyFiledException is answered 409 already-filed by the ProblemMapper
 		OncePerMatter.get().checkCopies(tree.copies, target, user);
 
@@ -231,10 +261,9 @@ final class FolderCopies {
 
 	/**
 	 * Reads the folder's tree as the caller may use it: the documents to copy
-	 * and the subfolders to make, each sorted by name, and what's left out
-	 *
-	 * @throws ApiProblem {@code 413 too-large} as soon as the documents to
-	 *         copy are more than the limit
+	 * and the subfolders to make, each sorted by name, and what's left out.
+	 * It stops as soon as the documents to copy are more than the limit,
+	 * which the tree then says ({@code over}).
 	 */
 	private static Node gather(Folder folder, User user, Tree tree, int limit) throws PersistenceException {
 		List<Document> all = DocumentDAO.get().findByFolder(folder.getId(), null);
@@ -248,10 +277,10 @@ final class FolderCopies {
 				tree.leftOut++;
 		}
 		tree.copies.addAll(documents);
-		if (tree.copies.size() > limit)
-			throw new ApiProblem(413, "too-large",
-					"A folder's copy can take at most %d documents, and this folder holds more that you can copy."
-							.formatted(limit));
+		if (tree.copies.size() > limit) {
+			tree.over = true;
+			return new Node(folder, documents, List.of());
+		}
 		documents.sort(Comparator.comparing(Document::getFileName, String.CASE_INSENSITIVE_ORDER)
 				.thenComparingLong(Document::getId));
 
@@ -270,14 +299,19 @@ final class FolderCopies {
 		subfolders.sort(Comparator.comparing(Folder::getName, String.CASE_INSENSITIVE_ORDER)
 				.thenComparingLong(Folder::getId));
 		List<Node> children = new ArrayList<>();
-		for (Folder child : subfolders)
+		for (Folder child : subfolders) {
+			if (tree.over)
+				break;
 			children.add(gather(child, user, tree, limit));
+		}
 		return new Node(folder, documents, children);
 	}
 
 	/**
 	 * Copies the node's documents into the folder made for it, then makes its
-	 * subfolders and fills each in turn
+	 * subfolders and fills each in turn. Each subfolder is read again first: one
+	 * deleted, or taken away from the caller, since the tree was read is
+	 * {@code failed}, as is one that can't be made, and nothing in it is made.
 	 */
 	private static void fill(Node node, Folder made, boolean link, Caller caller, Made counts)
 			throws PersistenceException {
@@ -286,7 +320,15 @@ final class FolderCopies {
 		for (Node child : node.children()) {
 			Folder sub;
 			try {
-				sub = make(child.folder(), made, caller);
+				FolderStep step = beforeEachFolder;
+				if (step != null)
+					step.before(child.folder());
+				Folder source = AccessChecks.readableFolder(child.folder().getId(), caller.user()).orElse(null);
+				if (source == null) {
+					counts.failed.add(new FolderCopy.Failure(child.folder().getName(), FOLDER_GONE));
+					continue;
+				}
+				sub = make(source, made, caller);
 			} catch (PersistenceException | RuntimeException e) {
 				counts.failed.add(new FolderCopy.Failure(child.folder().getName(),
 						reason(e, "folder " + child.folder().getId())));
@@ -334,6 +376,9 @@ final class FolderCopies {
 	private static Folder make(Folder source, Folder parent, Caller caller) throws PersistenceException {
 		FolderDAO folders = FolderDAO.get();
 		Folder full = folders.findById(source.getId(), true);
+		// Deleted since it was read: a 409's sentence, which the failure's reason gives as it is, logging nothing
+		if (full == null || full.getDeleted() != 0)
+			throw ApiProblem.conflict("refused", FOLDER_GONE);
 		Folder vo = new Folder();
 		vo.setName(full.getName());
 		vo.setType(Folder.TYPE_DEFAULT);

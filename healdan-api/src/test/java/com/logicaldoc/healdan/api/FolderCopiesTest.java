@@ -55,13 +55,15 @@ import com.logicaldoc.util.spring.Context;
  * reads, writes, adds and downloads in the Store, but can't read
  * {@code Hidden} (its own permissions grant only Partners) and has no
  * Download on {@code b.pdf} (a row of its own). No Add can do all of that but
- * add. Boss is an admin.
+ * add, and No Write all of it but write. Boss is an admin.
  */
 public class FolderCopiesTest extends ApiTestCase {
 
 	private User clerk;
 
 	private User noAdd;
+
+	private User noWrite;
 
 	private User boss;
 
@@ -91,12 +93,14 @@ public class FolderCopiesTest extends ApiTestCase {
 		FileUtils.deleteDirectory(((FSStore) Store.get()).getRoot());
 		clerk = fx.user("clerk");
 		noAdd = fx.user("noadd");
+		noWrite = fx.user("nowrite");
 		boss = fx.user("boss", "admin");
 		Group partners = fx.group("partners");
 		store = fx.store("Client Work");
 		fx.grant(store, clerk.getUserGroup(), Permission.READ, Permission.WRITE, Permission.ADD,
 				Permission.DOWNLOAD, Permission.PREVIEW);
 		fx.grant(store, noAdd.getUserGroup(), Permission.READ, Permission.WRITE, Permission.DOWNLOAD);
+		fx.grant(store, noWrite.getUserGroup(), Permission.READ, Permission.ADD, Permission.DOWNLOAD);
 		fx.grant(store, partners, Permission.READ, Permission.WRITE, Permission.ADD, Permission.DOWNLOAD);
 		workspace = FolderDAO.get()
 				.findById(fx.matter(fx.client(998, "Healdan"), 1, "Demo", store, "Documents").getFolderId(), true);
@@ -127,6 +131,7 @@ public class FolderCopiesTest extends ApiTestCase {
 	@After
 	public void putBackTheSeam() {
 		FolderCopies.beforeEachDocument = null;
+		FolderCopies.beforeEachFolder = null;
 		DocumentLinks.beforeLinkStored = null;
 	}
 
@@ -212,6 +217,25 @@ public class FolderCopiesTest extends ApiTestCase {
 		assertEquals("forbidden", refused.code());
 		assertEquals("no-add", refused.json().path("cause").textValue());
 		before.assertUnchanged();
+	}
+
+	@Test
+	public void needsWriteOnTheTargetForDocuments() throws Exception {
+		Folder empty = fx.folder(documents, "Empty");
+		fx.folder(empty, "Inside");
+		String as = signIn(noWrite);
+		DbSnapshot before = fx.snapshot();
+
+		ApiResponse refused = copy(oldDrafts, filed.getId(), null, as);
+
+		assertEquals(refused.toString(), 403, refused.status());
+		assertEquals("forbidden", refused.code());
+		assertEquals("no-write", refused.json().path("cause").textValue());
+		before.assertUnchanged();
+		// Folders alone need only Add, as New Folder does
+		ApiResponse folders = copy(empty, filed.getId(), null, as);
+		assertEquals(folders.toString(), 201, folders.status());
+		assertEquals(2, folders.json().path("folders").asInt());
 	}
 
 	@Test
@@ -366,6 +390,70 @@ public class FolderCopiesTest extends ApiTestCase {
 		assertEquals("a.docx", answer.path("failed").get(0).path("name").textValue());
 		assertEquals("The file of document #%s is missing from storage.".formatted(a.getCustomId()),
 				answer.path("failed").get(0).path("detail").textValue());
+	}
+
+	@Test
+	public void aSubfolderDeletedMeanwhileIsReported() throws Exception {
+		upload(sub, "d.txt", "the d file".getBytes(StandardCharsets.UTF_8));
+		FolderCopies.beforeEachFolder = source -> {
+			if ("Sub".equals(source.getName())) {
+				jdbc().update("update ld_folder set ld_deleted = 1 where ld_id = ?", source.getId());
+				Context.get(CacheEvictor.class).evictFolders(List.of(source.getId()));
+			}
+		};
+
+		ApiResponse response = copy(oldDrafts, filed.getId(), null, token);
+
+		assertEquals(response.toString(), 201, response.status());
+		JsonNode answer = response.json();
+		assertEquals(1, answer.path("folders").asInt());
+		assertEquals(1, answer.path("documents").asInt());
+		assertEquals(1, answer.path("failed").size());
+		assertEquals("Sub", answer.path("failed").get(0).path("name").textValue());
+		assertEquals(FolderCopies.FOLDER_GONE, answer.path("failed").get(0).path("detail").textValue());
+		long copyId = answer.path("folder").path("id").asLong();
+		assertEquals(List.of(), children(copyId));
+		assertEquals(List.of("a.docx"), documentNames(copyId));
+	}
+
+	@Test
+	public void aSubfolderThatCantBeMadeIsReportedWithNothingInside() throws Exception {
+		upload(sub, "d.txt", "the d file".getBytes(StandardCharsets.UTF_8));
+		fx.folder(sub, "Deeper");
+		FolderCopies.beforeEachFolder = source -> {
+			if ("Sub".equals(source.getName()))
+				throw new IllegalStateException("Can't create", new HealdanVetoException("Refused by the test."));
+		};
+
+		ApiResponse response = copy(oldDrafts, filed.getId(), null, token);
+
+		assertEquals(response.toString(), 201, response.status());
+		JsonNode answer = response.json();
+		assertEquals(1, answer.path("folders").asInt());
+		assertEquals(1, answer.path("documents").asInt());
+		assertEquals(1, answer.path("failed").size());
+		assertEquals("Sub", answer.path("failed").get(0).path("name").textValue());
+		assertEquals("Refused by the test.", answer.path("failed").get(0).path("detail").textValue());
+		long copyId = answer.path("folder").path("id").asLong();
+		assertEquals(List.of(), children(copyId));
+		// Neither d.txt nor Deeper was made anywhere
+		assertEquals(1, count("select count(*) from ld_document where ld_filename = 'd.txt' and ld_deleted = 0"));
+		assertEquals(1, count("select count(*) from ld_folder where ld_name = 'Deeper' and ld_deleted = 0"));
+	}
+
+	@Test
+	public void aHiddenFolderIsLeftOut() throws Exception {
+		Folder secret = fx.folder(oldDrafts, "Secret");
+		jdbc().update("update ld_folder set ld_hidden = 1 where ld_id = ?", secret.getId());
+		Context.get(CacheEvictor.class).evictFolders(List.of(secret.getId()));
+
+		ApiResponse response = copy(oldDrafts, filed.getId(), null, token);
+
+		assertEquals(response.toString(), 201, response.status());
+		assertEquals(3, response.json().path("leftOut").asInt());
+		long copyId = response.json().path("folder").path("id").asLong();
+		assertEquals(List.of("Sub"), children(copyId));
+		assertFalse(response.text().contains("Secret"));
 	}
 
 	@Test

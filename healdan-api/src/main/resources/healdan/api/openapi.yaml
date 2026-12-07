@@ -2697,7 +2697,10 @@ paths:
            admins-only` with `cause` `into-top-level` into a matter's own
            folder, unless the caller is an administrator.
         5. `403 forbidden` with `cause` `no-add` without the Add permission
-           on the folder it goes into.
+           on the folder it goes into, then with `cause` `no-write` without
+           the Write permission on it when the folder holds a document the
+           caller can copy, as `copyDocument` needs it. A copy of folders
+           alone needs only Add.
         6. `409 name-taken` when another folder in the folder it goes into
            that the caller can see has its name, compared without regard to
            case: a hidden folder, or one the caller can't read, doesn't
@@ -3469,9 +3472,10 @@ components:
             `copyDocument`'s `forbidden` for a permission: no Download on the
             document (`no-download`) or no Write on the folder the copy goes
             into (`no-write`).
-            For `copyFolder`'s `forbidden`, no Add on the folder the copy goes
-            into (`no-add`), and its `admins-only`, a copy into a matter's top
-            level (`into-top-level`).
+            For `copyFolder`'s `forbidden`, no Add (`no-add`) or no Write
+            (`no-write`) on the folder the copy goes into, and its
+            `admins-only`, a copy into a matter's top level
+            (`into-top-level`).
         document:
           $ref: '#/components/schemas/DocumentView'
           description: |
@@ -4565,7 +4569,8 @@ components:
           type: array
           description: |
             The documents that couldn't be copied, and any folder that
-            couldn't be made (with what's inside it), each by name with the
+            couldn't be made or was gone by its turn (with what's inside it,
+            which isn't made), each by name with the
             reason; and a copied document whose link to its source couldn't
             be made. Empty when everything was made.
           items:

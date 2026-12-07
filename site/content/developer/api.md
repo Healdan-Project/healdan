@@ -859,8 +859,9 @@ Document](#copying-a-document) copies one. With `"link": true`, each copy is lin
 What you can't use is left out and counted in `leftOut`, without saying which: a folder you can't read (what's inside
 it isn't counted), a document you can't read or download, a search folder, a folder alias and a shortcut. A document
 that fails on the way, such as one whose file is missing from storage, goes in `failed` as `{"name", "detail"}` and
-the copy goes on, so a copy that stops half way leaves what it made; so does a folder that can't be made, with what's
-inside it. A copied document whose link can't be made stands, and is in `failed` too, saying so.
+the copy goes on, so a copy that stops half way leaves what it made; so does a folder that can't be made, or that was
+deleted or closed to you before its turn, and nothing inside it is made. A copied document whose link can't be made
+stands, and is in `failed` too, saying so.
 
 The checks run in this order, and the first that fails gives the answer, making nothing:
 
@@ -870,13 +871,15 @@ The checks run in this order, and the first that fails gives the answer, making 
    folder itself or inside it (`409 not-copyable`);
 4. a folder it goes into that holds no folders, a Store or a search folder (`409 filing-rule`), and a matter's own
    folder, unless you're an administrator (`403 admins-only`, with `cause` `into-top-level`);
-5. the Add permission on the folder it goes into (`403 forbidden`, with `cause` `no-add`);
+5. the Add permission on the folder it goes into (`403 forbidden`, with `cause` `no-add`), then the Write permission
+   on it when the folder holds a document you can copy, as copying a document needs (`403 forbidden`, with `cause`
+   `no-write`); a copy of folders alone needs only Add;
 6. a folder there that you can see with its name, compared without regard to case (`409 name-taken`): nothing is
    renamed on the way in, so a copy into its own parent is refused;
 7. more documents you can copy than the limit, 200 unless an administrator sets `copy.maxDocuments` in `hd_setting`
    (`413 too-large`); what's left out doesn't count;
 8. an email that would be copied that the target matter already holds, or two that would be copied that are the same
-   message (`409 already-filed`, with the copy as `document`). Only the emails you can read and download count.
+   message (`409 already-filed`, with the copy as `document`); only the emails you can read and download count;
 9. one of Healdan's rules refusing the new folder (`409 refused`).
 
 The copy is one request, which runs until everything is made: 200 documents can take a while.
