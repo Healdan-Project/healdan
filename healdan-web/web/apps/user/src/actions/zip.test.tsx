@@ -89,6 +89,32 @@ describe('the Download icon', () => {
     expect(launchDownload).not.toHaveBeenCalled()
   })
 
+  it('shows the signed-out page, and nothing else, when the plan finds the session has ended', async () => {
+    await renderApp('/folders/7', zipRoutes(problem(401, 'unauthenticated')))
+    await select(/Letter/, /Plan/)
+    await userEvent.click(await download('Download as ZIP'))
+
+    // The API client hands the 401 to the signed-out state, whose page says so itself: no toast says it again
+    expect(await screen.findByRole('heading', { level: 1, name: "You've been signed out." })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull()
+    expect(launchDownload).not.toHaveBeenCalled()
+  })
+
+  it('says something went wrong when the plan gets no answer, and starts nothing', async () => {
+    await renderApp(
+      '/folders/7',
+      zipRoutes(() => {
+        throw new TypeError('Failed to fetch')
+      }),
+    )
+    await select(/Letter/, /Plan/)
+    await userEvent.click(await download('Download as ZIP'))
+
+    expect(await screen.findByText('Something went wrong.')).toBeTruthy()
+    expect(screen.queryByText(/^Downloaded/)).toBeNull()
+    expect(launchDownload).not.toHaveBeenCalled()
+  })
+
   it("says a refusal the ZIP's frame shows, as the app says a download's", async () => {
     await renderApp('/folders/7', zipRoutes())
     await select(/Letter/, /Plan/)

@@ -153,7 +153,7 @@ describe('The ways in to deleting a folder', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it("shows neither Move To… nor Delete for a matter's own folder", async () => {
+  it("shows only Rename and Download as ZIP in a matter's own folder's ⋯, no Move To… or Delete", async () => {
     await renderApp('/folders/110', { ...routes().all, 'GET /v1/folders/110/children': children([]) })
     fireEvent.click(await within(main()).findByRole('button', { name: 'More for 1001.1 – Charter Dispute' }))
     // Download as ZIP takes the whole matter (user app gaps spec 8.4)

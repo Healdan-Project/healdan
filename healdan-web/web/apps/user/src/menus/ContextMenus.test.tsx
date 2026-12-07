@@ -52,7 +52,7 @@ describe("a document row's menu", () => {
     expect(selectedRows()).toEqual(['d10433'])
   })
 
-  it('keeps a selection it’s inside, and then enables only what takes several: Move To… and Delete', async () => {
+  it('keeps a selection it’s inside, and then enables only what takes several: Download as ZIP, Move To…, Copy To… and Delete', async () => {
     await renderApp('/folders/7', routes().all)
     await select(/Lease/, /Plan/)
     fireEvent.contextMenu(await row(/Plan/))

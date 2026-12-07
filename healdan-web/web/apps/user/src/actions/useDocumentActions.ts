@@ -116,7 +116,7 @@ export function useDocumentActions({ document, documents, folders = [], preview 
     preview: { id: 'preview', label: t('preview.button'), icon: 'eye', isDisabled: preview === undefined, perform: () => preview !== undefined && quickLook.open(preview) },
     // One document alone downloads its file, as it always has; several, or a folder, are one ZIP
     download:
-      documents.length + folders.length > 1 || folders.length > 0
+      documents.length > 1 || folders.length > 0
         ? zip
         : { id: 'download', label: t('details.download'), icon: 'download', isDisabled: !may, perform: () => document && app.download(document) },
     // Check Out and Release share the toolbar's button, which turns from one to the other while it's pending

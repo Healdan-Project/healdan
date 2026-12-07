@@ -45,6 +45,10 @@ You need the Download permission on each document. One you can't download, or on
 out, and the app's message says how many were, never which: "Downloaded Documents.zip: 12 documents. 2 were left out,
 as you can't download them." If you can't download any of them, nothing is saved and the app says so.
 
+That message comes as the download starts, before your browser has the file. If the server then refuses it, or it
+fails part-way, your browser's own list of downloads is what tells you. Firefox doesn't tell the app that a download
+was refused, so there nothing is saved and the app says nothing more.
+
 You can select folders with the documents: see [A Whole Folder](#a-whole-folder).
 
 ### The Limits
