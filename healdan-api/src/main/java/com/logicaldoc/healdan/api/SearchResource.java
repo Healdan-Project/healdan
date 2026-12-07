@@ -5,14 +5,21 @@ package com.logicaldoc.healdan.api;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+
+import javax.sql.DataSource;
 
 import org.apache.commons.lang.StringUtils;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
@@ -41,8 +48,10 @@ import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.matter.MatterLocator;
+import com.logicaldoc.healdan.matter.MatterLocator.Located;
 import com.logicaldoc.healdan.search.MatterSearch;
 import com.logicaldoc.healdan.security.AccessChecks;
+import com.logicaldoc.util.spring.Context;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -72,6 +81,9 @@ public class SearchResource {
 
 	/** The most hits a search looks at; a page beyond them is empty */
 	static final int MAX_WINDOW = 10000;
+
+	/** The most hits checked together, and ids per query */
+	private static final int CHUNK = 500;
 
 	/**
 	 * The hits a document search reads at least, so that a first page knows its
@@ -204,25 +216,35 @@ public class SearchResource {
 		boolean complete;
 		// Each hit is checked once, however often the window grows
 		Map<Long, Optional<Found>> checked = new HashMap<>();
+		List<Object> items;
 		while (true) {
-			options.setMaxHits((int) window);
-			List<Hit> hits = search.search();
-			shown = shown(hits, options.getType(), user, wanted, checked, within);
-			// Fewer hits than asked for: the search has no more. A matters or clients search also says whether it had
-			// more, so one that fills its window exactly is complete too; CE's folder search never says.
-			complete = hits.size() < window || search instanceof MatterSearch && !search.isMoreHitsPresent();
-			if (shown.size() >= wanted || complete || window >= MAX_WINDOW)
-				break;
-			window = Math.min(window * 2, MAX_WINDOW);
-		}
-		if (sort != null)
-			shown = sorted(shown, sort, descending);
+			while (true) {
+				options.setMaxHits((int) window);
+				List<Hit> hits = search.search();
+				shown = shown(hits, options.getType(), user, wanted, checked, within);
+				// Fewer hits than asked for: the search has no more. A matters or clients search also says whether it
+				// had more, so one that fills its window exactly is complete too; CE's folder search never says.
+				complete = hits.size() < window || search instanceof MatterSearch && !search.isMoreHitsPresent();
+				if (shown.size() >= wanted || complete || window >= MAX_WINDOW)
+					break;
+				window = Math.min(window * 2, MAX_WINDOW);
+			}
+			if (sort != null)
+				shown = sorted(shown, sort, descending);
 
-		int from = (int) Math.min(paging.offset(), shown.size());
-		int to = (int) Math.min((long) paging.offset() + paging.limit(), shown.size());
-		List<Object> items = new ArrayList<>();
-		for (Found found : shown.subList(from, to))
-			view(found, user).ifPresent(items::add);
+			// The page from the offset; a hit whose view is empty, such as a folder deleted since it was checked,
+			// gives its place to the next, so that a short page still means the last
+			items = new ArrayList<>();
+			for (int i = (int) Math.min(paging.offset(), shown.size()); i < shown.size()
+					&& items.size() < paging.limit(); i++)
+				view(shown.get(i), user).ifPresent(items::add);
+			// Without a sort the hits found end at the page's end: a page left short while the search has more
+			// reads that many further
+			if (items.size() >= paging.limit() || complete || shown.size() < wanted || wanted >= MAX_WINDOW)
+				break;
+			wanted = Math.min(wanted + paging.limit() - items.size(), MAX_WINDOW);
+			window = Math.max(window, wanted);
+		}
 		Long total = sort != null && complete ? (long) shown.size() : null;
 		Long totalAtLeast = sort != null && !complete ? (long) shown.size() : null;
 		return new SearchPage(List.copyOf(items), paging.offset(), paging.limit(), total, totalAtLeast, null);
@@ -231,17 +253,18 @@ public class SearchResource {
 	/**
 	 * A hit the caller may see
 	 *
-	 * @param folder the folder, in the folders scope; null in the matters and
-	 *        clients scopes
+	 * @param folderId the folder's id, in the folders scope; null in the
+	 *        matters and clients scopes
+	 * @param name the folder's name, in the folders scope; null in the others
 	 * @param matter in those scopes, the matter; in the folders scope, the
 	 *        matter the folder is or is inside, or null for none, as for a
 	 *        Store
 	 */
-	private record Found(Folder folder, Matter matter) {
+	private record Found(Long folderId, String name, Matter matter) {
 
 		/** @return the id of the folder or matter, as its view's {@code id} */
 		long id() {
-			return folder != null ? folder.getId() : matter.getId();
+			return folderId != null ? folderId : matter.getId();
 		}
 	}
 
@@ -285,26 +308,36 @@ public class SearchResource {
 		default -> throw new IllegalArgumentException("Only a document search sorts by " + sort);
 		};
 
-		// Read once per client, however many of its matters there are, a client that isn't found too
-		Map<Long, Client> clients = new HashMap<>();
+		// Every client at once, however many of its matters there are; a deleted one is none
+		Map<Long, Client> clients = clients(
+				shown.stream().map(Found::matter).filter(Objects::nonNull).map(Matter::getClientId).toList());
 		List<Keyed> keyed = new ArrayList<>(shown.size());
 		for (Found found : shown) {
 			Matter matter = found.matter();
-			Client client = null;
-			if (matter != null) {
-				long clientId = matter.getClientId();
-				if (!clients.containsKey(clientId))
-					clients.put(clientId, ClientDAO.get().findById(clientId));
-				client = clients.get(clientId);
-			}
+			Client client = matter != null ? clients.get(matter.getClientId()) : null;
 			// Only the folders scope's hits are folders; the resource refuses a Title sort in the others
-			String text = sort == Sort.CLIENT ? (client != null ? client.getName() : null)
-					: (found.folder() != null ? found.folder().getName() : null);
+			String text = sort == Sort.CLIENT ? (client != null ? client.getName() : null) : found.name();
 			keyed.add(new Keyed(found, text != null ? text.toLowerCase(Locale.ROOT) : null,
 					client != null ? client.getNumber() : null, matter != null ? matter.getNumber() : null));
 		}
 		keyed.sort(order.thenComparing(k -> k.found().id(), numbers));
 		return keyed.stream().map(Keyed::found).toList();
+	}
+
+	/**
+	 * @param ids clients' ids
+	 * @return the live clients among them, by id, in a query per
+	 *         {@value #CHUNK} ids, as {@code ClientDAO.findById} finds each
+	 */
+	private static Map<Long, Client> clients(Collection<Long> ids) throws PersistenceException {
+		List<Long> distinct = new ArrayList<>(new LinkedHashSet<>(ids));
+		Map<Long, Client> clients = new HashMap<>();
+		for (int from = 0; from < distinct.size(); from += CHUNK)
+			for (Client client : ClientDAO.get().findByWhere("_entity.id in (:ids)",
+					Map.of("ids", List.copyOf(distinct.subList(from, Math.min(from + CHUNK, distinct.size())))),
+					null, null))
+				clients.put(client.getId(), client);
+		return clients;
 	}
 
 	/**
@@ -357,7 +390,12 @@ public class SearchResource {
 	}
 
 	/**
-	 * @param wanted how many to find; the hits after them aren't checked
+	 * Checks the hits in order, in bulk: the first hit not checked yet and up
+	 * to {@value #CHUNK} after it that aren't either, in a few queries
+	 * ({@link #check}), until {@code wanted} are found.
+	 *
+	 * @param wanted how many to find; the hits after them, beyond their
+	 *        chunk, aren't checked
 	 * @param checked what earlier windows found for each hit, by id; this
 	 *        window's answers are added
 	 * @param within the folder the hits must be inside, or null
@@ -367,45 +405,68 @@ public class SearchResource {
 	private static List<Found> shown(List<Hit> hits, int type, User user, long wanted,
 			Map<Long, Optional<Found>> checked, Long within) throws PersistenceException {
 		List<Found> shown = new ArrayList<>();
-		for (Hit hit : hits) {
-			if (shown.size() >= wanted)
-				break;
-			Optional<Found> found = checked.get(hit.getId());
-			if (found == null) {
-				found = check(hit, type, user, within);
-				checked.put(hit.getId(), found);
+		for (int i = 0; i < hits.size() && shown.size() < wanted; i++) {
+			long id = hits.get(i).getId();
+			if (!checked.containsKey(id)) {
+				Set<Long> chunk = new LinkedHashSet<>();
+				for (int next = i; next < hits.size() && chunk.size() < CHUNK; next++)
+					if (!checked.containsKey(hits.get(next).getId()))
+						chunk.add(hits.get(next).getId());
+				checked.putAll(check(chunk, type, user, within));
 			}
-			found.ifPresent(shown::add);
+			checked.get(id).ifPresent(shown::add);
 		}
 		return shown;
 	}
 
 	/**
-	 * @return the matter or folder the hit is, with the folder's matter, if
-	 *         the caller may see it and, with {@code within}, it is inside that
-	 *         folder at any depth
+	 * Each hit's answer, as a folder listing checks its rows: the readable
+	 * folders ({@link AccessChecks#readableFolderIds}), then in the matters
+	 * and clients scopes their matters ({@link MatterDAO#findByFolderIds}),
+	 * and in the folders scope where each sits ({@link MatterLocator#locateAll}).
+	 *
+	 * @param ids the hits' ids
+	 * @return for each hit, the matter or folder it is, with the folder's
+	 *         matter, if the caller may see it and, with {@code within}, it is
+	 *         inside that folder at any depth; otherwise empty
 	 */
-	private static Optional<Found> check(Hit hit, int type, User user, Long within) throws PersistenceException {
+	private static Map<Long, Optional<Found>> check(Collection<Long> ids, int type, User user, Long within)
+			throws PersistenceException {
+		Map<Long, Optional<Found>> answers = new HashMap<>();
+		for (long id : ids)
+			answers.put(id, Optional.empty());
+		Set<Long> readable = AccessChecks.readableFolderIds(ids, user);
 		if (type == HealdanConstants.SEARCH_MATTERS || type == HealdanConstants.SEARCH_CLIENTS) {
-			Matter matter = MatterDAO.get().findByFolderId(hit.getId());
-			return matter != null && AccessChecks.readableFolder(hit.getId(), user).isPresent()
-					? Optional.of(new Found(null, matter))
-					: Optional.empty();
+			for (Matter matter : MatterDAO.get().findByFolderIds(readable).values())
+				answers.put(matter.getFolderId(), Optional.of(new Found(null, null, matter)));
+			return answers;
 		}
-		Optional<Folder> folder = AccessChecks.readableFolder(hit.getId(), user);
+
 		// The API shows folders inside Stores only, and no aliases
-		if (folder.isEmpty() || folder.get().getDeleted() != 0 || folder.get().getType() == Folder.TYPE_ALIAS)
-			return Optional.empty();
-		FolderPosition position = MatterLocator.get().locate(folder.get());
-		return position.isUnderAStore() && (within == null || folder.get().getId() != within
-				&& FolderDAO.get().isInPath(within, folder.get().getId()))
-						? Optional.of(new Found(folder.get(), position.matter()))
-						: Optional.empty();
+		Map<Long, String> names = new HashMap<>();
+		List<Long> listed = new ArrayList<>(readable);
+		NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(Context.get(DataSource.class));
+		for (int from = 0; from < listed.size(); from += CHUNK)
+			jdbc.query("select ld_id, ld_name from ld_folder where ld_id in (:ids) and ld_type <> :alias",
+					Map.of("ids", listed.subList(from, Math.min(from + CHUNK, listed.size())), "alias",
+							Folder.TYPE_ALIAS),
+					rs -> {
+						names.put(rs.getLong(1), rs.getString(2));
+					});
+		for (Map.Entry<Long, Located> entry : MatterLocator.get().locateAll(names.keySet()).entrySet()) {
+			long id = entry.getKey();
+			FolderPosition position = entry.getValue().position();
+			if (position.isUnderAStore() && (within == null || id != within && entry.getValue().isInside(within)))
+				answers.put(id, Optional.of(new Found(id, names.get(id), position.matter())));
+		}
+		return answers;
 	}
 
 	private static Optional<Object> view(Found found, User user) throws PersistenceException {
-		if (found.folder() == null)
+		if (found.folderId() == null)
 			return Optional.of(ApiViews.matter(found.matter(), null));
-		return ApiViews.folder(found.folder(), user).map(Object.class::cast);
+		// Read for the page alone; one deleted since it was checked is left out
+		Folder folder = FolderDAO.get().findById(found.folderId());
+		return folder != null ? ApiViews.folder(folder, user).map(Object.class::cast) : Optional.empty();
 	}
 }

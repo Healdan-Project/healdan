@@ -31,8 +31,12 @@ import java.util.function.Predicate;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.Level;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.document.Document;
@@ -61,6 +65,8 @@ import com.logicaldoc.healdan.search.ClientSearch;
 import com.logicaldoc.healdan.search.ExtensionFilteredSearch;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.BulkHits;
+import com.logicaldoc.healdan.support.LogCapture;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * {@code GET /v1/search} (spec section 6.3): the old search box's scopes, the
@@ -465,6 +471,138 @@ public class SearchResourceTest extends ApiTestCase {
 			assertEquals(sort, byId, sortedIds("scope=folders&q=appeal&sort=" + sort, token, 2));
 			assertEquals(sort, reversed(byId), sortedIds("scope=folders&q=appeal&sort=" + sort + "&order=desc", token, 2));
 		}
+	}
+
+	/**
+	 * A sorted search checks its window in bulk and shows a non-admin what
+	 * one-at-a-time checks did: through each folder's own ACL or the folder
+	 * it follows, so nothing below a folder only the admin reads, and in no
+	 * matter of a Store the clerk can't read; and to no one an alias, a
+	 * template's folder or one outside the Stores
+	 */
+	@Test
+	public void testASortedSearchShowsANonAdminWhatTheyMayRead() throws Exception {
+		Folder open = fx.folder(documents, "Brief Open");
+		Folder deep = fx.folder(fx.folder(documents, "Sub"), "brief deep");
+		Folder other = fx.folder(otherDocuments, "Brief Other");
+		Folder privileged = fx.folder(privileged(), "Brief Privileged");
+		Folder firm = fx.store("Firm");
+		Matter firmMatter = fx.matter(fx.client(999, "Firm Partners"), 1, "Firm Matter", firm, "Brief Firm");
+		Folder inFirm = FolderDAO.get().findByName(FolderDAO.get().findById(firmMatter.getFolderId()), "Brief Firm",
+				Tenant.DEFAULT_ID, true).get(0);
+		fx.legacyAlias(documents, "Brief Alias", open);
+		fx.folder(FolderDAO.get().findById(HealdanSettings.get().templatesStoreId()), "Brief Template");
+		fx.folder(FolderDAO.get().findById(Folder.DEFAULTWORKSPACEID), "Brief Loose");
+		String clerkToken = signIn(clerk);
+		String adminToken = signInAdmin();
+
+		// By name ignoring case; then by matter, 998.1 before 998.2 before 999.1
+		assertEquals(List.of(deep.getId(), open.getId(), other.getId()),
+				sortedIds("scope=folders&q=brief&sort=title", clerkToken, 3));
+		assertEquals(List.of(deep.getId(), open.getId(), other.getId()),
+				sortedIds("scope=folders&q=brief&sort=matter", clerkToken, 3));
+		assertEquals(List.of(other.getId(), open.getId(), deep.getId()),
+				sortedIds("scope=folders&q=brief&sort=matter&order=desc", clerkToken, 3));
+		assertEquals(List.of(deep.getId(), open.getId()),
+				sortedIds("scope=folders&q=brief&sort=title&within=" + workspace.getId(), clerkToken, 2));
+		assertEquals(Set.of(deep.getId(), open.getId(), other.getId()),
+				new HashSet<>(ids(items("scope=folders&q=brief", clerk))));
+		assertEquals(List.of(), sortedIds("scope=folders&q=brief&sort=title", signIn(outsider), 0));
+
+		assertEquals(List.of(deep.getId(), inFirm.getId(), open.getId(), other.getId(), privileged.getId()),
+				sortedIds("scope=folders&q=brief&sort=title", adminToken, 5));
+		assertEquals(List.of(deep.getId(), open.getId(), privileged.getId(), other.getId(), inFirm.getId()),
+				sortedIds("scope=folders&q=brief&sort=matter", adminToken, 5));
+
+		// The matters and clients scopes: the Firm's matter is the admin's alone
+		assertEquals(List.of(), sortedIds("scope=matters&q=firm&sort=matter", clerkToken, 0));
+		assertEquals(List.of(firmMatter.getId()), sortedIds("scope=matters&q=firm&sort=matter", adminToken, 1));
+		assertEquals(List.of(), sortedIds("scope=clients&q=partners&sort=client", clerkToken, 0));
+		assertEquals(List.of(firmMatter.getId()), sortedIds("scope=clients&q=partners&sort=client", adminToken, 1));
+	}
+
+	/**
+	 * Copies a folder row with JDBC, as a firm's many folders of one name
+	 *
+	 * @return the copies' ids, in order
+	 */
+	private List<Long> folderCopies(Folder template, int count, IntFunction<String> names) {
+		Map<String, Object> row = jdbc().queryForMap("select * from ld_folder where ld_id = ?", template.getId());
+		List<String> columns = new ArrayList<>(row.keySet());
+		long first = jdbc().queryForObject("select max(ld_id) from ld_folder", Long.class) + 100_000;
+		String path = (String) row.get("ld_path");
+		List<Long> ids = new ArrayList<>();
+		List<Object[]> rows = new ArrayList<>();
+		for (int i = 0; i < count; i++) {
+			long id = first + i;
+			ids.add(id);
+			Map<String, Object> copy = new HashMap<>(row);
+			copy.put("ld_id", id);
+			copy.put("ld_name", names.apply(i));
+			if (path != null)
+				copy.put("ld_path", path.substring(0, path.lastIndexOf('/') + 1) + id);
+			rows.add(columns.stream().map(copy::get).toArray());
+		}
+		jdbc().batchUpdate("insert into ld_folder (" + String.join(", ", columns) + ") values ("
+				+ String.join(", ", Collections.nCopies(columns.size(), "?")) + ")", rows);
+		return ids;
+	}
+
+	/**
+	 * @return how many statements were sent while the query was answered:
+	 *         those Hibernate prepared (the one-at-a-time checks read each
+	 *         hit's matter with one, and those of the folders it is in, unless
+	 *         cached), then those sent through Spring's {@code JdbcTemplate},
+	 *         which the bulk checks and the settings use, by the line it logs
+	 *         at debug for each
+	 */
+	private long[] statements(String query, String token) {
+		Statistics statistics = Context.get(SessionFactory.class).getStatistics();
+		boolean enabled = statistics.isStatisticsEnabled();
+		statistics.setStatisticsEnabled(true);
+		try (LogCapture jdbc = LogCapture.of(JdbcTemplate.class, Level.DEBUG)) {
+			statistics.clear();
+			page(query, token);
+			return new long[] { statistics.getPrepareStatementCount(),
+					jdbc.lines().stream()
+							.filter(line -> line.startsWith("DEBUG Executing prepared SQL statement")
+									|| line.startsWith("DEBUG Executing SQL query")
+									|| line.startsWith("DEBUG Executing SQL statement"))
+							.count() };
+		} finally {
+			statistics.setStatisticsEnabled(enabled);
+		}
+	}
+
+	/**
+	 * Issue #317: a sorted search checks every hit of its window, up to
+	 * 10,000, so it checks them in bulk, a few statements for every 500 hits.
+	 * One at a time, each of the 3,000 folders here took a statement of its
+	 * own and about 0.7 ms.
+	 */
+	@Test
+	public void testASortedSearchChecksItsWindowInBulk() throws Exception {
+		Folder template = fx.folder(documents, "Correspondence 0000");
+		List<Long> copies = folderCopies(template, 3000, i -> "Correspondence %04d".formatted(i + 1));
+		String clerkToken = signIn(clerk);
+		String adminToken = signInAdmin();
+
+		JsonNode first = page("scope=folders&q=correspondence&sort=title&limit=100", clerkToken);
+		assertEquals(3001, first.path("total").asLong());
+		assertEquals(template.getId(), first.path("items").get(0).path("id").asLong());
+		assertEquals(copies.get(0).longValue(), first.path("items").get(1).path("id").asLong());
+		JsonNode last = page("scope=folders&q=correspondence&sort=title&order=desc&limit=1", adminToken);
+		assertEquals(copies.get(copies.size() - 1).longValue(), last.path("items").get(0).path("id").asLong());
+
+		for (String query : List.of("scope=folders&q=correspondence&sort=title&limit=1",
+				"scope=folders&q=correspondence&sort=matter&offset=2000&limit=1",
+				"scope=folders&q=correspondence&offset=2999&limit=1"))
+			for (String token : List.of(clerkToken, adminToken)) {
+				long[] statements = statements(query, token);
+				assertTrue(query + ": Hibernate " + statements[0], statements[0] < 100);
+				// Some there must be, so a change in what Spring logs fails here rather than counting nothing
+				assertTrue(query + ": JDBC " + statements[1], statements[1] > 0 && statements[1] < 100);
+			}
 	}
 
 	private static List<Long> matterIds(SearchPage page) {

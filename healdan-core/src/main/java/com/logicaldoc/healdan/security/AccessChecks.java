@@ -4,8 +4,10 @@
 package com.logicaldoc.healdan.security;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -151,6 +153,41 @@ public final class AccessChecks {
 		if (folder == null || folder.getDeleted() != 0 || !FolderDAO.get().isReadAllowed(folderId, user.getId()))
 			return Optional.empty();
 		return Optional.of(folder);
+	}
+
+	/**
+	 * {@link #readableFolder(long, User)} for many folders, such as a search's
+	 * hits, in a query per {@value #CHUNK} ids. As CE decides
+	 * ({@code FolderDAO.isReadAllowed}): an administrator reads every folder;
+	 * anyone else one where a group of theirs has READ on the folder its
+	 * permissions come from ({@code ld_securityref}, else its own).
+	 *
+	 * @param folderIds the folders' ids
+	 * @param user the user, with its groups
+	 * @return the ids of those that exist, aren't deleted and the user may read
+	 */
+	public static Set<Long> readableFolderIds(Collection<Long> folderIds, User user) {
+		List<Long> ids = new ArrayList<>(new LinkedHashSet<>(folderIds));
+		boolean admin = user.isAdmin();
+		NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(Context.get(DataSource.class));
+		Set<Long> readable = new HashSet<>();
+		for (int from = 0; from < ids.size(); from += CHUNK) {
+			List<Long> chunk = ids.subList(from, Math.min(from + CHUNK, ids.size()));
+			jdbc.query("""
+					select f.ld_id
+					  from ld_folder f
+					 where f.ld_id in (:ids)
+					   and f.ld_deleted = 0
+					""" + (admin ? "" : """
+					   and exists (select 1 from ld_folder_acl a
+					                where a.ld_folderid = coalesce(f.ld_securityref, f.ld_id)
+					                  and a.ld_read = 1
+					                  and a.ld_groupid in (select ld_groupid from ld_usergroup where ld_userid = :user))
+					"""), Map.of("ids", chunk, "user", user.getId()), rs -> {
+						readable.add(rs.getLong(1));
+					});
+		}
+		return readable;
 	}
 
 	/**

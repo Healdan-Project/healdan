@@ -9,14 +9,20 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadPoolExecutor;
+
+import javax.sql.DataSource;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
@@ -34,6 +40,8 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * What a user may read through the API: the checks behind "unreadable means
@@ -191,6 +199,57 @@ public class AccessChecksTest extends AbstractHealdanTestCase {
 		assertTrue(AccessChecks.allowed(alice, Permission.READ, open));
 		assertFalse(AccessChecks.allowed(alice, Permission.WRITE, open));
 		assertFalse(AccessChecks.allowed(alice, Permission.READ, secured));
+	}
+
+	/**
+	 * The bulk check answers as the one-folder check does, for each reader and
+	 * each folder: through a folder's own ACL or the folder it follows, never
+	 * through its parents', so a folder Alice can read below one she can't is
+	 * hers and one following the folder she can't read isn't; a deleted folder
+	 * and an id that names none are no one's, an admin's included
+	 */
+	@Test
+	public void testReadableFolderIdsAnswerAsReadableFolderDoes() throws Exception {
+		Folder followsSecured = fx.folder(secured, "Follows Secured");
+		// In a matter a folder grants no more than its parent, so the folder Alice reads below one she can't is outside
+		Folder shut = ownAcl(fx.folder(FolderDAO.get().findById(Folder.DEFAULTWORKSPACEID), "Shut"));
+		Folder alicesOwn = ownAcl(fx.folder(shut, "Alice's Own"));
+		fx.grant(alicesOwn, alice.getUserGroup(), Permission.READ);
+		Folder gone = fx.folder(open, "Gone");
+		jdbc().update("update ld_folder set ld_deleted = 1 where ld_id = ?", gone.getId());
+		Context.get(CacheEvictor.class).evictFolders(List.of(gone.getId()));
+
+		// Ids that name nothing first, so the folders fall in the second chunk of 500 and the first
+		List<Long> ids = new ArrayList<>();
+		for (long missing = 900_000; ids.size() < 499; missing++)
+			ids.add(missing);
+		ids.addAll(jdbc().queryForList("select ld_id from ld_folder order by ld_id", Long.class));
+		assertTrue(ids.size() > 500);
+
+		assertTrue(AccessChecks.readableFolder(alicesOwn.getId(), alice).isPresent());
+		assertTrue(AccessChecks.readableFolder(shut.getId(), alice).isEmpty());
+		assertTrue(AccessChecks.readableFolder(followsSecured.getId(), alice).isEmpty());
+		for (User reader : List.of(admin, alice, bob, carol)) {
+			Set<Long> readable = AccessChecks.readableFolderIds(ids, reader);
+			for (long id : ids)
+				assertEquals(reader.getUsername() + " " + id, AccessChecks.readableFolder(id, reader).isPresent(),
+						readable.contains(id));
+		}
+		assertFalse(AccessChecks.readableFolderIds(ids, admin).contains(gone.getId()));
+		assertEquals(Set.of(), AccessChecks.readableFolderIds(List.of(), alice));
+	}
+
+	/** @return the folder, given an ACL of its own that grants the admin alone */
+	private Folder ownAcl(Folder folder) throws Exception {
+		Folder own = FolderDAO.get().findById(folder.getId(), true);
+		own.setSecurityRef(null);
+		FolderDAO.get().store(own, fx.folderHistory(admin));
+		fx.grant(own, admin.getUserGroup(), Permission.READ);
+		return FolderDAO.get().findById(folder.getId());
+	}
+
+	private static JdbcTemplate jdbc() {
+		return new JdbcTemplate(Context.get(DataSource.class));
 	}
 
 	private static void awaitAsyncWork() throws Exception {

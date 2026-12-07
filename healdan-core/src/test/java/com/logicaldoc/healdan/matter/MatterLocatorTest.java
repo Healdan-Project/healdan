@@ -11,6 +11,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -232,6 +233,66 @@ public class MatterLocatorTest extends AbstractHealdanTestCase {
 		assertEquals(Kind.OUTSIDE, locator.locate(987654321L).kind());
 		assertEquals(Kind.OUTSIDE, locator.locate((Folder) null).kind());
 		assertNotNull(locator.locate(root));
+	}
+
+	/**
+	 * The bulk lookup answers as {@code locate} and CE's {@code findParents}
+	 * do for every folder: the root, Default and what is below it, the
+	 * Templates Store and a template, Stores, a workspace with no matter row
+	 * yet, folders at every depth, a search folder, and a live folder below a
+	 * deleted one, which is outside; a deleted folder and an id that names
+	 * none have no answer
+	 */
+	@Test
+	public void testLocateAllAnswersAsLocateDoes() throws Exception {
+		Folder templates = FolderDAO.get().findById(HealdanSettings.get().templatesStoreId());
+		fx.folder(fx.folder(templates, "Standard"), "Correspondence");
+		fx.folder(fx.folder(FolderDAO.get().findById(Folder.DEFAULTWORKSPACEID), "Loose"), "Deeper");
+		Folder bare = HealdanOperation.run(HealdanOperation.Kind.MATTER_CREATE, () -> fx.folder(store, "Being created"));
+		fx.folder(bare, "Documents");
+		Folder other = fx.store("Archive");
+		Folder cut = fx.folder(fx.folder(documents, "Cut Off"), "Below The Cut");
+		Folder gone = fx.folder(documents, "Gone");
+		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+		jdbc.update("update ld_folder set ld_deleted = 1 where ld_id in (?, ?)", cut.getParentId(), gone.getId());
+		Context.get(CacheEvictor.class).evictFolders(List.of(cut.getParentId(), gone.getId()));
+
+		// Ids that name nothing first, so the folders fall in the second chunk of 500 and the first
+		List<Long> ids = new ArrayList<>();
+		for (long missing = 900_000; ids.size() < 499; missing++)
+			ids.add(missing);
+		ids.addAll(jdbc.queryForList("select ld_id from ld_folder order by ld_id", Long.class));
+		Map<Long, MatterLocator.Located> located = locator.locateAll(ids);
+
+		for (long id : ids) {
+			Folder folder = FolderDAO.get().findById(id);
+			if (folder == null) {
+				assertFalse(Long.toString(id), located.containsKey(id));
+				continue;
+			}
+			FolderPosition one = locator.locate(folder);
+			FolderPosition bulk = located.get(id).position();
+			String name = folder.getName();
+			assertEquals(name, one.kind(), bulk.kind());
+			assertEquals(name, one.storeId(), bulk.storeId());
+			assertEquals(name, one.matter() != null ? one.matter().getId() : null,
+					bulk.matter() != null ? bulk.matter().getId() : null);
+			assertEquals(name, one.workspaceId(), bulk.workspaceId());
+			assertEquals(name, one.depth(), bulk.depth());
+			assertEquals(name, one.searchFolder(), bulk.searchFolder());
+			assertEquals(name, FolderDAO.get().findParents(id).stream().map(Folder::getId).toList(),
+					located.get(id).parentIds());
+		}
+
+		assertEquals(Kind.OUTSIDE, located.get(cut.getId()).position().kind());
+		assertFalse(located.containsKey(gone.getId()));
+		assertEquals(Kind.ROOT, located.get(root.getId()).position().kind());
+		assertEquals(Kind.MATTER_WORKSPACE, located.get(bare.getId()).position().kind());
+		assertEquals(Kind.STORE, located.get(other.getId()).position().kind());
+		assertEquals(matter.getId(), located.get(deep.getId()).position().matter().getId());
+		assertTrue(located.get(deep.getId()).isInside(workspace.getId()));
+		assertFalse(located.get(deep.getId()).isInside(deep.getId()));
+		assertEquals(Map.of(), locator.locateAll(List.of()));
 	}
 
 	@Test
