@@ -370,6 +370,13 @@ as one naming a personal group or a deleted one does.
 read-only account marked **Read-Only**, and each name opening their page. **Name, Username or Email** keeps the members
 whose name, username or email holds what you type. It shows 100, and **Show More** the next 100.
 
+Click **Name**, **Username** or **Status** to sort by it, and again for the other way. Healdan sorts every member, not
+only those shown, and keeps the order as you type; ties go by name. By status, active members come first, then
+blocked, then disabled. The order lasts until you leave the page. The columns resize, and their widths are kept for
+every group's members: see [Columns](../the-admin-app/#columns). With the keyboard, Tab into the list, the Up and Down
+keys choose a member, and the Left and Right keys move along their row to their name, which Enter opens, and to
+**Remove**.
+
 - **Add Member** finds a person by name or username, among the accounts that can sign in, and **Add** adds them at once.
   Someone already in the group is said so before **Add**, and adding someone already in it changes nothing. Adding
   someone to `admin` asks first: see [Day-to-Day Accounts Shouldn't Be Admins](#day-to-day-accounts-shouldnt-be-admins).

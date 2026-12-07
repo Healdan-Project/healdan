@@ -4126,14 +4126,20 @@ paths:
       operationId: adminListGroupMembers
       summary: The people in a group
       description: |
-        The people in the group, by name, ignoring case, then username, for
-        its page (Admin app spec section 8.7): disabled and read-only
-        accounts included, but not deleted or system accounts, as the Users
-        list lists them. A page of `limit` from `offset`, with the total once
-        `q` has filtered them. `q` is read as the Users list's is.
+        The people in the group, for its page (Admin app spec section 8.7):
+        disabled and read-only accounts included, but not deleted or system
+        accounts, as the Users list lists them. A page of `limit` from
+        `offset`, with the total once `q` has filtered them. `q` is read as
+        the Users list's is.
 
-        - A negative `offset` or a `limit` outside 1 to 200 is
-          `400 bad-request`.
+        `sort` is `name` (the default), `username` or `status`, and `order`
+        `asc` (the default) or `desc`. Text ignores case and the whitespace
+        at either end. By `status`, active comes first, then blocked, then
+        disabled. Ties go by name, ignoring case, then username, whichever
+        the order.
+
+        - A `sort` or `order` that isn't one of these, a negative `offset`
+          or a `limit` outside 1 to 200 is `400 bad-request`.
         - `404 not-found` as `adminGetGroup` answers.
       tags: [People]
       parameters:
@@ -4144,6 +4150,14 @@ paths:
           description: Part of a person's name, username or email
           schema:
             type: string
+        - name: sort
+          in: query
+          required: false
+          description: The column to sort by; `name` by default
+          schema:
+            type: string
+            enum: ['name', 'username', 'status']
+        - $ref: '#/components/parameters/SortOrder'
         - $ref: '#/components/parameters/PageOffset'
         - $ref: '#/components/parameters/PageLimit'
       responses:
