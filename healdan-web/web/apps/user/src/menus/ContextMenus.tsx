@@ -5,6 +5,7 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 import { useNavigate } from '@tanstack/react-router'
 import type { components } from '@healdan/api'
 import { MenuItem, MenuSeparator, t, toast } from '@healdan/ui'
+import { usePermissionsAction } from '../access/AccessProvider'
 import { ActionItem } from '../actions/ActionControls'
 import type { OrganisingItems } from '../actions/batch'
 import { favoriteNameRefusal, hasOwnName, renameFavorite } from '../actions/favoriteName'
@@ -28,7 +29,8 @@ type S = components['schemas']
 // anything. Where the item has an address in the app, Open in New Tab ends the menu's first group, as the browser's own
 // menu for a link would have offered it. An administrator's own items, which only the menus offer (admin spec 13), are a
 // last group: Reindex on a document's, a selection of documents', a folder's and a matter's, and Manage in Admin on a
-// matter's.
+// matter's. Permissions… (user app gaps spec 9.6) is on one document's, a folder's and a matter's, never a search
+// folder's or a Store's.
 
 /**
  * A document's row: the toolbar's Open, Preview, Download (Download as ZIP for several) and Check Out (Check In and Release… instead, for the person's
@@ -65,6 +67,7 @@ export function DocumentMenuItems({ documents }: { documents: S['DocumentView'][
       <ActionItem action={actions.copy} />
       <ActionItem action={actions.delete} />
       <MenuSeparator />
+      <ActionItem action={actions.permissions} />
       <ActionItem action={actions.copyLink} />
       <ActionItem action={favorite} />
       <AdminItems actions={[reindex]} />
@@ -88,6 +91,7 @@ export function FolderMenuItems({ folder, renameIn }: { folder: S['FolderView'];
   // Only a plain folder is reindexed as a folder: a search folder holds no documents of its own, and a Store or a matter's
   // own folder has its own menu (folderMenu). The API lists no folder alias or document shortcut, so no row is one.
   const reindex = useReindex(folder.kind === 'folder' ? { kind: 'folder', targetId: folder.id } : undefined)
+  const permissions = usePermissionsAction(folder)
   return (
     <>
       <MenuItem id="open" icon="arrowRight" onAction={() => void navigate({ to: '/folders/$id', params: { id: String(folder.id) } })}>
@@ -106,6 +110,7 @@ export function FolderMenuItems({ folder, renameIn }: { folder: S['FolderView'];
       </MenuItem>
       <FolderChangeItems folder={folder} />
       <MenuSeparator />
+      <ActionItem action={permissions} />
       <ActionItem action={favoriteAction(favorite)} />
       <AdminItems actions={[reindex]} />
     </>
@@ -161,6 +166,21 @@ export function SelectionMenuItems({ items }: { items: OrganisingItems }) {
   )
 }
 
+/**
+ * Permissions… for a folder or a matter's own folder, after a separator, as the last group of a ⋯ that has no Favorites
+ * (the tree's and the heading's); nothing for a folder the dialog doesn't take
+ */
+export function PermissionsItems({ folder }: { folder: { id: number; name: string; kind: S['FolderView']['kind'] } }) {
+  const permissions = usePermissionsAction(folder)
+  if (!permissions) return null
+  return (
+    <>
+      <MenuSeparator />
+      <ActionItem action={permissions} />
+    </>
+  )
+}
+
 /** Download as ZIP, of a folder or a selection, greyed out and named by why where it can't be (useZipAction) */
 export function ZipItem({ items }: { items: OrganisingItems }) {
   return <ActionItem action={useZipAction(items)} />
@@ -168,12 +188,12 @@ export function ZipItem({ items }: { items: OrganisingItems }) {
 
 /**
  * A matter (in My Matters, Recent Matters or a search's list): Open, Open in New Tab, Rename greyed out (a matter's own folder
- * takes the matter's name), and Add to or Remove from My Matters, as + and ⋯ do; for an administrator, Reindex, of the
- * matter's workspace, and Manage in Admin, the matter's page in the Admin app (`matterId` is the matter's own id, not its
+ * takes the matter's name), Permissions… of its own folder (`name` titles the dialog), and Add to or Remove from My
+ * Matters, as + and ⋯ do; for an administrator, Reindex, of the matter's workspace, and Manage in Admin, the matter's page in the Admin app (`matterId` is the matter's own id, not its
  * folder's), in a new tab, as Open in New Tab opens it. A matter's own folder whose answer names no matter (`matterId`
  * null) has the rest, and neither.
  */
-export function MatterMenuItems({ folderId, matterId }: { folderId: number; matterId: number | null }) {
+export function MatterMenuItems({ folderId, matterId, name }: { folderId: number; matterId: number | null; name: string }) {
   const navigate = useNavigate()
   // Only decides what's offered: the Admin app asks the server again
   const admin = useMe().data?.admin === true
@@ -181,6 +201,7 @@ export function MatterMenuItems({ folderId, matterId }: { folderId: number; matt
   const change = useMyMattersChange()
   const kept = mine.data?.items.some((matter) => matter.folderId === folderId) === true
   const reindex = useReindex(matterId === null ? undefined : { kind: 'matter', targetId: matterId })
+  const permissions = usePermissionsAction({ id: folderId, name, kind: 'matter' })
   const manage: LinkAction | undefined = admin && matterId !== null
     ? { id: 'manageInAdmin', label: t('menu.manageInAdmin'), icon: 'settings', isDisabled: false, href: adminMatterHref(matterId) }
     : undefined
@@ -195,6 +216,8 @@ export function MatterMenuItems({ folderId, matterId }: { folderId: number; matt
       <MenuItem id="rename" icon="edit" isDisabled>
         {t('rename.menu')}
       </MenuItem>
+      <MenuSeparator />
+      <ActionItem action={permissions} />
       <MenuItem id="myMatters" icon={kept ? 'minus' : 'plus'} isDisabled={!mine.isSuccess} onAction={() => void change(kept ? 'DELETE' : 'PUT', folderId)}>
         {kept ? t('myMatters.remove') : t('myMatters.addMenu')}
       </MenuItem>
@@ -273,6 +296,6 @@ function useOriginalName(favorite: S['FavoriteView']) {
 /** A folder of any kind: a matter's top level has the matter's menu, and a Store, which opens as no folder, has none */
 export function folderMenu(folder: S['FolderView'], renameIn: RenamePlace) {
   if (folder.kind === 'store') return undefined
-  if (folder.kind === 'matter') return <MatterMenuItems folderId={folder.id} matterId={folder.matter?.id ?? null} />
+  if (folder.kind === 'matter') return <MatterMenuItems folderId={folder.id} matterId={folder.matter?.id ?? null} name={folder.name} />
   return <FolderMenuItems folder={folder} renameIn={renameIn} />
 }

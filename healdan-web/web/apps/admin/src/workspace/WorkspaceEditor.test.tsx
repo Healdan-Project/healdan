@@ -315,6 +315,9 @@ describe('Who Can Use This Folder', () => {
     await userEvent.type(find, 'a')
     await waitFor(() => expect(api.callsTo('GET /v1/admin/groups').at(-1)?.query).toEqual({ q: 'a', limit: 20 }))
     await waitFor(() => expect(api.callsTo('GET /v1/users').at(-1)?.query).toEqual({ q: 'a' }))
+    // Each with its query's signal, so a search nobody waits for any more is called off
+    expect(api.callsTo('GET /v1/admin/groups').at(-1)?.signal).toBeInstanceOf(AbortSignal)
+    expect(api.callsTo('GET /v1/users').at(-1)?.signal).toBeInstanceOf(AbortSignal)
     const list = await screen.findByRole('listbox')
     // Partners is already in the list, so only Trainees is offered among the groups
     expect(within(list).getByRole('group', { name: 'Groups' })).toBeTruthy()

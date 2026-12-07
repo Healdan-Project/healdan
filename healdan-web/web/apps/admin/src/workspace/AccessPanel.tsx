@@ -99,8 +99,8 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
   const followers = followersOf(node)
   useEditState('access', dirty, busy)
   // Add Person or Group's searches: the groups the admin routes list, and the people who can sign in
-  const searchGroups: Search = (q) => api.get<PageOf<A['Group']>>('/v1/admin/groups', { q, limit: FOUND_LIMIT }).then((page) => page.items)
-  const searchPeople: Search = (q) => api.get<PageOf<S['UserHit']>>('/v1/users', { q }).then((page) => page.items)
+  const searchGroups: Search = (q, signal) => api.get<PageOf<A['Group']>>('/v1/admin/groups', { q, limit: FOUND_LIMIT }, { signal }).then((page) => page.items)
+  const searchPeople: Search = (q, signal) => api.get<PageOf<S['UserHit']>>('/v1/users', { q }, { signal }).then((page) => page.items)
 
   function change(next: Grant[]) {
     setDraft(sortGrants(next))

@@ -15,10 +15,11 @@ export interface LevelPickerProps {
   level: Level
   /** How many permissions a Custom row holds, said beside Custom; left out, Custom is said alone */
   count?: number
-  /** The named levels the row may be set to; the others are greyed out, saying why (`parent`). All three when left out */
-  allowed?: readonly NamedLevel[]
-  /** What the row may not go beyond: the parent folder, by name */
-  parent?: string
+  /**
+   * The named levels the row may be set to, and the parent folder, by name, whose list it may not go beyond: the others
+   * are greyed out, "More than {parent} allows". All three when left out
+   */
+  limit?: { allowed: readonly NamedLevel[]; parent: string }
   onChange: (level: NamedLevel) => void
 }
 
@@ -27,11 +28,11 @@ export interface LevelPickerProps {
  * as they are. A level the parent doesn't grant is in the menu greyed out, "More than {parent} allows", so the menu
  * says why it isn't offered (User app gaps spec 9.6).
  */
-export function LevelPicker({ name, level, count, allowed, parent, onChange }: LevelPickerProps) {
+export function LevelPicker({ name, level, count, limit, onChange }: LevelPickerProps) {
   const options = NAMED_LEVELS.map((one) => {
-    const greyed = allowed !== undefined && !allowed.includes(one)
+    const greyed = limit !== undefined && !limit.allowed.includes(one)
     const label = levelLabel(one)
-    return { value: one, label: greyed ? t('access.greyed', { level: label, why: t('access.moreThan', { parent: parent ?? '' }) }) : label, disabled: greyed }
+    return { value: one, label: limit && greyed ? t('access.greyed', { level: label, why: t('access.moreThan', { parent: limit.parent }) }) : label, disabled: greyed }
   })
   return (
     <SelectField
@@ -41,7 +42,7 @@ export function LevelPicker({ name, level, count, allowed, parent, onChange }: L
       options={[...options, ...(level === 'custom' ? [{ value: 'custom', label: levelLabel('custom', count) }] : [])]}
       onChange={(value) => {
         const named = NAMED_LEVELS.find((one) => one === value)
-        if (named !== undefined && (allowed === undefined || allowed.includes(named))) onChange(named)
+        if (named !== undefined && (limit === undefined || limit.allowed.includes(named))) onChange(named)
       }}
     />
   )

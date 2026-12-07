@@ -55,6 +55,39 @@ describe('ComboBox', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it("reaches an option that can't be picked with the arrow keys, so its reason is heard, and picks nothing with Enter or a click", async () => {
+    const onSelect = vi.fn()
+    const onSubmit = vi.fn()
+    const greyed: ComboBoxSection[] = [
+      {
+        id: 'groups',
+        title: 'Groups',
+        options: [
+          { id: 'g20', textValue: 'Partners', label: 'Partners' },
+          { id: 'g21', textValue: 'Paralegals', label: 'Paralegals', meta: 'Not on 1002.1. Add them there first.', isDisabled: true },
+        ],
+      },
+    ]
+    render(<Example onSelect={onSelect} onSubmit={onSubmit} shown={greyed} />)
+    const box = type('pa')
+    await screen.findByRole('listbox')
+    const paralegals = screen.getByRole('option', { name: /Paralegals/ })
+    expect(paralegals.hasAttribute('data-unavailable')).toBe(true)
+    fireEvent.keyDown(box, { key: 'ArrowDown' })
+    fireEvent.keyDown(box, { key: 'ArrowDown' })
+    // The box names the option the arrow keys are on, which a screen reader reads with its reason
+    expect(box.getAttribute('aria-activedescendant')).toBe(paralegals.id)
+    expect(paralegals.textContent).toBe('ParalegalsNot on 1002.1. Add them there first.')
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(onSelect.mock.calls).toEqual([])
+    await userEvent.click(paralegals)
+    expect(onSelect.mock.calls).toEqual([])
+    expect(onSubmit).not.toHaveBeenCalled()
+    // The list stays, so another can be picked
+    await userEvent.click(screen.getByRole('option', { name: 'Partners' }))
+    expect(onSelect).toHaveBeenCalledWith('g20')
+  })
+
   it('draws a kind\'s icon in its colour, and in the fill\'s own on the option the arrow keys are on', async () => {
     const withIcons: ComboBoxSection[] = [
       {

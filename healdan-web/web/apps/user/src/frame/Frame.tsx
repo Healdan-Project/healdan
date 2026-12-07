@@ -5,6 +5,7 @@ import { Outlet, useRouterState } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { SignedOut, focusInto, isInnermost, openLayer, useNarrow } from '@healdan/shell'
 import { t } from '@healdan/ui'
+import { AccessProvider } from '../access/AccessProvider'
 import { OpenInAppProvider } from '../actions/OpenInAppState'
 import { ReleaseProvider } from '../actions/ReleaseProvider'
 import { ReindexProvider } from '../actions/useReindex'
@@ -35,9 +36,11 @@ export function Frame() {
             <OrganisingProvider>
               <ReleaseProvider>
                 <ReindexProvider>
-                  <DetailsTabProvider>
-                    <Layout />
-                  </DetailsTabProvider>
+                  <AccessProvider>
+                    <DetailsTabProvider>
+                      <Layout />
+                    </DetailsTabProvider>
+                  </AccessProvider>
                 </ReindexProvider>
               </ReleaseProvider>
             </OrganisingProvider>

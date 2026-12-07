@@ -1,0 +1,257 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import type { components } from '@healdan/api'
+import { routes as organising, row } from '../organising/testing'
+import { expectNoAxeViolations } from '../test/axe'
+import { page, problem, type Routes } from '../test/fakeApi'
+import { renderApp } from '../test/renderApp'
+import { accessRow, documentAccess, folderAccess, foundGroups, foundPeople, owners, property, records } from './testing'
+
+type S = components['schemas']
+
+const EXCEPTIONS_LINE =
+  "An exception changes one group's or person's access to this document. It can't keep out anyone the folder lets in: to do that, move the document to a folder they can't use."
+const NARROWS = 'A folder inside can narrow this list, never widen it.'
+const LOCKED_OUT = 'This would take away your own right to change these permissions.'
+
+/**
+ * Folder 7's routes, with who can use Lease.docx (10432) and Drafts (8) answered from `documentView` and `folderView`;
+ * each save's body is kept in `sent`, and the answer is `answer`'s, by default the view sent back
+ */
+function setup({
+  documentView = documentAccess(),
+  folderView = folderAccess(),
+  answer,
+  over = {},
+}: { documentView?: S['DocumentAccessView']; folderView?: S['FolderAccessView']; answer?: (body: unknown) => unknown; over?: Routes } = {}) {
+  const sent: unknown[] = []
+  const routes: Routes = {
+    ...organising().all,
+    'GET /v1/documents/10432/access': () => documentView,
+    'PUT /v1/documents/10432/access': ({ body }: { body?: unknown }) => {
+      sent.push(body)
+      return answer ? answer(body) : documentView
+    },
+    'GET /v1/folders/8/access': () => folderView,
+    'PUT /v1/folders/8/access': ({ body }: { body?: unknown }) => {
+      sent.push(body)
+      return answer ? answer(body) : folderView
+    },
+    'GET /v1/groups': ({ query }: { query?: Record<string, unknown> }) => foundGroups.filter((one) => one.name.toLowerCase().startsWith(String(query?.q))),
+    'GET /v1/users': ({ query }: { query?: Record<string, unknown> }) => page(foundPeople.filter((one) => one.name.toLowerCase().startsWith(String(query?.q)))),
+    ...over,
+  }
+  return { routes, sent }
+}
+
+/** Permissions… from a row's right-click menu, and the dialog it opens, once its rows have come */
+async function openFor(name: RegExp, title: string) {
+  fireEvent.contextMenu(await row(name))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Permissions…' }))
+  const dialog = await screen.findByRole('dialog', { name: title })
+  await within(dialog).findAllByRole('table')
+  return dialog
+}
+
+const listed = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((one) => [within(one).getByRole('rowheader').textContent, one.querySelector('td')!.textContent])
+
+const options = (select: HTMLElement) => within(select).getAllByRole<HTMLOptionElement>('option')
+
+describe("a document's permissions", () => {
+  it("lists the folder's rows as they are and the exceptions to change, with the line that says what an exception can't do", async () => {
+    const { routes } = setup()
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    // The keyboard is in the dialog, whose title a screen reader reads as it opens
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    const fromFolder = within(dialog).getByRole('table', { name: 'From the Folder Correspondence' })
+    expect(listed(fromFolder)).toEqual([
+      ['Lease Team – Owners Owner', 'Full Access'],
+      ['Property Group', 'Read/Write'],
+    ])
+    expect(within(fromFolder).queryAllByRole('combobox')).toEqual([])
+    const exceptions = within(dialog).getByRole('table', { name: 'Exceptions for This Document' })
+    expect((within(exceptions).getByRole('combobox', { name: 'Access for Property Group' }) as HTMLSelectElement).value).toBe('read-only')
+    expect(within(exceptions).getByRole('button', { name: 'Remove Chris Doyle' })).toBeTruthy()
+    expect(within(dialog).getByText(EXCEPTIONS_LINE)).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Add Person or Group' })).toBeTruthy()
+    // Nothing changed yet
+    expect(within(dialog).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
+    await expectNoAxeViolations(dialog)
+  })
+
+  it("asks the server again as it opens, whatever the Access tab read before", async () => {
+    const { routes } = setup()
+    const { api } = await renderApp('/folders/7', routes)
+    await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await waitFor(() => expect(api.callsTo('GET /v1/documents/10432/access')).toHaveLength(2))
+  })
+
+  it('sends the exceptions by level, a person added here by their id, then closes and says so', async () => {
+    const { routes, sent } = setup()
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Access for Property Group' }), 'full-access')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Chris Doyle' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Person or Group' }))
+    const finder = await screen.findByRole('dialog', { name: 'Add Person or Group' })
+    await userEvent.type(within(finder).getByRole('combobox', { name: 'Find a Person or Group' }), 'pa')
+    await userEvent.click(await screen.findByRole('option', { name: /Pat Doyle/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Person or Group' })).toBeNull())
+    expect(listed(within(dialog).getByRole('table', { name: 'Exceptions for This Document' })).map((one) => one[0])).toEqual(['Property Group', 'Pat Doyle'])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sent).toEqual([{ exceptions: [{ groupId: 2, level: 'full-access' }, { userId: 8, level: 'read-only' }] }])
+    expect(await screen.findByText('Saved who can use Lease.docx')).toBeTruthy()
+  })
+
+  it('keeps a Custom exception as it is stored, by sending custom', async () => {
+    const { routes, sent } = setup({ documentView: documentAccess({ exceptions: [records] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    const select = within(dialog).getByRole('combobox', { name: 'Access for Records' })
+    expect(options(select).at(-1)!.textContent).toBe('Custom (7 permissions)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Person or Group' }))
+    await userEvent.type(within(await screen.findByRole('dialog', { name: 'Add Person or Group' })).getByRole('combobox'), 'part')
+    await userEvent.click(await screen.findByRole('option', { name: 'Partners' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toEqual([{ exceptions: [{ groupId: 20, level: 'read-only' }, { groupId: 3, level: 'custom' }] }]))
+  })
+
+  it('has no controls for someone who may only look, only Close', async () => {
+    const { routes } = setup({ documentView: documentAccess({ canChange: false }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    expect(within(dialog).queryAllByRole('combobox')).toEqual([])
+    expect(within(dialog).getAllByRole('button').map((one) => one.textContent)).toEqual(['Close'])
+    expect(within(dialog).getByText(EXCEPTIONS_LINE)).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it("sends one request for Save pressed twice, and on a refusal says the rule's words and keeps the dialog and its changes", async () => {
+    let release: () => void = () => {}
+    const { routes, sent } = setup({
+      answer: () =>
+        new Promise((_, reject) => {
+          release = () => reject(problem(409, 'refused', LOCKED_OUT))
+        }),
+    })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property Group' }))
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    await userEvent.click(save)
+    expect(sent).toHaveLength(1)
+    release()
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert.textContent).toBe(LOCKED_OUT)
+    expect(screen.getByRole('dialog', { name: 'Who Can Use Lease.docx' })).toBe(dialog)
+    expect(listed(within(dialog).getByRole('table', { name: 'Exceptions for This Document' })).map((one) => one[0])).toEqual(['Chris Doyle'])
+    // The focus stays on Save, which can be pressed again
+    expect(document.activeElement).toBe(save)
+  })
+})
+
+describe("a folder's permissions", () => {
+  it("shows the rows of the folder it follows, and Set Own Permissions starts the folder's own list from them", async () => {
+    const { routes, sent } = setup({ folderView: folderAccess({ follows: { id: 7, name: 'Correspondence' } }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    expect(within(dialog).getByText('This folder follows the permissions of Correspondence.')).toBeTruthy()
+    const table = within(dialog).getByRole('table', { name: 'Who Can Use Drafts' })
+    expect(listed(table)).toEqual([
+      ['Lease Team – Owners Owner', 'Full Access'],
+      ['Property Group', 'Read/Write'],
+    ])
+    expect(within(table).queryAllByRole('combobox')).toEqual([])
+    expect(within(dialog).queryByRole('button', { name: 'Add Person or Group' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set Own Permissions' }))
+    expect(within(dialog).getByText('This folder has its own permissions.')).toBeTruthy()
+    expect(within(dialog).getByText(NARROWS)).toBeTruthy()
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Access for Property Group' }), 'read-only')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          rows: [
+            { groupId: 1, level: 'full-access' },
+            { groupId: 2, level: 'read-only' },
+          ],
+        },
+      ]),
+    )
+  })
+
+  it("with its own rows, greys out a level its parent doesn't grant, saying so, and offers Follow {parent}", async () => {
+    const { routes, sent } = setup({ folderView: folderAccess({ rows: [owners, accessRow(2, 'Property Group', 'read-only')] }) })
+    const { api } = await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    expect(within(dialog).getByText('This folder has its own permissions.')).toBeTruthy()
+    expect(within(dialog).getByText(NARROWS)).toBeTruthy()
+    const greyed = options(within(dialog).getByRole('combobox', { name: 'Access for Property Group' })).filter((one) => one.disabled)
+    expect(greyed.map((one) => one.textContent)).toEqual(['Full Access (More than Correspondence allows)'])
+    expect(options(within(dialog).getByRole('combobox', { name: 'Access for Lease Team – Owners' })).some((one) => one.disabled)).toBe(false)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Follow Correspondence' }))
+    expect(within(dialog).getByText('Once saved, this folder follows the permissions of Correspondence.')).toBeTruthy()
+    expect(within(dialog).queryAllByRole('combobox')).toEqual([])
+    const listings = api.callsTo('GET /v1/folders/7/children').length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toEqual([{ followParent: true }]))
+    expect(await screen.findByText('Saved who can use Drafts')).toBeTruthy()
+    // What the person may do there may have changed, so the list it's in is asked again
+    await waitFor(() => expect(api.callsTo('GET /v1/folders/7/children').length).toBeGreaterThan(listings))
+  })
+
+  it("refuses in the finder a group or person its parent doesn't have, saying where to add them first", async () => {
+    const { routes } = setup({ folderView: folderAccess({ parentRows: [owners, property, accessRow(20, 'Partners', 'read-only')] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Person or Group' }))
+    const finder = await screen.findByRole('dialog', { name: 'Add Person or Group' })
+    await userEvent.type(within(finder).getByRole('combobox', { name: 'Find a Person or Group' }), 'pa')
+    const paralegals = await screen.findByRole('option', { name: /Paralegals/ })
+    expect(paralegals.textContent).toBe('ParalegalsNot on Correspondence. Add them there first.')
+    expect(screen.getByRole('option', { name: /Pat Doyle/ }).textContent).toBe('Pat DoyleNot on Correspondence. Add them there first.')
+    // Partners is on Correspondence, so can be added
+    await userEvent.click(paralegals)
+    expect(screen.getByRole('dialog', { name: 'Add Person or Group' })).toBe(finder)
+    await userEvent.click(screen.getByRole('option', { name: 'Partners' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Person or Group' })).toBeNull())
+    expect(listed(within(dialog).getByRole('table', { name: 'Who Can Use Drafts' })).map((one) => one[0])).toEqual(['Lease Team – Owners Owner', 'Partners', 'Property Group'])
+  })
+
+  it('has no controls for someone who may only look', async () => {
+    const { routes } = setup({ folderView: folderAccess({ canChange: false }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    expect(within(dialog).queryAllByRole('combobox')).toEqual([])
+    expect(within(dialog).getAllByRole('button').map((one) => one.textContent)).toEqual(['Close'])
+  })
+
+  it("keeps a matter's own folder's owner at Full Access, and offers no Follow, as it has no parent to follow", async () => {
+    const { routes } = setup({ over: { 'GET /v1/folders/110/access': folderAccess({ folderId: 110, rows: [owners, property], parentRows: [] }) } })
+    await renderApp('/folders/110', routes)
+    fireEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: 'More for 1001.1 – Charter Dispute' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Permissions…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Who Can Use 1001.1 – Charter Dispute' })
+    await within(dialog).findByRole('table')
+    expect(within(dialog).queryByRole('combobox', { name: 'Access for Lease Team – Owners' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Remove Lease Team – Owners' })).toBeNull()
+    expect(options(within(dialog).getByRole('combobox', { name: 'Access for Property Group' })).some((one) => one.disabled)).toBe(false)
+    expect(within(dialog).queryByRole('button', { name: /^Follow/ })).toBeNull()
+  })
+})

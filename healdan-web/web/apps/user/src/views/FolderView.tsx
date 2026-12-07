@@ -20,7 +20,7 @@ import { movingFolder } from '../actions/folders'
 import { SelectionActions } from '../actions/SelectionActions'
 import { useOpenKey } from '../actions/useOpenKey'
 import { placeOf } from '../filing/dropTargets'
-import { FolderChangeItems, ZipItem } from '../menus/ContextMenus'
+import { FolderChangeItems, PermissionsItems, ZipItem } from '../menus/ContextMenus'
 import { folderIcon } from '../kindIcons'
 import { NewFolderButton } from '../organising/NewFolder'
 import { useOrganising } from '../organising/OrganisingProvider'
@@ -167,6 +167,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
                 </MenuItem>
                 {/* A matter's own folder can't be moved, copied or deleted here, but can be downloaded whole */}
                 {view.kind === 'matter' ? <ZipItem items={{ documents: [], folders: [movingFolder(view)] }} /> : <FolderChangeItems folder={view} />}
+                <PermissionsItems folder={view} />
               </Menu>
             </span>
           )}

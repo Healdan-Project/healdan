@@ -97,7 +97,8 @@
   outline-offset: var(--hd-focus-offset);
 }
 
-/* An option that can't be picked, which says why in its meta: the arrow keys pass it by */
+/* An option that can't be picked, which says why in its meta: the arrow keys still reach it, so the reason is heard */
+.option[data-unavailable],
 .option[data-disabled] {
   color: var(--hd-text-secondary);
 }

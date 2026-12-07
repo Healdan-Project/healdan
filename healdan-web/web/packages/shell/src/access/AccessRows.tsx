@@ -8,9 +8,18 @@ import { LevelPicker, levelLabel } from './LevelPicker'
 import { levelOf, type AccessKind, type NamedLevel } from './levels'
 import styles from './Access.module.css'
 
+/** The levels each row may be set to, and the folder whose list they follow, by name, which says why the rest are greyed out */
+export interface AccessLimit {
+  /** The levels the row may be set to; the menu greys out the rest, "More than {parent} allows" */
+  allowed: (row: Grant) => readonly NamedLevel[]
+  parent: string
+}
+
 export interface AccessRowsProps {
-  /** The folder's or document's name: the table is "Who Can Use {name}" */
+  /** The folder's or document's name: the table is "Who Can Use {name}", unless `labelledBy` names it */
   name: string
+  /** The id of the heading that names the table instead, where one dialog holds two tables of the same item */
+  labelledBy?: string
   /** Whose levels the rows are at: a document's are its own 21 permissions' (spec 9.2) */
   kind: AccessKind
   rows: readonly Grant[]
@@ -18,10 +27,8 @@ export interface AccessRowsProps {
   editable: boolean
   /** A row drawn as text, with no Remove, while the rest can be changed, as a matter's owner's on its own folder */
   locked?: (row: Grant) => boolean
-  /** The levels the row may be set to; the menu greys out the rest, "More than {parent} allows" */
-  limit?: (row: Grant) => readonly NamedLevel[]
-  /** The folder whose list `limit` follows, by name */
-  parent?: string
+  /** What a folder inside a matter may grant each row: no more than its parent (spec 9.6) */
+  limit?: AccessLimit
   /** Custom says how many permissions the row holds, where there's no 25-permission view to see them in */
   countCustom?: boolean
   /** A row set to a named level: the permissions it means are the caller's to give it (`permissionsOf(level, kind)`) */
@@ -38,7 +45,7 @@ export interface AccessRowsProps {
  * a menu of the three for each row while it can be changed (`LevelPicker`), and a Remove. Once a row is removed the
  * focus goes to the next row's Remove, or `afterLastRemoved` when none follows, so it isn't lost with the button.
  */
-export function AccessRows({ name, kind, rows, editable, locked, limit, parent, countCustom = false, onLevel, onRemove, afterLastRemoved, disabled = false }: AccessRowsProps) {
+export function AccessRows({ name, labelledBy, kind, rows, editable, locked, limit, countCustom = false, onLevel, onRemove, afterLastRemoved, disabled = false }: AccessRowsProps) {
   const removeButtons = useRef(new Map<string, HTMLButtonElement>())
   // The row whose Remove takes the focus once the rows are drawn without the one removed; null for afterLastRemoved
   const refocus = useRef<string | null | undefined>(undefined)
@@ -61,7 +68,7 @@ export function AccessRows({ name, kind, rows, editable, locked, limit, parent, 
   }
 
   return (
-    <table className={styles.table} aria-label={t('access.title', { name })}>
+    <table className={styles.table} aria-label={labelledBy === undefined ? t('access.title', { name }) : undefined} aria-labelledby={labelledBy}>
       <thead>
         <tr>
           <th scope="col">{t('access.who')}</th>
@@ -94,7 +101,13 @@ export function AccessRows({ name, kind, rows, editable, locked, limit, parent, 
               {editable && !locked?.(row) ? (
                 <>
                   <td>
-                    <LevelPicker name={row.name} level={level} count={count} allowed={limit?.(row)} parent={parent} onChange={(next) => onLevel(row, next)} />
+                    <LevelPicker
+                      name={row.name}
+                      level={level}
+                      count={count}
+                      limit={limit && { allowed: limit.allowed(row), parent: limit.parent }}
+                      onChange={(next) => onLevel(row, next)}
+                    />
                   </td>
                   <td className={styles.removeCell}>
                     <IconButton

@@ -102,7 +102,7 @@ export const enUS = {
   'details.open': 'Open',
   'details.download': 'Download',
   'details.editProperties': 'Edit Properties',
-  'details.tabs': 'Properties and Versions',
+  'details.tabs': 'Properties, Versions and Access',
   'details.copyLink': 'Copy Link',
   'details.linkCopied': 'Link copied',
   'details.linkNotCopied': "The link couldn't be copied.",
@@ -697,6 +697,20 @@ export const enUS = {
   'access.greyed': '{level} ({why})',
   // Someone the parent doesn't have at all, who can't be added below a matter's own folder
   'access.notOnParent': 'Not on {parent}. Add them there first.',
+  // The User app's Access tab, third in a document's details (spec 9.6), and the dialog it and Permissions… open
+  'access.tab': 'Access',
+  'access.fromFolder': 'From the Folder {name}',
+  'access.exceptions': 'Exceptions for This Document',
+  'access.none': 'None',
+  'access.change': 'Change…',
+  'access.menu': 'Permissions…',
+  'access.unavailable': "Who can use it isn't available right now.",
+  'access.own': 'This folder has its own permissions.',
+  'access.follows': 'This folder follows the permissions of {name}.',
+  'access.willFollow': 'Once saved, this folder follows the permissions of {parent}.',
+  'access.save': 'Save',
+  'access.close': 'Close',
+  'access.saved': 'Saved who can use {name}',
 } as const
 
 export type StringKey = keyof typeof enUS

@@ -17,8 +17,11 @@ export interface Found {
   username?: string
 }
 
-/** A search for groups or for people by what's typed, which the app makes against its own route */
-export type Search = (q: string) => Promise<Found[]>
+/**
+ * A search for groups or for people by what's typed, which the app makes against its own route, passing `signal` on to
+ * the request, so one nobody waits for any more (the text changed, the dialog closed) is called off
+ */
+export type Search = (q: string, signal?: AbortSignal) => Promise<Found[]>
 
 export interface AddPersonOrGroupProps {
   /** Groups by name: the Admin app's `GET /v1/admin/groups`, the User app's `GET /v1/groups` */
@@ -47,8 +50,8 @@ export function AddPersonOrGroup({ searchGroups, searchPeople, exclude, disabled
   const q = typed(text)
   const settled = useDebounced(q)
   const asked = { enabled: settled !== '', staleTime: 30_000, placeholderData: keepPreviousData }
-  const groups = useQuery({ queryKey: [...queryKey, 'groups', settled], queryFn: () => searchGroups(settled), ...asked })
-  const people = useQuery({ queryKey: [...queryKey, 'people', settled], queryFn: () => searchPeople(settled), ...asked })
+  const groups = useQuery({ queryKey: [...queryKey, 'groups', settled], queryFn: ({ signal }) => searchGroups(settled, signal), ...asked })
+  const people = useQuery({ queryKey: [...queryKey, 'people', settled], queryFn: ({ signal }) => searchPeople(settled, signal), ...asked })
 
   const foundGroups = q === '' ? [] : (groups.data ?? []).filter((group) => !exclude.groups.has(group.id))
   const foundPeople = q === '' ? [] : (people.data ?? []).filter((person) => !exclude.people.has(person.id))

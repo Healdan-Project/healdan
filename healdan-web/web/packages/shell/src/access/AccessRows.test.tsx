@@ -74,7 +74,7 @@ describe('AccessRows', () => {
   })
 
   it("greys out a level the parent doesn't allow, saying so, and it can't be chosen", async () => {
-    const { onLevel, table } = draw({ parent: '1002.1', limit: (row) => (row.key === 'g2' ? ['read-only', 'read-write'] : ['read-only', 'read-write', 'full-access']) })
+    const { onLevel, table } = draw({ limit: { parent: '1002.1', allowed: (row) => (row.key === 'g2' ? ['read-only', 'read-write'] : ['read-only', 'read-write', 'full-access']) } })
     const select = within(table).getByRole('combobox', { name: 'Access for Property Group' })
     const full = options(select).find((one) => one.value === 'full-access')!
     expect(full.disabled).toBe(true)
@@ -86,6 +86,17 @@ describe('AccessRows', () => {
     expect(onLevel).not.toHaveBeenCalled()
     // Another row the parent allows Full Access isn't greyed
     expect(options(within(table).getByRole('combobox', { name: 'Access for Chris Doyle' })).some((one) => one.disabled)).toBe(false)
+  })
+
+  it('takes its name from a heading where one is given, as a dialog with two tables does', () => {
+    render(
+      <>
+        <h3 id="exceptions">Exceptions for This Document</h3>
+        <AccessRows name="Lease.docx" labelledBy="exceptions" kind="document" rows={[chris]} editable={false} onLevel={() => {}} onRemove={() => {}} />
+      </>,
+    )
+    const table = screen.getByRole('table', { name: 'Exceptions for This Document' })
+    expect(table.hasAttribute('aria-label')).toBe(false)
   })
 
   it("draws a locked row's level as text, with nothing to remove it by", () => {
