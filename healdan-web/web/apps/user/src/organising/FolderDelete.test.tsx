@@ -72,7 +72,7 @@ describe('The ways in to deleting a folder', () => {
   it("has Move To… and Delete after Rename in a folder row's right-click menu, and Delete asks", async () => {
     await renderApp('/folders/7', routes().all)
     fireEvent.contextMenu(await row(/Drafts/))
-    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Delete', 'Add to Favorites'])
+    expect(await names()).toEqual(['Open', 'Open in New Tab', 'New Folder', 'Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete', 'Add to Favorites'])
     await userEvent.click(await item('Delete'))
     expect(await question()).toBeTruthy()
   })
@@ -97,7 +97,7 @@ describe('The ways in to deleting a folder', () => {
     const { all, written } = routes()
     const { router } = await renderApp('/folders/8', all)
     fireEvent.click(await within(main()).findByRole('button', { name: 'More for Drafts' }))
-    expect(await names()).toEqual(['Rename', 'Move To…', 'Copy To…', 'Delete'])
+    expect(await names()).toEqual(['Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete'])
     await userEvent.click(await item('Delete'))
     await userEvent.click(within(await question()).getByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(written.deletedFolders).toEqual([8]))
@@ -126,7 +126,7 @@ describe('The ways in to deleting a folder', () => {
     await renderApp('/folders/7', routes().all)
     const box = await expandTree()
     fireEvent.click(within(box).getByRole('button', { name: 'More for Correspondence' }))
-    expect(await names()).toEqual(['Rename', 'Move To…', 'Copy To…', 'Delete'])
+    expect(await names()).toEqual(['Rename', 'Move To…', 'Copy To…', 'Download as ZIP', 'Delete'])
     await userEvent.click(await item('Delete'))
     expect(await question('Move "Correspondence" to the Trash?')).toBeTruthy()
   })
@@ -153,10 +153,11 @@ describe('The ways in to deleting a folder', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it("shows neither Move To… nor Delete for a matter's own folder", async () => {
+  it("shows only Rename and Download as ZIP in a matter's own folder's ⋯, no Move To… or Delete", async () => {
     await renderApp('/folders/110', { ...routes().all, 'GET /v1/folders/110/children': children([]) })
     fireEvent.click(await within(main()).findByRole('button', { name: 'More for 1001.1 – Charter Dispute' }))
-    expect(await names()).toEqual(['Rename'])
+    // Download as ZIP takes the whole matter (user app gaps spec 8.4)
+    expect(await names()).toEqual(['Rename', 'Download as ZIP'])
   })
 
   it("shows neither on a matter's own folder in a list that shows it as a folder (Recent › Folders)", async () => {

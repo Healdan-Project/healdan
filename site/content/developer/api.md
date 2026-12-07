@@ -347,6 +347,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
+| Several at once | `GET /zip/plan` and `GET /zip` with `doc` and `folder` for several documents, or a folder's tree, as one ZIP |
 | Email | `POST /emails/inspect` for what is in an `.eml`, `POST /emails` to file it with its attachments, `GET /emails?messageId=` for where its copies are; `GET /documents/{docNumber}/message` and its `/body`, `/parts/{id}` and `POST /attachments/{id}/file` for reading a filed email |
 | Check-out and saves | `POST` and `DELETE /documents/{docNumber}/checkout`, `POST /documents/{docNumber}/versions`, `POST /documents/{docNumber}/versions/{version}/restore`; `GET /me/checkouts` |
 | The Trash | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `DELETE /trash` |
@@ -593,6 +594,10 @@ Every `FolderView` also carries **`canMove`** and **`canDelete`**, beside `canRe
 whether the folder itself allows the call for you: never a Store or a matter's own folder, with the permission on the
 folder, and directly in a matter's workspace only for an administrator. What the folder holds isn't counted, so a move or
 a delete that the flag allows can still be refused for what's inside.
+
+**`canExport`** says whether you may download the folder as a ZIP: the Export permission on it, a Store and a matter's
+own folder included, wherever it sits, and never a search folder (see [Downloading Several as a
+ZIP](#downloading-several-as-a-zip)).
 
 ## The Trash
 
@@ -890,6 +895,62 @@ The copy is one request, which runs until everything is made, at about 1.2 secon
 about one minute and can outlast a reverse proxy's timeout (see [Known
 Limitations](../../install/known-limitations/#the-user-app)). If the request is cut off, the copy carries on at the
 server.
+
+## Downloading Several as a ZIP
+
+`GET /zip?doc=1001&doc=1002&folder=1234` answers several documents, or a folder's tree, as one archive
+(`application/zip`), streamed, named in `Content-Disposition` as `{folder}.zip` for one folder alone and
+`Documents.zip` otherwise. It's a `GET`, so a page on the web session starts it as a plain navigation, with no
+`X-Healdan-Client` header. `GET /zip/plan` with the same query makes the same checks and answers what the archive
+would hold, recording nothing:
+
+```json
+{ "name": "Documents.zip", "documents": 12, "bytes": 3481920, "leftOut": 2 }
+```
+
+A client asks for the plan first, so a refusal arrives as an ordinary problem and the toast has its numbers, then
+starts the download.
+
+A document named with `doc` goes in at the archive's top, if you may download it. A folder named with `folder` goes in
+under its own name, with every folder inside it, at every level, that you can read, each as an entry of its own ending
+in `/`, so an empty one is kept, and every document in them that you can read and download. Only each document's
+current file goes in.
+
+Each name in the archive is made as a filed email's attachments' file names are: `/ \ : * ? " < > |` and control
+characters become `_`, spaces at either end and dots at the end go, as Windows' extractor refuses them, a name is cut
+to 255 characters, and one with nothing left is `_`. So no entry leaves the archive's root, and Windows, macOS and
+Linux all unpack it. Two entries that would then share a path, compared without regard to case, get ` (2)`, ` (3)`
+before the extension, or at the end of a folder's name.
+
+What you can't use is left out and counted in `leftOut`, without saying which: a document you can't read or download,
+one protected by a password, a shortcut, a folder you can't read, a hidden folder, a search folder (a named one too)
+and a folder alias. What's inside a folder left out isn't counted.
+
+The checks run in this order, before the first byte, and the first that fails gives the answer:
+
+1. nothing named, more than 200 `doc` and `folder` values together, repeats included, or a value that isn't a whole
+   number from 0 up (`400`); the address stays well inside the 8 KB a server or a proxy takes for a request's line
+   and headers, and a client asks for a larger selection's folder instead;
+2. read access to each document and folder named (`404`);
+3. the Export permission on each folder named (`403 forbidden`, with `cause` `no-export`); documents alone need only
+   Download;
+4. more documents that go in than the limit, 1,000 unless an administrator sets `zip.maxDocuments` in `hd_setting`,
+   more bytes of their files than 2 GB (2,147,483,648) unless an administrator sets `zip.maxBytes`, or more than
+   1,000 folders that go in, the folders named included, a fixed cap as a folder's copy has (`413 too-large`); what's
+   left out doesn't count, and the reading stops at the limit, so the `detail` says the limit and that the selection
+   holds more, not its whole size;
+5. nothing that would go in (`403 forbidden`, with `cause` `no-download`);
+6. for the download, storage that can't be reached right now (`503 storage-unreachable`), as for a single
+   document's content: the first document's file is opened, and so is the first file of each other Store the archive
+   takes from, as each Store keeps its files on a storage backend of its own.
+
+A file that fails once the archive has begun cuts it short: the archive is left unfinished, with no central
+directory, and the connection is closed with no end to the body, so the browser shows a failed download rather than a
+whole one with files missing. That can't be said better from inside a stream.
+
+Each document that goes in is recorded as downloaded once its file is in the archive, as `/content` records one, and
+each folder named gets LogicalDOC's folder event `EXPORTED`. Nothing is recorded for what's left out, nor for a
+`HEAD`, which answers the headers alone.
 
 ## Links Between Documents
 

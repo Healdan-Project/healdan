@@ -550,6 +550,12 @@ export const enUS = {
   'copy.adminsOnlyInto': "Only administrators can copy folders into a {matterLower}'s top level.",
   // Too many documents, or too many folders, in the tree: one sentence true of both
   'copy.tooLarge': 'That folder holds too much to copy at once. Copy the folders inside it one at a time.',
+  // Download as ZIP (user app gaps spec 8.4): the Download icon's and the menus' name for several items or a folder, and why
+  // it's greyed out, as its name says: {folder} is the first folder selected without the Export permission, and 200 is the
+  // most a ZIP's address names (the server's too). The toast after it is the plural zip.done, and zip.leftOut follows it.
+  'zip.download': 'Download as ZIP',
+  'zip.needExport': 'Download as ZIP: you need the Export permission on {folder}',
+  'zip.tooMany': 'Download as ZIP: select 200 or fewer, or their folder',
   // The question before a folder leaves its matter: {matter} here is the matter it goes into, as people read it
   'crossMatter.title': 'Move "{name}" into {matter}?',
   'crossMatter.confirm': 'Move',
@@ -702,6 +708,9 @@ export const enUSPlurals = {
   // After a copy that got no answer, the rest of the run isn't sent
   'copy.notSent': { one: "{n} more wasn't copied", other: "{n} more weren't copied" },
   'copy.noLinkMany': { one: '{n} copy was made without its link', other: '{n} copies were made without their links' },
+  // The toast once a ZIP starts downloading: {name} is the archive's, Documents.zip or the folder's; then what it left out
+  'zip.done': { one: 'Downloaded {name}: {n} document', other: 'Downloaded {name}: {n} documents' },
+  'zip.leftOut': { one: "{n} was left out, as you can't download it.", other: "{n} were left out, as you can't download them." },
   // What the documents of a folder leaving its matter take; {number} is the matter it goes into, `1003.2`
   'crossMatter.line': {
     one: "Its {n} document will take {number}'s client and {matterLower}, and the properties its template sets.",

@@ -58,6 +58,17 @@ public class HealdanSettings {
 
 	public static final int DEFAULT_COPY_MAX_DOCUMENTS = 50;
 
+	/** The most documents one ZIP takes in the User app (user app gaps spec D21) */
+	public static final String ZIP_MAX_DOCUMENTS = "zip.maxDocuments";
+
+	public static final int DEFAULT_ZIP_MAX_DOCUMENTS = 1000;
+
+	/** The most bytes of files one ZIP takes in the User app (user app gaps spec D21) */
+	public static final String ZIP_MAX_BYTES = "zip.maxBytes";
+
+	/** 2 GB */
+	public static final long DEFAULT_ZIP_MAX_BYTES = 2147483648L;
+
 	public static final int DEFAULT_API_TOKEN_IDLE_DAYS = 30;
 
 	public static final int DEFAULT_API_TOKEN_MAX_DAYS = 365;
@@ -232,6 +243,24 @@ public class HealdanSettings {
 	public int copyMaxDocuments() {
 		Long most = longValue(COPY_MAX_DOCUMENTS);
 		return most == null || most < 1 ? DEFAULT_COPY_MAX_DOCUMENTS : (int) Math.min(Integer.MAX_VALUE, most);
+	}
+
+	/**
+	 * @return the most documents a ZIP takes, those the person can download;
+	 *         1,000 by default, and for a value below 1
+	 */
+	public int zipMaxDocuments() {
+		Long most = longValue(ZIP_MAX_DOCUMENTS);
+		return most == null || most < 1 ? DEFAULT_ZIP_MAX_DOCUMENTS : (int) Math.min(Integer.MAX_VALUE, most);
+	}
+
+	/**
+	 * @return the most bytes of files a ZIP takes, the sizes of the documents
+	 *         that go in; 2 GB by default, and for a value below 1
+	 */
+	public long zipMaxBytes() {
+		Long most = longValue(ZIP_MAX_BYTES);
+		return most == null || most < 1 ? DEFAULT_ZIP_MAX_BYTES : most;
 	}
 
 	/**

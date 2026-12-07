@@ -33,6 +33,8 @@ export interface MovingFolder {
   matterId: number | null
   canMove: boolean
   canDelete: boolean
+  /** The Export permission, which Download as ZIP needs; left out of a drag's rows, which are only moved */
+  canExport?: boolean
   /** Its kind, and whether it's directly in a matter's workspace, which say why it can't be moved or deleted */
   kind?: S['FolderView']['kind']
   topLevel?: boolean
@@ -46,6 +48,7 @@ export function movingFolder(view: S['FolderView']): MovingFolder {
     matterId: view.matter?.id ?? null,
     canMove: view.canMove,
     canDelete: view.canDelete,
+    canExport: view.canExport,
     kind: view.kind,
     topLevel: isTopLevel(view),
   }

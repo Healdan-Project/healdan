@@ -40,6 +40,7 @@ export function folder(over: Partial<S['FolderView']> = {}): S['FolderView'] {
     canRename: true,
     canMove: true,
     canDelete: true,
+    canExport: true,
     ...over,
   }
 }
@@ -262,7 +263,8 @@ export function fakeApi(over: Routes = {}, onSignedOut?: () => void): FakeApi {
     send: (method, path, body, query) => answer(method, path, query, body),
     url: (path, query) => {
       const params = new URLSearchParams()
-      for (const [name, value] of Object.entries(query ?? {})) if (value !== undefined) params.append(name, String(value))
+      // A repeated parameter, such as a ZIP's `doc`, once for each value, as the real client writes it
+      for (const [name, value] of Object.entries(query ?? {})) for (const one of value === undefined ? [] : Array.isArray(value) ? value : [value]) params.append(name, String(one))
       const text = params.toString()
       return `/api${path}${text ? `?${text}` : ''}`
     },

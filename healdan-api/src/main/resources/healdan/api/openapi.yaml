@@ -2864,6 +2864,115 @@ paths:
                 $ref: '#/components/schemas/ProfileFieldPage'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/zip/plan:
+    get:
+      operationId: getZipPlan
+      summary: What a ZIP of a selection would hold
+      description: |
+        What `getZip` would put in the archive for the same query: its name,
+        how many documents and how many bytes of files go in, and how many
+        things are left out. It makes the same checks and refuses with the
+        same answers, so a client asks it first and shows a refusal before
+        starting a download. It records nothing.
+      tags: [Documents]
+      parameters:
+        - $ref: '#/components/parameters/ZipDocs'
+        - $ref: '#/components/parameters/ZipFolders'
+      responses:
+        '200':
+          description: What the archive would hold
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZipPlan'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/zip:
+    get:
+      operationId: getZip
+      summary: Several documents, or a folder's tree, as one ZIP
+      description: |
+        The selection as one archive, streamed. It's a `GET`, so a page on
+        the web session can start it as a plain navigation, with no
+        `X-Healdan-Client` header.
+
+        A selected document goes in at the archive's top when the caller
+        may download it. A selected folder goes in under its own name, with
+        every folder inside it, at every level, that the caller can read
+        (each as an entry of its own, ending in `/`, so an empty one is
+        kept) and every document in them the caller can read and download.
+        Only each document's current file goes in. In each name
+        `/ \ : * ? " < > |` and control characters become `_`, spaces at
+        either end and dots at the end go (Windows' extractor refuses them),
+        a name is cut to 255 characters, and one with nothing left is `_`,
+        so no entry leaves the archive's root. Two entries that would then
+        share a path, compared without regard to case, get ` (2)`, ` (3)`
+        before the extension, or at the end of a folder's name.
+
+        Left out and counted (`getZipPlan`'s `leftOut`), never named: a
+        document the caller can't read or download, one protected by a
+        password, a shortcut, a folder the caller can't read, a hidden
+        folder, a search folder (a selected one too) and a folder alias.
+        What's inside a folder left out isn't counted.
+
+        The checks run in this order, before the first byte, and the first
+        that fails gives the answer:
+
+        1. `400 bad-request` for nothing named, more than 200 `doc` and
+           `folder` values together (repeats included), or a value that
+           isn't a whole number from 0 up.
+        2. `404 not-found` for a doc # or a folder the caller can't read,
+           as `getDocument` and `getFolder` answer them.
+        3. `403 forbidden` with `cause` `no-export` for a folder without the
+           Export permission (`canExport`). Documents alone need only
+           Download.
+        4. `413 too-large` when the documents that go in are more than the
+           server's limit, 1,000 unless an administrator set
+           `zip.maxDocuments`, their files more than 2 GB
+           (2,147,483,648 bytes) unless an administrator set `zip.maxBytes`,
+           or the folders that go in more than 1,000, the folders named
+           included, a fixed cap. What's left out doesn't count. The reading
+           stops at the limit, so the `detail` says the limit and that the
+           selection holds more, not its whole size.
+        5. `403 forbidden` with `cause` `no-download` when nothing would go
+           in.
+        6. `503 storage-unreachable` when storage can't be reached right now,
+           as for `getDocumentContent`: the first document's file is opened,
+           and the first file of each other Store the archive takes from, as
+           each Store has a storage backend of its own. A file that fails
+           once the archive has begun cuts it short: the archive is left
+           with no central directory and the connection is closed with no
+           end to the body, so the client sees a failed download.
+
+        Each document that goes in is recorded as downloaded once its file
+        is in the archive, as `getDocumentContent` records one, and each
+        folder named gets LogicalDOC's folder event `EXPORTED`.
+        Nothing is recorded for what's left out. `HEAD` answers the headers
+        alone, and records nothing.
+      tags: [Documents]
+      parameters:
+        - $ref: '#/components/parameters/ZipDocs'
+        - $ref: '#/components/parameters/ZipFolders'
+      responses:
+        '200':
+          description: The archive
+          headers:
+            Content-Disposition:
+              description: |
+                `attachment` with the archive's name, as `getZipPlan` gives
+                it, as an ASCII `filename` and RFC 5987's `filename*`.
+              required: true
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                contentMediaType: application/zip
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/matters/{id}:
     get:
       operationId: getMatter
@@ -3166,6 +3275,37 @@ paths:
           $ref: '#/components/responses/Problem'
 components:
   parameters:
+    ZipDocs:
+      name: doc
+      in: query
+      required: false
+      description: |
+        A doc # to put at the archive's top. Repeat it for each document.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 200
+        items:
+          type: integer
+          format: int64
+          minimum: 0
+    ZipFolders:
+      name: folder
+      in: query
+      required: false
+      description: |
+        A folder to put in under its own name, with what the caller can use
+        inside it. Repeat it for each folder.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 200
+        items:
+          type: integer
+          format: int64
+          minimum: 0
     FavoriteIdPath:
       name: id
       in: path
@@ -3427,8 +3567,9 @@ components:
         `checked-out` adds `holds` instead), `held-elsewhere` adds `hold` and
         `lastSaved`, `version-moved` and `already-filed` add `document`, and
         `moveFolder`'s `forbidden` and `admins-only`, `copyDocument`'s
-        `forbidden` for a permission or a password, and `copyFolder`'s
-        `forbidden` and `admins-only`, add `cause`.
+        `forbidden` for a permission or a password, `copyFolder`'s
+        `forbidden` and `admins-only`, and `getZip`'s and `getZipPlan`'s
+        `forbidden`, add `cause`.
       required: [type, title, status, detail, code]
       properties:
         type:
@@ -3473,7 +3614,7 @@ components:
             the server's data doesn't say.
         cause:
           type: string
-          enum: [no-move, no-add, top-level, into-top-level, no-download, no-write, protected]
+          enum: [no-move, no-add, top-level, into-top-level, no-download, no-write, protected, no-export]
           description: |
             For `moveFolder`'s `forbidden` and `admins-only`, which check
             refused it, as each code has two: no Move on the folder (`no-move`)
@@ -3488,6 +3629,9 @@ components:
             (`no-write`) on the folder the copy goes into, and its
             `admins-only`, a copy into a matter's top level
             (`into-top-level`).
+            For `getZip`'s and `getZipPlan`'s `forbidden`, a folder without
+            the Export permission (`no-export`) or nothing the caller may
+            download (`no-download`).
         document:
           $ref: '#/components/schemas/DocumentView'
           description: |
@@ -4342,7 +4486,7 @@ components:
     FolderView:
       type: object
       additionalProperties: false
-      required: [type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete]
+      required: [type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete, canExport]
       properties:
         type:
           type: string
@@ -4391,6 +4535,12 @@ components:
             Whether the folder itself lets the caller delete it with
             `deleteFolder`, on `canRename`'s terms with the Delete permission.
             What it holds isn't counted: a delete can still be refused for it.
+        canExport:
+          type: boolean
+          description: |
+            Whether the caller may download the folder as a ZIP with
+            `getZip`: the Export permission on it, a Store and a matter's own
+            folder included. Never for a search folder.
         lastUsed:
           type: string
           format: date-time
@@ -4552,6 +4702,35 @@ components:
             Whether the copy was linked to the document: false when no link
             was asked for, and when the link asked for couldn't be made,
             though the copy was.
+    ZipPlan:
+      type: object
+      additionalProperties: false
+      description: What `getZip` would put in the archive.
+      required: [name, documents, bytes, leftOut]
+      properties:
+        name:
+          type: string
+          description: |
+            The archive's name: the folder's with `.zip` for one folder
+            alone, otherwise `Documents.zip`.
+          examples: [Documents.zip]
+        documents:
+          type: integer
+          minimum: 0
+          description: How many documents go in
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The size of their files in bytes, as recorded
+        leftOut:
+          type: integer
+          minimum: 0
+          description: |
+            How many things are left out: documents the caller can't read or
+            download, or that are protected by a password, shortcuts, folders
+            the caller can't read, hidden folders, search folders and folder
+            aliases. What's inside a folder left out isn't counted.
     FolderCopy:
       type: object
       additionalProperties: false

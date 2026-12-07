@@ -16,10 +16,11 @@ import { ErrorPanel } from '../frame/ErrorPanel'
 import { RightRegionView, useRegionKind, useRightRegion } from '../frame/RightRegion'
 import { useFolder } from '../queries'
 import { FavoriteStar } from '../actions/FavoriteStar'
+import { movingFolder } from '../actions/folders'
 import { SelectionActions } from '../actions/SelectionActions'
 import { useOpenKey } from '../actions/useOpenKey'
 import { placeOf } from '../filing/dropTargets'
-import { FolderChangeItems } from '../menus/ContextMenus'
+import { FolderChangeItems, ZipItem } from '../menus/ContextMenus'
 import { folderIcon } from '../kindIcons'
 import { NewFolderButton } from '../organising/NewFolder'
 import { useOrganising } from '../organising/OrganisingProvider'
@@ -164,7 +165,8 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
                 <MenuItem id="rename" icon="edit" isDisabled={!view.canRename} onAction={() => startRename(`f${view.id}`, 'heading')}>
                   {t('rename.menu')}
                 </MenuItem>
-                {view.kind !== 'matter' && <FolderChangeItems folder={view} />}
+                {/* A matter's own folder can't be moved, copied or deleted here, but can be downloaded whole */}
+                {view.kind === 'matter' ? <ZipItem items={{ documents: [], folders: [movingFolder(view)] }} /> : <FolderChangeItems folder={view} />}
               </Menu>
             </span>
           )}
