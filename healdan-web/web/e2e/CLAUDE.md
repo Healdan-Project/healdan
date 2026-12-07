@@ -1,0 +1,9 @@
+# healdan-web/web/e2e
+
+Writing the Playwright specs that `docker/smoke-test.sh`'s step 9 runs through `docker/tests/test-web.sh` (see `docker/tests/CLAUDE.md`).
+
+- Each spec's opening comment says what it covers, with its spec section, and what it must leave alone. The admin specs change nothing global (not `webuser`, Everyone, `Smoke Garage` or the Indexer's 5 seconds, which step 9 relies on) and leave their own objects on the stack, one set per browser per run. `admin-storage.spec.ts`'s backends share one folder per browser, so run one `test-web.sh` at a time against a stack.
+- The specs sign in as `webuser` (see the smoke fixture overlay in `docker/CLAUDE.md`).
+- A spec runs in each browser on its own, one after the other on the same stack, so it may not count on the other browser's run having gone before it. The accessibility specs (the files whose names end in `a11y.spec.ts`) can be left out, so no other spec may count on their having run either.
+- A new spec goes in `e2e/` and must not depend on what earlier smoke steps left. `helpers.ts`' `signIn(page, who)` signs in as `webuser` unless `who` names another person. `npm run typecheck` leaves `e2e/` out (the workspace has no `@types/node`) and Playwright strips the specs' types without checking them, so only `npm run lint` checks them.
+- The specs' own API calls go through `helpers.ts`' `apiContext`, which sends each request on a connection of its own: Tomcat closes one that has waited 20 seconds, and a request sent on a kept one at that moment fails with `socket hang up`. It signs in through `helpers.ts`' `signIn`, which finds Healdan's own sign-in page's fields by their labels (**Username**, **Password**, **Sign In**), and with the smoke stack's provider on opens the password form behind its link (**Sign In with a Password**) first; the old GWT page's `data-healdan-signin` marker is gone. `test-signin.sh`'s provider checks land at `/signin/?signin=<code>`.

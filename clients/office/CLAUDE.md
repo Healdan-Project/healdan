@@ -1,0 +1,6 @@
+# clients/office
+
+The Office add-in and the Outlook add-in. `clients/CLAUDE.md` still applies, and the helper's side of them is in `clients/helper/CLAUDE.md`.
+
+- The Office add-in is classic scripts, not ES modules, with its logic in `healdan.js` (which also loads under Node) and the Office.js calls in `office-glue.js`. `healdan-api` packages `clients/office/` into its jar, and `AddinResource` serves the pages and a manifest made with the server's own address, public, at `/api/addin/`. That isn't JSON API, so `openapi.yaml` and `RouteCoverageTest` leave it out.
+- Outlook (M5, new Outlook for Mac) is a second add-in: `AddinResource` serves `outlook-manifest.xml`, made from `clients/office/outlook-manifest.template.xml` (read/write mailbox permission; Mailbox 1.14 required, for `getAsFileAsync`, so an Outlook without it doesn't show the add-in; no `SupportsMultiSelect`, since the trial found `loadItemByIdAsync` absent), and the pane is `web/mail.html`, `mail.js` (the logic, Node-testable) and `mail-glue.js` (the Office.js calls). It adds "Healdan" to the mailbox's category list before tagging a message, since Outlook refuses a category the list lacks, and works only in the primary mailbox. It holds no token and calls only the helper.
