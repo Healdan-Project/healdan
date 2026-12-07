@@ -2,4 +2,4 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 // Moved to @healdan/shell, for the apps to share, and re-exported here for its many importers
-export { fieldErrors, isStorageUnreachable, messageFor } from '@healdan/shell'
+export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from '@healdan/shell'

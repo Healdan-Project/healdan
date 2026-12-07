@@ -39,6 +39,16 @@ describe('ProgressBar', () => {
     expect(fill().style.width).toBe('100%')
   })
 
+  it('is indeterminate without a count: only the track, named by its label for a screen reader, as what is under way is said beside it', async () => {
+    const { container } = render(<ProgressBar label="Copying Drafts to Pleadings" />)
+    const bar = screen.getByRole('progressbar', { name: 'Copying Drafts to Pleadings' })
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false)
+    expect(container.querySelector('[data-fill]')!.hasAttribute('data-indeterminate')).toBe(true)
+    // The label isn't drawn: the toast or the line it's in says it
+    expect(screen.queryByText('Copying Drafts to Pleadings')).toBeNull()
+    await expectNoAxeViolations(container)
+  })
+
   // jsdom draws no style, so the stylesheet is read: the fill and the track are colours tokens.test.ts checks show
   // against each other and the surfaces, in both themes
   it('draws its fill in the colour that shows on its track', () => {

@@ -53,6 +53,11 @@ public class HealdanSettings {
 	/** How many days an administrator can still restore an item removed from the Trash */
 	public static final String TRASH_REMOVED_DAYS = "trash.removedDays";
 
+	/** The most documents a folder's copy in the User app takes (user app gaps spec D21) */
+	public static final String COPY_MAX_DOCUMENTS = "copy.maxDocuments";
+
+	public static final int DEFAULT_COPY_MAX_DOCUMENTS = 200;
+
 	public static final int DEFAULT_API_TOKEN_IDLE_DAYS = 30;
 
 	public static final int DEFAULT_API_TOKEN_MAX_DAYS = 365;
@@ -217,6 +222,16 @@ public class HealdanSettings {
 	public int trashRemovedDays() {
 		Long days = longValue(TRASH_REMOVED_DAYS);
 		return days == null ? DEFAULT_TRASH_REMOVED_DAYS : (int) Math.max(1, Math.min(365, days));
+	}
+
+	/**
+	 * @return the most documents a folder's copy takes, the documents the
+	 *         person can copy in its tree; 200 by default, and for a value
+	 *         below 1
+	 */
+	public int copyMaxDocuments() {
+		Long most = longValue(COPY_MAX_DOCUMENTS);
+		return most == null || most < 1 ? DEFAULT_COPY_MAX_DOCUMENTS : (int) Math.min(Integer.MAX_VALUE, most);
 	}
 
 	/**

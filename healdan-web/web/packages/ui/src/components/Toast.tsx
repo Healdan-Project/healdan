@@ -13,6 +13,7 @@ import { useSyncExternalStore } from 'react'
 import { t } from '../strings'
 import { Button } from './Button'
 import { IconButton } from './IconButton'
+import { ProgressBar } from './ProgressBar'
 import styles from './Toast.module.css'
 
 interface ToastMessage {
@@ -21,6 +22,8 @@ interface ToastMessage {
   href?: string
   /** One button after the message, such as Undo; pressing it closes the toast */
   action?: ToastAction
+  /** A job under way: an indeterminate bar under the message, until the job closes the toast */
+  working?: boolean
 }
 
 export interface ToastAction {
@@ -52,6 +55,15 @@ export function toastWithAction(message: string, action: ToastAction): void {
   queue.add({ message, action }, { timeout: 10000 })
 }
 
+/**
+ * Shows a job under way, its message over an indeterminate bar, which stays until the function it gives back is called, as
+ * the job ends: a folder's copy, one request that can take a while. Dismissing it hides it; the job goes on.
+ */
+export function toastWorking(message: string): () => void {
+  const key = queue.add({ message, working: true })
+  return () => queue.close(key)
+}
+
 function Message({ message, href }: ToastMessage) {
   const match = href ? /^(.*)\[([^\]]+)\](.*)$/s.exec(message) : null
   if (!match || !href) return <>{message}</>
@@ -79,6 +91,8 @@ export function Toast({ toast: item }: { toast: QueuedToast<ToastMessage> }) {
         <Text slot="title" role="status" className={styles.message}>
           <Message {...item.content} />
         </Text>
+        {/* Named apart from the message, which the status says already: a screen reader would hear it twice */}
+        {item.content.working && <ProgressBar label={t('common.working')} />}
       </ToastContent>
       {item.content.action && (
         <Button

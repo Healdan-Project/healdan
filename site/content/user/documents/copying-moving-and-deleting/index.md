@@ -3,9 +3,8 @@ title: Copying, Moving and Deleting
 weight: 6
 ---
 
-In the app you can rename, move and delete documents and folders, and make folders. A matter's own folder and a Store
-are moved and deleted only by an administrator. You copy a document or a folder in the
-[Classic Interface](../../the-classic-interface/). What you can't do, because of permissions or because a document is
+In the app you can rename, copy, move and delete documents and folders, and make folders. A matter's own folder and a
+Store are moved and deleted only by an administrator. What you can't do, because of permissions or because a document is
 locked or checked out, is refused with a message in the app, and greyed out in the Classic Interface.
 Documents work in any list in the app: a folder, search results, the Recent lists and a document's own page
 (`/app/doc/` and its doc #). Folders work in a folder's list, **Recent › Folders**, a **Folders** search and the
@@ -136,6 +135,85 @@ does.
 Healdan says "Moved "Old Drafts" to Drafts", naming the folder it went to, when it's done. There's no **Undo** for a move: move it back. The
 folder keeps its documents and their doc #s.
 
+## Copying in the App
+
+Select the documents or folders, or both, then choose the **⋯** (More) button, then **Copy To…**, or right-click one of
+them and choose **Copy To…**. On a folder in the **My Matters** tree and on the open folder's **⋯** beside its name,
+**Copy To…** is there too, after **Move To…**. A window opens, titled "Copy "Lease.docx" to…" for one item, or "Copy 3
+Documents to…" or "Copy 4 Items to…" for several. It's the window **Move To…** opens: choose the matter, open the
+folders until you're in the one to copy into, and choose **Copy Here**.
+
+Under the places is a box, **Link the Copy to the Original**, which isn't ticked to begin with. Tick it to link each copy
+to the document it was copied from: the copy then shows **Copied from** in its links, and the original **Copy** (see
+[Links Between Documents](../links-between-documents/)). Without it, nothing ties the two together. **Move To…** never
+shows the box.
+
+In the window, a choice Healdan won't allow is greyed out with its reason:
+
+- **"You can't add here,"** a folder where you can't add documents, as you don't have the Write permission there. It
+  doesn't open.
+- **"The folder itself,"** a folder you're copying, and what's in it.
+- At the top of a matter, **Copy Here** is greyed out for documents, "Open a folder inside the matter to copy the
+  documents into it.", and for folders, "Administrators only", for anyone but an administrator.
+- When you copy only folders, **Copy Here** is greyed out in the folder that holds them, "There's already one with that
+  name here.", as a folder can't sit beside one with its name. With documents among them, it isn't.
+
+A copy of a document can go into the folder its original is in: unlike **Move Here**, **Copy Here** isn't greyed out
+there for documents, and the copy gets a number, such as `Lease(1).docx`.
+
+Healdan then says what it made, with **Show**, which opens it in a new tab: "Copied to Drafts as # 10612" for one
+document, or "Copied Precedents to 1002.1 – Commercial Lease: 3 folders, 14 documents" for a folder. While a folder is
+being copied, a message with a moving bar says so. There's no **Undo**: delete the copy if you don't want it.
+
+### What a Copy of a Document Is
+
+- **A new document,** with a doc # of its own, at its first version, from the original's current file. Its Date Filed
+  is when you copied it, and you're the one who filed it. A Word or LibreOffice file's [doc ID](../../office/doc-id-footer/) is the copy's own.
+- **It keeps the original's name and properties,** but takes its client and matter from where it goes, and the
+  properties that folder sets where the original's were blank or the same, as a document filed there would. See
+  [Properties](../../working-with-matters/properties/).
+- **It carries nothing else:** no permissions of its own (it follows its new folder's), no notes, no links but the one
+  the box makes, no legacy doc #, no check-out or lock, and it isn't immutable even when the original is.
+- **The original stays as it is,** where it is. A check-out or a lock on it doesn't stop a copy, which takes the last
+  version saved. Its [history](../document-history/) records the copy, with where it went.
+- **You need the Download permission** on the original and the Write permission on the folder it goes into. Without
+  them Healdan says "You don't have permission to download it, so it can't be copied." or "You don't have permission
+  to add documents there."
+- **An email is filed once in a matter,** so a copy of one into a matter that already holds it, its own included, is
+  refused: "Already in this matter as # 10455".
+
+### Copying a Folder
+
+A folder is copied with what's inside it that you can use: each folder you can read, made afresh under the copy with
+its own properties, and each document you can read and download, copied as a document is. The new folders follow the
+permissions of the folder you copy into, and none gets permissions of its own.
+
+A large folder can take a few minutes. If the page loses touch with Healdan meanwhile, the copy carries on at the
+server, and Healdan says "The copy of Precedents may still be running. Check Drafts in a few minutes before copying
+again.", with **Show**: look there before you copy it again, or you'll have two. Nothing else you chose is copied
+after it, and the same message says how many weren't.
+
+- **What you can't use is left out,** and counted, but never named: a folder you can't read (with everything in it),
+  a document you can't read or download, one protected by a password, a search folder and a shortcut. Healdan says so
+  after what it made: "2 were left out".
+- **At most 200 documents and 1,000 folders at a time,** the folder you copy among them. A folder that holds more that
+  you can copy is refused: "That folder holds too much to copy at once. Copy the folders inside it one at a time." Your
+  administrator can change the limit on documents.
+- **You need the Add permission** on the folder you copy into, and the Write permission there too when the folder holds
+  documents: "You don't have permission to add folders there." or "You don't have permission to add documents there."
+- **Only administrators copy a folder to the top of a matter's workspace:** "Only administrators can copy folders into
+  a matter's top level." A matter's own folder, a Store and a search folder can't be copied at all.
+- **A folder can't go where another folder has its name,** its own folder included: "There's already one with that
+  name here."
+- **An email the matter already holds** stops the whole copy before anything is made, naming the matter's copy of it:
+  "Already in this matter as # 10455".
+- **What couldn't be made on the way,** such as a document whose file is missing from storage, or a copy whose link
+  couldn't be made, is listed by name and why in a window, "Not Everything Was Copied as Asked", after the rest is
+  copied.
+
+With several items, each is copied on its own, one after another. A window, "Some Documents Weren't Copied" or "Some
+Items Weren't Copied", says which weren't and why, and the others are copied all the same.
+
 ## Making a Folder in the App
 
 Open a folder inside a matter and choose **New Folder** in the toolbar. Give it a name and choose **Create**. The new folder
@@ -176,26 +254,14 @@ The rename is in the folder's history. Its documents keep their doc #s and prope
 
 ## In the Classic Interface
 
-Right-click a document for its menu. **Cut**, **Copy**, **Rename** and **Delete** are there, with everything else you can
-do to it. To act on several documents at once, select them all, then right-click one of them.
-
-## Copying a Document
-
-1. Right-click the document and choose **Copy**.
-2. In the folder tree, right-click the folder to copy it into and choose **Paste**.
-3. **Copy options** asks what the copy takes with it: **Copy links**, **Copy notes and annotations** and
-   **Copy security**. All three are ticked to begin with. Choose **Ok**.
-
-- **The copy is a new document,** with a doc # of its own. Its Date filed is when you pasted it, and its versions
-  start again at 1.0.
-- **It takes its client and matter from where you paste it,** and the folder's other properties too, except any that
-  were set on the original document itself. See [Properties](../../working-with-matters/properties/).
-- **Paste is greyed out** in a folder you can't add documents to.
+Right-click a document for its menu. **Cut**, **Rename** and **Delete** are there, with everything else you can do to
+it. To act on several documents at once, select them all, then right-click one of them. To copy, use the app: see
+[Copying in the App](#copying-in-the-app). Its copies never take what you can't use, nor the original's permissions.
 
 ## Moving a Document in the Classic Interface
 
 1. Right-click the document and choose **Cut**.
-2. Right-click the folder to move it to and choose **Paste**. **Copy options** appears here too, but a move ignores
+2. Right-click the folder to move it to and choose **Paste**. **Copy options** appears, but a move ignores
    it: choose **Ok**.
 
 - **It keeps its doc #,** and the move makes its next snapshot, such as 1.1 after 1.0. See [Versions](../versions/).
@@ -218,9 +284,9 @@ Nothing is copied or moved when Healdan refuses. See [Filing a Document](../../w
 
 ## Folders
 
-Right-click a folder and choose **Copy** or **Move**, then choose a target folder in the window that opens. The
-folder goes with everything in it. A folder can't go directly into a Store or inside a search folder. **Paste**, on a
-folder's menu, is where documents you've copied or cut go.
+Right-click a folder and choose **Move**, then choose a target folder in the window that opens. The folder goes with
+everything in it. A folder can't go directly into a Store or inside a search folder. **Paste**, on a folder's menu, is
+where documents you've cut go.
 
 Only administrators can add, rename, move or delete the folders at the top of a matter's workspace, such as
 Correspondence and Drafts. Anyone else is told "Only administrators can add, rename, move or delete a matter's

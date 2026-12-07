@@ -15,7 +15,7 @@ export { directionOf, shownSort, sortSearch, useBrowserSort, type AddressSort, t
 export { compareKeys, numberKey, sortByKeys, textKey, textPart, timeKey, type SortKey, type SortKeys, type SortPart } from './lists/sortRows'
 export { parseSearch, stringifySearch } from './search'
 export { fetchSubfolders, idFrom, shellKeys, useFolder, useMe, useRecentMatters } from './queries'
-export { fieldErrors, isStorageUnreachable, messageFor } from './frame/errors'
+export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from './frame/errors'
 export { FRAME_KEPT, launchDownload } from './download'
 export { MessagesProvider, useMessageFor } from './frame/messages'
 export { NARROW, focusInto, isInnermost, openLayer, useNarrow } from './frame/narrow'

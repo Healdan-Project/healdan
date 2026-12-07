@@ -9,6 +9,7 @@ import { ActionItem } from '../actions/ActionControls'
 import type { OrganisingItems } from '../actions/batch'
 import { favoriteNameRefusal, hasOwnName, renameFavorite } from '../actions/favoriteName'
 import { useFavorite, type Starred } from '../actions/FavoriteStar'
+import { anyCopyable } from '../actions/copy'
 import { anyDeletable, anyMovable, movingFolder } from '../actions/folders'
 import { useMyMattersChange } from '../actions/myMatters'
 import { favoriteAction, newTabAction, useDocumentActions, type DocumentAction, type LinkAction } from '../actions/useDocumentActions'
@@ -32,8 +33,8 @@ type S = components['schemas']
 /**
  * A document's row: the toolbar's Open, Preview, Download and Check Out (Check In and Release… instead, for the person's
  * own web check-out; Release… alone for one another of their computers holds; Unlock, or an administrator's Unlock… for
- * someone else's, for a lock), More's Rename, Move To…, Delete and Copy Link, and Favorites. With several selected, Move
- * To… and Delete are enabled, and Release… when they're all the person's own check-outs, as on the toolbar, and Unlock
+ * someone else's, for a lock), More's Rename, Move To…, Copy To…, Delete and Copy Link, and Favorites. With several
+ * selected, Move To…, Copy To… and Delete are enabled, and Release… when they're all the person's own check-outs, as on the toolbar, and Unlock
  * when they're all locks the person may take off. For an administrator, Reindex, of the one document or all of them, by
  * doc #.
  */
@@ -61,6 +62,7 @@ export function DocumentMenuItems({ documents }: { documents: S['DocumentView'][
       <MenuSeparator />
       <ActionItem action={actions.rename} />
       <ActionItem action={actions.move} />
+      <ActionItem action={actions.copy} />
       <ActionItem action={actions.delete} />
       <MenuSeparator />
       <ActionItem action={actions.copyLink} />
@@ -72,8 +74,8 @@ export function DocumentMenuItems({ documents }: { documents: S['DocumentView'][
 
 /**
  * A folder's row or tree item: Open, New Folder where the toolbar offers it (mayMakeFolderIn: inside a matter, never in a
- * search folder), Rename, Move To… and Delete (each greyed out where the folder's `canRename`, `canMove` or `canDelete`
- * says no: folder rename spec 5.2, folders and Trash spec 7.5), and Favorites, as its star does; for an administrator,
+ * search folder), Rename, Move To…, Copy To… and Delete (each greyed out where the folder's `canRename`, `canMove` or
+ * `canDelete` says no: folder rename spec 5.2, folders and Trash spec 7.5; Copy To… for a search folder), and Favorites, as its star does; for an administrator,
  * Reindex, of the folder and every folder in it, but for a search folder, which holds no documents of its own. `renameIn`
  * is where the field opens.
  */
@@ -111,8 +113,9 @@ export function FolderMenuItems({ folder, renameIn }: { folder: S['FolderView'];
 }
 
 /**
- * Move To… and Delete for one folder, greyed out where its `canMove` and `canDelete` say no (folders and Trash spec 7.5): in
- * its right-click menu, the tree's ⋯ and the open folder's heading ⋯, after Rename. A matter's own folder has neither.
+ * Move To…, Copy To… and Delete for one folder, greyed out where its `canMove` and `canDelete` say no (folders and Trash spec
+ * 7.5), and Copy To… for a search folder, which can't be copied (user app gaps spec 7.4): in its right-click menu, the tree's
+ * ⋯ and the open folder's heading ⋯, after Rename. A matter's own folder has none of them.
  */
 export function FolderChangeItems({ folder }: { folder: S['FolderView'] }) {
   const organising = useOrganising()
@@ -122,6 +125,9 @@ export function FolderChangeItems({ folder }: { folder: S['FolderView'] }) {
       <MenuItem id="move" icon="folderSymlink" isDisabled={!folder.canMove} onAction={() => organising.askMove(items)}>
         {t('move.menu')}
       </MenuItem>
+      <MenuItem id="copy" icon="copy" isDisabled={!anyCopyable(items)} onAction={() => organising.askCopy(items)}>
+        {t('copy.to')}
+      </MenuItem>
       <MenuItem id="delete" icon="trash" isDisabled={!folder.canDelete} onAction={() => organising.askDelete(items)}>
         {t('delete.menu')}
       </MenuItem>
@@ -130,9 +136,9 @@ export function FolderChangeItems({ folder }: { folder: S['FolderView'] }) {
 }
 
 /**
- * A selection of several with a folder in it: Move To… and Delete, which take folders and documents together, each its own
- * call (folders and Trash spec 7.5). Each is there while anything in it can be moved or deleted: a folder that can't is
- * said in Refusals while the rest is moved or deleted.
+ * A selection of several with a folder in it: Move To…, Copy To… and Delete, which take folders and documents together, each
+ * its own call (folders and Trash spec 7.5; user app gaps spec 7.4). Each is there while anything in it can be moved, copied
+ * or deleted: a folder that can't is said in Refusals while the rest is moved, copied or deleted.
  */
 export function SelectionMenuItems({ items }: { items: OrganisingItems }) {
   const organising = useOrganising()
@@ -140,6 +146,9 @@ export function SelectionMenuItems({ items }: { items: OrganisingItems }) {
     <>
       <MenuItem id="move" icon="folderSymlink" isDisabled={!anyMovable(items)} onAction={() => organising.askMove(items)}>
         {t('move.menu')}
+      </MenuItem>
+      <MenuItem id="copy" icon="copy" isDisabled={!anyCopyable(items)} onAction={() => organising.askCopy(items)}>
+        {t('copy.to')}
       </MenuItem>
       <MenuItem id="delete" icon="trash" isDisabled={!anyDeletable(items)} onAction={() => organising.askDelete(items)}>
         {t('delete.menu')}

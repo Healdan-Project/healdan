@@ -27,6 +27,19 @@ export function isStorageUnreachable(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503 && error.code === 'storage-unreachable'
 }
 
+/** The statuses a gateway answers with when it can't reach the server or gives up waiting for it */
+const GATEWAY = new Set([502, 503, 504])
+
+/**
+ * Whether a request got no answer from the server: the network failed (fetch's TypeError), or a gateway between answered
+ * 502, 503 or 504 with a page of its own, which the client reads as `server-error`, never one of the API's own codes. The
+ * server may have done what was asked, or still be doing it.
+ */
+export function isLostRequest(error: unknown): boolean {
+  if (error instanceof TypeError) return true
+  return error instanceof ApiError && GATEWAY.has(error.status) && error.code === 'server-error'
+}
+
 /**
  * The fields a `422 validation` names, each with its message from the catalogue (the server's own text is never shown),
  * by the property's name. A field named twice keeps its first message. Empty for any other error.

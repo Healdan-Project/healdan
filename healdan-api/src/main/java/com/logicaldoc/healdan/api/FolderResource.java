@@ -28,10 +28,12 @@ import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.api.model.AuthorFacetCount;
+import com.logicaldoc.healdan.api.model.CopyRequest;
 import com.logicaldoc.healdan.api.model.FacetCount;
 import com.logicaldoc.healdan.api.model.FacetsView;
 import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.api.model.FolderChildPage;
+import com.logicaldoc.healdan.api.model.FolderCopy;
 import com.logicaldoc.healdan.api.model.FolderView;
 import com.logicaldoc.healdan.api.model.MoveRequest;
 import com.logicaldoc.healdan.api.model.NamedFacetCount;
@@ -231,6 +233,29 @@ public class FolderResource {
 	@Consumes(MediaType.APPLICATION_JSON)
 	public FolderView move(@PathParam("id") long id, MoveRequest request) {
 		return changes.move(id, request == null ? null : request.folderId(), Caller.current());
+	}
+
+	/**
+	 * Copies a folder inside a matter into another folder, with what the
+	 * caller can use inside it (user app gaps spec section 7.2). See
+	 * {@link FolderCopies} for the checks and their order.
+	 *
+	 * @param id the folder's id
+	 * @param request the folder to put the copy in, and whether to link each
+	 *        copied document to its source
+	 * @param uri the request's addresses
+	 * @return {@code 201} with what the copy made, and the new folder's address
+	 *         as {@code Location}
+	 */
+	@POST
+	@Path("{id: [0-9]+}/copy")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public Response copy(@PathParam("id") long id, CopyRequest request, @Context UriInfo uri) {
+		FolderCopy copy = FolderCopies.copy(id, request == null ? null : request.folderId(),
+				request != null && Boolean.TRUE.equals(request.link()), Caller.current(), changes);
+		String location = UriBuilder.fromPath(uri.getBaseUri().getRawPath()).path("v1/folders/{id}")
+				.build(copy.folder().id()).toString();
+		return Response.status(Response.Status.CREATED).header(HttpHeaders.LOCATION, location).entity(copy).build();
 	}
 
 	/**

@@ -7,7 +7,7 @@ import { expectNoAxeViolations } from '../test/axe'
 import { tooltipOf } from '../test/tooltip'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach } from 'vitest'
-import { clearToasts, toast, toastWithAction, ToastRegion } from './Toast'
+import { clearToasts, toast, toastWithAction, toastWorking, ToastRegion } from './Toast'
 
 describe('Toast', () => {
   afterEach(() => act(clearToasts))
@@ -128,6 +128,27 @@ describe('Toast', () => {
       act(() => vi.advanceTimersByTime(30000))
       expect(screen.queryByRole('status')).not.toBeNull()
     })
+  })
+
+  it('shows a job under way with a moving bar until it is closed, without going by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { container } = render(<ToastRegion />)
+      let close = () => {}
+      act(() => {
+        close = toastWorking('Copying Drafts to Pleadings…')
+      })
+      expect((await screen.findByRole('status')).textContent).toBe('Copying Drafts to Pleadings…')
+      // Named apart from the message, so a screen reader doesn't hear the message twice
+      expect(screen.getByRole('progressbar', { name: 'Working…' })).toBeTruthy()
+      await expectNoAxeViolations(container)
+      act(() => void vi.advanceTimersByTime(60000))
+      expect(screen.getByRole('progressbar')).toBeTruthy()
+      act(() => close())
+      expect(screen.queryByRole('progressbar')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows at most three toasts', async () => {

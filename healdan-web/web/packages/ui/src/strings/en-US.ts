@@ -516,6 +516,40 @@ export const enUS = {
   'move.checkedOutAfter': "It can be moved once they're checked in or released.",
   // Refusals' title once a move took folders, which "Some Documents Weren't Moved" would leave out
   'move.refusedItemsTitle': "Some Items Weren't Moved",
+  // Copy To… (user app gaps spec 7.4): the menus' item, the picker's copy mode (its title for one item, its button, its box and
+  // why a place is greyed out), what it says while a folder's copy runs and once a copy is made, and why one was refused,
+  // each by the route's own words (a folder copy's too-large is no file's). Show opens the copy, or the new folder.
+  'copy.to': 'Copy To…',
+  'copy.oneTitle': 'Copy "{name}" to…',
+  'copy.here': 'Copy Here',
+  'copy.link': 'Link the Copy to the Original',
+  'copy.cantAdd': "You can't add here",
+  'copy.chooseFolder': 'Open a folder inside the {matterLower} to copy the documents into it.',
+  'copy.intoItself': "A folder can't be copied into itself or a folder inside it.",
+  // While a folder's copy runs, one request that can take minutes; the bar under it is named common.working, so the two
+  // aren't heard as one sentence twice
+  'copy.working': 'Copying {name} to {place}… A large folder can take a few minutes.',
+  // A folder's copy that got no answer from the server (the network, or a gateway that gave up waiting): it may still be
+  // running there. Show opens the place it was copied to
+  'copy.lost': 'The copy of {name} may still be running. Check {place} in a few minutes before copying again.',
+  // A document's copy that got no answer: it may have been made
+  'copy.lostDocument': 'The copy of {name} may have been made. Check {place} before copying again.',
+  'copy.done': 'Copied to {place} as # {number}',
+  // {folders} and {documents} are the plurals folders and documents: "3 folders, 14 documents"
+  'copy.doneFolder': 'Copied {name} to {place}: {folders}, {documents}',
+  'copy.noLink': 'The copy was made without its link',
+  'copy.show': 'Show',
+  'copy.refusedTitle': "Some Documents Weren't Copied",
+  'copy.refusedItemsTitle': "Some Items Weren't Copied",
+  // A folder's copy that went on past what it couldn't make inside, or made without its link: the server's own sentences
+  'copy.failedTitle': 'Not Everything Was Copied as Asked',
+  'copy.noWrite': "You don't have permission to add documents there.",
+  'copy.noAdd': "You don't have permission to add folders there.",
+  'copy.noDownload': "You don't have permission to download it, so it can't be copied.",
+  'copy.protected': "It's protected by a password, which Healdan doesn't open. Ask an administrator to remove it.",
+  'copy.adminsOnlyInto': "Only administrators can copy folders into a {matterLower}'s top level.",
+  // Too many documents, or too many folders, in the tree: one sentence true of both
+  'copy.tooLarge': 'That folder holds too much to copy at once. Copy the folders inside it one at a time.',
   // The question before a folder leaves its matter: {matter} here is the matter it goes into, as people read it
   'crossMatter.title': 'Move "{name}" into {matter}?',
   'crossMatter.confirm': 'Move',
@@ -603,6 +637,7 @@ export const enUS = {
   'problems.not-renamable': "That can't be renamed here.",
   'problems.not-deletable': "A Store or a {matterLower}'s own folder can't be deleted here.",
   'problems.not-movable': "A Store or a {matterLower}'s own folder can't be moved here.",
+  'problems.not-copyable': 'Only a folder inside a {matterLower} can be copied, and not into itself.',
   'problems.admins-only': 'Only administrators can do that.',
   'problems.items-not-allowed': "It holds items you don't have permission to change.",
   'problems.name-taken': "There's already one with that name here.",
@@ -651,6 +686,22 @@ export const enUSPlurals = {
   // Folders and documents moved together
   'move.manyTitle': { one: 'Move {n} Item', other: 'Move {n} Items' },
   'move.doneMany': { one: 'Moved {n} item to {folder}', other: 'Moved {n} items to {folder}' },
+  // Copy To…'s title for several, the toast for several, what a copy left out, and the copies made without their links
+  copyTitle: { one: 'Copy {n} Document to…', other: 'Copy {n} Documents to…' },
+  'copy.manyTitle': { one: 'Copy {n} Item to…', other: 'Copy {n} Items to…' },
+  'copy.doneMany': { one: 'Copied {n} document to {place}', other: 'Copied {n} documents to {place}' },
+  'copy.doneItems': { one: 'Copied {n} item to {place}', other: 'Copied {n} items to {place}' },
+  // While folders and documents are copied in one run
+  'copy.workingItems': {
+    one: 'Copying {n} item to {place}… A large folder can take a few minutes.',
+    other: 'Copying {n} items to {place}… A large folder can take a few minutes.',
+  },
+  'copy.leftOut': { one: '{n} was left out', other: '{n} were left out' },
+  // While documents alone are copied, about a second each
+  'copy.workingDocuments': { one: 'Copying {n} document to {place}…', other: 'Copying {n} documents to {place}…' },
+  // After a copy that got no answer, the rest of the run isn't sent
+  'copy.notSent': { one: "{n} more wasn't copied", other: "{n} more weren't copied" },
+  'copy.noLinkMany': { one: '{n} copy was made without its link', other: '{n} copies were made without their links' },
   // What the documents of a folder leaving its matter take; {number} is the matter it goes into, `1003.2`
   'crossMatter.line': {
     one: "Its {n} document will take {number}'s client and {matterLower}, and the properties its template sets.",

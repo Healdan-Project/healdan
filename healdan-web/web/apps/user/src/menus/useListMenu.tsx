@@ -29,7 +29,7 @@ function nameOf(hit: Hit): string {
  * A list's right-click menu, by row (changed after M6: the owner's dogfooding punch list, 2026-11-14). A right-click on a
  * document or a folder that isn't selected selects it first, in place of the selection, as Finder does; one inside the
  * selection keeps it, and the menu then acts on all of it: several documents have a document's menu with only what takes
- * several, and a selection with a folder in it has Move To… and Delete (folders and Trash spec 7.5). A matter's row, or a
+ * several, and a selection with a folder in it has Move To…, Copy To… and Delete (folders and Trash spec 7.5). A matter's row, or a
  * matter's own folder's, isn't selected, and leaves the selection alone. The right-click doesn't show the row's details in place of Filters, as a click
  * does: it only asked for a menu.
  */

@@ -8,6 +8,7 @@ import { useOrganising } from '../organising/OrganisingProvider'
 import { useQuickLook } from '../preview/QuickLookState'
 import { useMe } from '../queries'
 import { checkInAccept, holdState, mayUnlock } from './checkout'
+import { anyCopyable } from './copy'
 import { copyLink } from './copyLink'
 import type { Favorite } from './FavoriteStar'
 import { anyDeletable, anyMovable, type MovingFolder } from './folders'
@@ -59,6 +60,8 @@ export interface DocumentActions {
   unlock?: DocumentAction
   rename: DocumentAction
   move: DocumentAction
+  /** Copy To…, for any number of documents and the folders selected with them (user app gaps spec 7.4) */
+  copy: DocumentAction
   delete: DocumentAction
   copyLink: DocumentAction
 }
@@ -66,9 +69,9 @@ export interface DocumentActions {
 export interface DocumentActionsOf {
   /** The one document Open, Download and Check Out act on: none with nothing or several selected */
   document: DocumentView | undefined
-  /** The documents Release, Unlock, Move To… and Delete act on (the selection); Rename and Copy Link need exactly one */
+  /** The documents Release, Unlock, Move To…, Copy To… and Delete act on (the selection); Rename and Copy Link need exactly one */
   documents: DocumentView[]
-  /** The folders selected with them, which Move To… and Delete take too (folders and Trash spec 7.5) */
+  /** The folders selected with them, which Move To…, Copy To… and Delete take too (folders and Trash spec 7.5) */
   folders?: readonly MovingFolder[]
   /** The document Preview opens, when it isn't `document`'s: the toolbar's is the address's, whose row may not be drawn yet */
   preview?: number
@@ -77,7 +80,7 @@ export interface DocumentActionsOf {
 /**
  * What can be done with the selected documents (spec 6.1, 6.7): the one source of the toolbar's buttons, its More (⋯) and
  * a row's right-click menu, so their icons, labels, the rules that disable them and what they do never differ. Actions on one
- * document are disabled with none or several; Release, Unlock, Move To… and Delete take any number. While a check-out, a
+ * document are disabled with none or several; Release, Unlock, Move To…, Copy To… and Delete take any number. While a check-out, a
  * release or an unlock runs, whichever control started it, each control that offers one is pending. Favorites and Open in New Tab
  * are only in the menus, which make them with favoriteAction and newTabAction, so a toolbar doesn't watch My Favorites
  * for an action it never shows.
@@ -150,6 +153,8 @@ export function useDocumentActions({ document, documents, folders = [], preview 
     // Move To… and Delete are there while anything selected can be moved or deleted: a folder of several that can't is said
     // in Refusals while the rest is moved or deleted (folders and Trash spec 7.5)
     move: { id: 'move', label: t('move.menu'), icon: 'folderSymlink', isDisabled: none || !anyMovable({ documents, folders }), perform: () => organising.askMove({ documents, folders }) },
+    // Copy To… while anything selected can be copied: a search folder can't, and is said in Refusals with the rest copied
+    copy: { id: 'copy', label: t('copy.to'), icon: 'copy', isDisabled: none || !anyCopyable({ documents, folders }), perform: () => organising.askCopy({ documents, folders }) },
     delete: { id: 'delete', label: t('delete.menu'), icon: 'trash', isDisabled: !anyDeletable({ documents, folders }), perform: () => organising.askDelete({ documents, folders }) },
     copyLink: { id: 'copyLink', label: t('details.copyLink'), icon: 'link', isDisabled: !one, perform: () => one && void copyLink(one.docNumber) },
   }

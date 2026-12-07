@@ -151,9 +151,9 @@ weight: 13
 ## The User App
 
 - **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits the
-  properties of (Author and Typist included), renames, moves and deletes documents and folders, makes folders, restores
-  and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks documents, shows
-  and removes links between documents, and changes your password. Other things are done in the Classic Interface, one
+  properties of (Author and Typist included), renames, copies, moves and deletes documents and folders, makes folders,
+  restores and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks
+  documents, shows and removes links between documents, and changes your password. Other things are done in the Classic Interface, one
   choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists
   them. They are:
   - permissions on documents and folders;
@@ -162,7 +162,7 @@ weight: 13
   - sharing: shared links, emailing a document from the server, and exporting as a ZIP;
   - your profile, and your messages;
   - making and editing search folders;
-  - copying documents and folders, and locking documents;
+  - locking documents;
   - tags, and a bookmark's own name and description (the Bookmarks section; the app's My Favorites adds and removes
     them).
 
@@ -172,6 +172,11 @@ weight: 13
   there, and the User app's Trash doesn't restore a Store's item: a Store is restored from **Deleted Stores** on the
   Admin app's Stores page, or in the Classic Interface.
 - **Setting properties on many documents at once isn't there yet,** in the app or the Classic Interface.
+- **A folder's copy is one long request.** Copy To… on a folder copies it in one request, at about 1.2 seconds a
+  document, so a copy of the most a copy takes, 200 documents, runs about four minutes and can outlast a reverse
+  proxy's timeout: the examples in [Reverse Proxy](../reverse-proxy/) allow 300 seconds, and a proxy's own default is
+  often 60. If the request is cut off, the copy still carries on at the server: open the folder it went into to see
+  what was made.
 - **Documents can't be given a password.** Healdan refuses it on every route. A document given one before keeps it
   until it's removed in the Classic Interface (**More → Unset password**), and until then the app, the Healdan Helper
   and the API won't open it.

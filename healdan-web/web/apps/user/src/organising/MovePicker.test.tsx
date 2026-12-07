@@ -9,7 +9,7 @@ import { keys } from '../queries'
 import { expectNoAxeViolations } from '../test/axe'
 import { children, document as doc, folder, matter, me, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
-import { addRow, cacheMessage, correspondence, drafts, lease, row, pleadings, routes, select, toolbar } from './testing'
+import { addRow, cacheMessage, correspondence, drafts, lease, row, pleadings, routes, select, store, toolbar, workspace } from './testing'
 
 async function openPicker() {
   await userEvent.click(within(await toolbar()).getByRole('button', { name: 'More' }))
@@ -364,5 +364,117 @@ describe('The Move To… picker, for a folder', () => {
     ])
     expect(api.calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual(['/v1/documents/10432/move', '/v1/documents/10433/move', '/v1/folders/8/move'])
     expect(await screen.findByText('Moved 3 items to Pleadings')).toBeTruthy()
+  })
+})
+
+// The picker's copy mode (user app gaps spec 7.4): its own title, button and box, and its own reasons for a greyed-out place
+describe('The Copy To… picker', () => {
+  /** Matter 1001.1 holds Correspondence (7), where Lease is, and Sealed, which the person can't add to */
+  const sealed = folder({ id: 115, name: 'Sealed', canFile: false, path: [store, workspace, { id: 115, name: 'Sealed', kind: 'folder' }] })
+  const copyRoutes = (over: Routes = {}) =>
+    routes({
+      'GET /v1/folders/110/children': children([correspondence, sealed]),
+      'GET /v1/folders/115': sealed,
+      'GET /v1/folders/115/children': children([]),
+      ...over,
+    })
+  const why = (button: HTMLElement) => globalThis.document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent
+
+  async function openCopy(title: string) {
+    await userEvent.click(within(await toolbar()).getByRole('button', { name: 'More' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy To…' }))
+    return screen.findByRole('dialog', { name: title })
+  }
+
+  it("has the copy's title, Copy Here and the box, unticked, and copies into the folder the document is in already", async () => {
+    const { all } = copyRoutes()
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    const dialog = await openCopy('Copy "Lease.docx" to…')
+    expect(within(dialog).getByRole('heading', { name: 'Copy "Lease.docx" to…' })).toBeTruthy()
+    const box = within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Correspondence/ }))
+    await within(dialog).findByRole('heading', { name: 'Folders in Correspondence' })
+    const here = within(dialog).getByRole('button', { name: 'Copy Here' })
+    // Where it is already is no reason not to copy it there
+    await waitFor(() => expect(here.hasAttribute('disabled')).toBe(false))
+    expect(within(dialog).queryByRole('button', { name: 'Move Here' })).toBeNull()
+    expect(within(dialog).queryByText('Already there')).toBeNull()
+    await expectNoAxeViolations(dialog)
+  })
+
+  it("greys out a folder the person can't add to, saying so", async () => {
+    const { all, written } = copyRoutes()
+    const { api } = await renderApp('/folders/7', all)
+    await select(/Lease/)
+    const dialog = await openCopy('Copy "Lease.docx" to…')
+    await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
+    const shut = await within(dialog).findByRole('button', { name: "Sealed You can't add here" })
+    expect(shut.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(shut)
+    expect(api.callsTo('GET /v1/folders/115/children')).toHaveLength(0)
+    // At the matter's top level, which holds no documents
+    const here = within(dialog).getByRole('button', { name: 'Copy Here' })
+    await waitFor(() => expect(why(here)).toBe('Open a folder inside the matter to copy the documents into it.'))
+    expect(here.hasAttribute('disabled')).toBe(true)
+    expect(written.moved).toEqual([])
+  })
+
+  it("greys Copy Here out for a folder at a matter's top level for anyone but an administrator, and in the folder itself", async () => {
+    const { all } = copyRoutes({ 'GET /v1/folders/110/children': children([correspondence, pleadings]), 'GET /v1/folders/113': pleadings, 'GET /v1/folders/113/children': children([]) })
+    await renderApp('/folders/7', all)
+    fireEvent.contextMenu(await row(/Drafts/))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy To…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Copy "Drafts" to…' })
+    await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
+    const here = await within(dialog).findByRole('button', { name: 'Copy Here' })
+    await waitFor(() => expect(why(here)).toBe('Administrators only'))
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Correspondence/ }))
+    expect(await within(dialog).findByRole('button', { name: 'Drafts The folder itself' })).toBeTruthy()
+    // Into its own parent, where the server always finds its name taken
+    await waitFor(() => expect(why(within(dialog).getByRole('button', { name: 'Copy Here' }))).toBe("There's already one with that name here."))
+    expect(within(dialog).getByRole('button', { name: 'Copy Here' }).hasAttribute('disabled')).toBe(true)
+    // Anywhere else it can go
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Up One Level' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Pleadings/ }))
+    await within(dialog).findByRole('heading', { name: 'Folders in Pleadings' })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Copy Here' }).hasAttribute('disabled')).toBe(false))
+  })
+
+  it('leaves Copy Here for documents and a folder together in the folder they are in, where the documents are copied as CE names them', async () => {
+    const { all } = copyRoutes()
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    await addRow(/Drafts/)
+    const dialog = await openCopy('Copy 2 Items to…')
+    await userEvent.click(await within(dialog).findByRole('button', { name: /1001\.1 – Charter Dispute/ }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: /^Correspondence/ }))
+    await within(dialog).findByRole('heading', { name: 'Folders in Correspondence' })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Copy Here' }).hasAttribute('disabled')).toBe(false))
+  })
+
+  it('opens with the box unticked again after a Cancel', async () => {
+    const { all } = copyRoutes()
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    let dialog = await openCopy('Copy "Lease.docx" to…')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }))
+    expect((within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }) as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    dialog = await openCopy('Copy "Lease.docx" to…')
+    expect((within(dialog).getByRole('checkbox', { name: 'Link the Copy to the Original' }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('never shows the box for a move', async () => {
+    const { all } = copyRoutes()
+    await renderApp('/folders/7', all)
+    await select(/Lease/)
+    await userEvent.click(within(await toolbar()).getByRole('button', { name: 'More' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move To…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Move 1 Document' })
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
   })
 })

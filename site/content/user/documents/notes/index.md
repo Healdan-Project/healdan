@@ -52,8 +52,8 @@ The search box at the top doesn't look in notes. To find a document by its notes
 
 ## Copies
 
-Copying a document with **Copy notes and annotations** ticked copies its notes too. See
-[Copying, Moving and Deleting](../copying-moving-and-deleting/#copying-a-document).
+A copy made with **Copy To…** in the app carries no notes: they stay on the original. See
+[What a Copy of a Document Is](../copying-moving-and-deleting/#what-a-copy-of-a-document-is).
 
 ## Annotations
 

@@ -151,41 +151,66 @@ public class Filer {
 			vo.setTenantId(user.getTenantId());
 			vo.setLanguage(StringUtils.defaultIfBlank(user.getLanguage(), "en"));
 			PropertyInput.set(vo, values);
-			DocumentHistory transaction = new DocumentHistory();
-			transaction.setSession(caller.session());
-			transaction.setEvent(DocumentEvent.STORED);
-
-			// Every check has passed: the number is taken now, so that the file can carry it (M3 spec section 9.7)
-			long docNumber = DocNumberListener.reserveNext();
-			String docId = DocIdStamper.value(docNumber, firstVersion());
-			boolean stamped = DocIdStamper.stamp(upload.toPath(), Uploads.extension(fileName), docId);
-			Document created;
-			// A create that fails leaves a gap in the doc #s, as a deleted document does
-			try (DocNumberListener.Reservation reservation = DocNumberListener.useReserved(docNumber)) {
-				created = create(upload, vo, transaction);
-			} catch (Throwable failure) {
-				// CE commits the record before it makes the first version, which can fail
-				Document left = stored != null || VersionResource.readsBack(failure)
-						? storedAs(docNumber, user.getTenantId())
-						: null;
-				if (left != null && stored != null)
-					stored.accept(left);
-				// Such as CE's next statement, once a failed write ended its transaction on PostgreSQL
-				if (left != null)
-					VersionResource.confirmStoredAfter(failure, left.getId(), docNumber, null, user);
-				throw failure;
-			}
-			if (stored != null)
-				stored.accept(created);
-			if (stamped && !docId.equals(DocIdStamper.value(Long.parseLong(created.getCustomId()),
-					created.getFileVersion())))
-				log.warn("Document #{} v{} was stamped {}", created.getCustomId(), created.getFileVersion(), docId);
-			// CE swallows a failed write of the version record, as it does on a save
-			VersionResource.confirmStored(created.getId(), Long.parseLong(created.getCustomId()), null, user);
-			return created;
+			return store(vo, upload, caller, stored);
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't file a document", e);
 		}
+	}
+
+	/**
+	 * Stores a new document whose checks have all passed, as
+	 * {@link #file(Folder, String, Map, File, Caller, Consumer)} does once
+	 * they have: the doc # is taken from Healdan's counter, a Word or
+	 * LibreOffice file that carries the {@code Healdan Doc ID} property is
+	 * stamped with it and the first version (M3 spec section 9.7), CE's create
+	 * stores it, and the answer waits for its version record. A create that
+	 * fails leaves a gap in the doc #s, as a deleted document does.
+	 * {@link DocumentCopies} stores a copy with it.
+	 *
+	 * @param vo the new document, with its folder, name and properties; CE's
+	 *        create fills it in
+	 * @param upload the content, in a file the caller made and deletes; the
+	 *        stamp rewrites it
+	 * @param caller who files it
+	 * @param stored told of the document once CE has stored it, before the
+	 *        version record is checked; null for nobody
+	 * @return the document, stored
+	 * @throws PersistenceException error at data layer
+	 */
+	Document store(Document vo, File upload, Caller caller, Consumer<Document> stored) throws PersistenceException {
+		User user = caller.user();
+		DocumentHistory transaction = new DocumentHistory();
+		transaction.setSession(caller.session());
+		transaction.setEvent(DocumentEvent.STORED);
+
+		// Every check has passed: the number is taken now, so that the file can carry it (M3 spec section 9.7)
+		long docNumber = DocNumberListener.reserveNext();
+		String docId = DocIdStamper.value(docNumber, firstVersion());
+		boolean stamped = DocIdStamper.stamp(upload.toPath(), Uploads.extension(vo.getFileName()), docId);
+		Document created;
+		// A create that fails leaves a gap in the doc #s, as a deleted document does
+		try (DocNumberListener.Reservation reservation = DocNumberListener.useReserved(docNumber)) {
+			created = create(upload, vo, transaction);
+		} catch (Throwable failure) {
+			// CE commits the record before it makes the first version, which can fail
+			Document left = stored != null || VersionResource.readsBack(failure)
+					? storedAs(docNumber, user.getTenantId())
+					: null;
+			if (left != null && stored != null)
+				stored.accept(left);
+			// Such as CE's next statement, once a failed write ended its transaction on PostgreSQL
+			if (left != null)
+				VersionResource.confirmStoredAfter(failure, left.getId(), docNumber, null, user);
+			throw failure;
+		}
+		if (stored != null)
+			stored.accept(created);
+		if (stamped && !docId.equals(DocIdStamper.value(Long.parseLong(created.getCustomId()),
+				created.getFileVersion())))
+			log.warn("Document #{} v{} was stamped {}", created.getCustomId(), created.getFileVersion(), docId);
+		// CE swallows a failed write of the version record, as it does on a save
+		VersionResource.confirmStored(created.getId(), Long.parseLong(created.getCustomId()), null, user);
+		return created;
 	}
 
 	/**

@@ -30,7 +30,7 @@ export { ToggleButtons, type ToggleButtonsProps } from './components/ToggleButto
 export { VisuallyHidden } from './components/VisuallyHidden'
 export type { ToastAction } from './components/Toast'
 export { resetAnnouncer } from './announcer'
-export { Toast, ToastRegion, clearToasts, toast, toastWithAction, toastWithLink } from './components/Toast'
+export { Toast, ToastRegion, clearToasts, toast, toastWithAction, toastWithLink, toastWorking } from './components/Toast'
 export { RESIZING_ATTRIBUTE, Splitter, clampWidth, type SplitterProps } from './components/Splitter'
 export { Icon, iconKinds, type IconKind, type IconName } from './icons'
 export { formatCount, formatDate, formatDateAndTime, formatDateTime, formatDay, formatList, formatSize, formatVersion, initials } from './format'

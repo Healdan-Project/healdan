@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { apiPath, type components } from '@healdan/api'
-import { Button, Dialog, Icon, plural, t, TextField, toast, type StringKey } from '@healdan/ui'
+import { Button, CheckField, Dialog, Icon, plural, t, TextField, toast, type StringKey } from '@healdan/ui'
 import type { OrganisingItems } from '../actions/batch'
+import { planCopy } from '../actions/copy'
 import { planMove } from '../actions/move'
 import { placeOf, type Place } from '../filing/dropTargets'
 import { messageFor } from '../frame/errors'
@@ -17,13 +18,23 @@ import styles from './organising.module.css'
 
 type S = components['schemas']
 
+/** What the picker chooses a place for: a move (and the Trash's restore), or a copy, which has a box of its own */
+export type PickerMode = 'move' | 'copy'
+
+/** What the person chose besides the place: whether to link each copy to its original, never for a move */
+export interface PickerOptions {
+  link: boolean
+}
+
 export interface MovePickerProps {
-  /** The folders and documents being moved; none for the Trash's restore, whose places the server alone decides */
+  /** The folders and documents being moved or copied; none for the Trash's restore, whose places the server alone decides */
   items: OrganisingItems
+  /** `copy` for Copy To… (user app gaps spec 7.4): its title, Copy Here, its reasons and the box; `move` by default */
+  mode?: PickerMode
   /** The dialog's title, in place of "Move 2 Documents": the Trash's "Restore "Old Drafts" to…" */
   title?: string
-  /** The folder the person chose to move the items into */
-  onChoose: (place: Place) => void
+  /** The folder the person chose to move or copy the items into, once: a second press of its button is no second choice */
+  onChoose: (place: Place, options: PickerOptions) => void
   onCancel: () => void
 }
 
@@ -35,28 +46,49 @@ function titleOf(items: OrganisingItems): string {
   return plural('move.manyTitle', items.folders.length + items.documents.length)
 }
 
+/** "Copy "Lease.docx" to…" for one item, "Copy 2 Documents to…" for documents alone, and "Copy 3 Items to…" with folders */
+function copyTitleOf(items: OrganisingItems): string {
+  const [one] = [...items.folders, ...items.documents]
+  if (one && items.folders.length + items.documents.length === 1) return t('copy.oneTitle', { name: one.name })
+  if (items.folders.length === 0) return plural('copyTitle', items.documents.length)
+  return plural('copy.manyTitle', items.folders.length + items.documents.length)
+}
+
 /**
  * Matters, or one matter's folders: the choice of a folder to move documents and folders into never browses Stores (spec
  * 6.7). Where they can't go is greyed out with the reason (folders and Trash spec 7.5).
  */
-export function MovePicker({ items, title, onChoose, onCancel }: MovePickerProps) {
+export function MovePicker({ items, mode = 'move', title, onChoose, onCancel }: MovePickerProps) {
   // The folders from the chosen matter's top level down to the one being looked into; none while a matter is to be chosen
   const [trail, setTrail] = useState<number[]>([])
+  // Copy To…'s box, unticked each time the picker opens (spec D5)
+  const [link, setLink] = useState(false)
+  // Chosen already: a second press before the dialog has gone would copy everything twice
+  const chosen = useRef(false)
+  // Under the places, before the buttons, at either step
+  const box = mode === 'copy' ? <CheckField label={t('copy.link')} checked={link} onChange={setLink} /> : null
   return (
-    <Dialog title={title ?? titleOf(items)} isOpen onOpenChange={(open) => !open && onCancel()}>
+    <Dialog title={title ?? (mode === 'copy' ? copyTitleOf(items) : titleOf(items))} isOpen onOpenChange={(open) => !open && onCancel()}>
       {(close) => (
         <div className={styles.picker}>
           {trail.length === 0 ? (
-            <Matters onChoose={(folderId) => setTrail([folderId])} />
+            <>
+              <Matters onChoose={(folderId) => setTrail([folderId])} />
+              {box}
+            </>
           ) : (
             <Folders
               items={items}
+              mode={mode}
+              box={box}
               trail={trail}
               onOpen={(id) => setTrail((now) => [...now, id])}
               onBack={() => setTrail((now) => now.slice(0, -1))}
               onChoose={(place) => {
+                if (chosen.current) return
+                chosen.current = true
                 close()
-                onChoose(place)
+                onChoose(place, { link: mode === 'copy' && link })
               }}
             />
           )}
@@ -165,10 +197,11 @@ function Matters({ onChoose }: { onChoose: (folderId: number) => void }) {
  * for a reason with no words; undefined when they can go there. With no items (the Trash's restore) nothing is greyed out,
  * and the server decides.
  */
-function whyNotHere(items: OrganisingItems, view: S['FolderView'], admin: boolean | undefined): StringKey | null | undefined {
+function whyNotHere(items: OrganisingItems, view: S['FolderView'], admin: boolean | undefined, mode: PickerMode): StringKey | null | undefined {
   // The path holds the folder itself
   const inside = new Set(view.path.map((step) => step.id))
   if (items.folders.some((folder) => inside.has(folder.id))) return 'move.itself'
+  if (mode === 'copy') return whyNotCopyHere(items, view, admin)
   // Only what can be moved counts: a folder that can't is said in Refusals, wherever it was to go
   const movable = items.folders.filter((folder) => folder.canMove)
   if (items.documents.length + movable.length === 0) return undefined
@@ -179,18 +212,43 @@ function whyNotHere(items: OrganisingItems, view: S['FolderView'], admin: boolea
   return 'move.adminsOnly'
 }
 
+/**
+ * Why Copy Here is greyed out (user app gaps spec 7.4): where none of the items can be copied (planCopy), and for folders
+ * alone in the folder they're all in, where the server always finds the name taken. Documents may be copied where they
+ * are (CE gives the copy a new name), so a selection with documents is never greyed out for being there already.
+ * Documents at a matter's top level are told to open a folder inside it, folders there are an administrator's, and
+ * anywhere else the person can't add. With nothing that can be copied, the server says why.
+ */
+function whyNotCopyHere(items: OrganisingItems, view: S['FolderView'], admin: boolean | undefined): StringKey | undefined {
+  if (items.documents.length + items.folders.length === 0) return undefined
+  if (items.documents.length === 0 && items.folders.every((folder) => folder.parentId === view.id)) return 'problems.name-taken'
+  const plan = planCopy(items, placeOf(view), admin)
+  if (plan.documents.length + plan.folders.length > 0) return undefined
+  if (view.kind === 'matter') return items.documents.length > 0 ? 'copy.chooseFolder' : 'move.adminsOnly'
+  if (plan.refused.every((one) => one.reason === 'problems.not-copyable')) return undefined
+  return 'copy.cantAdd'
+}
+
 /** From this many subfolders the picker offers a filter: fewer are quicker to tab through than to type for */
 const FILTER_FROM = 8
 
-/** One folder of the chosen matter: its subfolders to open, and Move Here, greyed out where the items can't go */
+/**
+ * One folder of the chosen matter: its subfolders to open, and Move Here (or Copy Here), greyed out where the items can't go.
+ * A copy also greys out a subfolder the person can't add to (`canFile`), which doesn't open.
+ */
 function Folders({
   items,
+  mode,
+  box,
   trail,
   onOpen,
   onBack,
   onChoose,
 }: {
   items: OrganisingItems
+  mode: PickerMode
+  /** Copy To…'s box, drawn before Copy Here */
+  box: ReactNode
   trail: number[]
   onOpen: (id: number) => void
   onBack: () => void
@@ -203,7 +261,7 @@ function Folders({
   const folder = useFolder(here)
   const subfolders = useQuery({ queryKey: keys.subfolders(here), queryFn: () => fetchSubfolders(api, String(here)) })
   const view = folder.data
-  const why = view && whyNotHere(items, view, me.data?.admin)
+  const why = view && whyNotHere(items, view, me.data?.admin, mode)
   // Search folders hold nothing moved into them, so they aren't offered (plan correction 12)
   const folders = (subfolders.data ?? []).filter((one) => one.kind === 'folder')
   // A folder being moved is a place nothing goes into, and it doesn't open, so nothing inside it can be chosen
@@ -242,7 +300,7 @@ function Folders({
       ) : (
         <ul className={styles.list} aria-label={view ? t('move.folders', { name: view.name }) : undefined}>
           {listed.map((one) => (
-            <Choice key={one.id} reason={moving.has(one.id) ? t('move.itself') : undefined} onPress={() => onOpen(one.id)}>
+            <Choice key={one.id} reason={moving.has(one.id) ? t('move.itself') : mode === 'copy' && !one.canFile ? t('copy.cantAdd') : undefined} onPress={() => onOpen(one.id)}>
               <Icon {...folderIcon()} /> {one.name}
             </Choice>
           ))}
@@ -254,9 +312,10 @@ function Folders({
           {t(why)}
         </p>
       )}
+      {box}
       <div className={styles.actions}>
         <Button variant="default" isDisabled={!view || why !== undefined} aria-describedby={why ? reasonId : undefined} onPress={() => view && onChoose(placeOf(view))}>
-          {t('move.here')}
+          {mode === 'copy' ? t('copy.here') : t('move.here')}
         </Button>
       </div>
     </>
