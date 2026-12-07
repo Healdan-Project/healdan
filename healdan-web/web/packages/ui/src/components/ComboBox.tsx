@@ -24,6 +24,8 @@ export interface ComboBoxOption {
   label: ReactNode
   /** Smaller and muted, at the end */
   meta?: ReactNode
+  /** Shown greyed out, and can't be picked: its `meta` says why */
+  isDisabled?: boolean
 }
 
 export interface ComboBoxSection {
@@ -178,7 +180,7 @@ export function ComboBox({ value, onValueChange, sections, onSelect, onSubmit, i
                 {section.showTitle !== false && <Header className={styles.heading}>{section.title}</Header>}
                 <Collection items={section.options}>
                   {(option: ComboBoxOption) => (
-                    <ListBoxItem id={option.id} textValue={option.textValue} className={styles.option}>
+                    <ListBoxItem id={option.id} textValue={option.textValue} isDisabled={option.isDisabled} className={styles.option}>
                       {option.icon}
                       <span className={styles.label}>{option.label}</span>
                       {option.meta !== undefined && <span className={styles.meta}>{option.meta}</span>}

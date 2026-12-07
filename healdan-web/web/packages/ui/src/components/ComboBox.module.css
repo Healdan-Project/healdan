@@ -96,3 +96,8 @@
   outline: var(--hd-focus-outline);
   outline-offset: var(--hd-focus-offset);
 }
+
+/* An option that can't be picked, which says why in its meta: the arrow keys pass it by */
+.option[data-disabled] {
+  color: var(--hd-text-secondary);
+}

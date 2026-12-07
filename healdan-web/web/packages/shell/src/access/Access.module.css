@@ -1,0 +1,87 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Who can use a folder or a document: a row per group or person, its access at the end */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--hd-space-2) var(--hd-space-3);
+  border-bottom: 1px solid var(--hd-line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table thead th {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-medium);
+}
+
+.table tbody th {
+  font-weight: normal;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+}
+
+.who svg {
+  color: var(--hd-text-secondary);
+}
+
+.chip {
+  padding: 0 var(--hd-space-2);
+  border-radius: var(--hd-radius-small);
+  background: var(--hd-pill);
+  color: var(--hd-text);
+  font-size: var(--hd-font-size-small);
+}
+
+.removeCell {
+  width: 1%;
+  text-align: end;
+}
+
+/* Add Person or Group: its search, drawn as the other fields are (Fields.module.css's input), a note and Cancel */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
+.search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 26px;
+  padding: 0 var(--hd-space-3);
+  border: 1px solid var(--hd-field-line);
+  border-radius: var(--hd-radius);
+  background: var(--hd-field);
+  color: var(--hd-text);
+  font: inherit;
+}
+
+.search:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+.note {
+  margin: 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--hd-space-3);
+  margin-top: var(--hd-space-2);
+}

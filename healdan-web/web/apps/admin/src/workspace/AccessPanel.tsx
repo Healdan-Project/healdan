@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
-import { apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, IconButton, SelectField, toast, VisuallyHidden } from '@healdan/ui'
+import { useId, useRef, useState } from 'react'
+import { apiPath, type adminComponents, type components } from '@healdan/api'
+import { AccessRows, AddPersonOrGroup, ErrorPanel, grantOf, sameGrants, sortGrants, takenBy, useApi, type Grant, type PageOf, type Search } from '@healdan/shell'
+import { Button, Icon, toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { plural, t } from '../strings'
-import { AddPersonOrGroup } from './AddPersonOrGroup'
 import { useEditState } from './edits'
 import { EveryPermission } from './EveryPermission'
-import { bodyOf, grantOf, sameGrants, sortGrants, type Grant } from './grants'
-import { levelOf, NAMED_LEVELS, permissionsOf, type FolderLevel, type NamedLevel } from './levels'
+import { bodyOf } from './grants'
+import { permissionsOf } from './levels'
 import { useFolderAccess, workspaceChanged, workspaceKeys } from './queries'
 import { andList } from './text'
 import { below, findNode, followersOf, type WorkspaceNode } from './tree'
@@ -21,6 +20,7 @@ import page from '../matters/MatterPage.module.css'
 import styles from './Workspace.module.css'
 
 type A = adminComponents['schemas']
+type S = components['schemas']
 
 export interface AccessPanelProps {
   node: WorkspaceNode
@@ -32,7 +32,8 @@ export interface AccessPanelProps {
   warnings: readonly A['TemplateProblem'][]
 }
 
-const levelLabel = (level: FolderLevel) => t(`admin.access.level.${level}`)
+/** How many of each Add Person or Group's search offers */
+const FOUND_LIMIT = 20
 
 /**
  * Who Can Use This Folder (spec 8.4, P2-R8, P2-R14, P2-R15): what the folder grants each group and person, as one of the
@@ -69,9 +70,6 @@ export function AccessPanel(props: AccessPanelProps) {
 
 type Asking = 'add' | 'follow' | 'apply'
 
-/** Where the focus goes once the last row that can be removed is: Add Person or Group */
-const ADD = 'add'
-
 function AccessEditor({ node, root, parent, kind, warnings, access, headingId }: AccessPanelProps & { access: A['FolderAccess']; headingId: string }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -82,10 +80,8 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
   const [asking, setAsking] = useState<Asking | null>(null)
   const [failure, setFailure] = useState<unknown>()
   const [busy, setBusy] = useState(false)
-  // Where the focus goes once a row is removed, and its Remove with it: the next row's Remove, or Add Person or Group
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
+  // Where the focus goes once the last row that can be removed is
   const addButton = useRef<HTMLButtonElement>(null)
-  const refocus = useRef<string | undefined>(undefined)
 
   const isTop = node.id === root.id
   const editable = access.ownPermissions || settingOwn
@@ -102,14 +98,9 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
   // What follows this folder, and so takes its parent's permissions with it, should it follow its parent
   const followers = followersOf(node)
   useEditState('access', dirty, busy)
-
-  // Once the rows are drawn without the one removed
-  useEffect(() => {
-    const key = refocus.current
-    if (key === undefined) return
-    refocus.current = undefined
-    ;(key === ADD ? addButton.current : removeButtons.current.get(key))?.focus()
-  })
+  // Add Person or Group's searches: the groups the admin routes list, and the people who can sign in
+  const searchGroups: Search = (q) => api.get<PageOf<A['Group']>>('/v1/admin/groups', { q, limit: FOUND_LIMIT }).then((page) => page.items)
+  const searchPeople: Search = (q) => api.get<PageOf<S['UserHit']>>('/v1/users', { q }).then((page) => page.items)
 
   function change(next: Grant[]) {
     setDraft(sortGrants(next))
@@ -121,10 +112,7 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
   }
 
   function remove(row: Grant) {
-    const index = rows.findIndex((one) => one.key === row.key)
-    const rest = rows.filter((one) => one.key !== row.key)
-    refocus.current = rest.slice(index).find((one) => !locked(one))?.key ?? ADD
-    change(rest)
+    change(rows.filter((one) => one.key !== row.key))
   }
 
   /**
@@ -165,11 +153,6 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
     toast(t('admin.access.applied', { name: node.name }))
   }
 
-  const taken = {
-    groups: new Set(rows.filter((row) => !row.person && row.groupId !== null).map((row) => row.groupId!)),
-    people: new Set(rows.filter((row) => row.person && row.userId !== null).map((row) => row.userId!)),
-  }
-
   return (
     <>
       <div className={styles.sectionHead}>
@@ -180,7 +163,7 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
           <Button ref={addButton} isDisabled={busy} onPress={() => setAsking('add')}>
             <span className={styles.withIcon}>
               <Icon name="plus" size={14} />
-              {t('admin.access.add')}
+              {t('access.add')}
             </span>
           </Button>
         )}
@@ -193,75 +176,17 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
       )}
       {/* Held while a save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset disabled={busy} className={styles.hold}>
-        <table className={styles.table} aria-label={t('admin.access.table', { name: node.name })}>
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.access.who')}</th>
-              <th scope="col">{t('admin.access.access')}</th>
-              {editable && (
-                <th scope="col" className={styles.removeCell}>
-                  <VisuallyHidden>{t('admin.access.removeColumn')}</VisuallyHidden>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const level = levelOf(row.permissions)
-              return (
-                <tr key={row.key}>
-                  <th scope="row">
-                    <span className={styles.who}>
-                      <Icon name={row.person ? 'user' : 'usersGroup'} size={14} />
-                      {row.name}
-                      {row.owner && (
-                        <>
-                          {' '}
-                          <span className={styles.chip}>{t('admin.access.owner')}</span>
-                        </>
-                      )}
-                    </span>
-                  </th>
-                  {editable && !locked(row) ? (
-                    <>
-                      <td>
-                        <SelectField
-                          label={t('admin.access.levelFor', { name: row.name })}
-                          labelHidden
-                          value={level}
-                          options={[...NAMED_LEVELS, ...(level === 'custom' ? (['custom'] as const) : [])].map((one) => ({ value: one, label: levelLabel(one) }))}
-                          onChange={(value) => {
-                            if ((NAMED_LEVELS as readonly string[]).includes(value)) setPermissions(row.key, permissionsOf(value as NamedLevel))
-                          }}
-                        />
-                      </td>
-                      <td className={styles.removeCell}>
-                        <IconButton
-                          variant="quiet"
-                          isDisabled={busy}
-                          size="small"
-                          icon="close"
-                          label={t('admin.access.remove', { name: row.name })}
-                          ref={(button) => {
-                            if (button) removeButtons.current.set(row.key, button)
-                            else removeButtons.current.delete(row.key)
-                          }}
-                          onPress={() => remove(row)}
-                        />
-                      </td>
-                    </>
-                  ) : (
-                    <>
-                      <td>{levelLabel(level)}</td>
-                      {/* The owner's row on a matter's own folder: kept, at the level the server keeps it at */}
-                      {editable && <td className={styles.removeCell} />}
-                    </>
-                  )}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <AccessRows
+          name={node.name}
+          kind="folder"
+          rows={rows}
+          editable={editable}
+          locked={locked}
+          disabled={busy}
+          onLevel={(row, level) => setPermissions(row.key, permissionsOf(level))}
+          onRemove={remove}
+          afterLastRemoved={() => addButton.current?.focus()}
+        />
         {rows.length === 0 && <p className={styles.note}>{t('admin.access.none')}</p>}
         {empty && <p className={styles.problem}>{t('admin.access.empty', { name: empty.name })}</p>}
         {every && <EveryPermission rows={rows} editable={editable} locked={locked} onChange={setPermissions} />}
@@ -270,7 +195,7 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
         <Button aria-expanded={every} onPress={() => setEvery(!every)}>
           {t('admin.access.every')}
         </Button>
-        {!access.ownPermissions && !settingOwn && <Button onPress={() => setSettingOwn(true)}>{t('admin.access.setOwn')}</Button>}
+        {!access.ownPermissions && !settingOwn && <Button onPress={() => setSettingOwn(true)}>{t('access.setOwn')}</Button>}
         {access.ownPermissions && !ownerStays && parent !== undefined && (
           <Button isDisabled={busy} onPress={() => setAsking('follow')}>
             {t('admin.access.followParent')}
@@ -304,7 +229,7 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
       <Refusal failure={failure} />
       {access.canApplyToSubfolders && dirty && <p className={styles.note}>{t('admin.access.applySaveFirst')}</p>}
       {ownerStays && editable && <p className={styles.note}>{t('admin.access.ownerStays')}</p>}
-      {kind === 'matter' && editable && <p className={styles.note}>{t('admin.access.narrows')}</p>}
+      {kind === 'matter' && editable && <p className={styles.note}>{t('access.narrows')}</p>}
       {warnings.length > 0 && (
         <div role="note" className={styles.warning}>
           <Icon name="alertTriangle" />
@@ -318,7 +243,17 @@ function AccessEditor({ node, root, parent, kind, warnings, access, headingId }:
           </div>
         </div>
       )}
-      {asking === 'add' && <AddPersonOrGroup taken={taken} onAdd={(grant) => change([...rows, grant])} onClose={() => setAsking(null)} />}
+      {asking === 'add' && (
+        <AddPersonOrGroup
+          searchGroups={searchGroups}
+          searchPeople={searchPeople}
+          exclude={takenBy(rows)}
+          onAdd={(grant) => change([...rows, grant])}
+          onClose={() => setAsking(null)}
+          // Under the admin answers' prefix, so a change to a group asks them again
+          queryKey={['admin', 'access-find']}
+        />
+      )}
       {asking === 'follow' && parent && (
         <Confirm title={t('admin.access.followTitle', { parent: parent.name })} confirm={t('admin.access.followParent')} run={followParent} onClose={() => setAsking(null)}>
           <p className={page.line}>{t('admin.access.followLine', { name: node.name, parent: parent.name })}</p>

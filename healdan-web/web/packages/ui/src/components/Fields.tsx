@@ -88,7 +88,8 @@ export function TextField({ label, value, onChange, type = 'text', inputMode, au
 export interface SelectFieldProps extends FieldProps {
   value: string
   onChange: (value: string) => void
-  options: { value: string; label: string }[]
+  /** `disabled` greys an option out, still shown, which can't be chosen: its label says why */
+  options: { value: string; label: string; disabled?: boolean }[]
   /** The text of a choice that leaves it with no value; without it the list offers only its options */
   empty?: string
   /** The label names the list for a screen reader but isn't drawn, as in a table's row, whose column heading says what it is */
@@ -127,7 +128,7 @@ export function SelectField({ label, value, onChange, options, empty, required, 
         {value === '' && empty === undefined && <option value="" disabled hidden />}
         {!known && <option value={value}>{value}</option>}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}
