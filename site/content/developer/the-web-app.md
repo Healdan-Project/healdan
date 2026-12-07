@@ -1267,8 +1267,8 @@ lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for 
 The palette began as the Healdan Helper's and adds the frame's, the selection's, the hover's and the tooltips' colours
 (the web polish design, `docs/superpowers/specs/2026-12-05-web-polish-design.md`):
 
-- **The top bar** is `--hd-topbar`, its words and icons `--hd-on-topbar`. Its buttons take white faces and edges at
-  `--hd-topbar-control` and `--hd-topbar-control-line`, and a hover of `--hd-topbar-hover` and
+- **The top bar** is `--hd-topbar`, its words and icons `--hd-on-topbar`. Its buttons (Help, the person's menu and
+  the narrow window's two) are quiet, with no face, and take a hover of `--hd-topbar-hover` and
   `--hd-topbar-hover-edge`: each app's `TopBar.module.css` sets the shared tokens to these inside its `.controls`, so
   `Button` and `Menu` need no variant of their own. Anything that takes the focus on the bar draws its edge in
   `--hd-topbar-focus`, as `--hd-focus-edge` is 1.3:1 on the blue: the bar sets `--hd-focus-outline` again, as that

@@ -121,10 +121,9 @@ describe('The frame at a tablet width', () => {
     setViewport(768)
     await renderApp('/')
     const navigation = await screen.findByRole('button', { name: 'Navigation' })
-    // On the bar's white face (web polish spec 4.3): the secondary face, which the bar's controls set to its white (jsdom
-    // can't read the face's colour, as it has an alpha). Help and the person's menu are quiet, with no face.
-    expect(navigation.className).toContain('secondary')
-    expect(screen.getByRole('button', { name: 'Help' }).className).toContain('quiet')
+    // Quiet, with no face on the bar, as Help and the person's menu are
+    expect(navigation.className).toContain('quiet')
+    expect(navigation.className).toBe(screen.getByRole('button', { name: 'Help' }).className)
     expect((await screen.findByRole('button', { name: 'Alex Morgan' })).className).toContain('quiet')
     expect(await tooltipOf(navigation)).toBe('Navigation')
   })
