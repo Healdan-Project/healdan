@@ -126,7 +126,8 @@ public class RecentDocuments {
 
 		long since = Math.max(0L, System.currentTimeMillis() - settings.recentMattersDays() * HealdanConstants.DAY);
 		MapSqlParameterSource params = new MapSqlParameterSource("user", userId).addValue("events", EVENT_KEYS)
-				.addValue("since", new Timestamp(since)).addValue("linkRemoved", HealdanConstants.LINK_REMOVED_LIKE);
+				.addValue("since", new Timestamp(since));
+		HealdanConstants.bindNotLinkRemoved(params);
 		String query = QUERY.formatted("");
 		if (!types.isEmpty()) {
 			query = QUERY.formatted(OF_TYPES);

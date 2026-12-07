@@ -85,7 +85,8 @@ public class RecentMatters {
 		// From the start of the epoch at the earliest, whatever the window
 		long since = Math.max(0L, System.currentTimeMillis() - settings.recentMattersDays() * HealdanConstants.DAY);
 		MapSqlParameterSource params = new MapSqlParameterSource("user", userId).addValue("events", HealdanConstants.CHANGE_EVENT_KEYS)
-				.addValue("since", new Timestamp(since)).addValue("linkRemoved", HealdanConstants.LINK_REMOVED_LIKE);
+				.addValue("since", new Timestamp(since));
+		HealdanConstants.bindNotLinkRemoved(params);
 		List<FolderChange> changes = new ArrayList<>(jdbc.query(QUERY, params,
 				(rs, i) -> new FolderChange(rs.getLong(1), rs.getTimestamp(2).getTime())));
 		// Newest first, and a fixed order between equal times

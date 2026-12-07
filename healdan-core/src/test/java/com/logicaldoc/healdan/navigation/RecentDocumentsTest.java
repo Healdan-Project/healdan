@@ -143,9 +143,13 @@ public class RecentDocumentsTest extends AbstractHealdanTestCase {
 				HealdanConstants.LINK_REMOVED + "# 13, other.txt");
 		// Any other change, with a comment or without one, still counts
 		record(alice, changed, DocumentEvent.CHANGED, now.minus(Duration.ofHours(2)), "Edited the properties");
+		// and so does another event whose comment, typed by a person, starts the same way
+		Document checkedIn = bare("checkedin.txt");
+		record(alice, checkedIn, DocumentEvent.CHECKEDIN, now.minus(Duration.ofHours(3)),
+				HealdanConstants.LINK_REMOVED + "the old schedule");
 
-		assertEquals(List.of(changed.getId()), ids(alice));
-		assertEquals(List.of(changed.getId()),
+		assertEquals(List.of(changed.getId(), checkedIn.getId()), ids(alice));
+		assertEquals(List.of(changed.getId(), checkedIn.getId()),
 				RecentDocuments.get().list(alice.getId(), Set.of("txt"), document -> true).stream()
 						.map(RecentDocument::docId).toList());
 	}

@@ -7,6 +7,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+
 import com.logicaldoc.core.document.DocumentEvent;
 
 /**
@@ -69,12 +71,27 @@ public final class HealdanConstants {
 
 	/**
 	 * The condition that leaves a removed link's history entry out of a feed
-	 * of changes ({@link #CHANGE_EVENT_KEYS}), with {@code %s} for the
-	 * history's alias and its dot ({@code h.}, or nothing), and
-	 * {@link #LINK_REMOVED_LIKE} bound as the named parameter
-	 * {@code :linkRemoved}
+	 * of changes ({@link #CHANGE_EVENT_KEYS}): an {@code event.changed} entry
+	 * whose comment starts with {@link #LINK_REMOVED}. Any other event keeps
+	 * its comment, which a person may have typed, such as a check-in's. Its
+	 * {@code %s} is the history's alias and its dot ({@code h.}, or nothing);
+	 * {@link #bindNotLinkRemoved} binds its two parameters.
 	 */
-	public static final String NOT_LINK_REMOVED = "(%1$sld_comment is null or %1$sld_comment not like :linkRemoved)";
+	public static final String NOT_LINK_REMOVED = "(%1$sld_event <> :changedEvent or %1$sld_comment is null"
+			+ " or %1$sld_comment not like :linkRemoved)";
+
+	/**
+	 * Binds the parameters of {@link #NOT_LINK_REMOVED}: {@code :changedEvent}
+	 * to {@code event.changed} and {@code :linkRemoved} to
+	 * {@link #LINK_REMOVED_LIKE}
+	 *
+	 * @param params a query's parameters
+	 * @return the same parameters
+	 */
+	public static MapSqlParameterSource bindNotLinkRemoved(MapSqlParameterSource params) {
+		return params.addValue("changedEvent", DocumentEvent.CHANGED.toKey()).addValue("linkRemoved",
+				LINK_REMOVED_LIKE);
+	}
 
 	/** A day in milliseconds */
 	public static final long DAY = Duration.ofDays(1).toMillis();
