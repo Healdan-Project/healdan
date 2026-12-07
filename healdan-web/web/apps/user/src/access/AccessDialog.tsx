@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError, apiPath, type components } from '@healdan/api'
 import {
   AccessRows,
@@ -79,34 +79,48 @@ function refusalOf(error: unknown): string {
 }
 
 /**
- * A save: sent once at a time; its answer becomes the item's access at once (a read still on its way began before it,
- * so it's called off), and everything that shows what the person may do with the item and what's in it is asked again
- * (a folder's `canExport`, a document's `canEdit`); then a toast, and the dialog closes
+ * A save: sent once at a time; its answer becomes the item's access at once, and everything that shows what the person
+ * may do with the item and what's in it is asked again (a folder's `canExport`, a document's `canEdit`), all but the
+ * item's access, whose read the asking starts is called off, as the answer is what it would read; then a toast, and the
+ * dialog closes. The callbacks are the mutation's own, not the call's, so they run whatever has been drawn since: the
+ * guard that holds the dialog open always comes off once the save has settled.
  */
 function useSave<T>({ key, name, close, sendingRef, put }: { key: QueryKey; put: (body: unknown) => Promise<T> } & PartProps) {
   const queryClient = useQueryClient()
   const [refusal, setRefusal] = useState<string>()
-  const mutation = useMutation({ mutationFn: put })
+  const mutation = useMutation({
+    mutationFn: put,
+    onSuccess: async (answer) => {
+      void invalidateDocumentLists(queryClient)
+      await queryClient.cancelQueries({ queryKey: key, exact: true })
+      queryClient.setQueryData(key, answer)
+      toast(t('access.saved', { name }))
+      sendingRef.current = false
+      close()
+    },
+    onError: (error) => setRefusal(refusalOf(error)),
+    onSettled: () => {
+      sendingRef.current = false
+    },
+  })
   function save(body: unknown) {
     if (sendingRef.current) return
     sendingRef.current = true
     setRefusal(undefined)
-    mutation.mutate(body, {
-      onSuccess: async (answer) => {
-        await queryClient.cancelQueries({ queryKey: key, exact: true })
-        queryClient.setQueryData(key, answer)
-        void invalidateDocumentLists(queryClient)
-        toast(t('access.saved', { name }))
-        sendingRef.current = false
-        close()
-      },
-      onError: (error) => {
-        sendingRef.current = false
-        setRefusal(refusalOf(error))
-      },
-    })
+    mutation.mutate(body)
   }
   return { save, pending: mutation.isPending, refusal, clearRefusal: () => setRefusal(undefined) }
+}
+
+/**
+ * Whether the dialog's own read has answered since it opened, and so whether its editor is drawn: once it has, the editor
+ * stays, whatever a later read does (one on a return to the window can fail), so what the person has changed is never
+ * thrown away, nor a save on its way left without its dialog
+ */
+function useAnswered(query: { isFetchedAfterMount: boolean; isError: boolean; data: unknown }): boolean {
+  const [answered, setAnswered] = useState(false)
+  if (!answered && query.isFetchedAfterMount && !query.isError && query.data !== undefined) setAnswered(true)
+  return answered
 }
 
 interface EditorFrameProps {
@@ -176,7 +190,8 @@ function useSearches() {
 function DocumentAccess({ docNumber, ...part }: { docNumber: number } & PartProps) {
   const asked = useDocumentAccess(docNumber, { fresh: true })
   // Drawn once the dialog's own read has answered, so a change is made to what the server has now
-  if (!asked.isFetchedAfterMount || !asked.data || asked.isError) return <Waiting error={asked.isFetching ? undefined : asked.error} onRetry={() => void asked.refetch()} close={part.close} />
+  const answered = useAnswered(asked)
+  if (!answered || !asked.data) return <Waiting error={asked.isFetching ? undefined : asked.error} onRetry={() => void asked.refetch()} close={part.close} />
   return <DocumentEditor docNumber={docNumber} access={asked.data} {...part} />
 }
 
@@ -192,6 +207,14 @@ function DocumentEditor({ docNumber, access, ...part }: { docNumber: number; acc
   const addButton = useRef<HTMLButtonElement>(null)
   const original = useMemo(() => sortGrants(access.exceptions.map(grantOf)), [access])
   const rows = draft ?? original
+  // With the last exception removed the table gives way to "None", and its Remove with it, so the focus goes to Add
+  // Person or Group once that's drawn, not to the page
+  const lastRemovedRef = useRef(false)
+  useEffect(() => {
+    if (!lastRemovedRef.current || rows.length > 0) return
+    lastRemovedRef.current = false
+    addButton.current?.focus()
+  }, [rows.length])
   const dirty = draft !== null && !sameGrants(draft, original)
   const { save, pending, refusal, clearRefusal } = useSave({
     key: accessKeys.document(docNumber),
@@ -222,8 +245,10 @@ function DocumentEditor({ docNumber, access, ...part }: { docNumber: number; acc
           exceptions={rows}
           editable={access.canChange}
           onLevel={(row, level) => change(rows.map((one) => (one.key === row.key ? { ...one, permissions: permissionsOf(level, 'document') } : one)))}
-          onRemove={(row) => change(rows.filter((one) => one.key !== row.key))}
-          afterLastRemoved={() => addButton.current?.focus()}
+          onRemove={(row) => {
+            lastRemovedRef.current = rows.length === 1
+            change(rows.filter((one) => one.key !== row.key))
+          }}
           disabled={pending}
         />
       </EditorFrame>
@@ -243,7 +268,8 @@ function DocumentEditor({ docNumber, access, ...part }: { docNumber: number; acc
 function FolderAccess({ id, ...part }: { id: number } & PartProps) {
   const asked = useFolderAccess(id, { fresh: true })
   const folder = useFolder(id)
-  const ready = asked.isFetchedAfterMount && asked.data && !asked.isError && folder.data
+  const answered = useAnswered(asked)
+  const ready = answered && asked.data && folder.data
   if (!ready) {
     const error = asked.isFetching ? undefined : (asked.error ?? folder.error)
     return <Waiting error={error} onRetry={() => void (asked.isError ? asked.refetch() : folder.refetch())} close={part.close} />
@@ -252,21 +278,21 @@ function FolderAccess({ id, ...part }: { id: number } & PartProps) {
 }
 
 /**
- * Whether the folder's rows are as stored, its own list being changed (from a copy of what it followed, after Set Own
- * Permissions), or about to follow its parent (after Follow {parent})
- */
-type Mode = 'stored' | 'own' | 'follow'
-
-/**
  * A folder's list: its own, to change, with Add Person or Group, Follow {parent} and the line that a folder inside can
  * only narrow it; or the rows of the folder it follows, with Set Own Permissions, which starts its own from a copy of
- * them (spec 9.6). Inside a matter a level the parent doesn't grant is greyed out, and a group or person the parent
+ * them (spec 9.6). Follow {parent} waits for Save: until then Set Own Permissions takes it back, to the rows as they were
+ * before it, changes included, never a copy of the parent's, whose Custom rows the server would read as the folder's own
+ * (it keeps a `custom` row as the folder grants it now: the folder's own rows, or the rows of the folder it follows).
+ * Inside a matter a level the parent doesn't grant is greyed out, and a group or person the parent
  * doesn't have at all is refused in the finder; a matter's own folder keeps its owner's row and follows nothing.
  */
 function FolderEditor({ access, folder, ...part }: { access: S['FolderAccessView']; folder: S['FolderView'] } & PartProps) {
   const api = useApi()
   const searches = useSearches()
-  const [mode, setMode] = useState<Mode>('stored')
+  // Set Own Permissions was pressed on a folder that follows another, as stored
+  const [ownPressed, setOwnPressed] = useState(false)
+  // Follow {parent} was pressed, and waits for Save
+  const [following, setFollowing] = useState(false)
   const [draft, setDraft] = useState<Grant[] | null>(null)
   const [adding, setAdding] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -282,10 +308,10 @@ function FolderEditor({ access, folder, ...part }: { access: S['FolderAccessView
   const stored = useMemo(() => sortGrants(access.rows.map(grantOf)), [access])
   const parentRows = useMemo(() => sortGrants(access.parentRows.map(grantOf)), [access])
   const storedOwn = access.follows === null
-  const own = mode === 'own' || (mode === 'stored' && storedOwn)
-  const rows = mode === 'follow' ? parentRows : (draft ?? stored)
+  const own = !following && (storedOwn || ownPressed)
+  const rows = following ? parentRows : (draft ?? stored)
   const editable = access.canChange && own
-  const dirty = mode === 'follow' || (mode === 'own' && !storedOwn) || (draft !== null && !sameGrants(draft, stored))
+  const dirty = following || (ownPressed && !storedOwn) || (draft !== null && !sameGrants(draft, stored))
   // Below a matter's own folder, its parent's list bounds it (P1)
   const bounded = parent !== undefined && access.parentRows.length > 0
   const onParent = (row: { person: boolean; groupId: number | null; userId: number | null }) =>
@@ -311,20 +337,25 @@ function FolderEditor({ access, folder, ...part }: { access: S['FolderAccessView
     clearRefusal()
   }
   function setOwn() {
-    setDraft(rows.map((row) => ({ ...row })))
-    setMode('own')
     clearRefusal()
+    // A follow not yet saved is taken back: the rows are as they were before it
+    if (following) return setFollowing(false)
+    // The rows of the folder it follows, as stored, which a `custom` row is kept as
+    setDraft(stored.map((row) => ({ ...row })))
+    setOwnPressed(true)
   }
   function follow() {
     clearRefusal()
-    setDraft(null)
     // Following its parent already, as stored: back to that, with nothing to save
-    setMode(!storedOwn && access.follows?.id === parent?.id ? 'stored' : 'follow')
+    if (!storedOwn && access.follows?.id === parent?.id) {
+      setOwnPressed(false)
+      setDraft(null)
+    } else setFollowing(true)
   }
-  const body: S['AccessChange'] = mode === 'follow' ? { followParent: true } : { rows: rows.map((row) => grantBody(row, 'folder')) }
+  const body: S['AccessChange'] = following ? { followParent: true } : { rows: rows.map((row) => grantBody(row, 'folder')) }
 
   let status: ReactNode
-  if (mode === 'follow') status = t('access.willFollow', { parent: parent?.name ?? '' })
+  if (following) status = t('access.willFollow', { parent: parent?.name ?? '' })
   else if (own) status = t('access.own')
   else status = t('access.follows', { name: access.follows?.name ?? '' })
 

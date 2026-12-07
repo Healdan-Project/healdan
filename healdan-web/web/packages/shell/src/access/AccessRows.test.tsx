@@ -99,6 +99,19 @@ describe('AccessRows', () => {
     expect(table.hasAttribute('aria-label')).toBe(false)
   })
 
+  it("doesn't grey out the level a row is at, though the parent wouldn't allow it, so it can be kept", async () => {
+    const { onLevel, table } = draw({ limit: { parent: '1002.1', allowed: (row) => (row.key === 'g2' ? [] : ['read-only', 'read-write', 'full-access']) } })
+    const select = within(table).getByRole('combobox', { name: 'Access for Property Group' })
+    expect((select as HTMLSelectElement).value).toBe('read-write')
+    expect(options(select).map((one) => [one.textContent, one.disabled])).toEqual([
+      ['Read Only (More than 1002.1 allows)', true],
+      ['Read/Write', false],
+      ['Full Access (More than 1002.1 allows)', true],
+    ])
+    await userEvent.selectOptions(select, 'full-access')
+    expect(onLevel).not.toHaveBeenCalled()
+  })
+
   it("draws a locked row's level as text, with nothing to remove it by", () => {
     const { table } = draw({ locked: (row) => row.key === 'g1' })
     expect(within(table).queryByRole('combobox', { name: 'Access for Lease Team – Owners' })).toBeNull()

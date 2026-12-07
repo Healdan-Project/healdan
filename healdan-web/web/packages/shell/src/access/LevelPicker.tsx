@@ -26,11 +26,12 @@ export interface LevelPickerProps {
 /**
  * A row's Access menu: the three levels, and the row's own permissions while it's Custom, which choosing it again keeps
  * as they are. A level the parent doesn't grant is in the menu greyed out, "More than {parent} allows", so the menu
- * says why it isn't offered (User app gaps spec 9.6).
+ * says why it isn't offered (User app gaps spec 9.6); the level the row is at stays as it is, so it can be kept.
  */
 export function LevelPicker({ name, level, count, limit, onChange }: LevelPickerProps) {
   const options = NAMED_LEVELS.map((one) => {
-    const greyed = limit !== undefined && !limit.allowed.includes(one)
+    // The level the row has is never greyed out: it can be kept, whatever the parent grants now
+    const greyed = limit !== undefined && !limit.allowed.includes(one) && one !== level
     const label = levelLabel(one)
     return { value: one, label: limit && greyed ? t('access.greyed', { level: label, why: t('access.moreThan', { parent: limit.parent }) }) : label, disabled: greyed }
   })

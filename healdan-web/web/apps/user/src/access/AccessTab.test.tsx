@@ -112,6 +112,8 @@ describe('the Access tab', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(api.callsTo('PUT /v1/documents/10388/access')).toHaveLength(1)
     await waitFor(() => expect(listed(within(tab).getByRole('table', { name: 'Exceptions for This Document' }))).toEqual([['Property Group', 'Read/Write']]))
+    // Shown from the save's answer: the tab's read and the dialog's, and none after, the one the lists' refresh starts called off
+    expect(api.callsTo(ACCESS).filter((call) => !call.signal?.aborted)).toHaveLength(2)
     await waitFor(() => expect(document.activeElement).toBe(within(tab).getByRole('button', { name: 'Change…' })))
   })
 })

@@ -73,6 +73,9 @@ describe('ComboBox', () => {
     await screen.findByRole('listbox')
     const paralegals = screen.getByRole('option', { name: /Paralegals/ })
     expect(paralegals.hasAttribute('data-unavailable')).toBe(true)
+    // Said to be unavailable, while the one that can be picked isn't
+    expect(paralegals.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByRole('option', { name: 'Partners' }).hasAttribute('aria-disabled')).toBe(false)
     fireEvent.keyDown(box, { key: 'ArrowDown' })
     fireEvent.keyDown(box, { key: 'ArrowDown' })
     // The box names the option the arrow keys are on, which a screen reader reads with its reason

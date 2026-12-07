@@ -99,6 +99,15 @@ function SubmitInput({
  */
 const REACHABLE = { disabledBehavior: 'selection' } as const
 
+/**
+ * Says an option that can't be picked is unavailable, as `aria-disabled`, which a screen reader reads with it. React Aria
+ * sets the attribute only on an option it also takes out of the arrow keys' reach, and passes none of its own through
+ * ListBoxItem, so it's set here on the element; React leaves it, as the props it renders never name it.
+ */
+function markUnavailable(element: HTMLDivElement | null) {
+  element?.setAttribute('aria-disabled', 'true')
+}
+
 // React Aria's mark for a layer it leaves shown when an overlay hides the rest of the page (its toasts' region carries it)
 const SHOWN_LAYER = 'data-react-aria-top-layer'
 
@@ -163,7 +172,9 @@ export function ListPopover({ layer, triggerRef, children }: { layer: HTMLElemen
 }
 
 /**
- * A text box that offers options as it is typed in (a React Aria ComboBox). The options are the caller's, grouped in
+ * A text box that offers options as it is typed in (a React Aria ComboBox). An option that can't be picked
+ * (`isDisabled`) stays within the arrow keys' reach through React Aria's per-item `disabledBehavior`, which ListBoxItem
+ * doesn't declare (REACHABLE): ComboBox.test.tsx pins it, so an upgrade of React Aria that drops it fails there. The options are the caller's, grouped in
  * named sections, and aren't filtered here: the caller decides what the text matches. Focus stays in the box, and the
  * arrow keys move through the options. The list comes right after the box in the page, so it is in the caller's landmark,
  * and the page around it stays shown to a screen reader while it's open (see ListPopover). It is drawn in a layer fixed
@@ -209,6 +220,7 @@ export function ComboBox({ value, onValueChange, sections, onSelect, onSubmit, i
                       textValue={option.textValue}
                       isDisabled={option.isDisabled}
                       {...(option.isDisabled ? REACHABLE : {})}
+                      ref={option.isDisabled ? markUnavailable : undefined}
                       data-unavailable={option.isDisabled || undefined}
                       className={styles.option}
                     >

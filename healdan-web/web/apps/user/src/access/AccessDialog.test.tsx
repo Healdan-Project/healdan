@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { components } from '@healdan/api'
@@ -9,7 +9,8 @@ import { routes as organising, row } from '../organising/testing'
 import { expectNoAxeViolations } from '../test/axe'
 import { page, problem, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
-import { accessRow, documentAccess, folderAccess, foundGroups, foundPeople, owners, property, records } from './testing'
+import { accessKeys } from './queries'
+import { accessRow, chris, documentAccess, folderAccess, foundGroups, foundPeople, owners, property, records } from './testing'
 
 type S = components['schemas']
 
@@ -165,6 +166,90 @@ describe("a document's permissions", () => {
   })
 })
 
+describe("a document's permissions, when something fails", () => {
+  it.each([
+    ['403', problem(403, 'forbidden'), "You don't have permission to do that."],
+    ['422', problem(422, 'validation'), 'Some details need fixing.'],
+    ['a network error', new TypeError('Failed to fetch'), 'Something went wrong.'],
+  ])("says the catalogue's message for %s, and keeps the dialog and the changes", async (_, failure, message) => {
+    const { routes, sent } = setup({ answer: () => Promise.reject(failure) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Access for Property Group' }), 'read-write')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(message)
+    expect(sent).toHaveLength(1)
+    expect((within(dialog).getByRole('combobox', { name: 'Access for Property Group' }) as HTMLSelectElement).value).toBe('read-write')
+    // It can be tried again, or cancelled
+    expect(within(dialog).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('says why its first read failed, with Try Again, and shows the rows once it answers', async () => {
+    let failing = true
+    const { routes } = setup({ over: { 'GET /v1/documents/10432/access': () => (failing ? problem(500, 'server-error') : documentAccess()) } })
+    await renderApp('/folders/7', routes)
+    fireEvent.contextMenu(await row(/Lease/))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Permissions…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Who Can Use Lease.docx' })
+    const retry = await within(dialog).findByRole('button', { name: 'Try Again' })
+    expect(within(dialog).queryByRole('table')).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy()
+    failing = false
+    await userEvent.click(retry)
+    expect(await within(dialog).findByRole('table', { name: 'Exceptions for This Document' })).toBeTruthy()
+  })
+
+  it('keeps what was changed when a later read fails, as one on a return to the window can', async () => {
+    let failing = false
+    const { routes, sent } = setup({ over: { 'GET /v1/documents/10432/access': () => (failing ? problem(500, 'server-error') : documentAccess()) } })
+    const { queryClient } = await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Chris Doyle' }))
+    failing = true
+    await act(() => queryClient.refetchQueries({ queryKey: accessKeys.document(10432) }))
+    expect(within(dialog).queryByRole('button', { name: 'Try Again' })).toBeNull()
+    expect(listed(within(dialog).getByRole('table', { name: 'Exceptions for This Document' })).map((one) => one[0])).toEqual(['Property Group'])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toEqual([{ exceptions: [{ groupId: 2, level: 'read-only' }] }]))
+  })
+
+  it('can be closed once a save settles that was on its way while a read failed', async () => {
+    let failing = false
+    let refuse: () => void = () => {}
+    const { routes } = setup({
+      over: { 'GET /v1/documents/10432/access': () => (failing ? problem(500, 'server-error') : documentAccess()) },
+      answer: () =>
+        new Promise((_, reject) => {
+          refuse = () => reject(problem(409, 'refused', LOCKED_OUT))
+        }),
+    })
+    const { queryClient } = await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Chris Doyle' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    failing = true
+    await act(() => queryClient.refetchQueries({ queryKey: accessKeys.document(10432) }))
+    // Held while the save is on its way
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Who Can Use Lease.docx' })).toBe(dialog)
+    refuse()
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(LOCKED_OUT)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('gives the focus to Add Person or Group once the last exception is removed', async () => {
+    const { routes } = setup({ documentView: documentAccess({ exceptions: [chris] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Lease/, 'Who Can Use Lease.docx')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Chris Doyle' }))
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Add Person or Group' })))
+    expect(within(dialog).getAllByText('None')).toHaveLength(1)
+  })
+})
+
 describe("a folder's permissions", () => {
   it("shows the rows of the folder it follows, and Set Own Permissions starts the folder's own list from them", async () => {
     const { routes, sent } = setup({ folderView: folderAccess({ follows: { id: 7, name: 'Correspondence' } }) })
@@ -232,6 +317,74 @@ describe("a folder's permissions", () => {
     await userEvent.click(screen.getByRole('option', { name: 'Partners' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Person or Group' })).toBeNull())
     expect(listed(within(dialog).getByRole('table', { name: 'Who Can Use Drafts' })).map((one) => one[0])).toEqual(['Lease Team – Owners Owner', 'Partners', 'Property Group'])
+  })
+
+  it('takes a Follow not yet saved back with Set Own Permissions, to the rows as they were, never a copy of the parent\'s', async () => {
+    // The parent has a Custom row the folder hasn't: copied, it would go out as `custom`, which the server keeps as the folder's own
+    const { routes, sent } = setup({ folderView: folderAccess({ rows: [owners, accessRow(2, 'Property Group', 'read-only')], parentRows: [owners, property, records] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Access for Lease Team – Owners' }), 'read-write')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Follow Correspondence' }))
+    expect(listed(within(dialog).getByRole('table', { name: 'Who Can Use Drafts' })).map((one) => one[0])).toEqual(['Lease Team – Owners Owner', 'Property Group', 'Records'])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set Own Permissions' }))
+    expect(within(dialog).getByText('This folder has its own permissions.')).toBeTruthy()
+    const table = within(dialog).getByRole('table', { name: 'Who Can Use Drafts' })
+    expect(listed(table).map((one) => one[0])).toEqual(['Lease Team – Owners Owner', 'Property Group'])
+    // The change made before Follow is still there
+    expect((within(table).getByRole('combobox', { name: 'Access for Lease Team – Owners' }) as HTMLSelectElement).value).toBe('read-write')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          rows: [
+            { groupId: 1, level: 'read-write' },
+            { groupId: 2, level: 'read-only' },
+          ],
+        },
+      ]),
+    )
+  })
+
+  it('takes a Follow not yet saved back to nothing to save, when nothing was changed before it', async () => {
+    const { routes } = setup()
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Follow Correspondence' }))
+    expect(within(dialog).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set Own Permissions' }))
+    expect(within(dialog).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('sends a Custom row of the folder it follows as custom, which the server keeps as the rows it follows give it', async () => {
+    const { routes, sent } = setup({ folderView: folderAccess({ follows: { id: 7, name: 'Correspondence' }, rows: [owners, records], parentRows: [owners, records] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set Own Permissions' }))
+    expect(options(within(dialog).getByRole('combobox', { name: 'Access for Records' })).at(-1)!.textContent).toBe('Custom (7 permissions)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          rows: [
+            { groupId: 1, level: 'full-access' },
+            { groupId: 3, level: 'custom' },
+          ],
+        },
+      ]),
+    )
+  })
+
+  it("doesn't grey out the level a row is at when the parent no longer has that row, so it can be kept", async () => {
+    const { routes } = setup({ folderView: folderAccess({ rows: [owners, property], parentRows: [owners] }) })
+    await renderApp('/folders/7', routes)
+    const dialog = await openFor(/Drafts/, 'Who Can Use Drafts')
+    const select = within(dialog).getByRole('combobox', { name: 'Access for Property Group' })
+    expect(options(select).map((one) => [one.value, one.disabled])).toEqual([
+      ['read-only', true],
+      ['read-write', false],
+      ['full-access', true],
+    ])
   })
 
   it('has no controls for someone who may only look', async () => {

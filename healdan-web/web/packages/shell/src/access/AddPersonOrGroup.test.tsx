@@ -76,6 +76,7 @@ describe('AddPersonOrGroup', () => {
     await userEvent.type(find, 'pa')
     const paralegals = await screen.findByRole('option', { name: /Paralegals/ })
     expect(paralegals.hasAttribute('data-unavailable')).toBe(true)
+    expect(paralegals.getAttribute('aria-disabled')).toBe('true')
     expect(paralegals.textContent).toBe('ParalegalsNot on 1002.1. Add them there first.')
     // The arrow keys reach it, so a screen reader reads why, and Enter adds nothing
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
