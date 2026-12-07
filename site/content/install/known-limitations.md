@@ -153,13 +153,14 @@ weight: 13
 - **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits the
   properties of (Author and Typist included), renames, copies, moves and deletes documents and folders, makes folders,
   restores and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks
-  documents, shows and removes links between documents, and changes your password. Other things are done in the Classic Interface, one
+  documents, shows and removes links between documents, downloads several documents or a folder as one ZIP, and changes
+  your password. Other things are done in the Classic Interface, one
   choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists
   them. They are:
   - permissions on documents and folders;
   - a document's history;
   - notes;
-  - sharing: shared links, emailing a document from the server, and exporting as a ZIP;
+  - sharing: shared links, and emailing a document from the server;
   - your profile, and your messages;
   - making and editing search folders;
   - locking documents;
@@ -247,7 +248,8 @@ weight: 13
   page's downloads and shared links show "This file is in …'s cloud storage, which can't be reached right now.", and
   a document's preview shows LogicalDOC's "not available" page, for a file that isn't in the read cache. But:
   - an email's attachment, opened from the email's preview, shows a bare error page;
-  - a ZIP export leaves out the files it can't read, and doesn't say so;
+  - the Classic Interface's ZIP export leaves out the files it can't read, and doesn't say so, and the app's
+    **Download as ZIP** stops short, as a failed download, at a file after the first that it can't read;
   - thumbnails show as broken images.
 - **A reindex over a backend that can't be reached adds to Errors.** A
   [reindex](../../admin/system/search-and-indexing/#reindex) skips each document whose file it can't read while its

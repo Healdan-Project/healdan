@@ -842,6 +842,17 @@ view.
   (`useReportSignedOut`), so the app shows its signed-out page as after any request's `401`. Firefox neither saves a
   file nor tells the frame, so there the person sees nothing. `canOpen` disables the button for the usual refusal, a
   missing permission or a password.
+- **Download as ZIP** (`download.ts`' `downloadZip` and `zipRule`, `useDocumentActions`' `useZipAction`) is the
+  same Download action for several items, or with a folder among them: the toolbar's icon, whose label (its tooltip
+  and accessible name) becomes **Download as ZIP**, a document menu's **Download** with several selected, and an item
+  of its own in a folder's three menus (`FolderChangeItems`), a mixed selection's (`SelectionMenuItems`) and a matter's
+  own folder's heading **⋯** (`ZipItem`). `zipRule` greys it out, naming why in its label, over 200 items
+  (`ZIP_MOST`, the address's limit, which the server keeps too) and for a folder without `canExport`, and with nothing
+  that could go in; a search folder is left out, as the server leaves it. Pressed, it asks `GET /v1/zip/plan` with
+  each doc # as `doc` and each folder as `folder`, repeated, then sends `launchDownload`'s frame to `GET /v1/zip` with
+  the same query, and toasts the plan's `name`, `documents` and `leftOut`. A refusal of the plan, or one the frame
+  shows, is a toast: the server's `detail` for a `400`, `403` or `413`, which names the folder or the limit, and the
+  catalogue's message for any other. Every control that offers it is pending while a plan is asked for.
 - **Check Out, Check In and Release** (`checkout.ts`, `useCheckout.ts`, `CheckoutControls.tsx`) follow the document's
   `hold`. The web session is no device, so the app never takes over a check-out a device holds (`409 held-elsewhere`);
   it only releases the person's own, after a warning (below). `details/HoldInfo.tsx` is the hold's own section above the

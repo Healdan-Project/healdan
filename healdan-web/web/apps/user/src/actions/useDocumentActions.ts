@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { useIsMutating, useMutation } from '@tanstack/react-query'
 import type { components } from '@healdan/api'
 import { t, type IconName } from '@healdan/ui'
 import { APP_BASE } from '../addresses'
 import { useOrganising } from '../organising/OrganisingProvider'
 import { useQuickLook } from '../preview/QuickLookState'
 import { useMe } from '../queries'
+import { useApi, useReportSignedOut } from '../services'
 import { checkInAccept, holdState, mayUnlock } from './checkout'
 import { anyCopyable } from './copy'
 import { copyLink } from './copyLink'
+import { downloadZip, zipRule, type ZipItems } from './download'
 import type { Favorite } from './FavoriteStar'
 import { anyDeletable, anyMovable, type MovingFolder } from './folders'
 import { useOpenInApp } from './OpenInAppState'
@@ -46,6 +49,7 @@ export interface LinkAction {
 export interface DocumentActions {
   open: DocumentAction
   preview: DocumentAction
+  /** The one document's file; for several, or with a folder, Download as ZIP (user app gaps spec 8.4) */
   download: DocumentAction
   /** Disabled unless the document is free and the person may check it out */
   checkOut: DocumentAction
@@ -67,7 +71,7 @@ export interface DocumentActions {
 }
 
 export interface DocumentActionsOf {
-  /** The one document Open, Download and Check Out act on: none with nothing or several selected */
+  /** The one document Open, Download and Check Out act on: none with nothing or several selected (Download is then a ZIP's) */
   document: DocumentView | undefined
   /** The documents Release, Unlock, Move To…, Copy To… and Delete act on (the selection); Rename and Copy Link need exactly one */
   documents: DocumentView[]
@@ -80,7 +84,8 @@ export interface DocumentActionsOf {
 /**
  * What can be done with the selected documents (spec 6.1, 6.7): the one source of the toolbar's buttons, its More (⋯) and
  * a row's right-click menu, so their icons, labels, the rules that disable them and what they do never differ. Actions on one
- * document are disabled with none or several; Release, Unlock, Move To…, Copy To… and Delete take any number. While a check-out, a
+ * document are disabled with none or several; Release, Unlock, Move To…, Copy To… and Delete take any number, and Download
+ * becomes Download as ZIP for several, or with a folder (useZipAction). While a check-out, a
  * release or an unlock runs, whichever control started it, each control that offers one is pending. Favorites and Open in New Tab
  * are only in the menus, which make them with favoriteAction and newTabAction, so a toolbar doesn't watch My Favorites
  * for an action it never shows.
@@ -93,6 +98,7 @@ export function useDocumentActions({ document, documents, folders = [], preview 
   const me = useMe()
   const checkout = useCheckout(document)
   const releaseBusy = useHoldsBusy(documents.map((one) => one.docNumber))
+  const zip = useZipAction({ documents, folders })
   const one = documents.length === 1 && folders.length === 0 ? documents[0] : undefined
   const none = documents.length + folders.length === 0
   const may = document?.canOpen === true
@@ -108,7 +114,11 @@ export function useDocumentActions({ document, documents, folders = [], preview 
   return {
     open: { id: 'open', label: t('details.open'), icon: 'external', isDisabled: !may, perform: () => document && app.open(document) },
     preview: { id: 'preview', label: t('preview.button'), icon: 'eye', isDisabled: preview === undefined, perform: () => preview !== undefined && quickLook.open(preview) },
-    download: { id: 'download', label: t('details.download'), icon: 'download', isDisabled: !may, perform: () => document && app.download(document) },
+    // One document alone downloads its file, as it always has; several, or a folder, are one ZIP
+    download:
+      documents.length + folders.length > 1 || folders.length > 0
+        ? zip
+        : { id: 'download', label: t('details.download'), icon: 'download', isDisabled: !may, perform: () => document && app.download(document) },
     // Check Out and Release share the toolbar's button, which turns from one to the other while it's pending
     checkOut: {
       id: 'checkOut',
@@ -157,6 +167,32 @@ export function useDocumentActions({ document, documents, folders = [], preview 
     copy: { id: 'copy', label: t('copy.to'), icon: 'copy', isDisabled: none || !anyCopyable({ documents, folders }), perform: () => organising.askCopy({ documents, folders }) },
     delete: { id: 'delete', label: t('delete.menu'), icon: 'trash', isDisabled: !anyDeletable({ documents, folders }), perform: () => organising.askDelete({ documents, folders }) },
     copyLink: { id: 'copyLink', label: t('details.copyLink'), icon: 'link', isDisabled: !one, perform: () => one && void copyLink(one.docNumber) },
+  }
+}
+
+/** The ZIP's plan while it's asked for, whichever control asked */
+const ZIP_KEY = ['zip'] as const
+
+/**
+ * Download as ZIP (user app gaps spec 8.4): the toolbar's Download for several items or a folder, and the menus' item for a
+ * selection and a folder. Its name says why it's greyed out (zipRule). While a plan is asked for, every control that offers
+ * one is pending, so a second press starts no second ZIP.
+ */
+export function useZipAction(items: ZipItems): DocumentAction {
+  const api = useApi()
+  const signedOut = useReportSignedOut()
+  const zipping = useIsMutating({ mutationKey: ZIP_KEY }) > 0
+  const mutation = useMutation({ mutationKey: ZIP_KEY, mutationFn: (asked: ZipItems) => downloadZip(api, asked, signedOut) })
+  const { label, isDisabled } = zipRule(items)
+  return {
+    id: 'zip',
+    label,
+    icon: 'download',
+    isDisabled,
+    isPending: zipping,
+    perform: () => {
+      if (!zipping) mutation.mutate(items)
+    },
   }
 }
 

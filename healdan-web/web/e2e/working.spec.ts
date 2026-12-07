@@ -26,6 +26,8 @@ const WORK_TEXT = `The text of ${RUN}`
 const RETURN_NAME = `Returning-${RUN}.txt`
 // Saved twice, versions 1 and 2, then version 1's file restored as version 3 (user app gaps spec 5)
 const RESTORE_NAME = `Restoring-${RUN}.txt`
+// Downloaded together as one ZIP (user app gaps spec 8): filed here for that alone, so no other test's change reaches them
+const ZIP_NAMES = [`Zipped-one-${RUN}.txt`, `Zipped-two-${RUN}.txt`]
 
 /** An email with an HTML body, a tracking picture and a link, and a PDF attached, as an .eml */
 function trackingEmail(): Buffer {
@@ -77,6 +79,7 @@ test.beforeAll(async ({ playwright }, testInfo) => {
   await fileDocument(api, token, documentsFolder, PDF_NAME, 'application/pdf', minimalPdf(`Quick Look ${RUN}`))
   await fileDocument(api, token, documentsFolder, `${SUBJECT}.eml`, 'message/rfc822', trackingEmail())
   await fileDocument(api, token, documentsFolder, WORK_NAME, 'text/plain', Buffer.from(WORK_TEXT))
+  for (const name of ZIP_NAMES) await fileDocument(api, token, documentsFolder, name, 'text/plain', Buffer.from(`The text of ${name}`))
   returning = await fileDocument(api, token, documentsFolder, RETURN_NAME, 'text/plain', Buffer.from(`The first text of ${RUN}`))
   const restoring = await fileDocument(api, token, documentsFolder, RESTORE_NAME, 'text/plain', Buffer.from(`Version 1 of ${RUN}`))
   await call(
@@ -401,4 +404,23 @@ test("Restore brings an earlier version's file back as a new version at the top,
   await expect(restored.getByText('Current', { exact: true })).toBeVisible()
   await expect(restored.getByText('Restored from Version 1', { exact: true })).toBeVisible()
   await expect(details.getByText(new RegExp(`^# \\d+ · Version 3 · `))).toBeVisible()
+})
+
+test('Download as ZIP saves two selected documents as one archive, Documents.zip, through the same frame', async ({ page }, testInfo) => {
+  const [first, second] = ZIP_NAMES as [string, string]
+  await selectWorkingDocument(page, first)
+  await main(page).getByRole('row', { name: escape(second) }).getByRole('rowheader').click({ modifiers: ['ControlOrMeta'] })
+  // With two selected, the toolbar's Download icon is Download as ZIP: the app asks for the plan, then starts the archive, whose
+  // answer must be the server's 200 (downloadBy), named by the server
+  const button = main(page).getByRole('toolbar', { name: 'Folder Actions' }).getByRole('button', { name: 'Download as ZIP', exact: true })
+  // The toast, from the plan's numbers, goes after 5 seconds, so it's looked for as soon as the button is pressed
+  const told = page.getByText('Downloaded Documents.zip: 2 documents', { exact: true })
+  const download = await downloadBy(page, () => button.click().then(() => expect(told).toBeVisible()), { type: /^application\/zip/ })
+  expect(download.suggestedFilename()).toBe('Documents.zip')
+  // Both are in it, at the archive's top: a ZIP keeps each entry's name as it is, so the bytes hold both names
+  const saved = testInfo.outputPath('Documents.zip')
+  await download.saveAs(saved)
+  const archive = await readFile(saved)
+  expect(archive.subarray(0, 2).toString('latin1')).toBe('PK')
+  for (const name of ZIP_NAMES) expect(archive.includes(Buffer.from(name)), `${name} in the archive`).toBe(true)
 })

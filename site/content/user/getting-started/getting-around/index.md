@@ -93,7 +93,9 @@ above the name links back to the matter and each folder in it.
 Above every list of documents is its toolbar, of icons. In a folder it starts with **Upload**, the blue one, and **New
 Folder**. Then come the selected document's **Open** (its key is Enter), **Preview** (Space), **Download**, **Check
 Out**, or **Release…** when it's checked out to you, and **⋯** (More), joined in one group. They're greyed out until you
-select one document; **⋯** works for several too. At the right end are the count and **Filters**, the funnel.
+select one document; **⋯** works for several too, and so does **Download**, which then saves them, or a folder, as one
+ZIP (see [Downloading Documents](../../documents/downloading-documents/#several-documents)). At the right end are the
+count and **Filters**, the funnel.
 
 ## The List's Columns
 
@@ -237,9 +239,10 @@ menu actions. Administrators can find every matter in the Admin app's **Matters*
   from Favorites**). They work as the toolbar's buttons and its **⋯** (More) menu do. An administrator's menu also has
   **Reindex**, last, after a line.
 - **A folder,** in a list or in the **My Matters** tree: **Open**, **Open in New Tab**, **New Folder** where you can
-  make one (inside a matter, and never in a search folder), **Rename**, **Move To…** and **Delete** (each greyed
-  out where you can't do it to the folder, and **Rename** on a matter's own folder, which has no **Move To…** or
-  **Delete** either), and **Add to Favorites** or **Remove from Favorites**. An administrator's menu also has
+  make one (inside a matter, and never in a search folder), **Rename**, **Move To…**, **Copy To…**, **Download as
+  ZIP** and **Delete** (each greyed out where you can't do it to the folder, and **Rename** on a matter's own folder,
+  which has no **Move To…**, **Copy To…** or **Delete** either), and **Add to Favorites** or **Remove from
+  Favorites**. An administrator's menu also has
   **Reindex**, last, after a line, but not on a search folder.
 - **A matter,** in **My Matters**, **Recent Matters** or a search for matters: **Open**, **Open in New Tab**,
   **Rename**, which is always greyed out (a matter's folder takes the matter's name, which only an administrator
@@ -256,9 +259,9 @@ menu actions. Administrators can find every matter in the Admin app's **Matters*
 
 Right-clicking a document that isn't selected selects it first, in place of what was selected, as the Finder does.
 Right-clicking one of several selected documents keeps them all selected, and the menu then acts on all of them: only
-**Move To…**, **Delete**, **Release…** when they're all checked out to you and **Unlock** when they're all locked
-take several documents, and
-**Move To…** and **Delete** folders too, so the rest are greyed out, as they are on the toolbar. An administrator's
+**Download as ZIP**, **Move To…**, **Copy To…**, **Delete**, **Release…** when they're all checked out to you and
+**Unlock** when they're all locked take several documents, and **Move To…**, **Copy To…**, **Download as ZIP** and
+**Delete** folders too, so the rest are greyed out, as they are on the toolbar. An administrator's
 **Reindex** takes several documents too, but not a selection with a folder in it.
 
 **Open in New Tab** opens the document's or folder's page in a new browser tab. Anywhere else, such as a text box, the

@@ -538,7 +538,7 @@ export function restoredFolder(trashItemId: number, name: string): S['RestoredIt
   const store: S['FolderRef'] = { id: clientWork.id, name: clientWork.name, kind: 'store' }
   const top: S['FolderRef'] = { id: 110, name: charterTree.name, kind: 'matter' }
   return {
-    place: { type: 'folder', id: top.id, name: top.name, kind: 'matter', matter, store: clientWork, path: [store, top], canFile: true, canRename: false, canMove: false, canDelete: false },
+    place: { type: 'folder', id: top.id, name: top.name, kind: 'matter', matter, store: clientWork, path: [store, top], canFile: true, canRename: false, canMove: false, canDelete: false, canExport: true },
     item: {
       id: trashItemId,
       type: 'folder',

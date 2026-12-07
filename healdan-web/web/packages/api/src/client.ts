@@ -15,8 +15,8 @@ export interface Api {
    * with Retry-After). A failure is thrown as for `get`: a 401 reports a sign-out, and a problem is an ApiError.
    */
   getResponse(path: string, query?: Query, options?: RequestOptions): Promise<Response>
-  /** A URL for links, `<img>` and frames, which can't send headers. */
-  url(path: string, query?: Record<string, string | number | undefined>): string
+  /** A URL for links, `<img>` and frames, which can't send headers; an array's values are each a parameter of the name */
+  url(path: string, query?: Query): string
 }
 
 export interface RequestOptions {
