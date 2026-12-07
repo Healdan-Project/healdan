@@ -62,8 +62,9 @@ import com.logicaldoc.util.spring.Context;
  * a row adds to what the document grants that group now;</li>
  * <li>a row that grants nothing is refused, with {@link PermissionsDocumentListener}'s words, as it would keep no one
  * out;</li>
- * <li>a row without Read is refused ({@link #NO_READ}), as LogicalDOC would keep its group out of a document the folder
- * lets them read;</li>
+ * <li>a new or changed row without Read is refused ({@link #NO_READ}), as LogicalDOC would keep its group out of a
+ * document the folder lets them read; a row already stored that comes back as it is may stay, so one LogicalDOC or the
+ * Classic Interface left doesn't block every other change;</li>
  * <li>and, checked after the store so its refusal rolls the store back, someone who isn't an administrator still holds
  * Security on the document afterwards ({@link FolderAccessService#LOCKOUT}).</li>
  * </ul>
@@ -177,6 +178,12 @@ public class DocumentAccessService {
 		// The folder's rules 1 and 2, rows that grant nothing kept for the listener's rule
 		Map<Long, Set<Permission>> before = rows(docId);
 		Map<Long, Set<Permission>> after = AccessRules.resolve(exceptions, before, folders::personalGroupId, true);
+		// A row stored before that comes back as it is may stay, as LogicalDOC or the Classic Interface left it
+		Set<Long> unchanged = new TreeSet<>();
+		after.forEach((group, flags) -> {
+			if (flags.equals(before.get(group)))
+				unchanged.add(group);
+		});
 		List<DocumentAccessControlEntry> entries = new ArrayList<>();
 		for (Map.Entry<Long, Set<Permission>> row : after.entrySet()) {
 			AccessRules.checkReadOnlyCap(row.getKey(), AccessRules.added(row.getValue(), before.get(row.getKey())));
@@ -192,7 +199,7 @@ public class DocumentAccessService {
 		PermissionsDocumentListener.check(entries);
 		// Under LogicalDOC's rule a row without Read would keep its group out of what the folder lets them read
 		for (Map.Entry<Long, Set<Permission>> row : after.entrySet())
-			if (!row.getValue().contains(Permission.READ))
+			if (!unchanged.contains(row.getKey()) && !row.getValue().contains(Permission.READ))
 				throw new HealdanRuleException(NO_READ.formatted(AclMath.describe(row.getKey())));
 
 		if (after.equals(before))

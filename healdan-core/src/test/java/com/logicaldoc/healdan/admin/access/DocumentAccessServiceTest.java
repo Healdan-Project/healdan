@@ -340,6 +340,30 @@ public class DocumentAccessServiceTest extends AbstractHealdanTestCase {
 		db.assertUnchanged();
 	}
 
+	/** Like the Read Only cap, the rule binds only what a save adds or changes */
+	@Test
+	public void aRowWithoutReadAlreadyStoredMayStay() throws Exception {
+		// As LogicalDOC or the Classic Interface may have stored it
+		fx.documentRow(document.getId(), readers.getId(), Permission.DOWNLOAD, Permission.PREVIEW);
+		Set<Permission> readless = EnumSet.of(Permission.DOWNLOAD, Permission.PREVIEW);
+
+		service.save(document, List.of(group(readers, readless), group(property, RO)), owner);
+
+		assertEquals(readless, DocumentDAO.get().getAllowedPermissions(document.getId(), reader.getId()));
+		assertEquals(RO, DocumentDAO.get().getAllowedPermissions(document.getId(), member.getId()));
+
+		DbSnapshot db = fx.snapshot();
+		String refusal = "An exception must let %s read the document: an exception can't keep out anyone the folder "
+				+ "lets in. To keep someone out of a document, move it to a folder they can't read.";
+		// Changed to another set without Read
+		assertRefused(refusal.formatted("group Readers"), () -> service.save(document,
+				List.of(group(readers, EnumSet.of(Permission.DOWNLOAD)), group(property, RO)), owner));
+		// A new one without Read
+		assertRefused(refusal.formatted("user outsider"), () -> service.save(document, List.of(group(readers,
+				readless), group(property, RO), person(outsider, EnumSet.of(Permission.DOWNLOAD))), owner));
+		db.assertUnchanged();
+	}
+
 	/** A group of theirs that gives them nothing on the folder's side counts too: its exception is their access */
 	@Test
 	public void cantLockThemselvesOutThroughASecondGroup() throws Exception {
