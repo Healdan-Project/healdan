@@ -19,7 +19,7 @@ Router and TanStack Query do the work, and every package version in `package.jso
 |---|---|
 | `packages/api` | `@healdan/api`: the client for `/api/v1`, with its types generated from `healdan-api`'s `openapi.yaml` by `npm run generate`, and the admin API's from `openapi-admin.yaml`, exported as `adminPaths` and `adminComponents` (the generated files aren't committed). A change to a contract that breaks an app fails the type check |
 | `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the colour, type and spacing settings, the icons, and the string catalogue |
-| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters. It registers no router |
+| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters, and in `access/` who can use a folder or a document, which both apps draw (the levels, the rows with their level picker, Add Person or Group and its pause, `TYPING_DELAY_MS`). It registers no router |
 | `apps/user` | the User app: its frame (top bar, left pane), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
 | `apps/signin` | `@healdan/signin`, the sign-in page (see [The Sign-In Page](#the-sign-in-page)) |
@@ -313,7 +313,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   each time the rows change, and a short list whose run has stopped has its end in view, so without that the list
   would read on over nothing, or ask a failing server again and again. `lists/useWords(q, send)` is such a list's
   words field: what's typed shows at once and goes into the address, trimmed, once the typing pauses
-  (`TYPING_DELAY_MS`, 150 ms, in `pickers/typing.ts`), and the field follows the address when something else changes
+  (`TYPING_DELAY_MS`, 150 ms, in `@healdan/shell`'s `access/typing.ts`, which the app's `pickers/typing.ts`
+  re-exports), and the field follows the address when something else changes
   it, as the left pane's entry does. `lists/useChosen(id)` holds what was picked for a filter, shown at once while the
   address, which names it by id, follows a moment later, so a picker doesn't wait for the address with its list open:
   the Matters list's Client and Owner and the Users list's Group.
@@ -333,9 +334,11 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   reason said in place of its Remove, carry a `tag` or a `note`, and be `linked` to the group's page; `adding={false}`
   offers no group to add, as to a read-only account. Stores and templates are plain menus.
 - **The Workspace Editor** is `workspace/`: `WorkspaceEditor.tsx` (the tree, the chosen folder's panels, the dialogs and
-  the questions), `FolderTree.tsx`, `AccessPanel.tsx` with `AddPersonOrGroup.tsx`, `EveryPermission.tsx`, `levels.ts`
-  and `grants.ts`, `PropertiesPanel.tsx`, `SearchFolderPanel.tsx` and `FolderDialogs.tsx`, beside `queries.ts`
-  (`workspaceKeys`), `tree.ts`, `text.ts` and `edits.ts`. Each panel tells the editor whether it's `clean`, `dirty` or
+  the questions), `FolderTree.tsx`, `AccessPanel.tsx` (which draws `@healdan/shell`'s `AccessRows` and
+  `AddPersonOrGroup`, from `packages/shell/src/access/`) with `EveryPermission.tsx`, `levels.ts` and `grants.ts` (thin
+  wrappers over the shell's, for a folder's levels and the admin route's exact flags), `PropertiesPanel.tsx`,
+  `SearchFolderPanel.tsx` and `FolderDialogs.tsx`, beside `queries.ts` (`workspaceKeys`), `tree.ts`, `text.ts` and
+  `edits.ts`. Each panel tells the editor whether it's `clean`, `dirty` or
   `saving` (`edits.ts`' `useEditState`), which the questions before choosing another folder and before leaving the page
   read. While a panel saves, its fields are in a disabled `<fieldset>` (and `DatePicker` takes `isDisabled`, as React
   Aria's date segments aren't form controls), and it cancels the folder's queries before it writes the answer into the

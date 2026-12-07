@@ -8,8 +8,10 @@ the permissions of a matter's folders, and of a workspace template's, in the Adm
 [Workspace Editor](../top-level-folders/#the-workspace-editor), under
 [Who Can Use This Folder](#who-can-use-this-folder). Who can see a Store is set on its page in the Admin app, under
 **Who Can See It**, and a Store made with New Store starts with the groups it names (see
-[Stores](../stores/#who-can-see-a-store)). A document's permissions are set on its **Security** tab in the Classic
-Interface, where a folder's can be set too.
+[Stores](../stores/#who-can-see-a-store)). Anyone with the Security permission on a matter's folder or document, its
+owner among them, can change who can use it in the User app, with **Permissions…**, under the same rules (see
+[Who Can Change Permissions](#who-can-change-permissions)). A document's permissions can also be set on its
+**Security** tab in the Classic Interface, where a folder's can be set too.
 
 ## Folders Narrow, Never Widen
 
@@ -55,6 +57,11 @@ The match is exact: a row with Read Only's five and one more shows as **Custom**
 and **Custom** too on a row that already is. **Show Every Permission** shows each row's 25 permissions, in LogicalDOC's
 order, as tick boxes, so a row can be given any set, which then shows as **Custom**; on a folder that follows another,
 it lists them.
+
+The User app offers the same three levels, and shows any other set as **Custom**, which can be kept or removed there
+but not edited. On a document, whose exceptions it changes too, a level leaves out Add, Import, Export and Store, which
+mean nothing on a document: a document's Read/Write has no Add, and its Full Access is 21 permissions. See the User
+Guide's [Folder and Document Permissions](../../user/working-with-matters/document-permissions/#levels).
 
 ### A Folder's Own Permissions, or Another's
 
@@ -118,13 +125,29 @@ what New Matter would refuse in a matter made from it, as warnings, with each fo
 ## Who Can Change Permissions
 
 Changing a folder's or document's permissions, or making a folder follow its parent again, needs the **Security**
-permission on that folder or document. Renaming needs **Rename**.
+permission on that folder or document, which **Full Access** includes. Renaming needs **Rename**.
+
+In the User app, someone who isn't an administrator changes a matter's folders and documents only, never a Store's, a
+template's or a search folder's, and the rules above hold for them as for an administrator. Three things differ:
+
+- **They can't lock themselves out.** A change that would leave them without Security on the folder or document is
+  refused: "This would take away your own right to change these permissions."
+- **Only an administrator changes who can see a Store.** Adding someone to a matter's own folder who can't see its
+  Store is refused, with words that ask them to get an administrator to let that person see the Store first.
+- **A disabled account can't be given more.** A person whose account is disabled can't be added, or given more than
+  they have.
+
+Their changes are recorded in the [Audit Trail](../monitoring/audit-trail/) as yours are: a folder's as "Changed who
+can use a folder", a document's as "Changed who can use a document".
 
 ## One-Off Grants on a Document
 
 A document can be given to someone who can't see its folder, as a one-off or for a while. They can reach it by its
 doc # or a link, but not by browsing. The rule that folders only narrow doesn't apply to documents. See
-[Document Permissions](../../user/working-with-matters/document-permissions/).
+[Folder and Document Permissions](../../user/working-with-matters/document-permissions/#exceptions).
+
+In the User app every exception a save adds or changes must include Read, as an exception can't keep out anyone the
+folder lets in; a row already stored that comes back as it is may stay.
 
 A row with nothing ticked on a document doesn't keep anyone out. LogicalDOC reads it as no row, so its group keeps
 the folder's access, though LogicalDOC's folder list and search hide the document from them. Healdan

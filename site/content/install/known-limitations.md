@@ -153,11 +153,10 @@ weight: 13
 - **Some things are still in the Classic Interface.** The app at `/app/` finds, previews, files, checks out, edits the
   properties of (Author and Typist included), renames, copies, moves and deletes documents and folders, makes folders,
   restores and removes what was deleted, adds documents and folders to My Favorites and takes them off, unlocks
-  documents, shows and removes links between documents, downloads several documents or a folder as one ZIP, and changes
-  your password. Other things are done in the Classic Interface, one
-  choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/) lists
-  them. They are:
-  - permissions on documents and folders;
+  documents, shows and removes links between documents, downloads several documents or a folder as one ZIP, changes
+  who can use a matter's folders and documents, and changes your password. Other things are done in the Classic
+  Interface, one choice away in the app's menu on the same sign-in: [The Classic Interface](../../user/the-classic-interface/)
+  lists them. They are:
   - a document's history;
   - notes;
   - sharing: shared links, and emailing a document from the server;
@@ -214,8 +213,9 @@ weight: 13
   index so far.** The Admin app at `/admin/` has its Dashboard, the clients and matters with a page for each, each
   matter's workspace, the workspace templates, the Stores with a page for each, the storage backends, the users and
   groups with a page for each, the errors, the server's log, the Audit Trail and the background jobs, and the Search
-  Index with reindexing. The permissions of documents, Healdan Settings and the search index's settings are all in the
-  Classic Interface, which the Admin app's left pane and its links open, and so are the Security settings, making
+  Index with reindexing. A document's permissions are set in the User app (its **Access** tab) or the Classic
+  Interface, not the Admin app. Healdan Settings and the search index's settings are in the Classic Interface, which
+  the Admin app's left pane and its links open, and so are the Security settings, making
   read-only accounts, deleting accounts and unlinking one from its sign-in provider. A Store's **Who Can See It** adds
   groups, not people: to let one person see a Store, add a group they're in. See
   [The Admin App](../../admin/the-admin-app/), [Users and Groups](../../admin/users-and-groups/),

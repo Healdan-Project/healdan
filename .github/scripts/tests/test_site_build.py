@@ -348,7 +348,7 @@ class SiteBuild(unittest.TestCase):
         "getting-started/clearing-your-browsers-cache": "Clearing Your Browser's Cache",
         "working-with-matters/stores-and-matter-workspaces": "Stores and Matter Workspaces",
         "working-with-matters/filing-a-document": "Filing a Document", "working-with-matters/properties": "Properties",
-        "working-with-matters/emails": "Emails", "working-with-matters/document-permissions": "Document Permissions",
+        "working-with-matters/emails": "Emails", "working-with-matters/document-permissions": "Folder and Document Permissions",
         "finding-documents/searching": "Searching",
         "finding-documents/finding-by-doc-number": "Finding a Document by Doc #",
         "finding-documents/search-folders": "Search Folders",

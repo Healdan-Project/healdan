@@ -58,7 +58,7 @@ Each event reads as it does on the tab:
 | The document has been downloaded | someone downloaded it |
 | Document has been viewed | someone opened its preview: in the Healdan app, at most once every half hour for each person, and in the Classic Interface at most once every 30 seconds in each session. Reading a filed email in the app, or previewing one of its attachments, counts as viewing the email |
 | A ticket has been created | someone made a [download link](../sharing-a-document/) for it |
-| The document permissions have been modified | its [Security](../../working-with-matters/document-permissions/) changed |
+| The document permissions have been modified | who can use it [changed](../../working-with-matters/document-permissions/) |
 | The document has been deleted, The document has been restored | it went to [the trash](../the-trash/) and back |
 
 ## History and Recent Matters

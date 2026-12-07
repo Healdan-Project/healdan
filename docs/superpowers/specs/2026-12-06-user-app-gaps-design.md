@@ -399,6 +399,22 @@ For a document: Security on it; rule 1, 2 and 6; no row that grants nothing (the
 LogicalDOC's `PERMISSION` event, so its history shows it; and an admin record of its own kind,
 `document.access-changed`.
 
+Decided while building:
+
+- **P2 counts a person's groups (decided 2026-12-07 during the build).** A person's own row on a matter's own folder
+  passes P2 when the person reads the Store through any of their groups: the owner whoever they are, and anyone else
+  while their account is live (not deleted) and enabled. It holds in both apps, and for a Store's change too: taking a
+  group off a Store is refused while a person on one of its matters reads the Store only through that group. Before,
+  only the owner's row passed this way, so rule 4 would have refused every person a holder added by name.
+- **Every exception includes Read (decided 2026-12-07 during the build).** On a document, each exception a save adds
+  or changes must grant Read, as under LogicalDOC's rule a row without it keeps its group out of what the folder lets
+  them read: "An exception must let {who} read the document: …". A row already stored that comes back unchanged may
+  stay, so one the Classic Interface left doesn't block every other change.
+- **No template's folder or search folder for a holder, in the service too (decided 2026-12-07 during the build).**
+  `FolderAccessService` refuses a holder (`AccessActor.HOLDER`) a template's folder and a search folder itself, as
+  `AccessDeniedException` (`403`), as well as the route answering `404` for them, so no other caller of the service
+  reaches them.
+
 ### 9.6 In the app
 
 - **The Access tab (D9),** third in a document's details after Properties and Versions: **From the Folder {name}**,

@@ -1787,8 +1787,8 @@ as a name taken, `409 refused` with the same sentence.
   group the Store grants something to now may stay), and for a change that would shut a group out of the Store while
   that group can read one of the Store's matters: whoever can read a matter must be able to read its Store (P2).
   That's checked before anything is written, a person's own group passing while the person could read the Store
-  through any of their groups (the matter's owner whoever they are, anyone else while their account is enabled), and
-  the sentence names the first group shut out and its matter, or how many of the Store's matters it can
+  through any of their groups (the matter's owner whoever they are, anyone else while their account is live and
+  enabled), and the sentence names the first group shut out and its matter, or how many of the Store's matters it can
   read and the first by name, as in "Group Partners can read the matter 1001.1 – Charter Dispute but would no longer
   read its Store." A matter that already let in a group the Store didn't refuses no other change, so the change that
   puts it right goes through. New Matter's **Let Everyone Read the Store** sends the groups whose rows have `read`, with

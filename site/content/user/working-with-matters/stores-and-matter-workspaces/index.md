@@ -62,9 +62,11 @@ the same way. A document you can't read never shows, in the list or in the count
 
 A matter's workspace decides who can see the matter. A folder inside it can be more restricted than the workspace,
 for example a Secured Documents folder only some people can open, but it can never let in someone the workspace
-doesn't. Administrators set who can use each folder in the Admin app: see the Admin Guide's
-[Permissions](../../../admin/permissions/). A single document can be shared more widely: see
-[Document Permissions](../document-permissions/).
+doesn't. Administrators set who can use each folder in the Admin app, and anyone with Full Access to a matter's
+folder or document can change who can use it in the app, with **Permissions…**: see
+[Folder and Document Permissions](../document-permissions/), and the Admin Guide's
+[Permissions](../../../admin/permissions/). A single document can be shared more widely, with an exception of its
+own.
 
 ## Words That Mean Something Else in LogicalDOC
 

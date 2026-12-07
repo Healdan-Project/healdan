@@ -126,9 +126,14 @@ permissions change and when it moves to another Store, and here, when who can se
   read its Store.", or how many of the Store's matters the group can read and the first by name. Nothing is saved, and
   your change stays, to put right. To make the Store more private, first take the group off those matters, in
   [the Workspace Editor](../top-level-folders/#the-workspace-editor) on each matter's page, then save the Store's.
+- **A person on a matter needs only to read the Store through one of their groups.** A Store lets in groups, not
+  people, so a person on a matter's own folder, its owner or anyone added there by name, passes while one of their
+  groups can see the Store. The owner passes whatever their account; anyone else only while their account is enabled
+  and not deleted. So taking a group off is refused too while a person on one of the Store's matters can see the
+  Store only through that group, and **Save** names them by username, as in "User ann can read the matter 1001.1 –
+  Charter Dispute but would no longer read its Store."
 - **Only what the change breaks is refused.** A matter that already lets in a group the Store doesn't stops no other
   change, so the change that lets that group see the Store goes through.
-- **A matter's owner** is the one exception: they need only be able to read the Store themselves.
 
 **Before creating matters, let the groups your templates use read the Store.** A matter that a group can read is
 refused when the Store doesn't let that group in. The Admin app's New Matter says so before you create the matter, as
