@@ -1410,6 +1410,77 @@ paths:
                 $ref: '#/components/schemas/DocumentView'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/documents/{docNumber}/copy:
+    post:
+      operationId: copyDocument
+      summary: Copy a document to another folder
+      description: |
+        Makes a copy of the document in the folder: a new document, with a
+        doc # of its own, at the first version, from the document's current
+        file, and with its Date Filed now. It's filed as a new document is,
+        so it keeps the document's name and properties, but the target's
+        Client and Matter, and the values the target's folders pass down
+        where the document's were blank or the same, a different value being
+        kept as the copy's own. A Word or LibreOffice file is stamped with
+        the copy's own doc ID (see `fileDocument`). An email's copy is filed
+        as that message in the target matter.
+
+        The copy carries nothing else: no permissions of its own, no notes,
+        no links but the one asked for, no legacy doc #, no check-out or
+        lock, and it isn't immutable even when the document is. A check-out
+        or a lock on the document doesn't stop a copy, which takes the last
+        file saved. The document's history records the copy, with where it
+        went; the copy's starts with its filing.
+
+        With `link`, the copy is linked to the document, as a link of type
+        `copy` (`listLinks` shows it as `copied-from` on the copy and `copy`
+        on the document). When that link can't be made the copy stands, and
+        `linked` is false.
+
+        Nothing is made unless every check passes. They run in this order,
+        and the first that fails gives the answer:
+
+        1. `400 bad-request` for a body that isn't the JSON expected, or has
+           no `folderId`.
+        2. `404 not-found` for a document the caller can't read, and for a
+           folder the caller can't read.
+        3. `409 filing-rule` for a folder that can't hold documents: a Store,
+           a matter's top level, a search folder.
+        4. `403 forbidden` with `cause` `no-write` without the Write
+           permission on the folder.
+        5. `403 forbidden` with `cause` `no-download` without the Download
+           permission on the document, and `403 forbidden` for a document
+           protected by a password.
+        6. `409 already-filed`, with the copy the matter holds as
+           `document`, for an email the target matter already holds, its own
+           matter included.
+
+        `503 storage-unreachable` when the document's file is in storage
+        that can't be reached.
+      tags: [Documents]
+      parameters:
+        - $ref: '#/components/parameters/DocNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRequest'
+      responses:
+        '201':
+          description: The copy
+          headers:
+            Location:
+              description: The copy's address, such as `/api/v1/documents/1234`
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentCopy'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/documents/{docNumber}/content:
     get:
       operationId: getDocumentContent
@@ -3264,7 +3335,8 @@ components:
         `fields`, `checked-out` and `locked` add `hold` (a folder's
         `checked-out` adds `holds` instead), `held-elsewhere` adds `hold` and
         `lastSaved`, `version-moved` and `already-filed` add `document`, and
-        `moveFolder`'s `forbidden` and `admins-only` add `cause`.
+        `moveFolder`'s `forbidden` and `admins-only`, and `copyDocument`'s
+        `forbidden` for a permission, add `cause`.
       required: [type, title, status, detail, code]
       properties:
         type:
@@ -3309,13 +3381,16 @@ components:
             the server's data doesn't say.
         cause:
           type: string
-          enum: [no-move, no-add, top-level, into-top-level]
+          enum: [no-move, no-add, top-level, into-top-level, no-download, no-write]
           description: |
             For `moveFolder`'s `forbidden` and `admins-only`, which check
             refused it, as each code has two: no Move on the folder (`no-move`)
             or no Add on the folder it goes into (`no-add`); a folder directly
             in a matter's workspace (`top-level`) or a move into a matter's top
-            level (`into-top-level`), which only an administrator makes.
+            level (`into-top-level`), which only an administrator makes. For
+            `copyDocument`'s `forbidden` for a permission: no Download on the
+            document (`no-download`) or no Write on the folder the copy goes
+            into (`no-write`).
         document:
           $ref: '#/components/schemas/DocumentView'
           description: |
@@ -4351,6 +4426,35 @@ components:
           type: integer
           format: int64
           description: The folder to move the document or folder into
+    CopyRequest:
+      type: object
+      additionalProperties: false
+      required: [folderId]
+      description: The body of `copyDocument`.
+      properties:
+        folderId:
+          type: integer
+          format: int64
+          description: The folder to put the copy in
+        link:
+          type: [boolean, 'null']
+          default: false
+          description: Whether to link the copy to the document; false when left out or null
+    DocumentCopy:
+      type: object
+      additionalProperties: false
+      description: What `copyDocument` made.
+      required: [document, linked]
+      properties:
+        document:
+          $ref: '#/components/schemas/DocumentView'
+          description: The copy
+        linked:
+          type: boolean
+          description: |
+            Whether the copy was linked to the document: false when no link
+            was asked for, and when the link asked for couldn't be made,
+            though the copy was.
     TrashContents:
       type: object
       description: |

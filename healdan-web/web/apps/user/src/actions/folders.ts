@@ -147,8 +147,11 @@ function heldNames(error: ApiError, meId: number | undefined): string[] {
   })
 }
 
-/** The words for each check a folder move's `forbidden` or `admins-only` names in its `cause` (`FolderChanges.refuseMove`) */
-const MOVE_CAUSES: Record<NonNullable<S['Problem']['cause']>, StringKey> = {
+/**
+ * The words for each check a folder move's `forbidden` or `admins-only` names in its `cause` (`FolderChanges.refuseMove`).
+ * A document copy's causes (`no-download`, `no-write`) are no move's
+ */
+const MOVE_CAUSES: Partial<Record<NonNullable<S['Problem']['cause']>, StringKey>> = {
   'no-move': 'move.noPermission',
   'no-add': 'move.noAddThere',
   'top-level': 'move.adminsOnlyFolder',
@@ -166,7 +169,8 @@ export function folderMoveRefusal(error: unknown, meId: number | undefined): Fol
   if (error instanceof ApiError) {
     if (error.code === 'items-not-allowed') return { reason: t('move.notAllowed') }
     const cause = (error.body as Partial<S['Problem']> | null)?.cause
-    if ((error.code === 'forbidden' || error.code === 'admins-only') && cause !== undefined && Object.hasOwn(MOVE_CAUSES, cause)) return { reason: t(MOVE_CAUSES[cause]) }
+    const moveCause = cause !== undefined && Object.hasOwn(MOVE_CAUSES, cause) ? MOVE_CAUSES[cause] : undefined
+    if ((error.code === 'forbidden' || error.code === 'admins-only') && moveCause !== undefined) return { reason: t(moveCause) }
     if (error.code === 'checked-out') return { reason: t('delete.checkedOut'), details: heldNames(error, meId), after: t('move.checkedOutAfter') }
   }
   return { reason: refusalText(error, meId) }

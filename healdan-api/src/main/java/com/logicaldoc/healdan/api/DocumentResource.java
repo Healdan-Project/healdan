@@ -43,6 +43,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.healdan.admin.DocumentViews;
+import com.logicaldoc.healdan.api.model.CopyRequest;
+import com.logicaldoc.healdan.api.model.DocumentCopy;
 import com.logicaldoc.healdan.api.model.DocumentView;
 import com.logicaldoc.healdan.api.model.MoveRequest;
 import com.logicaldoc.healdan.api.model.NewDocument;
@@ -313,6 +315,30 @@ public class DocumentResource {
 	@Consumes(MediaType.APPLICATION_JSON)
 	public DocumentView move(@PathParam("docNumber") long docNumber, MoveRequest request) {
 		return changes.move(docNumber, request == null ? null : request.folderId(), Caller.current());
+	}
+
+	/**
+	 * Copies the document into another folder (user app gaps spec section
+	 * 7.1): a new document, from its current file and properties, filed there
+	 * as a new document is. See {@link DocumentCopies#copy(long, Long, boolean, Caller)}
+	 * for the checks.
+	 *
+	 * @param docNumber the doc #
+	 * @param request the folder to put the copy in, and whether to link it to
+	 *        the document
+	 * @param uri the request's addresses
+	 * @return {@code 201} with the copy and whether it was linked, and the
+	 *         copy's address as {@code Location}
+	 */
+	@POST
+	@Path("{docNumber: [0-9]+}/copy")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public Response copy(@PathParam("docNumber") long docNumber, CopyRequest request, @Context UriInfo uri) {
+		DocumentCopy copy = DocumentCopies.copy(docNumber, request == null ? null : request.folderId(),
+				request != null && Boolean.TRUE.equals(request.link()), Caller.current());
+		String location = UriBuilder.fromPath(uri.getBaseUri().getRawPath()).path("v1/documents/{docNumber}")
+				.build(copy.document().docNumber()).toString();
+		return Response.status(Response.Status.CREATED).header(HttpHeaders.LOCATION, location).entity(copy).build();
 	}
 
 	/**

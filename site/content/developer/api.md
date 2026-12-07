@@ -249,7 +249,7 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 401 | `unauthenticated` | No token and no web session the API lets in, or a token that no longer works |
 | 401 | `sign-in-failed` | A wrong username or password, or an account that can't sign in |
 | 401 | `password-expired` | The password has to be changed in the web page first |
-| 403 | `forbidden` | You can see the object, but may not do this to it |
+| 403 | `forbidden` | You can see the object, but may not do this to it. A folder move's and a document copy's add `cause`, which says which permission was missing |
 | 403 | `token-only` | `DELETE /auth/tokens/current` on the web session, which has no token |
 | 403 | `web-session-only` | `DELETE /session` with a token, which signs out with `DELETE /auth/tokens/current`; a token on an `/admin` route (see [The Admin App's Routes](#the-admin-apps-routes)) |
 | 403 | `admins-only` | Only an administrator may do this: a folder directly in a matter's workspace, search folders included, or anything in the Templates Store, to rename, move or delete, or into a matter's top level; `GET /trash` with `view=everyone` or `view=removed`; an `/admin` route |
@@ -345,7 +345,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 | Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
 | Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
-| A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move` and `DELETE /documents/{docNumber}` |
+| A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
 | Email | `POST /emails/inspect` for what is in an `.eml`, `POST /emails` to file it with its attachments, `GET /emails?messageId=` for where its copies are; `GET /documents/{docNumber}/message` and its `/body`, `/parts/{id}` and `POST /attachments/{id}/file` for reading a filed email |
 | Check-out and saves | `POST` and `DELETE /documents/{docNumber}/checkout`, `POST /documents/{docNumber}/versions`, `POST /documents/{docNumber}/versions/{version}/restore`; `GET /me/checkouts` |
 | The Trash | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `DELETE /trash` |
@@ -806,10 +806,45 @@ check-out the restore made is released, so the document is never left held. A re
 `500 server-error`, whose `detail` says what's left: the document as it was, or its content the file restored, as a
 version that isn't in its timeline. Either way you can try the restore again.
 
+## Copying a Document
+
+`POST /documents/{docNumber}/copy` with `{"folderId": 1234}` makes a copy of the document in the folder and answers
+`201`, with the copy's address as `Location`, and `{"document": …, "linked": false}`: the copy as a list shows it, and
+whether it was linked to the document. The copy is a new document, with a doc # of its own, at the first version,
+from the document's current file, and with its Date Filed now. It's filed as a new document is, so it keeps the
+document's name and properties, but takes the target's Client and Matter, and the values the target's folders pass
+down where the document's were blank or the same; a different value is kept as the copy's own. A Word or LibreOffice
+file is stamped with the copy's own doc ID (see [Doc IDs in Word and LibreOffice
+Files](#doc-ids-in-word-and-libreoffice-files)), and an email's copy is filed as that message in the target matter.
+
+The copy carries nothing else: no permissions of its own, no notes, no links, no legacy doc #, no check-out or lock,
+and it isn't immutable even when the document is. A check-out or a lock on the document doesn't stop a copy, which
+takes the last file saved. The document's history records the copy (`event.copyed`), with where it went; the copy's
+starts with its filing.
+
+With `"link": true` the copy is linked to the document, as a link of type `copy` that [Links Between
+Documents](#links-between-documents) lists as `copied-from` on the copy and `copy` on the document. The link is made
+after the copy is stored, and when it can't be made the copy stands and `linked` is `false`.
+
+The checks run in this order, and the first that fails gives the answer, making nothing:
+
+1. no `folderId` (`400`);
+2. read access to the document and to the folder (`404`); a shortcut has no address of its own, so it's `404` too;
+3. a folder that can't hold documents: a Store, a matter's top level, a search folder (`409 filing-rule`);
+4. the Write permission on the folder (`403 forbidden`, with `cause` `no-write`);
+5. the Download permission on the document (`403 forbidden`, with `cause` `no-download`), and a document protected
+   by a password (`403 forbidden`);
+6. an email the target matter already holds, its own matter included (`409 already-filed`, with the copy the matter
+   holds as `document`).
+
+The copy reads the document's file before it stores anything, so storage that can't be reached is
+`503 storage-unreachable` with nothing made. A refused copy can leave a gap in the doc #s, as a refused filing can.
+
 ## Links Between Documents
 
-A link joins two documents: an email and an attachment filed with it, or two documents someone linked in the Classic
-Interface. `GET /documents/{docNumber}/links` lists the document's links,
+A link joins two documents: an email and an attachment filed with it, a copy and the document it was copied from
+(when the copy asked for it, see [Copying a Document](#copying-a-document)), or two documents someone linked in the
+Classic Interface. `GET /documents/{docNumber}/links` lists the document's links,
 oldest first, as a page with `canRemove` beside the usual page fields. Each link has its `id`, the other document as a
 list shows it (`document`), and its `kind`, what the other document is to this one:
 
@@ -817,9 +852,9 @@ list shows it (`document`), and its `kind`, what the other document is to this o
 |---|---|
 | `attachment` | An attachment filed with this email, by `POST /emails` or Save to Matter |
 | `attached-to` | The email this attachment was filed with |
+| `copied-from` | The document this one is a copy of |
+| `copy` | A copy of this document |
 | `linked` | Any other link |
-
-The contract's `kind` also lists `copied-from` and `copy`, for links of type `copy`, which nothing in Healdan makes yet.
 
 It needs read access to the document. A link whose other document is deleted, outside the Stores or one you can't
 read isn't listed, and isn't counted in `total`. `canRemove` says whether you have the Write permission on the
