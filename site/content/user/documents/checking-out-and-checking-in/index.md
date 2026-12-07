@@ -32,7 +32,7 @@ A check-out from the app or the Classic Interface belongs to no computer: it's y
 ## In the App
 
 Select a document, and while someone has it checked out or locked, its details show a shaded box above the
-**Properties** and **Versions** tabs, so it's there on both. **Check Out**, an icon of a pencil, is at the end of the
+**Properties**, **Versions** and **Access** tabs, so it's there on each. **Check Out**, an icon of a pencil, is at the end of the
 details' buttons while no one has the document, and in the toolbar above the list. **Check In** and **Release…**, or
 **Unlock** for a lock, are inside the box, with their names on them.
 

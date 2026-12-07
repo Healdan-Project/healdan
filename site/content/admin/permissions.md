@@ -143,8 +143,8 @@ can use a folder", a document's as "Changed who can use a document".
 ## One-Off Grants on a Document
 
 A document can be given to someone who can't see its folder, as a one-off or for a while. They can reach it by its
-doc # or a link, but not by browsing. The rule that folders only narrow doesn't apply to documents. See
-[Folder and Document Permissions](../../user/working-with-matters/document-permissions/#exceptions).
+doc # or a link, but not by browsing or a search for its words. The rule that folders only narrow doesn't apply to
+documents. See [Folder and Document Permissions](../../user/working-with-matters/document-permissions/#exceptions).
 
 In the User app every exception a save adds or changes must include Read, as an exception can't keep out anyone the
 folder lets in; a row already stored that comes back as it is may stay.

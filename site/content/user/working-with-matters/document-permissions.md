@@ -21,8 +21,9 @@ Each group or person on a list has one of three levels, or **Custom**:
 
 A document has no Add, Import, Export or Store permission, as those are about what goes into a folder, so its levels
 leave them out. A row with Read Only's five permissions and one more shows as **Custom**, with how many it holds, as
-in **Custom (7 permissions)**. In the app a row can be set to one of the three levels, kept as it is or removed; its
-permissions one by one are set by an administrator, in the Admin app.
+in **Custom (6 permissions)**. In the app a row can be set to one of the three levels, kept as it is or removed, but
+not given permissions one by one: an administrator does that, for a folder in the Admin app's Workspace Editor, and
+for a document on its **Security** tab in the Classic Interface.
 
 ## Who Can Change Permissions
 
@@ -56,8 +57,8 @@ in: to do that, move the document to a folder they can't use."
 
 - **An exception raises or lowers one group or person.** For example, a group the folder gives Read/Write can be
   lowered to Read Only for this document, or a person given Full Access to it alone.
-- **It can let in someone the folder doesn't.** They can't find the document by browsing, because they can't open
-  its folder, but they can reach it by its doc #, a link or a search, and open it as their exception allows.
+- **It can let in someone the folder doesn't.** They can reach the document by its doc # or a link, and open it as
+  their exception allows, but not by browsing, as they can't open its folder, or by a search for its words.
 - **It can't keep anyone out.** Every exception lets its group or person read the document, as each of the three
   levels includes Read. To keep someone out of a document, move it to a folder they can't use, such as a restricted
   folder inside the matter.
@@ -69,7 +70,8 @@ exactly as listed: with none left, everyone gets what the folder gives them. The
 ## A Folder's Permissions
 
 Choose **Permissions…** in a folder's menu: right-click it in a list, or use the ⋯ beside it in My Matters or beside
-the open folder's name. The dialog, **Who Can Use** and the folder's name, shows who can use the folder, groups and
+the open folder's name. A matter's menu has it too, for the matter's own folder, wherever the matter is listed: My
+Matters, Recent Matters and search results. The dialog, **Who Can Use** and the folder's name, shows who can use the folder, groups and
 people each by name with their level. The matter's owner is marked **Owner**.
 
 A folder either follows the permissions of the folder it's in, or has its own:
@@ -78,7 +80,8 @@ A folder either follows the permissions of the folder it's in, or has its own:
   list. **Set Own Permissions** gives it a list of its own, starting as a copy of that one, to change.
 - **A folder with its own list** says "This folder has its own permissions.", and has **Add Person or Group**, a menu
   of levels on each row and a Remove button beside each, and **Follow** and the name of the folder it's in, which
-  gives its own list up for that folder's once you save.
+  gives its own list up for that folder's. Until you save, the dialog says so, as in "Once saved, this folder follows
+  the permissions of Drafts."
 
 **Save** saves the list. Anything Healdan refuses is shown in the dialog in the rule's own words, and your changes
 stay, to put right.
@@ -90,7 +93,10 @@ anyone more than the folder it's in does, so a Secured Documents folder can keep
 no folder can let in someone the matter doesn't:
 
 - **A level the folder above doesn't allow is greyed out** in a row's menu, with the reason, as in
-  **Full Access (More than Drafts allows)**.
+  **Full Access (More than Drafts allows)**. A level is greyed out when it holds any permission the folder above
+  doesn't give that same group or person on its own row. So where the folder above gives a group a **Custom** set,
+  for example one without Print or Email, none of the three levels can be chosen for that group below it: its row
+  can be kept as it is or removed.
 - **Someone the folder above doesn't list can't be added.** **Add Person or Group** greys them out with
   "Not on Drafts. Add them there first."
 - **Narrowing a folder narrows the folders inside it** that have lists of their own, so they never give more than it.
