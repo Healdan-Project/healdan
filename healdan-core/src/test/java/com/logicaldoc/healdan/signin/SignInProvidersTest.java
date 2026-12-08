@@ -285,6 +285,54 @@ public class SignInProvidersTest extends AbstractHealdanTestCase {
 		assertTrue(providers().find("entra").orElseThrow().hasSecret());
 	}
 
+	private static void checkedNow() {
+		settings().set("signin.entra.checked", "2026-12-08T09:00:00Z");
+		settings().set("signin.entra.checked.ok", "true");
+	}
+
+	/*
+	 * The last Check, which the Admin app's Check keeps, was of the issuer, the
+	 * client id and the secret: a save that changes any of them, on either
+	 * screen, forgets it, and any other save, or a refused one, keeps it
+	 */
+	@Test
+	public void testASaveOfTheIssuerClientIdOrSecretForgetsTheLastCheck() throws Exception {
+		providers().save(entra(), SECRET_ONE);
+
+		// The label, the claims, on or off, the same secret kept and the same values leave it
+		checkedNow();
+		SignInProvider p = SignInProvider.fromPreset("entra", Preset.ENTRA);
+		providers().save(new SignInProvider("entra", Preset.ENTRA, "Sign In with Contoso", false, ENTRA_ISSUER, "c1",
+				false, p.identityClaim(), "upn", "mail", "roles", false), null);
+		providers().save(entra(), "  ", false, List.of());
+		assertEquals("2026-12-08T09:00:00Z", settings().get("signin.entra.checked"));
+		assertEquals("true", settings().get("signin.entra.checked.ok"));
+
+		// A refused save keeps it
+		assertRefused("client id", () -> providers().save(configured("entra", Preset.ENTRA, ENTRA_ISSUER, " "), null));
+		assertEquals("true", settings().get("signin.entra.checked.ok"));
+
+		// Each of the issuer (a trailing slash too, as it's matched exactly), the client id and a typed secret, even
+		// the one stored, forgets it, through the Sign-In tab's save as well
+		List<ThrowingRunnable> saves = List.of(
+				() -> providers().save(configured("entra", Preset.ENTRA, ENTRA_ISSUER + "/", "c1"), null),
+				() -> providers().save(configured("entra", Preset.ENTRA, ENTRA_ISSUER, "c1"), null, false, List.of()),
+				() -> providers().save(configured("entra", Preset.ENTRA, ENTRA_ISSUER, "c2"), null),
+				() -> providers().save(configured("entra", Preset.ENTRA, ENTRA_ISSUER, "c2"), SECRET_ONE),
+				() -> providers().save(configured("entra", Preset.ENTRA, ENTRA_ISSUER, "c2"), SECRET_TWO, false,
+						List.of()));
+		for (int i = 0; i < saves.size(); i++) {
+			checkedNow();
+			try {
+				saves.get(i).run();
+			} catch (Throwable e) {
+				throw new AssertionError("save " + i, e);
+			}
+			assertNull("save " + i, settings().get("signin.entra.checked"));
+			assertNull("save " + i, settings().get("signin.entra.checked.ok"));
+		}
+	}
+
 	/*
 	 * The limit is on the bytes that are sealed, not the characters typed: 1000
 	 * characters of a script that takes three bytes each would overflow the

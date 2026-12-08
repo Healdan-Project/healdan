@@ -65,8 +65,10 @@ import com.logicaldoc.util.spring.Context;
  * ({@link Change#secret()}), and is in no answer: a provider's page says whether one is stored.
  * <p>
  * The last Check is kept per provider in {@code hd_setting}, as {@code signin.<id>.checked} (its time, ISO-8601) and
- * {@code signin.<id>.checked.ok}; only Check writes them. A save that changes the issuer, the client id or the secret
- * deletes them, as they were for other values, and removing the provider removes them with its other settings.
+ * {@code signin.<id>.checked.ok} ({@link SignInProviders#checkedKey}); only Check writes them. A save that changes the
+ * issuer, the client id or the secret deletes them, as they were for other values: {@link SignInProviders#save} does,
+ * so that a save on the Classic Interface's Sign-In tab does too. Removing the provider removes them with its other
+ * settings.
  * <p>
  * A provider's page and its Check take a {@link RedirectBase}, the route's from its request, so the redirect address
  * they show and send is the sign-in pages', or a guess that says it is one, as on the Sign-In tab.
@@ -322,7 +324,7 @@ public class SignInAdministration {
 	 * written, and a refusal changes nothing. A row of the map whose Healdan group was deleted, and which the stored
 	 * map holds, is dropped; any other row naming no group is refused. A save that adds records every field it set; an
 	 * edit records only what changed, and one that changes nothing isn't recorded. An edit that changes the issuer, the
-	 * client id or the secret deletes the last Check, which was of other values.
+	 * client id or the secret loses the last Check, which was of other values ({@link SignInProviders#save} deletes it).
 	 *
 	 * @param id the provider's id
 	 * @param draft the page; its secret null or blank keeps the one stored
@@ -367,12 +369,6 @@ public class SignInAdministration {
 					Map<String, Change> changes = changes(before.orElse(null), after, mapBefore, providers.groups(id));
 					if (StringUtils.isNotBlank(draft.secret()))
 						changes.put("clientSecret", Change.secret());
-					// The last Check was of the values the provider is reached and known by: it no longer says anything
-					if (changes.containsKey("issuer") || changes.containsKey("clientId")
-							|| changes.containsKey("clientSecret")) {
-						settings.delete(checkedKey(id));
-						settings.delete(checkedOkKey(id));
-					}
 					if (before.isEmpty() || !changes.isEmpty())
 						events.record(new AdminEvent(AdminArea.SIGN_IN,
 								before.isEmpty() ? "sign-in-provider.added" : "sign-in-provider.changed", TARGET_KIND,
@@ -449,9 +445,9 @@ public class SignInAdministration {
 			if (providers.find(id).isEmpty())
 				throw new HealdanRuleException(NO_PROVIDER);
 			inTransaction(() -> {
-				String before = settings.get(checkedOkKey(id));
-				settings.set(checkedKey(id), checked.toString());
-				settings.set(checkedOkKey(id), String.valueOf(ok));
+				String before = settings.get(SignInProviders.checkedOkKey(id));
+				settings.set(SignInProviders.checkedKey(id), checked.toString());
+				settings.set(SignInProviders.checkedOkKey(id), String.valueOf(ok));
 				events.record(new AdminEvent(AdminArea.SIGN_IN, "sign-in-provider.checked", TARGET_KIND, null, id,
 						Map.of("passed", new Change(before, String.valueOf(ok)))), actor);
 				return null;
@@ -680,11 +676,12 @@ public class SignInAdministration {
 	}
 
 	private LastCheck lastCheck(String id) {
-		String time = settings.get(checkedKey(id));
+		String time = settings.get(SignInProviders.checkedKey(id));
 		if (time == null)
 			return new LastCheck(null, null);
 		try {
-			return new LastCheck(Instant.parse(time.strip()), "true".equalsIgnoreCase(settings.get(checkedOkKey(id))));
+			return new LastCheck(Instant.parse(time.strip()),
+					"true".equalsIgnoreCase(settings.get(SignInProviders.checkedOkKey(id))));
 		} catch (DateTimeParseException e) {
 			return new LastCheck(null, null);
 		}
@@ -693,14 +690,6 @@ public class SignInAdministration {
 	/** @return the provider's redirect address, as the sign-in pages send it */
 	private static String redirect(RedirectBase base, String id) {
 		return SignInProviders.callback(base.base(), id).toString();
-	}
-
-	private static String checkedKey(String id) {
-		return "signin." + id + ".checked";
-	}
-
-	private static String checkedOkKey(String id) {
-		return checkedKey(id) + ".ok";
 	}
 
 	private static Instant instant(Date date) {

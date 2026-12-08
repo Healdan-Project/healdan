@@ -101,6 +101,9 @@ public class SignInProviders {
 
 	private static final String LINK_BY_EMAIL = "linkByEmail";
 
+	/** When the Admin app's Check last ran, as {@code signin.<id>.checked}; {@link #checkedKey} */
+	private static final String CHECKED = "checked";
+
 	/**
 	 * Ids a provider can't have: {@code done} names a page of the sign-in
 	 * address, where a provider's id would be, and {@code password} and
@@ -269,9 +272,30 @@ public class SignInProviders {
 	}
 
 	/**
+	 * @param id a provider's id
+	 * @return the setting that holds when the Admin app's Check of the provider
+	 *         last ran, an ISO-8601 instant
+	 */
+	public static String checkedKey(String id) {
+		return key(id, CHECKED);
+	}
+
+	/**
+	 * @param id a provider's id
+	 * @return the setting that holds whether that Check found no problem
+	 */
+	public static String checkedOkKey(String id) {
+		return checkedKey(id) + ".ok";
+	}
+
+	/**
 	 * Adds a provider, if no provider has its id, or else changes it. Every
 	 * value is checked before any is written, so a refusal changes nothing. A
 	 * new provider starts with no group map, whatever rows are under its id.
+	 * A change of the issuer (exactly, as the ID tokens' {@code iss} is
+	 * matched), of the client id, or a client secret typed, even the one
+	 * stored, deletes the last Check ({@link #checkedKey}), which was of other
+	 * values, so neither screen shows an outcome for values never checked.
 	 *
 	 * @param p the provider; {@code hasSecret} is ignored
 	 * @param newSecret the client secret to keep, sealed; null or blank keeps the
@@ -325,8 +349,13 @@ public class SignInProviders {
 		String emailClaim = required(p.emailClaim(), "email claim", MAX_CLAIM);
 		String groupsClaim = required(p.groupsClaim(), "groups claim", MAX_CLAIM);
 		Preset preset = p.preset() == null ? Preset.OTHER : p.preset();
+		boolean connectionChanges = false;
 		if (!adding) {
 			SignInProvider current = read(id);
+			// What the last Check was of: the issuer as stored, the client id, and the secret, which is sealed, so any
+			// typed is a change
+			connectionChanges = !issuer.equals(current.issuer()) || !clientId.equals(current.clientId())
+					|| StringUtils.isNotBlank(newSecret);
 			// A changed identity claim would make every linked person a new identity (ruling R21). A link is the
 			// provider's id and the identity, with no issuer, so a new issuer would map the links onto whoever the
 			// new one's identities are (ruling R33); a trailing slash, which the issuer must match exactly, can be
@@ -365,6 +394,10 @@ public class SignInProviders {
 		settings.set(key(id, EMAIL_CLAIM), emailClaim);
 		settings.set(key(id, GROUPS_CLAIM), groupsClaim);
 		settings.set(key(id, LINK_BY_EMAIL), Boolean.toString(p.linkByEmail()));
+		if (connectionChanges) {
+			settings.delete(checkedKey(id));
+			settings.delete(checkedOkKey(id));
+		}
 		// Last, so that a provider is listed only once all of it is there
 		if (adding) {
 			List<String> listed = new ArrayList<>(ids);
