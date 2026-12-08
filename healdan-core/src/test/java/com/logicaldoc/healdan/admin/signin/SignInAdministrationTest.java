@@ -1,0 +1,688 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.signin;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import java.lang.reflect.RecordComponent;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
+
+import javax.sql.DataSource;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import com.logicaldoc.core.communication.EMail;
+import com.logicaldoc.core.security.user.Group;
+import com.logicaldoc.core.security.user.GroupDAO;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.AdminEvents;
+import com.logicaldoc.healdan.admin.Page;
+import com.logicaldoc.healdan.admin.PersonNames;
+import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.signin.GroupMapping;
+import com.logicaldoc.healdan.signin.IdClaims;
+import com.logicaldoc.healdan.signin.Preset;
+import com.logicaldoc.healdan.signin.ProviderClient;
+import com.logicaldoc.healdan.signin.SecretBox;
+import com.logicaldoc.healdan.signin.SignInAccounts;
+import com.logicaldoc.healdan.signin.SignInAccounts.Allowed;
+import com.logicaldoc.healdan.signin.SignInAdmin;
+import com.logicaldoc.healdan.signin.SignInGroupDAO;
+import com.logicaldoc.healdan.signin.SignInIdentityDAO;
+import com.logicaldoc.healdan.signin.SignInProvider;
+import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.healdan.signin.SignInTestHooks;
+import com.logicaldoc.healdan.support.FakeProvider;
+import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.plugin.PluginException;
+import com.logicaldoc.util.spring.Context;
+
+/**
+ * The Admin app's Sign-In service (Admin app Stage 2 spec sections 7.1, 7.2 and 8): every change goes through
+ * {@code SignInProviders} and {@code SignInAdmin}, whose rules and messages it keeps, and writes one row of the
+ * administration record; the client secret is in no answer and no record.
+ */
+public class SignInAdministrationTest extends AbstractHealdanTestCase {
+
+	private static final String SECRET = "s3cret-Value-7f1c";
+
+	private static final String NEW_SECRET = "an0ther-Secret-2b9e";
+
+	private static final String ISSUER = "https://login.fake.example/v2.0";
+
+	/** CE's switch for sending email, in the default run level */
+	private static final String SENDING = "aspect.sendingmessages.default";
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
+
+	private final HealdanFixtures fx = new HealdanFixtures();
+
+	private final List<EMail> emails = new CopyOnWriteArrayList<>();
+
+	private final Map<String, String> savedConfig = new HashMap<>();
+
+	private Group litigation;
+
+	private User admin;
+
+	@Override
+	public void setUp() throws IOException, SQLException, PluginException {
+		super.setUp();
+		for (String name : List.of("default.smtp.host", "default.smtp.sender", "smtp.nosend", SENDING, "server.url"))
+			savedConfig.put(name, config().getProperty(name));
+		config().setProperty("smtp.nosend", "true");
+		SignInTestHooks.captureEmails(emails);
+		try {
+			litigation = fx.group("Litigation");
+			admin = fx.admin();
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	@Override
+	public void tearDown() throws IOException {
+		SignInTestHooks.reset();
+		for (Map.Entry<String, String> saved : savedConfig.entrySet())
+			if (saved.getValue() == null)
+				config().remove(saved.getKey());
+			else
+				config().setProperty(saved.getKey(), saved.getValue());
+		// CE writes the file whenever admin is stored, as a sign-in can, so the next test would read these
+		config().write();
+		super.tearDown();
+	}
+
+	private static ContextProperties config() {
+		return Context.get().getConfig();
+	}
+
+	private static SignInAdministration service() {
+		return Context.get(SignInAdministration.class);
+	}
+
+	private static JdbcTemplate jdbc() {
+		return new JdbcTemplate(Context.get(DataSource.class));
+	}
+
+	private static HealdanSettings settings() {
+		return HealdanSettings.get();
+	}
+
+	/** A draft as the provider's page sends it, from the Entra preset's claims */
+	private static ProviderDraft draft(String label, String issuer, String secret, String identityClaim,
+			List<GroupMapping> groups) {
+		return new ProviderDraft(label, true, issuer, "client-1", secret, identityClaim, "preferred_username", "email",
+				"groups", true, groups, Preset.ENTRA.key());
+	}
+
+	private ProviderDraft entra(String secret) {
+		return draft("Sign In with Microsoft", ISSUER, secret, "oid", List.of(new GroupMapping("g-lit",
+				litigation.getId())));
+	}
+
+	/** The administration record's rows, each as its area, action, target kind and name, and detail */
+	private static List<String> events() {
+		return jdbc().query(
+				"select hd_area, hd_action, hd_targetkind, hd_targetid, hd_targetname, hd_detail from hd_admin_event"
+						+ " order by hd_id",
+				(rs, n) -> "%s %s %s %s %s %s".formatted(rs.getString(1), rs.getString(2), rs.getString(3),
+						rs.getString(4), rs.getString(5), rs.getString(6)));
+	}
+
+	private static int eventCount() {
+		return jdbc().queryForObject("select count(*) from hd_admin_event", Integer.class);
+	}
+
+	private static void emailSetUp() {
+		config().setProperty("default.smtp.host", "smtp.healdan.example");
+		config().setProperty("default.smtp.sender", "office@healdan.example");
+	}
+
+	/** A local account with a password, in Litigation, and this email */
+	private User local(String username, String email) throws Exception {
+		User user = fx.user(username, "Litigation");
+		jdbc().update("update ld_user set ld_email = ? where ld_id = ?", email, user.getId());
+		UserDAO.get().evict(user.getId());
+		return UserDAO.get().findById(user.getId(), true);
+	}
+
+	/** The account's first sign-in through the provider, which links it by its email */
+	private static void link(String providerId, String identity, User user) throws Exception {
+		SignInProvider p = SignInProviders.get().find(providerId).orElseThrow();
+		Allowed allowed = (Allowed) SignInAccounts.get().decide(p, new IdClaims("https://issuer.example", identity,
+				user.getUsername() + ".doe", user.getEmail(), null, null, null, List.of("g-lit"), false));
+		assertTrue(allowed.linkedNow());
+	}
+
+	private static User reload(User user) throws Exception {
+		UserDAO.get().evict(user.getId());
+		return UserDAO.get().findById(user.getId(), true);
+	}
+
+	/** Neither the record's values nor its text hold the text */
+	private static void assertNowhere(String text, Object value) {
+		assertFalse(value.toString(), value.toString().contains(text));
+		for (RecordComponent component : value.getClass().getRecordComponents()) {
+			try {
+				Object field = component.getAccessor().invoke(value);
+				assertFalse(component.getName(), field != null && field.toString().contains(text));
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+	}
+
+	@Test
+	public void testTheBean() {
+		assertNotNull(service());
+	}
+
+	@Test
+	public void testCreateFromEachPreset() throws Exception {
+		for (Preset preset : Preset.values()) {
+			String id = "new-" + preset.key();
+			ProviderDetail p = service().create(id, preset.key(), admin);
+			assertEquals(id, p.id());
+			assertEquals(preset.key(), p.preset());
+			assertEquals(preset.label(), p.label());
+			assertEquals(preset.identityClaim(), p.identityClaim());
+			assertEquals(preset.usernameClaim(), p.usernameClaim());
+			assertEquals(preset.emailClaim(), p.emailClaim());
+			assertEquals(preset.groupsClaim(), p.groupsClaim());
+			assertEquals(preset.linkByEmail(), p.linkByEmail());
+			// Off until saved with what it needs
+			assertFalse(p.enabled());
+			assertFalse(p.hasSecret());
+			assertNull(p.issuer());
+			assertNull(p.clientId());
+			assertEquals(List.of(), p.groups());
+			assertEquals(0, p.linked());
+			assertNull(p.checked());
+		}
+		// Nothing is stored or recorded until the page is saved
+		assertEquals(List.of(), service().providers());
+		assertNull(service().provider("new-entra"));
+		assertEquals(0, eventCount());
+
+		// A kind nobody knows is Other
+		assertEquals(Preset.OTHER.key(), service().create("odd", "keycloak", admin).preset());
+	}
+
+	@Test
+	public void testCreateRefusesAReservedOrTakenId() throws Exception {
+		for (String reserved : List.of("done", "password", "recheck"))
+			assertEquals("The id '%s' is already used. Choose another.".formatted(reserved),
+					assertThrows(HealdanRuleException.class, () -> service().create(reserved, "entra", admin))
+							.getMessage());
+
+		service().save("entra", entra(SECRET), false, admin);
+		assertEquals("The id 'entra' is already used. Choose another.",
+				assertThrows(HealdanRuleException.class, () -> service().create("entra", "entra", admin))
+						.getMessage());
+		assertThrows(HealdanRuleException.class, () -> service().create("Not An Id", "entra", admin));
+	}
+
+	@Test
+	public void testSaveAddsTheProviderAndRecordsItWithoutTheSecret() throws Exception {
+		ProviderDetail saved = service().save("entra", entra(SECRET), false, admin);
+
+		assertEquals("entra", saved.id());
+		assertEquals("entra", saved.preset());
+		assertEquals("Sign In with Microsoft", saved.label());
+		assertTrue(saved.enabled());
+		assertEquals(ISSUER, saved.issuer());
+		assertEquals("client-1", saved.clientId());
+		assertTrue(saved.hasSecret());
+		assertEquals(List.of(new ProviderDetail.MapRow("g-lit", litigation.getId(), "Litigation", false)),
+				saved.groups());
+		assertEquals(saved, service().provider("entra"));
+		assertEquals(SECRET, SignInProviders.get().secret("entra"));
+
+		// Review Focus 3: the secret is in no answer and no record
+		assertNowhere(SECRET, saved);
+		assertNowhere(SECRET, service().provider("entra"));
+		for (ProviderRow row : service().providers())
+			assertNowhere(SECRET, row);
+		List<String> events = events();
+		assertEquals(1, events.size());
+		assertTrue(events.get(0), events.get(0).startsWith("SIGN_IN sign-in-provider.added sign-in-provider null entra "));
+		assertTrue(events.get(0), events.get(0).contains("\"clientSecret\":{\"secret\":true}"));
+		assertTrue(events.get(0), events.get(0).contains("\"issuer\":{\"before\":null,\"after\":\"" + ISSUER + "\"}"));
+		assertTrue(events.get(0), events.get(0).contains("\"groups\":{\"before\":null,\"after\":\"g-lit: Litigation\"}"));
+		assertEquals(0, jdbc().queryForObject("select count(*) from hd_admin_event where hd_detail like ?",
+				Integer.class, "%" + SECRET + "%").intValue());
+
+		// A new secret is recorded as changed, never by its value
+		service().save("entra", entra(NEW_SECRET), false, admin);
+		assertEquals(NEW_SECRET, SignInProviders.get().secret("entra"));
+		events = events();
+		assertEquals(2, events.size());
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra {\"clientSecret\":{\"secret\":true}}",
+				events.get(1));
+		for (String secret : List.of(SECRET, NEW_SECRET))
+			assertEquals(0, jdbc().queryForObject("select count(*) from hd_admin_event where hd_detail like ?",
+					Integer.class, "%" + secret + "%").intValue());
+	}
+
+	@Test
+	public void testSaveKeepsTheSecretWhenTheDraftHasNone() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+
+		ProviderDetail saved = service().save("entra",
+				draft("Sign In with Contoso", ISSUER, null, "oid", List.of(new GroupMapping("g-lit", litigation.getId()))),
+				false, admin);
+
+		assertEquals("Sign In with Contoso", saved.label());
+		assertTrue(saved.hasSecret());
+		assertEquals(SECRET, SignInProviders.get().secret("entra"));
+		List<String> events = events();
+		assertEquals(2, events.size());
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra "
+				+ "{\"label\":{\"before\":\"Sign In with Microsoft\",\"after\":\"Sign In with Contoso\"}}", events.get(1));
+
+		// A save that changes nothing isn't recorded
+		service().save("entra",
+				draft("Sign In with Contoso", ISSUER, null, "oid", List.of(new GroupMapping("g-lit", litigation.getId()))),
+				false, admin);
+		assertEquals(2, eventCount());
+	}
+
+	@Test
+	public void testSaveRefusesAnEmptySecretWhenNoneIsStored() throws Exception {
+		for (String secret : Arrays.asList(null, "", "  "))
+			assertEquals("The client secret can't be empty.",
+					assertThrows(HealdanRuleException.class, () -> service().save("entra", entra(secret), false, admin))
+							.getMessage());
+
+		assertEquals(List.of(), service().providers());
+		assertEquals(List.of(), settings().names("signin.entra."));
+		assertEquals(0, eventCount());
+	}
+
+	@Test
+	public void testSaveRefusesAnIdentityClaimOrIssuerChangeWhileSomeoneIsLinked() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		link("entra", "oid-jane", local("jane", "jane@firm.example"));
+		int before = eventCount();
+
+		HealdanRuleException claim = assertThrows(HealdanRuleException.class, () -> service().save("entra",
+				draft("Sign In with Microsoft", ISSUER, null, "sub", List.of()), false, admin));
+		assertEquals("The identity claim can't change while the provider entra has 1 account linked. Unlink its "
+				+ "accounts first.", claim.getMessage());
+		HealdanRuleException issuer = assertThrows(HealdanRuleException.class, () -> service().save("entra",
+				draft("Sign In with Microsoft", "https://login.other.example/v2.0", null, "oid", List.of()), false,
+				admin));
+		assertTrue(issuer.getMessage(), issuer.getMessage().startsWith("The issuer address can't change"));
+
+		// Nothing changed, the group map included, and nothing was recorded
+		assertEquals("oid", service().provider("entra").identityClaim());
+		assertEquals(1, service().provider("entra").groups().size());
+		assertEquals(before, eventCount());
+	}
+
+	@Test
+	public void testSaveWithTheKeyMissingAsksForANewKey() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		int before = eventCount();
+
+		// The key file is gone while a stored value is sealed with it
+		Path gone = folder.getRoot().toPath().resolve("gone.key");
+		SecretBox box = new SecretBox(gone, () -> 1L);
+		SignInProviders lost = new SignInProviders(settings(), box, SignInIdentityDAO.get(), SignInGroupDAO.get());
+		SignInAdministration service = new SignInAdministration(lost, SignInAdmin.get(), ProviderClient.get(),
+				SignInIdentityDAO.get(), AdminEvents.get(), settings(), Context.get(PlatformTransactionManager.class));
+
+		ProviderDraft relabelled = draft("Relabelled", ISSUER, NEW_SECRET, "oid", List.of());
+		SignInProviders.SecretKeyMissing refused = assertThrows(SignInProviders.SecretKeyMissing.class,
+				() -> service.save("entra", relabelled, false, admin));
+		assertEquals(1L, refused.sealed());
+		assertFalse(Files.exists(gone));
+		assertEquals("Sign In with Microsoft", service.provider("entra").label());
+		assertEquals(before, eventCount());
+
+		// With the administrator's word, a new key seals the new secret
+		ProviderDetail saved = service.save("entra", relabelled, true, admin);
+		assertTrue(Files.exists(gone));
+		assertEquals("Relabelled", saved.label());
+		assertTrue(saved.hasSecret());
+		assertEquals(NEW_SECRET, lost.secret("entra"));
+		assertEquals(before + 1, eventCount());
+		assertEquals(0, jdbc().queryForObject("select count(*) from hd_admin_event where hd_detail like ?",
+				Integer.class, "%" + NEW_SECRET + "%").intValue());
+	}
+
+	@Test
+	public void testCheckStoresItsTimeAndOutcome() throws Exception {
+		try (FakeProvider fake = FakeProvider.start()) {
+			fake.asProvider("fake", Preset.ENTRA);
+			SignInProviders.get().saveGroups("fake", List.of(new GroupMapping("g-lit", litigation.getId())));
+			ProviderRow unchecked = service().providers().get(0);
+			assertNull(unchecked.checked());
+			assertNull(unchecked.checkedOk());
+
+			Instant start = Instant.now().minusSeconds(1);
+			CheckResult answered = service().check("fake", admin);
+			assertTrue(answered.problems().toString(), answered.ok());
+			assertEquals(List.of(), answered.problems());
+			assertFalse(answered.checked().isBefore(start));
+
+			assertEquals(answered.checked().toString(), settings().get("signin.fake.checked"));
+			assertEquals("true", settings().get("signin.fake.checked.ok"));
+			ProviderRow row = service().providers().get(0);
+			assertEquals(answered.checked(), row.checked());
+			assertEquals(Boolean.TRUE, row.checkedOk());
+			assertEquals(answered.checked(), service().provider("fake").checked());
+			assertEquals(Boolean.TRUE, service().provider("fake").checkedOk());
+			List<String> events = events();
+			assertEquals(1, events.size());
+			assertEquals("SIGN_IN sign-in-provider.checked sign-in-provider null fake "
+					+ "{\"passed\":{\"before\":null,\"after\":\"true\"}}", events.get(0));
+
+			// A sign-in through the provider writes neither
+			ProviderClient client = ProviderClient.get();
+			SignInProvider p = SignInProviders.get().find("fake").orElseThrow();
+			URI redirect = URI.create("http://localhost:8080/api/signin/fake/callback");
+			ProviderClient.Start s = client.start(p, redirect, false);
+			ProviderClient.Tokens tokens = client.exchange(p, redirect, fake.authorize(s.authorization()), s.verifier(),
+					s.nonce());
+			SignInAccounts.get().decide(p, tokens.claims());
+			assertEquals(answered.checked().toString(), settings().get("signin.fake.checked"));
+			assertEquals("true", settings().get("signin.fake.checked.ok"));
+			assertEquals(1, eventCount());
+		}
+
+		// The provider no longer answers
+		CheckResult failed = service().check("fake", admin);
+		assertFalse(failed.ok());
+		assertFalse(failed.problems().isEmpty());
+		assertEquals(failed.checked().toString(), settings().get("signin.fake.checked"));
+		assertEquals("false", settings().get("signin.fake.checked.ok"));
+		assertEquals(Boolean.FALSE, service().providers().get(0).checkedOk());
+		assertEquals("SIGN_IN sign-in-provider.checked sign-in-provider null fake "
+				+ "{\"passed\":{\"before\":\"true\",\"after\":\"false\"}}", events().get(1));
+	}
+
+	@Test
+	public void testCheckWithNoPublicAddressSaysSo() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		config().setProperty("server.url", "http://server:port");
+
+		CheckResult check = service().check("entra", admin);
+
+		assertFalse(check.ok());
+		assertEquals(SignInAdministration.NO_PUBLIC_ADDRESS, check.problems().get(0));
+		assertEquals("false", settings().get("signin.entra.checked.ok"));
+	}
+
+	@Test
+	public void testCheckRefusesAProviderThatDoesntExist() {
+		assertEquals("That provider doesn't exist.",
+				assertThrows(HealdanRuleException.class, () -> service().check("ghost", admin)).getMessage());
+		assertEquals(List.of(), settings().names("signin.ghost."));
+		assertEquals(0, eventCount());
+	}
+
+	@Test
+	public void testRemoveIsRefusedWithSomeoneLinked() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		settings().set("signin.entra.checked", Instant.now().toString());
+		settings().set("signin.entra.checked.ok", "true");
+		User jane = local("jane", "jane@firm.example");
+		link("entra", "oid-jane", jane);
+		int before = eventCount();
+
+		assertEquals("The provider entra still has 1 account linked. Unlink its accounts first.",
+				assertThrows(HealdanRuleException.class, () -> service().remove("entra", admin)).getMessage());
+		assertNotNull(service().provider("entra"));
+		assertEquals(before, eventCount());
+
+		service().unlink(jane.getId(), admin);
+		before = eventCount();
+		service().remove("entra", admin);
+
+		assertNull(service().provider("entra"));
+		assertEquals(List.of(), service().providers());
+		// The last Check goes with it
+		assertNull(settings().get("signin.entra.checked"));
+		assertNull(settings().get("signin.entra.checked.ok"));
+		List<String> events = events();
+		assertEquals(before + 1, events.size());
+		assertEquals("SIGN_IN sign-in-provider.removed sign-in-provider null entra null", events.get(before));
+
+		assertEquals("That provider doesn't exist.",
+				assertThrows(HealdanRuleException.class, () -> service().remove("entra", admin)).getMessage());
+	}
+
+	@Test
+	public void testReorder() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		service().save("authentik", draft("Sign In with Authentik", "https://auth.firm.example/application/o/h/", SECRET,
+				"sub", List.of()), false, admin);
+		assertEquals(List.of("entra", "authentik"), service().providers().stream().map(ProviderRow::id).toList());
+		int before = eventCount();
+
+		assertEquals("The list names a provider that doesn't exist.", assertThrows(HealdanRuleException.class,
+				() -> service().reorder(List.of("authentik", "ghost"), admin)).getMessage());
+		assertEquals("The list names a provider twice.", assertThrows(HealdanRuleException.class,
+				() -> service().reorder(List.of("authentik", "authentik"), admin)).getMessage());
+		assertEquals(before, eventCount());
+
+		service().reorder(List.of("authentik", "entra"), admin);
+		assertEquals(List.of("authentik", "entra"), service().providers().stream().map(ProviderRow::id).toList());
+		List<String> events = events();
+		assertEquals(before + 1, events.size());
+		assertEquals("SIGN_IN sign-in.order-changed sign-in null null "
+				+ "{\"order\":{\"before\":\"entra, authentik\",\"after\":\"authentik, entra\"}}", events.get(before));
+
+		// The same order again changes nothing
+		service().reorder(List.of("authentik", "entra"), admin);
+		assertEquals(before + 1, eventCount());
+	}
+
+	@Test
+	public void testUnlinkGivesATemporaryPasswordOnlyWhenItWasntEmailed() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		User jane = local("jane", "jane@firm.example");
+		link("entra", "oid-jane", jane);
+		User bob = local("bob", "bob@firm.example");
+		link("entra", "oid-bob", bob);
+		int before = eventCount();
+
+		// Outgoing email isn't set up: the password is shown
+		UnlinkResult shown = service().unlink(jane.getId(), admin);
+		assertEquals(jane.getId(), shown.userId());
+		assertEquals("jane", shown.username());
+		assertEquals(PersonNames.of(reload(jane)), shown.name());
+		assertNotNull(shown.temporaryPassword());
+		assertFalse(shown.toString(), shown.toString().contains(shown.temporaryPassword()));
+		assertEquals(List.of(), emails);
+
+		// It is: the password is emailed, and not shown
+		emailSetUp();
+		UnlinkResult emailed = service().unlink(bob.getId(), admin);
+		assertEquals("bob", emailed.username());
+		assertNull(emailed.temporaryPassword());
+		assertEquals(1, emails.size());
+
+		List<String> events = events();
+		assertEquals(before + 2, events.size());
+		assertEquals("SIGN_IN sign-in-provider.account-unlinked sign-in-provider null entra "
+				+ "{\"account\":{\"before\":\"" + PersonNames.recorded(reload(jane)) + "\",\"after\":null}}",
+				events.get(before));
+		assertEquals("SIGN_IN sign-in-provider.account-unlinked sign-in-provider null entra "
+				+ "{\"account\":{\"before\":\"" + PersonNames.recorded(reload(bob)) + "\",\"after\":null}}",
+				events.get(before + 1));
+		assertEquals(0, jdbc().queryForObject("select count(*) from hd_admin_event where hd_detail like ?",
+				Integer.class, "%" + shown.temporaryPassword() + "%").intValue());
+
+		// Someone not linked is refused, with SignInAdmin's message
+		assertEquals("That account isn't linked to a sign-in provider.",
+				assertThrows(HealdanRuleException.class, () -> service().unlink(jane.getId(), admin)).getMessage());
+		assertEquals(before + 2, eventCount());
+	}
+
+	@Test
+	public void testUnlinkEveryoneGivesOneResultAPerson() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		service().save("other", draft("Sign In", "https://login.other.example/v2.0", SECRET, "oid",
+				List.of(new GroupMapping("g-lit", litigation.getId()))), false, admin);
+		User jane = local("jane", "jane@firm.example");
+		link("entra", "oid-jane", jane);
+		User bob = local("bob", "bob@firm.example");
+		link("entra", "oid-bob", bob);
+		User carol = local("carol", "carol@firm.example");
+		link("other", "oid-carol", carol);
+		int before = eventCount();
+
+		List<UnlinkResult> results = service().unlinkEveryone("entra", admin);
+
+		assertEquals(Set.of("jane", "bob"), results.stream().map(UnlinkResult::username).collect(Collectors.toSet()));
+		for (UnlinkResult result : results)
+			assertNotNull(result.temporaryPassword());
+		assertEquals(0, SignInIdentityDAO.get().countLinked("entra"));
+		assertEquals(1, SignInIdentityDAO.get().countLinked("other"));
+		assertEquals(before + 2, eventCount());
+		assertEquals(0, service().providers().get(0).linked());
+
+		// Nobody left: no result, no record
+		assertEquals(List.of(), service().unlinkEveryone("entra", admin));
+		assertEquals(before + 2, eventCount());
+	}
+
+	@Test
+	public void testLinkedPagesAndFilters() throws Exception {
+		service().save("entra", entra(SECRET), false, admin);
+		for (String name : List.of("jane", "bob", "carol"))
+			link("entra", "oid-" + name, local(name, name + "@firm.example"));
+
+		Page<LinkedRow> all = service().linked("entra", null, 0, 2);
+		assertEquals(3, all.total());
+		assertEquals(List.of("bob", "carol"), all.items().stream().map(LinkedRow::username).toList());
+		assertEquals(List.of("jane"),
+				service().linked("entra", null, 2, 2).items().stream().map(LinkedRow::username).toList());
+		LinkedRow jane = service().linked("entra", " JAN ", 0, 10).items().get(0);
+		assertEquals("jane", jane.username());
+		assertEquals("email", jane.how());
+		assertNotNull(jane.linked());
+		assertNotNull(jane.lastSignIn());
+		assertEquals(1, service().linked("entra", "jan", 0, 10).total());
+		assertEquals(0, service().linked("ghost", null, 0, 10).total());
+		assertEquals(3, service().providers().get(0).linked());
+		assertEquals(3, service().provider("entra").linked());
+	}
+
+	@Test
+	public void testTheGroupMap() throws Exception {
+		User author = fx.user("author");
+		Group own = author.getUserGroup();
+		Group archive = fx.group("Archive");
+		service().save("entra", entra(SECRET), false, admin);
+		int before = eventCount();
+
+		// A person's own group, or a group that doesn't exist, is refused, and nothing changes
+		assertEquals("The group with id %d is a person's own group, which can't be mapped.".formatted(own.getId()),
+				assertThrows(HealdanRuleException.class, () -> service().save("entra",
+						draft("Sign In with Microsoft", ISSUER, null, "oid", List.of(new GroupMapping("a", own.getId()))),
+						false, admin)).getMessage());
+		assertEquals("There is no Healdan group with id 999999.", assertThrows(HealdanRuleException.class,
+				() -> service().save("entra",
+						draft("Sign In with Microsoft", ISSUER, null, "oid", List.of(new GroupMapping("a", 999999L))),
+						false, admin))
+				.getMessage());
+		assertEquals(1, service().provider("entra").groups().size());
+		assertEquals(before, eventCount());
+
+		List<GroupMapping> both = List.of(new GroupMapping("g-lit", litigation.getId()),
+				new GroupMapping("g-old", archive.getId()));
+		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, admin);
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra {\"groups\":{\"before\":\"g-lit: "
+				+ "Litigation\",\"after\":\"g-lit: Litigation; g-old: Archive\"}}", events().get(before));
+
+		// The Healdan group is deleted: the page shows its row so, and the next save drops it
+		GroupDAO.get().delete(archive.getId(), 1);
+		List<ProviderDetail.MapRow> rows = service().provider("entra").groups();
+		assertEquals(List.of(new ProviderDetail.MapRow("g-lit", litigation.getId(), "Litigation", false),
+				new ProviderDetail.MapRow("g-old", archive.getId(), "Archive", true)), rows);
+
+		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, admin);
+		assertEquals(List.of(new GroupMapping("g-lit", litigation.getId())), SignInProviders.get().groups("entra"));
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra {\"groups\":{\"before\":\"g-lit: "
+				+ "Litigation; g-old: Archive\",\"after\":\"g-lit: Litigation\"}}", events().get(before + 1));
+
+		// A new row naming the deleted group is refused, as one naming no group is
+		assertThrows(HealdanRuleException.class, () -> service().save("entra",
+				draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, admin));
+
+		// An empty row is left out, as the Sign-In tab leaves it out
+		int saved = eventCount();
+		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid",
+				Arrays.asList(new GroupMapping("g-lit", litigation.getId()), null)), false, admin);
+		assertEquals(List.of(new GroupMapping("g-lit", litigation.getId())), SignInProviders.get().groups("entra"));
+		assertEquals(saved, eventCount());
+	}
+
+	@Test
+	public void testOptions() throws Exception {
+		SignInOptions defaults = service().options();
+		assertEquals(SignInProviders.DEFAULT_PASSWORD_LABEL, defaults.passwordLabel());
+		assertFalse(defaults.adminAlert());
+		assertEquals(List.of("admin"), defaults.recipients());
+		User jane = local("jane", "jane@firm.example");
+
+		service().saveOptions(new SignInOptions("Sign In with Your Firm Password", true, List.of("admin", " jane ")),
+				admin);
+
+		assertEquals(new SignInOptions("Sign In with Your Firm Password", true, List.of("admin", "jane")),
+				service().options());
+		List<String> events = events();
+		assertEquals(1, events.size());
+		assertEquals("SIGN_IN sign-in.options-changed sign-in null null {\"adminAlert\":{\"before\":\"false\",\"after\":"
+				+ "\"true\"},\"passwordLabel\":{\"before\":\"Sign In with a Password\",\"after\":\"Sign In with Your "
+				+ "Firm Password\"},\"recipients\":{\"before\":\"admin\",\"after\":\"admin, jane\"}}", events.get(0));
+
+		// The same again changes nothing
+		service().saveOptions(new SignInOptions("Sign In with Your Firm Password", true, List.of("admin", "jane")),
+				admin);
+		assertEquals(1, eventCount());
+
+		// SignInProviders' refusals, and text Healdan can't keep
+		assertEquals("'nobody' isn't a user, so it can't get the alert.", assertThrows(HealdanRuleException.class,
+				() -> service().saveOptions(new SignInOptions("Sign In", true, List.of("nobody")), admin))
+				.getMessage());
+		assertEquals("Name at least one recipient for the alert.", assertThrows(HealdanRuleException.class,
+				() -> service().saveOptions(new SignInOptions("Sign In", true, List.of()), admin)).getMessage());
+		assertTrue(assertThrows(HealdanRuleException.class,
+				() -> service().saveOptions(new SignInOptions("Sign In", true, List.of("ja\u0000ne")), admin))
+				.getMessage().endsWith("characters Healdan can't keep."));
+		assertEquals(1, eventCount());
+		assertEquals(jane.getUsername(), service().options().recipients().get(1));
+	}
+}

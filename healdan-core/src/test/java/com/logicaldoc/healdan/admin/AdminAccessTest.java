@@ -31,7 +31,8 @@ public class AdminAccessTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testTheAreas() {
-		assertEquals(List.of("DASHBOARD", "MATTERS", "STORES", "PEOPLE", "STORAGE", "MONITORING", "SEARCH_INDEX"),
+		assertEquals(List.of("DASHBOARD", "MATTERS", "STORES", "PEOPLE", "STORAGE", "MONITORING", "SEARCH_INDEX",
+				"SIGN_IN", "SETTINGS"),
 				List.of(AdminArea.values()).stream().map(AdminArea::name).toList());
 	}
 
