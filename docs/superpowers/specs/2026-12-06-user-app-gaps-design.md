@@ -4,6 +4,9 @@
 - **Status:** designed with the owner on 2026-12-06, question by question and through the mockup in
   [`2026-12-06-user-app-gaps-mockups/`](2026-12-06-user-app-gaps-mockups/README.md), from
   Healdan-Project/healdan#345's "Should add before the cut" list and its block. The owner approved it the same day.
+  **Built** on 2026-12-06 and 2026-12-07, in six pull requests, as D15 says: Restore This Version (#355), Links
+  (#357), Copy To… (#359, with #365 lowering the folder copy's limit to 50), Download as ZIP (#364), Permissions
+  (#366), and the block, the sixth, with no upstream edit (§12).
 - **Follows:** the [must-fix design](2026-12-06-classic-must-fix-design.md) (its §8 left all of this out) and the
   [sign-in page design](2026-12-06-sign-in-page-design.md) (its §2.2 left the block out). Both have merged.
 
@@ -475,23 +478,34 @@ A Healdan filter (`@WebFilter`, in `healdan-web`), on:
 | `/frontend.jsp` | `302` to `/app/`. A link that names a document or folder has already gone to the app (`OldLinkFilter`); the two filters' order isn't given, so either the redirect lives in one filter or each leaves the other's cases alone. |
 | `/frontend/*` (every GWT service, Healdan's own `/frontend/healdan*`, the module's files), `/data/*`, `/wk-event` | `403` |
 | **(D22)** `/upload`, `/uploadresource`, `/thumbnail`, `/convertpdf/*`, `/download-attachment`, `/zip-export`, `/stat`, `/log`, `/avatar`, `/legal`, `/dashletcontent`, `/webservicechart`, `/echo`, `/sessions/*`, `/prev/legal.jsp`, and `/prev/index.jsp` without a `ticketId` (the Classic Interface's own viewer; with one it is a shared link's page) | `403` |
+| The fragments the Classic Interface's pages include, which a request can still name: `/body.jsp`, `/header.jsp`, `/footer.jsp`, `/detectmobile.jsp`, and `/releasecheck.jsp` (its page after an upgrade); found by §10.3's check | `403` |
 | `/mobile.jsp`, `/mobile/*` (LogicalDOC's mobile GUI) | `302` to `/app/` |
 
 Every refusal sets `Cache-Control: no-store` and its status directly (not `sendError`, which could reach LogicalDOC's
 error page).
+
+Accepted in the build's review (2026-12-07): `/legal`, `/echo`, `/prev/legal.jsp` and `/upload`'s branch that reads
+the HTTP session alone answer a request with no LogicalDOC session as they did before, so their `403` closes them to a
+signed-in non-admin and is no security boundary of its own; and `SecurityService.getSession(locale, sid)` takes a
+`sid` in its body, reachable only where Spring Security already lets the request in, and shows a person only their
+own session.
 
 ### 10.3 What stays open
 
 `/signin/*`, `/login.jsp` (which goes to `/signin/`) and `/j_spring_security_check`; `/api/*`; `/app/*` and
 `/admin/*` (which has its own gate); `/display` (old links); `/download` and `/download/*` (the links in
 LogicalDOC's notification emails, which check Download themselves); `/download-ticket` and a ticket's `/prev/*`
-(shared links), with the viewer's static files under `/prev/`; `/services/*`, `/webdav/*`, `/service/cmis/*`; the mobile apps' status
-pages (`android/`, `ios/`, `androidstatus.jsp`); `/index.jsp`; and static files. `/setup*` is already refused to
+(shared links), with the viewer's static files under `/prev/` and the page both viewers include, `/prev/preview.jsp`; `/services/*`, `/webdav/*`, `/service/cmis/*`; the mobile apps' status
+pages (`android/`, `ios/`, `androidstatus.jsp`); `/index.jsp`; `/error.jsp` (the WAR's error page); and static files. `/setup*` is already refused to
 everyone by the image.
 
-The two lists are meant to cover every address `web.xml`, the JSPs in the WAR and Healdan's annotations map. The
-builder checks that against them in pull request 6. One in neither list closes if it serves the Classic Interface and
-nothing else, stays open otherwise, and is added to its list here either way, so that §14's test covers it.
+The two lists are meant to cover every address the WAR can serve. `ClassicAddressesTest` checks that against them:
+`web.xml`'s servlet mappings, every JSP the WAR serves (`logicaldoc-gui/war` and each `logicaldoc-*` module's
+webapp), the `addServlet` and `addServletMapping` calls of LogicalDOC's plugins, `@ServerEndpoint` values, the
+`@WebServlet` and `@WebFilter` values of every module, and `urlrewrite.xml`, whose rules may only redirect. It fails
+on an address in no list or in two, and when the filter's mapping differs from §10.2's closed and redirected
+addresses. One in neither list closes if it serves the Classic Interface and nothing else, stays open otherwise, and
+is added to its list here either way, so that §14's test covers it.
 
 ### 10.4 Start In
 

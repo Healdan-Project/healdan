@@ -96,8 +96,7 @@ public class SessionResource {
 		// no session from CE's chain, so the same 401 as any refusal, counting nothing (AuthenticationChain)
 		Session session = open(username, password, request);
 
-		BrowserSignIn.handOver(session, request, response);
-		return new WebSignedIn(BrowserSignIn.landingPath(request));
+		return new WebSignedIn(BrowserSignIn.signIn(session, request, response));
 	}
 
 	/**
@@ -192,8 +191,7 @@ public class SessionResource {
 		PersonSessions.closeAll(user.getId(), user.getUsername());
 
 		Session session = open(username, next, request);
-		BrowserSignIn.handOver(session, request, response);
-		return new WebSignedIn(BrowserSignIn.landingPath(request));
+		return new WebSignedIn(BrowserSignIn.signIn(session, request, response));
 	}
 
 	private static User load(String account) {

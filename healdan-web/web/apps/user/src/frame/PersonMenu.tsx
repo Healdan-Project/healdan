@@ -9,8 +9,8 @@ import { SignedInDevices } from '../devices/SignedInDevices'
 /**
  * The shell's person menu, with the User app's own items: Signed-in Devices, and the dialog it opens, then the shell's
  * Change Password…; and for an administrator Admin, the way to Healdan Admin, just before Classic Interface (admin spec
- * 6.4). It's a link and no more, so none of the Admin app's code is in this app's build, and the server decides who gets
- * in.
+ * 6.4), which is an administrator's alone too (user app gaps spec 10.5). Both are links and no more, so none of the Admin
+ * app's code is in this app's build, and the server decides who gets in.
  */
 export function PersonMenu() {
   const [showDevices, setShowDevices] = useState(false)
@@ -18,6 +18,7 @@ export function PersonMenu() {
   return (
     <>
       <ShellPersonMenu
+        admin={admin}
         otherApp={
           admin && (
             <MenuItem id="admin" icon="settings" href="/admin/">

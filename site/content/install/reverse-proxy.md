@@ -28,7 +28,7 @@ Whichever proxy you use:
 - **HTTPS for the User and Admin apps.** Browsers send `Sec-Fetch-Site` only to an `https://` address, or to the
   machine they run on, so the User app and the Admin app need the proxy's HTTPS. Opened at a plain `http://` address
   from another machine, the User app, and the Admin app for an administrator opening `/admin/`, show a page saying
-  they need a secure address, with a link to the Classic Interface, and nothing else. Someone who isn't an
+  they need a secure address, with a link to the Classic Interface for administrators, and nothing else. Someone who isn't an
   administrator gets the Admin app's no-access page there, as anywhere. `/admin/` needs nothing more of the proxy
   than `/app/` does.
 - **The root of the host name.** The User app works only at the root of its address, such as

@@ -19,12 +19,40 @@ Admin app's storage screens do (see [The Storage Tab](#the-storage-tab)).
 | Default Class | the Class a document gets when nothing above it sets one. "Docs" to begin with |
 | Recent Matters window | how many days of a person's work their Recent Matters list covers. 30 to begin with |
 | Next doc # | the number the next document gets. It can only be raised, for example to start at 1000 after a trial. The panel shows the lowest number allowed |
-| Start In | where signing in takes people: **User App**, Healdan's browser app at `/app/`, or **Classic Interface**, LogicalDOC's own screens. **User App** to begin with. It applies to a plain sign-in, by password or through a provider. A link into the User app followed while signed out still comes back to that page after signing in. Opening the sign-in page with `?switch=1` skips it for the password form, which then lands in the Classic Interface; a provider's button still follows Start In |
+| Start In | where signing in takes administrators: **User App**, Healdan's browser app at `/app/`, or **Classic Interface**, LogicalDOC's own screens. **User App** to begin with. Anyone who isn't in the `admin` group lands in the User app whatever it says, as the Classic Interface is for administrators only (see the User Guide's [The Classic Interface](../../user/the-classic-interface/)). It applies to a plain sign-in, by password or through a provider. A link into the User app followed while signed out still comes back to that page after signing in. |
 | Device sign-in expires after (unused days) | how long a device signed in through Healdan's [API](../../developer/api/) stays signed in without being used. 30 to begin with, and from 1 to 3650. A change applies to every device at once |
 | Device sign-in lasts at most (days) | how long a device's sign-in lasts however often it's used. 365 to begin with, from 1 to 3650, and no less than the unused days. A change applies to sign-ins made after it |
 | Removed Items Kept | how many days an administrator can still restore an item removed from the Trash, before the nightly job destroys it for good. 30 to begin with, and from 1 to 365. A change applies to everything already removed, not only to what is removed after it. See [The Trash and Removed Items](../the-trash-and-removed-items/) |
 | API origins allowed (CORS) | the addresses, other than Healdan's own, whose pages may call the API, such as `https://localhost:3000`, separated by commas: scheme, host and an optional port, with no path and no `*`. Empty to begin with, which is right unless an add-in is served from another address |
 | Clients | the client list. **Add client** adds one, and **Edit** changes the selected client's name. It still works, though the Admin app's **Clients** is where clients are made and renamed now: see [Clients and Matters](../clients-and-matters/#clients). Healdan records each client made and each rename, from either, with who made it and when |
+
+## Limits Without a Screen
+
+Three limits on what one request in the User app takes have no screen yet. Each is a row in Healdan's own settings
+table, `hd_setting`, in the database:
+
+| Setting | Healdan's value | What it does |
+|---|---|---|
+| `copy.maxDocuments` | `50` | the most documents a folder's **Copy To…** copies, counting only those the person can copy. A folder that holds more is refused before anything is made. A copy takes about 1.2 seconds a document, in one request, so a higher limit can outlast a reverse proxy's timeout: see [Known Limitations](../../install/known-limitations/#the-user-app) |
+| `zip.maxDocuments` | `1000` | the most documents one **Download as ZIP** takes |
+| `zip.maxBytes` | `2147483648` | the most bytes of files one **Download as ZIP** takes, 2 GB |
+
+With no row, Healdan uses its value, and so it does for a value that isn't a whole number of 1 or more. A folder's copy
+and a ZIP also stop at 1,000 folders, which isn't a setting. See the User Guide's
+[Copying, Moving and Deleting](../../user/documents/copying-moving-and-deleting/) and
+[Downloading Documents](../../user/documents/downloading-documents/).
+
+To change one, run this from the folder with Healdan's `compose.yaml`, with the setting's name and the value you want:
+
+```bash
+echo "insert into hd_setting (name, value) values ('copy.maxDocuments', '100') on conflict (name) do update set value = excluded.value" | docker compose exec -T db sh -c 'psql -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME"'
+```
+
+The change applies to the next request, with no restart. To go back to Healdan's value, delete the row:
+
+```bash
+echo "delete from hd_setting where name = 'copy.maxDocuments'" | docker compose exec -T db sh -c 'psql -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME"'
+```
 
 ## The Class and Subclass Lists
 
@@ -58,7 +86,10 @@ Interface, signs out every device. Deleting a person stops their devices at once
 2. **Their API keys.** Have them delete any LogicalDOC API keys they don't recognise: under the person icon in the
    top bar, **Security → API Keys**, right-click a key and choose **Delete**. Only a key's owner can delete it, an
    administrator included. A device token can't make a key, but whoever had the device may have had the web page too,
-   and a key outlasts a new password.
+   and a key outlasts a new password. That's in the Classic Interface, which only administrators can open, so someone
+   else can't delete a key they made before. Linking their account to a sign-in provider, or unlinking it, deletes
+   its keys (see [What Linking Changes](#what-linking-changes)); otherwise keep the account disabled while a key may
+   be in the wrong hands.
 3. **Then Sign Out Everywhere again,** once the keys have gone, which closes any session a key opened meanwhile.
 
 An account that [signs in through a provider](#sign-in-providers) has no password in Healdan, so **Reset Password** is

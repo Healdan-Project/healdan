@@ -486,10 +486,12 @@ public class SignInResource {
 
 		String landing;
 		try {
-			landing = BrowserSignIn.landingAddress(request, address);
+			landing = BrowserSignIn.landingAddress(request, address, session.getUser());
 			BrowserSignIn.handOver(session, request, response);
 		} catch (RuntimeException e) {
-			// The session opened, but the browser couldn't be given it: handOver closed it
+			// The session opened, but the browser couldn't be given it: handOver closed it, or the landing failed first
+			if (SessionManager.get().isOpen(session.getSid()))
+				SessionManager.get().kill(session.getSid());
 			return refused(address, null, id, claims.identity(), ACCOUNT, "the web page couldn't be given the session "
 					+ "of the account " + quote(user.getUsername()) + " (" + e.getClass().getName() + ")", true);
 		}

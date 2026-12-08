@@ -26,6 +26,7 @@ The root `CLAUDE.md` has the rules (merge, never squash; sync PRs carry no featu
 - LogicalDOC doc links (`check-logicaldoc-doc-links.py`): when a sync brings one in, point it at docs.healdan.com in the sync PR, a merge fix like the icons.
 - LogicalDOC hosts (`check-logicaldoc-hosts.py`): when a sync brings one in, remove the call in the sync PR, a merge fix like the icons.
 - Database drivers (`check-database-drivers.py`): when a sync brings one in, take it out in the sync PR, a merge fix like the icons.
+- The Classic Interface's addresses (`healdan-web`'s `ClassicAddressesTest`, in `build`): a sync that adds a servlet, a JSP, a plugin's `addServlet` mapping, an `@ServerEndpoint` or a forwarding rule in `urlrewrite.xml` fails it until the address is classified in `ClassicAddresses`, closed, redirected or open, by §10.3's last paragraph of `docs/superpowers/specs/2026-12-06-user-app-gaps-design.md`, and named in that spec's tables: a merge fix like the icons. A sync that changes `prev/index.jsp` so that a ticket it doesn't know falls back to the person's own session must be held and the owner asked, as the gate lets that page through for anyone with a `ticketId`.
 
 ## Maven Repositories and Artifacts
 

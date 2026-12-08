@@ -25,11 +25,12 @@ and any other kind of file, such as a drawing, has the plain document icon in th
   documents as you type, and `#` and a doc # goes straight to that document. See [Searching](../../finding-documents/searching/).
 - **The ? (Help) button** opens a menu with **User Guide** and **Open-Source Notices**, the notices for the open-source
   software Healdan uses; each opens in a new window.
-- **Your menu**, under your initials, shows your name and has Signed-in Devices, Change Password…, Classic Interface
-  and Sign Out. Signed-in Devices lists where your account is signed in besides this page, and ends any of them: see
+- **Your menu**, under your initials, shows your name and has Signed-in Devices, Change Password… and Sign Out, and
+  an administrator's has Classic Interface too. Signed-in Devices lists where your account is signed in besides this page, and ends any of them: see
   [Signed-in Devices](../signed-in-devices/). Change Password… changes your Healdan password: see
   [Changing Your Password](../your-profile-and-password/#changing-your-password). It isn't there if you sign in
-  through a provider. Classic Interface opens the older web page, on the same sign-in. Sign Out ends your session. An administrator's menu also has **Admin**, just above Classic Interface: it opens the Admin app,
+  through a provider. Classic Interface opens the older web page, on the same sign-in: see
+  [The Classic Interface](../../the-classic-interface/). Sign Out ends your session. An administrator's menu also has **Admin**, just above Classic Interface: it opens the Admin app,
   where they run Healdan. See the Admin Guide's [The Admin App](../../../admin/the-admin-app/).
 
 ![Priya Nair's menu open under the PN button, a white circle with her initials, at the right of the blue top bar beside the ? button, showing her name, Signed-in Devices, Change Password…, Classic Interface and Sign Out](your-menu.png)

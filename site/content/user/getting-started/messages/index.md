@@ -4,7 +4,7 @@ weight: 5
 ---
 
 {{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which the Healdan app doesn't replace yet. In the app, open your menu and choose **Classic Interface**; you stay signed in.
+This is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in.
 {{< /callout >}}
 
 Messages are short notes between people who use Healdan, such as a partner asking for a draft or the office manager

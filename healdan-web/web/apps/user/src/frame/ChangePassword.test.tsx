@@ -68,7 +68,7 @@ describe('Change Password… in the person menu', () => {
   it('is not there for an account a sign-in provider holds the password of', async () => {
     await renderApp('/', { 'GET /v1/me': { ...me, hasPassword: false } })
     const menu = await openMenu()
-    await within(menu).findByRole('menuitem', { name: 'Classic Interface' })
+    await within(menu).findByRole('menuitem', { name: 'Sign Out' })
     expect(within(menu).queryByRole('menuitem', { name: 'Change Password…' })).toBeNull()
   })
 })

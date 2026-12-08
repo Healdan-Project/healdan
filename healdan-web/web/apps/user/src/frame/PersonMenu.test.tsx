@@ -21,18 +21,18 @@ async function openMenu(name: string) {
 beforeEach(() => vi.mocked(goTo).mockClear())
 
 describe('the person menu', () => {
-  it('shows the name, Signed-in Devices, Classic Interface and Sign Out', async () => {
+  it('shows the name, Signed-in Devices and Sign Out', async () => {
     await renderApp()
     const menu = await openMenu('Priya Nair')
     expect(menu.textContent).toContain('Priya Nair')
     const devices = await screen.findByRole('menuitem', { name: 'Signed-in Devices' })
     expect(devices.getAttribute('aria-disabled')).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
     expect(screen.getByRole('menuitem', { name: 'Sign Out' })).toBeTruthy()
     await expectNoAxeViolations(document.body)
   })
 
   // Admin spec 6.4: the way to Healdan Admin, for administrators only. The server decides who gets in; this only offers it.
+  // The Classic Interface is closed to everyone else (user app gaps spec 10.5), so it's an administrator's alone too.
   it('offers an administrator Admin, a link to Healdan Admin, just before Classic Interface', async () => {
     await renderApp('/', { 'GET /v1/me': { ...me, admin: true } })
     const menu = await openMenu('Priya Nair')
@@ -43,15 +43,17 @@ describe('the person menu', () => {
     expect(admin.getAttribute('href')).toBe('/admin/')
     // In the same window, as Classic Interface is
     expect(admin.getAttribute('target')).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
     await expectNoAxeViolations(document.body)
   })
 
-  it('offers no Admin to anyone else', async () => {
+  it('offers neither Admin nor Classic Interface to anyone else', async () => {
     await renderApp()
     const menu = await openMenu('Priya Nair')
-    await within(menu).findByRole('menuitem', { name: 'Classic Interface' })
+    await within(menu).findByRole('menuitem', { name: 'Sign Out' })
     expect(within(menu).queryByRole('menuitem', { name: 'Admin' })).toBeNull()
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Classic Interface', 'Sign Out'])
+    expect(within(menu).queryByRole('menuitem', { name: 'Classic Interface' })).toBeNull()
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Sign Out'])
   })
 
   it('signs out: deletes the session, then goes to the sign-in page', async () => {

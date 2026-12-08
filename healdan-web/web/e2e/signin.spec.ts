@@ -5,8 +5,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { PASSWORD, apiContext, authorized, deviceToken, fileDocument, matterFolders, signIn } from './helpers'
 
 // Signing in to the User app (M6 spec sections 2.1 and 8): links into the app come back after the sign-in, the sign-in page
-// lands in the app, the way to the Classic Interface and back, and Sign Out. The document a doc # link names is this
-// run's own, filed through the API with a device token in matter 1.1's Documents folder (which the smoke fixture makes).
+// lands in the app, and Sign Out (the way to the Classic Interface, an administrator's alone now, is classic-block.spec.ts').
+// The document a doc # link names is this run's own, filed through the API with a device token in matter 1.1's Documents
+// folder (which the smoke fixture makes).
 const RUN = `sgn${Date.now().toString(36)}`
 const NAME = `Linked ${RUN}.txt`
 
@@ -52,20 +53,6 @@ test("a doc # link with its version, followed signed out, signs in and comes bac
 test('signing in from the sign-in page lands in the app', async ({ page }) => {
   await page.goto('/signin/')
   await signIn(page)
-  await expect(page).toHaveURL(/\/app\/$/)
-  await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
-})
-
-test('the Classic Interface and Open in Healdan go across and back, signed in', async ({ page }) => {
-  await page.goto('/signin/')
-  await signIn(page)
-  await expect(page).toHaveURL(/\/app\/$/)
-  await personMenu(page)
-  await page.getByRole('menuitem', { name: 'Classic Interface' }).click()
-  await expect(page).toHaveURL(/\/frontend\.jsp/)
-  const open = page.getByText('Open in Healdan')
-  await expect(open).toBeVisible()
-  await open.click()
   await expect(page).toHaveURL(/\/app\/$/)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 })

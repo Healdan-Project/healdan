@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -45,19 +46,19 @@ public class BrowserSignInTest extends ApiTestCase {
 	@Test
 	public void testLandingPathFollowsAWaitingReturnPath() {
 		assertEquals("/app/doc/12.1?tab=versions",
-				BrowserSignIn.landingPath(request("/app/doc/12.1?tab=versions")));
-		assertEquals("/display/docId/5", BrowserSignIn.landingPath(request("/display/docId/5")));
-		assertEquals("/frontend.jsp?docId=5", BrowserSignIn.landingPath(request("/frontend.jsp?docId=5")));
+				BrowserSignIn.landingPath(request("/app/doc/12.1?tab=versions"), null));
+		assertEquals("/display/docId/5", BrowserSignIn.landingPath(request("/display/docId/5"), null));
+		assertEquals("/frontend.jsp?docId=5", BrowserSignIn.landingPath(request("/frontend.jsp?docId=5"), null));
 		// The apps' own addresses may hold what login.jsp's checks looked for, and a query URI can't read is left off
-		assertEquals("/app/search?q=a/info+b/sc/", BrowserSignIn.landingPath(request("/app/search?q=a/info+b/sc/")));
-		assertEquals("/admin/audit?q=/ace/", BrowserSignIn.landingPath(request("/admin/audit?q=/ace/")));
-		assertEquals("/app/search", BrowserSignIn.landingPath(request("/app/search?q=100%zz")));
+		assertEquals("/app/search?q=a/info+b/sc/", BrowserSignIn.landingPath(request("/app/search?q=a/info+b/sc/"), null));
+		assertEquals("/admin/audit?q=/ace/", BrowserSignIn.landingPath(request("/admin/audit?q=/ace/"), null));
+		assertEquals("/app/search", BrowserSignIn.landingPath(request("/app/search?q=100%zz"), null));
 
 		// What login.jsp ignores, and anything not on this server, goes to the start page
 		for (String requested : new String[] { "/frontend.jsp/sc/skin.css", "/app/frontend", "/ace/edit", "/info",
 				"//evil.example/x", "https://evil.example/", "/\\evil.example", "/frontend.jsp\r\nSet-Cookie: x=y",
 				"javascript:alert(1)", "frontend.jsp", "", " /frontend.jsp" })
-			assertEquals(requested, "/app/", BrowserSignIn.landingPath(request(requested)));
+			assertEquals(requested, "/app/", BrowserSignIn.landingPath(request(requested), null));
 	}
 
 	@Test
@@ -69,21 +70,21 @@ public class BrowserSignInTest extends ApiTestCase {
 			own.setScheme("https");
 			own.setServerName("10.0.0.5");
 			own.setServerPort(443);
-			assertEquals("/app/recent", BrowserSignIn.landingPath(own));
+			assertEquals("/app/recent", BrowserSignIn.landingPath(own, null));
 
 			// The request's own origin counts too
 			MockHttpServletRequest same = request("https://10.0.0.5/app/recent");
 			same.setScheme("https");
 			same.setServerName("10.0.0.5");
 			same.setServerPort(443);
-			assertEquals("/app/recent", BrowserSignIn.landingPath(same));
+			assertEquals("/app/recent", BrowserSignIn.landingPath(same, null));
 
 			// Another host's address doesn't
 			MockHttpServletRequest other = request("https://evil.example/app/recent");
 			other.setScheme("https");
 			other.setServerName("10.0.0.5");
 			other.setServerPort(443);
-			assertEquals("/app/", BrowserSignIn.landingPath(other));
+			assertEquals("/app/", BrowserSignIn.landingPath(other, null));
 		} finally {
 			if (saved == null)
 				Context.get().getConfig().remove(SERVER_URL);
@@ -94,13 +95,31 @@ public class BrowserSignInTest extends ApiTestCase {
 
 	@Test
 	public void testLandingPathFallsBackToStartIn() {
-		assertEquals("/app/", BrowserSignIn.landingPath(request(null)));
-		assertEquals("/app/", BrowserSignIn.landingPath(new MockHttpServletRequest()));
+		assertEquals("/app/", BrowserSignIn.landingPath(request(null), null));
+		assertEquals("/app/", BrowserSignIn.landingPath(new MockHttpServletRequest(), null));
 		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
-		assertEquals("/frontend.jsp", BrowserSignIn.landingPath(request(null)));
+		assertEquals("/frontend.jsp", BrowserSignIn.landingPath(request(null), null));
 		MockHttpServletRequest inContext = request(null);
 		inContext.setContextPath("/dms");
-		assertEquals("/dms/frontend.jsp", BrowserSignIn.landingPath(inContext));
+		assertEquals("/dms/frontend.jsp", BrowserSignIn.landingPath(inContext, null));
+	}
+
+	// The Classic Interface is for administrators only (user app gaps spec 10.4)
+	@Test
+	public void testStartInClassicLandsANonAdminInTheApp() throws Exception {
+		User clerk = fx.user("clerk");
+		User boss = fx.user("boss", "admin");
+		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
+		assertEquals("/app/", BrowserSignIn.landingPath(request(null), clerk));
+		assertEquals("/frontend.jsp", BrowserSignIn.landingPath(request(null), boss));
+		Address address = new Address("https://healdan.example", "https://healdan.example");
+		assertEquals("https://healdan.example/app/", BrowserSignIn.landingAddress(request(null), address, clerk));
+		assertEquals("https://healdan.example/frontend.jsp", BrowserSignIn.landingAddress(request(null), address, boss));
+		// A page that waits is followed as before: the gate answers a Classic address itself
+		assertEquals("/app/doc/12.1", BrowserSignIn.landingPath(request("/app/doc/12.1"), clerk));
+
+		HealdanSettings.get().set(HealdanSettings.UI_START, "app");
+		assertEquals("/app/", BrowserSignIn.landingPath(request(null), boss));
 	}
 
 	@Test
@@ -116,9 +135,9 @@ public class BrowserSignInTest extends ApiTestCase {
 		};
 		ended.invalidate();
 
-		assertEquals("/app/", BrowserSignIn.landingPath(request));
+		assertEquals("/app/", BrowserSignIn.landingPath(request, null));
 		assertEquals("https://healdan.example/app/",
-				BrowserSignIn.landingAddress(request, new Address("https://healdan.example", "https://healdan.example")));
+				BrowserSignIn.landingAddress(request, new Address("https://healdan.example", "https://healdan.example"), null));
 	}
 
 	@Test
@@ -149,6 +168,38 @@ public class BrowserSignInTest extends ApiTestCase {
 		// The same session again closes nothing
 		BrowserSignIn.handOver(second, request, new MockHttpServletResponse());
 		assertTrue(SessionManager.get().isOpen(second.getSid()));
+	}
+
+	// The landing is worked out before the browser is given the session, so a failure there leaves no session open
+	@Test
+	public void testSignInClosesTheSessionWhenTheLandingFails() throws Exception {
+		fx.user("jane");
+		Session session = SessionManager.get().newSession("jane", com.logicaldoc.healdan.support.HealdanFixtures.PASSWORD,
+				new com.logicaldoc.core.security.Client("web", "127.0.0.1", "localhost"));
+		MockHttpServletRequest broken = new MockHttpServletRequest() {
+			@Override
+			public HttpSession getSession(boolean create) {
+				throw new IllegalStateException("The landing can't be read");
+			}
+		};
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		try {
+			BrowserSignIn.signIn(session, broken, response);
+			fail("The landing failed");
+		} catch (IllegalStateException expected) {
+			// As thrown
+		}
+		assertFalse(SessionManager.get().isOpen(session.getSid()));
+		assertNull(response.getCookie(SessionManager.COOKIE_SID));
+
+		// Otherwise the landing, with the session handed over
+		Session next = SessionManager.get().newSession("jane", com.logicaldoc.healdan.support.HealdanFixtures.PASSWORD,
+				new com.logicaldoc.core.security.Client("web", "127.0.0.1", "localhost"));
+		MockHttpServletRequest request = request("/app/doc/12.1");
+		MockHttpServletResponse handed = new MockHttpServletResponse();
+		assertEquals("/app/doc/12.1", BrowserSignIn.signIn(next, request, handed));
+		assertEquals(next.getSid(), handed.getCookie(SessionManager.COOKIE_SID).getValue());
+		assertTrue(SessionManager.get().isOpen(next.getSid()));
 	}
 
 	@Test

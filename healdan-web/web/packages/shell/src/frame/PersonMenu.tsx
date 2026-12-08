@@ -16,16 +16,22 @@ export interface PersonMenuProps {
   children?: ReactNode
   /** The link to the other app (the User app's Admin, the Admin app's Open Healdan), just before Classic Interface */
   otherApp?: ReactNode
+  /**
+   * Whether the person is an administrator, who alone has Classic Interface: the server sends anyone else who opens it to
+   * the User app (user app gaps spec 10.5). The Admin app, which only administrators see, passes `true`; the User app
+   * passes `me.admin`.
+   */
+  admin?: boolean
   /** After the person changes their password, for what the app shows of their devices, which the change signed out */
   onPasswordChanged?: () => void
 }
 
 /**
  * The person's menu: their name, the app's own items (`children`), Change Password… for an account whose password is
- * Healdan's own (`hasPassword`; not one a sign-in provider holds), the link to the other app, Classic Interface and Sign
- * Out. Change Password… opens its dialog beside the menu (ChangePassword).
+ * Healdan's own (`hasPassword`; not one a sign-in provider holds), the link to the other app, Classic Interface for an
+ * administrator (`admin`) and Sign Out. Change Password… opens its dialog beside the menu (ChangePassword).
  */
-export function PersonMenu({ children, otherApp, onPasswordChanged }: PersonMenuProps) {
+export function PersonMenu({ children, otherApp, admin = false, onPasswordChanged }: PersonMenuProps) {
   const api = useApi()
   const messageFor = useMessageFor()
   const me = useMe().data
@@ -73,9 +79,11 @@ export function PersonMenu({ children, otherApp, onPasswordChanged }: PersonMenu
           </MenuItem>
         )}
         {otherApp}
-        <MenuItem id="classic" icon="dashboard" href="/frontend.jsp">
-          {t('person.classic')}
-        </MenuItem>
+        {admin && (
+          <MenuItem id="classic" icon="dashboard" href="/frontend.jsp">
+            {t('person.classic')}
+          </MenuItem>
+        )}
         <MenuItem id="signOut" icon="logout" onAction={() => void signOut()}>
           {t('person.signOut')}
         </MenuItem>

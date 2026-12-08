@@ -57,9 +57,10 @@ major version of PostgreSQL is another matter: see
   old one until it's reloaded.
 - **The User app arrives,** Healdan's browser app at `/app/`. Signing in lands there from now on, by password or
   through a provider, and a link into the app followed while signed out comes back to that page after signing in. To
-  keep an install landing in LogicalDOC's screens, an administrator sets **Start In** to **Classic Interface** under
-  **Administration → Healdan → Settings** (see [Healdan Settings](../../admin/healdan-settings/)). The setting is
-  `ui.start`, and anything but `classic` means the app.
+  keep administrators landing in LogicalDOC's screens, an administrator sets **Start In** to **Classic Interface**
+  under **Administration → Healdan → Settings** (see [Healdan Settings](../../admin/healdan-settings/)). The setting is
+  `ui.start`, and anything but `classic` means the app. Everyone else lands in the app whatever it says: see
+  [The Classic Interface, for Administrators Only](#the-classic-interface-for-administrators-only).
 - **Healdan's own sign-in page arrives,** at `/signin/`, in place of LogicalDOC's. Every way into Healdan comes to
   it, and a bookmark of `login.jsp` still works: it redirects there, and signing in lands where it always did. It
   has no **Remember me** and no language picker, so what people saved with Remember me in their browsers is no
@@ -389,3 +390,25 @@ The first start after the upgrade adds the menu where the database lacks it, onc
 can see **Documents**, so nobody loses the panels. To take them away from a group, go to
 **Administration → Access Control → Security**, open the **Menus** tab, select **Details** under **Documents** in the
 tree, and take away that group's read. Only rows are added, never a column, so there's nothing to do by hand.
+
+## The Classic Interface, for Administrators Only
+
+Since December 2026, once the User app copies, zips, restores versions and changes permissions, only members of the
+`admin` group can open the Classic Interface. There's no setting to turn it off. For anyone else:
+
+- **Signing in lands in the User app,** whatever **Start In** says (see
+  [Healdan Settings](../../admin/healdan-settings/)), and an address of the Classic Interface, such as a bookmark of
+  `/frontend.jsp`, opens the User app instead. So does LogicalDOC's mobile page, `/mobile.jsp`.
+- **The Classic Interface's services refuse them,** with the servlets only it uses, so a Classic Interface page left
+  open during the upgrade stops working. Reloading it opens the User app.
+- **What only the Classic Interface did is gone for them:** a document's history, notes, sharing, their profile and
+  messages, search folders, locking, and tags. The User Guide's
+  [The Classic Interface](../../user/the-classic-interface/#what-isnt-in-the-app) lists them for your people.
+- **Everything else stays:** the User app, Healdan Helper and the Office add-ins, WebDAV, CMIS, LogicalDOC's web
+  services, shared links, and the links in notification emails.
+
+It changes something only for people outside `admin` who used the Classic Interface: those in LogicalDOC's own
+groups (`author`, `guest`, `poweruser` and `publisher`), `poweruser`'s Administration screens included, and
+LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin app found it empty already, as their
+groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
+nothing to do by hand.

@@ -718,7 +718,8 @@ uploads in parts (create, upload a part, complete, abort).
 ### The Web Module's Tests
 
 `healdan-web`'s Java tests check the servlets that send the apps, against small fixture builds under
-`src/test/resources/healdan/app/`, one for each app. Run them with `-Dhealdan.web.skip=true`, which leaves the Node
+`src/test/resources/healdan/app/`, one for each app, and the gate that closes the Classic Interface to everyone
+outside `admin`. Run them with `-Dhealdan.web.skip=true`, which leaves the Node
 build out (see [Building from Source](../building-from-source/#commands)).
 
 - **`AppServletTest`** drives `AppServlet` through Spring's servlet mocks, with no database: the files and their
@@ -735,6 +736,22 @@ build out (see [Building from Source](../building-from-source/#commands)).
   worker taken away, `frame-src 'self'` kept for the downloads' frame), the caching, `GET` and `HEAD`
   only, an administrator taken out of `admin` refused at the next load, a check that fails answering `503` to try
   again with the return path kept, and a server built without the apps.
+- **`ClassicGateFilterTest`** extends `AbstractHealdanTestCase` too, signing real people in to real CE sessions, and
+  drives `ClassicGateFilter` through the mocks: someone outside `admin` sent from `/frontend.jsp` to `/app/`, and
+  refused every address of `ClassicAddresses.CLOSED` with a `no-store` `403`, by `GET` and by `POST`, whether the
+  session comes in the web session, a `sid` header or the `ldoc-sid` cookie; an administrator let through each; a
+  request with no session let through, with no HTTP session made for it; an old link at `/frontend.jsp` still going
+  to its document; the viewer with a ticket let through and without one refused; the groups read afresh, so someone
+  taken out of `admin` is refused at their next request; a session opened as another account judged as that account;
+  and the session's renewal time left as it was.
+- **`ClassicAddressesTest`** needs no database. It reads every address the WAR can serve from the sources:
+  `web.xml`'s servlet mappings, every JSP the WAR serves (the GWT module's `war` folder and each `logicaldoc-*`
+  module's webapp), the `addServlet` and `addServletMapping` calls of LogicalDOC's plugins, which must name their
+  paths as literals, `@ServerEndpoint` values, every module's `@WebServlet` and `@WebFilter`, and `urlrewrite.xml`,
+  whose rules may only redirect. It fails on an address in none of `CLOSED`, `REDIRECTED`, `OPEN` and its own
+  `ALREADY_REFUSED`, or in two, and when the filter's own mapping isn't exactly `REDIRECTED` and `CLOSED`. So an
+  address an upstream sync adds fails here until it's classified: one that serves the Classic Interface and nothing
+  else is closed, any other stays open, and the spec's tables name it either way.
 - Like the API's tests, they take `healdan-core`'s test `context.properties`, which the build copies in, and
   `healdan-core`'s Spring scan finds the API's beans, so the module's test class path is `healdan-api`'s. The build
   sets `healdan.secretKey` under `target/`.
@@ -1117,7 +1134,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
   in as someone else when a spec names them, and do not depend on anything an earlier smoke step left. They check
   that a link into the app, and a doc # link with its version (`/app/doc/<n>.1`, for a document `signin.spec.ts`
   files through the API first), followed signed out, come back to their page after signing
-  in, that signing in lands on **Recent Documents**, the way to the Classic Interface and back, and **Sign Out**. `finding.spec.ts` files three documents into
+  in, that signing in lands on **Recent Documents**, and **Sign Out**. `finding.spec.ts` files three documents into
   matter 1.1's **Documents** folder through the API with a device token, under a word unique to the run, and then,
   through the page: opens the matter by its number in the Matters scope, adds it to My Matters and opens it from the
   tree, finds a document by that word and by its `#`, filters by **Picture** after reading the counts the panel shows
@@ -1244,6 +1261,12 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     the real script, asked with `webuser`'s own session (`page.request`), a `403`, `no-store`, without the file's
     bytes; and that a request for it with no session isn't `200`, and holds none of its bytes either. It changes
     nothing on the stack.
+  - `classic-block.spec.ts` checks the Classic Interface's block (user app gaps spec §10) from both sides. `webuser`,
+    who isn't an administrator, has no **Classic Interface** in the person menu, is sent from `/frontend.jsp` to the
+    User app, and gets a `403` with `Cache-Control: no-store` for a data servlet and a GWT service, asked with the
+    page's own session. The stack's `admin` has **Classic Interface** in the menu, the Classic Interface loads, and
+    its **Open in Healdan** comes back to the User app. It only signs in and reads, so it depends on nothing an earlier
+    step left. It's the one place a browser spec goes to the Classic Interface, and it goes there as `admin`.
   - `admin-matters.spec.ts` takes a matter from nothing to the User app (Admin app spec §17.1). As `admin`, with names
     of its own run, it makes a Store that Everyone can see, a workspace template with a folder and a restricted
     subfolder, a client, and a matter from the template; edits the matter; and changes a folder's access in the
@@ -1404,7 +1427,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opens the document in the app); a refusal says "The username or password is wrong.", for a person of the run's own
     that the spec makes through the Admin API, so the throttle never blocks `webuser`; a temporary password (that
     person's, from the same call) asks for a new one and signs in; Sign Out
-    shows "You've signed out."; and the Classic Interface's `frontend.jsp` is reached through the page. The smoke stack
+    shows "You've signed out."; and the Classic Interface's `frontend.jsp`, followed signed out, comes to the page.
+    Where a signed-in person lands from it is `classic-block.spec.ts`'s. The smoke stack
     sets no public address and has no mail server, so **Forgot Your Password?** isn't drawn there, its address `/signin/forgot` opened by hand says "Contact an
     administrator to reset your password.", and the reset's
     steps are covered by the Java tests (`PasswordResetResourceTest`, `PasswordResetsTest`), the app's Vitest tests
