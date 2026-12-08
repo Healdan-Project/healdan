@@ -184,6 +184,9 @@ public final class AuditWords {
 		words("sign-in-provider.account-unlinked", "Unlinked a person from a sign-in provider");
 		words("sign-in.options-changed", "Changed the sign-in options");
 		words("sign-in.order-changed", "Changed the order of the sign-in buttons");
+		// Settings: the target's name is the page's
+		words("settings.changed", "Changed settings");
+		words("settings.next-document-number-raised", "Raised the next document number");
 		// Monitoring
 		words("error.resolved", "Marked an error resolved");
 		words("error.reopened", "Marked an error unresolved");

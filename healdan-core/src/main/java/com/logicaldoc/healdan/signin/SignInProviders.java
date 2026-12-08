@@ -32,6 +32,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -452,32 +453,11 @@ public class SignInProviders {
 	 */
 	public synchronized void save(SignInProvider p, String newSecret, boolean newKey, List<GroupMapping> mappings)
 			throws PersistenceException {
-		try {
-			new TransactionTemplate(Context.get(PlatformTransactionManager.class)).executeWithoutResult(status -> {
-				try {
-					save(p, newSecret, newKey);
-					saveGroups(p.id(), mappings);
-				} catch (PersistenceException e) {
-					// A checked exception: wrapped, so that the template rolls back
-					throw new Checked(e);
-				}
-			});
-		} catch (Checked e) {
-			throw e.wrapped;
-		}
-	}
-
-	/** Carries a {@link PersistenceException} out of a transaction, which then rolls back */
-	private static final class Checked extends RuntimeException {
-
-		private static final long serialVersionUID = 1L;
-
-		private final transient PersistenceException wrapped;
-
-		Checked(PersistenceException wrapped) {
-			super(wrapped);
-			this.wrapped = wrapped;
-		}
+		Transactions.run(new TransactionTemplate(Context.get(PlatformTransactionManager.class)), () -> {
+			save(p, newSecret, newKey);
+			saveGroups(p.id(), mappings);
+			return null;
+		});
 	}
 
 	/**

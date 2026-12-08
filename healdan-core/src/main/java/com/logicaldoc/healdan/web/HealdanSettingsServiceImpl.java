@@ -13,9 +13,6 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 
 import com.logicaldoc.core.PersistenceException;
-import com.logicaldoc.core.metadata.Attribute;
-import com.logicaldoc.core.metadata.Template;
-import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.gui.common.client.ServerException;
 import com.logicaldoc.gui.frontend.client.healdan.beans.GUIClient;
@@ -26,7 +23,6 @@ import com.logicaldoc.gui.frontend.client.healdan.beans.GUISignInOptions;
 import com.logicaldoc.gui.frontend.client.healdan.beans.GUISignInProvider;
 import com.logicaldoc.gui.frontend.client.healdan.services.HealdanSettingsService;
 import com.logicaldoc.gui.frontend.client.healdan.services.SecretKeyMissingException;
-import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.docnumber.DocNumberCounter;
 import com.logicaldoc.healdan.matter.Client;
@@ -36,6 +32,7 @@ import com.logicaldoc.healdan.matter.MatterNumbering;
 import com.logicaldoc.healdan.matter.NumberingMode;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.setting.SettingRules;
 import com.logicaldoc.healdan.signin.GroupMapping;
 import com.logicaldoc.healdan.signin.OutgoingEmail;
 import com.logicaldoc.healdan.signin.Preset;
@@ -46,7 +43,6 @@ import com.logicaldoc.healdan.signin.SignInIdentityDAO;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.token.ApiTokens;
-import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.web.PublicAddress.Address;
 
 import jakarta.servlet.annotation.WebServlet;
@@ -62,23 +58,8 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 
 	private static final long serialVersionUID = 1L;
 
-	/** The longest matter label */
-	static final int MAX_LABEL_LENGTH = 50;
-
-	/** The longest Recent Matters window, in days: ten years */
-	static final int MAX_RECENT_DAYS = 3650;
-
-	/**
-	 * The highest next doc #: far above the spec's 999,999,999, well below the
-	 * counter's overflow and the 2^53 a browser's number keeps exactly
-	 */
-	static final long MAX_NEXT_DOC_NUMBER = 999_999_999_999L;
-
 	/** The longest device sign-in lifetime, in days: ten years */
 	static final int MAX_API_DAYS = 3650;
-
-	/** The longest time removed items are kept, in days */
-	static final int MAX_TRASH_DAYS = 365;
 
 	/** What only an administrator may do with sign-in, for the refusal */
 	private static final String SIGN_IN = "set up sign-in";
@@ -389,28 +370,19 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 		String label = label(settings.getMatterLabel(), "singular");
 		String plural = label(settings.getMatterLabelPlural(), "plural");
 
-		NumberingMode mode = mode(settings.getNumberingMode());
+		refuse(SettingRules.mode(settings.getNumberingMode()));
+		NumberingMode mode = SettingRules.toMode(settings.getNumberingMode());
 		MatterNumbering.get().checkMode(mode);
 
 		String docClass = StringUtils.strip(settings.getDefaultClass());
-		if (StringUtils.isEmpty(docClass))
-			throw new HealdanRuleException("The default Class cannot be empty.");
-		List<String> classes = ProfileSchema.get().classOptions();
-		if (!classes.isEmpty() && !classes.contains(docClass))
-			throw new HealdanRuleException("The default Class must be one of the Class options.");
+		refuse(SettingRules.defaultClass(docClass, ProfileSchema.get().classOptions()));
 
 		int days = settings.getRecentMattersDays();
-		if (days < 1 || days > MAX_RECENT_DAYS)
-			throw new HealdanRuleException(
-					"The Recent %s window must be between 1 and %d days.".formatted(plural, MAX_RECENT_DAYS));
+		refuse(SettingRules.recentDays(days, plural));
 
 		Long next = settings.getNextDocNumber();
-		long currentNext = DocNumberCounter.get().peekNext();
-		if (next != null && next < currentNext)
-			throw new HealdanRuleException(
-					"The next doc # can only be raised. The next document gets #%d.".formatted(currentNext));
-		if (next != null && next > MAX_NEXT_DOC_NUMBER)
-			throw new HealdanRuleException("The next doc # can't be higher than %d.".formatted(MAX_NEXT_DOC_NUMBER));
+		if (next != null)
+			refuse(SettingRules.nextDocNumber(next, DocNumberCounter.get().peekNext(), true));
 
 		int idleDays = settings.getApiTokenIdleDays();
 		if (idleDays < 1 || idleDays > MAX_API_DAYS)
@@ -423,9 +395,7 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 		if (maxDays < idleDays)
 			throw new HealdanRuleException("A device sign-in can't last fewer days than it may go unused.");
 		int trashDays = settings.getTrashRemovedDays();
-		if (trashDays < 1 || trashDays > MAX_TRASH_DAYS)
-			throw new HealdanRuleException(
-					"Removed items must be kept for between 1 and %d days.".formatted(MAX_TRASH_DAYS));
+		refuse(SettingRules.trashDays(trashDays));
 		String origins = origins(settings.getApiCorsOrigins());
 
 		String uiStart = StringUtils.strip(settings.getUiStart());
@@ -437,14 +407,14 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 
 	private static String label(String value, String which) throws HealdanRuleException {
 		String label = StringUtils.strip(value);
-		if (StringUtils.isEmpty(label))
-			throw new HealdanRuleException("The %s label cannot be empty.".formatted(which));
-		if (label.length() > MAX_LABEL_LENGTH)
-			throw new HealdanRuleException(
-					"The %s label cannot be longer than %d characters.".formatted(which, MAX_LABEL_LENGTH));
-		if (!StorableText.holds(label))
-			throw new HealdanRuleException("The %s label cannot contain %s.".formatted(which, StorableText.CANT_KEEP));
+		refuse(SettingRules.label(label, which));
 		return label;
+	}
+
+	/** Throws the shared rule's refusal, if it has one */
+	private static void refuse(SettingRules.Problem problem) throws HealdanRuleException {
+		if (problem != null)
+			throw new HealdanRuleException(problem.message());
 	}
 
 	/* The origins as entered, trimmed and joined by ", ". Each one is checked. */
@@ -463,21 +433,11 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 		return String.join(", ", origins);
 	}
 
-	private static NumberingMode mode(String value) throws HealdanRuleException {
-		if (StringUtils.isBlank(value))
-			throw new HealdanRuleException("Choose a numbering mode.");
-		try {
-			return NumberingMode.valueOf(value.strip());
-		} catch (IllegalArgumentException e) {
-			throw new HealdanRuleException("Unknown numbering mode: " + value);
-		}
-	}
-
 	private static void write(Values values) throws PersistenceException {
 		HealdanSettings settings = HealdanSettings.get();
 		settings.set(HealdanSettings.MATTER_LABEL, values.label());
 		settings.set(HealdanSettings.MATTER_LABEL_PLURAL, values.plural());
-		renameMatterAttribute(values.label());
+		SettingRules.labelMatterAttribute(values.label());
 		MatterNumbering.get().setMode(values.mode());
 		settings.set(HealdanSettings.CLASS_DEFAULT, values.docClass());
 		settings.set(HealdanSettings.RECENT_MATTERS_DAYS, Integer.toString(values.recentDays()));
@@ -490,15 +450,5 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 		settings.set(HealdanSettings.UI_START, values.uiStart());
 		if (values.nextDocNumber() != null && values.nextDocNumber() > DocNumberCounter.get().peekNext())
 			DocNumberCounter.get().raiseNext(values.nextDocNumber());
-	}
-
-	/** The profile's matter attribute is labelled with the singular label */
-	private static void renameMatterAttribute(String label) throws PersistenceException {
-		Template template = ProfileSchema.get().template();
-		Attribute matter = template.getAttribute(HealdanConstants.ATTR_MATTER);
-		if (matter != null && !label.equals(matter.getLabel())) {
-			matter.setLabel(label);
-			TemplateDAO.get().store(template);
-		}
 	}
 }

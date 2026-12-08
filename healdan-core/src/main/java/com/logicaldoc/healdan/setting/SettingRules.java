@@ -1,0 +1,165 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.setting;
+
+import java.util.List;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.metadata.TemplateDAO;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.matter.NumberingMode;
+import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.util.StorableText;
+
+/**
+ * The rules of Healdan's own settings that both the Classic Interface's Healdan Settings
+ * ({@code web.HealdanSettingsServiceImpl}) and the Admin app's Settings pages ({@code admin.settings}) apply, with
+ * their words, so that the two can't disagree while both exist (Admin app Stage 2 spec section 8). Each check gives
+ * its {@link Problem}, or null when the value is fine; the Classic save throws the first, and a page collects them
+ * all. The numbering mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
+ * {@code DocNumberCounter.raiseNext}'s.
+ */
+public final class SettingRules {
+
+	/** The longest matter label */
+	public static final int MAX_LABEL_LENGTH = 50;
+
+	/** The longest Recent Matters window, in days: ten years */
+	public static final int MAX_RECENT_DAYS = 3650;
+
+	/**
+	 * The highest next doc #: far above the spec's 999,999,999, well below the counter's overflow and the 2^53 a
+	 * browser's number keeps exactly
+	 */
+	public static final long MAX_NEXT_DOC_NUMBER = 999_999_999_999L;
+
+	/** The longest time removed items are kept, in days */
+	public static final int MAX_TRASH_DAYS = 365;
+
+	private SettingRules() {
+	}
+
+	/**
+	 * Why a value is refused
+	 *
+	 * @param code {@link FieldRefusal}'s code for it
+	 * @param message the sentence the person sees
+	 */
+	public record Problem(String code, String message) {
+	}
+
+	/**
+	 * @param label a matter label, stripped
+	 * @param which {@code singular} or {@code plural}, for the message
+	 * @return why the label is refused, or null
+	 */
+	public static Problem label(String label, String which) {
+		if (StringUtils.isEmpty(label))
+			return new Problem(FieldRefusal.REQUIRED, "The %s label cannot be empty.".formatted(which));
+		if (label.length() > MAX_LABEL_LENGTH)
+			return new Problem(FieldRefusal.TOO_LONG,
+					"The %s label cannot be longer than %d characters.".formatted(which, MAX_LABEL_LENGTH));
+		if (!StorableText.holds(label))
+			return new Problem(FieldRefusal.INVALID,
+					"The %s label cannot contain %s.".formatted(which, StorableText.CANT_KEEP));
+		return null;
+	}
+
+	/**
+	 * @param value a numbering mode's name, as a form sends it
+	 * @return why it is refused, or null when {@link #mode} reads it
+	 */
+	public static Problem mode(String value) {
+		if (StringUtils.isBlank(value))
+			return new Problem(FieldRefusal.REQUIRED, "Choose a numbering mode.");
+		try {
+			NumberingMode.valueOf(value.strip());
+			return null;
+		} catch (IllegalArgumentException e) {
+			return new Problem(FieldRefusal.INVALID, "Unknown numbering mode: " + value);
+		}
+	}
+
+	/**
+	 * @param value a numbering mode's name that {@link #mode(String)} took
+	 * @return the mode
+	 */
+	public static NumberingMode toMode(String value) {
+		return NumberingMode.valueOf(value.strip());
+	}
+
+	/**
+	 * @param docClass the default Class, stripped
+	 * @param options the Class options, {@code ProfileSchema.classOptions()}
+	 * @return why it is refused, or null; with no options, any Class is taken
+	 */
+	public static Problem defaultClass(String docClass, List<String> options) {
+		if (StringUtils.isEmpty(docClass))
+			return new Problem(FieldRefusal.REQUIRED, "The default Class cannot be empty.");
+		if (!options.isEmpty() && !options.contains(docClass))
+			return new Problem(FieldRefusal.INVALID, "The default Class must be one of the Class options.");
+		return null;
+	}
+
+	/**
+	 * @param days how many days the Recent lists look back
+	 * @param plural the plural matter label, for the message
+	 * @return why it is refused, or null
+	 */
+	public static Problem recentDays(int days, String plural) {
+		if (days < 1 || days > MAX_RECENT_DAYS)
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"The Recent %s window must be between 1 and %d days.".formatted(plural, MAX_RECENT_DAYS));
+		return null;
+	}
+
+	/**
+	 * @param next the next doc # wanted
+	 * @param current the next doc # now
+	 * @param sameTaken whether the number now is taken, as the Classic save takes it, leaving the counter as it is;
+	 *        the Admin app's Raise asks for a higher one
+	 * @return why it is refused, or null
+	 */
+	public static Problem nextDocNumber(long next, long current, boolean sameTaken) {
+		if (next < current || (!sameTaken && next == current))
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"The next doc # can only be raised. The next document gets #%d.".formatted(current));
+		if (next > MAX_NEXT_DOC_NUMBER)
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"The next doc # can't be higher than %d.".formatted(MAX_NEXT_DOC_NUMBER));
+		return null;
+	}
+
+	/**
+	 * @param days how many days removed items are kept
+	 * @return why it is refused, or null
+	 */
+	public static Problem trashDays(int days) {
+		if (days < 1 || days > MAX_TRASH_DAYS)
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"Removed items must be kept for between 1 and %d days.".formatted(MAX_TRASH_DAYS));
+		return null;
+	}
+
+	/**
+	 * Labels the profile's matter attribute with the singular matter label, as a saved label asks. In the caller's
+	 * transaction, if one is open.
+	 *
+	 * @param label the singular label
+	 * @throws PersistenceException error at data layer
+	 */
+	public static void labelMatterAttribute(String label) throws PersistenceException {
+		Template template = ProfileSchema.get().template();
+		Attribute matter = template.getAttribute(HealdanConstants.ATTR_MATTER);
+		if (matter != null && !label.equals(matter.getLabel())) {
+			matter.setLabel(label);
+			TemplateDAO.get().store(template);
+		}
+	}
+}

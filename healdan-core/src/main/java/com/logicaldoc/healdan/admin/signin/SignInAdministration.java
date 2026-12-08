@@ -49,6 +49,8 @@ import com.logicaldoc.healdan.signin.SignInIdentityDAO;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
+import com.logicaldoc.healdan.util.Transactions.Work;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -739,34 +741,6 @@ public class SignInAdministration {
 
 	/** Runs the work in a transaction, the caller's if one is open, else one of its own, committed when it returns */
 	private <T> T inTransaction(Work<T> work) throws PersistenceException {
-		try {
-			return transactions.execute(status -> {
-				try {
-					return work.run();
-				} catch (PersistenceException e) {
-					// A checked exception: wrapped, so that the template rolls back
-					throw new Checked(e);
-				}
-			});
-		} catch (Checked e) {
-			throw e.wrapped;
-		}
-	}
-
-	@FunctionalInterface
-	private interface Work<T> {
-		T run() throws PersistenceException;
-	}
-
-	private static final class Checked extends RuntimeException {
-
-		private static final long serialVersionUID = 1L;
-
-		private final transient PersistenceException wrapped;
-
-		Checked(PersistenceException wrapped) {
-			super(wrapped);
-			this.wrapped = wrapped;
-		}
+		return Transactions.run(transactions, work);
 	}
 }
