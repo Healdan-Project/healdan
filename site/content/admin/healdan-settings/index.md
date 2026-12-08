@@ -1,6 +1,6 @@
 ---
 title: Healdan Settings
-weight: 7
+weight: 9
 ---
 
 Healdan's own settings are under **Administration → Healdan → Settings**. Click **Save** after changing them.

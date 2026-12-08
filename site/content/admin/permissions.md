@@ -1,6 +1,6 @@
 ---
 title: Permissions
-weight: 6
+weight: 7
 ---
 
 Healdan uses LogicalDOC's permissions, and adds rules so a matter's permissions stay consistent. An administrator sets

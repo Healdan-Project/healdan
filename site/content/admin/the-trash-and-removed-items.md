@@ -1,6 +1,6 @@
 ---
 title: The Trash and Removed Items
-weight: 6
+weight: 8
 ---
 
 Deleting in Healdan isn't final, and it isn't one step. A deleted item passes through three places, so that a

@@ -106,10 +106,34 @@ describe('The Sign-In list', () => {
     const dataTransfer = { setData: () => undefined, getData: () => '', effectAllowed: 'move', dropEffect: 'move' }
     fireEvent.dragStart(last!, { dataTransfer })
     fireEvent.dragOver(first!, { dataTransfer })
+    // Dragged up, it would go before the row it's over, so the line is above that row
+    expect(first!.getAttribute('data-drop')).toBe('before')
+    expect(last!.getAttribute('data-drop')).toBeNull()
     fireEvent.drop(first!, { dataTransfer })
     fireEvent.dragEnd(last!, { dataTransfer })
+    expect(first!.getAttribute('data-drop')).toBeNull()
     await waitFor(() => expect(order.sent).toEqual([{ ids: ['okta', 'authentik', 'entra'] }]))
     await waitFor(() => expect(rowsOf().map((row) => cellsOf(row)[0])).toEqual(['Sign In with Okta', 'Sign In with Authentik', 'Sign In with Microsoft']))
+  })
+
+  it('moves a provider down by dragging its row onto a later one, the line below that row', async () => {
+    const providers = [signInRow(), signInEntraRow, okta]
+    const order = ordering(providers)
+    await openSignIn({ 'GET /v1/admin/sign-in': signInScreen({ providers }), 'PUT /v1/admin/sign-in/order': order.route })
+    const [first, middle, last] = rowsOf()
+    const dataTransfer = { setData: () => undefined, getData: () => '', effectAllowed: 'move', dropEffect: 'move' }
+    fireEvent.dragStart(first!, { dataTransfer })
+    fireEvent.dragOver(middle!, { dataTransfer })
+    // Dragged down, it would go after the row it's over
+    expect(middle!.getAttribute('data-drop')).toBe('after')
+    fireEvent.dragLeave(middle!, { dataTransfer })
+    fireEvent.dragOver(last!, { dataTransfer })
+    expect(middle!.getAttribute('data-drop')).toBeNull()
+    expect(last!.getAttribute('data-drop')).toBe('after')
+    fireEvent.drop(last!, { dataTransfer })
+    fireEvent.dragEnd(first!, { dataTransfer })
+    await waitFor(() => expect(order.sent).toEqual([{ ids: ['entra', 'okta', 'authentik'] }]))
+    await waitFor(() => expect(rowsOf().map((row) => cellsOf(row)[0])).toEqual(['Sign In with Microsoft', 'Sign In with Okta', 'Sign In with Authentik']))
   })
 
   it("says the order's refusal under the list, and keeps the order it had", async () => {

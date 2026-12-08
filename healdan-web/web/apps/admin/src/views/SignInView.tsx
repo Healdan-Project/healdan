@@ -124,6 +124,15 @@ function Providers({ screen }: { screen: A['SignInScreen'] }) {
     void order(movedTo(ids, id, direction === 'up' ? index - 1 : index + 1), id, direction)
   }
 
+  /**
+   * Where the row being dragged would go, drawn on the row it's over: dragged up, it goes before that row, and dragged
+   * down after it (`movedTo`), so the line is above or below it
+   */
+  function dropCue(id: string, index: number): 'before' | 'after' | undefined {
+    if (dragging === undefined || over !== id || dragging === id) return undefined
+    return ids.indexOf(dragging) < index ? 'after' : 'before'
+  }
+
   const dragProps = (provider: A['SignInProviderRow']) => ({
     draggable: !busy,
     onDragStart: (event: DragEvent) => {
@@ -184,7 +193,8 @@ function Providers({ screen }: { screen: A['SignInScreen'] }) {
                   <tr
                     key={provider.id}
                     {...dragProps(provider)}
-                    className={[over === provider.id && dragging !== provider.id ? styles.dropTarget : '', dragging === provider.id ? styles.dragging : ''].join(' ').trim() || undefined}
+                    data-drop={dropCue(provider.id, index)}
+                    className={dragging === provider.id ? styles.dragging : undefined}
                   >
                     <td className={styles.label}>
                       <Link to={routes.provider} search={{ id: provider.id }} className={styles.link} draggable={false}>

@@ -1,6 +1,6 @@
 ---
 title: Monitoring
-weight: 9
+weight: 11
 ---
 
 The Monitoring screens show what the server is doing and what has been done in Healdan: the errors the server has

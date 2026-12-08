@@ -1,6 +1,6 @@
 ---
 title: Office Previews
-weight: 10
+weight: 12
 ---
 
 Healdan converts Word, Excel, PowerPoint and OpenDocument files, LibreOffice Draw's `.odg` drawings among them, to

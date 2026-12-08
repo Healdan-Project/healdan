@@ -1,6 +1,6 @@
 ---
 title: System
-weight: 11
+weight: 13
 ---
 LogicalDOC Community Edition's settings and tools that Healdan uses as they are.
 

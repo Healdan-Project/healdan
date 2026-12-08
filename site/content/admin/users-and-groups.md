@@ -87,11 +87,12 @@ block ends. The Admin app's find opens it too. Beside the name are its actions:
 - **Clear Sign-In Block**, while they're **Blocked**: see [Clear Sign-In Block](#clear-sign-in-block).
 - **Disable**, or **Enable** for a disabled account: see [Disable and Enable](#disable-and-enable).
 
-**Disable**, **Sign Out Everywhere**, **Reset Password** and **Unlink** ask first, and **Enable** and **Clear Sign-In
-Block**, which take nothing away, don't. Where Healdan would refuse one of them, it's greyed out, and the page says
-why under the actions, in Healdan's own words, such as "You can't disable your own account." on yours: see [What
-Healdan Refuses](#what-healdan-refuses). Should something change meanwhile, Healdan's refusal shows when you try,
-under the actions, until you open a dialog or their status changes.
+**Disable**, **Sign Out Everywhere** and **Reset Password** ask first, and **Enable** and **Clear Sign-In Block**,
+which take nothing away, don't. Where Healdan would refuse one of these, it's greyed out, and the page says why under
+the actions, in Healdan's own words, such as "You can't disable your own account." on yours: see [What Healdan
+Refuses](#what-healdan-refuses). Should something change meanwhile, Healdan's refusal shows when you try, under the
+actions, until you open a dialog or their status changes. **Unlink** is offered only for an account that signs in
+through a provider. It's never greyed out, and it asks first.
 
 Below them are two tabs, **Overview** and **Activity**. The page's address keeps the tab, so a reload or a copied
 link opens the same one.
