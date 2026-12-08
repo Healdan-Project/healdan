@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import com.logicaldoc.core.communication.EMail;
@@ -75,6 +77,12 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 	private static final String NEW_SECRET = "an0ther-Secret-2b9e";
 
 	private static final String ISSUER = "https://login.fake.example/v2.0";
+
+	/** The test context's public address, server.url, which the sign-in pages use */
+	private static final RedirectBase BASE = new RedirectBase("http://localhost:8080", true);
+
+	/** LogicalDOC's placeholder for no public address */
+	private static final String NO_ADDRESS = "http://server:port";
 
 	/** CE's switch for sending email, in the default run level */
 	private static final String SENDING = "aspect.sendingmessages.default";
@@ -209,7 +217,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 	public void testCreateFromEachPreset() throws Exception {
 		for (Preset preset : Preset.values()) {
 			String id = "new-" + preset.key();
-			ProviderDetail p = service().create(id, preset.key(), admin);
+			ProviderDetail p = service().create(id, preset.key(), BASE, admin);
 			assertEquals(id, p.id());
 			assertEquals(preset.key(), p.preset());
 			assertEquals(preset.label(), p.label());
@@ -226,33 +234,35 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 			assertEquals(List.of(), p.groups());
 			assertEquals(0, p.linked());
 			assertNull(p.checked());
+			assertEquals("http://localhost:8080/api/signin/" + id + "/callback", p.redirect());
+			assertFalse(p.redirectGuessed());
 		}
 		// Nothing is stored or recorded until the page is saved
 		assertEquals(List.of(), service().providers());
-		assertNull(service().provider("new-entra"));
+		assertNull(service().provider("new-entra", BASE));
 		assertEquals(0, eventCount());
 
 		// A kind nobody knows is Other
-		assertEquals(Preset.OTHER.key(), service().create("odd", "keycloak", admin).preset());
+		assertEquals(Preset.OTHER.key(), service().create("odd", "keycloak", BASE, admin).preset());
 	}
 
 	@Test
 	public void testCreateRefusesAReservedOrTakenId() throws Exception {
 		for (String reserved : List.of("done", "password", "recheck"))
 			assertEquals("The id '%s' is already used. Choose another.".formatted(reserved),
-					assertThrows(HealdanRuleException.class, () -> service().create(reserved, "entra", admin))
+					assertThrows(HealdanRuleException.class, () -> service().create(reserved, "entra", BASE, admin))
 							.getMessage());
 
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		assertEquals("The id 'entra' is already used. Choose another.",
-				assertThrows(HealdanRuleException.class, () -> service().create("entra", "entra", admin))
+				assertThrows(HealdanRuleException.class, () -> service().create("entra", "entra", BASE, admin))
 						.getMessage());
-		assertThrows(HealdanRuleException.class, () -> service().create("Not An Id", "entra", admin));
+		assertThrows(HealdanRuleException.class, () -> service().create("Not An Id", "entra", BASE, admin));
 	}
 
 	@Test
 	public void testSaveAddsTheProviderAndRecordsItWithoutTheSecret() throws Exception {
-		ProviderDetail saved = service().save("entra", entra(SECRET), false, admin);
+		ProviderDetail saved = service().save("entra", entra(SECRET), false, BASE, admin);
 
 		assertEquals("entra", saved.id());
 		assertEquals("entra", saved.preset());
@@ -263,12 +273,12 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertTrue(saved.hasSecret());
 		assertEquals(List.of(new ProviderDetail.MapRow("g-lit", litigation.getId(), "Litigation", false)),
 				saved.groups());
-		assertEquals(saved, service().provider("entra"));
+		assertEquals(saved, service().provider("entra", BASE));
 		assertEquals(SECRET, SignInProviders.get().secret("entra"));
 
 		// Review Focus 3: the secret is in no answer and no record
 		assertNowhere(SECRET, saved);
-		assertNowhere(SECRET, service().provider("entra"));
+		assertNowhere(SECRET, service().provider("entra", BASE));
 		for (ProviderRow row : service().providers())
 			assertNowhere(SECRET, row);
 		List<String> events = events();
@@ -281,7 +291,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 				Integer.class, "%" + SECRET + "%").intValue());
 
 		// A new secret is recorded as changed, never by its value
-		service().save("entra", entra(NEW_SECRET), false, admin);
+		service().save("entra", entra(NEW_SECRET), false, BASE, admin);
 		assertEquals(NEW_SECRET, SignInProviders.get().secret("entra"));
 		events = events();
 		assertEquals(2, events.size());
@@ -294,11 +304,11 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testSaveKeepsTheSecretWhenTheDraftHasNone() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 
 		ProviderDetail saved = service().save("entra",
 				draft("Sign In with Contoso", ISSUER, null, "oid", List.of(new GroupMapping("g-lit", litigation.getId()))),
-				false, admin);
+				false, BASE, admin);
 
 		assertEquals("Sign In with Contoso", saved.label());
 		assertTrue(saved.hasSecret());
@@ -311,7 +321,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		// A save that changes nothing isn't recorded
 		service().save("entra",
 				draft("Sign In with Contoso", ISSUER, null, "oid", List.of(new GroupMapping("g-lit", litigation.getId()))),
-				false, admin);
+				false, BASE, admin);
 		assertEquals(2, eventCount());
 	}
 
@@ -319,7 +329,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 	public void testSaveRefusesAnEmptySecretWhenNoneIsStored() throws Exception {
 		for (String secret : Arrays.asList(null, "", "  "))
 			assertEquals("The client secret can't be empty.",
-					assertThrows(HealdanRuleException.class, () -> service().save("entra", entra(secret), false, admin))
+					assertThrows(HealdanRuleException.class, () -> service().save("entra", entra(secret), false, BASE, admin))
 							.getMessage());
 
 		assertEquals(List.of(), service().providers());
@@ -329,28 +339,28 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testSaveRefusesAnIdentityClaimOrIssuerChangeWhileSomeoneIsLinked() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		link("entra", "oid-jane", local("jane", "jane@firm.example"));
 		int before = eventCount();
 
 		HealdanRuleException claim = assertThrows(HealdanRuleException.class, () -> service().save("entra",
-				draft("Sign In with Microsoft", ISSUER, null, "sub", List.of()), false, admin));
+				draft("Sign In with Microsoft", ISSUER, null, "sub", List.of()), false, BASE, admin));
 		assertEquals("The identity claim can't change while the provider entra has 1 account linked. Unlink its "
 				+ "accounts first.", claim.getMessage());
 		HealdanRuleException issuer = assertThrows(HealdanRuleException.class, () -> service().save("entra",
-				draft("Sign In with Microsoft", "https://login.other.example/v2.0", null, "oid", List.of()), false,
+				draft("Sign In with Microsoft", "https://login.other.example/v2.0", null, "oid", List.of()), false, BASE,
 				admin));
 		assertTrue(issuer.getMessage(), issuer.getMessage().startsWith("The issuer address can't change"));
 
 		// Nothing changed, the group map included, and nothing was recorded
-		assertEquals("oid", service().provider("entra").identityClaim());
-		assertEquals(1, service().provider("entra").groups().size());
+		assertEquals("oid", service().provider("entra", BASE).identityClaim());
+		assertEquals(1, service().provider("entra", BASE).groups().size());
 		assertEquals(before, eventCount());
 	}
 
 	@Test
 	public void testSaveWithTheKeyMissingAsksForANewKey() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		int before = eventCount();
 
 		// The key file is gone while a stored value is sealed with it
@@ -362,14 +372,14 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 		ProviderDraft relabelled = draft("Relabelled", ISSUER, NEW_SECRET, "oid", List.of());
 		SignInProviders.SecretKeyMissing refused = assertThrows(SignInProviders.SecretKeyMissing.class,
-				() -> service.save("entra", relabelled, false, admin));
+				() -> service.save("entra", relabelled, false, BASE, admin));
 		assertEquals(1L, refused.sealed());
 		assertFalse(Files.exists(gone));
-		assertEquals("Sign In with Microsoft", service.provider("entra").label());
+		assertEquals("Sign In with Microsoft", service.provider("entra", BASE).label());
 		assertEquals(before, eventCount());
 
 		// With the administrator's word, a new key seals the new secret
-		ProviderDetail saved = service.save("entra", relabelled, true, admin);
+		ProviderDetail saved = service.save("entra", relabelled, true, BASE, admin);
 		assertTrue(Files.exists(gone));
 		assertEquals("Relabelled", saved.label());
 		assertTrue(saved.hasSecret());
@@ -389,7 +399,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 			assertNull(unchecked.checkedOk());
 
 			Instant start = Instant.now().minusSeconds(1);
-			CheckResult answered = service().check("fake", admin);
+			CheckResult answered = service().check("fake", BASE, admin);
 			assertTrue(answered.problems().toString(), answered.ok());
 			assertEquals(List.of(), answered.problems());
 			assertFalse(answered.checked().isBefore(start));
@@ -399,8 +409,8 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 			ProviderRow row = service().providers().get(0);
 			assertEquals(answered.checked(), row.checked());
 			assertEquals(Boolean.TRUE, row.checkedOk());
-			assertEquals(answered.checked(), service().provider("fake").checked());
-			assertEquals(Boolean.TRUE, service().provider("fake").checkedOk());
+			assertEquals(answered.checked(), service().provider("fake", BASE).checked());
+			assertEquals(Boolean.TRUE, service().provider("fake", BASE).checkedOk());
 			List<String> events = events();
 			assertEquals(1, events.size());
 			assertEquals("SIGN_IN sign-in-provider.checked sign-in-provider null fake "
@@ -420,7 +430,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		}
 
 		// The provider no longer answers
-		CheckResult failed = service().check("fake", admin);
+		CheckResult failed = service().check("fake", BASE, admin);
 		assertFalse(failed.ok());
 		assertFalse(failed.problems().isEmpty());
 		assertEquals(failed.checked().toString(), settings().get("signin.fake.checked"));
@@ -430,29 +440,111 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 				+ "{\"passed\":{\"before\":\"true\",\"after\":\"false\"}}", events().get(1));
 	}
 
+	/** A request to the address, as the Admin app's routes get one */
+	private static MockHttpServletRequest request(String scheme, String host, int port) {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/admin/sign-in");
+		request.setScheme(scheme);
+		request.setServerName(host);
+		request.setServerPort(port);
+		return request;
+	}
+
+	@Test
+	public void testTheRedirectBaseIsTheSignInPages() {
+		// The public address, whatever the request's
+		assertEquals(BASE, RedirectBase.of(request("https", "office.firm.example", 8443)));
+
+		// None set: a request over HTTPS is the address the sign-in pages use
+		config().setProperty("server.url", NO_ADDRESS);
+		assertEquals(new RedirectBase("https://office.firm.example:8443", true),
+				RedirectBase.of(request("https", "office.firm.example", 8443)));
+		// Plain HTTP from elsewhere isn't, and is only a guess
+		assertEquals(new RedirectBase("http://office.firm.example:8080", false),
+				RedirectBase.of(request("http", "office.firm.example", 8080)));
+	}
+
 	@Test
 	public void testCheckWithNoPublicAddressSaysSo() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
-		config().setProperty("server.url", "http://server:port");
+		service().save("entra", entra(SECRET), false, BASE, admin);
+		config().setProperty("server.url", NO_ADDRESS);
+		RedirectBase guess = RedirectBase.of(request("http", "office.firm.example", 8080));
 
-		CheckResult check = service().check("entra", admin);
+		CheckResult check = service().check("entra", guess, admin);
 
 		assertFalse(check.ok());
 		assertEquals(SignInAdministration.NO_PUBLIC_ADDRESS, check.problems().get(0));
 		assertEquals("false", settings().get("signin.entra.checked.ok"));
+		// The page says its redirect address is a guess, from the address it was asked for
+		ProviderDetail page = service().provider("entra", guess);
+		assertEquals("http://office.firm.example:8080/api/signin/entra/callback", page.redirect());
+		assertTrue(page.redirectGuessed());
+	}
+
+	@Test
+	public void testCheckOverAnHttpsRequestWithNoPublicAddressTestsTheSecret() throws Exception {
+		config().setProperty("server.url", NO_ADDRESS);
+		try (FakeProvider fake = FakeProvider.start()) {
+			fake.asProvider("fake", Preset.ENTRA);
+			RedirectBase https = RedirectBase.of(request("https", "office.firm.example", 8443));
+			assertTrue(https.usable());
+
+			CheckResult check = service().check("fake", https, admin);
+
+			// As the Sign-In tab's Check: the sign-in pages would use this address, so the secret is tested, and passes
+			assertTrue(check.problems().toString(), check.ok());
+			assertEquals("client_secret_basic", fake.lastClientAuthentication());
+			assertEquals("true", settings().get("signin.fake.checked.ok"));
+			ProviderDetail page = service().provider("fake", https);
+			assertEquals("https://office.firm.example:8443/api/signin/fake/callback", page.redirect());
+			assertFalse(page.redirectGuessed());
+		}
+	}
+
+	@Test
+	public void testASaveOfTheIssuerClientIdOrSecretForgetsTheLastCheck() throws Exception {
+		service().save("entra", entra(SECRET), false, BASE, admin);
+		List<GroupMapping> map = List.of(new GroupMapping("g-lit", litigation.getId()));
+		String checked = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString();
+
+		// The label, the claims, link-by-email, on or off and the map leave it
+		settings().set("signin.entra.checked", checked);
+		settings().set("signin.entra.checked.ok", "true");
+		service().save("entra", new ProviderDraft("Sign In with Contoso", false, ISSUER, "client-1", null, "oid",
+				"upn", "mail", "roles", false, List.of(), "entra"), false, BASE, admin);
+		assertEquals(checked, settings().get("signin.entra.checked"));
+		assertEquals("true", settings().get("signin.entra.checked.ok"));
+		assertEquals(Boolean.TRUE, service().providers().get(0).checkedOk());
+
+		// Each of the issuer, the client id and the secret forgets it
+		for (ProviderDraft changed : List.of(draft("Sign In", "https://login.other.example/v2.0", null, "oid", map),
+				new ProviderDraft("Sign In", true, "https://login.other.example/v2.0", "client-2", null, "oid",
+						"preferred_username", "email", "groups", true, map, "entra"),
+				new ProviderDraft("Sign In", true, "https://login.other.example/v2.0", "client-2", NEW_SECRET, "oid",
+						"preferred_username", "email", "groups", true, map, "entra"))) {
+			settings().set("signin.entra.checked", checked);
+			settings().set("signin.entra.checked.ok", "true");
+
+			service().save("entra", changed, false, BASE, admin);
+
+			assertNull(changed.toString(), settings().get("signin.entra.checked"));
+			assertNull(changed.toString(), settings().get("signin.entra.checked.ok"));
+			ProviderRow row = service().providers().get(0);
+			assertNull(row.checked());
+			assertNull(row.checkedOk());
+		}
 	}
 
 	@Test
 	public void testCheckRefusesAProviderThatDoesntExist() {
 		assertEquals("That provider doesn't exist.",
-				assertThrows(HealdanRuleException.class, () -> service().check("ghost", admin)).getMessage());
+				assertThrows(HealdanRuleException.class, () -> service().check("ghost", BASE, admin)).getMessage());
 		assertEquals(List.of(), settings().names("signin.ghost."));
 		assertEquals(0, eventCount());
 	}
 
 	@Test
 	public void testRemoveIsRefusedWithSomeoneLinked() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		settings().set("signin.entra.checked", Instant.now().toString());
 		settings().set("signin.entra.checked.ok", "true");
 		User jane = local("jane", "jane@firm.example");
@@ -461,14 +553,14 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 		assertEquals("The provider entra still has 1 account linked. Unlink its accounts first.",
 				assertThrows(HealdanRuleException.class, () -> service().remove("entra", admin)).getMessage());
-		assertNotNull(service().provider("entra"));
+		assertNotNull(service().provider("entra", BASE));
 		assertEquals(before, eventCount());
 
 		service().unlink(jane.getId(), admin);
 		before = eventCount();
 		service().remove("entra", admin);
 
-		assertNull(service().provider("entra"));
+		assertNull(service().provider("entra", BASE));
 		assertEquals(List.of(), service().providers());
 		// The last Check goes with it
 		assertNull(settings().get("signin.entra.checked"));
@@ -483,9 +575,9 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testReorder() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		service().save("authentik", draft("Sign In with Authentik", "https://auth.firm.example/application/o/h/", SECRET,
-				"sub", List.of()), false, admin);
+				"sub", List.of()), false, BASE, admin);
 		assertEquals(List.of("entra", "authentik"), service().providers().stream().map(ProviderRow::id).toList());
 		int before = eventCount();
 
@@ -509,7 +601,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testUnlinkGivesATemporaryPasswordOnlyWhenItWasntEmailed() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		User jane = local("jane", "jane@firm.example");
 		link("entra", "oid-jane", jane);
 		User bob = local("bob", "bob@firm.example");
@@ -551,9 +643,9 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testUnlinkEveryoneGivesOneResultAPerson() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		service().save("other", draft("Sign In", "https://login.other.example/v2.0", SECRET, "oid",
-				List.of(new GroupMapping("g-lit", litigation.getId()))), false, admin);
+				List.of(new GroupMapping("g-lit", litigation.getId()))), false, BASE, admin);
 		User jane = local("jane", "jane@firm.example");
 		link("entra", "oid-jane", jane);
 		User bob = local("bob", "bob@firm.example");
@@ -579,7 +671,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testLinkedPagesAndFilters() throws Exception {
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		for (String name : List.of("jane", "bob", "carol"))
 			link("entra", "oid-" + name, local(name, name + "@firm.example"));
 
@@ -596,7 +688,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(1, service().linked("entra", "jan", 0, 10).total());
 		assertEquals(0, service().linked("ghost", null, 0, 10).total());
 		assertEquals(3, service().providers().get(0).linked());
-		assertEquals(3, service().provider("entra").linked());
+		assertEquals(3, service().provider("entra", BASE).linked());
 	}
 
 	@Test
@@ -604,47 +696,47 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		User author = fx.user("author");
 		Group own = author.getUserGroup();
 		Group archive = fx.group("Archive");
-		service().save("entra", entra(SECRET), false, admin);
+		service().save("entra", entra(SECRET), false, BASE, admin);
 		int before = eventCount();
 
 		// A person's own group, or a group that doesn't exist, is refused, and nothing changes
 		assertEquals("The group with id %d is a person's own group, which can't be mapped.".formatted(own.getId()),
 				assertThrows(HealdanRuleException.class, () -> service().save("entra",
 						draft("Sign In with Microsoft", ISSUER, null, "oid", List.of(new GroupMapping("a", own.getId()))),
-						false, admin)).getMessage());
+						false, BASE, admin)).getMessage());
 		assertEquals("There is no Healdan group with id 999999.", assertThrows(HealdanRuleException.class,
 				() -> service().save("entra",
 						draft("Sign In with Microsoft", ISSUER, null, "oid", List.of(new GroupMapping("a", 999999L))),
-						false, admin))
+						false, BASE, admin))
 				.getMessage());
-		assertEquals(1, service().provider("entra").groups().size());
+		assertEquals(1, service().provider("entra", BASE).groups().size());
 		assertEquals(before, eventCount());
 
 		List<GroupMapping> both = List.of(new GroupMapping("g-lit", litigation.getId()),
 				new GroupMapping("g-old", archive.getId()));
-		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, admin);
+		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, BASE, admin);
 		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra {\"groups\":{\"before\":\"g-lit: "
 				+ "Litigation\",\"after\":\"g-lit: Litigation; g-old: Archive\"}}", events().get(before));
 
 		// The Healdan group is deleted: the page shows its row so, and the next save drops it
 		GroupDAO.get().delete(archive.getId(), 1);
-		List<ProviderDetail.MapRow> rows = service().provider("entra").groups();
+		List<ProviderDetail.MapRow> rows = service().provider("entra", BASE).groups();
 		assertEquals(List.of(new ProviderDetail.MapRow("g-lit", litigation.getId(), "Litigation", false),
 				new ProviderDetail.MapRow("g-old", archive.getId(), "Archive", true)), rows);
 
-		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, admin);
+		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, BASE, admin);
 		assertEquals(List.of(new GroupMapping("g-lit", litigation.getId())), SignInProviders.get().groups("entra"));
 		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra {\"groups\":{\"before\":\"g-lit: "
 				+ "Litigation; g-old: Archive\",\"after\":\"g-lit: Litigation\"}}", events().get(before + 1));
 
 		// A new row naming the deleted group is refused, as one naming no group is
 		assertThrows(HealdanRuleException.class, () -> service().save("entra",
-				draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, admin));
+				draft("Sign In with Microsoft", ISSUER, null, "oid", both), false, BASE, admin));
 
 		// An empty row is left out, as the Sign-In tab leaves it out
 		int saved = eventCount();
 		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid",
-				Arrays.asList(new GroupMapping("g-lit", litigation.getId()), null)), false, admin);
+				Arrays.asList(new GroupMapping("g-lit", litigation.getId()), null)), false, BASE, admin);
 		assertEquals(List.of(new GroupMapping("g-lit", litigation.getId())), SignInProviders.get().groups("entra"));
 		assertEquals(saved, eventCount());
 	}

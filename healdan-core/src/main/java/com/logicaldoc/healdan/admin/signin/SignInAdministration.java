@@ -3,7 +3,6 @@
 
 package com.logicaldoc.healdan.admin.signin;
 
-import java.net.URI;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
@@ -47,7 +46,6 @@ import com.logicaldoc.healdan.signin.SignInIdentityDAO;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.util.StorableText;
-import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -67,8 +65,11 @@ import com.logicaldoc.util.spring.Context;
  * ({@link Change#secret()}), and is in no answer: a provider's page says whether one is stored.
  * <p>
  * The last Check is kept per provider in {@code hd_setting}, as {@code signin.<id>.checked} (its time, ISO-8601) and
- * {@code signin.<id>.checked.ok}; only Check writes them, and removing the provider removes them with its other
- * settings.
+ * {@code signin.<id>.checked.ok}; only Check writes them. A save that changes the issuer, the client id or the secret
+ * deletes them, as they were for other values, and removing the provider removes them with its other settings.
+ * <p>
+ * A provider's page and its Check take a {@link RedirectBase}, the route's from its request, so the redirect address
+ * they show and send is the sign-in pages', or a guess that says it is one, as on the Sign-In tab.
  */
 @Service
 public class SignInAdministration {
@@ -82,7 +83,8 @@ public class SignInAdministration {
 	/** Check's first problem when Healdan has no public address the sign-in pages can use (ruling R5) */
 	public static final String NO_PUBLIC_ADDRESS = "Healdan doesn't know its own address, so nobody can sign in "
 			+ "through a provider yet. Set LOGICALDOC_PUBLIC_URL to the server's https:// address, such as "
-			+ "https://healdan.example/, and restart Healdan.";
+			+ "https://healdan.example/, and restart Healdan. Until then, the redirect address is only a guess, from "
+			+ "the address you're using.";
 
 	static final String NO_PROVIDER = "That provider doesn't exist.";
 
@@ -209,26 +211,31 @@ public class SignInAdministration {
 	 *
 	 * @param id the id, which is in the redirect address and can't change afterwards
 	 * @param preset the kind's key, {@code entra}, {@code authentik} or {@code other}; anything else is Other
+	 * @param base where the redirect address starts, for the request
 	 * @param actor who adds it
 	 * @return the new provider's page
 	 * @throws HealdanRuleException as {@link SignInProviders#checkNewId} refuses: not an id, or one already used
 	 */
-	public ProviderDetail create(String id, String preset, User actor) throws HealdanRuleException {
+	public ProviderDetail create(String id, String preset, RedirectBase base, User actor)
+			throws HealdanRuleException {
+		Objects.requireNonNull(base, "base");
 		Objects.requireNonNull(actor, "actor");
 		providers.checkNewId(id);
 		SignInProvider p = SignInProvider.fromPreset(id, Preset.of(preset));
 		return new ProviderDetail(p.id(), p.preset().key(), p.label(), false, p.issuer(), p.clientId(), false,
 				p.identityClaim(), p.usernameClaim(), p.emailClaim(), p.groupsClaim(), p.linkByEmail(), List.of(), 0,
-				null, null);
+				null, null, redirect(base, id), !base.usable());
 	}
 
 	/**
 	 * @param id a provider's id, possibly null
+	 * @param base where the redirect address starts, for the request
 	 * @return its page, which says whether a client secret is stored, never the secret; null if there is no such
 	 *         provider
 	 * @throws PersistenceException error at data layer
 	 */
-	public ProviderDetail provider(String id) throws PersistenceException {
+	public ProviderDetail provider(String id, RedirectBase base) throws PersistenceException {
+		Objects.requireNonNull(base, "base");
 		Optional<SignInProvider> found = providers.find(id);
 		if (found.isEmpty())
 			return null;
@@ -242,7 +249,7 @@ public class SignInAdministration {
 		LastCheck last = lastCheck(id);
 		return new ProviderDetail(p.id(), p.preset().key(), p.label(), p.enabled(), p.issuer(), p.clientId(),
 				p.hasSecret(), p.identityClaim(), p.usernameClaim(), p.emailClaim(), p.groupsClaim(), p.linkByEmail(),
-				rows, identities.countLinked(id), last.checked(), last.ok());
+				rows, identities.countLinked(id), last.checked(), last.ok(), redirect(base, id), !base.usable());
 	}
 
 	/**
@@ -250,12 +257,14 @@ public class SignInAdministration {
 	 * with its group map, in one transaction, as the Sign-In tab's Save does: every value is checked before any is
 	 * written, and a refusal changes nothing. A row of the map whose Healdan group was deleted, and which the stored
 	 * map holds, is dropped; any other row naming no group is refused. A save that adds records every field it set; an
-	 * edit records only what changed, and one that changes nothing isn't recorded.
+	 * edit records only what changed, and one that changes nothing isn't recorded. An edit that changes the issuer, the
+	 * client id or the secret deletes the last Check, which was of other values.
 	 *
 	 * @param id the provider's id
 	 * @param draft the page; its secret null or blank keeps the one stored
 	 * @param newKey whether the administrator confirmed making a new key for the new secret, should Healdan's secret
 	 *        key file be missing while stored values are sealed with it
+	 * @param base where the redirect address starts, for the request
 	 * @param actor who saves it
 	 * @return the provider's page as saved
 	 * @throws PersistenceException error at data layer
@@ -263,8 +272,9 @@ public class SignInAdministration {
 	 *         {@link SignInProviders#save} refuse; a {@link SignInProviders.SecretKeyMissing} if a new secret can't be
 	 *         sealed without a new key, which {@code newKey} gives
 	 */
-	public ProviderDetail save(String id, ProviderDraft draft, boolean newKey, User actor)
+	public ProviderDetail save(String id, ProviderDraft draft, boolean newKey, RedirectBase base, User actor)
 			throws PersistenceException {
+		Objects.requireNonNull(base, "base");
 		Objects.requireNonNull(actor, "actor");
 		if (draft == null)
 			throw new HealdanRuleException(MISSING);
@@ -289,6 +299,12 @@ public class SignInAdministration {
 					Map<String, Change> changes = changes(before.orElse(null), after, mapBefore, providers.groups(id));
 					if (StringUtils.isNotBlank(draft.secret()))
 						changes.put("clientSecret", Change.secret());
+					// The last Check was of the values the provider is reached and known by: it no longer says anything
+					if (changes.containsKey("issuer") || changes.containsKey("clientId")
+							|| changes.containsKey("clientSecret")) {
+						settings.delete(checkedKey(id));
+						settings.delete(checkedOkKey(id));
+					}
 					if (before.isEmpty() || !changes.isEmpty())
 						events.record(new AdminEvent(AdminArea.SIGN_IN,
 								before.isEmpty() ? "sign-in-provider.added" : "sign-in-provider.changed", TARGET_KIND,
@@ -300,7 +316,7 @@ public class SignInAdministration {
 				client.forget(id);
 			}
 		}
-		return provider(id);
+		return provider(id, base);
 	}
 
 	/**
@@ -330,26 +346,26 @@ public class SignInAdministration {
 
 	/**
 	 * Check: asks the provider, with the saved values, whether a sign-in through it would work
-	 * ({@link ProviderClient#check}), with the redirect address at Healdan's public address, and keeps when it ran and
-	 * whether it found a problem, for the list. With no public address it says so first, and doesn't test the client
-	 * secret, as the Sign-In tab's Check does.
+	 * ({@link ProviderClient#check}), with the redirect address the sign-in pages send, and keeps when it ran and
+	 * whether it found a problem, for the list. With no address Healdan can use it says so first, and doesn't test the
+	 * client secret, as the Sign-In tab's Check does.
 	 *
 	 * @param id the provider's id
+	 * @param base where the redirect address starts, for the request
 	 * @param actor who checks it
 	 * @return what it found
 	 * @throws PersistenceException error at data layer
 	 * @throws HealdanRuleException if there is no such provider
 	 */
-	public CheckResult check(String id, User actor) throws PersistenceException {
+	public CheckResult check(String id, RedirectBase base, User actor) throws PersistenceException {
+		Objects.requireNonNull(base, "base");
 		Objects.requireNonNull(actor, "actor");
 		SignInProvider p = providers.find(id).orElseThrow(() -> new HealdanRuleException(NO_PROVIDER));
-		Optional<PublicAddress.Address> address = PublicAddress.configured();
 		List<String> problems = new ArrayList<>();
-		URI redirect = SignInProviders.callback(address.map(PublicAddress.Address::base).orElse(""), id);
-		if (address.isEmpty())
+		if (!base.usable())
 			problems.add(NO_PUBLIC_ADDRESS);
 		// Over the network, outside the lock and any transaction
-		problems.addAll(client.check(p, redirect, address.isPresent()).problems());
+		problems.addAll(client.check(p, SignInProviders.callback(base.base(), id), base.usable()).problems());
 		boolean ok = problems.isEmpty();
 		Instant checked = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
@@ -548,6 +564,11 @@ public class SignInAdministration {
 		} catch (DateTimeParseException e) {
 			return new LastCheck(null, null);
 		}
+	}
+
+	/** @return the provider's redirect address, as the sign-in pages send it */
+	private static String redirect(RedirectBase base, String id) {
+		return SignInProviders.callback(base.base(), id).toString();
 	}
 
 	private static String checkedKey(String id) {

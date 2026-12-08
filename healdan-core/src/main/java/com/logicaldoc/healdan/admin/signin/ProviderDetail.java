@@ -26,10 +26,14 @@ import java.util.List;
  * @param linked how many people are linked to it
  * @param checked when an administrator's Check last ran; null if none has
  * @param checkedOk whether that Check found no problem; null if none has run
+ * @param redirect the redirect address to register at the provider, as the sign-in pages send it
+ * @param redirectGuessed true if Healdan has no public address the sign-in pages can use, so the redirect address is
+ *        only a guess, from the address the page was asked for ({@link RedirectBase#usable()} false)
  */
 public record ProviderDetail(String id, String preset, String label, boolean enabled, String issuer, String clientId,
 		boolean hasSecret, String identityClaim, String usernameClaim, String emailClaim, String groupsClaim,
-		boolean linkByEmail, List<MapRow> groups, int linked, Instant checked, Boolean checkedOk) {
+		boolean linkByEmail, List<MapRow> groups, int linked, Instant checked, Boolean checkedOk, String redirect,
+		boolean redirectGuessed) {
 
 	public ProviderDetail {
 		groups = List.copyOf(groups);

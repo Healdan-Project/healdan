@@ -121,10 +121,10 @@ public final class PublicAddress {
 	 * @return the address the request was made to, with the install's path and
 	 *         no slash at the end: what {@link #of} and {@link #forLinks} fall
 	 *         back to when no public address is set, and the Sign-In tab's
-	 *         best guess at the redirect address when there is no address
-	 *         Healdan can use
+	 *         and the Admin app's Sign-In screens' best guess at the redirect
+	 *         address when there is no address Healdan can use
 	 */
-	static String requested(HttpServletRequest request) {
+	public static String requested(HttpServletRequest request) {
 		String scheme = request.getScheme();
 		String host = request.getServerName();
 		// A bare IPv6 address needs its brackets in a URL
