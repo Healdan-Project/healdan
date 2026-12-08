@@ -247,10 +247,14 @@ public class EmailSettingsService {
 					+ "by " + actor.getUsername() + ". It reached you, so Healdan can send email.");
 			return new TestEmailResult(to, true, null);
 		} catch (Exception e) {
-			// Its classes only: the messages go to the page, scrubbed
+			/*
+			 * Never the exception itself, at any level: a mail server's answer can quote a secret, which only the
+			 * scrubbed answer leaves out
+			 */
+			String answer = answer(e);
 			log.info("A test email the account {} asked for wasn't taken: {}", actor.getId(), Texts.causes(e));
-			log.debug("The test email wasn't taken", e);
-			return new TestEmailResult(to, false, answer(e));
+			log.debug("The mail server's answer to the test email: {}", answer);
+			return new TestEmailResult(to, false, answer);
 		}
 	}
 

@@ -18,6 +18,7 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
+import org.apache.logging.log4j.Level;
 import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -273,7 +274,9 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 	/** Review Focus 3: no record row and no log line holds either secret */
 	@Test
 	public void testNoSecretInTheRecordOrTheLog() throws Exception {
-		try (LogCapture log = LogCapture.root()) {
+		// The root's lines at the configured levels, and this service's at debug, as Detail Levels can set it
+		try (LogCapture log = LogCapture.root();
+				LogCapture debug = LogCapture.of(EmailSettingsService.class, Level.DEBUG)) {
 			service().save(smtp("smtp.firm.example", 587, "starttls", "healdan", "office@firm.example"), PASSWORD,
 					null, admin);
 			service().save(new EmailSettings("microsoft365", "smtp.office365.com", 587, "starttls",
@@ -285,7 +288,10 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 			assertFalse(result.sent());
 			assertFalse(result.answer().contains(NEW_PASSWORD));
 
-			for (String line : log.lines()) {
+			List<String> logged = new ArrayList<>(log.texts());
+			logged.addAll(debug.texts());
+			assertTrue(debug.texts().stream().anyMatch(line -> line.startsWith("DEBUG ")));
+			for (String line : logged) {
 				assertFalse(line, line.contains(PASSWORD));
 				assertFalse(line, line.contains(NEW_PASSWORD));
 				assertFalse(line, line.contains(CLIENT_SECRET));

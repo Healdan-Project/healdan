@@ -27,6 +27,9 @@ public final class LogCapture implements AutoCloseable {
 
 	private final List<String> lines = new CopyOnWriteArrayList<>();
 
+	/** Each line with what its exception and causes say, as an appender that writes stacks would show it */
+	private final List<String> texts = new CopyOnWriteArrayList<>();
+
 	/** The level set while it runs, or null for the configured one */
 	private final Level level;
 
@@ -51,7 +54,13 @@ public final class LogCapture implements AutoCloseable {
 		appender = new AbstractAppender("capture-" + UUID.randomUUID(), null, null, true, Property.EMPTY_ARRAY) {
 			@Override
 			public void append(LogEvent event) {
-				lines.add(event.getLevel() + " " + event.getMessage().getFormattedMessage());
+				String line = event.getLevel() + " " + event.getMessage().getFormattedMessage();
+				lines.add(line);
+				StringBuilder text = new StringBuilder(line);
+				for (Throwable thrown = event.getThrown(); thrown != null; thrown = thrown.getCause() == thrown ? null
+						: thrown.getCause())
+					text.append('\n').append(thrown);
+				texts.add(text.toString());
 			}
 		};
 		appender.start();
@@ -96,6 +105,14 @@ public final class LogCapture implements AutoCloseable {
 	 */
 	public List<String> lines() {
 		return List.copyOf(lines);
+	}
+
+	/**
+	 * @return the lines so far, each as {@code <LEVEL> <message>} followed, a line each, by its exception and every
+	 *         cause, as {@code <class>: <message>}
+	 */
+	public List<String> texts() {
+		return List.copyOf(texts);
 	}
 
 	@Override
