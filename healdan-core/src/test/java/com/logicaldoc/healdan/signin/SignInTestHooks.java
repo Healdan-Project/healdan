@@ -13,6 +13,8 @@ import javax.net.ssl.SSLContext;
 
 import com.logicaldoc.core.communication.EMail;
 
+import jakarta.mail.MessagingException;
+
 /**
  * Lets a test set what {@link SignInProviders#httpAllowed()} reads, which in
  * production is the environment variable {@code HEALDAN_SIGNIN_ALLOW_HTTP},
@@ -123,6 +125,17 @@ public final class SignInTestHooks {
 	 */
 	public static void captureEmails(List<EMail> emails) {
 		OutgoingEmail.sender = emails::add;
+	}
+
+	/**
+	 * Makes the mail server refuse every email Healdan sends, until {@link #reset}, as if it had answered with this.
+	 *
+	 * @param answer the mail server's answer, the message of the {@code MessagingException} the sending throws
+	 */
+	public static void refuseEmails(String answer) {
+		OutgoingEmail.sender = email -> {
+			throw new MessagingException(answer);
+		};
 	}
 
 	/**

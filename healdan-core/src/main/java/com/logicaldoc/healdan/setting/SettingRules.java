@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.setting;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -22,7 +23,7 @@ import com.logicaldoc.healdan.util.StorableText;
  * ({@code web.HealdanSettingsServiceImpl}) and the Admin app's Settings pages ({@code admin.settings}) apply, with
  * their words, so that the two can't disagree while both exist (Admin app Stage 2 spec section 8). Each check gives
  * its {@link Problem}, or null when the value is fine; the Classic save throws the first, and a page collects them
- * all. The numbering mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
+ * all. The device sign-in days and the API's origins are Passwords and Sessions' too. The numbering mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
  * {@code DocNumberCounter.raiseNext}'s.
  */
 public final class SettingRules {
@@ -41,6 +42,12 @@ public final class SettingRules {
 
 	/** The longest time removed items are kept, in days */
 	public static final int MAX_TRASH_DAYS = 365;
+
+	/** The longest device sign-in lifetime, and the longest it may go unused, in days: ten years */
+	public static final int MAX_API_DAYS = 3650;
+
+	/** An origin the API may be called from: scheme, host and optional port, no path */
+	private static final Pattern ORIGIN = Pattern.compile("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$");
 
 	private SettingRules() {
 	}
@@ -144,6 +151,53 @@ public final class SettingRules {
 		if (days < 1 || days > MAX_TRASH_DAYS)
 			return new Problem(FieldRefusal.OUT_OF_RANGE,
 					"Removed items must be kept for between 1 and %d days.".formatted(MAX_TRASH_DAYS));
+		return null;
+	}
+
+	/**
+	 * @param days after how many unused days a device's sign-in expires ({@code api.token.idledays})
+	 * @return why it is refused, or null
+	 */
+	public static Problem apiIdleDays(int days) {
+		if (days < 1 || days > MAX_API_DAYS)
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"A device sign-in must expire after between 1 and %d unused days.".formatted(MAX_API_DAYS));
+		return null;
+	}
+
+	/**
+	 * @param days how many days a device's sign-in lasts at most ({@code api.token.maxdays})
+	 * @return why it is refused, or null
+	 */
+	public static Problem apiMaxDays(int days) {
+		if (days < 1 || days > MAX_API_DAYS)
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"A device sign-in must last between 1 and %d days.".formatted(MAX_API_DAYS));
+		return null;
+	}
+
+	/**
+	 * @param idleDays after how many unused days a device's sign-in expires, which {@link #apiIdleDays} took
+	 * @param maxDays how many days it lasts at most, which {@link #apiMaxDays} took
+	 * @return why the two together are refused, or null
+	 */
+	public static Problem apiDaysOrder(int idleDays, int maxDays) {
+		if (maxDays < idleDays)
+			return new Problem(FieldRefusal.OUT_OF_RANGE,
+					"A device sign-in can't last fewer days than it may go unused.");
+		return null;
+	}
+
+	/**
+	 * @param origin an origin allowed to call the API, stripped and not empty
+	 * @return why it is refused, or null when it's {@code http} or {@code https}, a host and an optional port, with no
+	 *         path
+	 */
+	public static Problem origin(String origin) {
+		if (!ORIGIN.matcher(origin).matches())
+			return new Problem(FieldRefusal.INVALID,
+					"'%s' isn't an origin. Write it as https://host or https://host:port, with no path."
+							.formatted(origin));
 		return null;
 	}
 

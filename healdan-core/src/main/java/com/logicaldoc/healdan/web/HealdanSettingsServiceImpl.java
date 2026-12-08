@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -58,9 +57,6 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 
 	private static final long serialVersionUID = 1L;
 
-	/** The longest device sign-in lifetime, in days: ten years */
-	static final int MAX_API_DAYS = 3650;
-
 	/** What only an administrator may do with sign-in, for the refusal */
 	private static final String SIGN_IN = "set up sign-in";
 
@@ -69,9 +65,6 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 			+ "provider yet. Set LOGICALDOC_PUBLIC_URL to the server's https:// address, such as "
 			+ "https://healdan.example/, and restart Healdan. Until then, the redirect address above is only a guess, "
 			+ "from the address you're using.";
-
-	/** An origin the API may be called from: scheme, host and optional port, no path */
-	private static final Pattern ORIGIN = Pattern.compile("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$");
 
 	@Override
 	public GUIHealdanSettings load() throws ServerException {
@@ -385,15 +378,10 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 			refuse(SettingRules.nextDocNumber(next, DocNumberCounter.get().peekNext(), true));
 
 		int idleDays = settings.getApiTokenIdleDays();
-		if (idleDays < 1 || idleDays > MAX_API_DAYS)
-			throw new HealdanRuleException(
-					"A device sign-in must expire after between 1 and %d unused days.".formatted(MAX_API_DAYS));
+		refuse(SettingRules.apiIdleDays(idleDays));
 		int maxDays = settings.getApiTokenMaxDays();
-		if (maxDays < 1 || maxDays > MAX_API_DAYS)
-			throw new HealdanRuleException(
-					"A device sign-in must last between 1 and %d days.".formatted(MAX_API_DAYS));
-		if (maxDays < idleDays)
-			throw new HealdanRuleException("A device sign-in can't last fewer days than it may go unused.");
+		refuse(SettingRules.apiMaxDays(maxDays));
+		refuse(SettingRules.apiDaysOrder(idleDays, maxDays));
 		int trashDays = settings.getTrashRemovedDays();
 		refuse(SettingRules.trashDays(trashDays));
 		String origins = origins(settings.getApiCorsOrigins());
@@ -424,10 +412,7 @@ public class HealdanSettingsServiceImpl extends HealdanRemoteService implements 
 			String origin = StringUtils.strip(entry);
 			if (origin.isEmpty())
 				continue;
-			if (!ORIGIN.matcher(origin).matches())
-				throw new HealdanRuleException(
-						"'%s' isn't an origin. Write it as https://host or https://host:port, with no path."
-								.formatted(origin));
+			refuse(SettingRules.origin(origin));
 			origins.add(origin);
 		}
 		return String.join(", ", origins);

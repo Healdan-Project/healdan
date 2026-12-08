@@ -69,7 +69,8 @@ public class SignInProviders {
 
 	static final String ADMIN_ALERT_RECIPIENTS = "signin.adminAlert.recipients";
 
-	static final String RECHECK_MINUTES = "signin.recheck.minutes";
+	/** How many minutes pass between a device token's checks with its provider, an {@code hd_setting} row */
+	public static final String RECHECK_MINUTES = "signin.recheck.minutes";
 
 	public static final String DEFAULT_PASSWORD_LABEL = "Sign In with a Password";
 
