@@ -1304,7 +1304,12 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     network, where that name answers, and with `--network host`, as in CI, the spec sends those requests on to
     `KEYCLOAK_URL` (test-web.sh's: `http://127.0.0.1:<WEB_KEYCLOAK_PORT>`, which the smoke test passes as its
     `SMOKE_KEYCLOAK_PORT`, or `WEB_KEYCLOAK_URL`) and gives back their answers as Keycloak's, a redirect as a page
-    that goes there, as WebKit can't be given a redirect.
+    that goes there, as WebKit can't be given a redirect. It fetches Healdan's start of the sign-in
+    (`/api/signin/<id>`) the same way, as Chromium asks no route about a request that follows a redirect, so the
+    browser's first trip to Keycloak, which follows the start's redirect, would otherwise go unrouted. To try that path
+    on a Mac, put the browser on a network of its own, where `keycloak` doesn't answer:
+    `docker network create <net>`, and `docker network connect <net>` with the app's container and again with
+    Keycloak's, then run `test-web.sh` with `WEB_NETWORK=<net> WEB_KEYCLOAK_URL=http://<Keycloak's container>:8080`.
   - `admin-storage.spec.ts` walks Phase 3's Storage screens (Admin app spec §8.6). As `admin`, with names of its own
     run, it finds `Smoke Garage` reachable on the Backends list, with its page and the storage settings and their
     limits, which it only reads: none of its requests there writes, and a value outside a setting's limits is said

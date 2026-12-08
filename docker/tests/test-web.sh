@@ -39,8 +39,11 @@
 # admin-signin.spec signs in through the sign-in overlay's Keycloak in the browser, which Keycloak sends to the name it
 # gives itself, keycloak:8080. With WEB_NETWORK=bridge the browser is on the stack's network, where that name answers;
 # with --network host it isn't, so the spec sends those requests on to Keycloak's port on the host, WEB_KEYCLOAK_PORT
-# (18180, the overlay's SMOKE_KEYCLOAK_PORT, which docker/smoke-test.sh passes on). WEB_KEYCLOAK_URL names another
-# address for it, which the spec then sends them on to.
+# (18180, the overlay's SMOKE_KEYCLOAK_PORT, which docker/smoke-test.sh passes on), and Healdan's start of the sign-in,
+# whose redirect goes there, the same way, as Chromium routes no request that follows a redirect. WEB_KEYCLOAK_URL names
+# another address for Keycloak, which the spec then sends them on to. To try that path on a Mac, put the browser on a
+# network of its own, where keycloak doesn't answer: docker network create <net>, docker network connect <net> for the
+# app's container and Keycloak's, then WEB_NETWORK=<net> WEB_KEYCLOAK_URL=http://<Keycloak's container>:8080.
 # The browser tests may run 30 minutes at most, so a run that hangs fails, and keeps what it can, before CI's job limit
 # would cancel it with nothing kept.
 # On a machine whose HTTPS a proxy re-signs with a CA of its own, such as a Claude Code cloud session, npm ci in the

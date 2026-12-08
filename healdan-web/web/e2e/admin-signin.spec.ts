@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, signIn } from './helpers'
 
 // Healdan Admin's Sign-In end to end (Stage 2 spec 7.1, 7.2 and 14.1), on the sign-in overlay's Keycloak, as the stack's
@@ -17,10 +17,11 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, signIn } from './helpers'
 // sso-unlink's account stays, a password account, and the next run links it again by email, so the spec runs again, in
 // either browser, on the same stack. Only this spec signs in as sso-unlink.
 //
-// Keycloak names itself keycloak:8080, as the app reaches it, and sends the browser there. With docker/tests/test-web.sh's
-// WEB_NETWORK=bridge the browser is on the stack's network and that name answers; with --network host, as in CI, it
-// doesn't, so the browser's requests to it are sent on to KEYCLOAK_URL, Keycloak's port on the host, and their answers
-// given back as Keycloak's own.
+// Keycloak names itself keycloak:8080, as the app reaches it, and Healdan sends the browser there. With
+// docker/tests/test-web.sh's WEB_NETWORK=bridge the browser is on the stack's network and that name answers; with
+// --network host, as in CI, it doesn't, so the second browser's requests to it are sent on to KEYCLOAK_URL, Keycloak's
+// port on the host, and their answers given back as Keycloak's own. Healdan's start of the sign-in, whose redirect sends
+// the browser to Keycloak, is fetched the same way, as Chromium routes no request that follows a redirect.
 test.describe.configure({ mode: 'serial' })
 
 const ADMIN = { username: ADMIN_USERNAME, password: ADMIN_PASSWORD }
@@ -73,21 +74,36 @@ async function adminApi<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body
   )
 }
 
-/** Sends the browser's requests to keycloak:8080 on to Keycloak's address here, when that isn't it, and gives back its answers */
-async function reachKeycloak(context: BrowserContext) {
+/**
+ * Fetches a routed request, from `url` when given, and gives back the answer. Its cookies stay in the browser context, as
+ * route.fetch keeps them there. A redirect isn't followed: the browser follows it, so its next request is routed as a
+ * request of its own, and a code in it (Keycloak's back to Healdan's callback) is used once
+ */
+async function relay(route: Route, url?: string) {
+  const response = await route.fetch({ url, maxRedirects: 0 })
+  const location = response.headers()['location']
+  if (response.status() >= 300 && response.status() < 400 && location) {
+    // A redirect can't be given back as it is (WebKit refuses it), so a page that goes there at once stands in for it
+    const to = new URL(location, route.request().url()).toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    await route.fulfill({ status: 200, contentType: 'text/html', body: `<!DOCTYPE html><meta http-equiv="refresh" content="0;url=${to}">` })
+    return
+  }
+  await route.fulfill({ response })
+}
+
+/**
+ * Sends the browser's requests to keycloak:8080 on to Keycloak's address here, when that isn't it, and gives back its
+ * answers. Chromium never asks a route about a request that follows a redirect, so Healdan's start of the sign-in
+ * through `provider` (/api/signin/<id>), which answers with a redirect to Keycloak, is routed too: its redirect, given
+ * back as a page, makes the browser's first request to Keycloak one the route sees. Its callback isn't routed.
+ */
+async function reachKeycloak(context: BrowserContext, provider: string) {
   if (new URL(KEYCLOAK_URL).origin === KEYCLOAK) return
-  await context.route(`${KEYCLOAK}/**`, async (route) => {
+  const start = `/api/signin/${provider}`
+  await context.route((url) => url.pathname === start, (route) => relay(route))
+  await context.route(`${KEYCLOAK}/**`, (route) => {
     const asked = new URL(route.request().url())
-    // Not followed: Keycloak's redirect back to Healdan is the browser's to follow, and its code is used once
-    const response = await route.fetch({ url: new URL(`${asked.pathname}${asked.search}`, KEYCLOAK_URL).toString(), maxRedirects: 0 })
-    const location = response.headers()['location']
-    if (response.status() >= 300 && response.status() < 400 && location) {
-      // A redirect can't be given back as it is (WebKit refuses it), so a page that goes there at once stands in for it
-      const to = new URL(location, asked).toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-      await route.fulfill({ status: 200, contentType: 'text/html', body: `<!DOCTYPE html><meta http-equiv="refresh" content="0;url=${to}">` })
-      return
-    }
-    await route.fulfill({ response })
+    return relay(route, new URL(`${asked.pathname}${asked.search}`, KEYCLOAK_URL).toString())
   })
 }
 
@@ -100,7 +116,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   adminContext = await browser.newContext(testInfo.project.use)
   admin = await adminContext.newPage()
   personContext = await browser.newContext(testInfo.project.use)
-  await reachKeycloak(personContext)
+  await reachKeycloak(personContext, names.id)
   person = await personContext.newPage()
 })
 
