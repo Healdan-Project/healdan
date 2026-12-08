@@ -2077,13 +2077,16 @@ The routes:
   `redirectGuessed` true when Healdan has no public address and it was made from the request's, and `httpAllowed`,
   whether a plain `http://` issuer is taken (only where `HEALDAN_SIGNIN_ALLOW_HTTP` is set, as on a test stack), so a
   page can say before Save that one would be refused. `POST` and `PUT` answer the same page.
-- **`PUT /v1/admin/sign-in/providers/{id}`** saves the page and its group map, all or none, and answers it as saved,
-  adding the provider when no provider has the id. Its body (`SignInProviderChange`) is the page's `label`, `enabled`,
-  `issuer`, `clientId`, the four claims, `linkByEmail` and `groups` (`{ "value", "groupId" }` each), with `secret`,
-  which left out, null or blank keeps the one stored, `preset`, read only when the save adds the provider, and
-  `newKey`, true to make a new secret key after `409 secret-key-missing`. A null map row or one with no `groupId` is
-  `400`; each member missing or blank but those three `422 required`, `secret` too when the save adds the provider,
-  and, when it does, the id's codes; `409 provider-linked` and `secret-key-missing` as above; and the Sign-In tab's
+- **`PUT /v1/admin/sign-in/providers/{id}`** saves the page and its group map, all or none, and answers it as saved.
+  With `adding` true, a new provider's first save, it adds the provider; any other save changes a provider that
+  exists, so a page left open never adds again a provider someone removed, or changes one someone added under its id.
+  Its body (`SignInProviderChange`) is the page's `label`, `enabled`, `issuer`, `clientId`, the four claims,
+  `linkByEmail` and `groups` (`{ "value", "groupId" }` each), with `secret`, which left out, null or blank keeps the
+  one stored, `preset`, read only when the save adds the provider, `newKey`, true to make a new secret key after
+  `409 secret-key-missing`, and `adding`. A null map row or one with no `groupId` is `400`; a save that doesn't add,
+  of an id no provider has, `404`; each member missing or blank but those four `422 required`, `secret` too when the
+  save adds the provider, and, when it does, the id's codes, `id-taken` for an id a provider has meanwhile;
+  `409 provider-linked` and `secret-key-missing` as above; and the Sign-In tab's
   other rules, such as an identity claim people can change, an issuer that isn't `https://` (unless `httpAllowed`), a
   value too long or a map row naming a person's own group, `409 refused`. A save that changes the issuer, the client
   id or the secret forgets the last Check.
@@ -2099,7 +2102,7 @@ The routes:
 - **`POST /v1/admin/sign-in/providers/{id}/unlink-all`**, with no body, unlinks everyone linked to it, each as
   `POST /v1/admin/users/{id}/unlink` does and recorded alike, and answers `UnlinkedEveryone`, `{ "unlinked" }`, each
   an `UnlinkedPerson`.
-- An id no provider has is `404` on every route but `PUT`, which adds one.
+- An id no provider has is `404` on every route but a `PUT` with `adding` true, which adds one.
 
 ### Monitoring
 

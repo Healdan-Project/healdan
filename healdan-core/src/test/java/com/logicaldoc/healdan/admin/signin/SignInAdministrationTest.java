@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.communication.EMail;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
@@ -406,6 +407,17 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 							stored.preset(), stored.label(), true, change[1], stored.clientId(), false, change[0],
 							stored.usernameClaim(), stored.emailClaim(), stored.groupsClaim(), stored.linkByEmail()),
 							null)).getMessage());
+		// A value's own rule comes first, as on the Sign-In tab: an identity claim people can change, or an issuer
+		// that isn't https://, is refused as that, whoever is linked
+		HealdanRuleException mutable = assertThrows(HealdanRuleException.class, () -> service().save("entra",
+				draft("Sign In with Microsoft", ISSUER, null, "email", List.of()), false, BASE, admin));
+		assertFalse(mutable instanceof SignInAdministration.ProviderLinked);
+		assertTrue(mutable.getMessage(), mutable.getMessage().startsWith("The identity claim can't be email"));
+		HealdanRuleException plain = assertThrows(HealdanRuleException.class, () -> service().save("entra",
+				draft("Sign In with Microsoft", "ftp://login.other.example/", null, "oid", List.of()), false, BASE,
+				admin));
+		assertFalse(plain instanceof SignInAdministration.ProviderLinked);
+		assertEquals("The issuer address must start with https://.", plain.getMessage());
 		// A trailing slash put right, and the claim unchanged, aren't locked
 		service().save("entra", draft("Sign In with Microsoft", ISSUER + "/", null, "oid",
 				List.of(new GroupMapping("g-lit", litigation.getId()))), false, BASE, admin);
@@ -417,6 +429,30 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals("oid", service().provider("entra", BASE).identityClaim());
 		assertEquals(1, service().provider("entra", BASE).groups().size());
 		assertEquals(before, eventCount());
+	}
+
+	@Test
+	public void testSaveKeepsToThePagesIntent() throws Exception {
+		service().save("entra", entra(SECRET), true, false, BASE, admin);
+		int before = eventCount();
+
+		// A new provider's page saved under an id a provider has meanwhile: refused as Add Provider refuses it, and
+		// the provider that has it stays as it was
+		assertIdRefused(SignInAdministration.IdRefused.Reason.TAKEN, "The id 'entra' is already used. Choose another.",
+				() -> service().save("entra", draft("Someone Else", ISSUER, NEW_SECRET, "oid", List.of()), true, false,
+						BASE, admin));
+		assertEquals("Sign In with Microsoft", service().provider("entra", BASE).label());
+		assertEquals(SECRET, SignInProviders.get().secret("entra"));
+		assertEquals(before, eventCount());
+
+		// A stored provider's page saved after the provider was removed: refused, not added again
+		service().remove("entra", admin);
+		assertEquals("That provider doesn't exist. Someone may have removed it meanwhile.",
+				assertThrows(HealdanRuleException.class,
+						() -> service().save("entra", entra(NEW_SECRET), false, false, BASE, admin)).getMessage());
+		assertEquals(List.of(), service().providers());
+		assertEquals(List.of(), settings().names("signin.entra."));
+		assertEquals(before + 1, eventCount());
 	}
 
 	@Test
@@ -595,6 +631,46 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		}
 	}
 
+	/** A save of the issuer, the client id or the secret while Check waits for the provider: its answer isn't kept */
+	@Test
+	public void testCheckKeepsNothingForValuesASaveReplacedMeanwhile() throws Exception {
+		service().save("entra", entra(SECRET), false, BASE, admin);
+		List<GroupMapping> map = List.of(new GroupMapping("g-lit", litigation.getId()));
+		List<ProviderDraft> saves = List.of(draft("Sign In", "https://login.other.example/v2.0", null, "oid", map),
+				new ProviderDraft("Sign In", true, "https://login.other.example/v2.0", "client-2", null, "oid",
+						"preferred_username", "email", "groups", true, map, "entra"),
+				new ProviderDraft("Sign In", true, "https://login.other.example/v2.0", "client-2", NEW_SECRET, "oid",
+						"preferred_username", "email", "groups", true, map, "entra"));
+		for (ProviderDraft meanwhile : saves) {
+			ProviderClient answering = new ProviderClient(SignInProviders.get()) {
+				@Override
+				public Check check(SignInProvider p, URI redirect, boolean publicRedirect) {
+					try {
+						service().save("entra", meanwhile, false, BASE, admin);
+					} catch (PersistenceException e) {
+						throw new IllegalStateException(e);
+					}
+					return new Check(true, List.of(), redirect);
+				}
+			};
+			SignInAdministration service = new SignInAdministration(SignInProviders.get(), SignInAdmin.get(),
+					answering, SignInIdentityDAO.get(), AdminEvents.get(), settings(),
+					Context.get(PlatformTransactionManager.class));
+			int before = eventCount();
+
+			CheckResult answered = service.check("entra", BASE, admin);
+
+			// Answered, but kept nowhere and not recorded: the list shows no outcome for the values now stored
+			assertTrue(answered.ok());
+			assertNull(meanwhile.toString(), settings().get("signin.entra.checked"));
+			assertNull(meanwhile.toString(), settings().get("signin.entra.checked.ok"));
+			assertNull(service().providers().get(0).checkedOk());
+			assertEquals(List.of(), jdbc().queryForList(
+					"select hd_action from hd_admin_event where hd_action = 'sign-in-provider.checked'", String.class));
+			assertTrue(eventCount() > before);
+		}
+	}
+
 	@Test
 	public void testCheckRefusesAProviderThatDoesntExist() {
 		assertEquals("That provider doesn't exist.",
@@ -689,10 +765,11 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 		List<String> events = events();
 		assertEquals(before + 2, events.size());
-		assertEquals("SIGN_IN sign-in-provider.account-unlinked sign-in-provider null entra "
+		// Aimed at the provider by its id, and at the person by their user id, as their Activity tab finds it
+		assertEquals("SIGN_IN sign-in-provider.account-unlinked sign-in-provider " + jane.getId() + " entra "
 				+ "{\"account\":{\"before\":\"" + PersonNames.recorded(reload(jane)) + "\",\"after\":null}}",
 				events.get(before));
-		assertEquals("SIGN_IN sign-in-provider.account-unlinked sign-in-provider null entra "
+		assertEquals("SIGN_IN sign-in-provider.account-unlinked sign-in-provider " + bob.getId() + " entra "
 				+ "{\"account\":{\"before\":\"" + PersonNames.recorded(reload(bob)) + "\",\"after\":null}}",
 				events.get(before + 1));
 		assertEquals(0, jdbc().queryForObject("select count(*) from hd_admin_event where hd_detail like ?",
@@ -733,6 +810,9 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(0, SignInIdentityDAO.get().countLinked("entra"));
 		assertEquals(1, SignInIdentityDAO.get().countLinked("other"));
 		assertEquals(before + 2, eventCount());
+		assertEquals(Set.of(jane.getId(), bob.getId()), Set.copyOf(jdbc().queryForList(
+				"select hd_targetid from hd_admin_event where hd_action = 'sign-in-provider.account-unlinked'",
+				Long.class)));
 		assertEquals(0, service().providers().get(0).linked());
 
 		// Nobody left: no result, no record
@@ -757,6 +837,12 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertNotNull(jane.linked());
 		assertNotNull(jane.lastSignIn());
 		assertEquals(1, service().linked("entra", "jan", 0, 10).total());
+		// By the name too, as CE's full name gives it, and what's typed taken as it is
+		assertEquals("jane jane", jane.name());
+		assertEquals(List.of("jane"),
+				service().linked("entra", "NE JA", 0, 10).items().stream().map(LinkedRow::username).toList());
+		assertEquals(0, service().linked("entra", "%", 0, 10).total());
+		assertEquals(0, service().linked("entra", "nobody", 0, 10).total());
 		assertEquals(0, service().linked("ghost", null, 0, 10).total());
 		assertEquals(3, service().providers().get(0).linked());
 		assertEquals(3, service().provider("entra", BASE).linked());

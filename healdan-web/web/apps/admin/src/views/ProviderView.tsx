@@ -148,8 +148,9 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
   const changing = useCallback(() => unsaved.current, [])
 
   const errors = fieldErrors(failure)
-  // A refusal that names none of the page's fields is said before Save, in the rule's words or the catalogue's
-  const refusal = failure !== undefined && !FIELDS.some((field) => errors.has(field)) ? refusalFor(failure) : undefined
+  // A refusal that names none of the page's fields is said before Save: the id's, as Add Provider says it, or else in
+  // the rule's words or the catalogue's
+  const refusal = failure !== undefined && !FIELDS.some((field) => errors.has(field)) ? (idRefusal(failure) ?? refusalFor(failure)) : undefined
 
   function change(next: Partial<Draft>) {
     setEdits({ ...draft, ...next })
@@ -165,7 +166,7 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
     setSaving(true)
     setFailure(undefined)
     try {
-      const body = changeOf(draft, isNew ? false : provider.enabled, { preset: isNew ? provider.preset : undefined, newKey })
+      const body = changeOf(draft, isNew ? false : provider.enabled, { preset: isNew ? provider.preset : undefined, newKey, adding: isNew })
       const saved = await api.send<A['SignInProvider']>('PUT', apiPath`/v1/admin/sign-in/providers/${provider.id}`, body)
       await queryClient.cancelQueries({ queryKey: signInKeys.provider(provider.id), exact: true })
       signInChanged(queryClient, saved)

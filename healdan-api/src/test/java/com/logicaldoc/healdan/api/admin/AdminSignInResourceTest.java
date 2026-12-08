@@ -107,7 +107,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		assertEquals(List.of("admin"), texts(screen.path("options").path("recipients")));
 		assertFalse(screen.path("outgoingEmail").booleanValue());
 
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		emailSetUp();
 		ApiResponse response = ok(get(SIGN_IN).webSession(web).send());
 
@@ -173,7 +173,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 				"entra")).send();
 		assertFields(reserved, "id:id-reserved");
 		assertEquals("The id 'done' is already used. Choose another.", reserved.json().path("detail").textValue());
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		ApiResponse taken = post(PROVIDERS).webSession(web).json(new Body().with("id", "entra").with("preset",
 				"other")).send();
 		assertFields(taken, "id:id-taken");
@@ -185,7 +185,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 	@Test
 	public void testSaveAProvider() throws Exception {
-		ApiResponse response = put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send();
+		ApiResponse response = put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send();
 
 		JsonNode page = ok(response).json();
 		assertEquals("entra", page.path("id").textValue());
@@ -202,6 +202,16 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		assertNoSecret(response.text(), SECRET);
 		assertEquals(SECRET, SignInProviders.get().secret("entra"));
 		assertEquals(List.of("sign-in-provider.added"), actions(SignInAdministrationKinds.PROVIDER));
+
+		// A new provider's page saved under an id a provider has meanwhile is refused as Add Provider refuses it,
+		// and the provider that has it stays as it was
+		ApiResponse taken = put(PROVIDERS + "/entra").webSession(web).json(added("Other-Secret-12ab").with("label",
+				"Sign In with Someone Else").with("enabled", false)).send();
+		assertFields(taken, "id:id-taken");
+		assertEquals(SECRET, SignInProviders.get().secret("entra"));
+		assertTrue(SignInProviders.get().find("entra").orElseThrow().enabled());
+		assertEquals("Sign In with Microsoft", SignInProviders.get().find("entra").orElseThrow().label());
+		assertNoSecret(taken.text(), "Other-Secret-12ab");
 
 		// Its page says a secret is stored, never what it is
 		ApiResponse read = ok(get(PROVIDERS + "/entra").webSession(web).send());
@@ -237,7 +247,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 			SignInTestHooks.allowHttp(false);
 			assertFalse(ok(post(PROVIDERS).webSession(web).json(new Body().with("id", "entra").with("preset", "entra"))
 					.send()).json().path("httpAllowed").booleanValue());
-			assertFalse(ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send()).json()
+			assertFalse(ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send()).json()
 					.path("httpAllowed").booleanValue());
 			assertFalse(ok(get(PROVIDERS + "/entra").webSession(web).send()).json().path("httpAllowed").booleanValue());
 			ApiResponse refused = put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("issuer", http))
@@ -277,36 +287,40 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		for (ApiResponse answer : answers)
 			assertProblem(answer, 400, "bad-request", null);
 
+		// 404: a save that doesn't add, of a provider nobody has, before its fields
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(new Body().with("secret", typed)).send());
+		assertProblem(answers.getLast(), 404, "not-found", null);
+
 		// 422: the fields, in the form's order; the secret only when the save adds the provider
-		ApiResponse fields = put(PROVIDERS + "/entra").webSession(web).json(new Body().with("secret", typed)).send();
+		ApiResponse fields = put(PROVIDERS + "/entra").webSession(web).json(new Body().with("secret", typed).with("adding", true)).send();
 		answers.add(fields);
 		assertFields(fields, "label:required", "enabled:required", "issuer:required", "clientId:required",
 				"identityClaim:required", "usernameClaim:required", "emailClaim:required", "groupsClaim:required",
 				"linkByEmail:required", "groups:required");
-		answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(typed).with("label", "  ")).send());
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(typed).with("label", "  ")).send());
 		assertFields(answers.getLast(), "label:required");
-		answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(null)).send());
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(null)).send());
 		assertFields(answers.getLast(), "secret:required");
-		answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(typed).with("preset", "keycloak")).send());
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(typed).with("preset", "keycloak")).send());
 		assertFields(answers.getLast(), "preset:invalid");
 		// The id in the path, as Add Provider refuses it
-		answers.add(put(PROVIDERS + "/done").webSession(web).json(provider(typed)).send());
+		answers.add(put(PROVIDERS + "/done").webSession(web).json(added(typed)).send());
 		assertFields(answers.getLast(), "id:id-reserved");
-		answers.add(put(PROVIDERS + "/Not%20An%20Id").webSession(web).json(provider(typed)).send());
+		answers.add(put(PROVIDERS + "/Not%20An%20Id").webSession(web).json(added(typed)).send());
 		assertFields(answers.getLast(), "id:invalid");
-		answers.add(put(PROVIDERS + "/" + "a".repeat(33)).webSession(web).json(provider(typed)).send());
+		answers.add(put(PROVIDERS + "/" + "a".repeat(33)).webSession(web).json(added(typed)).send());
 		assertFields(answers.getLast(), "id:invalid");
 
 		// 409: SignInProviders' refusals, in its words
-		answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(typed).with("identityClaim", "email"))
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(typed).with("identityClaim", "email"))
 				.send());
 		assertProblem(answers.getLast(), 409, "refused", null);
 		assertTrue(answers.getLast().toString(), answers.getLast().json().path("detail").textValue()
 				.startsWith("The identity claim can't be email"));
-		answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(typed).with("groups",
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(typed).with("groups",
 				List.of(new Body().with("value", "g-x").with("groupId", 999_999)))).send());
 		assertProblem(answers.getLast(), 409, "refused", "There is no Healdan group with id 999999.");
-		answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(typed).with("issuer",
+		answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(typed).with("issuer",
 				"http://login.entra.example/v2.0")).send());
 		assertProblem(answers.getLast(), 409, "refused", "The issuer address must start with https://.");
 
@@ -320,7 +334,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 	@Test
 	public void testALinkedProvidersLockedFieldsAndRemove() throws Exception {
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		User jane = link("entra", "jane");
 		String typed = "Typed-Secret-77bb";
 
@@ -332,6 +346,13 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		assertProblem(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("identityClaim", "sub"))
 				.send(), 409, "provider-linked", "The identity claim can't change while the provider entra has 1 "
 						+ "account linked. Unlink its accounts first.");
+		// A value's own rule comes first, as on the Sign-In tab: an identity claim people can change is refused as
+		// that, whoever is linked
+		ApiResponse mutable = put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("identityClaim",
+				"email")).send();
+		assertProblem(mutable, 409, "refused", null);
+		assertTrue(mutable.toString(), mutable.json().path("detail").textValue()
+				.startsWith("The identity claim can't be email"));
 		// A trailing slash isn't a change of issuer
 		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("issuer", ISSUER + "/")).send());
 		assertEquals(1, ok(get(PROVIDERS + "/entra").webSession(web).send()).json().path("linked").asInt());
@@ -347,6 +368,9 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		assertProblem(get(PROVIDERS + "/entra").webSession(web).send(), 404, "not-found", null);
 		assertProblem(delete(PROVIDERS + "/entra").webSession(web).send(), 404, "not-found", null);
 		assertProblem(delete(PROVIDERS + "/Not%20An%20Id").webSession(web).send(), 404, "not-found", null);
+		// Its page saved after the remove, a secret typed, doesn't add it again
+		assertProblem(put(PROVIDERS + "/entra").webSession(web).json(provider(typed)).send(), 404, "not-found", null);
+		assertEquals(List.of(), SignInProviders.get().all());
 		assertEquals(List.of("sign-in-provider.added", "sign-in-provider.changed",
 				"sign-in-provider.account-unlinked", "sign-in-provider.removed"),
 				actions(SignInAdministrationKinds.PROVIDER));
@@ -360,7 +384,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		// Only the build's own key file, never the one in the home folder of whoever runs it
 		Assume.assumeNotNull(property);
 		Path keyFile = Path.of(property.trim());
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		String typed = "Typed-Secret-99cc";
 		byte[] key = Files.readAllBytes(keyFile);
 		Files.delete(keyFile);
@@ -423,7 +447,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 	@Test
 	public void testLinkedPeople() throws Exception {
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		for (String name : List.of("jane", "bob", "carol"))
 			link("entra", name);
 
@@ -455,7 +479,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 	@Test
 	public void testUnlinkEveryone() throws Exception {
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		link("entra", "jane");
 		link("entra", "bob");
 
@@ -517,8 +541,8 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 	@Test
 	public void testTheOrder() throws Exception {
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
-		ok(put(PROVIDERS + "/authentik").webSession(web).json(provider(SECRET).with("preset", "authentik")
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
+		ok(put(PROVIDERS + "/authentik").webSession(web).json(added(SECRET).with("preset", "authentik")
 				.with("identityClaim", "sub").with("issuer", "https://auth.firm.example/application/o/h/")).send());
 
 		JsonNode screen = ok(put(SIGN_IN + "/order").webSession(web).json(new Body().with("ids",
@@ -544,7 +568,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 	@Test
 	public void testNonAdministrator403() throws Exception {
-		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send());
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
 		User jane = link("entra", "jane");
 		jdbc().update("delete from hd_admin_event");
 		MockHttpSession clerk = signInWeb(fx.user("clerk"));
@@ -567,7 +591,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		List<ApiResponse> answers = new ArrayList<>();
 		List<String> logged;
 		try (LogCapture log = LogCapture.root()) {
-			answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(secrets.get(0))).send());
+			answers.add(put(PROVIDERS + "/entra").webSession(web).json(added(secrets.get(0))).send());
 			answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(secrets.get(1)).with("label",
 					"Sign In with Contoso")).send());
 			// Refused, at each step of the order
@@ -575,7 +599,7 @@ public class AdminSignInResourceTest extends ApiTestCase {
 					.send());
 			answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(secrets.get(2)).with("label", ""))
 					.send());
-			answers.add(put(PROVIDERS + "/done").webSession(web).json(provider(secrets.get(2))).send());
+			answers.add(put(PROVIDERS + "/done").webSession(web).json(added(secrets.get(2))).send());
 			answers.add(put(PROVIDERS + "/entra").webSession(web).json(provider(secrets.get(2)).with("groupsClaim",
 					"x".repeat(101))).send());
 			User jane = link("entra", "jane");
@@ -621,6 +645,11 @@ public class AdminSignInResourceTest extends ApiTestCase {
 				post(PROVIDERS + "/entra/check"), get(PROVIDERS + "/entra/linked"),
 				post(USERS + "/" + userId + "/unlink"), post(PROVIDERS + "/entra/unlink-all"),
 				delete(PROVIDERS + "/entra")));
+	}
+
+	/** A new provider's page as its first Save sends it, which adds the provider */
+	private Body added(String secret) {
+		return provider(secret).with("adding", true);
 	}
 
 	/** A provider's page as Save sends it, the Entra preset's, mapping g-lit to Litigation */

@@ -78,13 +78,32 @@ public class SignInAdmin {
 	 * @param count how many accounts were unlinked
 	 * @param passwords the temporary passwords that weren't emailed, by
 	 *        username, for the admin to pass on
+	 * @param accounts each account it unlinked, in the order it unlinked them
 	 */
-	public record Unlinked(int count, Map<String, String> passwords) {
+	public record Unlinked(int count, Map<String, String> passwords, List<UnlinkedAccount> accounts) {
 
 		@Override
 		public String toString() {
 			// Never the passwords
 			return "Unlinked[count=%d, notEmailed=%d]".formatted(count, passwords.size());
+		}
+	}
+
+	/**
+	 * An account an unlink unlinked
+	 *
+	 * @param account the account, as the unlink stored it
+	 * @param provider the provider it was unlinked from
+	 * @param password its temporary password when it wasn't emailed, else
+	 *        null
+	 */
+	public record UnlinkedAccount(User account, String provider, String password) {
+
+		@Override
+		public String toString() {
+			// Never the password
+			return "UnlinkedAccount[account=%s, provider=%s, emailed=%b]".formatted(account.getUsername(), provider,
+					password == null);
 		}
 	}
 
@@ -147,8 +166,24 @@ public class SignInAdmin {
 	 * @throws HealdanRuleException if the account isn't linked, or doesn't exist
 	 */
 	public String unlink(long userId, User by) throws PersistenceException {
+		return unlinkAccount(userId, by).password();
+	}
+
+	/**
+	 * Unlinks one account, as {@link #unlink} does
+	 *
+	 * @param userId the account's id
+	 * @param by the admin who unlinks it
+	 * @return the account as unlinked, the provider it was linked to then, and
+	 *         its temporary password when it wasn't emailed (see
+	 *         {@link #unlink})
+	 * @throws PersistenceException error at data layer
+	 * @throws HealdanRuleException if the account isn't linked, or doesn't exist
+	 */
+	public UnlinkedAccount unlinkAccount(long userId, User by) throws PersistenceException {
 		Temporary temporary = unlinkOne(userId, by);
-		return deliver(List.of(temporary)).get(temporary.user().getUsername());
+		String password = deliver(List.of(temporary)).get(temporary.user().getUsername());
+		return new UnlinkedAccount(temporary.user(), temporary.provider(), password);
 	}
 
 	/**
@@ -159,8 +194,8 @@ public class SignInAdmin {
 	 *
 	 * @param provider the provider's id
 	 * @param by the admin who unlinks them
-	 * @return how many were unlinked, and the temporary passwords that weren't
-	 *         emailed, by username
+	 * @return how many were unlinked, the temporary passwords that weren't
+	 *         emailed, by username, and each account it unlinked
 	 * @throws PersistenceException error at data layer, listing the accounts
 	 */
 	public Unlinked unlinkEveryone(String provider, User by) throws PersistenceException {
@@ -182,7 +217,9 @@ public class SignInAdmin {
 		Map<String, String> passwords = deliver(unlinked);
 		log.info("Unlinked {} {} from the sign-in provider {}, by {}", unlinked.size(),
 				unlinked.size() == 1 ? "account" : "accounts", provider, SignInAccounts.printable(by.getUsername()));
-		return new Unlinked(unlinked.size(), passwords);
+		List<UnlinkedAccount> accounts = unlinked.stream().map(temporary -> new UnlinkedAccount(temporary.user(),
+				temporary.provider(), passwords.get(temporary.user().getUsername()))).toList();
+		return new Unlinked(unlinked.size(), passwords, accounts);
 	}
 
 	private Temporary unlinkOne(long userId, User by) throws PersistenceException {

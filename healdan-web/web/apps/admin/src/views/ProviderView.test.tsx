@@ -527,12 +527,26 @@ describe("A new provider's page", () => {
     await userEvent.type(secret(), 's3cret')
     await userEvent.click(action('Save')!)
     await waitFor(() => expect(put.sent).toHaveLength(1))
-    expect(put.sent[0]).toMatchObject({ preset: 'other', enabled: false, issuer: 'https://login.okta.example', clientId: 'dms', secret: 's3cret' })
+    // Its first save says it adds the provider, so it can't change one added meanwhile under the id
+    expect(put.sent[0]).toMatchObject({ preset: 'other', enabled: false, issuer: 'https://login.okta.example', clientId: 'dms', secret: 's3cret', adding: true })
     expect(await screen.findByText("Added Sign In. It's off until you turn it on.")).toBeTruthy()
     await waitFor(() => expect(router.state.location.search).toEqual({ id: 'okta' }))
     expect(router.state.location.pathname).toBe('/sign-in/provider')
     expect(await within(main()).findByText('Off')).toBeTruthy()
     expect(action('Turn On')).toBeTruthy()
+  })
+
+  it("says, as Add Provider says it, when its first save finds the id taken since", async () => {
+    await openProvider('/sign-in/provider?id=okta&new=other', {
+      'POST /v1/admin/sign-in/providers': fresh,
+      'PUT /v1/admin/sign-in/providers/okta': jobFieldProblem('id', 'id-taken'),
+    })
+    await userEvent.type(textbox('Issuer'), 'https://login.okta.example')
+    await userEvent.type(textbox('Client ID'), 'dms')
+    await userEvent.type(secret(), 's3cret')
+    await userEvent.click(action('Save')!)
+    expect(await within(main()).findByText('A provider has this ID already. Choose another.')).toBeTruthy()
+    expect(within(main()).queryByText('Some details need fixing.')).toBeNull()
   })
 
   it('says when the id has been taken since, with the way back', async () => {

@@ -277,7 +277,7 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 | `HealdanSettingsService.reorderProviders` | `PUT /admin/sign-in/order` (Stage 2) |
 | `HealdanSettingsService.newProvider` | `POST /admin/sign-in/providers`, nothing stored (Stage 2) |
 | (none: the Classic tab's window reads the provider from `loadSignIn`) | `GET /admin/sign-in/providers/{id}`, with its group map, linked count, last Check and redirect address (Stage 2) |
-| `HealdanSettingsService.saveProvider` | `PUT /admin/sign-in/providers/{id}`, adding it when no provider has the id; `newKey` answers the new-key question (Stage 2) |
+| `HealdanSettingsService.saveProvider` | `PUT /admin/sign-in/providers/{id}`, adding it only with `adding` (a new provider's first save), as the Classic tab's `adding` flag does; `newKey` answers the new-key question (Stage 2) |
 | `HealdanSettingsService.removeProvider` | `DELETE /admin/sign-in/providers/{id}` (Stage 2) |
 | `HealdanSettingsService.checkProvider` | `POST /admin/sign-in/providers/{id}/check`, its time and outcome kept (Stage 2) |
 | `HealdanSettingsService.linkedAccounts`, `countLinked` | `GET /admin/sign-in/providers/{id}/linked`, paged, with `q`; the count is the page's and the list's `linked` (Stage 2) |

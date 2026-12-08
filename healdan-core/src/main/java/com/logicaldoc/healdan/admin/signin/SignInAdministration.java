@@ -3,11 +3,11 @@
 
 package com.logicaldoc.healdan.admin.signin;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,8 +16,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import javax.sql.DataSource;
+
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,14 +38,13 @@ import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.GroupNames;
 import com.logicaldoc.healdan.admin.Page;
 import com.logicaldoc.healdan.admin.PersonNames;
+import com.logicaldoc.healdan.listing.ListingSql;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.GroupMapping;
 import com.logicaldoc.healdan.signin.Preset;
 import com.logicaldoc.healdan.signin.ProviderClient;
 import com.logicaldoc.healdan.signin.SignInAdmin;
-import com.logicaldoc.healdan.signin.SignInAdmin.Linked;
-import com.logicaldoc.healdan.signin.SignInAdmin.Unlinked;
-import com.logicaldoc.healdan.signin.SignInIdentity;
+import com.logicaldoc.healdan.signin.SignInAdmin.UnlinkedAccount;
 import com.logicaldoc.healdan.signin.SignInIdentityDAO;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
@@ -61,7 +64,8 @@ import com.logicaldoc.util.spring.Context;
  * the change's transaction, which a change of the providers' settings runs under {@link SignInProviders}' lock; or,
  * for an unlink, which {@link SignInAdmin} commits itself, straight after it ({@link AdminEvents#recordAfter}). A
  * provider's rows name it by its id ({@link #TARGET_KIND}, the id as the target's name), as the Activity tab finds
- * them; the options and the order are {@link #OPTIONS_KIND}'s. A client secret is recorded only as changed
+ * them, and an unlink's carry the person's user id as the target's id, as the person's Activity tab finds them; the
+ * options and the order are {@link #OPTIONS_KIND}'s. A client secret is recorded only as changed
  * ({@link Change#secret()}), and is in no answer: a provider's page says whether one is stored.
  * <p>
  * The last Check is kept per provider in {@code hd_setting}, as {@code signin.<id>.checked} (its time, ISO-8601) and
@@ -91,6 +95,19 @@ public class SignInAdministration {
 	static final String NO_PROVIDER = "That provider doesn't exist.";
 
 	static final String MISSING = "The provider is missing.";
+
+	/** A stored provider's page saved after the provider was removed, in the Sign-In tab's words */
+	static final String REMOVED = "That provider doesn't exist. Someone may have removed it meanwhile.";
+
+	/**
+	 * The people linked to a provider, as {@code SignInIdentityDAO.findLinked} and {@code countLinked} find them: the
+	 * links in use, of accounts that aren't deleted
+	 */
+	private static final String LINKED_FROM = " from hd_signin_identity i join ld_user u on u.ld_id = i.hd_userid"
+			+ " where i.hd_provider = :provider and i.hd_unlinked is null and i.ld_deleted = 0 and u.ld_deleted = 0";
+
+	/** A person's name as CE's {@code User.getFullName()} gives it, but empty where it gives the username */
+	private static final String FULL_NAME = "concat_ws(' ', u.ld_firstname, u.ld_name)";
 
 	/**
 	 * Add Provider's id, refused as {@link SignInProviders#checkNewId} refuses it, in its words, with why: so that the
@@ -127,15 +144,12 @@ public class SignInAdministration {
 
 	/**
 	 * A change refused because people are linked to the provider: removing it, or changing its identity claim or its
-	 * issuer, as {@link SignInProviders#remove} and {@link SignInProviders#save} refuse them, in their words.
+	 * issuer, as {@link SignInProviders#remove} and {@link SignInProviders#save} refuse them (the latter's
+	 * {@link SignInProviders.LinkedChange}), in their words.
 	 */
 	public static final class ProviderLinked extends HealdanRuleException {
 
 		private static final long serialVersionUID = 1L;
-
-		ProviderLinked(String message) {
-			super(message);
-		}
 
 		ProviderLinked(HealdanRuleException refusal) {
 			super(refusal.getMessage(), refusal);
@@ -319,6 +333,24 @@ public class SignInAdministration {
 	}
 
 	/**
+	 * Saves a provider's page, adding the provider or changing it, whichever its id needs, as
+	 * {@link #save(String, ProviderDraft, Boolean, boolean, RedirectBase, User)} does with no intent
+	 *
+	 * @param id the provider's id
+	 * @param draft the page; its secret null or blank keeps the one stored
+	 * @param newKey whether the administrator confirmed making a new key for the new secret
+	 * @param base where the redirect address starts, for the request
+	 * @param actor who saves it
+	 * @return the provider's page as saved
+	 * @throws PersistenceException error at data layer
+	 * @throws HealdanRuleException as the other {@code save} refuses
+	 */
+	public ProviderDetail save(String id, ProviderDraft draft, boolean newKey, RedirectBase base, User actor)
+			throws PersistenceException {
+		return save(id, draft, null, newKey, base, actor);
+	}
+
+	/**
 	 * Saves a provider's page, adding the provider if no provider has the id ({@link SignInProviders#checkNewId}),
 	 * with its group map, in one transaction, as the Sign-In tab's Save does: every value is checked before any is
 	 * written, and a refusal changes nothing. A row of the map whose Healdan group was deleted, and which the stored
@@ -328,6 +360,9 @@ public class SignInAdministration {
 	 *
 	 * @param id the provider's id
 	 * @param draft the page; its secret null or blank keeps the one stored
+	 * @param adding true for a new provider's page, whose first save refuses an id a provider has meanwhile (an
+	 *        {@link IdRefused}, {@code TAKEN}) rather than change that provider; false for a stored provider's page,
+	 *        whose save refuses a provider removed meanwhile rather than add it again; null for either
 	 * @param newKey whether the administrator confirmed making a new key for the new secret, should Healdan's secret
 	 *        key file be missing while stored values are sealed with it
 	 * @param base where the redirect address starts, for the request
@@ -340,22 +375,26 @@ public class SignInAdministration {
 	 *         {@link SignInProviders.SecretKeyMissing} if a new secret can't be sealed without a new key, which
 	 *         {@code newKey} gives
 	 */
-	public ProviderDetail save(String id, ProviderDraft draft, boolean newKey, RedirectBase base, User actor)
-			throws PersistenceException {
+	public ProviderDetail save(String id, ProviderDraft draft, Boolean adding, boolean newKey, RedirectBase base,
+			User actor) throws PersistenceException {
 		Objects.requireNonNull(base, "base");
 		Objects.requireNonNull(actor, "actor");
 		if (draft == null)
 			throw new HealdanRuleException(MISSING);
 		// One lock with SignInProviders' own, held to the commit, so that two administrators adding one id can't both
-		// pass the check, and a remove can't come between this save and its record
+		// pass the check, and a remove can't come between this save and its record, or its answer
 		synchronized (providers) {
 			try {
 				inTransaction(() -> {
 					Optional<SignInProvider> before = providers.find(id);
-					if (before.isEmpty())
+					if (before.isEmpty()) {
+						if (Boolean.FALSE.equals(adding))
+							throw new HealdanRuleException(REMOVED);
 						checkNewId(id);
-					else
-						refuseLockedChange(before.get(), draft);
+					} else if (Boolean.TRUE.equals(adding)) {
+						// Taken meanwhile: refused as Add Provider refuses it
+						checkNewId(id);
+					}
 					List<GroupMapping> mapBefore = before.isPresent() ? providers.groups(id) : List.of();
 					// Checked first, so that a refused map doesn't leave the provider saved without it
 					List<GroupMapping> map = providers.checkGroups(withoutDeleted(draft.groups(), mapBefore));
@@ -363,7 +402,12 @@ public class SignInAdministration {
 					SignInProvider p = new SignInProvider(id, preset, draft.label(), draft.enabled(), draft.issuer(),
 							draft.clientId(), false, draft.identityClaim(), draft.usernameClaim(), draft.emailClaim(),
 							draft.groupsClaim(), draft.linkByEmail());
-					providers.save(p, draft.secret(), newKey, map);
+					try {
+						providers.save(p, draft.secret(), newKey, map);
+					} catch (SignInProviders.LinkedChange e) {
+						// After every value's own check, as on the Sign-In tab
+						throw new ProviderLinked(e);
+					}
 
 					SignInProvider after = providers.find(id).orElseThrow();
 					Map<String, Change> changes = changes(before.orElse(null), after, mapBefore, providers.groups(id));
@@ -379,8 +423,9 @@ public class SignInAdministration {
 				// The next sign-in fetches the discovery document again, for the provider as it now is
 				client.forget(id);
 			}
+			// Under the lock, which a remove takes too, so the provider just saved is there to read
+			return provider(id, base);
 		}
-		return provider(id, base);
 	}
 
 	/**
@@ -419,7 +464,8 @@ public class SignInAdministration {
 	 * Check: asks the provider, with the saved values, whether a sign-in through it would work
 	 * ({@link ProviderClient#check}), with the redirect address the sign-in pages send, and keeps when it ran and
 	 * whether it found a problem, for the list. With no address Healdan can use it says so first, and doesn't test the
-	 * client secret, as the Sign-In tab's Check does.
+	 * client secret, as the Sign-In tab's Check does. A save of the issuer, the client id or the secret while it ran
+	 * leaves its answer kept nowhere and unrecorded, as it was of the values that save replaced.
 	 *
 	 * @param id the provider's id
 	 * @param base where the redirect address starts, for the request
@@ -431,6 +477,8 @@ public class SignInAdministration {
 	public CheckResult check(String id, RedirectBase base, User actor) throws PersistenceException {
 		Objects.requireNonNull(base, "base");
 		Objects.requireNonNull(actor, "actor");
+		// Read before the provider, so that a secret typed in between counts as a change below
+		String sealed = settings.get(SignInProviders.secretKey(id));
 		SignInProvider p = providers.find(id).orElseThrow(() -> new HealdanRuleException(NO_PROVIDER));
 		List<String> problems = new ArrayList<>();
 		if (!base.usable())
@@ -442,8 +490,13 @@ public class SignInAdministration {
 
 		synchronized (providers) {
 			// Removed meanwhile: kept nowhere, as its settings would make its id one that can't be added again
-			if (providers.find(id).isEmpty())
+			Optional<SignInProvider> now = providers.find(id);
+			if (now.isEmpty())
 				throw new HealdanRuleException(NO_PROVIDER);
+			// Saved meanwhile with another issuer, client id or secret, which that save's Check is still to check
+			if (!Objects.equals(now.get().issuer(), p.issuer()) || !Objects.equals(now.get().clientId(), p.clientId())
+					|| !Objects.equals(settings.get(SignInProviders.secretKey(id)), sealed))
+				return new CheckResult(ok, problems, checked);
 			inTransaction(() -> {
 				String before = settings.get(SignInProviders.checkedOkKey(id));
 				settings.set(SignInProviders.checkedKey(id), checked.toString());
@@ -463,25 +516,30 @@ public class SignInAdministration {
 	 * @param q only the people whose username or name holds it, in any case; null or blank for everyone
 	 * @param offset how many to skip
 	 * @param limit the most to give
-	 * @return a page of the people linked to the provider, by username; none for a provider that doesn't exist
+	 * @return a page of the people linked to the provider, by username, as {@link SignInAdmin#linked} lists them,
+	 *         read a page at a time; none for a provider that doesn't exist
 	 * @throws PersistenceException error at data layer
 	 */
 	public Page<LinkedRow> linked(String id, String q, int offset, int limit) throws PersistenceException {
-		List<LinkedRow> rows = new ArrayList<>();
-		if (id != null && SignInProviders.ID.matcher(id).matches()) {
-			String text = StringUtils.strip(q);
-			String wanted = StringUtils.isEmpty(text) ? null : text.toLowerCase(Locale.ROOT);
-			for (Linked linked : admin.linked(id)) {
-				String name = StringUtils.isBlank(linked.name()) ? linked.username() : linked.name().strip();
-				if (wanted == null || linked.username().toLowerCase(Locale.ROOT).contains(wanted)
-						|| name.toLowerCase(Locale.ROOT).contains(wanted))
-					rows.add(new LinkedRow(linked.userId(), linked.username(), name, linked.how(),
-							instant(linked.linked()), instant(linked.lastSignIn())));
-			}
+		if (id == null || !SignInProviders.ID.matcher(id).matches())
+			return new Page<>(List.of(), offset, limit, 0);
+		String where = LINKED_FROM;
+		MapSqlParameterSource params = new MapSqlParameterSource("provider", id);
+		String text = StringUtils.strip(q);
+		if (StringUtils.isNotEmpty(text)) {
+			where += " and (lower(u.ld_username) like :q %1$s or lower(%2$s) like :q %1$s)"
+					.formatted(ListingSql.LIKE_ESCAPE, FULL_NAME);
+			params.addValue("q", ListingSql.containing(text.toLowerCase(Locale.ROOT)));
 		}
-		int from = Math.min(Math.max(offset, 0), rows.size());
-		int to = Math.min(from + Math.max(limit, 0), rows.size());
-		return new Page<>(rows.subList(from, to), offset, limit, rows.size());
+		NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(Context.get(DataSource.class));
+		Integer total = jdbc.queryForObject("select count(*)" + where, params, Integer.class);
+		params.addValue("offset", Math.max(offset, 0)).addValue("limit", Math.max(limit, 0));
+		List<LinkedRow> rows = jdbc.query("select u.ld_id, u.ld_username, u.ld_firstname, u.ld_name, i.hd_how, "
+				+ "i.hd_linked, i.hd_lastsignin" + where + " order by u.ld_username, i.ld_id" + ListingSql.PAGE,
+				params, (rs, n) -> new LinkedRow(rs.getLong(1), rs.getString(2),
+						name(rs.getString(3), rs.getString(4), rs.getString(2)), rs.getString(5),
+						instant(rs.getTimestamp(6)), instant(rs.getTimestamp(7))));
+		return new Page<>(rows, offset, limit, total == null ? 0 : total);
 	}
 
 	/**
@@ -498,19 +556,19 @@ public class SignInAdministration {
 	 */
 	public UnlinkResult unlink(long userId, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
-		Optional<SignInIdentity> link = identities.findLinkedByUser(userId);
-		User user = UserDAO.get().findById(userId);
-		String password;
+		UnlinkedAccount done;
 		try {
-			password = admin.unlink(userId, actor);
+			done = admin.unlinkAccount(userId, actor);
 		} catch (HealdanRuleException e) {
 			// SignInAdmin refuses an account that exists only when it isn't linked
-			throw user != null && identities.findLinkedByUser(userId).isEmpty() ? new NotLinked(e) : e;
+			throw UserDAO.get().findById(userId) != null && identities.findLinkedByUser(userId).isEmpty()
+					? new NotLinked(e)
+					: e;
 		}
-		// SignInAdmin found both, or it would have refused
-		String provider = link.map(SignInIdentity::getProvider).orElseThrow();
-		recordUnlinked(provider, Objects.requireNonNull(user), actor);
-		return new UnlinkResult(userId, user.getUsername(), PersonNames.of(user), password);
+		// The account and the provider as SignInAdmin unlinked them, whatever changed before it took the lock
+		User user = done.account();
+		recordUnlinked(done.provider(), user, actor);
+		return new UnlinkResult(userId, user.getUsername(), PersonNames.of(user), done.password());
 	}
 
 	/**
@@ -526,24 +584,15 @@ public class SignInAdministration {
 	 */
 	public List<UnlinkResult> unlinkEveryone(String id, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
-		if (id == null || !SignInProviders.ID.matcher(id).matches())
+		if (id == null || !SignInProviders.ID.matcher(id).matches() || identities.countLinked(id) == 0)
 			return List.of();
-		List<Linked> before = admin.linked(id);
-		if (before.isEmpty())
-			return List.of();
-		Unlinked unlinked = admin.unlinkEveryone(id, actor);
+		// Exactly the accounts SignInAdmin unlinked, as it unlinked them: not those someone else unlinked meanwhile,
+		// and every one it did, whoever links again before it answers
 		List<UnlinkResult> results = new ArrayList<>();
-		for (Linked person : before) {
-			// Unlinked, by this or by someone else meanwhile, which SignInAdmin then skipped
-			Optional<SignInIdentity> now = identities.findLinkedByUser(person.userId());
-			if (now.isPresent() && id.equals(now.get().getProvider()))
-				continue;
-			User user = UserDAO.get().findById(person.userId());
-			if (user == null)
-				continue;
-			recordUnlinked(id, user, actor);
-			results.add(new UnlinkResult(user.getId(), user.getUsername(), PersonNames.of(user),
-					unlinked.passwords().get(user.getUsername())));
+		for (UnlinkedAccount done : admin.unlinkEveryone(id, actor).accounts()) {
+			User user = done.account();
+			recordUnlinked(done.provider(), user, actor);
+			results.add(new UnlinkResult(user.getId(), user.getUsername(), PersonNames.of(user), done.password()));
 		}
 		return results;
 	}
@@ -569,30 +618,12 @@ public class SignInAdministration {
 	}
 
 	/**
-	 * Refuses, before {@link SignInProviders#save} would and in its words, a change of the identity claim, or of the
-	 * issuer but for the slashes it ends with, while people are linked to the provider (rulings R21 and R33). A blank
-	 * value is left to {@code SignInProviders}, which refuses it as empty.
-	 *
-	 * @throws ProviderLinked if one would change while people are linked
+	 * Records an unlink, aimed at the provider by its id and at the person by their user id as the target's id, so
+	 * that the provider's Activity tab and the person's both find it
 	 */
-	private void refuseLockedChange(SignInProvider current, ProviderDraft draft) throws PersistenceException {
-		String claim = StringUtils.strip(draft.identityClaim());
-		String issuer = StringUtils.strip(draft.issuer());
-		boolean claimChanges = StringUtils.isNotEmpty(claim) && !claim.equals(current.identityClaim());
-		boolean issuerChanges = StringUtils.isNotEmpty(issuer) && !StringUtils.stripEnd(issuer, "/")
-				.equals(StringUtils.stripEnd(StringUtils.defaultString(current.issuer()), "/"));
-		if (!claimChanges && !issuerChanges)
-			return;
-		int linked = identities.countLinked(current.id());
-		if (linked > 0)
-			throw new ProviderLinked("The %s can't change while the provider %s has %s linked. Unlink its accounts first."
-					.formatted(claimChanges ? "identity claim" : "issuer address", current.id(),
-							linked == 1 ? "1 account" : linked + " accounts"));
-	}
-
 	private void recordUnlinked(String provider, User user, User actor) {
-		events.recordAfter(new AdminEvent(AdminArea.SIGN_IN, "sign-in-provider.account-unlinked", TARGET_KIND, null,
-				provider, Map.of("account", new Change(PersonNames.recorded(user), null))), actor);
+		events.recordAfter(new AdminEvent(AdminArea.SIGN_IN, "sign-in-provider.account-unlinked", TARGET_KIND,
+				user.getId(), provider, Map.of("account", new Change(PersonNames.recorded(user), null))), actor);
 	}
 
 	/** The providers' ids in the order of their buttons, as the record shows it */
@@ -692,8 +723,18 @@ public class SignInAdministration {
 		return SignInProviders.callback(base.base(), id).toString();
 	}
 
-	private static Instant instant(Date date) {
-		return date == null ? null : date.toInstant();
+	private static Instant instant(Timestamp time) {
+		return time == null ? null : time.toInstant();
+	}
+
+	/**
+	 * @return the person's name as CE's {@code User.getFullName()} gives it, stripped, or the username where that's
+	 *         blank
+	 */
+	private static String name(String firstName, String lastName, String username) {
+		String name = firstName != null && lastName != null ? firstName + " " + lastName
+				: Objects.requireNonNullElse(firstName, lastName);
+		return StringUtils.isBlank(name) ? username : name.strip();
 	}
 
 	/** Runs the work in a transaction, the caller's if one is open, else one of its own, committed when it returns */

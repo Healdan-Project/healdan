@@ -79,10 +79,10 @@ export function changed(draft: Draft, provider: A['SignInProvider']): boolean {
 
 /**
  * What Save sends: the whole page, trimmed, the map without its deleted groups' rows, the secret only when one is typed,
- * and whether it's on as stored. `preset` goes only with a new provider's first save, and `newKey` only when the
- * administrator chose to make a new secret key.
+ * and whether it's on as stored. `preset` and `adding` go only with a new provider's first save, so it adds the provider
+ * and any other save only changes one, and `newKey` only when the administrator chose to make a new secret key.
  */
-export function changeOf(draft: Draft, enabled: boolean, extra: { preset?: A['SignInPreset']; newKey?: boolean } = {}): A['SignInProviderChange'] {
+export function changeOf(draft: Draft, enabled: boolean, extra: { preset?: A['SignInPreset']; newKey?: boolean; adding?: boolean } = {}): A['SignInProviderChange'] {
   const change: A['SignInProviderChange'] = {
     label: draft.label.trim(),
     enabled,
@@ -98,6 +98,7 @@ export function changeOf(draft: Draft, enabled: boolean, extra: { preset?: A['Si
   if (extra.preset !== undefined) change.preset = extra.preset
   if (draft.secret.trim() !== '') change.secret = draft.secret
   if (extra.newKey) change.newKey = true
+  if (extra.adding) change.adding = true
   return change
 }
 

@@ -722,8 +722,12 @@ public class AuditFeed {
 		/** Adds the person filter's condition on the source's rows, named by the alias {@code a} */
 		private void person(Source source, String a, List<String> where, List<Object> params) {
 			if (source == Source.ADMIN) {
-				where.add("(%1$s.hd_userid = ? or (%1$s.hd_targetkind = 'user' and %1$s.hd_targetid = ?))".formatted(a));
+				// A change to the account, or an unlink of it from a sign-in provider, whose row is aimed at the provider
+				// with the person's user id as its target's id
+				where.add("(%1$s.hd_userid = ? or (%1$s.hd_targetkind in ('user', ?) and %1$s.hd_targetid = ?))"
+						.formatted(a));
 				params.add(query.userId());
+				params.add(SignInAdministration.TARGET_KIND);
 				params.add(query.userId());
 			} else {
 				where.add("%s.%s = ?".formatted(a, source.history() ? "ld_userid" : "hd_userid"));

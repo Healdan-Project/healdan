@@ -187,12 +187,14 @@ public class AdminSignInResource {
 	}
 
 	/**
-	 * Saves a provider's page, adding the provider when no provider has the id, with its group map, all or none.
-	 * Checks, in order: the body, a row of the map that isn't one included ({@code 400}); the fields ({@code 422}:
-	 * each member missing or blank, the secret when the save adds the provider, a kind that isn't one, and the id's
-	 * own refusals when it does); then the rules ({@code 409}: {@code provider-linked} for the identity claim or the
-	 * issuer while people are linked, {@code secret-key-missing} with {@code sealed}, and {@code SignInProviders}'
-	 * other refusals, {@code refused}).
+	 * Saves a provider's page, with its group map, all or none: a new provider's first save, with {@code adding}
+	 * true, adds it, and any other save changes a provider that exists. Checks, in order: the body, a row of the map
+	 * that isn't one included ({@code 400}); the provider, for a save that doesn't add one ({@code 404}); the fields
+	 * ({@code 422}: each member missing or blank, the secret when the save adds the provider, a kind that isn't one,
+	 * and the id's own refusals when it does, {@code id-taken} for an id a provider has); then the rules ({@code 409}:
+	 * {@code provider-linked} for the identity claim or the issuer while people are linked,
+	 * {@code secret-key-missing} with {@code sealed}, and {@code SignInProviders}' other refusals, {@code refused},
+	 * among them a provider removed while the save waited).
 	 *
 	 * @param id the provider's id, which a new provider takes
 	 * @param body the page
@@ -207,7 +209,11 @@ public class AdminSignInResource {
 			throw ApiProblem.badRequest("Send the provider as a JSON object.");
 		List<GroupMapping> groups = groups(body.groups());
 
-		boolean adding = run("Can't read the sign-in providers", () -> SignInProviders.get().find(id).isEmpty());
+		// The page's intent, never the id's state, so a stale page can't change a provider added meanwhile under its
+		// id, or add again one removed meanwhile
+		boolean adding = Boolean.TRUE.equals(body.adding());
+		if (!adding)
+			checkProvider(id);
 		List<FieldError> fields = new ArrayList<>();
 		required(fields, "label", body.label(), "The label can't be empty.");
 		if (body.enabled() == null)
@@ -235,7 +241,7 @@ public class AdminSignInResource {
 		User actor = caller();
 		RedirectBase base = RedirectBase.of(request);
 		return ProviderView.of(run("Can't save the sign-in provider " + id,
-				() -> service().save(id, draft, newKey, base, actor)));
+				() -> service().save(id, draft, adding, newKey, base, actor)));
 	}
 
 	/**

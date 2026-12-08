@@ -144,16 +144,17 @@ public final class SignInView {
 	 */
 	public record ProviderBody(String preset, String label, Boolean enabled, String issuer, String clientId,
 			String secret, String identityClaim, String usernameClaim, String emailClaim, String groupsClaim,
-			Boolean linkByEmail, List<MapEntry> groups, Boolean newKey) {
+			Boolean linkByEmail, List<MapEntry> groups, Boolean newKey, Boolean adding) {
 
 		@Override
 		public String toString() {
 			// Never the secret
 			return "ProviderBody[preset=%s, label=%s, enabled=%s, issuer=%s, clientId=%s, secret=%s, identityClaim=%s, "
-					+ "usernameClaim=%s, emailClaim=%s, groupsClaim=%s, linkByEmail=%s, groups=%s, newKey=%s]"
+					+ "usernameClaim=%s, emailClaim=%s, groupsClaim=%s, linkByEmail=%s, groups=%s, newKey=%s, "
+					+ "adding=%s]"
 					.formatted(preset, label, enabled, issuer, clientId,
 							secret == null || secret.isBlank() ? "none" : "given", identityClaim, usernameClaim,
-							emailClaim, groupsClaim, linkByEmail, groups, newKey);
+							emailClaim, groupsClaim, linkByEmail, groups, newKey, adding);
 		}
 	}
 

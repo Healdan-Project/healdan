@@ -6,13 +6,17 @@ import { ApiError } from '@healdan/api'
 import { useMessageFor } from '@healdan/shell'
 import { t } from './index'
 
+/** The problems whose `detail` is a rule's sentence: `refused`, and the Sign-In rules' own codes, which say which change */
+const RULE_CODES: readonly string[] = ['refused', 'provider-linked', 'not-linked']
+
 /**
  * The rule's own sentence a refusal carries, which Healdan writes to be shown as it is (P2-R12), or undefined when it
- * carries none: a `409 refused`'s `detail`, and the `message` of a problem a check found (`MatterProblem`,
- * `TemplateProblem`). Nothing else the server says is ever shown, and an ordinary Error's message never is.
+ * carries none: the `detail` of a `409 refused`, `provider-linked` or `not-linked`, and the `message` of a problem a
+ * check found (`MatterProblem`, `TemplateProblem`). Nothing else the server says is ever shown, and an ordinary Error's
+ * message never is.
  */
 export function ruleSentence(refusal: unknown): string | undefined {
-  if (refusal instanceof ApiError) return refusal.code === 'refused' && refusal.detail.trim() !== '' ? refusal.detail : undefined
+  if (refusal instanceof ApiError) return RULE_CODES.includes(refusal.code) && refusal.detail.trim() !== '' ? refusal.detail : undefined
   if (refusal instanceof Error || refusal === null || typeof refusal !== 'object') return undefined
   const { code, message } = refusal as { code?: unknown; message?: unknown }
   return typeof code === 'string' && typeof message === 'string' && message.trim() !== '' ? message : undefined

@@ -56,9 +56,10 @@ describe('Unlink', () => {
   })
 
   it("keeps the question open with the refusal, as for someone unlinked meanwhile", async () => {
-    const { onDone } = renderDialog({ 'POST /v1/admin/users/5/unlink': problem(409, 'not-linked') })
+    // In the server's words, SignInAdmin's sentence
+    const { onDone } = renderDialog({ 'POST /v1/admin/users/5/unlink': problem(409, 'not-linked', "That account isn't linked to a sign-in provider.") })
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Unlink' }))
-    expect((await within(screen.getByRole('alertdialog')).findByRole('alert')).textContent).toBe("This person isn't linked to a sign-in provider.")
+    expect((await within(screen.getByRole('alertdialog')).findByRole('alert')).textContent).toBe("That account isn't linked to a sign-in provider.")
     expect(onDone).not.toHaveBeenCalled()
   })
 

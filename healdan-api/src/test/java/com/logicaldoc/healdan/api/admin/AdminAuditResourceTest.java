@@ -243,6 +243,11 @@ public class AdminAuditResourceTest extends ApiTestCase {
 		assertEquals(List.of("sign-in-provider.added"), list(get(AUDIT + "?provider=other").webSession(session).send()
 				.json().path("items")).stream().map(item -> item.path("event").textValue()).toList());
 
+		// The unlink is the person's too: their Activity tab, and the Audit Trail's Person, find it
+		long jane = UserDAO.get().findByUsername("jane").getId();
+		assertTrue(list(get(AUDIT + "?userId=" + jane).webSession(session).send().json().path("items")).stream()
+				.anyMatch(item -> "sign-in-provider.account-unlinked".equals(item.path("event").textValue())));
+
 		// One with no rows, as a removed provider's id may be, is an empty page
 		ApiResponse none = get(AUDIT + "?provider=ghost").webSession(session).send();
 		assertEquals(none.toString(), 200, none.status());

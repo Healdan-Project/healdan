@@ -173,6 +173,20 @@ public class SignInProviders {
 		}
 	}
 
+	/**
+	 * Refuses a change of the identity claim, or of the issuer but for a
+	 * trailing slash, while accounts are linked to the provider (rulings R21
+	 * and R33), so that a caller can tell this refusal from the others
+	 */
+	public static final class LinkedChange extends HealdanRuleException {
+
+		private static final long serialVersionUID = 1L;
+
+		LinkedChange(String message) {
+			super(message);
+		}
+	}
+
 	private final HealdanSettings settings;
 
 	private final SecretBox box;
@@ -289,6 +303,16 @@ public class SignInProviders {
 	}
 
 	/**
+	 * @param id a provider's id
+	 * @return the setting that holds its client secret, sealed: a new value
+	 *         whenever a secret is typed, even the one stored, as each seal
+	 *         differs
+	 */
+	public static String secretKey(String id) {
+		return key(id, CLIENT_SECRET);
+	}
+
+	/**
 	 * Adds a provider, if no provider has its id, or else changes it. Every
 	 * value is checked before any is written, so a refusal changes nothing. A
 	 * new provider starts with no group map, whatever rows are under its id.
@@ -304,7 +328,8 @@ public class SignInProviders {
 	 * @throws HealdanRuleException if a value isn't acceptable, the identity
 	 *         claim is one people can change (ruling R34), or the identity
 	 *         claim or the issuer would change while accounts are linked
-	 *         (rulings R21 and R33); the message names the field, for the
+	 *         (rulings R21 and R33, a {@link LinkedChange}, checked after the
+	 *         values themselves); the message names the field, for the
 	 *         person who typed it, and never quotes the label, which the
 	 *         Sign-In tab would show as HTML; a {@link SecretKeyMissing} if a
 	 *         new secret can't be sealed with no key while stored values are
@@ -365,9 +390,10 @@ public class SignInProviders {
 			if (claimChanges || issuerChanges) {
 				int linked = identities.countLinked(id);
 				if (linked > 0)
-					throw refuse("The %s can't change while the provider %s has %s linked. Unlink its accounts first."
-							.formatted(claimChanges ? "identity claim" : "issuer address", id,
-									linked == 1 ? "1 account" : linked + " accounts"));
+					throw new LinkedChange(
+							"The %s can't change while the provider %s has %s linked. Unlink its accounts first."
+									.formatted(claimChanges ? "identity claim" : "issuer address", id,
+											linked == 1 ? "1 account" : linked + " accounts"));
 			}
 		}
 		String sealed = sealedSecret(id, newSecret, newKey);

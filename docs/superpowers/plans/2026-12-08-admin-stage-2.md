@@ -583,9 +583,7 @@ Findings the reviews judged safe to merge without, to settle where named. None i
 
 **In a small follow-up to Sign-In:**
 
-- `SignInAdmin.unlink` should return the provider and the user ids it unlinked. Today the link is read before the unlink, so an account linked in between answers `500` after the unlink committed, and Unlink Everyone credits to its actor anyone another administrator unlinked at the same moment.
 - No test pins a temporary password out of the logs and records on the two unlink routes (the code is right).
-- `provider-linked` on a save shows only the catalogue's sentence, not which field was locked (reachable only in a race).
 - `unlink-all` has no tenant check (Healdan runs one tenant).
 - A group map row missing `value` answers `409`, one missing `groupId` `400`.
 - No index serves the Audit Trail's provider filter, so past 100,000 administration rows a provider's Activity can page short. A later migration on `(hd_targetkind, hd_targetname)`.
@@ -605,3 +603,4 @@ Entries are added as the build meets a choice the plan didn't make.
 5. **Phase 1, 2026-12-08.** A provider's page is `/admin/sign-in/provider?id=<id>`, so an id such as `login` is never a path segment.
 6. **Phase 1, 2026-12-08.** The provider's answer carries `httpAllowed`, so the page refuses an `http://` issuer before Save everywhere but the sign-in overlay.
 7. **Phase 1, 2026-12-08.** The local runs were the touched test classes and the browser specs for Sign-In, people, access and accessibility; the whole Java suites and the smoke test are left to CI on the pull request.
+8. **Phase 1, 2026-12-08, the pull request's review.** A provider's Save says its intent: a new provider's first save sends `adding`, and only it adds, so a page left open can't change a provider added since under its id, or add again one removed (`404`). Check keeps its outcome only if the issuer, client ID and sealed secret it checked are still stored. An unlink's record carries the person's user id as its target's id, which the person filter matches. `SignInAdmin` says which accounts it unlinked and from which provider (`unlinkAccount`, `Unlinked.accounts`), so neither unlink route guesses. `SignInProviders.save` refuses a linked change with a `LinkedChange`, after every value's own rule, as on the Sign-In tab. Linked People pages and filters in SQL. The app shows a `provider-linked` or `not-linked` refusal's own sentence, and a refused id on a first save as Add Provider says it.
