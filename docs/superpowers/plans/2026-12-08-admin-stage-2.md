@@ -567,6 +567,33 @@ public final class FixedSettings {
 - [ ] **Step 1: Update them** as each phase merges, and after the last, tick Healdan-Project/healdan#343's list and say on the issue that the owner's walkthrough (spec §14.2) is what remains.
 - [ ] **Step 2: PR G:** `Admin app Stage 2: the records`.
 
+## Carried From Phase 1's Reviews
+
+Findings the reviews judged safe to merge without, to settle where named. None is a known fault in what a person sees today, but for the last.
+
+**At the start of Phase 2 (Task 5 or Task 8), so its pages don't copy them:**
+
+- `SignInAdministration`'s `inTransaction` and `Checked` helper is a copy of `SignInProviders`'. Share one, beside `Savepoints`, before `SettingsSave` makes a third.
+- The copy-to-clipboard-with-refusal logic is in four components. Make one shared `CopyButton` (`@healdan/ui` or the shell).
+- The edit-parts aggregation (`report`, `changing`) is in four views. Make a `useEditParts` hook, and build `SettingsPage` on it.
+- Enter doesn't save on a provider's page, which is a `fieldset`, not a `<form>`. Decide it for `SettingsPage` and make the provider's page match.
+- Turn On and Turn Off resend the page's cached copy of every setting, group map included, so they can undo a change another administrator made since the page was read. The server should change `enabled` alone.
+- The alert's "outgoing email isn't set up" notice on Sign-In links to Email once that page exists (spec §7.1).
+- The contract's `Settings` tag, with the first settings route.
+
+**In a small follow-up to Sign-In:**
+
+- `SignInAdmin.unlink` should return the provider and the user ids it unlinked. Today the link is read before the unlink, so an account linked in between answers `500` after the unlink committed, and Unlink Everyone credits to its actor anyone another administrator unlinked at the same moment.
+- No test pins a temporary password out of the logs and records on the two unlink routes (the code is right).
+- `provider-linked` on a save shows only the catalogue's sentence, not which field was locked (reachable only in a race).
+- `unlink-all` has no tenant check (Healdan runs one tenant).
+- A group map row missing `value` answers `409`, one missing `groupId` `400`.
+- No index serves the Audit Trail's provider filter, so past 100,000 administration rows a provider's Activity can page short. A later migration on `(hd_targetkind, hd_targetname)`.
+- Alert recipients show as usernames, and a provider's Activity has no **Open in the Audit Trail**: each needs a contract change.
+- Toasts name a provider two ways; the page shown when a new provider's id was taken since has no heading or Try Again; a mid-paragraph line break and an unclear "their page" in `site/content/install/sign-in/_index.md`.
+
+**For the owner's list of server warnings:** every unlink logs LogicalDOC's warning "password already marked as expired" (`SignInAdmin.unlinkNow`). It predates this work, and two new routes now produce it.
+
 ## Decision Log
 
 Entries are added as the build meets a choice the plan didn't make.
