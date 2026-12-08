@@ -13,10 +13,11 @@ import java.time.Instant;
  * @param preset its kind, {@code Preset}'s key: {@code entra}, {@code authentik} or {@code other}
  * @param label the words of its button
  * @param enabled whether people can sign in through it
+ * @param hasSecret whether a client secret is stored and can be opened; never the secret
  * @param linked how many people are linked to it
  * @param checked when an administrator's Check last ran; null if none has
  * @param checkedOk whether that Check found no problem; null if none has run
  */
-public record ProviderRow(String id, String preset, String label, boolean enabled, int linked, Instant checked,
-		Boolean checkedOk) {
+public record ProviderRow(String id, String preset, String label, boolean enabled, boolean hasSecret, int linked,
+		Instant checked, Boolean checkedOk) {
 }

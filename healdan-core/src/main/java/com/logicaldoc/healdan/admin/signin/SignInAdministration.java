@@ -90,6 +90,69 @@ public class SignInAdministration {
 
 	static final String MISSING = "The provider is missing.";
 
+	/**
+	 * Add Provider's id, refused as {@link SignInProviders#checkNewId} refuses it, in its words, with why: so that the
+	 * route can say which, as {@code SignInProviders} gives a reserved and a taken id one message.
+	 */
+	public static final class IdRefused extends HealdanRuleException {
+
+		private static final long serialVersionUID = 1L;
+
+		/** Why an id was refused */
+		public enum Reason {
+			/** Not an id: {@link SignInProviders#ID} doesn't match it */
+			INVALID,
+			/** One of {@link SignInProviders#RESERVED_IDS} */
+			RESERVED,
+			/** A provider has it, or settings are under it */
+			TAKEN
+		}
+
+		private final Reason reason;
+
+		IdRefused(Reason reason, HealdanRuleException refusal) {
+			super(refusal.getMessage(), refusal);
+			this.reason = reason;
+		}
+
+		/**
+		 * @return why the id was refused
+		 */
+		public Reason reason() {
+			return reason;
+		}
+	}
+
+	/**
+	 * A change refused because people are linked to the provider: removing it, or changing its identity claim or its
+	 * issuer, as {@link SignInProviders#remove} and {@link SignInProviders#save} refuse them, in their words.
+	 */
+	public static final class ProviderLinked extends HealdanRuleException {
+
+		private static final long serialVersionUID = 1L;
+
+		ProviderLinked(String message) {
+			super(message);
+		}
+
+		ProviderLinked(HealdanRuleException refusal) {
+			super(refusal.getMessage(), refusal);
+		}
+	}
+
+	/**
+	 * An unlink refused because the account isn't linked to a provider, as {@link SignInAdmin#unlink} refuses it, in
+	 * its words.
+	 */
+	public static final class NotLinked extends HealdanRuleException {
+
+		private static final long serialVersionUID = 1L;
+
+		NotLinked(HealdanRuleException refusal) {
+			super(refusal.getMessage(), refusal);
+		}
+	}
+
 	private final SignInProviders providers;
 
 	private final SignInAdmin admin;
@@ -132,8 +195,8 @@ public class SignInAdministration {
 		List<ProviderRow> rows = new ArrayList<>();
 		for (SignInProvider p : providers.all()) {
 			LastCheck last = lastCheck(p.id());
-			rows.add(new ProviderRow(p.id(), p.preset().key(), p.label(), p.enabled(), identities.countLinked(p.id()),
-					last.checked(), last.ok()));
+			rows.add(new ProviderRow(p.id(), p.preset().key(), p.label(), p.enabled(), p.hasSecret(),
+					identities.countLinked(p.id()), last.checked(), last.ok()));
 		}
 		return rows;
 	}
@@ -214,13 +277,13 @@ public class SignInAdministration {
 	 * @param base where the redirect address starts, for the request
 	 * @param actor who adds it
 	 * @return the new provider's page
-	 * @throws HealdanRuleException as {@link SignInProviders#checkNewId} refuses: not an id, or one already used
+	 * @throws IdRefused as {@link SignInProviders#checkNewId} refuses: not an id, or one already used
 	 */
 	public ProviderDetail create(String id, String preset, RedirectBase base, User actor)
 			throws HealdanRuleException {
 		Objects.requireNonNull(base, "base");
 		Objects.requireNonNull(actor, "actor");
-		providers.checkNewId(id);
+		checkNewId(id);
 		SignInProvider p = SignInProvider.fromPreset(id, Preset.of(preset));
 		return new ProviderDetail(p.id(), p.preset().key(), p.label(), false, p.issuer(), p.clientId(), false,
 				p.identityClaim(), p.usernameClaim(), p.emailClaim(), p.groupsClaim(), p.linkByEmail(), List.of(), 0,
@@ -268,9 +331,11 @@ public class SignInAdministration {
 	 * @param actor who saves it
 	 * @return the provider's page as saved
 	 * @throws PersistenceException error at data layer
-	 * @throws HealdanRuleException as {@link SignInProviders#checkNewId}, {@link SignInProviders#checkGroups} and
-	 *         {@link SignInProviders#save} refuse; a {@link SignInProviders.SecretKeyMissing} if a new secret can't be
-	 *         sealed without a new key, which {@code newKey} gives
+	 * @throws HealdanRuleException as {@link SignInProviders#checkNewId} (an {@link IdRefused}),
+	 *         {@link SignInProviders#checkGroups} and {@link SignInProviders#save} refuse; a {@link ProviderLinked} if
+	 *         the identity claim or the issuer would change while people are linked; a
+	 *         {@link SignInProviders.SecretKeyMissing} if a new secret can't be sealed without a new key, which
+	 *         {@code newKey} gives
 	 */
 	public ProviderDetail save(String id, ProviderDraft draft, boolean newKey, RedirectBase base, User actor)
 			throws PersistenceException {
@@ -285,7 +350,9 @@ public class SignInAdministration {
 				inTransaction(() -> {
 					Optional<SignInProvider> before = providers.find(id);
 					if (before.isEmpty())
-						providers.checkNewId(id);
+						checkNewId(id);
+					else
+						refuseLockedChange(before.get(), draft);
 					List<GroupMapping> mapBefore = before.isPresent() ? providers.groups(id) : List.of();
 					// Checked first, so that a refused map doesn't leave the provider saved without it
 					List<GroupMapping> map = providers.checkGroups(withoutDeleted(draft.groups(), mapBefore));
@@ -326,14 +393,21 @@ public class SignInAdministration {
 	 * @param id the provider's id
 	 * @param actor who removes it
 	 * @throws PersistenceException error at data layer
-	 * @throws HealdanRuleException as {@link SignInProviders#remove} refuses: no such provider, or people are linked
+	 * @throws HealdanRuleException as {@link SignInProviders#remove} refuses: no such provider, or, a
+	 *         {@link ProviderLinked}, people are linked
 	 */
 	public void remove(String id, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
 		synchronized (providers) {
 			try {
 				inTransaction(() -> {
-					providers.remove(id);
+					boolean exists = providers.find(id).isPresent();
+					try {
+						providers.remove(id);
+					} catch (HealdanRuleException e) {
+						// Under the lock, a provider that exists is refused only while people are linked to it
+						throw exists ? new ProviderLinked(e) : e;
+					}
 					events.record(new AdminEvent(AdminArea.SIGN_IN, "sign-in-provider.removed", TARGET_KIND, null, id,
 							null), actor);
 					return null;
@@ -422,13 +496,20 @@ public class SignInAdministration {
 	 * @param actor who unlinks them
 	 * @return the person, and their temporary password when it wasn't emailed
 	 * @throws PersistenceException error at data layer
-	 * @throws HealdanRuleException as {@link SignInAdmin#unlink} refuses: the account isn't linked, or doesn't exist
+	 * @throws HealdanRuleException as {@link SignInAdmin#unlink} refuses: the account doesn't exist, or, a
+	 *         {@link NotLinked}, it isn't linked
 	 */
 	public UnlinkResult unlink(long userId, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
 		Optional<SignInIdentity> link = identities.findLinkedByUser(userId);
 		User user = UserDAO.get().findById(userId);
-		String password = admin.unlink(userId, actor);
+		String password;
+		try {
+			password = admin.unlink(userId, actor);
+		} catch (HealdanRuleException e) {
+			// SignInAdmin refuses an account that exists only when it isn't linked
+			throw user != null && identities.findLinkedByUser(userId).isEmpty() ? new NotLinked(e) : e;
+		}
 		// SignInAdmin found both, or it would have refused
 		String provider = link.map(SignInIdentity::getProvider).orElseThrow();
 		recordUnlinked(provider, Objects.requireNonNull(user), actor);
@@ -468,6 +549,48 @@ public class SignInAdministration {
 					unlinked.passwords().get(user.getUsername())));
 		}
 		return results;
+	}
+
+	/**
+	 * {@link SignInProviders#checkNewId}, its refusal told apart by why
+	 *
+	 * @throws IdRefused as it refuses
+	 */
+	private void checkNewId(String id) throws IdRefused {
+		try {
+			providers.checkNewId(id);
+		} catch (HealdanRuleException e) {
+			IdRefused.Reason reason;
+			if (id == null || !SignInProviders.ID.matcher(id).matches())
+				reason = IdRefused.Reason.INVALID;
+			else if (SignInProviders.RESERVED_IDS.contains(id))
+				reason = IdRefused.Reason.RESERVED;
+			else
+				reason = IdRefused.Reason.TAKEN;
+			throw new IdRefused(reason, e);
+		}
+	}
+
+	/**
+	 * Refuses, before {@link SignInProviders#save} would and in its words, a change of the identity claim, or of the
+	 * issuer but for the slashes it ends with, while people are linked to the provider (rulings R21 and R33). A blank
+	 * value is left to {@code SignInProviders}, which refuses it as empty.
+	 *
+	 * @throws ProviderLinked if one would change while people are linked
+	 */
+	private void refuseLockedChange(SignInProvider current, ProviderDraft draft) throws PersistenceException {
+		String claim = StringUtils.strip(draft.identityClaim());
+		String issuer = StringUtils.strip(draft.issuer());
+		boolean claimChanges = StringUtils.isNotEmpty(claim) && !claim.equals(current.identityClaim());
+		boolean issuerChanges = StringUtils.isNotEmpty(issuer) && !StringUtils.stripEnd(issuer, "/")
+				.equals(StringUtils.stripEnd(StringUtils.defaultString(current.issuer()), "/"));
+		if (!claimChanges && !issuerChanges)
+			return;
+		int linked = identities.countLinked(current.id());
+		if (linked > 0)
+			throw new ProviderLinked("The %s can't change while the provider %s has %s linked. Unlink its accounts first."
+					.formatted(claimChanges ? "identity claim" : "issuer address", current.id(),
+							linked == 1 ? "1 account" : linked + " accounts"));
 	}
 
 	private void recordUnlinked(String provider, User user, User actor) {

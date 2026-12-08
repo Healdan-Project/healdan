@@ -108,7 +108,7 @@ public class SignInProviders {
 	 * ({@code signin.password.label}, {@code signin.recheck.minutes}), even
 	 * while their rows are missing
 	 */
-	private static final Set<String> RESERVED_IDS = Set.of("done", "password", "recheck");
+	public static final Set<String> RESERVED_IDS = Set.of("done", "password", "recheck");
 
 	private static final int MAX_LABEL = 60;
 

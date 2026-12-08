@@ -248,16 +248,41 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testCreateRefusesAReservedOrTakenId() throws Exception {
+		// password's own settings are there too: it's reserved all the same
+		settings().set("signin.password.label", "Sign In with a Password");
 		for (String reserved : List.of("done", "password", "recheck"))
-			assertEquals("The id '%s' is already used. Choose another.".formatted(reserved),
-					assertThrows(HealdanRuleException.class, () -> service().create(reserved, "entra", BASE, admin))
-							.getMessage());
+			assertIdRefused(SignInAdministration.IdRefused.Reason.RESERVED,
+					"The id '%s' is already used. Choose another.".formatted(reserved),
+					() -> service().create(reserved, "entra", BASE, admin));
 
 		service().save("entra", entra(SECRET), false, BASE, admin);
-		assertEquals("The id 'entra' is already used. Choose another.",
-				assertThrows(HealdanRuleException.class, () -> service().create("entra", "entra", BASE, admin))
-						.getMessage());
-		assertThrows(HealdanRuleException.class, () -> service().create("Not An Id", "entra", BASE, admin));
+		assertIdRefused(SignInAdministration.IdRefused.Reason.TAKEN,
+				"The id 'entra' is already used. Choose another.", () -> service().create("entra", "entra", BASE, admin));
+		// Settings left under an id no provider has
+		settings().set("signin.leftover.label", "Left Over");
+		assertIdRefused(SignInAdministration.IdRefused.Reason.TAKEN,
+				"The id 'leftover' is already used. Choose another.",
+				() -> service().create("leftover", "entra", BASE, admin));
+		for (String invalid : Arrays.asList("Not An Id", "", null, "a".repeat(33)))
+			assertIdRefused(SignInAdministration.IdRefused.Reason.INVALID, "A provider's id can have only lower-case "
+					+ "letters, digits and hyphens, and at most 32 characters.",
+					() -> service().create(invalid, "entra", BASE, admin));
+
+		// The first save of a new id refuses it the same way
+		assertIdRefused(SignInAdministration.IdRefused.Reason.RESERVED,
+				"The id 'done' is already used. Choose another.",
+				() -> service().save("done", entra(SECRET), false, BASE, admin));
+		assertIdRefused(SignInAdministration.IdRefused.Reason.TAKEN,
+				"The id 'leftover' is already used. Choose another.",
+				() -> service().save("leftover", entra(SECRET), false, BASE, admin));
+		assertEquals(1, eventCount());
+	}
+
+	private static void assertIdRefused(SignInAdministration.IdRefused.Reason reason, String message,
+			org.junit.function.ThrowingRunnable call) {
+		SignInAdministration.IdRefused refused = assertThrows(SignInAdministration.IdRefused.class, call);
+		assertEquals(reason, refused.reason());
+		assertEquals(message, refused.getMessage());
 	}
 
 	@Test
@@ -279,6 +304,7 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		// Review Focus 3: the secret is in no answer and no record
 		assertNowhere(SECRET, saved);
 		assertNowhere(SECRET, service().provider("entra", BASE));
+		assertTrue(service().providers().get(0).hasSecret());
 		for (ProviderRow row : service().providers())
 			assertNowhere(SECRET, row);
 		List<String> events = events();
@@ -343,14 +369,30 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		link("entra", "oid-jane", local("jane", "jane@firm.example"));
 		int before = eventCount();
 
-		HealdanRuleException claim = assertThrows(HealdanRuleException.class, () -> service().save("entra",
-				draft("Sign In with Microsoft", ISSUER, null, "sub", List.of()), false, BASE, admin));
+		HealdanRuleException claim = assertThrows(SignInAdministration.ProviderLinked.class, () -> service().save(
+				"entra", draft("Sign In with Microsoft", ISSUER, null, " sub ", List.of()), false, BASE, admin));
 		assertEquals("The identity claim can't change while the provider entra has 1 account linked. Unlink its "
 				+ "accounts first.", claim.getMessage());
-		HealdanRuleException issuer = assertThrows(HealdanRuleException.class, () -> service().save("entra",
-				draft("Sign In with Microsoft", "https://login.other.example/v2.0", null, "oid", List.of()), false, BASE,
-				admin));
-		assertTrue(issuer.getMessage(), issuer.getMessage().startsWith("The issuer address can't change"));
+		HealdanRuleException issuer = assertThrows(SignInAdministration.ProviderLinked.class, () -> service().save(
+				"entra", draft("Sign In with Microsoft", "https://login.other.example/v2.0", null, "oid", List.of()),
+				false, BASE, admin));
+		assertEquals("The issuer address can't change while the provider entra has 1 account linked. Unlink its "
+				+ "accounts first.", issuer.getMessage());
+		// In SignInProviders' words, which it still refuses with behind this
+		SignInProvider stored = SignInProviders.get().find("entra").orElseThrow();
+		for (String[] change : List.of(new String[] { "sub", ISSUER },
+				new String[] { "oid", "https://login.other.example/v2.0" }))
+			assertEquals(change[0].equals("sub") ? claim.getMessage() : issuer.getMessage(),
+					assertThrows(HealdanRuleException.class, () -> SignInProviders.get().save(new SignInProvider("entra",
+							stored.preset(), stored.label(), true, change[1], stored.clientId(), false, change[0],
+							stored.usernameClaim(), stored.emailClaim(), stored.groupsClaim(), stored.linkByEmail()),
+							null)).getMessage());
+		// A trailing slash put right, and the claim unchanged, aren't locked
+		service().save("entra", draft("Sign In with Microsoft", ISSUER + "/", null, "oid",
+				List.of(new GroupMapping("g-lit", litigation.getId()))), false, BASE, admin);
+		service().save("entra", draft("Sign In with Microsoft", ISSUER, null, "oid",
+				List.of(new GroupMapping("g-lit", litigation.getId()))), false, BASE, admin);
+		before = eventCount();
 
 		// Nothing changed, the group map included, and nothing was recorded
 		assertEquals("oid", service().provider("entra", BASE).identityClaim());
@@ -552,7 +594,8 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		int before = eventCount();
 
 		assertEquals("The provider entra still has 1 account linked. Unlink its accounts first.",
-				assertThrows(HealdanRuleException.class, () -> service().remove("entra", admin)).getMessage());
+				assertThrows(SignInAdministration.ProviderLinked.class, () -> service().remove("entra", admin))
+						.getMessage());
 		assertNotNull(service().provider("entra", BASE));
 		assertEquals(before, eventCount());
 
@@ -569,8 +612,9 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(before + 1, events.size());
 		assertEquals("SIGN_IN sign-in-provider.removed sign-in-provider null entra null", events.get(before));
 
-		assertEquals("That provider doesn't exist.",
-				assertThrows(HealdanRuleException.class, () -> service().remove("entra", admin)).getMessage());
+		HealdanRuleException gone = assertThrows(HealdanRuleException.class, () -> service().remove("entra", admin));
+		assertEquals("That provider doesn't exist.", gone.getMessage());
+		assertFalse(gone instanceof SignInAdministration.ProviderLinked);
 	}
 
 	@Test
@@ -637,7 +681,15 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 		// Someone not linked is refused, with SignInAdmin's message
 		assertEquals("That account isn't linked to a sign-in provider.",
-				assertThrows(HealdanRuleException.class, () -> service().unlink(jane.getId(), admin)).getMessage());
+				assertThrows(SignInAdministration.NotLinked.class, () -> service().unlink(jane.getId(), admin))
+						.getMessage());
+		User never = local("never", "never@firm.example");
+		assertEquals("That account isn't linked to a sign-in provider.",
+				assertThrows(SignInAdministration.NotLinked.class, () -> service().unlink(never.getId(), admin))
+						.getMessage());
+		// No such account: SignInAdmin's refusal as it is
+		assertFalse(assertThrows(HealdanRuleException.class,
+				() -> service().unlink(999_999L, admin)) instanceof SignInAdministration.NotLinked);
 		assertEquals(before + 2, eventCount());
 	}
 

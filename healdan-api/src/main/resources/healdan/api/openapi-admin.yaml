@@ -42,7 +42,8 @@ info:
       The Storage routes have two codes of their own, which the Storage tag
       describes: `503 storage-unavailable`, on a server without Healdan's
       storage module, and `409 secret-key-missing`, with `sealed`, when
-      Healdan's secret key file is missing as an S3 secret is typed.
+      Healdan's secret key file is missing as an S3 secret is typed. The
+      Sign-In routes have theirs, which the Sign-In tag describes.
     - Every change is recorded in the administration record: when, who and
       from where, its area, its action (such as `matter.moved`), what it
       acted on, and the fields it changed with their old and new values. A
@@ -277,6 +278,42 @@ tags:
         recorded as Background Jobs records Run Now. A change that changes
         nothing isn't recorded, and nothing that reads is, a preview
         included.
+  - name: Sign-In
+    description: |
+      The Sign-In area (`AdminArea.SIGN_IN`): the sign-in providers people
+      sign in through, each with its group map and the people linked to it,
+      the sign-in page's password link, and the alert when `admin` signs in
+      with its password (Admin app Stage 2 spec sections 7.1, 7.2 and 8.1).
+      Only members of `admin`, on the web session, reach these routes: no
+      session is `401 unauthenticated`, a device token
+      `403 web-session-only`, and anyone else `403 admins-only`.
+
+      - Every rule and sentence is the one the Classic Interface's Sign-In
+        tab gives, so the two can't disagree while both exist. A refusal
+        that has no code below is `409 refused`, with its sentence in
+        `detail`, which the app shows as it is.
+      - A provider is named by its id, which is in its redirect address and
+        never changes: lower-case letters, digits and hyphens, at most 32
+        characters. `done`, `password` and `recheck` are Healdan's own.
+      - A client secret is write-only. Nothing here answers it, only
+        whether one is stored (`hasSecret`), and no problem quotes what a
+        request sent as one.
+      - The codes of this area, beside `refused`: `422 validation` with the
+        field `id` coded `invalid` (not an id), `id-reserved` (one of
+        Healdan's own) or `id-taken` (a provider has it, or settings are
+        kept under it); `409 provider-linked`, for removing a provider, or
+        changing its identity claim or its issuer address, while people are
+        linked to it; `409 not-linked`, for unlinking someone who isn't
+        linked to a provider; and `409 secret-key-missing`, with `sealed`,
+        as the Storage tag describes it, when a client secret is typed while
+        Healdan's secret key file is missing.
+      - Each change is recorded in the Sign-In area: a provider's aimed at
+        it (`sign-in-provider`), named by its id, and the options' and the
+        order's at `sign-in`. A client secret is recorded only as changed.
+        Unlinking a person, from a provider's page or from the person's
+        (`POST /v1/admin/users/{id}/unlink`, the People tag's), is recorded
+        straight after it, aimed at the provider. Check is recorded with
+        whether it passed. A change that changes nothing isn't recorded.
 paths:
   /v1/admin/dashboard:
     get:
@@ -3731,6 +3768,48 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/users/{id}/unlink:
+    post:
+      operationId: adminUnlinkUser
+      summary: Unlink a person from their sign-in provider
+      description: |
+        **Unlink from** a provider, on a person's page (Admin app Stage 2
+        spec section 7.2), as the provider's Linked People tab unlinks them:
+        the person signs in with a password from now on. They're given a
+        temporary password, which must be changed at their next sign-in,
+        emailed to them when outgoing email is set up and can reach them;
+        their device tokens are revoked, their LogicalDOC API keys removed,
+        and their open sessions on this server closed; their documents and
+        groups stay. Answers the person, with the temporary password when it
+        wasn't emailed, in this answer only. Takes no body.
+
+        - `404 not-found` as `adminGetUser` answers.
+        - `409 not-linked` for a person who isn't linked to a sign-in
+          provider, with the sentence in `detail`.
+
+        Recorded in the Sign-In area as `sign-in-provider.account-unlinked`,
+        straight after it, aimed at the provider, with the person as
+        `account`.
+      tags: [People]
+      parameters:
+        - $ref: '#/components/parameters/UserPath'
+      responses:
+        '200':
+          description: The person, with their temporary password unless it was emailed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnlinkedPerson'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/users/{id}/groups:
     put:
       operationId: adminSetUserGroups
@@ -5735,6 +5814,377 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in:
+    get:
+      operationId: adminGetSignIn
+      summary: The Sign-In screen
+      description: |
+        The Sign-In screen (Admin app Stage 2 spec section 7.1): the
+        providers, in the order of their buttons on the sign-in page, each
+        with whether it has a client secret, how many people are linked to
+        it and its last Check; the options below them; and whether outgoing
+        email is set up, which the alert needs.
+      tags: [Sign-In]
+      responses:
+        '200':
+          description: The Sign-In screen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInScreen'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/options:
+    put:
+      operationId: adminSaveSignInOptions
+      summary: Save the sign-in options
+      description: |
+        Saves the two small forms below the providers, all or none: the
+        words of the sign-in page's link to sign in with a password, and
+        whether to email the recipients when `admin` signs in with its
+        password, and who they are. Answers the screen, as saved.
+
+        - `400 bad-request` for a null recipient.
+        - `422 validation` for `passwordLabel` missing or blank, and
+          `adminAlert` or `recipients` missing (`required`).
+        - `409 refused` for a label too long, a recipient that isn't a
+          person, and the alert on with nobody to get it. A blank recipient
+          is left out, and a recipient is kept once.
+
+        Recorded as `sign-in.options-changed`, with what changed.
+      tags: [Sign-In]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInOptionsChange'
+      responses:
+        '200':
+          description: The Sign-In screen, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInScreen'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/order:
+    put:
+      operationId: adminOrderSignInProviders
+      summary: Put the providers' buttons in a new order
+      description: |
+        Puts the providers' buttons on the sign-in page in a new order. A
+        provider the list leaves out goes after the others, in its old
+        order. Answers the screen, in the new order.
+
+        - `400 bad-request` for a null id.
+        - `422 validation` for `ids` missing (`required`).
+        - `409 refused` for an id no provider has, or one named twice.
+
+        Recorded as `sign-in.order-changed`, with the order before and
+        after.
+      tags: [Sign-In]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInOrder'
+      responses:
+        '200':
+          description: The Sign-In screen, in the new order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInScreen'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/providers:
+    post:
+      operationId: adminNewSignInProvider
+      summary: Start a new provider's page
+      description: |
+        **Add Provider**'s first step: a new provider's page, filled from
+        its kind's preset and off, under the id given. Nothing is stored or
+        recorded: `PUT /v1/admin/sign-in/providers/{id}` saves it, with the
+        issuer, client id and client secret it needs.
+
+        - `422 validation` for `id` or `preset` missing or blank
+          (`required`), a `preset` that isn't one of the kinds (`invalid`),
+          and then for the id: `invalid`, `id-reserved` or `id-taken`, as
+          the Sign-In tag describes them.
+      tags: [Sign-In]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSignInProvider'
+      responses:
+        '200':
+          description: The new provider's page, not yet stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInProvider'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/providers/{id}:
+    get:
+      operationId: adminGetSignInProvider
+      summary: A provider's page
+      description: |
+        A provider's page: its settings, whether a client secret is stored
+        (never the secret), its group map, how many people are linked to it,
+        its last Check, and its redirect address.
+
+        `404 not-found` for an id no provider has.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+      responses:
+        '200':
+          description: The provider's page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInProvider'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveSignInProvider
+      summary: Save a provider's page
+      description: |
+        Saves a provider's page and its group map, all or none, adding the
+        provider when no provider has the id: as **Add Provider** starts it,
+        its kind (`preset`) taken only then. A `secret` left out, null or
+        blank keeps the one stored. Answers the page, as saved.
+
+        - `400 bad-request` for a row of the group map that's null or has
+          no `groupId`.
+        - `422 validation` for each member missing or blank but `secret`,
+          `preset` and `newKey` (`required`); `secret` too when the save adds
+          the provider; a `preset` that isn't one of the kinds (`invalid`);
+          and, when the save adds the provider, the id, as `POST
+          /v1/admin/sign-in/providers` refuses it.
+        - `409 provider-linked` for a change of the identity claim, or of
+          the issuer address but for the slashes it ends with, while people
+          are linked to the provider.
+        - `409 secret-key-missing`, with `sealed`, for a secret typed while
+          Healdan's secret key file is missing and stored values are sealed
+          with it, unless `newKey` is true, which makes a new key, leaving
+          those values to be entered again.
+        - `409 refused` for the rest of the Sign-In tab's rules, such as an
+          identity claim people can change, an issuer address that isn't
+          `https://`, a value too long, or a group map row naming a group
+          that doesn't exist or is a person's own. A row whose group was
+          deleted, which the stored map holds, is dropped.
+
+        Recorded as `sign-in-provider.added`, with every field set, or
+        `sign-in-provider.changed`, with what changed; the secret only as
+        changed. A save that changes the issuer address, the client id or
+        the secret forgets the last Check.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInProviderChange'
+      responses:
+        '200':
+          description: The provider's page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInProvider'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminRemoveSignInProvider
+      summary: Remove a provider
+      description: |
+        **Remove**: the provider, its settings, its last Check and its group
+        map go. The records of who it once linked stay.
+
+        - `404 not-found` for an id no provider has.
+        - `409 provider-linked` while anyone is linked to it: unlink them
+          first.
+
+        Recorded as `sign-in-provider.removed`.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+      responses:
+        '204':
+          description: Removed
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/providers/{id}/check:
+    post:
+      operationId: adminCheckSignInProvider
+      summary: Check a provider
+      description: |
+        **Check**: asks the provider, with the saved values and the redirect
+        address the sign-in pages send, whether a sign-in through it would
+        work, and keeps when it ran and whether it found a problem, which
+        the list and the page show. Where Healdan has no public address,
+        that's its first problem, and the client secret isn't tested.
+        Takes no body.
+
+        `404 not-found` for an id no provider has.
+
+        Recorded as `sign-in-provider.checked`, with whether it passed.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+      responses:
+        '200':
+          description: What it found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCheck'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/providers/{id}/linked:
+    get:
+      operationId: adminListLinkedPeople
+      summary: The people linked to a provider
+      description: |
+        The Linked People tab: the people linked to the provider, by
+        username, a page at a time.
+
+        - `400 bad-request` for an `offset` or `limit` out of range.
+        - `404 not-found` for an id no provider has.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+        - name: q
+          in: query
+          required: false
+          description: |
+            Only the people whose username or name contains it, in any case,
+            the whitespace at either end left out
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PageOffset'
+        - $ref: '#/components/parameters/PageLimit'
+      responses:
+        '200':
+          description: A page of the people linked to it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedPersonList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/providers/{id}/unlink-all:
+    post:
+      operationId: adminUnlinkEveryone
+      summary: Unlink everyone from a provider
+      description: |
+        **Unlink Everyone**: each person linked to the provider is unlinked
+        as `adminUnlinkUser` unlinks one, so the provider can then be
+        removed. Someone who can't be unlinked stays linked, and the others
+        are unlinked all the same. Answers each person unlinked, with their
+        temporary password when it wasn't emailed, in this answer only; none
+        with nobody linked. Takes no body.
+
+        `404 not-found` for an id no provider has.
+
+        Each person unlinked is recorded as
+        `sign-in-provider.account-unlinked`.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+      responses:
+        '200':
+          description: Each person unlinked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnlinkedEveryone'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     cookieAuth:
@@ -6000,6 +6450,14 @@ components:
         type: integer
         format: int64
         minimum: 0
+    SignInProviderPath:
+      name: id
+      in: path
+      required: true
+      description: A sign-in provider's id
+      schema:
+        type: string
+        examples: [entra]
   responses:
     Problem:
       description: A refusal or an error
@@ -6032,7 +6490,7 @@ components:
           type: string
           description: What clients switch on.
           examples: [web-session-only, admins-only, not-found, refused, validation, secret-key-missing,
-            storage-unavailable, storage-unreachable]
+            storage-unavailable, storage-unreachable, provider-linked, not-linked]
         fields:
           type: array
           items:
@@ -10055,3 +10513,350 @@ components:
               items:
                 $ref: '#/components/schemas/ReindexJob'
       unevaluatedProperties: false
+    SignInPreset:
+      type: string
+      description: |
+        A provider's kind, whose preset fills a new provider's page:
+        Microsoft Entra ID, Authentik, or any other that speaks OpenID
+        Connect
+      enum: [entra, authentik, other]
+    SignInScreen:
+      type: object
+      description: The Sign-In screen
+      additionalProperties: false
+      required: [providers, options, outgoingEmail]
+      properties:
+        providers:
+          type: array
+          description: The providers, in the order of their buttons on the sign-in page
+          items:
+            $ref: '#/components/schemas/SignInProviderRow'
+        options:
+          $ref: '#/components/schemas/SignInOptions'
+        outgoingEmail:
+          type: boolean
+          description: Whether outgoing email is set up, which the alert needs
+    SignInProviderRow:
+      type: object
+      description: A provider, as the Sign-In list shows it
+      additionalProperties: false
+      required: [id, preset, label, enabled, hasSecret, linked, checked, checkedOk]
+      properties:
+        id:
+          type: string
+          description: Its id, which is in its redirect address and never changes
+        preset:
+          $ref: '#/components/schemas/SignInPreset'
+        label:
+          type: string
+          description: The words of its button
+        enabled:
+          type: boolean
+          description: Whether people can sign in through it
+        hasSecret:
+          type: boolean
+          description: Whether a client secret is stored and can be opened; never the secret
+        linked:
+          type: integer
+          minimum: 0
+          description: How many people are linked to it
+        checked:
+          type: [string, 'null']
+          format: date-time
+          description: When an administrator's Check last ran; null if none has since its values last changed
+        checkedOk:
+          type: [boolean, 'null']
+          description: Whether that Check found no problem; null if none has run
+    SignInOptions:
+      type: object
+      description: The options below the providers
+      additionalProperties: false
+      required: [passwordLabel, adminAlert, recipients]
+      properties:
+        passwordLabel:
+          type: string
+          description: The words of the sign-in page's link to sign in with a password
+        adminAlert:
+          type: boolean
+          description: Whether the recipients are emailed when `admin` signs in with its password
+        recipients:
+          type: array
+          description: The usernames of the people emailed
+          items:
+            type: string
+    SignInOptionsChange:
+      type: object
+      description: The options, as their Save sends them
+      additionalProperties: false
+      required: [passwordLabel, adminAlert, recipients]
+      properties:
+        passwordLabel:
+          type: string
+          description: At most 60 characters
+        adminAlert:
+          type: boolean
+        recipients:
+          type: array
+          description: Usernames; a blank one is left out
+          items:
+            type: string
+    SignInOrder:
+      type: object
+      description: The providers' buttons in a new order
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          description: Their ids, in the new order
+          items:
+            type: string
+    NewSignInProvider:
+      type: object
+      description: Add Provider's kind and id
+      additionalProperties: false
+      required: [id, preset]
+      properties:
+        id:
+          type: string
+          description: |
+            The id, which is in the redirect address and can't change
+            afterwards: lower-case letters, digits and hyphens, at most 32
+            characters
+          examples: [entra]
+        preset:
+          $ref: '#/components/schemas/SignInPreset'
+    SignInProvider:
+      type: object
+      description: A provider's page, which says whether a client secret is stored, never the secret
+      additionalProperties: false
+      required: [id, preset, label, enabled, issuer, clientId, hasSecret, identityClaim, usernameClaim, emailClaim,
+        groupsClaim, linkByEmail, groups, linked, checked, checkedOk, redirect, redirectGuessed]
+      properties:
+        id:
+          type: string
+          description: Its id, which is in its redirect address and never changes
+        preset:
+          $ref: '#/components/schemas/SignInPreset'
+        label:
+          type: string
+          description: The words of its button
+        enabled:
+          type: boolean
+          description: Whether people can sign in through it
+        issuer:
+          type: [string, 'null']
+          description: The provider's issuer address; null until set
+        clientId:
+          type: [string, 'null']
+          description: The client id of Healdan's registration at the provider; null until set
+        hasSecret:
+          type: boolean
+          description: Whether a client secret is stored and can be opened; never the secret
+        identityClaim:
+          type: string
+          description: The claim that names the person, which can't change while people are linked
+        usernameClaim:
+          type: string
+        emailClaim:
+          type: string
+        groupsClaim:
+          type: string
+        linkByEmail:
+          type: boolean
+          description: Whether a first sign-in is linked to an existing account by its email
+        groups:
+          type: array
+          description: The group map, by provider group and then Healdan group, deleted groups' rows included
+          items:
+            $ref: '#/components/schemas/SignInGroupMapRow'
+        linked:
+          type: integer
+          minimum: 0
+          description: How many people are linked to it; while any are, the identity claim and the issuer are locked
+        checked:
+          type: [string, 'null']
+          format: date-time
+          description: As in `SignInProviderRow`
+        checkedOk:
+          type: [boolean, 'null']
+          description: As in `SignInProviderRow`
+        redirect:
+          type: string
+          description: The redirect address to register at the provider, as the sign-in pages send it
+          examples: [https://healdan.example/api/signin/entra/callback]
+        redirectGuessed:
+          type: boolean
+          description: |
+            True when Healdan has no public address the sign-in pages can
+            use, so `redirect` is only a guess, from the address the page
+            was asked for
+    SignInGroupMapRow:
+      type: object
+      description: A row of a provider's group map
+      additionalProperties: false
+      required: [value, groupId, groupName, deleted]
+      properties:
+        value:
+          type: string
+          description: A value of the provider's groups claim
+        groupId:
+          type: integer
+          format: int64
+          description: The Healdan group a person with it joins
+        groupName:
+          type: [string, 'null']
+          description: The group's name, as it was if it was deleted
+        deleted:
+          type: boolean
+          description: Whether the group was deleted, so the row goes at the next save
+    SignInProviderChange:
+      type: object
+      description: A provider's page, as its Save sends it
+      additionalProperties: false
+      required: [label, enabled, issuer, clientId, identityClaim, usernameClaim, emailClaim, groupsClaim,
+        linkByEmail, groups]
+      properties:
+        preset:
+          description: The kind, taken only when the save adds the provider; Other when left out
+          oneOf:
+            - $ref: '#/components/schemas/SignInPreset'
+            - type: 'null'
+        label:
+          type: string
+          description: At most 60 characters
+        enabled:
+          type: boolean
+        issuer:
+          type: string
+          description: An `https://` address, at most 1,000 characters
+        clientId:
+          type: string
+          description: At most 255 characters
+        secret:
+          type: [string, 'null']
+          description: |
+            A new client secret, write-only; left out, null or blank keeps
+            the one stored, which a new provider doesn't have
+        identityClaim:
+          type: string
+          description: |
+            A claim that never changes, such as `oid` or `sub`: not `email`,
+            `preferred_username`, `upn`, `unique_name`, `name` or `nickname`
+        usernameClaim:
+          type: string
+        emailClaim:
+          type: string
+        groupsClaim:
+          type: string
+        linkByEmail:
+          type: boolean
+        groups:
+          type: array
+          description: The whole group map; no rows for none
+          items:
+            $ref: '#/components/schemas/SignInGroupMapEntry'
+        newKey:
+          type: [boolean, 'null']
+          description: |
+            True when the administrator, asked after a
+            `409 secret-key-missing`, chose to make a new secret key
+    SignInGroupMapEntry:
+      type: object
+      description: A row of the group map, as Save sends it
+      additionalProperties: false
+      required: [value, groupId]
+      properties:
+        value:
+          type: string
+          description: A value of the provider's groups claim, at most 255 characters
+        groupId:
+          type: integer
+          format: int64
+          description: The group a person with it joins, as `GET /v1/admin/groups` lists them
+    SignInCheck:
+      type: object
+      description: What Check found
+      additionalProperties: false
+      required: [ok, problems, checked]
+      properties:
+        ok:
+          type: boolean
+          description: True if it found no problem
+        problems:
+          type: array
+          description: What's wrong, each in a sentence for the administrator
+          items:
+            type: string
+        checked:
+          type: string
+          format: date-time
+          description: When it ran
+    LinkedPerson:
+      type: object
+      description: A person linked to a provider, as its Linked People tab shows them
+      additionalProperties: false
+      required: [userId, username, name, how, linked, lastSignIn]
+      properties:
+        userId:
+          type: integer
+          format: int64
+        username:
+          type: string
+        name:
+          type: string
+          description: Their first and last name; their username when both are blank
+        how:
+          type: string
+          description: |
+            How they were linked: `email`, to their existing account by its
+            email, or `new`, to an account made at their first sign-in
+          enum: [email, new]
+        linked:
+          type: string
+          format: date-time
+          description: When they were linked
+        lastSignIn:
+          type: [string, 'null']
+          format: date-time
+          description: When they last signed in through the provider; null if they haven't
+    LinkedPersonList:
+      description: A page of the people linked to a provider
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/LinkedPerson'
+      unevaluatedProperties: false
+    UnlinkedPerson:
+      type: object
+      description: A person unlinked from their sign-in provider
+      additionalProperties: false
+      required: [userId, username, name, temporaryPassword]
+      properties:
+        userId:
+          type: integer
+          format: int64
+        username:
+          type: string
+        name:
+          type: string
+          description: Their first and last name; their username when both are blank
+        temporaryPassword:
+          type: [string, 'null']
+          description: |
+            The temporary password, which must be changed at the next
+            sign-in, given in this answer only; null when it was emailed
+    UnlinkedEveryone:
+      type: object
+      description: What Unlink Everyone did
+      additionalProperties: false
+      required: [unlinked]
+      properties:
+        unlinked:
+          type: array
+          description: Each person unlinked; none with nobody linked
+          items:
+            $ref: '#/components/schemas/UnlinkedPerson'
