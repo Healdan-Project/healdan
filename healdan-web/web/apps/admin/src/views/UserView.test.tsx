@@ -24,6 +24,7 @@ import {
   trainees,
   userCheckout,
   userOf,
+  userRow,
   users,
   type FakeApi,
   type Routes,
@@ -100,6 +101,74 @@ describe("A person's page", () => {
     const owned = within(main()).getByRole('link', { name: 'Owner of 3 matters' })
     expect(owned.getAttribute('href')).toBe(`/admin/matters?owner=${helenRow.id}`)
     await expectNoAxeViolations(view.container)
+  })
+
+  it('offers Unlink from their provider where Reset Password would be, to someone who signs in through one, and only to them (spec 7.2)', async () => {
+    const { view } = await openPerson(helenRow.id)
+    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="actions"]') !== null)
+    expect(actions.map((button) => button.textContent)).toEqual(['Edit', 'Unlink from Authentik…', 'Sign Out Everywhere', 'Disable'])
+    expect(isDisabled(action('Unlink from Authentik…'))).toBe(false)
+    await expectNoAxeViolations(view.container)
+    view.unmount()
+    await openPerson(priyaRow.id)
+    expect(within(main()).queryByRole('button', { name: /^Unlink/ })).toBeNull()
+  })
+
+  it("asks before Unlink, naming the person, their address and their devices, then unlinks them, and the page shows a password account", async () => {
+    let linked = true
+    const { api, view } = await openPerson(helenRow.id, {
+      'GET /v1/admin/users/5': () => (linked ? users[helenRow.id] : userOf(userRow({ ...helenRow, signsInWith: { kind: 'password', provider: null } }), { mustChangePassword: true })),
+      'POST /v1/admin/users/5/unlink': () => {
+        linked = false
+        return { userId: 5, username: 'helen', name: 'Helen Ashcombe', temporaryPassword: null } satisfies A['UnlinkedPerson']
+      },
+    })
+    await userEvent.click(action('Unlink from Authentik…')!)
+    const question = await screen.findByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })
+    expect(question.textContent).toContain('Helen Ashcombe will sign in with a password from now on.')
+    expect(question.textContent).toContain(
+      'Healdan emails a temporary password to helen@example.test, signs out the 2 devices they use and removes their API keys. Their documents and groups stay as they are.',
+    )
+    expect(question.textContent).toContain("If it can't be emailed, it's shown here, once.")
+    await expectNoAxeViolations(view.baseElement)
+    // Nothing is sent until it's answered
+    expect(api.callsTo('POST /v1/admin/users/5/unlink')).toHaveLength(0)
+    await userEvent.click(within(question).getByRole('button', { name: 'Unlink' }))
+    expect(await screen.findByText('Unlinked Helen Ashcombe. Their temporary password was emailed to them.')).toBeTruthy()
+    expect(api.callsTo('POST /v1/admin/users/5/unlink')).toHaveLength(1)
+    // The page is asked again: a password account now, with Reset Password where Unlink was, and the focus on it
+    const reset = await within(main()).findByRole('button', { name: 'Reset Password' })
+    expect(action('Unlink from Authentik…')).toBeNull()
+    expect(facts()).toContainEqual(['Signs In With', 'Password, which they must change at their next sign-in'])
+    await waitFor(() => expect(document.activeElement).toBe(reset))
+    // Their devices too, which the unlink signed out
+    expect(api.callsTo('GET /v1/admin/users/5/devices').length).toBeGreaterThan(1)
+  })
+
+  it("shows the temporary password once when it couldn't be emailed, keeping it while the page reads the person again", async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: () => Promise.resolve() } })
+    let linked = true
+    await openPerson(helenRow.id, {
+      'GET /v1/admin/users/5': () => (linked ? users[helenRow.id] : userOf(userRow({ ...helenRow, signsInWith: { kind: 'password', provider: null } }), { mustChangePassword: true })),
+      'POST /v1/admin/users/5/unlink': () => {
+        linked = false
+        return { userId: 5, username: 'helen', name: 'Helen Ashcombe', temporaryPassword: PASSWORD } satisfies A['UnlinkedPerson']
+      },
+    })
+    await userEvent.click(action('Unlink from Authentik…')!)
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })).getByRole('button', { name: 'Unlink' }))
+    const shown = await screen.findByRole('dialog', { name: 'Helen Ashcombe Is Unlinked' })
+    expect(within(shown).getByRole('group', { name: 'Temporary Password' }).textContent).toBe(PASSWORD)
+    // The page reads them again behind it, a password account now, and the password stays until Done
+    await within(screen.getByRole('main', { hidden: true })).findByRole('button', { name: 'Reset Password', hidden: true })
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Helen Ashcombe Is Unlinked' })).toBe(shown)
+    await userEvent.click(within(shown).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.body.textContent).not.toContain(PASSWORD)
+    // Unlink went while the password was shown, so the focus goes to Reset Password, which stands where it was
+    await waitFor(() => expect(document.activeElement).toBe(action('Reset Password')))
+    vi.unstubAllGlobals()
   })
 
   it("greys out what the server would refuse, with its sentence: here the admin account's own, which is the caller's", async () => {

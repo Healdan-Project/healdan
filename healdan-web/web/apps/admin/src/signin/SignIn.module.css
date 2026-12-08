@@ -42,6 +42,15 @@
   font-weight: var(--hd-weight-bold);
 }
 
+/* A provider's row is as high as a row of the app's other lists, its moves' small buttons inside it */
+.table tbody tr {
+  height: var(--row-height);
+}
+
+.table tbody td {
+  padding-block: 0;
+}
+
 /* A row that can be dragged says so to a pointer */
 .table tbody tr[draggable='true'] {
   cursor: grab;

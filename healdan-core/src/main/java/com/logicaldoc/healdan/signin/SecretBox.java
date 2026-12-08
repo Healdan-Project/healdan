@@ -381,9 +381,9 @@ public class SecretBox {
 			log.error("Healdan's secret key file {} is missing or empty, but {} stored {} sealed, so Healdan won't make "
 					+ "a new key, which would leave them unreadable for good. Restore the key file from a backup; "
 					+ "nothing needs restarting. If it's lost for good, enter a sign-in provider's client secret again "
-					+ "on the Sign-In tab of Healdan Settings, or a storage backend's S3 secret on the Storage tab, and "
-					+ "make a new key when it asks, then enter each other provider's client secret and each other "
-					+ "backend's S3 secret again; helpers that signed in through a provider sign in again.",
+					+ "on its page under Sign-In in the Admin app, or a storage backend's S3 secret on its page under "
+					+ "Backends, and make a new key when it asks, then enter each other provider's client secret and "
+					+ "each other backend's S3 secret again; helpers that signed in through a provider sign in again.",
 					keyFile, sealed, sealed == 1 ? "value is" : "values are");
 			throw new KeyMissingException(keyFile, sealed);
 		}
@@ -409,9 +409,10 @@ public class SecretBox {
 		if (sealed > 0)
 			log.warn("Made a new secret key file {}, for a secret an administrator entered, while {} stored {} sealed "
 					+ "with a key that's missing. Those can't be opened: enter each other sign-in provider's client "
-					+ "secret again on the Sign-In tab of Healdan Settings, and each storage backend's S3 secret on the "
-					+ "Storage tab, as those backends fail until then; helpers that signed in through a provider sign "
-					+ "in again at their next check.", keyFile, sealed, sealed == 1 ? "value was" : "values were");
+					+ "secret again on its page under Sign-In in the Admin app, and each storage backend's S3 secret on "
+					+ "its page under Backends, as those backends fail until then; helpers that signed in through a "
+					+ "provider sign in again at their next check.", keyFile, sealed,
+					sealed == 1 ? "value was" : "values were");
 		else
 			log.info("Made the secret key file {}. Back it up with the database.", keyFile);
 		return key;

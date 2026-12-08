@@ -161,8 +161,12 @@ describe("A provider's Details", () => {
     await openProvider('/sign-in/provider?id=entra')
     const save = () => action('Save')!
     expect(isDisabled(save())).toBe(true)
-    await userEvent.type(textbox('Issuer'), 'http://login.example/realm')
+    await userEvent.type(textbox('Issuer'), 'ftp://login.example/realm')
     expect(main().textContent).toContain('The issuer address must start with https://.')
+    // A plain http:// issuer is the server's to judge, as a test stack's sign-in overlay allows one (HEALDAN_SIGNIN_ALLOW_HTTP)
+    await userEvent.clear(textbox('Issuer'))
+    await userEvent.type(textbox('Issuer'), 'http://keycloak:8080/realms/healdan')
+    expect(main().textContent).not.toContain('The issuer address must start with https://.')
     expect(main().textContent).toContain("The client ID can't be empty.")
     expect(main().textContent).toContain("The client secret can't be empty.")
     await userEvent.clear(textbox('Identity Claim'))

@@ -823,6 +823,8 @@ export const adminEnUS = {
   // A person's page (spec 8.7): their details, groups, devices and what they hold, and the actions at its top
   'admin.user.edit': 'Edit',
   'admin.user.resetPassword': 'Reset Password',
+  // For an account linked to a sign-in provider, where Reset Password is for a password account (spec 7.2)
+  'admin.user.unlink': 'Unlink from {provider}…',
   'admin.user.signOut': 'Sign Out Everywhere',
   'admin.user.clearBlock': 'Clear Sign-In Block',
   'admin.user.disable': 'Disable',
@@ -1520,6 +1522,7 @@ export const adminEnUS = {
 
 
   // Sign-In (Stage 2 spec 7.1): the providers people sign in through, in the order of their buttons on the sign-in page
+  'admin.nav.signIn': 'Sign-In',
   'admin.signIn.title': 'Sign-In',
   'admin.signIn.about': 'The providers people sign in through, in the order of their buttons on the sign-in page. A provider\'s button words open its page.',
   'admin.signIn.add': 'Add Provider',
@@ -1742,8 +1745,8 @@ export const adminPlurals = {
     other: 'The group maps of {providers} name {name}: someone who signs in through one of them is put in it, or taken out, at each sign-in there, so a change made here for them is set again at their next sign-in.',
   },
   'admin.group.mappedDelete': {
-    one: "{providers}'s group map names {name}, so it isn't deleted: take it out of the map first, on the Sign-In tab of Healdan Settings in the Classic Interface.",
-    other: "The group maps of {providers} name {name}, so it isn't deleted: take it out of each map first, on the Sign-In tab of Healdan Settings in the Classic Interface.",
+    one: "{providers}'s group map names {name}, so it isn't deleted: take it out of the map first, on the provider's Group Map tab under Sign-In.",
+    other: "The group maps of {providers} name {name}, so it isn't deleted: take it out of each map first, on each provider's Group Map tab under Sign-In.",
   },
   'admin.addMember.mapped': {
     one: "{providers}'s group map names {group}: for someone who signs in through it, their membership is set again at their next sign-in there.",

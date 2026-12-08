@@ -147,8 +147,8 @@ describe("A group's page", () => {
     ).toBeTruthy()
     expect(isDisabled(action('Delete'))).toBe(true)
     expect(isDisabled(action('Rename'))).toBe(false)
-    expect(within(main()).getByText("Authentik's group map names Fee Earners, so it isn't deleted: take it out of the map first, on the Sign-In tab of Healdan Settings in the Classic Interface.")).toBeTruthy()
-    expect(why(action('Delete'))).toBe("Authentik's group map names Fee Earners, so it isn't deleted: take it out of the map first, on the Sign-In tab of Healdan Settings in the Classic Interface.")
+    expect(within(main()).getByText("Authentik's group map names Fee Earners, so it isn't deleted: take it out of the map first, on the provider's Group Map tab under Sign-In.")).toBeTruthy()
+    expect(why(action('Delete'))).toBe("Authentik's group map names Fee Earners, so it isn't deleted: take it out of the map first, on the provider's Group Map tab under Sign-In.")
     expect(action('Rename')?.getAttribute('aria-describedby')).toBeNull()
     await expectNoAxeViolations(view.container)
   })
@@ -507,6 +507,7 @@ describe('The groups a page names', () => {
     expect(within(people).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Users', '/admin/users'],
       ['Groups', '/admin/groups'],
+      ['Sign-In', '/admin/sign-in'],
     ])
     expect(within(people).getByRole('link', { name: 'Groups' }).getAttribute('aria-current')).toBe('page')
   })
