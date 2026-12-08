@@ -7,7 +7,7 @@ Healdan signs people in through any provider that speaks OpenID Connect and meet
 and Authentik have their own pages and presets. For another provider, such as Keycloak, Okta or Zitadel, use the
 **Other** preset, which fills in the usual claim names and leaves the issuer, the client and the group map to you.
 Healdan's own tests sign in against a Keycloak server. **Check**, described in the Admin Guide's
-[Checking a Provider](../../../admin/healdan-settings/#checking-a-provider), tests most of the list for you.
+[Checking a Provider](../../../admin/sign-in/#checking-a-provider), tests most of the list for you.
 
 The examples use `healdan.example` for your Healdan server and `idp.firm.example` for the provider.
 
@@ -54,13 +54,14 @@ person to sign in again. A provider that lets the old token be used again for a 
 
 ## The Claims
 
-The **Other** preset fills in the claims below, and you can change them under **Claims** in the provider's window.
+The **Other** preset fills in the claims below, and you can change them under **Who a Person Is** on the provider's
+page.
 
 | Claim | Preset | What Healdan does with it |
 |---|---|---|
 | Identity | `sub` | names the person at this provider. It must be a text claim that stays the same for a person and differs between people. An email address, a username or any value that can change is the wrong choice: if it changes, Healdan takes the person for someone new. A claim that depends on the app registration, as Entra ID's `sub` does, changes when the registration is made again. It can't be changed in Healdan while any account is linked to the provider |
 | Username | `preferred_username` | the username of a new account. A name that's taken, is `admin`, has a `>` in it, or is more than 255 characters is refused, and the person is told Healdan already has an account with their username. It's used only when the account is made |
-| Email | `email` | the person's email, to link by if **Link by Email** is on, and the account's email. A value without an `@`, or with a space in it, counts as no email |
+| Email | `email` | the person's email, to link by if **Link to an Existing Account by Email** is on, and the account's email. A value without an `@`, or with a space in it, counts as no email |
 | Groups | `groups` | the person's groups, as a list of text values, or a single value. Each is compared, capitals and all, with the **Provider Group** column of the group map |
 
 Healdan also reads `given_name` and `family_name` for a new account's first and last name, and `name` where they're
@@ -70,10 +71,10 @@ name that way, unless a `family_name` comes that the name doesn't end with. The 
 at each sign-in.
 
 **Link by email is off in the preset,** because it makes Healdan trust the email claim to name an account. Healdan
-doesn't read `email_verified`. Turn **Link by Email** on only where administrators set people's emails, or the
-provider has checked them and people can't change them afterwards. While it's off, a person who already has a Healdan
-account isn't linked to it: they get a new account, or are refused if the username is taken. Link by Email can be
-on just while people first sign in, then off again: an account that is linked stays linked.
+doesn't read `email_verified`. Turn **Link to an Existing Account by Email** on only where administrators set people's
+emails, or the provider has checked them and people can't change them afterwards. While it's off, a person who already
+has a Healdan account isn't linked to it: they get a new account, or are refused if the username is taken. Linking by
+email can be on just while people first sign in, then off again: an account that is linked stays linked.
 
 ## Setting It Up
 
@@ -92,20 +93,21 @@ scope. Give the client the claims above, the groups included, in the ID token.
 
 ### Add the Provider in Healdan
 
-On the Sign-In tab of **Administration → Healdan → Settings**, choose **Add**, give the id, and choose the **Other**
-preset. Then fill in:
+In the Admin app, open **Sign-In** under **People** and choose **Add Provider**. Choose the **Other** kind, give the
+ID, and **Continue**. Then fill in, on the provider's page:
 
-| Setting | Value |
+| Field | Value |
 |---|---|
-| Button Label | what the button says, such as **Sign In with Our Provider**. The preset's is **Sign In** |
+| Button's Words | what the button says, such as **Sign In with Our Provider**. The preset's is **Sign In** |
 | Issuer | the provider's issuer address, such as `https://idp.firm.example/realms/firm` |
 | Client ID, Client Secret | from the client you registered |
-| Claims | the names of the claims the provider uses, if they differ from the preset's |
-| Group map | a row for each provider group that may sign in, and the Healdan group it maps to |
+| Who a Person Is | the names of the claims the provider uses, if they differ from the preset's |
+| Group Map tab | a row for each provider group that may sign in, and the Healdan group it maps to |
 
-**Save**, then **Check**. It confirms the issuer and the signing algorithms, that every address is `https://`, that
-the provider takes a client secret at its token endpoint, and that it offers `offline_access`, tests the client ID
-and secret there, and shows the redirect address to compare with the one you registered.
+**Save**, then **Check**, then **Turn On** once it passes (see [Sign-In](../../../admin/sign-in/)). It confirms the
+issuer and the signing algorithms, that every address is `https://`, that the provider takes a client secret at its
+token endpoint, and that it offers `offline_access`, tests the client ID and secret there, and shows the redirect
+address to compare with the one you registered.
 
 ### Try It
 

@@ -19,7 +19,9 @@ import { JobsView } from './views/JobsView'
 import { MattersView, mattersSearch } from './views/MattersView'
 import { MatterView, matterSearch } from './views/MatterView'
 import { SearchIndexView } from './views/SearchIndexView'
+import { ProviderView, providerSearch } from './views/ProviderView'
 import { ServerLogView, serverLogSearch } from './views/ServerLogView'
+import { SignInView } from './views/SignInView'
 import { StoresView, storesSearch } from './views/StoresView'
 import { StoreView, storeSearch } from './views/StoreView'
 import { TemplatesView, templatesSearch } from './views/TemplatesView'
@@ -213,6 +215,20 @@ const searchIndexRoute = createRoute({
   },
 })
 
+// /sign-in: the sign-in providers, in their buttons' order, and the options below them (SignInView); /sign-in/provider, a
+// provider's page, its id, its tab and a new one's kind, until its first save, in the query, never the path, as the id is
+// the administrator's choice (ProviderView), which says itself when the id names no provider
+const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.signIn, component: SignInView })
+
+const providerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.provider,
+  validateSearch: providerSearch,
+  component: function ProviderRoute() {
+    return <ProviderView search={providerRoute.useSearch()} />
+  },
+})
+
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
   clientsRoute,
@@ -234,6 +250,8 @@ const routeTree = rootRoute.addChildren([
   auditRoute,
   jobsRoute,
   searchIndexRoute,
+  signInRoute,
+  providerRoute,
 ])
 
 /**

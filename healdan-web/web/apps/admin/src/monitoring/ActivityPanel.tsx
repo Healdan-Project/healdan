@@ -16,9 +16,12 @@ import styles from './Audit.module.css'
 type A = adminComponents['schemas']
 
 export interface ActivityPanelProps {
-  /** Whose Activity it is: a matter's, by the matter's id, or a person's, by their user id */
-  fixed: { matterId: number } | { userId: number }
-  /** The matter's or the person's name, which names the list */
+  /**
+   * Whose Activity it is: a matter's, by the matter's id, a person's, by their user id, or a sign-in provider's, by its id
+   * (Stage 2 spec 7.1), whose rows are all Administration's
+   */
+  fixed: { matterId: number } | { userId: number } | { provider: string }
+  /** The matter's, the person's or the provider's name, which names the list */
   name: string
 }
 
@@ -33,11 +36,13 @@ interface ActivityFilters {
  * The Activity tab of a matter's page and a person's (spec 8.3, 8.7; P5-R24): the Audit Trail's list with the matter or
  * the person fixed, its filters the kinds (a matter's only those a matter's rows can be) and the days (P5-R33), and no
  * export, which the whole Audit Trail, a link away with the same filters, has. Refresh asks for the list again. The
- * filters are the tab's own, not the page's address.
+ * filters are the tab's own, not the page's address. A sign-in provider's has only the days, as its rows are all
+ * Administration's, and no link to the Audit Trail, whose filters have no provider.
  */
 export function ActivityPanel({ fixed, name }: ActivityPanelProps) {
   const [filters, setFilters] = useState<ActivityFilters>({})
   const ofMatter = 'matterId' in fixed
+  const ofProvider = 'provider' in fixed
   const query = { ...fixed, ...filters }
   const { refresh, refreshing } = useAuditRefresh(query)
   const change = (next: ActivityFilters) => setFilters((now) => ({ ...now, ...next }))
@@ -45,7 +50,7 @@ export function ActivityPanel({ fixed, name }: ActivityPanelProps) {
   return (
     <div className={styles.activity}>
       <div className={styles.activityHead}>
-        <KindsFilter offered={ofMatter ? matterKinds : auditKinds} value={filters.kind ?? []} onChange={(kind) => change({ kind })} />
+        {!ofProvider && <KindsFilter offered={ofMatter ? matterKinds : auditKinds} value={filters.kind ?? []} onChange={(kind) => change({ kind })} />}
         <div className={styles.activityLinks}>
           <Button isPending={refreshing} onPress={refresh}>
             <span className={styles.label}>
@@ -53,9 +58,11 @@ export function ActivityPanel({ fixed, name }: ActivityPanelProps) {
               {t('admin.audit.refresh')}
             </span>
           </Button>
-          <Link to={routes.audit} search={ofMatter ? { kind: filters.kind, matter: fixed.matterId, ...days } : { kind: filters.kind, user: fixed.userId, ...days }} className={styles.link}>
-            {t('admin.activity.inAuditTrail')}
-          </Link>
+          {!ofProvider && (
+            <Link to={routes.audit} search={'matterId' in fixed ? { kind: filters.kind, matter: fixed.matterId, ...days } : { kind: filters.kind, user: fixed.userId, ...days }} className={styles.link}>
+              {t('admin.activity.inAuditTrail')}
+            </Link>
+          )}
         </div>
         <div className={styles.activityDays}>
           <DaysFilter from={filters.from} to={filters.to} onChange={change} />

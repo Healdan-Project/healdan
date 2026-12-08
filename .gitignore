@@ -21,3 +21,6 @@ healdan-web/web/**/*.tsbuildinfo
 # The User app's browser tests (docker/tests/test-web.sh)
 healdan-web/web/e2e-results/
 healdan-web/web/playwright-report/
+
+# Superpowers' brainstorming mockups, kept per session
+.superpowers/

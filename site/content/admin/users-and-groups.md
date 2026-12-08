@@ -36,7 +36,7 @@ there are beside the title, such as "12 People". **New User**, beside the title,
 | Name | their first and last name, or their username when both are blank, with **Read-Only** after a read-only account's |
 | Username | what they sign in with, which never changes |
 | Groups | the groups they're in, but Everyone, which every account but a read-only one is in, and their [personal group](#personal-groups) |
-| Signs In With | **Password**, or the name of the [sign-in provider](../healdan-settings/#sign-in-providers) their account is linked to |
+| Signs In With | **Password**, or the name of the [sign-in provider](../sign-in/) their account is linked to |
 | Status | **Active**; **Disabled**, an account that can't sign in until it's enabled; or **Blocked**, an account whose username [the sign-in throttle](../healdan-settings/#the-sign-in-throttle) has blocked after too many wrong passwords. A disabled account is **Disabled**, blocked or not. Their page says when a block ends |
 | Last Sign-In | when Healdan last opened a session for them, or **Never** |
 | Devices | how many [devices](#devices) are signed in as them |
@@ -80,17 +80,19 @@ going back to the list, and their status beside the name: **Active**, **Disabled
 block ends. The Admin app's find opens it too. Beside the name are its actions:
 
 - **Edit:** their names, email, language and time zone. See [Edit](#edit).
-- **Reset Password**, for a password account only: an account that signs in through a provider isn't offered it. See
-  [Reset Password](#reset-password).
+- **Reset Password**, for a password account only. See [Reset Password](#reset-password).
+- **Unlink from Authentik…** (with the provider's name), in its place for an account that signs in through a provider.
+  See [Unlink](#unlink).
 - **Sign Out Everywhere:** see [Sign Out Everywhere](#sign-out-everywhere).
 - **Clear Sign-In Block**, while they're **Blocked**: see [Clear Sign-In Block](#clear-sign-in-block).
 - **Disable**, or **Enable** for a disabled account: see [Disable and Enable](#disable-and-enable).
 
 **Disable**, **Sign Out Everywhere** and **Reset Password** ask first, and **Enable** and **Clear Sign-In Block**,
-which take nothing away, don't. Where Healdan would refuse one of them, it's greyed out, and the page says why under
-the actions, in Healdan's own words, such as "You can't disable your own account." on yours: see
-[What Healdan Refuses](#what-healdan-refuses). Should something change meanwhile, Healdan's refusal shows when you try,
-under the actions, until you open a dialog or their status changes.
+which take nothing away, don't. Where Healdan would refuse one of these, it's greyed out, and the page says why under
+the actions, in Healdan's own words, such as "You can't disable your own account." on yours: see [What Healdan
+Refuses](#what-healdan-refuses). Should something change meanwhile, Healdan's refusal shows when you try, under the
+actions, until you open a dialog or their status changes. **Unlink** is offered only for an account that signs in
+through a provider. It's never greyed out, and it asks first.
 
 Below them are two tabs, **Overview** and **Activity**. The page's address keeps the tab, so a reload or a copied
 link opens the same one.
@@ -214,21 +216,21 @@ while its window is open: never in the page's address or the browser's storage.
 
 ### People Who Sign In Through a Provider
 
-While a [sign-in provider](../healdan-settings/#sign-in-providers) is on, New User says that people who sign in through
-it needn't be added: their account is made at their first sign-in there, with the groups the provider's group map
-gives them, and you adjust it on their page from then on. It also says that where a provider links accounts by email,
+While a [sign-in provider](../sign-in/) is on, New User says that people who sign in through it needn't be added:
+their account is made at their first sign-in there, with the groups the provider's group map gives them, and you
+adjust it on their page from then on. It also says that where a provider links accounts by email,
 an account made here with the same email is linked to theirs at that sign-in.
 
 ### Adding Someone Before Their First Provider Sign-In
 
 To have someone's account ready before their first sign-in through a provider, with its groups, grants or matters set
 up, make it with New User, with the email the provider has for them. It's a password account until then. With the
-provider's **Link by Email** on, as in the Entra ID preset, their first sign-in through it links the account and
-removes its password: see [Which Account a Sign-In Is](../healdan-settings/#which-account-a-sign-in-is). Their
-provider groups must still map to a Healdan group, or that sign-in is refused. Groups the map doesn't name stay as you
-set them.
+provider's **Link to an Existing Account by Email** on, as in the Entra ID preset, their first sign-in through it
+links the account and removes its password: see [Which Account a Sign-In Is](../sign-in/#which-account-a-sign-in-is).
+Their provider groups must still map to a Healdan group, or that sign-in is refused. Groups the map doesn't name stay
+as you set them.
 
-With **Link by Email** off, as in the Authentik preset, don't add them ahead: their first sign-in through the provider
+With it off, as in the Authentik preset, don't add them ahead: their first sign-in through the provider
 doesn't link the account you made. It makes them a second account, or is refused when yours has the username the
 provider gives them.
 
@@ -264,11 +266,22 @@ password, until it's deleted, and only they can delete it. Have them delete any 
 
 - **An account that signs in through a provider** has no password in Healdan, so its page doesn't offer
   **Reset Password**, and Healdan refuses a reset for it. Use [Sign Out Everywhere](#sign-out-everywhere) to sign it
-  out.
+  out, or [Unlink](#unlink) to make it a password account.
 - **Your own account** isn't reset here: **Reset Password** is greyed out on your page, with "Change your own password
   from your person menu." You change it as anyone does, in
   [Your Profile and Password](../../user/getting-started/your-profile-and-password/).
 - **Another administrator** can reset the `admin` account's password.
+
+## Unlink
+
+**Unlink from Authentik…**, on the page of someone who signs in through a provider (Authentik here), makes theirs a
+password account. It asks first, "Unlink Ann Lee from Authentik?", and says what happens: they sign in with a
+password from now on; Healdan emails a temporary password to their address, signs out the devices they use and
+removes their API keys; and their documents and groups stay as they are. If the password can't be emailed, it's shown
+once, as Reset Password shows one, and only **Done** closes it. Their page then shows a password account, with
+**Reset Password** where **Unlink** was. Unlinking keeps the account, its documents and its groups, and the link as a
+record; the provider's **Linked People** tab unlinks people too, one at a time or everyone at once. See the
+Sign-In page's [Unlinking](../sign-in/#unlinking).
 
 ## Sign Out Everywhere
 
@@ -423,8 +436,8 @@ deleted, and that it can't be undone. **Delete Group** then takes every member o
 back to the Groups list. **Delete** is greyed out, with why, for:
 
 - **a fixed group:** `admin`, `guest`, `publisher` and Everyone are never deleted;
-- **a group a sign-in provider's group map names:** take it out of the map first, in the provider's window on
-  [Healdan Settings' Sign-In tab](../healdan-settings/#the-group-map-and-its-gate) in the Classic Interface;
+- **a group a sign-in provider's group map names:** take it out of the map first, on the provider's **Group Map** tab
+  under [Sign-In](../sign-in/#the-group-map-and-its-gate);
 - **a group whose name is too long to keep once it's deleted,** a name of more than 200 characters given elsewhere:
   rename it to no more characters than the page says, then delete it.
 
@@ -465,7 +478,7 @@ add a group they're in.
 
 ### A Group a Sign-In Provider Maps
 
-A group a [provider's group map](../healdan-settings/#the-group-map-and-its-gate) names is the provider's to decide for
+A group a [provider's group map](../sign-in/#the-group-map-and-its-gate) names is the provider's to decide for
 the people who sign in through it. At each of their sign-ins there, they're put in it when one of their provider groups
 maps to it, and taken out when none does. So a change you make to such a person's membership of it lasts only until
 their next sign-in. The group's page names the providers whose map names it, and it can't be deleted while one does.
@@ -477,8 +490,9 @@ Healdan records each change made here, with who made it, when and from where:
 
 - **a person** added, with every detail set and their groups; edited, with each detail before and after; disabled;
   enabled; given a temporary password, with whether it was emailed, but never the password; signed out everywhere,
-  with how many sessions and devices; their sign-in block cleared; their groups changed, before and after; and one of
-  their devices revoked, by its name;
+  with how many sessions and devices; their sign-in block cleared; their groups changed, before and after; one of
+  their devices revoked, by its name; and unlinked from their sign-in provider, a row the provider's **Activity** tab
+  shows too;
 - **a group** made, with its name and description; renamed or given a new description, before and after; deleted; and
   given a member or losing one.
 
@@ -498,6 +512,5 @@ The Classic Interface's **Administration → Access Control** still has:
   deletes an account: disable it instead, which keeps it out and keeps everything it did with its name.
 - **A password of your choosing:** its user editor sets one. The Admin app gives only temporary ones.
 
-**Unlinking an account from its sign-in provider** is in the provider's window, on Healdan Settings' **Sign-In** tab:
-see [Linked Accounts](../healdan-settings/#linked-accounts). Everyone signed in to the web page is listed on the
-**Sessions** tab of [System Information](../system/system-information/).
+Everyone signed in to the web page is listed on the **Sessions** tab of
+[System Information](../system/system-information/).

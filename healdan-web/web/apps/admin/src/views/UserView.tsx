@@ -21,6 +21,8 @@ import { peopleChanged, personChanged, useUser, useUserOptions } from '../people
 import { ResetPasswordDialog } from '../people/ResetPasswordDialog'
 import { StaleNote } from '../people/StaleNote'
 import { providerOf, statusDot, statusWords } from '../people/text'
+import { providerName } from '../signin/text'
+import { UnlinkDialog } from '../signin/UnlinkDialog'
 import { mattersInSentence } from '../stores/text'
 import { plural, t } from '../strings'
 import { EditsContext, type EditState } from '../workspace/edits'
@@ -46,15 +48,15 @@ export function userSearch(search: Record<string, unknown>): UserSearch {
 }
 
 /**
- * A person's page, at /admin/users/{id} (spec 8.7): their name and status; Edit, Reset Password (for a password account),
- * Sign Out Everywhere, Clear Sign-In Block (while blocked), and Disable or Enable; then, in the Overview tab, their
- * details, their groups, their signed-in devices and what they hold (check-outs, and the matters they own, in the Matters
- * list), and in the Activity tab what they did and what was done to them (P4-R4, P5-R10), the tab in the address. An
- * action the server would refuse is greyed out, with the server's sentence under the actions (`refusals`), which describes
- * it; its own refusal still shows, for a change made meanwhile, until a dialog opens or the person's status changes.
- * Disable and Sign Out Everywhere ask first. While a new read fails, the page and any dialog open on it stay, with a note
- * that it couldn't refresh (P4-R15). An address that names nobody, or a deleted or system account, says so in the app's
- * words.
+ * A person's page, at /admin/users/{id} (spec 8.7): their name and status; Edit, Reset Password (for a password
+ * account) or Unlink from their provider (for an account linked to one, Stage 2 spec 7.2), Sign Out Everywhere, Clear
+ * Sign-In Block (while blocked), and Disable or Enable; then, in the Overview tab, their details, their groups, their
+ * signed-in devices and what they hold (check-outs, and the matters they own, in the Matters list), and in the Activity
+ * tab what they did and what was done to them (P4-R4, P5-R10), the tab in the address. An action the server would
+ * refuse is greyed out, with the server's sentence under the actions (`refusals`), which describes it; its own refusal
+ * still shows, for a change made meanwhile, until a dialog opens or the person's status changes. Disable, Sign Out
+ * Everywhere and Unlink ask first. While a new read fails, the page and any dialog open on it stay, with a note that it
+ * couldn't refresh (P4-R15). An address that names nobody, or a deleted or system account, says so in the app's words.
  */
 export function UserView({ id, search = {} }: { id: string; search?: UserSearch }) {
   const userId = idFrom(id)
@@ -127,6 +129,7 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   const devicesHeading = useRef<HTMLHeadingElement>(null)
   const holdsHeading = useRef<HTMLHeadingElement>(null)
   const signOutButton = useRef<HTMLButtonElement>(null)
+  const resetButton = useRef<HTMLButtonElement>(null)
   // Clear Sign-In Block goes once the person isn't blocked, so the focus it had goes to the action before it
   useFocusWhenGone(person.status !== 'blocked', signOutButton)
   const why = { enable: useId(), disable: useId(), resetPassword: useId() }
@@ -137,6 +140,11 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
     setOpen(dialog)
   }
   const provider = providerOf(person)
+  // The provider Unlink was opened for, kept while its dialog is open: once unlinked, a new read of the person names
+  // none, and a temporary password still to be shown stays with the dialog
+  const [unlinkFrom, setUnlinkFrom] = useState<A['ProviderBrief']>()
+  // Once they're unlinked and the dialog has gone, Unlink has gone too, and Reset Password stands where it was
+  useFocusWhenGone(provider === undefined && unlinkFrom === undefined, resetButton)
   const disabled = person.status === 'disabled'
   // Where the groups stand (edits.ts), so leaving the page over a change unsaved, or a save on its way, asks first
   const parts = useRef(new Map<string, EditState>())
@@ -217,10 +225,19 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
           <Button onPress={() => show('edit')}>
             <Action icon="pencil">{t('admin.user.edit')}</Action>
           </Button>
-          {/* A provider account has no password in Healdan to reset (spec 8.7) */}
-          {provider === undefined && (
-            <Button isDisabled={person.refusals.resetPassword !== null} aria-describedby={describedBy('resetPassword')} onPress={() => show('reset')}>
+          {/* A provider account has no password in Healdan to reset (spec 8.7): it's unlinked instead (Stage 2 spec 7.2) */}
+          {provider === undefined ? (
+            <Button ref={resetButton} isDisabled={person.refusals.resetPassword !== null} aria-describedby={describedBy('resetPassword')} onPress={() => show('reset')}>
               <Action icon="key">{t('admin.user.resetPassword')}</Action>
+            </Button>
+          ) : (
+            <Button
+              onPress={() => {
+                setFailure(undefined)
+                setUnlinkFrom(provider)
+              }}
+            >
+              <Action icon="unlink">{t('admin.user.unlink', { provider: providerName(provider.label) })}</Action>
             </Button>
           )}
           <Button ref={signOutButton} onPress={() => show('signOut')}>
@@ -310,6 +327,9 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
       <LeavePageQuestion standing={standing} name={person.name} changing={changing} />
       {open === 'edit' && <EditUserDialog person={person} onClose={close} />}
       {open === 'reset' && <ResetPasswordDialog person={person} onClose={close} />}
+      {unlinkFrom !== undefined && (
+        <UnlinkDialog person={{ id: person.id, name: person.name, email: person.email, devices: person.devices }} provider={unlinkFrom} onDone={() => setUnlinkFrom(undefined)} />
+      )}
       {open === 'disable' && (
         <Confirm title={t('admin.disableUser.title', { name: person.name })} confirm={t('admin.disableUser.confirm')} run={disable} onClose={close}>
           <p className={styles.line}>{t('admin.disableUser.line')}</p>

@@ -1492,8 +1492,9 @@ A change is checked in one order, and a refusal changes nothing:
 
 Beside `401` and the two `403`s above, these are the only problems the admin routes answer, but for the Storage
 routes' two (see [Storage](#storage)): `503 storage-unavailable`, on a server without Healdan's storage module, after a
-body that isn't the JSON expected and before anything else, and `409 secret-key-missing`; and Try Again's
-`503 storage-unreachable` (see [Search Index](#search-index)). A create that loses a
+body that isn't the JSON expected and before anything else, and `409 secret-key-missing`, which a sign-in provider's
+save answers too; the Sign-In routes' `409 provider-linked` and `409 not-linked` (see [Sign-In](#sign-in)); and Try
+Again's `503 storage-unreachable` (see [Search Index](#search-index)). A create that loses a
 race for its number, of two creates of one client number, or of one number in one client's matters, at the same
 moment, is answered as a number already used, `409 refused` with the same sentence: the database's unique index
 refuses the second, and the server asks the number's check again once the first has committed.
@@ -1995,6 +1996,13 @@ The routes:
   `device`, `deviceId` and `app`. Documents only locked aren't listed. The Admin app releases one with the public
   `DELETE /v1/documents/{n}/checkout`, which an administrator may call on anyone's check-out; for the caller's own,
   held on a computer, it sends that computer's `deviceId` as `elsewhere`, as the route asks of a check-out's holder.
+- **`POST /v1/admin/users/{id}/unlink`**, with no body, unlinks a person from their sign-in provider, as the
+  provider's Linked People tab does (see [Sign-In](#sign-in)): they sign in with a password from now on. They get a
+  temporary password, emailed to them when outgoing email is set up and can reach them; their device tokens are
+  revoked, their LogicalDOC API keys removed and their sessions on this server closed; their documents and groups
+  stay. It answers `UnlinkedPerson`, `{ "userId", "username", "name", "temporaryPassword" }`, the password null when it
+  was emailed, and in this answer only. A person who isn't linked is `409 not-linked`. It's in the People area, but
+  recorded in the Sign-In area, aimed at the provider, as `sign-in-provider.account-unlinked`.
 - **`GET /v1/admin/groups?q=`**: a page of groups, without people's own, in the order `sort` (`name`, the default,
   `description` or `members`) and `order` (`asc` or `desc`) give, text ignoring case and the whitespace at either end, ties by name and a group with no
   description last either way, each with `id`, `name`, `description` (null for none), `members` (its people, disabled
@@ -2023,6 +2031,78 @@ The routes:
   before the group's `404`.
 - **`PUT`** and **`DELETE /v1/admin/groups/{id}/members/{userId}`** add and remove one person, and answer `204`: the
   group's `404` first, then the person's, then the change that would change nothing, then the refusals above.
+
+### Sign-In
+
+The Sign-In area's routes, for the Sign-In screen and a provider's page (see the Admin Guide's
+[Sign-In](../../admin/sign-in/)). Every rule and sentence is the one the Classic Interface's Sign-In tab gives, through
+the same classes, so the two can't disagree while both exist. A provider is named by its id, which is in its redirect
+address and never changes: lower-case letters, digits and hyphens, at most 32 characters, and not `done`, `password`
+or `recheck`.
+
+- **A client secret is write-only.** No answer holds it, only whether one is stored (`hasSecret`), and no problem
+  quotes what a request sent as one. It's recorded only as changed.
+- **The codes,** beside `refused`: `422 validation` with the field `id` coded `invalid` (not an id), `id-reserved` (one
+  of Healdan's own) or `id-taken` (a provider has it, or settings are kept under it); `409 provider-linked`, for
+  removing a provider, or changing its identity claim, or its issuer address but for the slashes it ends with, while
+  people are linked to it; `409 not-linked`, for unlinking someone who isn't linked; and `409 secret-key-missing`, with
+  `sealed`, as the Storage routes answer it, for a client secret typed while Healdan's secret key file is missing and
+  stored values are sealed with it. Any other rule is `409 refused`, with its sentence in `detail`.
+- **Each change is recorded** in the Sign-In area: a provider's aimed at it (`sign-in-provider`), named by its id, as
+  `sign-in-provider.added` (every field set), `.changed` (what changed, turning it on or off included), `.checked`
+  (whether it passed), `.removed` and `.account-unlinked` (the person as `account`), and the options' and the order's
+  as `sign-in.options-changed` and `sign-in.order-changed`. A change that changes nothing isn't recorded.
+
+The routes:
+
+- **`GET /v1/admin/sign-in`** is the screen (`SignInScreen`): `providers`, in the order of their buttons, each
+  (`SignInProviderRow`) with `id`, `preset` (`entra`, `authentik` or `other`), `label`, `enabled`, `hasSecret`,
+  `linked` (how many people), and its last Check's `checked` and `checkedOk`, both null when it hasn't run since the
+  connection last changed; `options` (`SignInOptions`: `passwordLabel`, `adminAlert` and `recipients`, usernames); and
+  `outgoingEmail`, whether outgoing email is set up, which the alert needs.
+- **`PUT /v1/admin/sign-in/options`** with `{ "passwordLabel", "adminAlert", "recipients" }` saves both forms, all or
+  none, and answers the screen. A null recipient is `400`; each member missing, and `passwordLabel` blank, `422
+  required`; a label too long, a recipient that isn't a person, and the alert on with nobody to get it `409 refused`.
+  A blank recipient is left out, and one named twice kept once.
+- **`PUT /v1/admin/sign-in/order`** with `{ "ids" }` puts the buttons in that order, a provider it leaves out after the
+  others in its old order, and answers the screen. A null id is `400`, `ids` missing `422 required`, and an id no
+  provider has or one named twice `409 refused`.
+- **`POST /v1/admin/sign-in/providers`** with `{ "id", "preset" }` is Add Provider's first step: a new provider's page
+  (`SignInProvider`), filled from the preset and off, answered `200` with nothing stored or recorded. `422` for either
+  missing (`required`), a preset that isn't one (`invalid`), then the id's codes above.
+- **`GET /v1/admin/sign-in/providers/{id}`** is a provider's page, `SignInProvider`: `id`, `preset`, `label`,
+  `enabled`, `issuer` and `clientId` (null until set), `hasSecret`, `identityClaim`, `usernameClaim`, `emailClaim`,
+  `groupsClaim`, `linkByEmail`, `groups` (its group map, each row `{ "value", "groupId", "groupName", "deleted" }`, a
+  deleted group's row marked), `linked`, `checked` and `checkedOk`, `redirect`, the redirect address, with
+  `redirectGuessed` true when Healdan has no public address and it was made from the request's, and `httpAllowed`,
+  whether a plain `http://` issuer is taken (only where `HEALDAN_SIGNIN_ALLOW_HTTP` is set, as on a test stack), so a
+  page can say before Save that one would be refused. `POST` and `PUT` answer the same page.
+- **`PUT /v1/admin/sign-in/providers/{id}`** saves the page and its group map, all or none, and answers it as saved.
+  With `adding` true, a new provider's first save, it adds the provider; any other save changes a provider that
+  exists, so a page left open never adds again a provider someone removed, or changes one someone added under its id.
+  Its body (`SignInProviderChange`) is the page's `label`, `enabled`, `issuer`, `clientId`, the four claims,
+  `linkByEmail` and `groups` (`{ "value", "groupId" }` each), with `secret`, which left out, null or blank keeps the
+  one stored, `preset`, read only when the save adds the provider, `newKey`, true to make a new secret key after
+  `409 secret-key-missing`, and `adding`. A null map row or one with no `groupId` is `400`; a save that doesn't add,
+  of an id no provider has, `404`; each member missing or blank but those four `422 required`, `secret` too when the
+  save adds the provider, and, when it does, the id's codes, `id-taken` for an id a provider has meanwhile;
+  `409 provider-linked` and `secret-key-missing` as above; and the Sign-In tab's
+  other rules, such as an identity claim people can change, an issuer that isn't `https://` (unless `httpAllowed`), a
+  value too long or a map row naming a person's own group, `409 refused`. A save that changes the issuer, the client
+  id or the secret forgets the last Check.
+- **`DELETE /v1/admin/sign-in/providers/{id}`** removes the provider, its settings, its last Check and its group map,
+  and answers `204`; the records of who it linked stay. `409 provider-linked` while anyone is linked.
+- **`POST /v1/admin/sign-in/providers/{id}/check`**, with no body, is Check: it asks the provider, with the saved
+  values and the redirect address the sign-in pages send, whether a sign-in through it would work, keeps when it ran
+  and whether it passed, and answers `SignInCheck`, `{ "ok", "problems", "checked" }`, each problem a sentence.
+- **`GET /v1/admin/sign-in/providers/{id}/linked`** is a page of the people linked to it, by username
+  (`LinkedPerson`: `userId`, `username`, `name`, `how`, `email` or `new`, `linked`, and `lastSignIn`, null for
+  none), with `q`, the people whose username or name holds it, in any case, trimmed, and `offset` and `limit`, whose
+  `400` comes before the provider's `404`.
+- **`POST /v1/admin/sign-in/providers/{id}/unlink-all`**, with no body, unlinks everyone linked to it, each as
+  `POST /v1/admin/users/{id}/unlink` does and recorded alike, and answers `UnlinkedEveryone`, `{ "unlinked" }`, each
+  an `UnlinkedPerson`.
+- An id no provider has is `404` on every route but a `PUT` with `adding` true, which adds one.
 
 ### Monitoring
 
@@ -2079,35 +2159,35 @@ changes nothing, and anything that only reads, a log's download and the export i
   attachment named after the log's file and the time, in UTC, such as `dms-20261122-104107.zip`. It's `no-store`, as
   the files hold what the server logged, and a `HEAD` answers the headers and reads no file.
 - **`GET /v1/admin/audit`** is a page of the Audit Trail (`AuditPage`: `items`, `nextCursor` and `readBackTo`), newest
-  first, from
-  LogicalDOC's history of documents, folders and accounts, the administration record, and the record of storage
-  backends' recovery keys shown and entered, a showing through the Admin app being one row, the administration
+  first, from LogicalDOC's history of documents, folders and accounts, the administration record, and the record of
+  storage backends' recovery keys shown and entered, a showing through the Admin app being one row, the administration
   record's. A row (`AuditRow`) has `id`, `when`, `who` (the person's name now, or, where no account has the row's
   user, the person as the row kept them: their name at the time in LogicalDOC's history, their username in Healdan's
   records), `kind` (`sign-in`, `document`, `folder`, `user` or `administration`), `event` (the stored key) and `what`
   (its words, in US English, true whoever did it), `detail` (one line), `from` (the address), `docNumber` and
-  `folderId` where it names one, and an administration row's `changes`, each `{ "before", "after" }`, or
-  `{ "secret": true }` with no value. On a `user` row, `who` is the person who made the change, where the row names
-  them, as a change made in the Admin app does, and null where it doesn't, and `detail` is the account, as the
-  administration record names a person, then, for an account created, changed, disabled, enabled or deleted, a
-  password changed, an API key made, a sign-in as another account, a change of who can sign in as it, or a legal
-  notice confirmed, the note LogicalDOC kept, cut to 300 characters, as
-  `Sam Okafor (sokafor): By admin in the Admin app`. A failed sign-in for a username no account has has `who` null and
-  the detail `Unknown username`: what was typed is never answered, exported or compared. The filters all
-  apply together: `kind`, repeated; `userId`, the rows the person did and those about them, which a person's Activity
-  tab is; `matterId`, the document and folder rows of the matter's folders, those in the Trash included, and the
-  administration rows aimed at the matter or at a folder or search folder in it, which a matter's Activity tab is;
-  `docNumber`; `from` and `to`, days in `zone` (the server's without it); and `q`, on a file name, a folder's path, a
-  target's name, an address, or the person as the row kept them (their username, and in LogicalDOC's history their
-  name at the time), never a name read now. A page holds at most `limit` rows, 200 at most, and where no index
-  serves the filter it reads each source only so far, so it can hold fewer, or none, and still have a `nextCursor`,
-  which goes back as `cursor`, with the same filters, for the rows after it. It's null once every source has been read
-  to its end, and there's no total. `readBackTo` says how far back the reading has reached: every row the filters keep
-  that's newer has been given, on this page or an earlier one, and the next page's rows are no newer; it's null when
-  `nextCursor` is. A `kind`, a `zone`, a `limit` or a `cursor` that isn't one of these, a `userId`, `matterId` or
-  `docNumber` that isn't a whole number from 0 up, and a day that isn't one of the years 0001 to 9999 written as
-  `2026-11-22`, are `400`; an id or a doc # that names nothing keeps no row, `0` included, and so does a `to` before
-  `from`.
+  `folderId` where it names one, and an administration row's `changes`, each `{ "before", "after" }`, or `{ "secret":
+  true }` with no value. On a `user` row, `who` is the person who made the change, where the row names them, as a
+  change made in the Admin app does, and null where it doesn't, and `detail` is the account, as the administration
+  record names a person, then, for an account created, changed, disabled, enabled or deleted, a password changed, an
+  API key made, a sign-in as another account, a change of who can sign in as it, or a legal notice confirmed, the note
+  LogicalDOC kept, cut to 300 characters, as `Sam Okafor (sokafor): By admin in the Admin app`. A failed sign-in for a
+  username no account has has `who` null and the detail `Unknown username`: what was typed is never answered, exported
+  or compared. The filters all apply together: `kind`, repeated; `userId`, the rows the person did and those about
+  them, which a person's Activity tab is; `matterId`, the document and folder rows of the matter's folders, those in
+  the Trash included, and the administration rows aimed at the matter or at a folder or search folder in it, which a
+  matter's Activity tab is; `docNumber`; `provider`, a sign-in provider's id, the administration rows aimed at it
+  alone, which a provider's Activity tab is, and never with `userId`, `matterId` or `docNumber`; `from` and `to`, days
+  in `zone` (the server's without it); and `q`, on a file name, a folder's path, a target's name, an address, or the
+  person as the row kept them (their username, and in LogicalDOC's history their name at the time), never a name read
+  now. A page holds at most `limit` rows, 200 at most, and where no index serves the filter it reads each source only
+  so far, so it can hold fewer, or none, and still have a `nextCursor`, which goes back as `cursor`, with the same
+  filters, for the rows after it. It's null once every source has been read to its end, and there's no total.
+  `readBackTo` says how far back the reading has reached: every row the filters keep that's newer has been given, on
+  this page or an earlier one, and the next page's rows are no newer; it's null when `nextCursor` is. A `kind`, a
+  `zone`, a `limit` or a `cursor` that isn't one of these, a `userId`, `matterId` or `docNumber` that isn't a whole
+  number from 0 up, a `provider` that isn't a provider's id or comes with one of those three, and a day that isn't one
+  of the years 0001 to 9999 written as `2026-11-22`, are `400`; an id or a doc # that names nothing keeps no row, `0`
+  included, and so do a provider's id no provider has, a removed one's included, and a `to` before `from`.
 - **`GET /v1/admin/audit/export`** is the rows the same filters keep, newest first, as CSV (`text/csv;charset=utf-8`),
   streamed: UTF-8 with a byte order mark, its lines ending in CR LF, with the columns Time (UTC, ISO 8601, to the
   millisecond), Who, Kind, What, Detail, From and Changes (`name: before → after`, `(none)` for no value, and a secret

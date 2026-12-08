@@ -176,6 +176,14 @@ public final class AuditWords {
 		words("group.deleted", "Deleted a group");
 		words("group.member-added", "Added a member to a group");
 		words("group.member-removed", "Removed a member from a group");
+		// Sign-In
+		words("sign-in-provider.added", "Added a sign-in provider");
+		words("sign-in-provider.changed", "Changed a sign-in provider");
+		words("sign-in-provider.removed", "Removed a sign-in provider");
+		words("sign-in-provider.checked", "Checked a sign-in provider");
+		words("sign-in-provider.account-unlinked", "Unlinked a person from a sign-in provider");
+		words("sign-in.options-changed", "Changed the sign-in options");
+		words("sign-in.order-changed", "Changed the order of the sign-in buttons");
 		// Monitoring
 		words("error.resolved", "Marked an error resolved");
 		words("error.reopened", "Marked an error unresolved");

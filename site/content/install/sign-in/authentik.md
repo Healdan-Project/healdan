@@ -23,7 +23,7 @@ provider's id in Healdan.
    - Set the client type to **Confidential**.
    - Under **Redirect URIs**, enter `https://healdan.example/api/signin/authentik/callback`, as an exact match, not
      a regular expression. That is your server's address, then `/api/signin/`, the provider's id and `/callback`.
-     Healdan's Sign-In tab shows the address it builds, so compare them letter for letter. The helper's sign-in
+     The provider's page in Healdan shows the address it builds, so compare them letter for letter. The helper's sign-in
      uses this one address too.
 4. Create the application. Open its provider and copy the **Client ID** and **Client Secret**.
 
@@ -35,8 +35,8 @@ address, which is that issuer followed by `.well-known/openid-configuration`.
 
 On the provider, set **Signing Key** to an RSA or EC certificate, such as Authentik's own self-signed one or one you
 add under **System → Certificates**. Never leave it empty. Without a signing key, Authentik signs ID tokens with an
-HMAC made from the client secret and publishes no keys, and Healdan refuses ID tokens signed that way. **Check** in
-Healdan's Sign-In tab says so when that is the problem.
+HMAC made from the client secret and publishes no keys, and Healdan refuses ID tokens signed that way. **Check**, on
+the provider's page in Healdan, says so when that is the problem.
 
 ### Add the offline_access Scope Mapping
 
@@ -80,37 +80,37 @@ On a release without **Files**, upload the icon in the application's **Icon** fi
 
 ### Stop People Changing Their Own Email
 
-The Authentik preset leaves **Link by Email** off. Link by Email links a person to the Healdan account that has their
-email, so a person who can set their own email at Authentik to someone else's could be linked to that someone's
-account. Before you turn it on:
+The Authentik preset leaves **Link to an Existing Account by Email** off. Linking by email links a person to the
+Healdan account that has their email, so a person who can set their own email at Authentik to someone else's could be
+linked to that someone's account. Before you turn it on:
 
 1. Go to **System → Settings** and check that **Allow users to change email** is off. Authentik's current
    documentation gives it as off to begin with, but an instance from an older release, or one an administrator has
    changed, may allow it.
 2. Check that no flow or other route on your Authentik lets people edit their email.
 
-Then you can turn **Link by Email** on in Healdan, to link the accounts people already have. You can turn it off again
-once they've signed in: an account that's linked stays linked, and only a first sign-in uses the switch. With it off,
-a person who already has a Healdan account is not linked to it. They get a new account, named from their Authentik
-username, or are refused if Healdan already has an account with that name.
+Then you can turn **Link to an Existing Account by Email** on in Healdan, to link the accounts people already have.
+You can turn it off again once they've signed in: an account that's linked stays linked, and only a first sign-in uses
+the switch. With it off, a person who already has a Healdan account is not linked to it. They get a new account, named
+from their Authentik username, or are refused if Healdan already has an account with that name.
 
 ### Add the Provider in Healdan
 
-On the Sign-In tab of **Administration → Healdan → Settings**, choose **Add**, give the id `authentik`, and choose the
-**Authentik** preset. Then fill in:
+In the Admin app, open **Sign-In** under **People** and choose **Add Provider**. Choose the **Authentik** kind, keep
+the ID `authentik` it suggests, and **Continue**. Then fill in, on the provider's page:
 
-| Setting | Value |
+| Field | Value |
 |---|---|
 | Issuer | `https://auth.firm.example/application/o/healdan/`, exactly as Authentik's provider page gives it, the final slash included |
 | Client ID | the provider's **Client ID** |
 | Client Secret | the provider's **Client Secret** |
-| Group map | a row for each Authentik group that may sign in: its name, and the Healdan group it maps to |
+| Group Map tab | a row for each Authentik group that may sign in: its name, and the Healdan group it maps to |
 
-**Save**, then **Check**. Check confirms the issuer, that Authentik signs with RSA or EC, and that it offers
-`offline_access`, tries the client ID and secret at Authentik's token endpoint, and shows the redirect address to
-compare with the one you registered. If it says Authentik refused the client secret, copy the **Client Secret**
-again, and compare the redirect address with the one under **Redirect URIs**: Authentik refuses the client for
-either.
+**Save**, then **Check**, then **Turn On** once it passes (see [Sign-In](../../../admin/sign-in/)). Check confirms the
+issuer, that Authentik signs with RSA or EC, and that it offers `offline_access`, tries the client ID and secret at
+Authentik's token endpoint, and shows the redirect address to compare with the one you registered. If it says
+Authentik refused the client secret, copy the **Client Secret** again, and compare the redirect address with the one
+under **Redirect URIs**: Authentik refuses the client for either.
 
 {{% /steps %}}
 
@@ -120,12 +120,12 @@ The preset fills in these, which you can leave as they are:
 
 | Setting | Value | Why |
 |---|---|---|
-| Button Label | Sign In with Authentik | what the button says |
+| Button's Words | Sign In with Authentik | what the button says |
 | Identity Claim | `sub` | by default a hash of the person's Authentik user id, which doesn't change |
 | Username Claim | `preferred_username` | the username of a new account: the person's Authentik username |
-| Email Claim | `email` | the email to link by, if **Link by Email** is on, and for the account |
+| Email Claim | `email` | the email to link by, if linking by email is on, and for the account |
 | Groups Claim | `groups` | where the group names are |
-| Link by Email | off | people may be able to change their own email: see above |
+| Link to an Existing Account by Email | off | people may be able to change their own email: see above |
 
 Leave the provider's subject setting at its default. If it's changed to something that can change, such as the
 username or email, a person's `sub` changes, and Healdan takes their next sign-in for a new person.

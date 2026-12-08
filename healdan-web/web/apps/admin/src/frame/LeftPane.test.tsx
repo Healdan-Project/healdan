@@ -36,7 +36,7 @@ async function renderPane(nav: readonly NavGroup[], routes: Routes = {}) {
 }
 
 describe('The left pane', () => {
-  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users and Groups under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, and the Classic Interface at its foot', async () => {
+  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, and the Classic Interface at its foot', async () => {
     // Nothing needs attention, so no entry has a count
     const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const links = within(pane()).getAllByRole('link')
@@ -47,6 +47,7 @@ describe('The left pane', () => {
       ['Workspace Templates', '/admin/templates'],
       ['Users', '/admin/users'],
       ['Groups', '/admin/groups'],
+      ['Sign-In', '/admin/sign-in'],
       ['Stores', '/admin/stores'],
       ['Backends', '/admin/backends'],
       ['Search Index', '/admin/search-index'],

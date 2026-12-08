@@ -1,6 +1,6 @@
 ---
 title: Storage Backends
-weight: 8
+weight: 10
 ---
 
 A **storage backend**, or **backend**, is a place where Healdan keeps documents' files: a folder on the server, or a

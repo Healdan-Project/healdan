@@ -47,12 +47,13 @@ export const NAV: readonly NavGroup[] = [
       { label: 'admin.nav.templates', route: routes.templates, icon: 'template' },
     ],
   },
-  // Users and Groups, in Phase 4
+  // Users and Groups, in Phase 4; Sign-In, in Stage 2's Phase 1
   {
     group: 'admin.nav.people',
     items: [
       { label: 'admin.nav.users', route: routes.users, icon: 'user' },
       { label: 'admin.nav.groups', route: routes.groups, icon: 'usersGroup' },
+      { label: 'admin.nav.signIn', route: routes.signIn, icon: 'login' },
     ],
   },
   // Stores and Backends, in Phase 3: a backend that can't be reached, or is failing, needs attention

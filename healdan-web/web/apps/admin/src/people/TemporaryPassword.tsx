@@ -12,9 +12,10 @@ type A = adminComponents['schemas']
 
 /**
  * The password, with Copy. A copy the browser refuses (no permission, or the page not in front) says so beside it, and
- * the password stays to be written down; it never goes into what's said.
+ * the password stays to be written down; it never goes into what's said. `label` names it, Temporary Password unless
+ * given, as where several are shown each names its person; `autoFocus` puts the focus on its Copy, the dialog's first stop.
  */
-function PasswordText({ password }: { password: string }) {
+export function PasswordText({ password, label = t('admin.password.label'), autoFocus = true }: { password: string; label?: string; autoFocus?: boolean }) {
   const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
   const [refused, setRefused] = useState(false)
 
@@ -31,12 +32,12 @@ function PasswordText({ password }: { password: string }) {
   return (
     <>
       <div className={styles.row}>
-        <p role="group" aria-label={t('admin.password.label')} className={styles.password}>
+        <p role="group" aria-label={label} className={styles.password}>
           {password}
         </p>
         {clipboard !== undefined && (
           // The dialog's first stop, so Enter never closes it, and its password, unseen
-          <Button autoFocus onPress={() => void copy(clipboard)}>
+          <Button autoFocus={autoFocus} onPress={() => void copy(clipboard)}>
             <span className={styles.row}>
               <Icon name="copy" size={14} />
               {t('admin.password.copy')}

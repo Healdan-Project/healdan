@@ -424,6 +424,51 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testTheProviderFilter() throws Exception {
+		empty();
+		history("ld_history", 1001, T0.plusSeconds(10), 1L, "admin", "event.downloaded", "entra.txt", null, null);
+		history("ld_user_history", 3001, T0.plusSeconds(20), 1L, "admin", "event.user.login");
+		adminRow(11, T0.plusSeconds(30), 1L, "admin", "sign-in-provider.added", "sign-in-provider", null, "entra",
+				null);
+		adminRow(12, T0.plusSeconds(40), 1L, "admin", "sign-in-provider.added", "sign-in-provider", null, "authentik",
+				null);
+		// Another kind of target with the same name, and the options' rows, which name no provider
+		adminRow(13, T0.plusSeconds(50), 1L, "admin", "job.run-requested", "job", null, "entra", null);
+		adminRow(14, T0.plusSeconds(60), 1L, "admin", "sign-in.order-changed", "sign-in", null, null, null);
+		adminRow(15, T0.plusSeconds(70), 1L, "admin", "sign-in-provider.checked", "sign-in-provider", null, "entra",
+				null);
+		storage(100, T0.plusSeconds(80), 1L, 1L, "admin", "key-shown");
+
+		// The administration record's rows aimed at the provider, newest first, a page at a time
+		List<AuditRow> rows = all(provider("entra"));
+		assertEquals(List.of("a15", "a11"), ids(rows));
+		assertTrue(rows.stream().allMatch(row -> row.kind().equals("administration") && "entra".equals(row.detail())));
+		assertEquals(List.of("a12"), ids(all(provider("authentik"))));
+		// One no row names, a removed provider's included, is an empty page
+		AuditPage none = feed.page(provider("ghost"), admin);
+		assertEquals(List.of(), none.items());
+		assertNull(none.nextCursor());
+		// The other filters narrow it as they narrow any feed
+		Query documents = new Query().kinds("document");
+		documents.provider = "entra";
+		assertEquals(List.of(), all(documents));
+		Query text = text("nothing like it");
+		text.provider = "entra";
+		assertEquals(List.of(), all(text));
+
+		// Not a provider's id, or a provider with a person, a matter or a document
+		for (String id : java.util.Arrays.asList("Entra", "", "a".repeat(33), "entra/x"))
+			assertThrows(id, IllegalArgumentException.class,
+					() -> new AuditQuery(null, null, null, null, id, null, null, null, null, 4, null));
+		assertThrows(IllegalArgumentException.class,
+				() -> new AuditQuery(null, 1L, null, null, "entra", null, null, null, null, 4, null));
+		assertThrows(IllegalArgumentException.class,
+				() -> new AuditQuery(null, null, 1L, null, "entra", null, null, null, null, 4, null));
+		assertThrows(IllegalArgumentException.class,
+				() -> new AuditQuery(null, null, null, 1L, "entra", null, null, null, null, 4, null));
+	}
+
+	@Test
 	public void testTheDocNumberFilter() throws Exception {
 		Folder store = fx.store("Client Work");
 		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter Dispute", store, "Documents");
@@ -1530,6 +1575,12 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		return query.build();
 	}
 
+	private static AuditQuery provider(String id) {
+		Query query = new Query();
+		query.provider = id;
+		return query.build();
+	}
+
 	private static Query text(String text) {
 		Query query = new Query();
 		query.text = text;
@@ -1555,6 +1606,8 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 
 		Long docNumber;
 
+		String provider;
+
 		LocalDate from;
 
 		LocalDate to;
@@ -1571,7 +1624,7 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		}
 
 		AuditQuery build() {
-			return new AuditQuery(kinds, userId, matterId, docNumber, from, to, zone, text, limit, null);
+			return new AuditQuery(kinds, userId, matterId, docNumber, provider, from, to, zone, text, limit, null);
 		}
 	}
 }

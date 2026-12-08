@@ -44,6 +44,7 @@ import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
 import com.logicaldoc.healdan.admin.PersonNames;
+import com.logicaldoc.healdan.admin.signin.SignInAdministration;
 import com.logicaldoc.healdan.listing.ListingSql;
 import com.logicaldoc.healdan.rules.FilingRules;
 import com.logicaldoc.healdan.util.Texts;
@@ -386,6 +387,9 @@ public class AuditFeed {
 			} else {
 				tree = null;
 			}
+			// A provider's rows are the administration record's aimed at it: no history names a provider
+			if (query.provider() != null)
+				skipped.addAll(EnumSet.complementOf(EnumSet.of(Source.ADMIN)));
 			// A doc #'s rows are its document's
 			if (query.docNumber() != null) {
 				skipped.addAll(EnumSet.complementOf(EnumSet.of(Source.DOCUMENT)));
@@ -589,8 +593,8 @@ public class AuditFeed {
 		 */
 		private boolean bounded(Source source) {
 			boolean filtered = query.userId() != null || query.matterId() != null || query.docNumber() != null
-					|| from != null || to != null || pattern != null || source == Source.USER && oneAccountKind()
-					|| source == Source.STORAGE;
+					|| query.provider() != null || from != null || to != null || pattern != null
+					|| source == Source.USER && oneAccountKind() || source == Source.STORAGE;
 			return filtered && !indexed(source);
 		}
 
@@ -666,6 +670,12 @@ public class AuditFeed {
 				matter(source, "t", where, params);
 			if (documents != null)
 				document("t", where, params);
+			if (query.provider() != null && source == Source.ADMIN) {
+				// No index serves the target's name: a page looks through a window of the record, as for text
+				where.add("t.hd_targetkind = ? and t.hd_targetname = ?");
+				params.add(SignInAdministration.TARGET_KIND);
+				params.add(query.provider());
+			}
 			if (from != null) {
 				where.add(source.date + " >= ?");
 				params.add(from);
@@ -712,8 +722,12 @@ public class AuditFeed {
 		/** Adds the person filter's condition on the source's rows, named by the alias {@code a} */
 		private void person(Source source, String a, List<String> where, List<Object> params) {
 			if (source == Source.ADMIN) {
-				where.add("(%1$s.hd_userid = ? or (%1$s.hd_targetkind = 'user' and %1$s.hd_targetid = ?))".formatted(a));
+				// A change to the account, or an unlink of it from a sign-in provider, whose row is aimed at the provider
+				// with the person's user id as its target's id
+				where.add("(%1$s.hd_userid = ? or (%1$s.hd_targetkind in ('user', ?) and %1$s.hd_targetid = ?))"
+						.formatted(a));
 				params.add(query.userId());
+				params.add(SignInAdministration.TARGET_KIND);
 				params.add(query.userId());
 			} else {
 				where.add("%s.%s = ?".formatted(a, source.history() ? "ld_userid" : "hd_userid"));

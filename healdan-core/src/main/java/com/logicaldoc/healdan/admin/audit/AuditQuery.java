@@ -9,6 +9,8 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import com.logicaldoc.healdan.signin.SignInProviders;
+
 /**
  * What the Audit Trail lists (Admin app spec section 8.8): the filters, which all apply together, and the page asked
  * for.
@@ -17,6 +19,9 @@ import java.util.Set;
  * @param userId only the rows the person did and those about them; null for anyone
  * @param matterId only the rows of the matter, by its id (not its folder's); null for any
  * @param docNumber only the rows of the document with this doc #; null for any
+ * @param provider only the administration record's rows aimed at the sign-in provider with this id, as its Activity
+ *        tab lists them; null for any. With one, no history's row is kept, as none names a provider, and no person,
+ *        matter or doc # may be given
  * @param from only the rows of this day or later, in {@code zone}; null for no first day
  * @param to only the rows of this day or earlier, in {@code zone}; null for no last day
  * @param zone the time zone the days are in; the server's when null
@@ -25,10 +30,16 @@ import java.util.Set;
  * @param limit the most rows a page holds, 1 to {@link AuditFeed#MAX_LIMIT}
  * @param cursor where the page starts; {@link AuditCursor#START} when null
  */
-public record AuditQuery(Set<String> kinds, Long userId, Long matterId, Long docNumber, LocalDate from, LocalDate to,
-		ZoneId zone, String text, int limit, AuditCursor cursor) {
+public record AuditQuery(Set<String> kinds, Long userId, Long matterId, Long docNumber, String provider,
+		LocalDate from, LocalDate to, ZoneId zone, String text, int limit, AuditCursor cursor) {
 
 	public AuditQuery {
+		if (provider != null) {
+			if (!SignInProviders.ID.matcher(provider).matches())
+				throw new IllegalArgumentException("Not a sign-in provider's id");
+			if (userId != null || matterId != null || docNumber != null)
+				throw new IllegalArgumentException("A provider's rows aren't a person's, a matter's or a document's");
+		}
 		Set<String> kept = new LinkedHashSet<>();
 		if (kinds == null || kinds.isEmpty())
 			kept.addAll(AuditRow.KINDS);
@@ -47,6 +58,14 @@ public record AuditQuery(Set<String> kinds, Long userId, Long matterId, Long doc
 	}
 
 	/**
+	 * The filters without a provider
+	 */
+	public AuditQuery(Set<String> kinds, Long userId, Long matterId, Long docNumber, LocalDate from, LocalDate to,
+			ZoneId zone, String text, int limit, AuditCursor cursor) {
+		this(kinds, userId, matterId, docNumber, null, from, to, zone, text, limit, cursor);
+	}
+
+	/**
 	 * @param limit the most rows a page holds
 	 * @return every row, newest first, a page at a time
 	 */
@@ -59,7 +78,7 @@ public record AuditQuery(Set<String> kinds, Long userId, Long matterId, Long doc
 	 * @return the same filters and limit, from another place
 	 */
 	public AuditQuery at(AuditCursor next) {
-		return new AuditQuery(kinds, userId, matterId, docNumber, from, to, zone, text, limit, next);
+		return new AuditQuery(kinds, userId, matterId, docNumber, provider, from, to, zone, text, limit, next);
 	}
 
 	/**

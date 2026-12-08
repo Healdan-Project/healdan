@@ -32,8 +32,8 @@ The examples use `healdan.example` for your Healdan server and `entra` as the pr
    ID**.
 4. Under **Manage**, choose **Authentication**, then **Add Redirect URI**, the **Web** tile, and enter
    `https://healdan.example/api/signin/entra/callback`. That is your server's address, then `/api/signin/`, the
-   provider's id and `/callback`. Healdan's Sign-In tab shows the address it builds, so compare them letter for
-   letter. Choose **Configure**.
+   provider's id and `/callback`. The provider's page in Healdan shows the address it builds, so compare them letter
+   for letter. Choose **Configure**.
 5. Leave the implicit and hybrid flow options off, as Healdan uses the authorisation code flow. The helper's sign-in
    uses this one redirect address too, so there's nothing more to register.
 
@@ -97,20 +97,20 @@ group map still refuses anyone it gives no group, but Entra should refuse first.
 
 ### Add the Provider in Healdan
 
-On the Sign-In tab of **Administration → Healdan → Settings**, choose **Add**, give the id `entra`, and choose the
-**Entra ID** preset. Then fill in:
+In the Admin app, open **Sign-In** under **People** and choose **Add Provider**. Choose the **Microsoft Entra ID**
+kind, keep the ID `entra` it suggests, and **Continue**. Then fill in, on the provider's page:
 
-| Setting | Value |
+| Field | Value |
 |---|---|
 | Issuer | `https://login.microsoftonline.com/<tenant id>/v2.0`, with the **Directory (tenant) ID** in place of `<tenant id>` |
 | Client ID | the **Application (client) ID** |
 | Client Secret | the secret's **Value** |
-| Group map | a row for each provider group: its object id (or role value), and the Healdan group it maps to |
+| Group Map tab | a row for each provider group: its object id (or role value), and the Healdan group it maps to |
 
-**Save**, then **Check**. Check confirms the issuer, that Entra signs with RSA, takes a client secret at its token
-endpoint and offers `offline_access`, tries the client ID and secret there, and shows the redirect address to compare
-with the one you registered. If it says Entra refused the client secret, copy the secret's **Value** again, not its
-**Secret ID**.
+**Save**, then **Check**, then **Turn On** once it passes (see [Sign-In](../../../admin/sign-in/)). Check confirms the
+issuer, that Entra signs with RSA, takes a client secret at its token endpoint and offers `offline_access`, tries the
+client ID and secret there, and shows the redirect address to compare with the one you registered. If it says Entra
+refused the client secret, copy the secret's **Value** again, not its **Secret ID**.
 
 Check's test of the secret works only if Entra checks the secret before the code Check makes up, which hasn't been
 confirmed. Until it is, a Check that passes doesn't prove the secret is right: sign in once through the button, as in
@@ -124,12 +124,12 @@ The preset fills in these, which you can leave as they are:
 
 | Setting | Value | Why |
 |---|---|---|
-| Button Label | Sign In with Microsoft | what the button says |
+| Button's Words | Sign In with Microsoft | what the button says |
 | Identity Claim | `oid` | the person's object id in your tenant. It stays the same if the app registration is ever made again, where `sub` would change |
 | Username Claim | `preferred_username` | the username of a new account, usually the person's UPN, such as `jane@firm.example`. Microsoft says it can change, so Healdan uses it only when it makes the account, and the account's username never changes afterwards |
 | Email Claim | `email` | the email to link by, and for the account |
 | Groups Claim | `groups` (`roles` for app roles) | where the groups are |
-| Link by Email | on | the tenant's admins set people's mail, and people can't change it |
+| Link to an Existing Account by Email | on | the tenant's admins set people's mail, and people can't change it |
 
 Healdan reads `given_name` and `family_name` for the names, and `name` where they're missing. They follow Entra at each
 sign-in, and so does the email.
@@ -154,8 +154,8 @@ The client secret stops working on its expiry date. Then:
   refusal about the person, so the checks log an error and carry on.
 - **`admin` still signs in** with its password, to put it right.
 
-To replace the secret, add a new one in Entra under **Certificates & secrets**, then in the provider's window in
-Healdan type the new **Value** into **Client Secret** and **Save**. No restart is needed. Do it before the old one
+To replace the secret, add a new one in Entra under **Certificates & secrets**, then on the provider's page in the
+Admin app type the new **Value** into **Client Secret** and **Save**. No restart is needed. Do it before the old one
 expires if you can: Entra keeps both working until you delete the old one.
 
 ## When Entra Refuses a Sign-In

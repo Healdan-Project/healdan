@@ -832,6 +832,46 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		assertEquals(1, get(one(admin)).webSession(web).send().json().path("mattersOwned").asLong());
 	}
 
+	// Unlink from a provider
+
+	@Test
+	public void testUnlink() throws Exception {
+		User pat = people.providerAccount("pat");
+
+		ApiResponse response = post(one(pat) + "/unlink").webSession(web).send();
+
+		assertEquals(response.toString(), 200, response.status());
+		JsonNode unlinked = response.json();
+		assertEquals(pat.getId(), unlinked.path("userId").asLong());
+		assertEquals("pat", unlinked.path("username").textValue());
+		assertFalse(unlinked.path("name").textValue().isBlank());
+		// Shown, as outgoing email isn't set up
+		assertEquals(PeopleFixtures.STRONG.get(0), unlinked.path("temporaryPassword").textValue());
+		JsonNode user = get(one(pat)).webSession(web).send().json();
+		assertEquals("password", user.path("signsInWith").path("kind").textValue());
+		assertTrue(user.path("mustChangePassword").booleanValue());
+		// The Sign-In area's record, the provider's
+		assertEquals(List.of("sign-in-provider.account-unlinked"), actions("sign-in-provider"));
+		assertEquals(List.of(), actions("user"));
+
+		// Emailed, once outgoing email is set up
+		emailSetUp();
+		User quinn = people.providerAccount("quinn");
+		response = post(one(quinn) + "/unlink").webSession(web).send();
+		assertEquals(response.toString(), 200, response.status());
+		assertTrue(response.json().path("temporaryPassword").isNull());
+		assertEquals(PeopleFixtures.STRONG.get(1), emailedPassword(people.emails.get(0)));
+
+		// Someone not linked, in SignInAdmin's words; then the person, before
+		assertProblem(post(one(pat) + "/unlink").webSession(web).send(), 409, "not-linked",
+				"That account isn't linked to a sign-in provider.");
+		assertProblem(post(one(carol) + "/unlink").webSession(web).send(), 409, "not-linked",
+				"That account isn't linked to a sign-in provider.");
+		assertProblem(post(USERS + "/999999/unlink").webSession(web).send(), 404, "not-found",
+				"There's no person 999999.");
+		assertEquals(2, actions("sign-in-provider").size());
+	}
+
 	// Who gets in
 
 	@Test
@@ -909,8 +949,8 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		return List.of(get(user), patch(user).json(new Body().with("firstName", "Zed")),
 				post(user + "/disable"), post(user + "/enable"),
 				post(user + "/reset-password").json(emailPassword(false)), post(user + "/sign-out"),
-				post(user + "/clear-block"), put(user + "/groups").json(groupIds()), get(user + "/devices"),
-				delete(user + "/devices/" + tokenId), get(user + "/checkouts"),
+				post(user + "/clear-block"), post(user + "/unlink"), put(user + "/groups").json(groupIds()),
+				get(user + "/devices"), delete(user + "/devices/" + tokenId), get(user + "/checkouts"),
 				put(GROUPS + "/" + partners.getId() + "/members/" + id),
 				delete(GROUPS + "/" + partners.getId() + "/members/" + id));
 	}

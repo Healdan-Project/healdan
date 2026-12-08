@@ -6,9 +6,9 @@ weight: 6
 Healdan can sign people in through a service your firm already signs them in with, such as Microsoft Entra ID or
 Authentik, so they need no Healdan password. This section is for whoever runs the server. It says how that works,
 what to plan for, and how to set up [Microsoft Entra ID](entra-id/), [Authentik](authentik/) and
-[any other OpenID Connect provider](other-providers/). The settings are in Healdan Settings' **Sign-In** tab, which
-the Admin Guide describes under [Sign-In Providers](../../admin/healdan-settings/#sign-in-providers). Entra ID's
-setup is experimental, as it hasn't been tried against a real Entra tenant yet.
+[any other OpenID Connect provider](other-providers/). The settings are in the Admin app's **Sign-In**, under
+**People** in its left pane, which the Admin Guide describes in [Sign-In](../../admin/sign-in/). Entra ID's setup is
+experimental, as it hasn't been tried against a real Entra tenant yet.
 
 {{< callout type="info" >}}
 Provider accounts need Healdan Helper 0.6.0 or later. An earlier helper can only ask for a password, and a provider
@@ -25,10 +25,10 @@ account has none.
   Healdan never sees their password. Only the person's browser goes between the two, so the provider never calls
   Healdan, and Healdan can stay on your network or VPN as long as people's browsers reach both. Healdan itself calls
   the provider from the server, over HTTPS, to fetch its keys and check the sign-in.
-- **Healdan finds the person's account.** An account already linked to them is theirs. Otherwise, with **Link by
-  Email** on, the account whose email matches theirs is linked to them. Otherwise Healdan makes a new account, from
-  the provider's username, names and email. The Admin Guide has the rules, in
-  [Which Account a Sign-In Is](../../admin/healdan-settings/#which-account-a-sign-in-is).
+- **Healdan finds the person's account.** An account already linked to them is theirs. Otherwise, with **Link to an
+  Existing Account by Email** on, the account whose email matches theirs is linked to them. Otherwise Healdan makes a
+  new account, from the provider's username, names and email. The Admin Guide has the rules, in [Which Account a
+  Sign-In Is](../../admin/sign-in/#which-account-a-sign-in-is).
 - **The groups decide who gets in.** Each provider has a map from its groups to Healdan's. Someone whose groups map
   to no Healdan group is refused, and nothing is made or linked, so the map is also the list of who may sign in. At
   each sign-in the person is put in the Healdan groups the map gives them, and taken out of those it doesn't.
@@ -63,9 +63,9 @@ account has none.
   [Healdan Settings](../../admin/healdan-settings/) says otherwise, needs nothing more. The Classic Interface is for
   members of `admin` only, who see every menu there, so a mapped group needs none of its menus. Don't map to
   LogicalDOC's `author` group: it brings `author`'s folder permissions, and `author` is then the provider's to decide
-  (see [The Group Map and Its Gate](../../admin/healdan-settings/#the-group-map-and-its-gate)).
+  (see [The Group Map and Its Gate](../../admin/sign-in/#the-group-map-and-its-gate)).
 - **A plan for existing accounts.** If people already have Healdan accounts, the easiest way to keep their history,
-  check-outs and grants is Link by Email, which needs their emails at the provider to match their Healdan accounts'
+  check-outs and grants is linking by email, which needs their emails at the provider to match their Healdan accounts'
   emails. Turn it on only where people can't change their own emails.
 
 ## Setting a Provider Up
@@ -92,14 +92,17 @@ and a client secret, which tell it which application is asking. Note both. The p
 
 ### Add the Provider in Healdan
 
-As an administrator, go to **Administration → Healdan → Settings** and open the **Sign-In** tab. Choose **Add**, give
-the id, choose the preset, then fill in the issuer, client ID and client secret, and the group map. The preset
-fills in the rest. **Save**, and then **Check**, which tests the saved settings, the client secret among them.
+As an administrator, open **Sign-In** under **People** in the Admin app, at `/admin/sign-in`. Choose **Add Provider**,
+choose the **Kind**, give the **ID**, and **Continue**. On the new provider's page, fill in the **Issuer**,
+**Client ID** and **Client Secret**; the kind fills in the rest. **Save** adds it, off. Then **Check**, which tests the
+saved settings, the client secret among them. Add the rows of its **Group Map**, **Save** again, and **Turn On**. See
+[Sign-In](../../admin/sign-in/) for each field.
 
 ### Try It Before You Tell Anyone
 
-In a private browser window, sign in with a test person who's in a mapped group. Then find them under **Users** in
-the Admin app: their page shows the provider they sign in with and the groups the map gave them. If the sign-in
+In a private browser window, sign in with a test person who's in a mapped group. Then find them on the provider's
+**Linked People** tab in the Admin app: their page shows the provider they sign in with and the groups the map gave
+them. If the sign-in
 fails, `admin` signs in with its password and puts it right.
 
 {{% /steps %}}
@@ -140,9 +143,10 @@ limit who can try it.
 {{< /callout >}}
 
 **An alert when `admin` signs in.** If you'd like to know whenever `admin` is used, tick **Email When admin Signs In
-with Its Password** on the Sign-In tab. Healdan then emails the people you name each time `admin` signs in with its
-password while a provider is on. It's off to begin with, and it needs [outgoing email](../../admin/system/outgoing-email/):
-until that's set up, nothing is sent. See [The admin Alert](../../admin/healdan-settings/#the-admin-alert).
+with Its Password** under the Admin app's **Sign-In**. Healdan then emails the people you name each time `admin` signs
+in with its password while a provider is on. It's off to begin with, and it needs [outgoing
+email](../../admin/system/outgoing-email/): until that's set up, nothing is sent. See [The admin
+Alert](../../admin/sign-in/#the-admin-alert).
 
 ## What Provider Accounts Can't Do
 
@@ -156,7 +160,7 @@ alone:
   opened, and a key made afterwards, under the person icon's **Security → API Keys**, never signs in.
 
 Unlinking an account gives it a password again. [Known Limitations](../known-limitations/) lists these and the other
-limits of provider sign-in, and the Admin Guide's [What Linking Changes](../../admin/healdan-settings/#what-linking-changes)
+limits of provider sign-in, and the Admin Guide's [What Linking Changes](../../admin/sign-in/#what-linking-changes)
 says what stays.
 
 ## Checking Back with the Provider
@@ -165,22 +169,22 @@ Healdan checks a Healdan Helper's sign-in with the provider at least every 8 hou
 opens again. Someone disabled at the provider, or whose sessions there were ended, is asked to sign in again. When the
 provider can't be reached, nobody is signed out. Web page sessions aren't checked again: see
 [Known Limitations](../known-limitations/). The check needs the provider to offer `offline_access`, and the Admin
-Guide's [Checking Back with the Provider](../../admin/healdan-settings/#checking-back-with-the-provider) has the rest.
+Guide's [Checking Back with the Provider](../../admin/sign-in/#checking-back-with-the-provider) has the rest.
 
 ## Taking a Provider Off an Instance
 
 To stop using a provider, without leaving anyone locked out:
 
-1. **Turn it off,** by unticking **On** in the provider's window. Its button leaves the sign-in page, the helper stops
+1. **Turn it off,** with **Turn Off** on the provider's page. Its button leaves the sign-in page, the helper stops
    offering it, and Healdan stops contacting it. Nothing is unlinked, so turning it on again lets everyone back in.
-2. **Unlink Everyone,** in the provider's window. Each linked account gets a temporary password, which Healdan emails to
-   the person if outgoing email is set up. Otherwise, or if an email can't go, the window shows that password once,
-   for you to pass on.
-3. **Remove** the provider on the Sign-In tab. Remove refuses while any account is linked. The provider's settings and
+2. **Unlink Everyone…**, on the provider's **Linked People** tab. Each linked account gets a temporary password,
+   which Healdan emails to the person if outgoing email is set up. Otherwise, or if an email can't go, the dialog shows
+   that password once, for you to pass on.
+3. **Remove** the provider, on its page. It isn't offered while any account is linked. The provider's settings and
    group map go, and the record of the accounts it linked stays.
 
 Accounts keep their user ids, so everything they own stays with them. The Admin Guide has the details in
-[Taking a Provider Away](../../admin/healdan-settings/#taking-a-provider-away).
+[Taking a Provider Away](../../admin/sign-in/#taking-a-provider-away).
 
 ## The Secret Key
 
@@ -208,10 +212,10 @@ code or a secret. What to look for:
 | The person is told | Usually |
 |---|---|
 | Their account doesn't give them access to Healdan | None of their provider groups is in the provider's group map. Add a row, or put them in a group that is. With Entra ID, it can also be that the groups claim isn't sent: see [Microsoft Entra ID](entra-id/#send-the-groups) |
-| Their provider couldn't sign them in | The client secret is wrong or has expired, the issuer isn't the provider's exact issuer, or the provider can't be reached. **Check** on the Sign-In tab finds most of these. A redirect address that isn't registered exactly as Healdan builds it is refused on the provider's own page, before the person gets back to Healdan |
-| Healdan can't tell which account is theirs | With Link by Email on, their email at the provider matches more than one Healdan account, or `admin`, or an account already linked to someone |
-| Healdan already has an account with their username | A new account couldn't be made for them, because one with their username exists. Link by Email, or a different username at the provider, is the way round it |
-| This account can't sign in now | The account Healdan found is disabled or past its expiry date, as with Link by Email matching a disabled account, or LogicalDOC's sign-in refused it, outside its working hours, say. Enable the account, or put its dates or hours right |
+| Their provider couldn't sign them in | The client secret is wrong or has expired, the issuer isn't the provider's exact issuer, or the provider can't be reached. **Check** on the provider's page finds most of these. A redirect address that isn't registered exactly as Healdan builds it is refused on the provider's own page, before the person gets back to Healdan |
+| Healdan can't tell which account is theirs | With linking by email on, their email at the provider matches more than one Healdan account, or `admin`, or an account already linked to someone |
+| Healdan already has an account with their username | A new account couldn't be made for them, because one with their username exists. Linking by email, or a different username at the provider, is the way round it |
+| This account can't sign in now | The account Healdan found is disabled or past its expiry date, as with linking by email matching a disabled account, or LogicalDOC's sign-in refused it, outside its working hours, say. Enable the account, or put its dates or hours right |
 | That sign-in took too long or was already used | The person took more than 10 minutes at the provider, used the browser's Back button to send the provider's answer twice, or finished in another browser than the one they started in. It's also the sign-in starting on a different address from the one the provider sends the browser back to, which `LOGICALDOC_PUBLIC_URL` puts right. Starting again works |
 
 {{< cards >}}

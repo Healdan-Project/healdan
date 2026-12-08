@@ -9,5 +9,5 @@ package com.logicaldoc.healdan.admin;
  * {@link AdminAccess#allowed} says who may use it.
  */
 public enum AdminArea {
-	DASHBOARD, MATTERS, STORES, PEOPLE, STORAGE, MONITORING, SEARCH_INDEX
+	DASHBOARD, MATTERS, STORES, PEOPLE, STORAGE, MONITORING, SEARCH_INDEX, SIGN_IN, SETTINGS
 }

@@ -915,7 +915,7 @@ web_began_log=$(date -u '+%Y%m%d %H:%M:%S') # as step9_events compares dms.log's
 # A failed run shows step 9's slow requests only when no step before it had failed: one that had may have broken the
 # stack for step 9 too, and its own slow requests are earlier
 web_test() {
-  env BASE="$BASE" HEALDAN_INDEXER_FAST=1 WEB_BROWSERS="$BROWSERS" WEB_SKIP_A11Y="$SKIP_A11Y" \
+  env BASE="$BASE" HEALDAN_INDEXER_FAST=1 WEB_BROWSERS="$BROWSERS" WEB_SKIP_A11Y="$SKIP_A11Y" WEB_KEYCLOAK_PORT="$KEYCLOAK_PORT" \
     WEB_RESULTS="${RESULTS:+$RESULTS/e2e-results}" bash docker/tests/test-web.sh \
     || { [ "$FAILED" != 0 ] || WEB_FROM=$web_began; return 1; }
 }

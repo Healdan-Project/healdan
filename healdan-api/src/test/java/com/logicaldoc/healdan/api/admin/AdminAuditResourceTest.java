@@ -30,7 +30,9 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Tenant;
+import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminEvent;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
@@ -38,10 +40,19 @@ import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.audit.AuditCsv;
 import com.logicaldoc.healdan.admin.audit.AuditFeed;
 import com.logicaldoc.healdan.admin.audit.AuditTestHooks;
+import com.logicaldoc.healdan.admin.signin.ProviderDraft;
+import com.logicaldoc.healdan.admin.signin.RedirectBase;
+import com.logicaldoc.healdan.admin.signin.SignInAdministration;
 import com.logicaldoc.healdan.api.ApiResponse;
 import com.logicaldoc.healdan.api.ApiTestCase;
 import com.logicaldoc.healdan.api.ProblemMapper;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.signin.GroupMapping;
+import com.logicaldoc.healdan.signin.IdClaims;
+import com.logicaldoc.healdan.signin.Preset;
+import com.logicaldoc.healdan.signin.SignInAccounts;
+import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.healdan.support.FakeProvider;
 import com.logicaldoc.healdan.support.LogCapture;
 
 /**
@@ -183,6 +194,74 @@ public class AdminAuditResourceTest extends ApiTestCase {
 		assertTrue(nothing.json().path("nextCursor").isNull());
 	}
 
+	/** A sign-in provider's Activity tab: its rows of the administration record, and no other's */
+	@Test
+	public void testAProvidersRows() throws Exception {
+		User boss = fx.user("boss", "admin");
+		MockHttpSession session = signInWeb(boss);
+		Group litigation = fx.group("Litigation");
+		RedirectBase base = new RedirectBase("http://localhost:8080", true);
+		SignInAdministration service = SignInAdministration.get();
+		service.save("other", new ProviderDraft("Sign In", true, "https://login.other.example/v2.0", "client-2",
+				"Other-Secret-1a2b", "sub", "preferred_username", "email", "groups", false, List.of(), "other"), false,
+				base, boss);
+		try (FakeProvider fake = FakeProvider.start()) {
+			fake.asProvider("fake", Preset.ENTRA);
+			// A save, a Check and an unlink, each the provider's
+			service.save("fake", new ProviderDraft("Fake Firm", true, fake.issuer(), fake.clientId(), null, "oid",
+					"preferred_username", "email", "groups", true, List.of(new GroupMapping("g-lit",
+							litigation.getId())), "entra"), false, base, boss);
+			service.check("fake", base, boss);
+			User jane = fx.user("jane", "Litigation");
+			jdbc().update("update ld_user set ld_email = ? where ld_id = ?", "jane@firm.example", jane.getId());
+			UserDAO.get().evict(jane.getId());
+			SignInAccounts.get().decide(SignInProviders.get().find("fake").orElseThrow(), new IdClaims(
+					"https://issuer.example", "oid-jane", "jane.doe", "jane@firm.example", null, null, null,
+					List.of("g-lit"), false));
+			service.unlink(jane.getId(), boss);
+		}
+
+		ApiResponse response = get(AUDIT + "?provider=fake&limit=200").webSession(session).send();
+
+		assertEquals(response.toString(), 200, response.status());
+		List<JsonNode> items = list(response.json().path("items"));
+		assertEquals(List.of("sign-in-provider.account-unlinked", "sign-in-provider.checked",
+				"sign-in-provider.changed"), items.stream().map(item -> item.path("event").textValue()).toList());
+		for (JsonNode item : items) {
+			assertEquals("administration", item.path("kind").textValue());
+			assertEquals("fake", item.path("detail").textValue());
+		}
+		assertTrue(response.json().path("nextCursor").isNull());
+		// Paged as the route pages
+		JsonNode first = get(AUDIT + "?provider=fake&limit=2").webSession(session).send().json();
+		assertEquals(2, first.path("items").size());
+		JsonNode rest = get(AUDIT + "?provider=fake&limit=2&cursor=" + first.path("nextCursor").textValue())
+				.webSession(session).send().json();
+		assertEquals(List.of("sign-in-provider.changed"), list(rest.path("items")).stream()
+				.map(item -> item.path("event").textValue()).toList());
+		// Another provider's rows are its own
+		assertEquals(List.of("sign-in-provider.added"), list(get(AUDIT + "?provider=other").webSession(session).send()
+				.json().path("items")).stream().map(item -> item.path("event").textValue()).toList());
+
+		// The unlink is the person's too: their Activity tab, and the Audit Trail's Person, find it
+		long jane = UserDAO.get().findByUsername("jane").getId();
+		assertTrue(list(get(AUDIT + "?userId=" + jane).webSession(session).send().json().path("items")).stream()
+				.anyMatch(item -> "sign-in-provider.account-unlinked".equals(item.path("event").textValue())));
+
+		// One with no rows, as a removed provider's id may be, is an empty page
+		ApiResponse none = get(AUDIT + "?provider=ghost").webSession(session).send();
+		assertEquals(none.toString(), 200, none.status());
+		assertEquals(0, none.json().path("items").size());
+		assertTrue(none.json().path("nextCursor").isNull());
+
+		// The export takes it too
+		ApiResponse export = get(EXPORT + "?provider=fake").webSession(session).send();
+		assertEquals(export.toString(), 200, export.status());
+		String csv = export.text();
+		assertEquals(csv, 4, csv.strip().split("\r\n").length);
+		assertFalse(csv, csv.contains("Other-Secret-1a2b") || csv.contains(FakeProvider.SECRET));
+	}
+
 	@Test
 	public void testWhatIsRefused() throws Exception {
 		MockHttpSession session = signInWeb(fx.user("boss", "admin"));
@@ -191,13 +270,15 @@ public class AdminAuditResourceTest extends ApiTestCase {
 				"to=%2B10000-01-01", "from=2026-1-01", "from=02026-01-01", "userId=-1", "matterId=-1", "docNumber=-1",
 				"userId=abc",
 				"limit=0", "limit=201", "limit=x", "cursor=abc", "cursor=", "cursor=ZDEuZjEudTEuYTEuczE%3D",
-				"cursor=" + "A".repeat(500), "cursor=%27%20or%201%3D1")) {
+				"cursor=" + "A".repeat(500), "cursor=%27%20or%201%3D1", "provider=Entra", "provider=",
+				"provider=" + "a".repeat(33), "provider=entra%2Fx", "provider=entra&userId=1", "provider=entra&matterId=1",
+				"provider=entra&docNumber=1")) {
 			ApiResponse response = get(AUDIT + "?" + query).webSession(session).send();
 			assertEquals(query + ": " + response, 400, response.status());
 			assertEquals(query, "bad-request", response.code());
 		}
 		for (String query : List.of("kind=everything", "zone=Mars/Olympus", "from=yesterday", "userId=-1",
-				"to=%2B999999999-12-31", "from=-9999-01-01")) {
+				"to=%2B999999999-12-31", "from=-9999-01-01", "provider=Entra", "provider=entra&userId=1")) {
 			ApiResponse response = get(EXPORT + "?" + query).webSession(session).send();
 			assertEquals(query + ": " + response, 400, response.status());
 			assertEquals(query, "bad-request", response.code());

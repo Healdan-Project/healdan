@@ -9,7 +9,8 @@ import { POLL_MS, type AdminAnswer } from '../queries'
 /**
  * The lists that come a page at a time: clients and matters, each with when their figures were worked out, people, groups,
  * a group's members, whose route names the group by its `{id}`, the faults the server logged, and the Search Index's
- * documents that couldn't be indexed, those whose text couldn't be read, those waiting, and the reindexes
+ * documents that couldn't be indexed, those whose text couldn't be read, those waiting, and the reindexes, and the people
+ * linked to a sign-in provider, whose route names the provider by its `{id}`, a word
  */
 export type PagedPath =
   | '/v1/admin/clients'
@@ -22,6 +23,7 @@ export type PagedPath =
   | '/v1/admin/search-index/unreadable'
   | '/v1/admin/search-index/waiting'
   | '/v1/admin/reindex'
+  | '/v1/admin/sign-in/providers/{id}/linked'
 
 /** Which way a list's server sorts it */
 export type SortOrder = 'asc' | 'desc'
@@ -53,7 +55,7 @@ export interface PagedListing<T> {
  * The route with each `{name}` of its path given by `ids`, as one segment, and its key, as adminKey makes one, but with
  * each id as the number it is: a group's members are under `['admin', 'groups', 7]`, as the group itself is.
  */
-function located(path: PagedPath, ids: Readonly<Record<string, number>>): { url: string; key: readonly unknown[] } {
+function located(path: PagedPath, ids: Readonly<Record<string, number | string>>): { url: string; key: readonly unknown[] } {
   const segments = path.split('/').filter(Boolean)
   const id = (segment: string) => {
     const name = /^\{(.+)\}$/.exec(segment)?.[1]
@@ -76,13 +78,13 @@ export interface PagedListOptions {
  * A list of the Admin app's, paged (spec 7.2, 8.2, 8.3, 8.7): TanStack Query's infinite query over the route, `pageSize` rows
  * at a time from an offset, the last question's rows kept while a new one loads, and asked again on each return to the
  * window, as the User app's lists are. `query` is the list's filters and order; it never holds an offset or a limit. A
- * route whose path names something by its id, as a group's members do, has it in `ids`.
+ * route whose path names something by its id, as a group's members and a provider's linked people do, has it in `ids`.
  */
 export function usePagedList<P extends PagedPath>(
   path: P,
   query: object,
   pageSize: number,
-  ids: Readonly<Record<string, number>> = {},
+  ids: Readonly<Record<string, number | string>> = {},
   options: PagedListOptions = {},
 ): PagedListing<PagedItem<P>> {
   const api = useApi()
@@ -121,11 +123,11 @@ export function usePagedList<P extends PagedPath>(
   }
 }
 
-/** A row's key: its id, or, for a row that names a document (the Search Index's), the document's */
-type Keyed = { id: number } | { document: { id: number } }
+/** A row's key: its id, or, for a row that names a document (the Search Index's), the document's, or a person's (Linked People's) */
+type Keyed = { id: number } | { document: { id: number } } | { userId: number }
 
 function keyOf(row: Keyed): number {
-  return 'id' in row ? row.id : row.document.id
+  return 'id' in row ? row.id : 'userId' in row ? row.userId : row.document.id
 }
 
 /** The rows, each once: offset pages shift when rows come or go between them, so a page can repeat the last one's end */

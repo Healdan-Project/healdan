@@ -89,12 +89,12 @@ A database dump on its own holds no readable secret. The backup above takes the 
 
 Once secrets are sealed, Healdan never makes another key on its own: a new key would leave every secret sealed with
 the old one unreadable for good, even after the file came back. While the file is missing or empty, each provider
-counts as off, as its client secret can't be read, and the log, `repository/logs/dms.log`, says what to do.
-Helpers already signed in keep working, and so do S3 storage backends until Healdan restarts or a backend is saved
-or tested: then a backend whose secret can't be read is failing, and its status says to enter its secret again. If
-someone types a provider's client secret on the Sign-In tab, or a backend's secret in the Admin app's **Add Backend**
-or **Edit** (or on the Storage tab), meanwhile, Healdan says the key file is missing and asks before it makes a new
-key: say no, and restore the file.
+counts as off, as its client secret can't be read, and the log, `repository/logs/dms.log`, says what to do. Helpers
+already signed in keep working, and so do S3 storage backends until Healdan restarts or a backend is saved or tested:
+then a backend whose secret can't be read is failing, and its status says to enter its secret again. If someone types
+a provider's client secret on its page under the Admin app's **Sign-In**, or a backend's secret in the Admin app's
+**Add Backend** or **Edit** (or on the Classic Interface's Sign-In or Storage tab), meanwhile, Healdan says the key
+file is missing and asks before it makes a new key: say no, and restore the file.
 
 Restore the file from the backup, and everything works again with no restart: providers at once, and an S3 storage
 backend that was failing at its next check, within a minute or two, or when you press **Test** on its page in the
@@ -110,8 +110,8 @@ docker run --rm -v logicaldoc_logicaldoc-conf:/conf -v "$PWD":/backup busybox \
 If there's no copy of the key, or a database is restored without the key that matches it, the sealed secrets read
 as unset and nothing else is lost:
 
-- a provider whose client secret can't be read stays off until you enter the secret again on the Sign-In tab of
-  Healdan Settings;
+- a provider whose client secret can't be read stays off until you enter the secret again on its page, under
+  **Sign-In** in the Admin app;
 - an S3 storage backend whose secret can't be read is failing until you enter its secret again with **Edit**, on its
   page in the Admin app. Meanwhile, saves into its Stores wait in staging, and a file that is only in its bucket
   can't be opened;
@@ -178,7 +178,7 @@ docker run --rm -v logicaldoc_logicaldoc-conf:/conf -v logicaldoc_logicaldoc-rep
 ```
 
 **On a second server trying a backup,** point its email at a mail server that doesn't exist before you start it.
-Otherwise it sends email as the first server would, such as [the `admin` alert](../../admin/healdan-settings/#the-admin-alert),
+Otherwise it sends email as the first server would, such as [the `admin` alert](../../admin/sign-in/#the-admin-alert),
 if it's on, when you sign in as `admin` to test the backends:
 
 ```bash

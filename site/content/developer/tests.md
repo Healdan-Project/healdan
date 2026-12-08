@@ -822,9 +822,10 @@ The smoke stack signs in through a real OpenID Connect provider, a throwaway Key
 - **runs Keycloak 26.7.5** (`quay.io/keycloak/keycloak`) in development mode, which imports the realm `healdan` from
   `docker/tests/keycloak/healdan-realm.json` each time its container starts. The realm has a confidential client
   `healdan` that requires PKCE `S256` and puts the person's groups in the ID token's `groups` claim, the groups
-  `healdan-users` and `healdan-other`, and four people: `sso-user`, `sso-helper` and `sso-helper2` in
+  `healdan-users` and `healdan-other`, and five people: `sso-user`, `sso-helper`, `sso-helper2` and `sso-unlink` in
   `healdan-users`, and `sso-outsider` in `healdan-other`. Their passwords are throwaway ones, in the realm file.
-  `sso-helper2` is the helper's stack test's (step 5d), so step 5e disabling `sso-helper` doesn't touch it.
+  `sso-helper2` is the helper's stack test's (step 5d), so step 5e disabling `sso-helper` doesn't touch it, and
+  `sso-unlink` is `admin-signin.spec.ts`'s alone.
 - **publishes it on `127.0.0.1:18180` only** (`SMOKE_KEYCLOAK_PORT` changes the port). Keycloak names itself
   `http://keycloak:8080` in its discovery document and tokens, the address the app reaches it at on the stack's
   network. `test-signin.sh`'s `curl` sends that name to the published port with
@@ -1286,6 +1287,29 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     has to change, which the sign-in throttle doesn't count. Its person and group stay on the stack, as the Admin app
     deletes no account, so a stack it runs on again and again collects one of each per browser per run, as
     `admin-a11y.spec.ts`'s are, one per theme.
+  - `admin-signin.spec.ts` walks Stage 2's Sign-In (Admin app Stage 2 spec §7.1, §7.2) on the stand-in Keycloak. As
+    `admin`, it finds **Sign-In** under **People** in the left pane, makes a group of its own run through the admin
+    API from the page, and adds a provider of its own run (`e2e-<browser letter><run>`) from the Authentik kind with
+    **Add Provider**, against the realm `healdan`'s client, linking by email; its first **Save** adds it, off, and
+    **Check** finds that Keycloak answered. Its **Group Map** gets a row, `healdan-users` to the run's group, kept after
+    a reload, and **Turn On** puts its button on the sign-in page, its row in the list **On · Check Passed**. In a
+    second browser context the realm's `sso-unlink` signs in through that button, at Keycloak's own page, and lands in
+    the User app. As `admin` again, the list counts them, the provider's **Linked People** lists them, their page shows
+    the provider and the run's group, and **Unlink from …** asks, naming them, their address and what stays, unlinks
+    them (the password shown once and closed with **Done**, or emailed), and leaves a password account with **Reset
+    Password**; their browser's next `/api/v1/me` is `401`, and the provider's count is `0` in the list and on its
+    page. Afterwards it unlinks anyone still linked, removes the provider and deletes the group, so the sign-in page
+    has no button of its; `sso-unlink`'s account stays, a password account, which the next run's sign-in links again by
+    email. Keycloak sends the browser to `keycloak:8080`: with `WEB_NETWORK=bridge` the browser is on the stack's
+    network, where that name answers, and with `--network host`, as in CI, the spec sends those requests on to
+    `KEYCLOAK_URL` (test-web.sh's: `http://127.0.0.1:<WEB_KEYCLOAK_PORT>`, which the smoke test passes as its
+    `SMOKE_KEYCLOAK_PORT`, or `WEB_KEYCLOAK_URL`) and gives back their answers as Keycloak's, a redirect as a page
+    that goes there, as WebKit can't be given a redirect. It fetches Healdan's start of the sign-in
+    (`/api/signin/<id>`) the same way, as Chromium asks no route about a request that follows a redirect, so the
+    browser's first trip to Keycloak, which follows the start's redirect, would otherwise go unrouted. To try that path
+    on a Mac, put the browser on a network of its own, where `keycloak` doesn't answer:
+    `docker network create <net>`, and `docker network connect <net>` with the app's container and again with
+    Keycloak's, then run `test-web.sh` with `WEB_NETWORK=<net> WEB_KEYCLOAK_URL=http://<Keycloak's container>:8080`.
   - `admin-storage.spec.ts` walks Phase 3's Storage screens (Admin app spec §8.6). As `admin`, with names of its own
     run, it finds `Smoke Garage` reachable on the Backends list, with its page and the storage settings and their
     limits, which it only reads: none of its requests there writes, and a value outside a setting's limits is said

@@ -23,6 +23,15 @@ describe('What an Admin form says of a refusal', () => {
     expect(refusalFor()(problem(409, 'refused', SENTENCE))).toBe(SENTENCE)
   })
 
+  it("says Sign-In's provider-linked and not-linked by their own sentences, which name what was refused", () => {
+    const linked = 'The identity claim can\'t change while the provider entra has 1 account linked. Unlink its accounts first.'
+    expect(ruleSentence(problem(409, 'provider-linked', linked))).toBe(linked)
+    expect(refusalFor()(problem(409, 'provider-linked', linked))).toBe(linked)
+    expect(ruleSentence(problem(409, 'not-linked', "That account isn't linked to a sign-in provider."))).toBe("That account isn't linked to a sign-in provider.")
+    // With no sentence, the catalogue's
+    expect(refusalFor()(problem(409, 'provider-linked', ''))).toBe('People are linked to this provider. Unlink them first.')
+  })
+
   it('says a check\'s problem by its own message, as New Matter\'s check words it', () => {
     const found = { code: 'store-unreadable', message: "Everyone can't read the Store Regional Office.", fixAction: 'grant-store-read' }
     expect(ruleSentence(found)).toBe(found.message)

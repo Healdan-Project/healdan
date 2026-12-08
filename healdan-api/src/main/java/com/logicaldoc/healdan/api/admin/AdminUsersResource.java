@@ -28,6 +28,7 @@ import com.logicaldoc.healdan.admin.people.SignedOut;
 import com.logicaldoc.healdan.admin.people.UserAdministration;
 import com.logicaldoc.healdan.admin.people.UserDraft;
 import com.logicaldoc.healdan.admin.people.UserForm;
+import com.logicaldoc.healdan.admin.signin.SignInAdministration;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.Paging;
@@ -39,6 +40,7 @@ import com.logicaldoc.healdan.api.admin.PeopleView.UserDevice;
 import com.logicaldoc.healdan.api.admin.PeopleView.UserOptionsView;
 import com.logicaldoc.healdan.api.admin.PeopleView.UserRow;
 import com.logicaldoc.healdan.api.admin.PeopleView.UserView;
+import com.logicaldoc.healdan.api.admin.SignInView.UnlinkedPerson;
 import com.logicaldoc.healdan.api.model.FieldError;
 
 import jakarta.ws.rs.Consumes;
@@ -62,13 +64,13 @@ import jakarta.ws.rs.core.UriInfo;
  * {@code /v1/admin/users}: the people (Admin app spec section 8.7), through {@link UserAdministration}, which checks
  * every change's fields and rules itself, records each change in the administration record, and keeps an enabled
  * administrator under its guards: the Users list, the options New User and Edit offer, a person's page, New User,
- * Edit, Disable and Enable, Reset Password, Sign Out Everywhere, Clear Sign-In Block, a person's groups, their
- * devices and the documents they have checked out.
+ * Edit, Disable and Enable, Reset Password, Sign Out Everywhere, Clear Sign-In Block, Unlink from their sign-in
+ * provider, a person's groups, their devices and the documents they have checked out.
  * <p>
  * A person is an account of the caller's tenant that isn't deleted or a system account; anything else in the path is
  * {@code 404}. The checks come in the contract's order: the body ({@code 400}), the person ({@code 404}), the fields
- * ({@code 422}), then the rules ({@code 409 refused}). A temporary password is only in New User's and Reset
- * Password's answers, when it wasn't emailed.
+ * ({@code 422}), then the rules ({@code 409 refused}). A temporary password is only in New User's, Reset
+ * Password's and Unlink's answers, when it wasn't emailed.
  */
 @Component
 @Path("/v1/admin/users")
@@ -317,6 +319,24 @@ public class AdminUsersResource {
 		User actor = caller();
 		run("Can't clear the sign-in block of user #" + id, () -> service().clearBlock(id, actor));
 		return view(id);
+	}
+
+	/**
+	 * Unlinks the person from their sign-in provider, as the provider's Linked People tab does: they sign in with a
+	 * temporary password from now on, emailed when outgoing email is set up, their devices are signed out and their
+	 * API keys removed. It's {@code SignInAdministration}'s, recorded in the Sign-In area. Checks, in order: the
+	 * person ({@code 404}), then whether they're linked ({@code 409 not-linked}).
+	 *
+	 * @param id a person
+	 * @return the person, with their temporary password when it wasn't emailed
+	 */
+	@POST
+	@Path("{id: [0-9]+}/unlink")
+	public UnlinkedPerson unlink(@PathParam("id") long id) {
+		checkPerson(id);
+		User actor = caller();
+		return UnlinkedPerson.of(AdminSignInResource.run("Can't unlink user #" + id,
+				() -> SignInAdministration.get().unlink(id, actor)));
 	}
 
 	/**

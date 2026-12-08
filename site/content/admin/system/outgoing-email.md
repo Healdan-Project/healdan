@@ -13,10 +13,10 @@ Email**. Until you do, nothing it tries to send goes out.
   [the sign-in throttle](../../healdan-settings/#the-sign-in-throttle).
 - **A new device.** When someone signs in from a browser or device Healdan hasn't seen them use, they get an email
   saying so. **Alert login from new device**, under **Administration → Access Control → Security**, turns it off.
-- **A sign-in with `admin`'s password.** If you tick **Email When admin Signs In with Its Password** on the Sign-In
-  tab, the people you name get an email each time `admin` signs in with its password while a sign-in provider is on.
-  It's off to begin with, and Healdan sends it only once outgoing email [counts as set up](#when-email-counts-as-set-up).
-  See [The `admin` Alert](../../healdan-settings/#the-admin-alert) and the Install manual's
+- **A sign-in with `admin`'s password.** If you tick **Email When admin Signs In with Its Password** under the Admin
+  app's **Sign-In**, the people you name get an email each time `admin` signs in with its password while a sign-in
+  provider is on. It's off to begin with, and Healdan sends it only once outgoing email [counts as set
+  up](#when-email-counts-as-set-up). See [The `admin` Alert](../../sign-in/#the-admin-alert) and the Install manual's
   [Break Glass](../../../install/sign-in/#break-glass).
 - **Passwords.** A new person's username and temporary password, when whoever adds them in the Admin app asks for
   it to be emailed, and a temporary password from the Admin app's **Reset Password** in the same way: see
@@ -29,7 +29,7 @@ Email**. Until you do, nothing it tries to send goes out.
 - **A temporary password.** When you unlink a person from a sign-in provider, their account gets a random password,
   and Healdan emails it to them if outgoing email [counts as set up](#when-email-counts-as-set-up) and the account
   has an email address. Otherwise you see it, to pass on. They change it when they next sign in. See
-  [Linked Accounts](../../healdan-settings/#linked-accounts).
+  [Unlinking](../../sign-in/#unlinking).
 - **Documents and notices.** **Send by email** on a document's menu, and the notice people chosen on the **Notify
   users** tab get when someone uploads or checks in documents. Send by email needs the Download and Email
   permissions on every document sent.
@@ -66,8 +66,8 @@ The `admin` alert and the email of a temporary password go only once outgoing em
 - `smtp.nosend` isn't `true` in `context.properties`, in the configuration volume. It isn't set to begin with.
 
 With either switch off, LogicalDOC drops every email as if it had sent it, so Healdan doesn't count on it: the
-Sign-In tab says the alert needs outgoing email, and unlinking, New User and Reset Password show you each temporary
-password instead.
+Admin app's **Sign-In** says the alert's email can't be sent until it is, and unlinking, New User and Reset Password
+show you each temporary password instead.
 
 ## Testing It
 

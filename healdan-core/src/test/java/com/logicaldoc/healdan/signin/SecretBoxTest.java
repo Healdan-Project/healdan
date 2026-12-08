@@ -177,9 +177,10 @@ public class SecretBoxTest {
 			assertTrue(line, line.contains("3 stored values are sealed"));
 			assertTrue(line, line.contains("Restore the key file from a backup"));
 			assertTrue(line, line.contains("make a new key when it asks"));
-			// Storage backends' S3 secrets are sealed with it too, and entered again in the Storage tab (question 5)
-			assertTrue(line, line.contains("storage backend's S3 secret"));
-			assertTrue(line, line.contains("Storage tab"));
+			// Storage backends' S3 secrets are sealed with it too, and entered again on a backend's page under Backends,
+			// as a provider's client secret is on its page under Sign-In, in the Admin app (question 5)
+			assertTrue(line, line.contains("storage backend's S3 secret on its page under Backends"));
+			assertTrue(line, line.contains("on its page under Sign-In in the Admin app"));
 			assertFalse(line, line.contains("s3cret-value"));
 		}
 
@@ -234,8 +235,8 @@ public class SecretBoxTest {
 			String said = log.lines().toString();
 			assertTrue(said, said.contains("WARN Made a new secret key file " + keyFile()));
 			assertTrue(said, said.contains("3 stored values were sealed with a key that's missing"));
-			assertTrue(said, said.contains("each storage backend's S3 secret"));
-			assertTrue(said, said.contains("Storage tab"));
+			assertTrue(said, said.contains("each storage backend's S3 secret on its page under Backends"));
+			assertTrue(said, said.contains("on its page under Sign-In in the Admin app"));
 			assertFalse(said, said.contains("new-s3cret-value"));
 		}
 

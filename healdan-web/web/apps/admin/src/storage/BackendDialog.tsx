@@ -3,13 +3,13 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { ApiError, apiPath, type adminComponents } from '@healdan/api'
+import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
 import { Button, CheckField, Dialog, RadioChoices, TextField, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { plural, t } from '../strings'
-import { useRefusalFor } from '../strings/refusals'
+import { keyMissingOf, useRefusalFor } from '../strings/refusals'
 import { backendsChanged } from './queries'
 import { kindOf } from './text'
 import styles from './Storage.module.css'
@@ -257,9 +257,9 @@ export function BackendDialog({ backend, onAdded, onClose }: BackendDialogProps)
       // Not through the dialog's own close, which is held while busy
       onClose()
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'secret-key-missing') {
-        const sealed = (error.body as { sealed?: unknown } | null)?.sealed
-        setOutcome({ kind: 'new-key', sentence: error.detail.trim() === '' ? t('problems.secret-key-missing') : error.detail, sealed: typeof sealed === 'number' && sealed >= 1 ? sealed : 1 })
+      const missing = keyMissingOf(error)
+      if (missing !== undefined) {
+        setOutcome({ kind: 'new-key', ...missing })
       } else {
         setOutcome({ kind: 'refused', error })
       }

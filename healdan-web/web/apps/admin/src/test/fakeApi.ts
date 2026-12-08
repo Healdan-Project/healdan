@@ -1958,6 +1958,98 @@ export function reindexRoutes(): Routes {
   }
 }
 
+// Sign-In (Stage 2): the providers the firm's people sign in through, a provider's page, the people linked to it, and the
+// options below the list. Every name here starts signIn.
+
+/** A row of the Sign-In list: Authentik, on, three people linked, its last Check passed, unless `over` says otherwise */
+export function signInRow(over: Partial<A['SignInProviderRow']> = {}): A['SignInProviderRow'] {
+  return { id: 'authentik', preset: 'authentik', label: 'Sign In with Authentik', enabled: true, hasSecret: true, linked: 3, checked: '2026-11-19T10:30:00Z', checkedOk: true, ...over }
+}
+
+/** Microsoft Entra ID, added but off, with no secret, nobody linked and never checked */
+export const signInEntraRow = signInRow({ id: 'entra', preset: 'entra', label: 'Sign In with Microsoft', enabled: false, hasSecret: false, linked: 0, checked: null, checkedOk: null })
+
+/** GET /v1/admin/sign-in: Authentik then Entra, the password link's words, and the alert on for Sam, email set up */
+export function signInScreen(over: Partial<A['SignInScreen']> = {}): A['SignInScreen'] {
+  return {
+    providers: [signInRow(), signInEntraRow],
+    options: { passwordLabel: 'Sign In with a Password', adminAlert: true, recipients: ['sam'] },
+    outgoingEmail: true,
+    ...over,
+  }
+}
+
+/** A provider's page from its row: Authentik's settings, its two groups mapped and a deleted one, unless `over` says otherwise */
+export function signInProviderOf(row: A['SignInProviderRow'] = signInRow(), over: Partial<A['SignInProvider']> = {}): A['SignInProvider'] {
+  return {
+    id: row.id,
+    preset: row.preset,
+    label: row.label,
+    enabled: row.enabled,
+    issuer: 'https://auth.ashcombe-reeve.example/application/o/healdan/',
+    clientId: 'healdan',
+    hasSecret: row.hasSecret,
+    identityClaim: 'sub',
+    usernameClaim: 'preferred_username',
+    emailClaim: 'email',
+    groupsClaim: 'groups',
+    linkByEmail: false,
+    groups: [
+      { value: 'dms-partners', groupId: partners.id, groupName: 'Partners', deleted: false },
+      { value: 'dms-fee-earners', groupId: feeEarners.id, groupName: 'Fee Earners', deleted: false },
+      { value: 'dms-support', groupId: 30, groupName: 'Support Staff', deleted: true },
+    ],
+    linked: row.linked,
+    checked: row.checked,
+    checkedOk: row.checkedOk,
+    redirect: `https://dms.ashcombe-reeve.example/api/signin/${row.id}/callback`,
+    redirectGuessed: false,
+    // This server takes no plain http:// issuer, as one without HEALDAN_SIGNIN_ALLOW_HTTP
+    httpAllowed: false,
+    ...over,
+  }
+}
+
+/** Authentik's page */
+export const signInAuthentik = signInProviderOf()
+
+/** Entra's page: no issuer, client id or secret yet, nothing mapped, and no public address, so its redirect is a guess */
+export const signInEntra = signInProviderOf(signInEntraRow, {
+  issuer: null,
+  clientId: null,
+  identityClaim: 'oid',
+  linkByEmail: true,
+  groups: [],
+  redirect: 'http://localhost:3000/api/signin/entra/callback',
+  redirectGuessed: true,
+})
+
+/** The three people linked to Authentik, by username, as the server lists them */
+export const signInLinked: A['LinkedPerson'][] = [
+  { userId: 11, username: 'cdoyle', name: 'Chris Doyle', how: 'new', linked: '2026-10-14T08:55:00Z', lastSignIn: null },
+  { userId: helen.id, username: 'helen', name: 'Helen Ashcombe', how: 'email', linked: '2026-10-02T09:02:00Z', lastSignIn: '2026-11-19T08:30:00Z' },
+  { userId: tom.id, username: 'tom', name: 'Tom Reeve', how: 'email', linked: '2026-10-02T08:47:00Z', lastSignIn: '2026-11-18T17:05:00Z' },
+]
+
+/** GET /v1/admin/sign-in/providers/{id}/linked over `rows`: those whose name or username holds `q`, a page from `offset` */
+export function signInLinkedList(query?: Record<string, unknown>, rows: A['LinkedPerson'][] = signInLinked): A['LinkedPersonList'] {
+  return pageOf(rows, query, (row) => [row.name, row.username], 50)
+}
+
+/** What the Sign-In list and a provider's page read, to spread over the defaults: Authentik's and Entra's pages, Authentik's people, and the groups */
+export function signInRoutes(): Routes {
+  const pages: Record<string, A['SignInProvider']> = { authentik: signInAuthentik, entra: signInEntra }
+  return {
+    'GET /v1/admin/sign-in': signInScreen(),
+    'GET /v1/admin/sign-in/providers/*': ({ params }: { params: string[] }) => pages[params[0]!] ?? notFound(),
+    'GET /v1/admin/sign-in/providers/*/linked': ({ params, query }: { params: string[]; query?: Record<string, unknown> }) =>
+      params[0] === 'authentik' ? signInLinkedList(query) : pages[params[0]!] ? signInLinkedList(query, []) : notFound(),
+    'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => peopleGroups(query),
+    'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query),
+    'GET /v1/admin/audit': ({ query }: { query?: Record<string, unknown> }) => auditPage(query?.provider === undefined ? auditRows : []),
+  }
+}
+
 export interface Call {
   method: string
   path: string
