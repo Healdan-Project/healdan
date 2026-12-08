@@ -31,7 +31,7 @@ weight: 13
   and straight away after Sign Out Everywhere, until it's deleted. Only the key's owner can delete it, under the person
   icon, **Security → API Keys** in the Classic Interface, which only administrators can open, so someone else can't
   delete a key they made before. Linking the account to a sign-in provider, or unlinking it, deletes its keys (see
-  [What Linking Changes](../../admin/healdan-settings/#what-linking-changes)). While the account is disabled, no key
+  [What Linking Changes](../../admin/sign-in/#what-linking-changes)). While the account is disabled, no key
   signs it in. See
   [Reset Password](../../admin/users-and-groups/#reset-password).
 - **Microsoft Entra ID is experimental.** Signing in through Entra ID hasn't been tried against a real Entra tenant

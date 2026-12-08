@@ -13,7 +13,9 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // fault's details, the Server Log following and paused, the Audit Trail with a row's details and its Person and Matter
 // lists open, Background Jobs with a task's Schedule… and Disable question, and a matter's and a person's Activity tabs)
 // and on Phase 6's (8.9 and 13: the Search Index on each tab, Run Indexer Now greyed out, a running reindex's card with its
-// Cancel question, the Reindex dialog on each of its five choices, and the User app's Reindex question), in the light theme
+// Cancel question, the Reindex dialog on each of its five choices, and the User app's Reindex question), and on Stage 2's
+// Sign-In (Stage 2 spec 7.1: the list, its rows checked at the app's row height, Add Provider, and the sign-in overlay's
+// provider's page on each of its four tabs), in the light theme
 // and in the dark one, which Playwright's `colorScheme` switches as the system's setting would, and in a tablet-wide window
 // with the left pane opened over the main area, where the Stores, Backends, Errors, Audit Trail and Search Index lists are
 // checked too. A real browser draws the page, so this is where the screens' colour contrast is checked: the
@@ -25,7 +27,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // dialog and question are cancelled, with only their counts asked for, and Run Indexer Now's refusal and the running card
 // are drawn from answers the test gives the page itself. The find and Phase 2's screens look at the smoke fixture's client
 // and matter, Phase 3's at its Store Smoke and the storage overlay's Smoke Garage, which every smoke stack has, and Phase
-// 5's and Phase 6's at matter 1.1, all of which they only read.
+// 5's and Phase 6's at matter 1.1, and Sign-In's at the sign-in overlay's provider, Smoke SSO, all of which they only
+// read; Add Provider is cancelled with nothing sent.
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the Dashboard in the ${scheme} theme`, () => {
@@ -767,6 +770,57 @@ for (const scheme of ['light', 'dark'] as const) {
         page.off('request', writes)
       }
       expect(changes, "Phase 6's screens and dialogs, only read").toEqual([])
+    })
+
+    // Stage 2's Sign-In (Stage 2 spec 7.1), opened from the left pane: the list, whose rows are as high as the app's other
+    // lists', and its options; Add Provider, cancelled; and the sign-in overlay's provider, Smoke SSO, on each of its tabs.
+    // It only reads: no request it makes may change anything
+    test("Sign-In, Add Provider, and a provider's page on each tab", async () => {
+      const pane = page.getByRole('navigation', { name: 'Navigation' })
+      const changes: string[] = []
+      const writes = (request: Request) => {
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) changes.push(`${request.method()} ${new URL(request.url()).pathname}`)
+      }
+      page.on('request', writes)
+      try {
+        await pane.getByRole('region', { name: 'People' }).getByRole('link', { name: 'Sign-In' }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Sign-In' })).toBeVisible()
+        const list = main().getByRole('table', { name: 'Sign-In' })
+        const smoke = list.getByRole('row').filter({ has: page.getByRole('link', { name: 'Sign In with Smoke SSO', exact: true }) })
+        await expect(smoke).toBeVisible()
+        await expect(main().getByRole('textbox', { name: "The Password Link's Words" })).not.toHaveValue('')
+        // Every provider's row is a list row's height, its moves' buttons inside it
+        const heights = await list.locator('tbody tr').evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))
+        expect(new Set(heights), "the providers' rows").toEqual(new Set([34]))
+        await check('the Sign-In list')
+
+        await test.step('Add Provider, cancelled', async () => {
+          await main().getByRole('button', { name: 'Add Provider' }).click()
+          const dialog = page.getByRole('dialog', { name: 'Add Provider' })
+          await expect(dialog.getByRole('textbox', { name: 'ID' })).not.toHaveValue('')
+          await check('Add Provider')
+          await dialog.getByRole('button', { name: 'Cancel' }).click()
+          await expect(dialog).toBeHidden()
+        })
+
+        await smoke.getByRole('link', { name: 'Sign In with Smoke SSO' }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Sign In with Smoke SSO' })).toBeVisible()
+        await expect(main().getByRole('textbox', { name: 'Issuer' }).or(main().getByText('http://keycloak:8080/realms/healdan')).first()).toBeVisible()
+        await check("a provider's Details")
+        for (const tab of ['Group Map', 'Linked People', 'Activity']) {
+          await main().getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
+          await expect(main().getByRole('tabpanel', { name: new RegExp(`^${tab}`) })).toBeVisible()
+          await expect(main().getByText('Loading…')).toHaveCount(0)
+          await check(`a provider's ${tab}`)
+        }
+
+        // Back where the next test starts
+        await pane.getByRole('link', { name: 'Dashboard' }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+      } finally {
+        page.off('request', writes)
+      }
+      expect(changes, "Sign-In's screens and dialogs, only read").toEqual([])
     })
 
     test('a tablet-wide window, with the left pane opened over the main area', async () => {

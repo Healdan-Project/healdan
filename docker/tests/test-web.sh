@@ -36,6 +36,11 @@
 # fails, each failed test's folder is copied there, with its trace (trace.zip: every action, the page before and after
 # it, the console and each request with its times), its screenshot and its error-context.md. A run that passes leaves
 # no folder. Open a trace with npx playwright show-trace <folder>/trace.zip, or at trace.playwright.dev.
+# admin-signin.spec signs in through the sign-in overlay's Keycloak in the browser, which Keycloak sends to the name it
+# gives itself, keycloak:8080. With WEB_NETWORK=bridge the browser is on the stack's network, where that name answers;
+# with --network host it isn't, so the spec sends those requests on to Keycloak's port on the host, WEB_KEYCLOAK_PORT
+# (18180, the overlay's SMOKE_KEYCLOAK_PORT, which docker/smoke-test.sh passes on). WEB_KEYCLOAK_URL names another
+# address for it, which the spec then sends them on to.
 # The browser tests may run 30 minutes at most, so a run that hangs fails, and keeps what it can, before CI's job limit
 # would cancel it with nothing kept.
 # On a machine whose HTTPS a proxy re-signs with a CA of its own, such as a Claude Code cloud session, npm ci in the
@@ -59,8 +64,10 @@ port=${BASE##*:}
 network=$WEB_NETWORK
 if [ "$WEB_NETWORK" = host ]; then
   WEB_BROWSER_BASE=${WEB_BROWSER_BASE:-$BASE}
+  KEYCLOAK_URL=${WEB_KEYCLOAK_URL:-http://127.0.0.1:${WEB_KEYCLOAK_PORT:-18180}}
   PROXY=
 else
+  KEYCLOAK_URL=${WEB_KEYCLOAK_URL:-http://keycloak:8080}
   WEB_BROWSER_BASE=${WEB_BROWSER_BASE:-http://127.0.0.1:$port}
   # The container that publishes the port, with bridge the first network it is on, its address there and the port it
   # listens on; with no such container, the host
@@ -113,7 +120,7 @@ browsers() {
   # The container's script is in single quotes from mkdir on: an apostrophe in it, in a comment too, ends them.
   # WEB_PROJECTS, from web_browsers, holds only Playwright's --project arguments, so the script splits it unquoted.
   # WEB_GREP_INVERT, from web_skip_a11y, is a pattern, which the script keeps whole.
-  docker run --rm --label healdan.web-browsers --network "$network" --ipc=host -e BASE="$WEB_BROWSER_BASE" -e WEBUSER_PASSWORD -e ADMIN_PASSWORD \
+  docker run --rm --label healdan.web-browsers --network "$network" --ipc=host -e BASE="$WEB_BROWSER_BASE" -e WEBUSER_PASSWORD -e ADMIN_PASSWORD -e KEYCLOAK_URL="$KEYCLOAK_URL" \
     -e WEB_PROJECTS="$WEB_PROJECTS" -e WEB_GREP_INVERT="$WEB_GREP_INVERT" \
     ${keep[@]+"${keep[@]}"} ${ca[@]+"${ca[@]}"} -v "$PWD/healdan-web/web:/src:ro" "mcr.microsoft.com/playwright:v${version}-noble" \
     bash -c "$PROXY "'mkdir /work && cd /src && tar cf - --exclude=node_modules --exclude=dist --exclude=e2e-results . | tar xf - -C /work \

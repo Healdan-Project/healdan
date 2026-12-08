@@ -96,6 +96,17 @@
       "credentials": [{ "type": "password", "value": "Smoke-Sso-Pw-42!x", "temporary": false }],
       "realmRoles": ["default-roles-healdan"],
       "groups": ["/healdan-other"]
+    },
+    {
+      "username": "sso-unlink",
+      "enabled": true,
+      "email": "sso-unlink@smoke.example",
+      "emailVerified": true,
+      "firstName": "Sso",
+      "lastName": "Unlink",
+      "credentials": [{ "type": "password", "value": "Smoke-Sso-Pw-42!x", "temporary": false }],
+      "realmRoles": ["default-roles-healdan"],
+      "groups": ["/healdan-users"]
     }
   ]
 }
