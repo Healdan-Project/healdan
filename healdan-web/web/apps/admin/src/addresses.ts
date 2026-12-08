@@ -31,6 +31,8 @@ export const routes = {
   audit: '/audit',
   jobs: '/jobs',
   searchIndex: '/search-index',
+  signIn: '/sign-in',
+  provider: '/sign-in/$id',
 } as const
 
 /**
@@ -102,6 +104,19 @@ export function storeHref(id: number): string {
 /** A workspace template's page, with ADMIN_BASE: the template's id, which is its folder's, as one segment */
 export function templateHref(id: number): string {
   return `${ADMIN_BASE}/templates/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * A sign-in provider's id, as its page's address gives it, or undefined: lower-case letters, digits and hyphens, at most
+ * 32 characters, as the server takes one (`SignInProviders.ID`)
+ */
+export function providerIdFrom(text: string | undefined): string | undefined {
+  return text !== undefined && /^[a-z0-9-]{1,32}$/.test(text) ? text : undefined
+}
+
+/** A sign-in provider's page, with ADMIN_BASE: the provider's id, as one segment */
+export function providerHref(id: string): string {
+  return `${ADMIN_BASE}/sign-in/${encodeURIComponent(id)}`
 }
 
 /** A person's page, with ADMIN_BASE: the user's id, as one segment */

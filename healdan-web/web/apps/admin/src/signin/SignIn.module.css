@@ -1,0 +1,250 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Sign-In: the providers' list, a plain table whose rows drag and whose moves are buttons, the options under it, and a
+   provider's page, its sections, its fixed values and its group map. The page scrolls as a whole, as the Backends page does. */
+
+.page {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-6);
+}
+
+.about {
+  max-width: 760px;
+  margin: 0 0 var(--hd-space-4);
+  color: var(--hd-text-secondary);
+}
+
+/* The table scrolls sideways in a narrow window, never the page */
+.tableBox {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
+  border-bottom: 1px solid var(--hd-line);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table thead th {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
+/* A row that can be dragged says so to a pointer */
+.table tbody tr[draggable='true'] {
+  cursor: grab;
+}
+
+/* The row a drag would put the dragged one before */
+.table tbody tr.dropTarget td {
+  border-top: 2px solid var(--hd-accent-text);
+}
+
+/* The row being dragged */
+.table tbody tr.dragging {
+  opacity: 0.5;
+}
+
+/* A provider's button words take what the rest leave, and wrap between words */
+.table .label {
+  width: 99%;
+  min-width: 160px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--hd-accent-text);
+  font-weight: var(--hd-weight-medium);
+}
+
+.moves {
+  display: flex;
+  gap: var(--hd-space-1);
+}
+
+.hint {
+  margin: var(--hd-space-2) 0 var(--hd-space-5);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+/* A form of the page, under its heading, at a form's width */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+  max-width: 760px;
+  margin: 0 0 var(--hd-space-6);
+}
+
+/* A section that holds a list, which takes the page's width */
+.wide {
+  max-width: none;
+}
+
+.section h2 {
+  margin: 0;
+  font-size: var(--hd-font-size-title);
+  font-weight: var(--hd-weight-bold);
+}
+
+/* Its fields, held while its save is on its way: a fieldset that draws nothing of its own */
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.line {
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+/* Save and Discard Changes, at the form's start */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+}
+
+/* A value shown as text, which can't change here, with why or what to do with it */
+.fixed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+}
+
+.fixedLabel {
+  color: var(--hd-text);
+  font-weight: var(--hd-weight-medium);
+}
+
+.fixedValue {
+  overflow-wrap: anywhere;
+}
+
+.withCopy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+}
+
+/* The status under the page's title, and what its last or this Check found */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+  margin: 0 0 var(--hd-space-4);
+}
+
+.result {
+  margin: 0 0 var(--hd-space-4);
+  padding: var(--hd-space-3) var(--hd-space-4);
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+  background: var(--hd-window);
+}
+
+.result:empty {
+  display: none;
+}
+
+.result p {
+  margin: 0;
+}
+
+/* The why of a greyed action, under the actions */
+.refused {
+  margin: 0 0 var(--hd-space-4);
+}
+
+/* A row of the group map: its two fields side by side, then Remove, level with the boxes */
+.mapRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--hd-space-3);
+  padding-bottom: var(--hd-space-3);
+  border-bottom: 1px solid var(--hd-line);
+}
+
+.mapRow > :last-child {
+  margin-top: var(--hd-field-box-top);
+}
+
+/* A deleted group's row says so in place of its picker */
+.deleted {
+  margin: var(--hd-field-box-top) 0 0;
+  color: var(--hd-caution-text);
+}
+
+/* The recipients of the alert, each with its Remove */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-1);
+}
+
+.listLabel {
+  margin: 0;
+  font-weight: var(--hd-weight-medium);
+}
+
+/* The linked people: their filter and Unlink Everyone… on one line, then the list, as high as its rows */
+.peopleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--hd-space-3);
+}
+
+.peopleList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The passwords Unlink Everyone had to show, each with its person */
+.passwords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
