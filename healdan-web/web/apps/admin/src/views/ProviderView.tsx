@@ -17,12 +17,12 @@ import { idRefusal } from '../signin/AddProviderDialog'
 import { changed, changeOf, draftOf, FIELDS, problemsOf, storedChange, type Draft } from '../signin/draft'
 import { GroupMap } from '../signin/GroupMap'
 import { LinkedPeople } from '../signin/LinkedPeople'
-import { keyMissingOf, NewKeyQuestion, type KeyMissing } from '../signin/NewKeyQuestion'
+import { NewKeyQuestion } from '../signin/NewKeyQuestion'
 import { ProviderDetails } from '../signin/ProviderDetails'
 import { signInChanged, signInKeys, useNewProvider, useProvider } from '../signin/queries'
 import { providerName } from '../signin/text'
 import { plural, t } from '../strings'
-import { useRefusalFor } from '../strings/refusals'
+import { keyMissingOf, useRefusalFor, type KeyMissing } from '../strings/refusals'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
 import clientStyles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
@@ -37,28 +37,30 @@ export type ProviderTab = 'details' | 'groups' | 'people' | 'activity'
 const PRESETS: readonly A['SignInPreset'][] = ['entra', 'authentik', 'other']
 
 /**
- * What a provider's page's address holds: the tab open, when it isn't Details, and, for a new provider's page, which
- * nothing stores until its first save, the kind Add Provider chose (`new`)
+ * What a provider's page's address holds, all in its query: the provider's id, never a path segment, as an administrator
+ * chooses it (spec 6.3); the tab open, when it isn't Details; and, for a new provider's page, which nothing stores until
+ * its first save, the kind Add Provider chose (`new`)
  */
 export interface ProviderSearch {
+  id?: string
   tab?: Exclude<ProviderTab, 'details'>
   new?: A['SignInPreset']
 }
 
-/** The address's parameters the page reads; a tab or a kind it doesn't know is left out */
+/** The address's parameters the page reads; an id that isn't one, or a tab or a kind it doesn't know, is left out */
 export function providerSearch(search: Record<string, unknown>): ProviderSearch {
   const tab = search.tab === 'groups' || search.tab === 'people' || search.tab === 'activity' ? search.tab : undefined
-  return { tab, new: PRESETS.find((preset) => preset === search.new) }
+  return { id: providerIdFrom(search.id), tab, new: PRESETS.find((preset) => preset === search.new) }
 }
 
 /**
- * A sign-in provider's page, at /admin/sign-in/{id} (spec 7.1): its button's words and status; Check, Turn Off or Turn On,
+ * A sign-in provider's page, at /admin/sign-in/provider?id={id} (spec 7.1): its button's words and status; Check, Turn Off or Turn On,
  * and Remove; and the tabs Details, Group Map, Linked People and Activity, the tab in the address. With `?new=<kind>` it's
  * a new provider's page, filled from its kind's preset and off, with Details and Group Map only, until its first save
  * stores it. An address that names no provider says so in the app's words.
  */
-export function ProviderView({ id, search = {} }: { id: string; search?: ProviderSearch }) {
-  const providerId = providerIdFrom(id)
+export function ProviderView({ search = {} }: { search?: ProviderSearch }) {
+  const providerId = search.id
   if (providerId === undefined) return <ProviderNotFound />
   const tab = search.tab ?? 'details'
   return search.new === undefined ? <StoredProvider id={providerId} tab={tab} /> : <NewProvider id={providerId} preset={search.new} tab={tab} />
@@ -170,7 +172,7 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
       setEdits(null)
       setChecked(undefined)
       toast(t(isNew ? 'admin.provider.added' : 'admin.provider.saved', { name: saved.label }))
-      if (isNew) await navigate({ to: routes.provider, params: { id: saved.id }, search: tab === 'details' ? {} : { tab }, replace: true, ignoreBlocker: true })
+      if (isNew) await navigate({ to: routes.provider, search: tab === 'details' ? { id: saved.id } : { id: saved.id, tab }, replace: true, ignoreBlocker: true })
     } catch (error) {
       const missing = keyMissingOf(error)
       if (missing !== undefined && !newKey) setKeyMissing(missing)
@@ -227,7 +229,7 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
   function choose(next: string) {
     const nextTab = next === 'groups' || next === 'people' || next === 'activity' ? next : undefined
     // A tab isn't a step of its own, as an order isn't
-    void navigate({ to: routes.provider, params: { id: provider.id }, search: { tab: nextTab, new: isNew ? provider.preset : undefined }, replace: true })
+    void navigate({ to: routes.provider, search: { id: provider.id, tab: nextTab, new: isNew ? provider.preset : undefined }, replace: true })
   }
 
   // The why of what's greyed or left out, under the actions

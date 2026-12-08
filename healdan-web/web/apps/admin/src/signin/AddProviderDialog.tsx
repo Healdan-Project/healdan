@@ -90,7 +90,7 @@ export function AddProviderDialog({ taken, onClose }: { taken: readonly string[]
       // The page opens on this answer rather than ask again
       queryClient.setQueryData(signInKeys.newProvider(page.id, preset), page)
       onClose()
-      await navigate({ to: routes.provider, params: { id: page.id }, search: { new: preset } })
+      await navigate({ to: routes.provider, search: { id: page.id, new: preset } })
     } catch (error) {
       setFailure(error)
     } finally {

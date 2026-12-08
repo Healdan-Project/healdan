@@ -215,9 +215,9 @@ const searchIndexRoute = createRoute({
   },
 })
 
-// /sign-in: the sign-in providers, in their buttons' order, and the options below them (SignInView); /sign-in/$id, a
-// provider's page, its tab in the address, and a new one's kind, until its first save (ProviderView), which says itself
-// when the id names no provider
+// /sign-in: the sign-in providers, in their buttons' order, and the options below them (SignInView); /sign-in/provider, a
+// provider's page, its id, its tab and a new one's kind, until its first save, in the query, never the path, as the id is
+// the administrator's choice (ProviderView), which says itself when the id names no provider
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.signIn, component: SignInView })
 
 const providerRoute = createRoute({
@@ -225,7 +225,7 @@ const providerRoute = createRoute({
   path: routes.provider,
   validateSearch: providerSearch,
   component: function ProviderRoute() {
-    return <ProviderView id={providerRoute.useParams().id} search={providerRoute.useSearch()} />
+    return <ProviderView search={providerRoute.useSearch()} />
   },
 })
 

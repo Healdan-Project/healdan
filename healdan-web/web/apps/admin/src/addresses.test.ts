@@ -3,7 +3,7 @@
 
 import { createMemoryHistory } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
-import { ADMIN_BASE, appAddressOf, clientHref, groupHref, groupIdFrom, pathOf, reindexHref, routes, searchId, searchIndexSearch } from './addresses'
+import { ADMIN_BASE, appAddressOf, clientHref, groupHref, groupIdFrom, pathOf, providerHref, providerIdFrom, reindexHref, routes, searchId, searchIndexSearch } from './addresses'
 import { createAdminRouter } from './router'
 
 // CE's UrlRewriteFilter isn't anchored at the start of the path, and login.jsp drops some return paths, so no address
@@ -68,7 +68,7 @@ describe('The Admin app\'s addresses', () => {
         '/admin/jobs',
         '/admin/search-index',
         '/admin/sign-in',
-        '/admin/sign-in/$id',
+        '/admin/sign-in/provider',
       ].sort(),
     )
     expect(routes.dashboard).toBe('/')
@@ -160,5 +160,23 @@ describe("The Search Index's address", () => {
     expect(reindexHref('matter', 12)).toBe('/admin/search-index?reindex=matter&id=12')
     expect(reindexHref('folder', 115, 11)).toBe('/admin/search-index?reindex=folder&id=115&matter=11')
     expect(reindexHref('everything')).toBe('/admin/search-index?reindex=everything')
+  })
+})
+
+describe("A sign-in provider's page", () => {
+  it('carries the id in the query, never as a segment, so an id such as login or info-x makes no forbidden one', () => {
+    for (const id of ['entra', 'login', 'info-x', 'view', 'sc']) {
+      const href = providerHref(id)
+      const url = new URL(href, 'https://healdan.example')
+      expect(url.pathname).toBe('/admin/sign-in/provider')
+      expect(url.searchParams.get('id')).toBe(id)
+      expect(problemsOf(url.pathname)).toEqual([])
+    }
+  })
+
+  it('reads only an id the server could have given', () => {
+    expect(providerIdFrom('login')).toBe('login')
+    expect(providerIdFrom('info-x')).toBe('info-x')
+    for (const text of [undefined, '', 'Entra', 'a/b', 'x'.repeat(33), 5, ['entra']]) expect(providerIdFrom(text)).toBeUndefined()
   })
 })

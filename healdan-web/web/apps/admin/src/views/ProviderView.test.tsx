@@ -8,7 +8,7 @@ import { ApiError, type adminComponents } from '@healdan/api'
 import { formatDateTime } from '@healdan/ui'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 import { expectNoAxeViolations } from '../test/axe'
-import { auditPage, auditRow, jobFieldProblem, problem, signInAuthentik, signInEntra, signInLinked, signInRoutes, type Routes } from '../test/fakeApi'
+import { auditPage, auditRow, jobFieldProblem, problem, signInAuthentik, signInEntra, signInLinked, signInProviderOf, signInRoutes, signInRow, signInScreen, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 type A = adminComponents['schemas']
@@ -27,7 +27,7 @@ const isDisabled = (element: HTMLElement) => element.getAttribute('disabled') !=
 const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
 const PASSWORD = 'Tq7-mapLe-29'
 
-async function openProvider(path = '/sign-in/authentik', routes: Routes = {}) {
+async function openProvider(path = '/sign-in/provider?id=authentik', routes: Routes = {}) {
   const rendered = await renderApp(path, { ...signInRoutes(), ...routes })
   await within(main()).findByRole('heading', { level: 1 })
   return rendered
@@ -81,8 +81,34 @@ describe("A provider's page", () => {
     expect(within(main()).getByText('To remove it, unlink the 3 people linked to it first, under Linked People.')).toBeTruthy()
   })
 
+  it("opens a provider whose id is a word no segment of the app's addresses may be, with the id only in the query", async () => {
+    for (const id of ['login', 'info-x']) {
+      const page = signInProviderOf(signInRow({ id, label: `Sign In with ${id}` }))
+      const { router, view } = await renderApp('/sign-in', {
+        ...signInRoutes(),
+        'GET /v1/admin/sign-in': signInScreen({ providers: [signInRow({ id, label: `Sign In with ${id}` })] }),
+        [`GET /v1/admin/sign-in/providers/${id}`]: page,
+      })
+      const link = await within(main()).findByRole('link', { name: `Sign In with ${id}` })
+      expect(link.getAttribute('href')).toBe(`/admin/sign-in/provider?id=${id}`)
+      await userEvent.click(link)
+      expect(await within(main()).findByRole('heading', { level: 1, name: `Sign In with ${id}` })).toBeTruthy()
+      expect(router.state.location.pathname.split('/')).not.toContain(id)
+      expect(router.state.location.search).toEqual({ id })
+      view.unmount()
+    }
+  })
+
+  it('says an address with no id, or one that is no id, names no provider', async () => {
+    for (const path of ['/sign-in/provider', '/sign-in/provider?id=Not%20An%20Id']) {
+      const { view } = await renderApp(path, signInRoutes())
+      expect(await within(main()).findByRole('heading', { level: 1, name: 'No Such Provider' })).toBeTruthy()
+      view.unmount()
+    }
+  })
+
   it('says an address that names no provider has none', async () => {
-    await renderApp('/sign-in/nobody', signInRoutes())
+    await renderApp('/sign-in/provider?id=nobody', signInRoutes())
     expect(await within(main()).findByRole('heading', { level: 1, name: 'No Such Provider' })).toBeTruthy()
     expect(within(main()).getByRole('link', { name: 'Back to Sign-In' }).getAttribute('href')).toBe('/admin/sign-in')
   })
@@ -110,7 +136,7 @@ describe("A provider's Details", () => {
   })
 
   it("says a secret that isn't set, lets the issuer and identity claim change with nobody linked, and says the redirect address is a guess", async () => {
-    await openProvider('/sign-in/entra')
+    await openProvider('/sign-in/provider?id=entra')
     expect(main().textContent).toContain('Not set')
     expect(textbox('Issuer').value).toBe('')
     expect(textbox('Identity Claim').value).toBe('oid')
@@ -132,7 +158,7 @@ describe("A provider's Details", () => {
   })
 
   it('says before Save what the server would refuse, and greys it', async () => {
-    await openProvider('/sign-in/entra')
+    await openProvider('/sign-in/provider?id=entra')
     const save = () => action('Save')!
     expect(isDisabled(save())).toBe(true)
     await userEvent.type(textbox('Issuer'), 'http://login.example/realm')
@@ -147,7 +173,7 @@ describe("A provider's Details", () => {
 
   it('saves the whole page, the secret only as typed, then reads the page and the list again', async () => {
     const put = saving()
-    const { api } = await openProvider('/sign-in/authentik', { 'PUT /v1/admin/sign-in/providers/authentik': put.route })
+    const { api } = await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': put.route })
     await userEvent.clear(textbox('Client ID'))
     await userEvent.type(textbox('Client ID'), 'healdan-dms')
     await userEvent.type(secret(), 'n3w-s3cret')
@@ -179,13 +205,13 @@ describe("A provider's Details", () => {
   })
 
   it("says the server's refusal before Save, and a field's beside it", async () => {
-    const { unmount } = (await openProvider('/sign-in/authentik', { 'PUT /v1/admin/sign-in/providers/authentik': problem(409, 'refused', 'The client id is not what Authentik expects.') })).view
+    const { unmount } = (await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': problem(409, 'refused', 'The client id is not what Authentik expects.') })).view
     await userEvent.type(textbox('Client ID'), '2')
     await userEvent.click(action('Save')!)
     expect((await within(main()).findByRole('alert')).textContent).toBe('The client id is not what Authentik expects.')
     unmount()
 
-    await openProvider('/sign-in/authentik', { 'PUT /v1/admin/sign-in/providers/authentik': jobFieldProblem('clientId', 'required') })
+    await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': jobFieldProblem('clientId', 'required') })
     await userEvent.type(textbox('Client ID'), '2')
     await userEvent.click(action('Save')!)
     expect(await within(main()).findByText('This needs a value.')).toBeTruthy()
@@ -194,7 +220,7 @@ describe("A provider's Details", () => {
   it("asks whether to make a new secret key when the server's is missing, and a yes saves again with newKey", async () => {
     const put = saving()
     let first = true
-    const { view } = await openProvider('/sign-in/authentik', {
+    const { view } = await openProvider('/sign-in/provider?id=authentik', {
       'PUT /v1/admin/sign-in/providers/authentik': (request: Sent) => {
         if (first) {
           first = false
@@ -222,7 +248,8 @@ describe("A provider's Details", () => {
     await userEvent.click(within(main()).getByRole('link', { name: 'Sign-In' }))
     const question = await screen.findByRole('alertdialog', { name: 'Leave the Changes to Sign In with Authentik?' })
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
-    expect(router.state.location.pathname).toBe('/sign-in/authentik')
+    expect(router.state.location.pathname).toBe('/sign-in/provider')
+    expect(router.state.location.search).toEqual({ id: 'authentik' })
     // A tab is no other page, and the change stays
     await userEvent.click(within(main()).getByRole('tab', { name: 'Group Map (3)' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
@@ -244,7 +271,7 @@ describe("A provider's actions", () => {
 
   it('shows what Check found: that it answered, or each problem', async () => {
     let found: A['SignInCheck'] = { ok: true, problems: [], checked: '2026-11-19T11:00:00Z' }
-    const { view } = await openProvider('/sign-in/authentik', { 'POST /v1/admin/sign-in/providers/authentik/check': () => found })
+    const { view } = await openProvider('/sign-in/provider?id=authentik', { 'POST /v1/admin/sign-in/providers/authentik/check': () => found })
     await userEvent.click(action('Check')!)
     expect(await within(main()).findByText(`Checked at ${formatDateTime('2026-11-19T11:00:00Z')}. Authentik answered, and Check found no problem.`)).toBeTruthy()
     found = { ok: false, problems: ["Authentik didn't accept the client secret.", 'Authentik offers no groups claim.'], checked: '2026-11-19T11:01:00Z' }
@@ -257,7 +284,7 @@ describe("A provider's actions", () => {
 
   it('asks before Turn Off with people linked, saying nobody is unlinked', async () => {
     const put = saving()
-    await openProvider('/sign-in/authentik', { 'PUT /v1/admin/sign-in/providers/authentik': put.route })
+    await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': put.route })
     await userEvent.click(action('Turn Off')!)
     const question = await screen.findByRole('alertdialog', { name: 'Turn Off Authentik?' })
     expect(question.textContent).toContain("The 3 people linked to it can't sign in through it until it's on again.")
@@ -273,7 +300,7 @@ describe("A provider's actions", () => {
   it('turns off without asking with nobody linked, and turns on', async () => {
     let quiet: A['SignInProvider'] = { ...signInAuthentik, linked: 0 }
     const put = saving(quiet)
-    await openProvider('/sign-in/authentik', {
+    await openProvider('/sign-in/provider?id=authentik', {
       'GET /v1/admin/sign-in/providers/authentik': () => quiet,
       'PUT /v1/admin/sign-in/providers/authentik': (request: Sent) => (quiet = put.route(request)),
     })
@@ -290,7 +317,7 @@ describe("A provider's actions", () => {
 
   it('asks before Remove with nobody linked, then goes back to the list', async () => {
     let removed = 0
-    const { router } = await openProvider('/sign-in/entra', { 'DELETE /v1/admin/sign-in/providers/entra': () => void (removed += 1) })
+    const { router } = await openProvider('/sign-in/provider?id=entra', { 'DELETE /v1/admin/sign-in/providers/entra': () => void (removed += 1) })
     expect(action('Turn On')).toBeTruthy()
     await userEvent.click(action('Remove')!)
     const question = await screen.findByRole('alertdialog', { name: 'Remove Microsoft?' })
@@ -304,7 +331,7 @@ describe("A provider's actions", () => {
 
 describe("A provider's Group Map", () => {
   async function openMap(routes: Routes = {}) {
-    const rendered = await openProvider('/sign-in/authentik?tab=groups', routes)
+    const rendered = await openProvider('/sign-in/provider?id=authentik&tab=groups', routes)
     await within(main()).findByRole('button', { name: 'Add a Row' })
     return rendered
   }
@@ -343,7 +370,7 @@ describe("A provider's Group Map", () => {
 
 describe("A provider's Linked People", () => {
   async function openPeople(routes: Routes = {}) {
-    const rendered = await openProvider('/sign-in/authentik?tab=people', routes)
+    const rendered = await openProvider('/sign-in/provider?id=authentik&tab=people', routes)
     await within(main()).findByRole('grid', { name: 'People Linked to Authentik' })
     await within(main()).findByRole('rowheader', { name: /Helen Ashcombe/ })
     return rendered
@@ -435,7 +462,7 @@ describe("A provider's Linked People", () => {
 
 describe("A provider's Activity", () => {
   it("lists the provider's Administration events, through the Activity tab's list, by the provider's id", async () => {
-    const { api, view } = await openProvider('/sign-in/authentik?tab=activity', {
+    const { api, view } = await openProvider('/sign-in/provider?id=authentik&tab=activity', {
       'GET /v1/admin/audit': ({ query }: { query?: Record<string, unknown> }) =>
         query?.provider === 'authentik'
           ? auditPage([auditRow({ id: 'a50', kind: 'administration', event: 'sign-in-provider.checked', what: 'Checked a sign-in provider', detail: 'authentik', docNumber: null, folderId: null })])
@@ -464,7 +491,7 @@ describe("A new provider's page", () => {
   it('starts from the kind, offers only Details and Group Map, and saves it with its kind, then becomes its page', async () => {
     const put = saving(fresh)
     let stored = false
-    const { api, router } = await openProvider('/sign-in/okta?new=other', {
+    const { api, router } = await openProvider('/sign-in/provider?id=okta&new=other', {
       'POST /v1/admin/sign-in/providers': fresh,
       'PUT /v1/admin/sign-in/providers/okta': (request: Sent) => {
         stored = true
@@ -484,14 +511,14 @@ describe("A new provider's page", () => {
     await waitFor(() => expect(put.sent).toHaveLength(1))
     expect(put.sent[0]).toMatchObject({ preset: 'other', enabled: false, issuer: 'https://login.okta.example', clientId: 'dms', secret: 's3cret' })
     expect(await screen.findByText("Added Sign In. It's off until you turn it on.")).toBeTruthy()
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
-    expect(router.state.location.pathname).toBe('/sign-in/okta')
+    await waitFor(() => expect(router.state.location.search).toEqual({ id: 'okta' }))
+    expect(router.state.location.pathname).toBe('/sign-in/provider')
     expect(await within(main()).findByText('Off')).toBeTruthy()
     expect(action('Turn On')).toBeTruthy()
   })
 
   it('says when the id has been taken since, with the way back', async () => {
-    await renderApp('/sign-in/entra?new=entra', { ...signInRoutes(), 'POST /v1/admin/sign-in/providers': jobFieldProblem('id', 'id-taken') })
+    await renderApp('/sign-in/provider?id=entra&new=entra', { ...signInRoutes(), 'POST /v1/admin/sign-in/providers': jobFieldProblem('id', 'id-taken') })
     expect(await within(main()).findByText('A provider has this ID already. Choose another.')).toBeTruthy()
     expect(within(main()).getByRole('link', { name: 'Back to Sign-In' })).toBeTruthy()
   })

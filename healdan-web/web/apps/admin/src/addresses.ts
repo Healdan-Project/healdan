@@ -32,7 +32,8 @@ export const routes = {
   jobs: '/jobs',
   searchIndex: '/search-index',
   signIn: '/sign-in',
-  provider: '/sign-in/$id',
+  // A provider's id, which an administrator chooses, is never a path segment: it goes in the query (providerHref)
+  provider: '/sign-in/provider',
 } as const
 
 /**
@@ -110,13 +111,17 @@ export function templateHref(id: number): string {
  * A sign-in provider's id, as its page's address gives it, or undefined: lower-case letters, digits and hyphens, at most
  * 32 characters, as the server takes one (`SignInProviders.ID`)
  */
-export function providerIdFrom(text: string | undefined): string | undefined {
-  return text !== undefined && /^[a-z0-9-]{1,32}$/.test(text) ? text : undefined
+export function providerIdFrom(text: unknown): string | undefined {
+  return typeof text === 'string' && /^[a-z0-9-]{1,32}$/.test(text) ? text : undefined
 }
 
-/** A sign-in provider's page, with ADMIN_BASE: the provider's id, as one segment */
+/**
+ * A sign-in provider's page, with ADMIN_BASE: `/admin/sign-in/provider?id=entra`. The id is the administrator's choice,
+ * so it could be `login`, `view` or `info-x`, which no segment of the app's addresses may be (spec 6.3): it's always a
+ * query value, through URLSearchParams.
+ */
 export function providerHref(id: string): string {
-  return `${ADMIN_BASE}/sign-in/${encodeURIComponent(id)}`
+  return `${ADMIN_BASE}${routes.provider}?${new URLSearchParams({ id }).toString()}`
 }
 
 /** A person's page, with ADMIN_BASE: the user's id, as one segment */

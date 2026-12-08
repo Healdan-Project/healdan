@@ -187,7 +187,7 @@ function Providers({ screen }: { screen: A['SignInScreen'] }) {
                     className={[over === provider.id && dragging !== provider.id ? styles.dropTarget : '', dragging === provider.id ? styles.dragging : ''].join(' ').trim() || undefined}
                   >
                     <td className={styles.label}>
-                      <Link to={routes.provider} params={{ id: provider.id }} className={styles.link} draggable={false}>
+                      <Link to={routes.provider} search={{ id: provider.id }} className={styles.link} draggable={false}>
                         {provider.label}
                       </Link>
                     </td>

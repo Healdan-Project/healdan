@@ -1,23 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { ApiError } from '@healdan/api'
 import { Confirm } from '../dialogs/Confirm'
 import { plural, t } from '../strings'
+import type { KeyMissing } from '../strings/refusals'
 import styles from './SignIn.module.css'
-
-/** What a `409 secret-key-missing` says: the server's sentence, and how many stored values the missing key sealed */
-export interface KeyMissing {
-  sentence: string
-  sealed: number
-}
-
-/** The question's facts, when the refusal is a `409 secret-key-missing`; undefined for any other */
-export function keyMissingOf(error: unknown): KeyMissing | undefined {
-  if (!(error instanceof ApiError) || error.code !== 'secret-key-missing') return undefined
-  const sealed = (error.body as { sealed?: unknown } | null)?.sealed
-  return { sentence: error.detail.trim() === '' ? t('problems.secret-key-missing') : error.detail, sealed: typeof sealed === 'number' && sealed >= 1 ? sealed : 1 }
-}
 
 export interface NewKeyQuestionProps extends KeyMissing {
   /** Saves again with `newKey`: the administrator chose a new key. A refusal it throws stays in the question. */

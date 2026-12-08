@@ -58,7 +58,7 @@ describe('The Sign-In list', () => {
       ['Sign In with Okta', 'Other', 'On · Check Found Problems', '1', formatDateTime('2026-11-18T09:00:00Z')],
     ])
     // A provider's button words open its page
-    expect(within(rowsOf()[1]!).getByRole('link', { name: 'Sign In with Microsoft' }).getAttribute('href')).toBe('/admin/sign-in/entra')
+    expect(within(rowsOf()[1]!).getByRole('link', { name: 'Sign In with Microsoft' }).getAttribute('href')).toBe('/admin/sign-in/provider?id=entra')
     expect(within(main()).getByText('Drag a row, or use Move Up and Move Down, to change the order of the buttons on the sign-in page.')).toBeTruthy()
     await expectNoAxeViolations(view.container)
   })
@@ -184,9 +184,9 @@ describe('Add Provider', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Other' }))
     await userEvent.type(idIn(dialog), 'okta')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Continue' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in/okta'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in/provider'))
     expect(sent).toEqual({ id: 'okta', preset: 'other' })
-    expect(router.state.location.search).toEqual({ new: 'other' })
+    expect(router.state.location.search).toEqual({ id: 'okta', new: 'other' })
     expect(await within(main()).findByRole('heading', { level: 1, name: 'Sign In' })).toBeTruthy()
     expect(within(main()).getByText('Not Saved Yet')).toBeTruthy()
     // Asked once: the page takes the dialog's answer
@@ -280,6 +280,7 @@ describe('Signing in with a password', () => {
     expect(router.state.location.pathname).toBe('/sign-in')
     await userEvent.click(within(main()).getByRole('link', { name: 'Sign In with Microsoft' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard Changes' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in/entra'))
+    await waitFor(() => expect(router.state.location.search).toEqual({ id: 'entra' }))
+    expect(router.state.location.pathname).toBe('/sign-in/provider')
   })
 })
