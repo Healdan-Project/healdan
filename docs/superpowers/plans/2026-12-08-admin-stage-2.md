@@ -577,4 +577,4 @@ Entries are added as the build meets a choice the plan didn't make.
 4. **Task 2, 2026-12-08.** Task 2 gained `GET /v1/admin/audit?provider=<id>` for the Activity tab.
 5. **Phase 1, 2026-12-08.** A provider's page is `/admin/sign-in/provider?id=<id>`, so an id such as `login` is never a path segment.
 6. **Phase 1, 2026-12-08.** The provider's answer carries `httpAllowed`, so the page refuses an `http://` issuer before Save everywhere but the sign-in overlay.
-7. **Phase 1, 2026-12-08.** The local runs were the touched test classes and the browser specs for Sign-In, people, access and accessibility; the whole Java suites and the smoke test ran in CI.
+7. **Phase 1, 2026-12-08.** The local runs were the touched test classes and the browser specs for Sign-In, people, access and accessibility; the whole Java suites and the smoke test are left to CI on the pull request.
