@@ -14,7 +14,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-08-admin-stage-2-design.md`](../specs/2026-12-08-admin-stage-2-design.md), with its [mockups](../specs/2026-12-08-admin-stage-2-mockups/README.md). Every task's implementer reads the sections its task names, and the first spec's §7.2 and §9. Where a mockup and the spec differ, the spec wins; the mockups' README lists three places they do.
 
-**Status:** written on 2026-12-08, after the spec's approval. Waiting for the owner's approval.
+**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In`; its departures from this plan are in the [Decision Log](#decision-log).
 
 ## Global Constraints
 
@@ -570,3 +570,11 @@ public final class FixedSettings {
 ## Decision Log
 
 Entries are added as the build meets a choice the plan didn't make.
+
+1. **Phase 1, 2026-12-08.** `check`, `create`, `provider` and `save` take a `RedirectBase` built from the request, so Check agrees with the Classic tab where no public address is set.
+2. **Phase 1, 2026-12-08.** A save that changes the issuer, client ID or secret clears the last Check, in `SignInProviders.save`, so a Classic-tab save clears it too.
+3. **Phase 1, 2026-12-08.** `ProviderDraft` carries `preset`, since a new provider is stored only by its first save.
+4. **Task 2, 2026-12-08.** Task 2 gained `GET /v1/admin/audit?provider=<id>` for the Activity tab.
+5. **Phase 1, 2026-12-08.** A provider's page is `/admin/sign-in/provider?id=<id>`, so an id such as `login` is never a path segment.
+6. **Phase 1, 2026-12-08.** The provider's answer carries `httpAllowed`, so the page refuses an `http://` issuer before Save everywhere but the sign-in overlay.
+7. **Phase 1, 2026-12-08.** The local runs were the touched test classes and the browser specs for Sign-In, people, access and accessibility; the whole Java suites and the smoke test ran in CI.

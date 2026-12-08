@@ -3,7 +3,7 @@
 - **Date:** 2026-12-08
 - **Status:** designed with the owner on 2026-12-08, question by question and through the mockups in
   [`2026-12-08-admin-stage-2-mockups/`](2026-12-08-admin-stage-2-mockups/README.md), from
-  Healdan-Project/healdan#343. The owner approved it the same day.
+  Healdan-Project/healdan#343. The owner approved it the same day. Phase 1 was built on 2026-12-08.
 - **Follows:** the [Admin app design](2026-11-18-admin-app-design.md) ("the first spec" below), whose §11 left these
   screens in the Classic Interface for a design of their own, and the
   [user app gaps design](2026-12-06-user-app-gaps-design.md), whose block closed the Classic Interface to everyone but
