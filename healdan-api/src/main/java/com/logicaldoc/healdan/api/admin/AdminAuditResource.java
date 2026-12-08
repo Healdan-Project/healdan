@@ -28,6 +28,7 @@ import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.Paging;
 import com.logicaldoc.healdan.api.Zones;
+import com.logicaldoc.healdan.signin.SignInProviders;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HttpMethod;
@@ -64,10 +65,11 @@ public class AdminAuditResource {
 	@Produces(MediaType.APPLICATION_JSON)
 	public AuditView.Page list(@QueryParam("kind") List<String> kinds, @QueryParam("userId") Long userId,
 			@QueryParam("matterId") Long matterId, @QueryParam("docNumber") Long docNumber,
-			@QueryParam("from") String from, @QueryParam("to") String to, @QueryParam("zone") String zone,
-			@QueryParam("q") String q, @QueryParam("limit") Integer limit, @QueryParam("cursor") String cursor) {
-		AuditQuery query = query(kinds, userId, matterId, docNumber, from, to, zone, q, Paging.of(0, limit).limit(),
-				cursor(cursor));
+			@QueryParam("provider") String provider, @QueryParam("from") String from, @QueryParam("to") String to,
+			@QueryParam("zone") String zone, @QueryParam("q") String q, @QueryParam("limit") Integer limit,
+			@QueryParam("cursor") String cursor) {
+		AuditQuery query = query(kinds, userId, matterId, docNumber, provider, from, to, zone, q,
+				Paging.of(0, limit).limit(), cursor(cursor));
 		try {
 			return AuditView.Page.of(AuditFeed.get().page(query, Caller.current().user()));
 		} catch (PersistenceException e) {
@@ -89,9 +91,10 @@ public class AdminAuditResource {
 	@Produces(CSV)
 	public Response export(@QueryParam("kind") List<String> kinds, @QueryParam("userId") Long userId,
 			@QueryParam("matterId") Long matterId, @QueryParam("docNumber") Long docNumber,
-			@QueryParam("from") String from, @QueryParam("to") String to, @QueryParam("zone") String zone,
-			@QueryParam("q") String q, @Context Request request) {
-		AuditQuery query = query(kinds, userId, matterId, docNumber, from, to, zone, q, AuditFeed.MAX_LIMIT, null);
+			@QueryParam("provider") String provider, @QueryParam("from") String from, @QueryParam("to") String to,
+			@QueryParam("zone") String zone, @QueryParam("q") String q, @Context Request request) {
+		AuditQuery query = query(kinds, userId, matterId, docNumber, provider, from, to, zone, q, AuditFeed.MAX_LIMIT,
+				null);
 		User actor = Caller.current().user();
 		boolean head = HttpMethod.HEAD.equals(request.getMethod());
 		AuditCsv.Export export;
@@ -111,11 +114,12 @@ public class AdminAuditResource {
 
 	/**
 	 * @return the query the parameters ask for
-	 * @throws ApiProblem {@code 400 bad-request} for a kind that isn't one, an id below 0, a day that isn't one of
-	 *         the years 1 to 9999 written as {@code 2026-11-22}, or a zone the server doesn't know
+	 * @throws ApiProblem {@code 400 bad-request} for a kind that isn't one, an id below 0, a provider that isn't a
+	 *         provider's id or comes with a person, a matter or a doc #, a day that isn't one of the years 1 to 9999
+	 *         written as {@code 2026-11-22}, or a zone the server doesn't know
 	 */
-	private static AuditQuery query(List<String> kinds, Long userId, Long matterId, Long docNumber, String from,
-			String to, String zone, String q, int limit, AuditCursor cursor) {
+	private static AuditQuery query(List<String> kinds, Long userId, Long matterId, Long docNumber, String provider,
+			String from, String to, String zone, String q, int limit, AuditCursor cursor) {
 		Set<String> kept = new LinkedHashSet<>();
 		if (kinds != null)
 			for (String kind : kinds) {
@@ -126,9 +130,16 @@ public class AdminAuditResource {
 		notNegative("userId", userId);
 		notNegative("matterId", matterId);
 		notNegative("docNumber", docNumber);
+		if (provider != null) {
+			if (!SignInProviders.ID.matcher(provider).matches())
+				throw ApiProblem.badRequest("A provider is named by its id: lower-case letters, digits and hyphens, "
+						+ "at most 32 characters.");
+			if (userId != null || matterId != null || docNumber != null)
+				throw ApiProblem.badRequest("Give a provider alone, without a person, a matter or a doc #.");
+		}
 		ZoneId zoneId = Zones.parse(zone);
-		return new AuditQuery(kept, userId, matterId, docNumber, day("from", from), day("to", to), zoneId, q, limit,
-				cursor);
+		return new AuditQuery(kept, userId, matterId, docNumber, provider, day("from", from), day("to", to), zoneId,
+				q, limit, cursor);
 	}
 
 	private static void notNegative(String name, Long value) {

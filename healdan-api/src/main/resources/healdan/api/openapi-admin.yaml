@@ -4755,6 +4755,14 @@ paths:
           that has left the matter keeps the rows it made while it was in
           it. A matter's Activity tab is this filter.
         - `docNumber` keeps the rows of the document with that doc #.
+        - `provider` keeps the administration rows aimed at the sign-in
+          provider with that id (`sign-in-provider`): its saves, Checks,
+          unlinks and removal, a removed provider's too. No other kind of
+          row names a provider, so with it the rows are administration rows
+          alone. It can't be given with `userId`, `matterId` or
+          `docNumber`. A provider's Activity tab is this filter. No index
+          serves it, so a page reads only so far into the record, as for
+          `q`.
         - `from` and `to` keep the rows of those days, from the start of
           `from` to the end of `to`, in `zone`. A row whose time is more
           than an hour out of step with the rows written around it, as
@@ -4784,18 +4792,21 @@ paths:
         to then.
 
         A `kind` that isn't one of these, a `userId`, `matterId` or
-        `docNumber` that isn't a whole number from 0 up, a `zone` the server
+        `docNumber` that isn't a whole number from 0 up, a `provider` that
+        isn't a provider's id (lower-case letters, digits and hyphens, at
+        most 32) or comes with one of those three, a `zone` the server
         doesn't know, a `from` or `to` that isn't a day of the years 0001 to
         9999 written as `2026-11-22`, a `limit` outside 1 to 200, or a
         `cursor` that isn't one this route gives is `400 bad-request`. A
-        `userId`, `matterId` or `docNumber` that names nothing keeps no
-        row, `0` included, and so does a `to` before `from`.
+        `userId`, `matterId`, `docNumber` or `provider` that names nothing
+        keeps no row, `0` included, and so does a `to` before `from`.
       tags: [Monitoring]
       parameters:
         - $ref: '#/components/parameters/AuditKinds'
         - $ref: '#/components/parameters/AuditUserId'
         - $ref: '#/components/parameters/AuditMatterId'
         - $ref: '#/components/parameters/AuditDocNumber'
+        - $ref: '#/components/parameters/AuditProvider'
         - $ref: '#/components/parameters/AuditFrom'
         - $ref: '#/components/parameters/AuditTo'
         - $ref: '#/components/parameters/AuditZone'
@@ -4877,6 +4888,7 @@ paths:
         - $ref: '#/components/parameters/AuditUserId'
         - $ref: '#/components/parameters/AuditMatterId'
         - $ref: '#/components/parameters/AuditDocNumber'
+        - $ref: '#/components/parameters/AuditProvider'
         - $ref: '#/components/parameters/AuditFrom'
         - $ref: '#/components/parameters/AuditTo'
         - $ref: '#/components/parameters/AuditZone'
@@ -6388,6 +6400,17 @@ components:
         type: integer
         format: int64
         minimum: 0
+    AuditProvider:
+      name: provider
+      in: query
+      required: false
+      description: |
+        Only the administration rows aimed at the sign-in provider with this
+        id; not with `userId`, `matterId` or `docNumber`
+      schema:
+        type: string
+        pattern: '^[a-z0-9-]{1,32}$'
+        examples: [entra]
     AuditFrom:
       name: from
       in: query
