@@ -10654,7 +10654,7 @@ components:
       description: A provider's page, which says whether a client secret is stored, never the secret
       additionalProperties: false
       required: [id, preset, label, enabled, issuer, clientId, hasSecret, identityClaim, usernameClaim, emailClaim,
-        groupsClaim, linkByEmail, groups, linked, checked, checkedOk, redirect, redirectGuessed]
+        groupsClaim, linkByEmail, groups, linked, checked, checkedOk, redirect, redirectGuessed, httpAllowed]
       properties:
         id:
           type: string
@@ -10714,6 +10714,13 @@ components:
             True when Healdan has no public address the sign-in pages can
             use, so `redirect` is only a guess, from the address the page
             was asked for
+        httpAllowed:
+          type: boolean
+          description: |
+            Whether a plain `http://` issuer is taken, as on a test stack
+            whose sign-in overlay sets `HEALDAN_SIGNIN_ALLOW_HTTP`. When
+            false, a save is refused unless the issuer starts `https://`, so
+            the page says so before Save
     SignInGroupMapRow:
       type: object
       description: A row of a provider's group map

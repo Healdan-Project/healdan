@@ -125,21 +125,22 @@ const NAMES: Record<Exclude<Field, 'secret'>, { name: AdminStringKey; max: numbe
 
 /**
  * What the server would refuse of the draft (SignInProviders.save), in its words, in the order it checks: each field empty
- * or too long, the issuer neither https:// nor http:// (http:// is the server's to judge, as only a test stack takes it),
- * an identity claim people can change, no secret typed for a provider with none stored (a new one's first save, or one
- * saved before without), then each row of the group map with no provider group or no Healdan group. The server still checks the rest, as whether the issuer is
- * an address at all, and its refusal is said before Save too.
+ * or too long, the issuer not https:// (or not http:// either, where the server takes plain HTTP, `httpAllowed`, as a
+ * test stack's sign-in overlay has it), an identity claim people can change, no secret typed for a provider with none
+ * stored (a new one's first save, or one saved before without), then each row of the group map with no provider group
+ * or no Healdan group. The server still checks the rest, as whether the issuer is an address at all, and its refusal is
+ * said before Save too.
  */
-export function problemsOf(draft: Draft, needsSecret: boolean): DraftProblem[] {
+export function problemsOf(draft: Draft, needsSecret: boolean, httpAllowed: boolean): DraftProblem[] {
   const problems: DraftProblem[] = []
   for (const field of Object.keys(NAMES) as (keyof typeof NAMES)[]) {
     const value = draft[field].trim()
     const { name, max } = NAMES[field]
     if (value === '') problems.push({ key: field, field, sentence: t('admin.provider.problem.empty', { field: t(name) }) })
     else if (value.length > max) problems.push({ key: field, field, sentence: t('admin.provider.problem.tooLong', { field: t(name), max }) })
-    // A plain http:// issuer is left to the server, which takes one only where HEALDAN_SIGNIN_ALLOW_HTTP is set, as on a
-    // test stack's sign-in overlay, and otherwise refuses it in these words
-    else if (field === 'issuer' && !/^https?:\/\//i.test(value)) problems.push({ key: field, field, sentence: t('admin.provider.problem.https') })
+    else if (field === 'issuer' && !(httpAllowed ? /^https?:\/\//i : /^https:\/\//i).test(value)) {
+      problems.push({ key: field, field, sentence: t('admin.provider.problem.https') })
+    }
     else if (field === 'identityClaim' && MUTABLE_CLAIMS.includes(value.toLowerCase())) {
       problems.push({ key: field, field, sentence: t('admin.provider.problem.mutable', { claim: value.toLowerCase() }) })
     }

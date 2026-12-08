@@ -71,13 +71,13 @@ public final class SignInView {
 	public record ProviderView(String id, String preset, String label, boolean enabled, String issuer,
 			String clientId, boolean hasSecret, String identityClaim, String usernameClaim, String emailClaim,
 			String groupsClaim, boolean linkByEmail, List<MapRowView> groups, int linked, Date checked,
-			Boolean checkedOk, String redirect, boolean redirectGuessed) {
+			Boolean checkedOk, String redirect, boolean redirectGuessed, boolean httpAllowed) {
 
 		static ProviderView of(ProviderDetail p) {
 			return new ProviderView(p.id(), p.preset(), p.label(), p.enabled(), p.issuer(), p.clientId(),
 					p.hasSecret(), p.identityClaim(), p.usernameClaim(), p.emailClaim(), p.groupsClaim(),
 					p.linkByEmail(), p.groups().stream().map(MapRowView::of).toList(), p.linked(), date(p.checked()),
-					p.checkedOk(), p.redirect(), p.redirectGuessed());
+					p.checkedOk(), p.redirect(), p.redirectGuessed(), p.httpAllowed());
 		}
 	}
 

@@ -2073,8 +2073,10 @@ The routes:
 - **`GET /v1/admin/sign-in/providers/{id}`** is a provider's page, `SignInProvider`: `id`, `preset`, `label`,
   `enabled`, `issuer` and `clientId` (null until set), `hasSecret`, `identityClaim`, `usernameClaim`, `emailClaim`,
   `groupsClaim`, `linkByEmail`, `groups` (its group map, each row `{ "value", "groupId", "groupName", "deleted" }`, a
-  deleted group's row marked), `linked`, `checked` and `checkedOk`, and `redirect`, the redirect address, with
-  `redirectGuessed` true when Healdan has no public address and it was made from the request's.
+  deleted group's row marked), `linked`, `checked` and `checkedOk`, `redirect`, the redirect address, with
+  `redirectGuessed` true when Healdan has no public address and it was made from the request's, and `httpAllowed`,
+  whether a plain `http://` issuer is taken (only where `HEALDAN_SIGNIN_ALLOW_HTTP` is set, as on a test stack), so a
+  page can say before Save that one would be refused. `POST` and `PUT` answer the same page.
 - **`PUT /v1/admin/sign-in/providers/{id}`** saves the page and its group map, all or none, and answers it as saved,
   adding the provider when no provider has the id. Its body (`SignInProviderChange`) is the page's `label`, `enabled`,
   `issuer`, `clientId`, the four claims, `linkByEmail` and `groups` (`{ "value", "groupId" }` each), with `secret`,
@@ -2082,9 +2084,9 @@ The routes:
   `newKey`, true to make a new secret key after `409 secret-key-missing`. A null map row or one with no `groupId` is
   `400`; each member missing or blank but those three `422 required`, `secret` too when the save adds the provider,
   and, when it does, the id's codes; `409 provider-linked` and `secret-key-missing` as above; and the Sign-In tab's
-  other rules, such as an identity claim people can change, an issuer that isn't `https://` (unless the server allows
-  plain HTTP, as only a test stack's does), a value too long or a map row naming a person's own group, `409 refused`.
-  A save that changes the issuer, the client id or the secret forgets the last Check.
+  other rules, such as an identity claim people can change, an issuer that isn't `https://` (unless `httpAllowed`), a
+  value too long or a map row naming a person's own group, `409 refused`. A save that changes the issuer, the client
+  id or the secret forgets the last Check.
 - **`DELETE /v1/admin/sign-in/providers/{id}`** removes the provider, its settings, its last Check and its group map,
   and answers `204`; the records of who it linked stay. `409 provider-linked` while anyone is linked.
 - **`POST /v1/admin/sign-in/providers/{id}/check`**, with no body, is Check: it asks the provider, with the saved

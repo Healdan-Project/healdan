@@ -43,6 +43,7 @@ import com.logicaldoc.healdan.signin.SecretBox;
 import com.logicaldoc.healdan.signin.SignInAccounts;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.FakeProvider;
 import com.logicaldoc.healdan.support.LogCapture;
 
@@ -222,6 +223,38 @@ public class AdminSignInResourceTest extends ApiTestCase {
 
 		assertProblem(get(PROVIDERS + "/ghost").webSession(web).send(), 404, "not-found", null);
 		assertProblem(get(PROVIDERS + "/Not%20An%20Id").webSession(web).send(), 404, "not-found", null);
+	}
+
+	/**
+	 * Each page says whether a plain http:// issuer is taken ({@code httpAllowed}), as {@code SignInProviders} judges
+	 * it, so the page says before Save what the save would refuse: no on a server without
+	 * {@code HEALDAN_SIGNIN_ALLOW_HTTP}, which then refuses one, and yes on a test stack's sign-in overlay
+	 */
+	@Test
+	public void testThePageSaysWhetherAPlainHttpIssuerIsTaken() throws Exception {
+		String http = "http://keycloak:8080/realms/healdan";
+		try {
+			SignInTestHooks.allowHttp(false);
+			assertFalse(ok(post(PROVIDERS).webSession(web).json(new Body().with("id", "entra").with("preset", "entra"))
+					.send()).json().path("httpAllowed").booleanValue());
+			assertFalse(ok(put(PROVIDERS + "/entra").webSession(web).json(provider(SECRET)).send()).json()
+					.path("httpAllowed").booleanValue());
+			assertFalse(ok(get(PROVIDERS + "/entra").webSession(web).send()).json().path("httpAllowed").booleanValue());
+			ApiResponse refused = put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("issuer", http))
+					.send();
+			assertProblem(refused, 409, "refused", "The issuer address must start with https://.");
+
+			SignInTestHooks.allowHttp(true);
+			assertTrue(ok(post(PROVIDERS).webSession(web).json(new Body().with("id", "auth").with("preset",
+					"authentik")).send()).json().path("httpAllowed").booleanValue());
+			assertTrue(ok(get(PROVIDERS + "/entra").webSession(web).send()).json().path("httpAllowed").booleanValue());
+			JsonNode saved = ok(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("issuer", http))
+					.send()).json();
+			assertTrue(saved.path("httpAllowed").booleanValue());
+			assertEquals(http, saved.path("issuer").textValue());
+		} finally {
+			SignInTestHooks.reset();
+		}
 	}
 
 	@Test

@@ -29,11 +29,14 @@ import java.util.List;
  * @param redirect the redirect address to register at the provider, as the sign-in pages send it
  * @param redirectGuessed true if Healdan has no public address the sign-in pages can use, so the redirect address is
  *        only a guess, from the address the page was asked for ({@link RedirectBase#usable()} false)
+ * @param httpAllowed whether a plain http:// issuer is taken, as
+ *        {@link com.logicaldoc.healdan.signin.SignInProviders#httpAllowed()} says (only a test stack's sign-in
+ *        overlay sets it), so the page can say before Save that one would be refused
  */
 public record ProviderDetail(String id, String preset, String label, boolean enabled, String issuer, String clientId,
 		boolean hasSecret, String identityClaim, String usernameClaim, String emailClaim, String groupsClaim,
 		boolean linkByEmail, List<MapRow> groups, int linked, Instant checked, Boolean checkedOk, String redirect,
-		boolean redirectGuessed) {
+		boolean redirectGuessed, boolean httpAllowed) {
 
 	public ProviderDetail {
 		groups = List.copyOf(groups);

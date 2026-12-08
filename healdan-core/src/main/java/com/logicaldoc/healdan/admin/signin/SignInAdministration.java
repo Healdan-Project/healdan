@@ -287,7 +287,7 @@ public class SignInAdministration {
 		SignInProvider p = SignInProvider.fromPreset(id, Preset.of(preset));
 		return new ProviderDetail(p.id(), p.preset().key(), p.label(), false, p.issuer(), p.clientId(), false,
 				p.identityClaim(), p.usernameClaim(), p.emailClaim(), p.groupsClaim(), p.linkByEmail(), List.of(), 0,
-				null, null, redirect(base, id), !base.usable());
+				null, null, redirect(base, id), !base.usable(), SignInProviders.httpAllowed());
 	}
 
 	/**
@@ -312,7 +312,8 @@ public class SignInAdministration {
 		LastCheck last = lastCheck(id);
 		return new ProviderDetail(p.id(), p.preset().key(), p.label(), p.enabled(), p.issuer(), p.clientId(),
 				p.hasSecret(), p.identityClaim(), p.usernameClaim(), p.emailClaim(), p.groupsClaim(), p.linkByEmail(),
-				rows, identities.countLinked(id), last.checked(), last.ok(), redirect(base, id), !base.usable());
+				rows, identities.countLinked(id), last.checked(), last.ok(), redirect(base, id), !base.usable(),
+				SignInProviders.httpAllowed());
 	}
 
 	/**

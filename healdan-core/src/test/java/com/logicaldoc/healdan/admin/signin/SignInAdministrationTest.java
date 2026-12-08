@@ -246,6 +246,25 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(Preset.OTHER.key(), service().create("odd", "keycloak", BASE, admin).preset());
 	}
 
+	/**
+	 * Whether the server takes a plain http:// issuer, as SignInProviders.httpAllowed() says, on every page: a new one,
+	 * a stored one and a save's, so the page can say before Save what the save would refuse
+	 */
+	@Test
+	public void testThePageSaysWhetherAPlainHttpIssuerIsTaken() throws Exception {
+		SignInTestHooks.allowHttp(false);
+		assertFalse(service().create("new-entra", Preset.ENTRA.key(), BASE, admin).httpAllowed());
+		ProviderDetail saved = service().save("entra", entra(SECRET), false, BASE, admin);
+		assertFalse(saved.httpAllowed());
+		assertFalse(service().provider("entra", BASE).httpAllowed());
+
+		// As the sign-in overlay's HEALDAN_SIGNIN_ALLOW_HTTP=true has it
+		SignInTestHooks.allowHttp(true);
+		assertTrue(service().create("new-entra", Preset.ENTRA.key(), BASE, admin).httpAllowed());
+		assertTrue(service().provider("entra", BASE).httpAllowed());
+		assertTrue(service().save("entra", entra(SECRET), false, BASE, admin).httpAllowed());
+	}
+
 	@Test
 	public void testCreateRefusesAReservedOrTakenId() throws Exception {
 		// password's own settings are there too: it's reserved all the same

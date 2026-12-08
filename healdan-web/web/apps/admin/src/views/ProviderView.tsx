@@ -137,7 +137,7 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
   const [open, setOpen] = useState<'turnOff' | 'remove' | null>(null)
   const draft = edits ?? draftOf(provider)
   const dirty = edits !== null && changed(edits, provider)
-  const problems = problemsOf(draft, isNew || !provider.hasSecret)
+  const problems = problemsOf(draft, isNew || !provider.hasSecret, provider.httpAllowed)
   const ready = (dirty || isNew) && problems.length === 0
   const name = providerName(provider.label)
   // Read at the moment the page would be left, as a change can come before it's drawn

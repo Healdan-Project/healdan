@@ -177,7 +177,7 @@ describe('Add Provider', () => {
         sent = body
         return {
           id: 'okta', preset: 'other', label: 'Sign In', enabled: false, issuer: null, clientId: null, hasSecret: false, identityClaim: 'sub', usernameClaim: 'preferred_username',
-          emailClaim: 'email', groupsClaim: 'groups', linkByEmail: false, groups: [], linked: 0, checked: null, checkedOk: null, redirect: 'https://dms.example/api/signin/okta/callback', redirectGuessed: false,
+          emailClaim: 'email', groupsClaim: 'groups', linkByEmail: false, groups: [], linked: 0, checked: null, checkedOk: null, redirect: 'https://dms.example/api/signin/okta/callback', redirectGuessed: false, httpAllowed: false,
         } satisfies A['SignInProvider']
       },
     })

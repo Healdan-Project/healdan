@@ -2004,6 +2004,8 @@ export function signInProviderOf(row: A['SignInProviderRow'] = signInRow(), over
     checkedOk: row.checkedOk,
     redirect: `https://dms.ashcombe-reeve.example/api/signin/${row.id}/callback`,
     redirectGuessed: false,
+    // This server takes no plain http:// issuer, as one without HEALDAN_SIGNIN_ALLOW_HTTP
+    httpAllowed: false,
     ...over,
   }
 }

@@ -163,16 +163,30 @@ describe("A provider's Details", () => {
     expect(isDisabled(save())).toBe(true)
     await userEvent.type(textbox('Issuer'), 'ftp://login.example/realm')
     expect(main().textContent).toContain('The issuer address must start with https://.')
-    // A plain http:// issuer is the server's to judge, as a test stack's sign-in overlay allows one (HEALDAN_SIGNIN_ALLOW_HTTP)
+    // Nor plain http://, which this server doesn't take (httpAllowed false)
     await userEvent.clear(textbox('Issuer'))
     await userEvent.type(textbox('Issuer'), 'http://keycloak:8080/realms/healdan')
-    expect(main().textContent).not.toContain('The issuer address must start with https://.')
+    expect(main().textContent).toContain('The issuer address must start with https://.')
     expect(main().textContent).toContain("The client ID can't be empty.")
     expect(main().textContent).toContain("The client secret can't be empty.")
     await userEvent.clear(textbox('Identity Claim'))
     await userEvent.type(textbox('Identity Claim'), 'email')
     expect(main().textContent).toContain("The identity claim can't be email: some providers let people change it")
     expect(isDisabled(save())).toBe(true)
+  })
+
+  it("takes a plain http:// issuer where the server says it does, as a test stack's sign-in overlay has it", async () => {
+    const page: A['SignInProvider'] = { ...signInEntra, httpAllowed: true }
+    const put = saving(page)
+    await openProvider('/sign-in/provider?id=entra', { 'GET /v1/admin/sign-in/providers/entra': page, 'PUT /v1/admin/sign-in/providers/entra': put.route })
+    await userEvent.type(textbox('Issuer'), 'http://keycloak:8080/realms/healdan')
+    await userEvent.type(textbox('Client ID'), 'healdan')
+    await userEvent.type(secret(), 'smoke-client-secret')
+    expect(main().textContent).not.toContain('The issuer address must start with https://.')
+    expect(isDisabled(action('Save')!)).toBe(false)
+    await userEvent.click(action('Save')!)
+    await waitFor(() => expect(put.sent).toHaveLength(1))
+    expect(put.sent[0]?.issuer).toBe('http://keycloak:8080/realms/healdan')
   })
 
   it('saves the whole page, the secret only as typed, then reads the page and the list again', async () => {
