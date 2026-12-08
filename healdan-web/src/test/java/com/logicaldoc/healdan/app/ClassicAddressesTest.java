@@ -228,12 +228,14 @@ public class ClassicAddressesTest {
 			if (call.group(1) != null)
 				// addServletMapping(name, pattern)
 				mapping = arguments.get(arguments.size() - 1);
-			else if (arguments.size() >= 3 && arguments.get(1).matches("[\\w.]+\\.class"))
-				// LogicalDOCPlugin's addServlet(name, Servlet.class, pattern[, loadOnStartup])
-				mapping = arguments.get(2);
-			else
+			else if (arguments.size() < 3 || (arguments.size() == 3 && !arguments.get(1).matches("[\\w.]+\\.class")
+					&& arguments.get(2).matches("\\d+")))
 				// WebConfigurator's addServlet(name, className[, loadOnStartup]) maps nothing
 				continue;
+			else
+				// LogicalDOCPlugin's addServlet(name, servletClass, pattern[, loadOnStartup]), the class given as
+				// Servlet.class or held in a variable
+				mapping = arguments.get(2);
 			Matcher literal = LITERAL.matcher(mapping);
 			assertTrue(source + ": a servlet mapped to " + mapping + ", which this test can't read. Find the "
 					+ "address it maps, classify it in ClassicAddresses and the spec's tables (user app gaps spec "
@@ -244,7 +246,7 @@ public class ClassicAddressesTest {
 		return patterns;
 	}
 
-	/** @return a call's arguments, split at the commas outside parentheses and string literals */
+	/** @return a call's arguments, split at the commas outside parentheses, braces and string literals */
 	private static List<String> arguments(String list) {
 		List<String> arguments = new ArrayList<>();
 		int depth = 0;
@@ -253,9 +255,9 @@ public class ClassicAddressesTest {
 		for (char c : list.toCharArray()) {
 			if (c == '"')
 				quoted = !quoted;
-			else if (!quoted && c == '(')
+			else if (!quoted && (c == '(' || c == '{'))
 				depth++;
-			else if (!quoted && c == ')')
+			else if (!quoted && (c == ')' || c == '}'))
 				depth--;
 			else if (!quoted && depth == 0 && c == ',') {
 				arguments.add(current.toString().trim());
@@ -299,20 +301,25 @@ public class ClassicAddressesTest {
 	 */
 	static List<String> annotated(String text, Path source) {
 		List<String> patterns = new ArrayList<>();
-		Matcher annotation = Pattern.compile("@Web(?:Servlet|Filter)\\((.*?)\\)\\s*\\R\\s*public ", Pattern.DOTALL)
-				.matcher(text);
-		int read = 0;
+		Matcher annotation = Pattern.compile("@Web(?:Servlet|Filter)\\(").matcher(text);
 		while (annotation.find()) {
-			read++;
-			String arguments = annotation.group(1);
+			String arguments = inside(text, annotation.end(), source);
+			// Only the annotation's own elements count, never those of one nested in it, such as @WebInitParam's value
 			String expression = arguments;
-			Matcher named = Pattern.compile("\\b(?:urlPatterns|value)\\s*=\\s*(\\{[^}]*\\}|\"[^\"]*\")")
-					.matcher(arguments);
-			if (named.find())
-				expression = named.group(1);
-			else
-				assertFalse(source + ": an annotation with named elements but no urlPatterns or value",
-						arguments.matches("(?s).*\\b\\w+\\s*=.*"));
+			boolean named = false;
+			boolean patterned = false;
+			for (String element : arguments(arguments)) {
+				Matcher name = Pattern.compile("(?s)(\\w+)\\s*=\\s*(.*)").matcher(element);
+				if (!name.matches())
+					continue;
+				named = true;
+				if (name.group(1).equals("urlPatterns") || name.group(1).equals("value")) {
+					expression = name.group(2);
+					patterned = true;
+				}
+			}
+			assertFalse(source + ": an annotation with named elements but no urlPatterns or value",
+					named && !patterned);
 			assertTrue(source + ": write its URL patterns as string literals, so ClassicAddressesTest reads them (in "
 					+ "an upstream file, which Healdan doesn't edit, teach this test to read it instead): " + expression,
 					expression.trim().matches("(?s)\\{?\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")*\\s*,?\\s*\\}?"));
@@ -320,10 +327,30 @@ public class ClassicAddressesTest {
 			while (literal.find())
 				patterns.add(literal.group(1));
 		}
-		// Each annotation is read, not only the ones right before their class
-		assertEquals(source + ": an annotation this test can't read", read,
-				Pattern.compile("@Web(?:Servlet|Filter)\\(").matcher(text).results().count());
 		return patterns;
+	}
+
+	/**
+	 * @param from the index just after an annotation's opening parenthesis
+	 * @return what the annotation holds, up to its own closing parenthesis, counting nested parentheses and string
+	 *         literals, so an annotation after it is never taken in
+	 */
+	private static String inside(String text, int from, Path source) {
+		int depth = 1;
+		boolean quoted = false;
+		for (int i = from; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (quoted && c == '\\')
+				i++;
+			else if (c == '"')
+				quoted = !quoted;
+			else if (!quoted && c == '(')
+				depth++;
+			else if (!quoted && c == ')' && --depth == 0)
+				return text.substring(from, i);
+		}
+		fail(source + ": an annotation this test can't read, as its parentheses don't close");
+		return null;
 	}
 
 	@Test
@@ -347,10 +374,31 @@ public class ClassicAddressesTest {
 			}
 		}
 		assertEquals(List.of("/a"), pluginMappings("addServlet(\"X\", X.class, \"/a\", 4);", here));
+		// A servlet's class held in a variable still maps its address, and a mapping this test can't read still fails
+		assertEquals(List.of("/foo", "/bar"), pluginMappings("addServlet(\"Foo\", servletClass, \"/foo\");\n"
+				+ "addServlet(\"Bar\", classes.get(0), \"/bar\", 4);", here));
+		try {
+			pluginMappings("addServlet(\"Foo\", servletClass, MAPPING);", here);
+			fail("A mapping in a constant is no literal");
+		} catch (AssertionError expected) {
+			assertTrue(expected.getMessage().contains("classify it in ClassicAddresses"));
+		}
 		assertEquals(List.of("/api/*"), annotated("@WebServlet(urlPatterns = \"/api/*\", loadOnStartup = 2, "
 				+ "initParams = @WebInitParam(name = \"hide\", value = \"true\"))\npublic class A {}", here));
 		assertEquals(List.of("/a", "/b"), annotated("@WebFilter({ \"/a\", \"/b\" })\npublic class A {}", here));
 		assertEquals(List.of("/a"), annotated("@WebServlet(\"/a\")\npublic class A {}", here));
+		// A nested annotation's value is never the address, wherever it comes
+		assertEquals(List.of("/real"), annotated("@WebServlet(name = \"x\", initParams = @WebInitParam(name = \"a\", "
+				+ "value = \"b\"), urlPatterns = \"/real\")\npublic class A {}", here));
+		// Nor is an annotation that follows it
+		assertEquals(List.of("/x", "/y"), annotated("@WebServlet(\"/x\")\n@SuppressWarnings(\"serial\")\npublic class A {}\n"
+				+ "@WebFilter(urlPatterns = { \"/y\" })\n@MultipartConfig(maxFileSize = 10)\nfinal class B {}", here));
+		try {
+			annotated("@WebFilter(servletNames = \"X\")\npublic class A {}", here);
+			fail("No urlPatterns");
+		} catch (AssertionError expected) {
+			assertTrue(expected.getMessage().contains("no urlPatterns or value"));
+		}
 		try {
 			annotated("@WebFilter(urlPatterns = { OldLink.DISPLAY, \"/a\" })\npublic class A {}", here);
 			fail("A constant is no literal");

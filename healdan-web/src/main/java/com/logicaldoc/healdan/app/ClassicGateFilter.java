@@ -15,7 +15,6 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
-import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.web.Landing;
 
 import jakarta.servlet.Filter;
@@ -39,8 +38,9 @@ import jakarta.servlet.http.HttpSession;
  * <li>The session is found as LogicalDOC's servlets find it ({@link SessionManager#getSession}): a <code>sid</code>
  * header, the HTTP session, the <code>ldoc-sid</code> cookie and an API key count alike, as a gate that read only the web
  * session would leave the services open to a REST session. Finding it renews nothing and makes no HTTP session.</li>
- * <li>An administrator is a member of <code>admin</code> now ({@link AccessChecks#isAdmin}, the Admin app's test,
- * which reads the groups afresh), and a session opened as another account is that account's.</li>
+ * <li>An administrator is a member of <code>admin</code> now: the account and its groups are loaded once at each
+ * request ({@link UserDAO#findById(long, boolean)}), never taken from the session, and a session opened as another
+ * account is that account's.</li>
  * <li>A request with no open session passes: LogicalDOC's own security has sent it to sign in, or the address is
  * public. Only the first place the lookup finds a sid counts, as for LogicalDOC: a junk sid there passes the gate,
  * whatever comes after it. LogicalDOC's servlets then find no session either, and Spring Security's context comes from
@@ -144,8 +144,9 @@ public class ClassicGateFilter implements Filter {
 		Session session = SessionManager.get().getSession(withoutNewSession(request));
 		if (session == null)
 			return false;
+		// Loaded once with its groups; AccessChecks.isAdmin would load it again outside a transaction, at every file
 		User user = UserDAO.get().findById(session.getUserId(), true);
-		return user == null || !AccessChecks.isAdmin(user);
+		return user == null || !user.isAdmin();
 	}
 
 	/**

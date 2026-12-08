@@ -98,7 +98,7 @@ public class SignInPageServlet extends BuiltAppServlet {
 		// The reset link's page is never redirected: a redirect carries the link's fragment (its token) to the landing
 		if (file(request.getPathInfo()) == null && !isResetLink(request.getPathInfo()) && signedInOrNot(request)) {
 			response.setHeader("Cache-Control", "no-store");
-			response.sendRedirect(BrowserSignIn.landingPath(request, person(request)));
+			response.sendRedirect(landingOrSetting(request));
 			return;
 		}
 		super.doGet(request, response);
@@ -115,6 +115,28 @@ public class SignInPageServlet extends BuiltAppServlet {
 			log.warn("Couldn't tell whether a visitor to the sign-in page is signed in: {}", e.getClass().getName());
 			return false;
 		}
+	}
+
+	/**
+	 * Where a signed-in visitor goes: {@link #landing} for the web session's person, or, when that fails (as when the
+	 * database doesn't answer while it reads their groups), for nobody known, the setting's start page, which
+	 * <code>ClassicGateFilter</code> then judges, with a warn
+	 */
+	private String landingOrSetting(HttpServletRequest request) {
+		User user = person(request);
+		try {
+			return landing(request, user);
+		} catch (RuntimeException e) {
+			if (user == null)
+				throw e;
+			log.warn("Couldn't work out the start page of who is signed in: {}", e.getClass().getName());
+			return landing(request, null);
+		}
+	}
+
+	/** {@link BrowserSignIn#landingPath}; tests replace it */
+	String landing(HttpServletRequest request, User user) {
+		return BrowserSignIn.landingPath(request, user);
 	}
 
 	/**
