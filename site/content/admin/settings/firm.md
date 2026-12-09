@@ -18,7 +18,7 @@ administrators save are as every Settings page has them: see [How a Settings Pag
 
 | Setting | What it does |
 |---|---|
-| **Default Class** | the Class a new document gets where its folder sets none, chosen from the Classes there are. "Docs" to begin with. If the Class it names is no longer one, the page says so, as "Research is no longer a Class. Choose another.", and Save waits until you choose another |
+| **Default Class** | the Class a new document gets where its folder sets none, chosen from the Classes there are, which [Properties](../properties/) keeps. Renaming the Default Class there renames it here too. "Docs" to begin with. If the Class it names is no longer one, the page says so, as "Research is no longer a Class. Choose another.", and Save waits until you choose another |
 | **Next Document Number** | the doc # the next document filed gets. It's shown, not typed: **Raise…** beside it changes it (below). It can only go up |
 | **Recent Lists Look Back** | how many days of a person's work their Recent Matters, Recent Documents and Recent Folders lists cover, from 1 to 3,650. 30 to begin with |
 

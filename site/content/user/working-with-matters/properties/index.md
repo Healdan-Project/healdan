@@ -21,7 +21,8 @@ doc #, which can't be edited, and the Date filed.
 | Legacy doc # | the document's number in the system it came from, if it was moved in from one |
 | From, To, CC, Subject, Sent, Received, Message-ID | an email's details. See [Emails](../emails/) |
 
-Your administrator can add more properties.
+Your administrator can add more properties, and keeps the Class and Subclass lists: see the Admin Guide's
+[Properties](../../../admin/settings/properties/).
 
 ## Editing in the App
 

@@ -15,12 +15,15 @@ one page for each part:
   **Send Test Email**.
 - **[Documents](documents/),** at `/admin/settings/documents`: the largest file, the file types refused, the largest
   Office file to preview, how much one Copy To… and one Download as ZIP take, and how long removed items are kept.
+- **[Properties](properties/),** at `/admin/settings/properties`: the Class and Subclass lists, the properties your
+  firm adds to every document and folder, and the built-in ones. Unlike the others, it has no **Save**: each change is
+  made at once.
 
 Only administrators see them, as the rest of the Admin app.
 
 ## How a Settings Page Works
 
-Every Settings page works the same way.
+Every Settings page but [Properties](properties/), which makes each change at once, works the same way.
 
 - **One Save for the page.** Change what you need, then **Save**, under the page. Healdan checks every field first,
   and saves them all or none. **Save** stays greyed out until something has changed, and while a field holds a value
@@ -39,6 +42,12 @@ Every Settings page works the same way.
   `context.properties`, in the configuration volume. If Healdan can't write that file, the page says "Nothing was
   saved: Healdan couldn't write its settings file. Your changes are still here, so you can try again.", and none of
   the page's settings change, those kept in the database included. What you typed stays on the page.
+- **A setting fixed in `context-override.properties` isn't saved here.** That file, if you've made one beside
+  `context.properties` in the configuration volume, takes the place of what the page saves for each setting it names.
+  A save that changes one of those is refused, and nothing on the page is saved: the page names the file and the
+  settings, as "context-override.properties sets default.smtp.host, which takes the place of what this page saves, so
+  nothing was saved. Change it there.". Change them in that file, or take them out of it. A setting it names that you
+  leave as it is doesn't stop a save.
 - **Each save is one row in the Audit Trail,** among its **Administration** rows: "Changed settings", aimed at the
   page by its name, with each field that changed, its old value and its new one, such as
   `largestFileMb: 100 → 50`, and a password or secret only as changed, as `password: changed`. A save that changes nothing isn't recorded.
@@ -66,6 +75,7 @@ shows the other's change once it reads its settings again, as when you come back
 | **Access Control → Security**: the password rules, expiry and history, and the session timeout | [Passwords and Sessions](passwords-and-sessions/). Its other fields aren't shown anywhere and keep their values: a wrong value there locks people out |
 | **Settings → GUI Settings**: Upload max. size, Disallowed extensions and Max. preview file size | [Documents](documents/) |
 | **Settings → GUI Settings**: Session timeout and Show lost password link | [Passwords and Sessions](passwords-and-sessions/) |
+| **Document metadata → Templates**: the **Healdan profile** template and attribute set, with the Class and Subclass lists | [Properties](properties/). Don't use LogicalDOC's screens for the Healdan profile: see [Properties](properties/) |
 
 The limits that had no screen, how much one **Copy To…** and one **Download as ZIP** take, are on
 [Documents](documents/) now. See also [Healdan Settings](../healdan-settings/) and

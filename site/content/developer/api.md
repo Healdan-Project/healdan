@@ -2177,7 +2177,7 @@ The routes:
 
 ### Properties
 
-The Settings area's routes for the Admin app's [Properties](../../admin/settings/) page: the Class list and each
+The Settings area's routes for the Admin app's [Properties](../../admin/settings/properties/) page: the Class list and each
 Class's Subclasses, the firm's custom properties, and the profile's built-in properties, which can't be changed here.
 Each change is made at once and answers the whole page as it is now (`PropertiesPage`): `classes`, each with `name`,
 `documents` (how many documents not in the Trash hold it), `isDefault`, `held` and its `subclasses`; `custom`, each
@@ -2210,6 +2210,12 @@ lists are a firm's option lists, short enough to answer whole.
   `class.reordered`; `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and
   `property.added`, `property.changed`, `property.removed` and `property.reordered`. A rename records how many
   documents, folders, search folders and items in the Trash followed it. A change that changes nothing isn't recorded.
+- **What the lists mean for the other routes.** A filing, a property change, a folder's values or a search folder's
+  rule that brings a Class, a Subclass or a List's choice no list offers is `422 validation` with the field's code
+  `not-an-option`, on every route; a word documents or folders already hold is kept where nothing new brings it, such
+  as a template's folders copied into a new matter. A Class, Subclass or choice a client read before a rename is taken
+  as the word it was renamed to. A write that comes while a list changes waits for the change, up to 30 seconds, then
+  is `409 refused`, nothing written, and can be sent again.
 
 The routes:
 

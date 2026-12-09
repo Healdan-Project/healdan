@@ -32,12 +32,9 @@ in. It goes when the Classic Interface does.
 
 ## The Class and Subclass Lists
 
-The choices for Class and Subclass belong to the Healdan profile's attribute set:
-
-1. Go to **Administration → Document metadata → Templates**, and open the **Attribute sets** tab.
-2. Select **Healdan profile**, then the **Class** or **Subclass** attribute, and open its **Options**.
-3. For each Subclass option, put the Class it belongs to in its **Category**. Healdan refuses a Subclass whose
-   Category isn't the document's Class.
+The choices for Class and Subclass, and the properties your firm adds, are kept on
+[Properties](../settings/properties/), under **Settings** in the Admin app. Don't change them in the Classic
+Interface's **Document metadata → Templates**: see Properties for why.
 
 ## Device Sign-Ins
 

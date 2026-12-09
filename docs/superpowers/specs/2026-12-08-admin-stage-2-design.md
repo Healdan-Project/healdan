@@ -289,6 +289,9 @@ Three tabs over LogicalDOC's `Healdan profile` template and attribute set. No ne
     back a word no list offers, and they block Remove. The refusal says how many of the holders are in the Trash,
     since the administrator can't see them in the list's count otherwise.
   - Names are unique among Classes, and among one Class's Subclasses, compared without case and trimmed.
+    **Correction (2026-12-09, from the build):** a Subclass's name is unique among every Class's Subclasses, not
+    only its own Class's, compared the same way: LogicalDOC's unique index on options ignores which Class a Subclass
+    belongs to, so two Classes can't each have a Subclass called "General".
 - **Custom Properties.** The properties the firm adds: name, kind (Text, Number, Date, Yes or No, List, Person),
   choices for a List, and how many documents hold a value.
   - **A custom property is always optional (call, from the builder's review).** The mockup's Required isn't built:
