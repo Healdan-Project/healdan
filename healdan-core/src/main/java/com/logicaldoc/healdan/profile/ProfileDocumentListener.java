@@ -61,6 +61,19 @@ public class ProfileDocumentListener implements DocumentListener {
 		if (!position.isInsideMatter())
 			return;
 
+		/*
+		 * Under the lists' lock, shared, so a rename of a word waits for this store, or this store for it; a word
+		 * renamed meanwhile, sent by a client or read from a cache, is written as renamed (Review Focus 2)
+		 */
+		ListWords words = ListWords.get();
+		words.share();
+		words.follow(document);
+		stampInMatter(document, transaction, dictionary);
+		words.follow(document);
+	}
+
+	private static void stampInMatter(Document document, DocumentHistory transaction, Map<String, Object> dictionary)
+			throws PersistenceException {
 		Inheritance inheritance = Inheritance.get();
 		Template template = ProfileSchema.get().template();
 		document.setTemplate(template);
@@ -150,6 +163,9 @@ public class ProfileDocumentListener implements DocumentListener {
 				|| !MatterLocator.get().locate(document.getFolder()).isInsideMatter())
 			return;
 
+		ListWords words = ListWords.get();
+		words.share();
+		words.follow(document);
 		boolean unchanged = StoredProfile.unchanged(document.getId(),
 				document.getValue(HealdanConstants.ATTR_DOCCLASS), document.getValue(HealdanConstants.ATTR_DOCSUBCLASS));
 		// Only a check-in that changes the profile is an edit; WebDAV, CMIS and the text editor pass no metadata

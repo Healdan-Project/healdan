@@ -141,6 +141,13 @@ public class FirmSettingsService {
 		hd.put(HealdanSettings.RECENT_MATTERS_DAYS, Integer.toString(page.recentDays()));
 		NumberingMode newMode = mode;
 		saver.save(PAGE, hd, Map.of(), () -> changes(read(), wanted), actor, () -> {
+			/*
+			 * The Default Class checked again too, under the lock a Class's rename and removal take
+			 * (SettingsSave.alone): one that ended while this waited leaves the Class checked above out of the list
+			 */
+			Problem stale = SettingRules.defaultClass(docClass, classOptions());
+			if (stale != null)
+				throw new FieldRefusal(List.of(new FieldRefusal.Field("defaultClass", stale.code(), stale.message())));
 			try {
 				// Checked again here, as a clash may have come since; first, so a refusal leaves the template alone
 				numbering.setMode(newMode);
@@ -151,6 +158,30 @@ public class FirmSettingsService {
 			// As the Classic save does: the profile's matter attribute takes the singular label
 			SettingRules.labelMatterAttribute(label);
 		});
+	}
+
+	/**
+	 * Follows a Class's rename (Settings &gt; Properties): the Default Class becomes the new name if it was the old one,
+	 * in the caller's transaction, which the rename holds under {@link SettingsSave#alone}. The rename records it.
+	 *
+	 * @param from the Class's old name
+	 * @param to its new name
+	 * @return true if the Default Class was the old name, and is now the new one
+	 */
+	public boolean renameDefaultClass(String from, String to) {
+		Objects.requireNonNull(to, "to");
+		if (!Objects.equals(from, settings.defaultClass()))
+			return false;
+		settings.set(HealdanSettings.CLASS_DEFAULT, to);
+		return true;
+	}
+
+	/**
+	 * @param docClass a Class
+	 * @return true if it's the Default Class
+	 */
+	public boolean isDefaultClass(String docClass) {
+		return Objects.equals(docClass, settings.defaultClass());
 	}
 
 	/**

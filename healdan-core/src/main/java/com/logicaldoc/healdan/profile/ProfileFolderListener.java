@@ -82,6 +82,16 @@ public class ProfileFolderListener implements FolderListener {
 		if (place == null)
 			return;
 
+		// Under the lists' lock, shared, as a document's store (ProfileDocumentListener)
+		ListWords words = ListWords.get();
+		words.share();
+		words.follow(folder);
+		stampInPlace(folder, transaction, dictionary, propagation, place);
+		words.follow(folder);
+	}
+
+	private static void stampInPlace(Folder folder, FolderHistory transaction, Map<String, Object> dictionary,
+			Propagation propagation, Place place) throws PersistenceException {
 		Inheritance inheritance = Inheritance.get();
 		Template template = ProfileSchema.get().template();
 		folder.setTemplate(template);
