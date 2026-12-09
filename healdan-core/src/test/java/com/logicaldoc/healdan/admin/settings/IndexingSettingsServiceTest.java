@@ -93,8 +93,8 @@ public class IndexingSettingsServiceTest extends AbstractHealdanTestCase {
 	public void testReadsTheDefaults() {
 		for (String key : LD_KEYS)
 			config().remove(key);
-		// As the code that reads each key takes a missing one
-		assertEquals(page("", "", IndexingSettingsService.RETRY, 120, 0, 2), service().read());
+		// As LogicalDOC's code that reads each key takes a missing one: its Indexer runs on 1 thread then
+		assertEquals(page("", "", IndexingSettingsService.RETRY, 120, 0, 1), service().read());
 
 		set(Map.of("default.index.includes", "*.pdf, ,*.docx,*.pdf", "default.index.excludes", "*.exe,*.bin",
 				"default.index.skiponerror", "true", "default.parser.timeout", "45", "index.maxtext", "-1",
@@ -115,7 +115,7 @@ public class IndexingSettingsServiceTest extends AbstractHealdanTestCase {
 		read = service().read();
 		assertEquals(120, read.timeoutSeconds());
 		assertEquals(0, read.maxTextCharacters());
-		assertEquals(2, read.threads());
+		assertEquals(1, read.threads());
 	}
 
 	@Test

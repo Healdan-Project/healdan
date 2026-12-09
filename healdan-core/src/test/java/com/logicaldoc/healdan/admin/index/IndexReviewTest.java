@@ -422,7 +422,10 @@ public class IndexReviewTest extends AbstractHealdanTestCase {
 	public void testTryAgainFollowsAPatternSavedOnTheIndexingPage() throws Exception {
 		Document left = failed("saved-notes.txt");
 		ContextProperties config = Context.get().getConfig();
-		List<String> keys = List.of("default.index.excludes", "default.parser.timeout");
+		// Every key the page writes, so the next test reads the file as it was
+		List<String> keys = List.of("default.index.includes", "default.index.excludes",
+				"default.index.ignorecontenterror", "default.index.skiponerror", "default.parser.timeout",
+				"index.maxtext", "threadpool.IndexerTask.max");
 		Map<String, String> before = new HashMap<>();
 		for (String key : keys)
 			before.put(key, config.getProperty(key));

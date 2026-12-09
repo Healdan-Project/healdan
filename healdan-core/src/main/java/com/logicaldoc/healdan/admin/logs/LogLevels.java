@@ -291,6 +291,16 @@ public class LogLevels {
 		context.addPropertyChangeListener(listener);
 	}
 
+	/**
+	 * Applies the levels to a configuration of the attached context's, as a change that read it does; for tests,
+	 * which hand it one a reload has replaced
+	 */
+	void applyTo(Configuration config) {
+		synchronized (lock) {
+			apply(attached, config);
+		}
+	}
+
 	/** Takes the listener off its context; for tests */
 	void detach() {
 		synchronized (lock) {
@@ -303,12 +313,14 @@ public class LogLevels {
 
 	/**
 	 * A configuration replaced another, as a reload does: the levels go on the new one, from memory. Log4j also tells
-	 * this when the loggers are updated with the same configuration, as this class's own changes do, which changes
-	 * nothing here.
+	 * this when the loggers are updated with the same configuration, as this class's own changes do, and when they are
+	 * put on a configuration that isn't the context's own (Log4j 2.24's {@code updateLoggers(config)} names the
+	 * context's as old and the one given as new), both of which change nothing here.
 	 */
 	private void configurationChanged(PropertyChangeEvent event) {
 		if (!LoggerContext.PROPERTY_CONFIG.equals(event.getPropertyName())
-				|| event.getOldValue() == event.getNewValue() || !(event.getNewValue() instanceof Configuration config))
+				|| event.getOldValue() == event.getNewValue() || !(event.getNewValue() instanceof Configuration config)
+				|| !(event.getSource() instanceof LoggerContext source) || config != source.getConfiguration())
 			return;
 		synchronized (lock) {
 			LoggerContext context = attached;
@@ -327,7 +339,11 @@ public class LogLevels {
 	 * write a secret to what it allows, and updates the loggers; under the lock
 	 */
 	private void apply(LoggerContext context, Configuration config) {
-		if (context.isStopping() || context.isStopped() || config instanceof NullConfiguration)
+		// Only the context's own configuration: one a reload replaced is stopped, and telling Log4j to put the
+		// loggers on it would have it tell the listener of it as new, which would apply it again, without end. The
+		// reload's own call to the listener, waiting on the lock, applies the levels to the new one.
+		if (context == null || config != context.getConfiguration() || context.isStopping() || context.isStopped()
+				|| config instanceof NullConfiguration)
 			return;
 		ShippedLevels shipped = ShippedLevels.of(config);
 		for (String name : touched)

@@ -93,8 +93,11 @@ public class IndexingSettingsService {
 	/** CE's time limit when {@code parser.timeout} is missing or unreadable ({@code AbstractParser}) */
 	static final int DEFAULT_TIMEOUT_SECONDS = 120;
 
-	/** The threads when the key is missing: LogicalDOC's shipped value, which its own screen and the reindex take */
-	static final int DEFAULT_THREADS = 2;
+	/**
+	 * The threads when the key is missing or unreadable: what LogicalDOC's Indexer then takes
+	 * ({@code AbstractDocumentProcessor}, {@code getInt(..., 1)}), though its file ships with 2
+	 */
+	static final int DEFAULT_THREADS = 1;
 
 	private final SettingsSave saver;
 

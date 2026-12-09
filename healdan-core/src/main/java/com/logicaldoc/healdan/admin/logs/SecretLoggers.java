@@ -11,8 +11,10 @@ import org.apache.logging.log4j.Level;
  * The parts of the server that write a secret to the log, or to the server's standard output, once their logger is
  * more detailed than a level, so that a Detail Level never makes Healdan leak one (Admin app Stage 2 spec section
  * 7.13). Each is a logger name, which covers every logger under it, and the most detailed level at which it writes
- * none. Found by reading LogicalDOC's and its libraries' code on 2026-12-09; none of Healdan's own code is here, as
- * none of it writes a secret at any level.
+ * none. A survey, not a proof: found by reading LogicalDOC's code and its libraries' (log4j-core 2.24, CXF 4.0,
+ * Spring Security 6.3, Hibernate 7.4) on 2026-12-09 and at Task 14's review; a part missed is added here. None of
+ * Healdan's own code is here, as none of it writes a secret at any level, and Tomcat logs through its own logging,
+ * not Log4j, so its request dumper and access log aren't reached by a level.
  */
 final class SecretLoggers {
 
@@ -43,11 +45,23 @@ final class SecretLoggers {
 			// SessionFilter, LDDeferredSecurityContext and LDAuthenticationSuccessHandler log a request's session id,
 			// which signs its holder in, at Debug
 			new Secret("com.logicaldoc.core.security.spring", Level.INFO, "session ids"),
+			// The servlet session's id (JSESSIONID) as a sid is saved in it or taken off it: the servlet session holds
+			// the sid, so its id signs its holder in. log.xml gives it Info of its own
+			new Secret("com.logicaldoc.core.security.SessionManager", Level.INFO, "servlet session ids"),
 			new Secret("com.logicaldoc.web.service.InfoServiceImpl", Level.INFO, "session ids"),
 			new Secret("com.logicaldoc.web.data.SessionsDataServlet", Level.INFO, "the id of a session closed"),
 			// The id of a password reset's ticket and of a download link's, either of which opens what it names
 			new Secret("com.logicaldoc.web.PswRecovery", Level.INFO, "password reset tickets"),
 			new Secret("com.logicaldoc.web.TicketDownload", Level.INFO, "download link tickets"),
+			// Spring Security's FilterChainProxy logs each request's line with its query string, "Securing ..." at
+			// Debug and "No security for ..." at Trace: a sid given as ?sid=, and the reset and download tickets
+			new Secret("org.springframework.security", Level.INFO, "request addresses with their tickets and sids"),
+			// CXF, which serves Healdan's API, logs each request's headers at Debug (Headers.copyFromRequest, FINE),
+			// Authorization masked but not Cookie: the User app's session cookie
+			new Secret("org.apache.cxf.transport.http.Headers", Level.INFO, "requests' cookies"),
+			// The CMIS and REST services, while they run (Admin app Stage 2 spec section 9.1 removes them)
+			new Secret("com.logicaldoc.cmis.ServiceFactory", Level.INFO, "session ids"),
+			new Secret("com.logicaldoc.webservice.rest.endpoint.RestAuthService", Level.INFO, "session ids"),
 			// Apache HttpClient's wire and header logs: every request's headers, Authorization included, and bodies
 			new Secret("org.apache.http.wire", Level.INFO, "requests' headers and bodies"),
 			new Secret("org.apache.http.headers", Level.INFO, "requests' headers"),
@@ -55,6 +69,8 @@ final class SecretLoggers {
 			new Secret("org.apache.hc.client5.http.headers", Level.INFO, "requests' headers"),
 			// Every value bound to an SQL statement, at Trace: session ids, keys and whatever a row holds
 			new Secret("org.hibernate.orm.jdbc.bind", Level.DEBUG, "values bound to SQL statements"),
+			// Every value Hibernate reads from a result, at Trace: session ids, tickets, second-factor keys
+			new Secret("org.hibernate.orm.jdbc.extract", Level.DEBUG, "values read from SQL results"),
 			new Secret("org.springframework.jdbc.core.StatementCreatorUtils", Level.DEBUG,
 					"values bound to SQL statements"));
 

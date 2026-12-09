@@ -224,6 +224,65 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		assertNull(live.getConfiguration().getLoggers().get("test.initialize"));
 	}
 
+	/**
+	 * Review of Task 14: a change that read the configuration just before the Classic Interface's reload replaced it
+	 * applies to the old one; Log4j then tells the listener of the old one as new, which applied it again, without
+	 * end. Neither the change nor the listener touches a configuration that isn't the context's own, and the levels
+	 * stay on the one that is.
+	 */
+	@Test
+	public void testAChangeRacingAReloadNeitherRecursesNorMovesTheLoggers() throws Exception {
+		levels.set("test.shipped", "DEBUG", admin);
+		Configuration stale = context.getConfiguration();
+		context.reconfigure();
+		Configuration current = context.getConfiguration();
+		assertNotSame(stale, current);
+
+		levels.applyTo(stale);
+
+		assertSame(current, context.getConfiguration());
+		assertSame(current.getLoggerConfig("test.shipped"), context.getLogger("test.shipped").get());
+		assertEquals(Level.DEBUG, level("test.shipped"));
+
+		// Log4j told of the old configuration by someone else: the listener leaves it alone
+		context.updateLoggers(stale);
+		context.updateLoggers(current);
+		assertEquals(Level.DEBUG, level("test.shipped"));
+		assertEquals(Level.DEBUG, level("test.shipped.Child"));
+	}
+
+	/**
+	 * Review of Task 14: each part that would write a secret is refused the level that reveals it, and a package above
+	 * it set to Trace leaves it at what it shipped as
+	 */
+	@Test
+	public void testEveryPartThatWouldWriteASecretIsHeld() throws Exception {
+		List<String> parts = SecretLoggers.ALL.stream().map(SecretLoggers.Secret::logger).toList();
+		for (String part : List.of("com.logicaldoc.core.security.SessionManager", "org.springframework.security",
+				"org.hibernate.orm.jdbc.extract", "com.logicaldoc.cmis.ServiceFactory",
+				"com.logicaldoc.webservice.rest.endpoint.RestAuthService", "org.apache.cxf.transport.http.Headers"))
+			assertTrue(part, parts.contains(part));
+
+		ShippedLevels shipped = ShippedLevels.of(context.getConfiguration());
+		for (SecretLoggers.Secret secret : SecretLoggers.ALL) {
+			String part = secret.logger();
+			Level reveals = secret.most() == Level.INFO ? Level.DEBUG : Level.TRACE;
+			assertThrows(part, LevelRevealsSecrets.class, () -> levels.set(part, reveals.name(), admin));
+			assertThrows(part, LevelRevealsSecrets.class, () -> levels.set(part + ".Inner", "TRACE", admin));
+			levels.set(part, secret.most().name(), admin);
+			levels.reset(part, admin);
+
+			String above = part.substring(0, part.lastIndexOf('.'));
+			levels.set(above, "TRACE", admin);
+			assertEquals(part, Level.TRACE, level(above + ".Other"));
+			assertEquals(part, shipped.level(part), level(part));
+			assertEquals(part, shipped.level(part), level(part + ".Inner"));
+			levels.reset(above, admin);
+			assertNull(part, context.getConfiguration().getLoggers().get(part));
+		}
+		assertEquals(List.of(), levels.changed());
+	}
+
 	@Test
 	public void testEachFieldsRefusal() throws Exception {
 		for (String level : List.of("OFF", "fatal")) {

@@ -23,7 +23,7 @@ package com.logicaldoc.healdan.admin.settings;
  * @param maxTextCharacters the most characters of one file's text the index keeps, 0 for all of it
  *        ({@code index.maxtext}, where the page's 0 is the key's -1)
  * @param threads how many files LogicalDOC's Indexer and Healdan's reindex read at once, 1 to 8
- *        ({@code threadpool.IndexerTask.max}, 2 when missing)
+ *        ({@code threadpool.IndexerTask.max}; 1, the Indexer's, when missing)
  * @param threadsNeedRestart whether a change of {@code threads} waits for a restart: never, as both read it at each
  *        run; a save ignores it
  */
