@@ -161,6 +161,16 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 				+ "\"name\":{\"before\":null,\"after\":\"Briefs\"}}"), events());
 	}
 
+	/** A Subclass's name another Class's Subclass has, trimmed and in any case, is taken too (LogicalDOC's index) */
+	@Test
+	public void testASubclassNameAnotherClassHasInAnyCaseIsTaken() throws Exception {
+		NameTaken added = assertThrows(NameTaken.class, () -> options.addSubclass("Pleadings", " sub1 ", admin));
+		assertTrue(added.getMessage(), added.getMessage().contains("Letters"));
+		assertThrows(NameTaken.class, () -> options.renameSubclass("Pleadings", "Motions", "SUB2", admin));
+		assertEquals(List.of("Motions"), ProfileSchema.get().subclassOptions("Pleadings"));
+		assertEquals(List.of(), events());
+	}
+
 	/** Review Focus 2: another Class's name in another case or with a space is refused; a change of case isn't */
 	@Test
 	public void testARenameToAnotherClassesNameIsRefusedButACaseChangeIsnt() throws Exception {
@@ -319,12 +329,16 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		});
 		try {
 			assertTrue(held.await(30, TimeUnit.SECONDS));
+			CountDownLatch renameTried = new CountDownLatch(1);
+			ListWordsTestHooks.onBusyChange(renameTried::countDown);
 			Future<?> renaming = pool.submit(() -> {
 				options.renameClass("Letters", "Mail", admin);
 				return null;
 			});
-			awaitALockWait();
+			// The rename found the lock taken, and tries again shortly, queuing no wait meanwhile
+			assertTrue(renameTried.await(30, TimeUnit.SECONDS));
 			assertFalse(renaming.isDone());
+			assertEquals(0, lockWaits());
 			go.countDown();
 
 			Document filed = filing.get(60, TimeUnit.SECONDS);
@@ -344,13 +358,109 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 	 */
 	@Test(timeout = 120_000)
 	public void testAFilingThatWaitedBehindTheRenameEndsWithTheNewWord() throws Exception {
+		// The client checked Letters against the list before the rename, and sends it
+		Document filed = behindARename(() -> create(correspondence, "racing.txt", Map.of(CLASS, "Letters")));
+
+		assertEquals("Mail", text(reload(filed), CLASS));
+		assertNoneHolds("Letters");
+	}
+
+	/** Review Focus 2: an edit of a document's Class to the old word, behind a rename, ends with the new word */
+	@Test(timeout = 120_000)
+	public void testAnUpdateBehindARenameEndsWithTheNewWord() throws Exception {
+		Document document = createWith(correspondence, "edited.txt", Map.of());
+
+		behindARename(() -> {
+			edit(document, Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
+			return null;
+		});
+
+		assertEquals("Mail", text(reload(document), CLASS));
+		assertEquals("Sub1", text(reload(document), SUBCLASS));
+		assertNoneHolds("Letters");
+	}
+
+	/** Review Focus 2: a check-in that sets the old word, behind a rename, ends with the new word */
+	@Test(timeout = 120_000)
+	public void testACheckInBehindARenameEndsWithTheNewWord() throws Exception {
+		Document document = createWith(correspondence, "checked.txt", Map.of());
+		DocumentManager.get().checkout(document.getId(), documentHistory(admin));
+
+		behindARename(() -> {
+			checkin(document, Map.of(CLASS, "Letters"));
+			return null;
+		});
+		awaitAsyncWork();
+
+		assertEquals("Mail", text(reload(document), CLASS));
+		assertNoneHolds("Letters");
+	}
+
+	/** Review Focus 2: a folder's Class set to the old word, behind a rename, ends with the new word, as below it */
+	@Test(timeout = 120_000)
+	public void testAFolderStoreBehindARenameEndsWithTheNewWord() throws Exception {
+		Folder folder = fx.folder(documents, "Filed");
+		Document inside = createWith(folder, "inside.txt", Map.of());
+
+		behindARename(() -> {
+			setFolderValue(folder, CLASS, "Letters");
+			return null;
+		});
+
+		assertEquals("Mail", text(reload(folder), CLASS));
+		assertEquals("Mail", text(reload(inside), CLASS));
+		assertNoneHolds("Letters");
+	}
+
+	/** Review Focus 2: a search folder's rule saved with the old words, behind a rename, ends with the new ones */
+	@Test(timeout = 120_000)
+	public void testARuleSavedBehindARenameEndsWithTheNewWord() throws Exception {
+		behindARename(() -> inTransaction(() -> SearchFolderRuleDAO.get()
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Sub1"))));
+
+		SearchFolderRule rule = SearchFolderRuleDAO.get().find(search.getId()).orElseThrow();
+		assertEquals("Mail", rule.docClass());
+		assertEquals("Sub1", rule.docSubclass());
+	}
+
+	/**
+	 * Review finding 4: a folder restored behind a rename takes its new place's word; the restore re-stamps what it
+	 * brings back from its parent, which it reads only once the rename has ended
+	 */
+	@Test(timeout = 120_000)
+	public void testAFolderRestoreBehindARenameEndsWithTheNewWord() throws Exception {
+		Folder parent = fx.folder(documents, "Parent");
+		setFolderValue(parent, CLASS, "Letters");
+		Folder child = fx.folder(parent, "Child");
+		Document inside = createWith(child, "inside.txt", Map.of());
+		assertEquals("Letters", text(reload(child), CLASS));
+		folderDao.deleteTree(child.getId(), folderHistory(admin));
+		awaitAsyncWork();
+
+		behindARename(() -> {
+			folderDao.restore(child.getId(), parent.getId(), folderHistory(admin));
+			return null;
+		});
+		awaitAsyncWork();
+
+		assertEquals("Mail", text(reload(child), CLASS));
+		assertEquals("Mail", text(reload(inside), CLASS));
+		assertNoneHolds("Letters");
+	}
+
+	/**
+	 * Review finding 2: a filing that would wait for a rename longer than it may gives up with a sentence, a
+	 * refusal that changes nothing, not a lock timeout inside LogicalDOC's save
+	 */
+	@Test(timeout = 120_000)
+	public void testAFilingGivesUpCleanlyBehindARenameThatTakesTooLong() throws Exception {
+		ListWordsTestHooks.shareWait(java.time.Duration.ofMillis(300));
 		CountDownLatch held = new CountDownLatch(1);
 		CountDownLatch go = new CountDownLatch(1);
 		ClassOptions.beforeCommit = () -> {
 			held.countDown();
 			await(go);
 		};
-
 		Future<?> renaming = pool.submit(() -> {
 			options.renameClass("Letters", "Mail", admin);
 			return null;
@@ -358,19 +468,141 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		try {
 			assertTrue(held.await(30, TimeUnit.SECONDS));
 			ClassOptions.beforeCommit = null;
-			// The client checked Letters against the list before the rename, and sends it
-			Future<Document> filing = pool.submit(() -> create(correspondence, "racing.txt", Map.of(CLASS, "Letters")));
-			awaitALockWait();
-			assertFalse(filing.isDone());
-			go.countDown();
+			Future<Document> filing = pool.submit(() -> create(correspondence, "late.txt", Map.of(CLASS, "Letters")));
 
+			Exception failed = assertThrows(Exception.class, () -> filing.get(60, TimeUnit.SECONDS));
+			assertTrue(String.valueOf(failed.getCause()),
+					ruleIn(failed.getCause()) instanceof com.logicaldoc.healdan.profile.ListsChanging);
+			assertEquals(0, documentsNamed("late.txt"));
+			go.countDown();
 			renaming.get(60, TimeUnit.SECONDS);
-			Document filed = filing.get(60, TimeUnit.SECONDS);
-			assertEquals("Mail", text(reload(filed), CLASS));
 		} finally {
 			go.countDown();
 		}
-		assertNoneHolds("Letters");
+		assertEquals(List.of("Docs", "Mail", "Pleadings"), ProfileSchema.get().classOptions());
+	}
+
+	/**
+	 * Review finding 2: a change that finds people filing throughout its short wait gives up, changing and recording
+	 * nothing, rather than queue a wait every later filing would stand behind
+	 */
+	@Test(timeout = 120_000)
+	public void testAChangeGivesUpWhilePeopleFile() throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch go = new CountDownLatch(1);
+		AtomicReference<Thread> filer = new AtomicReference<>();
+		AtomicBoolean once = new AtomicBoolean();
+		ListWordsTestHooks.afterShare(() -> {
+			if (Thread.currentThread() == filer.get() && once.compareAndSet(false, true)) {
+				held.countDown();
+				await(go);
+			}
+		});
+		Future<Document> filing = pool.submit(() -> {
+			filer.set(Thread.currentThread());
+			return create(correspondence, "held.txt", Map.of(CLASS, "Letters"));
+		});
+		try {
+			assertTrue(held.await(30, TimeUnit.SECONDS));
+
+			Busy busy = assertThrows(Busy.class, () -> options.renameClass("Letters", "Mail", admin));
+
+			assertEquals(Busy.MESSAGE, busy.getMessage());
+			assertEquals(0, lockWaits());
+			go.countDown();
+			Document filed = filing.get(60, TimeUnit.SECONDS);
+			assertEquals("Letters", text(reload(filed), CLASS));
+		} finally {
+			go.countDown();
+		}
+		assertEquals(List.of("Docs", "Letters", "Pleadings"), ProfileSchema.get().classOptions());
+		assertEquals(List.of(), events());
+	}
+
+	/** Review finding 3: a Subclass renamed, then its Class renamed, is followed for a filing that held both */
+	@Test
+	public void testASubclassRenamedThenItsClassRenamedIsFollowed() throws Exception {
+		options.renameSubclass("Letters", "Sub1", "Replies", admin);
+		options.renameClass("Letters", "Mail", admin);
+
+		Document filed = createWith(correspondence, "stale.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
+
+		assertEquals("Mail", text(reload(filed), CLASS));
+		assertEquals("Replies", text(reload(filed), SUBCLASS));
+	}
+
+	/**
+	 * Review finding 1(b): a Class removed while a form was open is refused when the form brings it, on every write
+	 * of a word; nothing is filed
+	 */
+	@Test
+	public void testAClassNoListOffersIsRefusedWhereAStoreBringsIt() throws Exception {
+		Document existing = createWith(correspondence, "existing.txt", Map.of());
+		Folder folder = fx.folder(documents, "Edited");
+		options.removeClass("Pleadings", admin);
+
+		NotOfferedCheck.refused("docclass", () -> createWith(correspondence, "new.txt", Map.of(CLASS, "Pleadings")));
+		assertEquals(0, documentsNamed("new.txt"));
+		NotOfferedCheck.refused("docclass", () -> edit(existing, Map.of(CLASS, "Pleadings")));
+		assertEquals("Docs", text(reload(existing), CLASS));
+		DocumentManager.get().checkout(existing.getId(), documentHistory(admin));
+		NotOfferedCheck.refused("docclass", () -> checkin(existing, Map.of(CLASS, "Pleadings")));
+		assertEquals("Docs", text(reload(existing), CLASS));
+		NotOfferedCheck.refused("docclass", () -> setFolderValue(folder, CLASS, "Pleadings"));
+		assertEquals("Docs", text(reload(folder), CLASS));
+		NotOfferedCheck.refused("rule.docClass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Pleadings", null))));
+		NotOfferedCheck.refused("rule.docSubclass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Motions"))));
+		assertTrue(SearchFolderRuleDAO.get().find(search.getId()).map(r -> r.docClass() == null).orElse(true));
+	}
+
+	/**
+	 * Review finding 1(c): a word renamed before a restart, which forgets the renames, is refused from a form opened
+	 * before it; one remembered is followed
+	 */
+	@Test
+	public void testAWordRenamedBeforeARestartIsRefused() throws Exception {
+		options.renameClass("Letters", "Mail", admin);
+		Document followed = createWith(correspondence, "followed.txt", Map.of(CLASS, "Letters"));
+		assertEquals("Mail", text(reload(followed), CLASS));
+
+		ListWordsTestHooks.forgetRenames();
+
+		NotOfferedCheck.refused("docclass", () -> createWith(correspondence, "stale.txt", Map.of(CLASS, "Letters")));
+		assertEquals(0, documentsNamed("stale.txt"));
+	}
+
+	/**
+	 * Only a value a store brings is checked: one inherited, one left as it was, a restore and a re-stamp keep a word
+	 * no list offers, and with no Class list at all nothing is refused, as before
+	 */
+	@Test
+	public void testAWordNoListOffersIsKeptWhereNothingBringsIt() throws Exception {
+		Folder legacy = fx.folder(documents, "Legacy");
+		jdbc.update("update ld_folder_ext set ld_stringvalue = 'Ghost' where ld_folderid = ? and ld_name = 'docclass'",
+				legacy.getId());
+		com.logicaldoc.healdan.util.CacheEvictor.get().evictFolders(List.of(legacy.getId()));
+
+		Document inherits = createWith(legacy, "inherits.txt", Map.of());
+		assertEquals("Ghost", text(reload(inherits), CLASS));
+		// An edit that leaves the Class as it is
+		edit(inherits, Map.of(HealdanConstants.ATTR_COMMENTS, "Seen"));
+		assertEquals("Ghost", text(reload(inherits), CLASS));
+		// A document holding it, deleted and restored
+		Document trashed = createWith(correspondence, "trashed.txt", Map.of());
+		jdbc.update("update ld_document_ext set ld_stringvalue = 'Ghost' where ld_docid = ? and ld_name = 'docclass'",
+				trashed.getId());
+		com.logicaldoc.healdan.util.CacheEvictor.get().evictDocuments(List.of(trashed.getId()));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+		documentDao.restore(trashed.getId(), legacy.getId(), documentHistory(admin));
+		awaitAsyncWork();
+		assertEquals("Ghost", text(reload(trashed), CLASS));
+
+		// No Class list: as before, anything is filed
+		inTransaction(() -> AttributeOptionDAO.get().deleteBySetIdAndAttribute(set.getId(), CLASS));
+		Document anything = createWith(correspondence, "anything.txt", Map.of(CLASS, "Anything"));
+		assertEquals("Anything", text(reload(anything), CLASS));
 	}
 
 	/**
@@ -528,6 +760,107 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 	// Helpers
 
+	/** Checks a refusal of a word no list offers */
+	private static final class NotOfferedCheck {
+
+		static void refused(String field, org.junit.function.ThrowingRunnable call) {
+			Throwable thrown = assertThrows(Throwable.class, call);
+			com.logicaldoc.healdan.profile.NotOffered refusal = null;
+			for (Throwable t = thrown; t != null && refusal == null; t = t.getCause())
+				if (t instanceof com.logicaldoc.healdan.profile.NotOffered n)
+					refusal = n;
+			assertTrue(String.valueOf(thrown), refusal != null);
+			assertEquals(field, refusal.field());
+			assertTrue(refusal.getMessage(), refusal.getMessage().contains("any more"));
+		}
+	}
+
+	/**
+	 * Holds a rename of Letters to Mail at its commit, runs the write on another thread, waits until the write found
+	 * the lists' lock taken, then lets the rename commit
+	 *
+	 * @return what the write returned
+	 */
+	private <T> T behindARename(java.util.concurrent.Callable<T> write) throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch go = new CountDownLatch(1);
+		CountDownLatch writeWaits = new CountDownLatch(1);
+		ClassOptions.beforeCommit = () -> {
+			held.countDown();
+			await(go);
+		};
+		ListWordsTestHooks.onBusyShare(writeWaits::countDown);
+		Future<?> renaming = pool.submit(() -> {
+			options.renameClass("Letters", "Mail", admin);
+			return null;
+		});
+		try {
+			assertTrue(held.await(30, TimeUnit.SECONDS));
+			ClassOptions.beforeCommit = null;
+			Future<T> writing = pool.submit(write);
+			assertTrue("The write didn't wait for the rename", writeWaits.await(30, TimeUnit.SECONDS));
+			assertFalse(writing.isDone());
+			assertEquals(0, lockWaits());
+			go.countDown();
+			renaming.get(60, TimeUnit.SECONDS);
+			return writing.get(60, TimeUnit.SECONDS);
+		} finally {
+			go.countDown();
+		}
+	}
+
+	private static <T> T inTransaction(org.junit.function.ThrowingRunnable work) throws Exception {
+		new org.springframework.transaction.support.TransactionTemplate(
+				Context.get(org.springframework.transaction.PlatformTransactionManager.class)).execute(status -> {
+					try {
+						work.run();
+					} catch (RuntimeException e) {
+						throw e;
+					} catch (Throwable e) {
+						throw new IllegalStateException(e);
+					}
+					return null;
+				});
+		return null;
+	}
+
+	/** Edits through CE's update, as the GUI and the web services do */
+	private void edit(Document document, Map<String, Object> values) throws Exception {
+		Document current = reload(document);
+		Document vo = new Document(current);
+		vo.getAttributes().replaceAll((n, a) -> new Attribute(a));
+		values.forEach(vo::setValue);
+		DocumentManager.get().update(current, vo, documentHistory(admin));
+	}
+
+	private void checkin(Document document, Map<String, Object> values) throws Exception {
+		Document vo = new Document(reload(document));
+		vo.getAttributes().replaceAll((n, a) -> new Attribute(a));
+		values.forEach(vo::setValue);
+		java.io.File file = java.io.File.createTempFile("checkin", ".txt");
+		try {
+			java.nio.file.Files.writeString(file.toPath(), "new content");
+			DocumentManager.get().checkin(document.getId(), file, document.getFileName(), false, vo,
+					documentHistory(admin));
+		} finally {
+			file.delete();
+		}
+	}
+
+	private long documentsNamed(String fileName) {
+		return jdbc.queryForObject("select count(*) from ld_document where ld_filename = ?", Long.class, fileName);
+	}
+
+	/** @return how many sessions of this database wait for the lists' lock: none, as neither side queues a wait */
+	private long lockWaits() {
+		return jdbc.queryForObject("""
+				select count(*) from pg_locks
+				 where locktype = 'advisory' and not granted
+				   and database = (select oid from pg_database where datname = current_database())
+				   and ((cast(classid as bigint) << 32) | cast(objid as bigint)) = ?
+				""", Long.class, ListWordsTestHooks.lockKey());
+	}
+
 	private Document createWith(Folder folder, String fileName, Map<String, Object> values) throws Exception {
 		Document created = create(folder, fileName, values);
 		awaitAsyncWork();
@@ -579,24 +912,6 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(0, extRows("ld_document_ext", CLASS, word));
 		assertEquals(0, extRows("ld_folder_ext", CLASS, word));
 		assertFalse(ProfileSchema.get().classOptions().contains(word));
-	}
-
-	/** Waits until a session of this database waits for the lists' lock, which is what the race needs */
-	private void awaitALockWait() throws InterruptedException {
-		long key = ListWordsTestHooks.lockKey();
-		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-		while (System.nanoTime() < deadline) {
-			Long waiting = jdbc.queryForObject("""
-					select count(*) from pg_locks
-					 where locktype = 'advisory' and not granted
-					   and database = (select oid from pg_database where datname = current_database())
-					   and ((cast(classid as bigint) << 32) | cast(objid as bigint)) = ?
-					""", Long.class, key);
-			if (waiting != null && waiting > 0)
-				return;
-			Thread.sleep(10);
-		}
-		throw new AssertionError("Nothing waited for the lists' lock");
 	}
 
 	private static void await(CountDownLatch latch) {

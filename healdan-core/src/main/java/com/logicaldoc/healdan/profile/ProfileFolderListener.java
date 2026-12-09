@@ -101,8 +101,11 @@ public class ProfileFolderListener implements FolderListener {
 		long parentId = folder.getParentId();
 		if (folder.getId() == 0L) {
 			Set<String> locals = new HashSet<>();
-			Vetoes.check(Vetoes.ids(parentId), List.of(),
-					() -> locals.addAll(inheritance.applyOnCreate(folder, parentId)));
+			Vetoes.check(Vetoes.ids(parentId), List.of(), () -> {
+				locals.addAll(inheritance.applyOnCreate(folder, parentId));
+				// A Class the new folder brings must be one the list offers (Review Focus 2)
+				ListWords.get().checkOffered(folder, null, parentId);
+			});
 			inheritance.stampFixed(folder, place.fixed());
 			dictionary.put(LOCALS, locals);
 			return;
@@ -122,8 +125,12 @@ public class ProfileFolderListener implements FolderListener {
 			// A Class and Subclass the edit leaves as they were are never refused
 			boolean unchanged = same(values, folder, HealdanConstants.ATTR_DOCCLASS)
 					&& same(values, folder, HealdanConstants.ATTR_DOCSUBCLASS);
-			Vetoes.check(Vetoes.ids(id, parentId), List.of(),
-					() -> inheritance.applyOnUpdate(folder, LocalValueDAO.FOLDER, id, parentId, !unchanged));
+			Vetoes.check(Vetoes.ids(id, parentId), List.of(), () -> {
+				inheritance.applyOnUpdate(folder, LocalValueDAO.FOLDER, id, parentId, !unchanged);
+				if (!unchanged)
+					ListWords.get().checkOffered(folder,
+							values.getOrDefault(HealdanConstants.ATTR_DOCCLASS, Value.BLANK).string(), parentId);
+			});
 		} else {
 			inheritance.restampFolder(folder, parentId, moved);
 		}

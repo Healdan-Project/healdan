@@ -23,6 +23,7 @@ import com.logicaldoc.core.HealdanVetoException;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.api.model.FieldError;
+import com.logicaldoc.healdan.profile.NotOffered;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 
@@ -48,6 +49,15 @@ public class ProblemMapperTest extends ApiTestCase {
 		@Path("veto")
 		public String veto() throws HealdanRuleException {
 			throw new HealdanRuleException("No.");
+		}
+
+		@GET
+		@Public
+		@Path("not-offered")
+		public String notOffered() throws PersistenceException {
+			// As a store refuses it, wrapped by the DAO
+			throw new PersistenceException("Store failed", new NotOffered("docclass",
+					"Class Letters isn't in the Class list any more. Choose another."));
 		}
 
 		@GET
@@ -159,6 +169,20 @@ public class ProblemMapperTest extends ApiTestCase {
 
 		assertProblem(response, 409, "refused");
 		assertEquals("No.", response.json().path("detail").textValue());
+	}
+
+	/** A word no list offers, refused by the store, is answered on its field, as the route's own check answers it */
+	@Test
+	public void testAWordNoListOffersIsAFieldRefusal() {
+		ApiResponse response = get("/api/v1/test/not-offered").send();
+
+		assertProblem(response, 422, "validation");
+		JsonNode fields = response.json().path("fields");
+		assertEquals(response.toString(), 1, fields.size());
+		assertEquals("docclass", fields.get(0).path("field").textValue());
+		assertEquals("not-an-option", fields.get(0).path("code").textValue());
+		assertEquals("Class Letters isn't in the Class list any more. Choose another.",
+				fields.get(0).path("detail").textValue());
 	}
 
 	// Who asks, not what they ask for: 403, with its words, where a rule's refusal is 409

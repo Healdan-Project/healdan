@@ -21,6 +21,9 @@ import com.logicaldoc.core.document.FolderAccessControlEntry;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
@@ -114,6 +117,10 @@ public class TemplateAdminTest extends AbstractRulesTestCase {
 	@Test
 	public void testCreateACopy() throws Exception {
 		Folder inside = fx.folder(reload(letters), "Inside");
+		// A Class a folder is given is one the list offers
+		AttributeOptionDAO.get().store(new AttributeOption(AttributeSetDAO.get()
+				.findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true).getId(),
+				HealdanConstants.ATTR_DOCCLASS, "Memos"));
 		editClass(letters, "Memos");
 
 		long id = admins.create("Standard Copy", template.getId(), admin, null);

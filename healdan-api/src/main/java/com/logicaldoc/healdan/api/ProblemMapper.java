@@ -23,7 +23,9 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.admin.access.AccessDeniedException;
+import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.email.AlreadyFiledException;
+import com.logicaldoc.healdan.profile.NotOffered;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 
@@ -44,6 +46,10 @@ import jakarta.ws.rs.ext.ExceptionMapper;
  * <li>a change of permissions refused because of who asks, an
  * {@link AccessDeniedException}, as {@code 403 forbidden}, with its message
  * (User app gaps spec, section 9.4);</li>
+ * <li>a store's refusal of a Class or Subclass no list offers, a
+ * {@link NotOffered}, as {@code 422 validation} on its field with the code
+ * {@code not-an-option}, as a route's own check of the value answers it
+ * (Admin app Stage 2 spec section 7.7);</li>
  * <li>any other Healdan veto as {@code 409 refused}, with its message;</li>
  * <li>JSON that can't be read as {@code 400 bad-request};</li>
  * <li>what JAX-RS raises with its own status: {@code 404 not-found},
@@ -81,7 +87,8 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 
 	/** How {@link #toResponse} answers an exception, in the order it checks: {@link #kind} decides */
 	private enum Kind {
-		CLIENT_GONE, PROBLEM, ALREADY_FILED, STORAGE_UNREACHABLE, ACCESS_DENIED, VETO, BAD_JSON, WEB_APPLICATION, UNEXPECTED
+		CLIENT_GONE, PROBLEM, ALREADY_FILED, STORAGE_UNREACHABLE, ACCESS_DENIED, NOT_OFFERED, VETO, BAD_JSON,
+		WEB_APPLICATION, UNEXPECTED
 	}
 
 	@Override
@@ -99,6 +106,12 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 		case STORAGE_UNREACHABLE -> problem(new ApiProblem(503, "storage-unreachable",
 				StorageUnreachableException.in(exception).getMessage()));
 		case ACCESS_DENIED -> problem(ApiProblem.forbidden(find(exception, AccessDeniedException.class).getMessage()));
+		case NOT_OFFERED -> {
+			// The store's own check of a list's word, answered as the route's check answers it, on the field
+			NotOffered refusal = find(exception, NotOffered.class);
+			yield problem(ApiProblem.validation(
+					List.of(new FieldError(refusal.field(), NotOffered.CODE, refusal.getMessage()))));
+		}
 		case VETO -> problem(new ApiProblem(409, "refused", find(exception, HealdanVetoException.class).getMessage()));
 		case BAD_JSON -> problem(ApiProblem.badRequest(describe((JsonProcessingException) exception)));
 		case WEB_APPLICATION -> webApplicationProblem((WebApplicationException) exception);
@@ -131,6 +144,8 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
 		// A veto too, so before the others
 		if (find(exception, AccessDeniedException.class) != null)
 			return Kind.ACCESS_DENIED;
+		if (find(exception, NotOffered.class) != null)
+			return Kind.NOT_OFFERED;
 		if (find(exception, HealdanVetoException.class) != null)
 			return Kind.VETO;
 		if (exception instanceof JsonProcessingException)

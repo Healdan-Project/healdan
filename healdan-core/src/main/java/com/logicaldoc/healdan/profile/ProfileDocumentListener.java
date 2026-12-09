@@ -83,8 +83,11 @@ public class ProfileDocumentListener implements DocumentListener {
 		long folderId = document.getFolder().getId();
 		if (document.getId() == 0L) {
 			Set<String> locals = new HashSet<>();
-			Vetoes.check(Vetoes.ids(folderId), List.of(),
-					() -> locals.addAll(inheritance.applyOnCreate(document, folderId)));
+			Vetoes.check(Vetoes.ids(folderId), List.of(), () -> {
+				locals.addAll(inheritance.applyOnCreate(document, folderId));
+				// A Class the new document brings must be one the list offers (Review Focus 2)
+				ListWords.get().checkOffered(document, null, folderId);
+			});
 			dictionary.put(LOCALS, locals);
 			defaultToCreator(document, HealdanConstants.ATTR_AUTHOR);
 			defaultToCreator(document, HealdanConstants.ATTR_TYPIST);
@@ -171,8 +174,11 @@ public class ProfileDocumentListener implements DocumentListener {
 		// Only a check-in that changes the profile is an edit; WebDAV, CMIS and the text editor pass no metadata
 		boolean edit = StoredProfile.changed(document.getId(), document, ProfileSchema.get().inheritable());
 		long folderId = document.getFolder().getId();
-		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(document.getId()),
-				() -> Inheritance.get().stampValueObject(document, folderId, false, !unchanged));
+		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(document.getId()), () -> {
+			Inheritance.get().stampValueObject(document, folderId, false, !unchanged);
+			if (!unchanged)
+				words.checkOffered(document, StoredProfile.storedClass(document.getId()), folderId);
+		});
 		if (edit)
 			EditMarks.mark(document.getId());
 	}

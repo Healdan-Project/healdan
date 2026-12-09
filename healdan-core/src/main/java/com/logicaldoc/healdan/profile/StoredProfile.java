@@ -33,6 +33,14 @@ public final class StoredProfile {
 				&& Objects.equals(text(subclass), stored(documentId, HealdanConstants.ATTR_DOCSUBCLASS));
 	}
 
+	/**
+	 * @param documentId a document
+	 * @return its Class as the database holds it, null for none
+	 */
+	public static String storedClass(long documentId) {
+		return stored(documentId, HealdanConstants.ATTR_DOCCLASS);
+	}
+
 	private static String text(Object value) {
 		return value == null || value.toString().isEmpty() ? null : value.toString();
 	}

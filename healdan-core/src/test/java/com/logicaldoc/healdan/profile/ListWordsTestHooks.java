@@ -27,8 +27,37 @@ public final class ListWordsTestHooks {
 		return ListWords.LOCK_KEY;
 	}
 
-	/** Runs nothing after the lock is taken */
+	/**
+	 * @param seam run on a writing thread each time it found the lock taken by a change; null for nothing
+	 */
+	public static void onBusyShare(Runnable seam) {
+		ListWords.onBusyShare = seam;
+	}
+
+	/**
+	 * @param seam run on a changing thread each time it found the lock taken by a write; null for nothing
+	 */
+	public static void onBusyChange(Runnable seam) {
+		ListWords.onBusyChange = seam;
+	}
+
+	/**
+	 * @param wait how long a write waits for a change of a list before it gives up
+	 */
+	public static void shareWait(java.time.Duration wait) {
+		ListWords.shareWait = wait;
+	}
+
+	/** Forgets every rename noted, as a restart does */
+	public static void forgetRenames() {
+		ListWords.get().forgetRenames();
+	}
+
+	/** Runs nothing around the lock, and waits as long as a start does */
 	public static void reset() {
 		ListWords.afterShare = null;
+		ListWords.onBusyShare = null;
+		ListWords.onBusyChange = null;
+		ListWords.shareWait = ListWords.SHARE_WAIT;
 	}
 }

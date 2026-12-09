@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.Template;
@@ -18,6 +19,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.profile.Inheritance;
+import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.profile.ProfileView.Source;
@@ -62,6 +64,7 @@ public final class PropertyInput {
 		Map<String, ProfileField> byName = byName(fields);
 		Template template = ProfileSchema.get().template();
 		Set<String> inheritable = ProfileSchema.get().inheritable();
+		sent = followRenames(sent, byName);
 
 		Map<String, Object> values = new LinkedHashMap<>();
 		for (Map.Entry<String, JsonNode> entry : sent.entrySet()) {
@@ -147,6 +150,35 @@ public final class PropertyInput {
 			if (value.getValue() != null)
 				own.setValue(value.getValue());
 		}
+	}
+
+	/**
+	 * Gives a Class and Subclass sent as text the words they were renamed to, if they were since the client read the
+	 * lists and aren't offered again ({@code ListWords}), before anything compares them, so a client that read the
+	 * lists before a rename isn't refused, nor its Subclass taken as outside its Class. The store follows again under
+	 * the lists' lock.
+	 */
+	private static Map<String, JsonNode> followRenames(Map<String, JsonNode> sent, Map<String, ProfileField> fields) {
+		JsonNode sentClass = sent.get(CLASS);
+		JsonNode sentSubclass = sent.get(SUBCLASS);
+		if (!(sentClass != null && sentClass.isTextual()) && !(sentSubclass != null && sentSubclass.isTextual()))
+			return sent;
+		ListWords words = ListWords.get();
+		Map<String, JsonNode> followed = new LinkedHashMap<>(sent);
+		String docClass;
+		if (sentClass != null && sentClass.isTextual()) {
+			docClass = words.followClass(sentClass.textValue());
+			if (!docClass.equals(sentClass.textValue()))
+				followed.put(CLASS, TextNode.valueOf(docClass));
+		} else {
+			docClass = text(current(CLASS, fields));
+		}
+		if (sentSubclass != null && sentSubclass.isTextual() && docClass != null) {
+			String subclass = words.followSubclass(docClass, sentSubclass.textValue());
+			if (!subclass.equals(sentSubclass.textValue()))
+				followed.put(SUBCLASS, TextNode.valueOf(subclass));
+		}
+		return followed;
 	}
 
 	/**

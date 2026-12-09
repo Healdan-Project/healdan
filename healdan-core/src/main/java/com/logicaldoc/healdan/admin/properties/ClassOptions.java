@@ -49,11 +49,12 @@ import com.logicaldoc.util.spring.Context;
  * {@code Healdan profile} attribute set's {@code docclass} and {@code docsubclass}, a Subclass's category being its
  * Class, as {@link ProfileSchema} reads them.
  * <p>
- * Each change is one transaction under the lists' lock ({@link ListWords#holdForChange}), taken first, so its checks
- * read the lists as no filing changes them meanwhile, and one row of the administration record in it
- * ({@link AdminEvents#record}, area {@code SETTINGS}). A rename gives every holder of the old word the new one by value:
- * documents' and folders' values (the Trash's and removed items', and workspace templates' folders, included; the
- * documents not in the Trash marked to be indexed again), search folders' rules ({@link SearchFolderRuleDAO}), the
+ * Each change is one transaction under the lists' lock ({@link ListWords#tryHoldForChange}), taken first, so its checks
+ * read the lists as no filing changes them meanwhile; one that finds people filing throughout its short wait gives up
+ * ({@link Busy}), as a waiting change would hold every filing behind it. It writes one row of the administration
+ * record in it ({@link AdminEvents#record}, area {@code SETTINGS}). A rename gives every holder of the old word the
+ * new one by value: documents' and folders' values (the Trash's and removed items', and workspace templates'
+ * folders, included; the documents not in the Trash marked to be indexed again), search folders' rules ({@link SearchFolderRuleDAO}), the
  * Default Class ({@link FirmSettingsService#renameDefaultClass}) and, for a Class, its Subclasses' category, then the
  * option itself; earlier versions keep the word they were filed under. A Class's rename and removal also run under
  * {@link SettingsSave#alone}, so a Firm save naming the Class waits and checks again. Nothing a document, folder or
@@ -177,6 +178,7 @@ public class ClassOptions {
 	 *
 	 * @param name its name, trimmed here
 	 * @param actor who adds it
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws FieldRefusal ({@code name}) for a name that's blank, too long or holds what Healdan can't keep
 	 * @throws NameTaken if another Class has the name, compared without case
 	 * @throws PersistenceException if it can't be stored
@@ -202,6 +204,7 @@ public class ClassOptions {
 	 * @param className the Class
 	 * @param name its name, trimmed here
 	 * @param actor who adds it
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws NotFound if there's no such Class
 	 * @throws FieldRefusal ({@code name}) for a name that's blank, too long or holds what Healdan can't keep
 	 * @throws NameTaken if another Subclass of the Class has the name, compared without case, or another Class's has
@@ -216,8 +219,7 @@ public class ClassOptions {
 			String clean = name(name);
 			List<AttributeOption> siblings = options().findByAttributeAndCategory(setId, SUBCLASS,
 					docClass.getValue());
-			taken(siblings, null, clean,
-					() -> "Class %s has a Subclass named %s already.".formatted(docClass.getValue(), clean));
+			subclassTaken(setId, docClass.getValue(), null, clean);
 			takenExactly(setId, SUBCLASS, clean, null);
 			AttributeOption option = new AttributeOption(setId, SUBCLASS, clean, docClass.getValue());
 			option.setPosition(next(siblings));
@@ -238,6 +240,7 @@ public class ClassOptions {
 	 * @param from the Class's name now
 	 * @param to its new name, trimmed here
 	 * @param actor who renames it
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws NotFound if there's no such Class
 	 * @throws FieldRefusal ({@code name}) for a name that's blank, too long or holds what Healdan can't keep
 	 * @throws NameTaken if another Class has the name, compared without case
@@ -287,6 +290,7 @@ public class ClassOptions {
 	 * @param from the Subclass's name now
 	 * @param to its new name, trimmed here
 	 * @param actor who renames it
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws NotFound if there's no such Class, or it has no such Subclass
 	 * @throws FieldRefusal ({@code name}) for a name that's blank, too long or holds what Healdan can't keep
 	 * @throws NameTaken if another Subclass of the Class has the name, compared without case, or another Class's has
@@ -303,8 +307,7 @@ public class ClassOptions {
 			String clean = name(to);
 			if (clean.equals(option.getValue()))
 				return;
-			taken(siblings, option, clean,
-					() -> "Class %s has a Subclass named %s already.".formatted(docClass, clean));
+			subclassTaken(setId, docClass, option, clean);
 			takenExactly(setId, SUBCLASS, clean, option.getId());
 
 			String old = option.getValue();
@@ -327,6 +330,7 @@ public class ClassOptions {
 	 *
 	 * @param name the Class
 	 * @param actor who removes it
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws NotFound if there's no such Class
 	 * @throws IsDefault if it's the Default Class
 	 * @throws InUse if a document, folder or search folder holds it, in the Trash or not
@@ -366,6 +370,7 @@ public class ClassOptions {
 	 * @param className the Class
 	 * @param name the Subclass
 	 * @param actor who removes it
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws NotFound if there's no such Class, or it has no such Subclass
 	 * @throws InUse if a document, folder or search folder holds it with the Class, in the Trash or not
 	 * @throws PersistenceException if it can't be stored
@@ -393,6 +398,7 @@ public class ClassOptions {
 	 *
 	 * @param names every Class, once each, in the new order
 	 * @param actor who orders them
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws HealdanRuleException if the names aren't the list as it is now, which someone may have changed
 	 * @throws PersistenceException if it can't be stored
 	 */
@@ -413,6 +419,7 @@ public class ClassOptions {
 	 * @param className the Class
 	 * @param names every Subclass of it, once each, in the new order
 	 * @param actor who orders them
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
 	 * @throws NotFound if there's no such Class
 	 * @throws HealdanRuleException if the names aren't the list as it is now
 	 * @throws PersistenceException if it can't be stored
@@ -456,7 +463,8 @@ public class ClassOptions {
 
 	private void change(Work work) throws PersistenceException {
 		Transactions.run(transactions, () -> {
-			words.holdForChange();
+			if (!words.tryHoldForChange())
+				throw new Busy();
 			work.run();
 			Runnable seam = beforeCommit;
 			if (seam != null)
@@ -529,6 +537,23 @@ public class ClassOptions {
 		for (AttributeOption option : list)
 			if (option != renamed && fold(StringUtils.strip(option.getValue())).equals(key))
 				throw new NameTaken(message.get());
+	}
+
+	/**
+	 * Refuses a Subclass's name any Class's Subclass has, the one renamed aside, trimmed and without case: within its
+	 * Class as the spec has it, and across Classes as LogicalDOC's options are unique by value in the attribute, so a
+	 * name can be in one Class only, whatever its case
+	 */
+	private static void subclassTaken(long setId, String docClass, AttributeOption renamed, String name)
+			throws PersistenceException {
+		String key = fold(name);
+		for (AttributeOption option : options().findByAttribute(setId, SUBCLASS))
+			if ((renamed == null || option.getId() != renamed.getId())
+					&& fold(StringUtils.strip(option.getValue())).equals(key))
+				throw new NameTaken(docClass.equals(option.getCategory())
+						? "Class %s has a Subclass named %s already.".formatted(docClass, option.getValue())
+						: "Class %s has a Subclass named %s already, and a Subclass's name can be in one Class only."
+								.formatted(option.getCategory(), option.getValue()));
 	}
 
 	/**

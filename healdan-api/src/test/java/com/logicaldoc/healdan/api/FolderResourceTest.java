@@ -21,6 +21,10 @@ import org.junit.Before;
 import org.junit.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -186,6 +190,9 @@ public class FolderResourceTest extends ApiTestCase {
 	@Test
 	public void testCreateSubfolder() throws Exception {
 		Folder current = FolderDAO.get().findById(documents.getId(), true);
+		// A Class a folder is given is one the list offers
+		AttributeOptionDAO.get().store(new AttributeOption(AttributeSetDAO.get()
+				.findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true).getId(), "docclass", "Letters"));
 		current.setValue("docclass", "Letters");
 		FolderHistory transaction = fx.folderHistory(boss);
 		transaction.setEvent(FolderEvent.CHANGED);
