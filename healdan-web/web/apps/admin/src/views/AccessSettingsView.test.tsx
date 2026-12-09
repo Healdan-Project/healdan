@@ -58,7 +58,7 @@ describe('Settings > Passwords and Sessions', () => {
       ['A Digit', true],
       ['A Symbol', false],
     ])
-    expect(described(include)).toBe('Each one on means at least one.')
+    expect(described(include)).toBe("On keeps LogicalDOC's count, two capital and two small letters as shipped, or one where it was off.")
     expect(field('Passwords Expire After').value).toBe('0')
     expect(described(field('Passwords Expire After'))).toBe('days 0 means never.')
     expect(toggle('Refuse a Password Used Before').checked).toBe(true)

@@ -40,7 +40,8 @@ export function wholeProblem(value: number, min: number, max?: number, ceiling =
 export function textProblem(value: string, max: number, optional = false): string | undefined {
   const trimmed = value.trim()
   if (trimmed === '') return optional ? undefined : t('admin.settings.required')
-  return [...trimmed].length > max ? t('admin.settings.tooLong', { max: formatCount(max) }) : undefined
+  // In UTF-16 units, as the server's String.length() counts
+  return trimmed.length > max ? t('admin.settings.tooLong', { max: formatCount(max) }) : undefined
 }
 
 /**

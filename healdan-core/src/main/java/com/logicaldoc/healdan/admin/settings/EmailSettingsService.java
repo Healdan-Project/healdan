@@ -15,6 +15,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
@@ -102,8 +104,15 @@ public class EmailSettingsService {
 	static final String TIMED_OUT = "The mail server didn't answer within %d seconds. Check the server, port and "
 			.formatted(TEST_WAIT.toSeconds()) + "security.";
 
+	/** What Send Test Email says while the last test given up on is still waiting for the mail server */
+	static final String STILL_WAITING = "The last test email is still waiting for the mail server, so no other was "
+			+ "sent. Check the server, port and security, and try again once it has ended.";
+
 	/** The sending thread's name */
 	static final String TEST_THREAD = "healdan-test-email";
+
+	/** A secret this short is hidden only where it stands alone, as within words it can't be told from them */
+	static final int SHORT_SECRET = 4;
 
 	/** How long a test email is waited for: {@link #TEST_WAIT}, which a test shortens */
 	static volatile Duration testWait = TEST_WAIT;
@@ -126,6 +135,9 @@ public class EmailSettingsService {
 	private static final Logger log = LoggerFactory.getLogger(EmailSettingsService.class);
 
 	private final SettingsSave saver;
+
+	/** The last test's sending: one at a time, as a sending given up on may never end (LogicalDOC sets no time limit) */
+	private final AtomicReference<CompletableFuture<Void>> lastTest = new AtomicReference<>();
 
 	@Autowired
 	public EmailSettingsService(SettingsSave saver) {
@@ -230,15 +242,15 @@ public class EmailSettingsService {
 					("'%s' isn't a tenant. Write its ID or its domain, such as contoso.onmicrosoft.com, with only "
 							+ "letters, digits, dots and hyphens.").formatted(clientTenant)));
 		// What LogicalDOC's settings file would give back as something else, for a field with no refusal yet
-		fileText(refused, "host", host, "The mail server's address");
-		fileText(refused, "username", username, "The username");
+		fileText(refused, "host", HOST, host, "The mail server's address");
+		fileText(refused, "username", USERNAME, username, "The username");
 		if (newPassword)
-			fileText(refused, "password", password, "The password");
-		fileText(refused, "sender", sender, "The From address");
-		fileText(refused, "clientId", clientId, "The client ID");
+			fileText(refused, "password", PASSWORD, password, "The password");
+		fileText(refused, "sender", SENDER, sender, "The From address");
+		fileText(refused, "clientId", CLIENT_ID, clientId, "The client ID");
 		if (newSecret)
-			fileText(refused, "clientSecret", clientSecret, "The client secret");
-		fileText(refused, "clientTenant", clientTenant, "The tenant");
+			fileText(refused, "clientSecret", CLIENT_SECRET, clientSecret, "The client secret");
+		fileText(refused, "clientTenant", CLIENT_TENANT, clientTenant, "The tenant");
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
 
@@ -272,10 +284,12 @@ public class EmailSettingsService {
 	 * Send Test Email: sends a plain email to the administrator's own address through {@link OutgoingEmail}, with the
 	 * settings saved now, and says what became of it. It isn't recorded. The sending is waited for
 	 * {@link #TEST_WAIT} at most, as LogicalDOC gives the mail server no time limit; after that the page is told so
-	 * ({@link #TIMED_OUT}), and the sending goes on alone to its end, which only the log hears of.
+	 * ({@link #TIMED_OUT}), and the sending goes on alone to its end, which only the log hears of. Until it ends, no
+	 * other test is sent ({@link #STILL_WAITING}).
 	 *
 	 * @param actor the administrator, with the email address as stored now
-	 * @return where it went, and the mail server's refusal as text if it didn't take it, or {@link #TIMED_OUT}
+	 * @return where it went, and the mail server's refusal as text if it didn't take it, or {@link #TIMED_OUT}, or
+	 *         {@link #STILL_WAITING}
 	 * @throws EmailNotSetUp if outgoing email isn't set up ({@link OutgoingEmail#isSetUp()}); nothing is sent
 	 * @throws HealdanRuleException if the administrator has no email address; nothing is sent
 	 */
@@ -294,9 +308,13 @@ public class EmailSettingsService {
 		 * On a thread of its own, waited for a while: LogicalDOC sets JavaMail no time limit, so a server that never
 		 * answers (the wrong security for the port, or a firewall that drops the connection) would hold the request
 		 * for good. The thread opens no transaction of its own while it waits, and one given up on goes on to its end
-		 * alone, logging as a refused test does.
+		 * alone, logging as a refused test does. One at a time: while the last one given up on still waits, no other
+		 * starts, so presses against a server that never answers don't pile up threads and connections.
 		 */
 		CompletableFuture<Void> sending = new CompletableFuture<>();
+		CompletableFuture<Void> last = lastTest.get();
+		if ((last != null && !last.isDone()) || !lastTest.compareAndSet(last, sending))
+			return new TestEmailResult(to, false, STILL_WAITING);
 		Thread.ofVirtual().name(TEST_THREAD).start(() -> {
 			try {
 				OutgoingEmail.sendText(actor, TEST_SUBJECT, text);
@@ -347,8 +365,12 @@ public class EmailSettingsService {
 		String answer = String.join("; ", messages);
 		for (String secret : List.of(StringUtils.defaultString(LogicalDocSettings.get(PASSWORD)),
 				StringUtils.defaultString(LogicalDocSettings.get(CLIENT_SECRET))))
-			if (!secret.isEmpty())
+			if (secret.length() >= SHORT_SECRET)
 				answer = answer.replace(secret, HIDDEN);
+			else if (!secret.isEmpty())
+				// Only where it stands alone: a letter or two inside words would hide the words
+				answer = answer.replaceAll("(?<![\\p{L}\\p{N}])" + Pattern.quote(secret) + "(?![\\p{L}\\p{N}])",
+						Matcher.quoteReplacement(HIDDEN));
 		answer = StorableText.cut(StorableText.clean(UrlCredentials.cut(answer)), MAX_ANSWER_LENGTH);
 		if (answer.isBlank())
 			return "The mail server didn't take the email, and gave no reason (%s)."
@@ -398,10 +420,12 @@ public class EmailSettingsService {
 
 	/**
 	 * Refuses text LogicalDOC's settings file would give back as something else ({@link SettingRules#fileText}),
-	 * unless the field is refused already
+	 * unless the field is refused already, or holds what's stored, which the save leaves as it is in the file
 	 */
-	private static void fileText(List<FieldRefusal.Field> refused, String field, String text, String what) {
-		if (refused.stream().anyMatch(f -> f.name().equals(field)))
+	private static void fileText(List<FieldRefusal.Field> refused, String field, String key, String text,
+			String what) {
+		if (refused.stream().anyMatch(f -> f.name().equals(field)) || text.equals(text(key))
+				|| text.equals(LogicalDocSettings.get(key)))
 			return;
 		Problem problem = SettingRules.fileText(text, what);
 		if (problem != null)

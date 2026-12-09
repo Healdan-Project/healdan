@@ -11738,4 +11738,5 @@ components:
             When it didn't, what the mail server or the sending answered,
             at most 1,000 characters, each stored secret replaced by
             `[hidden]`, or that the mail server didn't answer within 30
-            seconds; null when it was sent
+            seconds, or that the last test given up on is still waiting, so
+            none was sent; null when it was sent

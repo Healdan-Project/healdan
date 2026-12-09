@@ -485,8 +485,10 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		CountDownLatch release = new CountDownLatch(1);
 		SignInTestHooks.holdEmails(release, "535 5.7.8 Authentication failed for " + PASSWORD);
 
+		// The sending is released whatever fails first, so no held thread outlives the test
 		try (LogCapture log = LogCapture.root();
-				LogCapture debug = LogCapture.of(EmailSettingsService.class, Level.DEBUG)) {
+				LogCapture debug = LogCapture.of(EmailSettingsService.class, Level.DEBUG);
+				AutoCloseable released = release::countDown) {
 			long started = System.nanoTime();
 			TestEmailResult result = service().test(admin);
 			assertTrue(Duration.ofNanos(System.nanoTime() - started).toSeconds() < 10);

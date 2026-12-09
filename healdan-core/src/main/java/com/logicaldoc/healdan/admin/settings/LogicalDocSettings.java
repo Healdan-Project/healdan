@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.healdan.util.Texts;
+import com.logicaldoc.util.config.AdvancedProperties;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.spring.Context;
 
@@ -49,6 +50,17 @@ public final class LogicalDocSettings {
 	 */
 	public static String get(String key) {
 		return config().getProperty(key);
+	}
+
+	/**
+	 * @param key the whole key, with any tenant's prefix
+	 * @return true if {@code context-override.properties} gives the key a value other than {@code context.properties}'
+	 *         own, so CE reads the override's whatever this file holds
+	 */
+	static boolean overridden(String key) {
+		ContextProperties config = config();
+		String own = config.get(key) instanceof String value ? AdvancedProperties.replaceVariables(value) : null;
+		return !Objects.equals(config.getProperty(key), own);
 	}
 
 	/**

@@ -1761,7 +1761,7 @@ export const adminEnUS = {
   'admin.settings.access.passwordsSection': 'Passwords',
   'admin.settings.access.minLength': 'Minimum Length',
   'admin.settings.access.mustInclude': 'Must Include',
-  'admin.settings.access.mustIncludeHint': 'Each one on means at least one.',
+  'admin.settings.access.mustIncludeHint': "On keeps LogicalDOC's count, two capital and two small letters as shipped, or one where it was off.",
   'admin.settings.access.upper': 'Upper Case',
   'admin.settings.access.lower': 'Lower Case',
   'admin.settings.access.digit': 'A Digit',

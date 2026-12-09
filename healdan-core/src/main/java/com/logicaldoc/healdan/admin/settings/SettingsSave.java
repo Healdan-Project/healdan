@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.admin.settings;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -18,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminEvent;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
@@ -128,8 +130,19 @@ public class SettingsSave {
 			if (changed.isEmpty())
 				return;
 			AdminEvent event = new AdminEvent(AdminArea.SETTINGS, CHANGED, TARGET_KIND, null, page, changed);
-			boolean file = ld.entrySet().stream()
-					.anyMatch(e -> !Objects.equals(LogicalDocSettings.get(e.getKey()), e.getValue()));
+			// Only the keys whose value differs from what CE reads: a key left as it was keeps its text as stored,
+			// such as a ${...} reference, which CE's read gives expanded
+			Map<String, String> fileChanges = new LinkedHashMap<>();
+			ld.forEach((key, value) -> {
+				if (!Objects.equals(LogicalDocSettings.get(key), value))
+					fileChanges.put(key, value);
+			});
+			List<String> overridden = fileChanges.keySet().stream().filter(LogicalDocSettings::overridden).toList();
+			if (!overridden.isEmpty())
+				throw new HealdanRuleException(("context-override.properties sets %s, which takes the place of what "
+						+ "this page saves, so nothing was saved. Change it there.").formatted(String.join(", ",
+								overridden)));
+			boolean file = !fileChanges.isEmpty();
 
 			Map<String, String> replaced = Transactions.run(transactions, () -> {
 				Map<String, String> before = new LinkedHashMap<>();
@@ -147,7 +160,7 @@ public class SettingsSave {
 				return;
 
 			try {
-				LogicalDocSettings.write(ld);
+				LogicalDocSettings.write(fileChanges);
 			} catch (IOException | RuntimeException e) {
 				log.warn("The {} settings weren't saved: context.properties couldn't be written: {}", page,
 						Texts.causes(e));

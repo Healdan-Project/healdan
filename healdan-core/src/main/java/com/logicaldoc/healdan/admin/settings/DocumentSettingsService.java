@@ -92,7 +92,8 @@ public class DocumentSettingsService {
 			refused.add(new FieldRefusal.Field("largestFileMb", FieldRefusal.OUT_OF_RANGE,
 					"The largest file must be at least 1 MB."));
 		List<String> types = new ArrayList<>();
-		Problem typesProblem = types(page.refusedTypes(), types);
+		Problem typesProblem = types(page.refusedTypes(), stored(LogicalDocSettings.get(LogicalDocSettings.UPLOAD_DISALLOW)),
+				types);
 		if (typesProblem != null)
 			refused.add(new FieldRefusal.Field("refusedTypes", typesProblem.code(), typesProblem.message()));
 		if (page.previewLargestMb() < 0)
@@ -129,11 +130,12 @@ public class DocumentSettingsService {
 	}
 
 	/**
-	 * Takes the types as the page writes them into {@code into}
+	 * Takes the types as the page writes them into {@code into}; a type stored already isn't held to
+	 * {@link SettingRules#fileText}, as it is what the file gives back
 	 *
 	 * @return why one is refused, or null
 	 */
-	private static Problem types(List<String> given, List<String> into) {
+	private static Problem types(List<String> given, List<String> stored, List<String> into) {
 		Set<String> types = new LinkedHashSet<>();
 		for (String entry : given == null ? List.<String>of() : given) {
 			String type = type(entry);
@@ -142,7 +144,7 @@ public class DocumentSettingsService {
 			if (!TYPE.matcher(type).matches() || !StorableText.holds(type))
 				return new Problem(FieldRefusal.INVALID,
 						"'%s' isn't a file type. Write each as its extension, such as exe.".formatted(entry.strip()));
-			Problem file = SettingRules.fileText(type, "A file type");
+			Problem file = stored.contains(type) ? null : SettingRules.fileText(type, "A file type");
 			if (file != null)
 				return file;
 			types.add(type);
