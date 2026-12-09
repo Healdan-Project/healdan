@@ -44,6 +44,7 @@ import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.profile.ListWordsTestHooks;
+import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.NotOffered;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
@@ -331,6 +332,31 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals(1, events().size());
 	}
 
+	/**
+	 * A save of the matter's label whose transaction read the template before it took the row (Settings &gt; Firm's
+	 * save reads it to compare the label) stores the template as it is once the row is its own, not its session's copy
+	 * from before: a property added in between is kept, and the save is no fault (final review of Phase 3, item 13)
+	 */
+	@Test
+	public void testALabelSaveThatReadTheTemplateEarlierKeepsAPropertyAddedSince() throws Exception {
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		Transactions.run(transaction, () -> {
+			// Read in the save's session, as its own check of the label reads it
+			assertNull(ProfileSchema.get().template().getAttribute("fee"));
+			try {
+				pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin)).get(30, TimeUnit.SECONDS);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+			SettingRules.labelMatterAttribute("Case");
+			return null;
+		});
+
+		Template template = ProfileSchema.get().template();
+		assertNotNull(template.getAttribute("fee"));
+		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+	}
+
 	/** A change that finds the template's row taken throughout its short wait gives up, changing nothing */
 	@Test
 	public void testAChangeGivesUpWhileTheTemplateStaysTaken() throws Exception {
@@ -340,7 +366,9 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertTrue(stored.await(30, TimeUnit.SECONDS));
 		ProfileTemplateLockTestHooks.waitFor(java.time.Duration.ofMillis(300));
 		try {
-			assertThrows(Busy.class, () -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+			Busy busy = assertThrows(Busy.class, () -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+			// Its cause, not the lists' (final review of Phase 3, item 4)
+			assertEquals(Busy.SAVING, busy.getMessage());
 		} finally {
 			release.countDown();
 			other.get(30, TimeUnit.SECONDS);
@@ -629,6 +657,22 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals("Disputes", text(reload(followed), "privilege"));
 		ListWordsTestHooks.forgetRenames();
 		refusedOn("privilege", () -> createWith(correspondence, "stale.txt", Map.of("privilege", "Litigation")));
+	}
+
+	/**
+	 * The check of a store's choices reads the template its caller holds, the one just stamped on the object, not the
+	 * profile's again on every store (final review of Phase 3, item 14)
+	 */
+	@Test
+	public void testAStoresChoicesAreCheckedAgainstTheTemplateItsCallerHolds() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		Document vo = documentVO(correspondence, "given.txt");
+		vo.setValue("privilege", "Ghost");
+		Template held = ProfileSchema.get().template();
+
+		refusedOn("privilege", () -> ListWords.get().checkChoices(vo, held, name -> null, correspondence.getId()));
+		// A template with no List property brings nothing to check
+		ListWords.get().checkChoices(vo, new Template(), name -> null, correspondence.getId());
 	}
 
 	/** Review Focus 2: a filing that comes during a choice's rename waits for it, then files the new word */

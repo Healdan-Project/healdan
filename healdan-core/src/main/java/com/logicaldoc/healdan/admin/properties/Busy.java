@@ -6,19 +6,38 @@ package com.logicaldoc.healdan.admin.properties;
 import com.logicaldoc.healdan.HealdanRuleException;
 
 /**
- * A change of a list found people filing throughout its short wait for the lists' lock, so it changed nothing: the
- * route's {@code 409 busy}. It never waits long, as a change waiting for the lock would hold every filing in the firm
- * behind it.
+ * A change found what it needs held by another throughout its short wait, so it changed nothing: the route's
+ * {@code 409 busy}, saying which. People filing hold the lists' lock ({@link #MESSAGE}); a save of the matter's label
+ * holds the profile's template ({@link #SAVING}). It never waits long, as a change waiting for the lists' lock would
+ * hold every filing in the firm behind it.
  */
 public class Busy extends HealdanRuleException {
 
 	private static final long serialVersionUID = 1L;
 
-	/** What the administrator reads */
-	public static final String MESSAGE = "People are filing just now, so the list wasn't changed. Try again in a "
-			+ "moment.";
+	/** What the administrator reads when people filing held the lists throughout */
+	public static final String MESSAGE = "People are filing just now, so nothing was changed. Try again in a moment.";
 
+	/**
+	 * What the administrator reads when another save of the profile's template held it throughout: the Classic
+	 * Interface's Healdan Settings saving the matter's label
+	 */
+	public static final String SAVING = "Settings are being saved just now, so the property wasn't changed. Try again "
+			+ "in a moment.";
+
+	/** What the administrator reads when another store of the same row committed first, so nothing was kept */
+	public static final String CHANGED = "Someone else saved these settings just now, so nothing was changed. Try "
+			+ "again.";
+
+	/** People filing held the lists' lock */
 	public Busy() {
 		super(MESSAGE);
+	}
+
+	/**
+	 * @param message what held the change, {@link #MESSAGE} or {@link #SAVING}
+	 */
+	public Busy(String message) {
+		super(message);
 	}
 }

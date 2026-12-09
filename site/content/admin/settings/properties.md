@@ -60,13 +60,17 @@ Healdan keeps every document, folder and search folder holding a word its lists 
   bring it, such as from a form read before the word was removed, and nothing is saved. A word that documents or
   folders already hold keeps working where nothing new brings it: a workspace template copied into a new matter
   carries its folders' words, and a restored document keeps its own.
-- **A form read before a rename** sends the old word, and Healdan files the new one.
+- **A form read before a rename** sends the old word, and Healdan files the new one, until Healdan restarts: it
+  remembers a rename only while it runs, so after a restart such a form is refused on the word's field, and the person
+  chooses again.
 - **A change waits for filings already on their way,** up to 3 seconds. If people go on filing throughout, nothing
   changes, and the page says "People are filing just now, so nothing was changed. Try again in a moment.". Try it
-  again.
+  again. On a firm that files all the time the page can say it again and again: keep trying, or make the change out
+  of hours.
 - **A filing that comes while a list is changing waits** until the change is done, up to 30 seconds, and then files
   under the list as it is now. Past 30 seconds it's refused, with a sentence asking the person to try again in a
-  moment, and nothing is filed. Only a rename of a word hundreds of thousands of documents hold takes that long.
+  moment, and nothing is filed. At about 3 seconds for every 200,000 holders, only a rename of a word some two million
+  documents and folders hold takes that long.
 
 ## Custom Properties
 
@@ -93,8 +97,11 @@ The properties your firm adds, with their **Kind**, a List's **Choices** and how
   included. Its choices go with it.
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
-  Healdan profile. The later waits up to 3 seconds; past that, the property's change says people are filing, and the
-  Firm save says "The properties are being changed just now, so the settings weren't saved. Try again in a moment.".
+  Healdan profile: the later waits for the earlier to finish. The Classic Interface's **Healdan Settings** save of the
+  word for a matter doesn't take turns, so it can meet either midway. Whichever finds the other at work waits up to 3
+  seconds and then changes nothing: a property's change says "Settings are being saved just now, so the property
+  wasn't changed. Try again in a moment.", and a settings save says "The properties are being changed just now, so the
+  settings weren't saved. Try again in a moment.".
 
 A custom property isn't among the search's filters or the document lists' columns, and search folders' rules choose
 only by Class and Subclass.

@@ -2189,7 +2189,8 @@ lists are a firm's option lists, short enough to answer whole.
 - **A Class, a Subclass or a custom property is named in the query,** percent-encoded, never in the path: `class`,
   `subclass` and `name`. A Class's name can hold anything a person types, `/`, `%`, `;`, `?` and `#` among them, which
   a path segment can't carry: Tomcat refuses an encoded slash, and a semicolon starts a path parameter. A custom
-  property is named by its internal name, which never changes. A query parameter a route needs, missing, is `400`.
+  property is named by its internal name, which never changes. A query parameter a route needs, missing, is `400`;
+  sent empty, it names nothing, so it's `404`.
 - **`held` says whether anything holds a word or a property's value:** a document or a folder, in the Trash or not,
   or, for a Class or a Subclass, a search folder's rule. Something held can't be removed, so the Admin app offers
   Remove only where `held` is false. The counts are of documents not in the Trash.
@@ -2203,9 +2204,10 @@ lists are a firm's option lists, short enough to answer whole.
   same, `kind` `required` or `invalid`, and `choices` `required`, `invalid` or `name-taken`. Then the `409`s:
   `in-use`, with `documents`, `folders`, `searchFolders` and `inTrash`, how many of each hold it, the last being
   what the lists' counts leave out; `is-default` for the Default Class, which the Firm settings page sets; `built-in` for a
-  custom property's route naming one of the profile's own; `busy` when people filed throughout the change's short
-  wait for the lists, so nothing changed and the same change can be tried again; and `refused` for an order that
-  isn't the list as it is now.
+  custom property's route naming one of the profile's own; `busy` when what the change needs was held throughout its
+  short wait, so nothing changed and the same change can be tried again, its `detail` a sentence to show that says
+  which: people filing, who hold the lists, a save of the settings, which holds the profile's template, or another
+  store of the same row, which came first; and `refused` for an order that isn't the list as it is now.
 - **Each change is recorded** in the Settings area: `class.added`, `class.renamed`, `class.removed` and
   `class.reordered`; `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and
   `property.added`, `property.changed`, `property.removed` and `property.reordered`. A rename records how many

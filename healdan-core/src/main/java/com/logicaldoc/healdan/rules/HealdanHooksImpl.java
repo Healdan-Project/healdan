@@ -147,7 +147,8 @@ public class HealdanHooksImpl implements HealdanHooks {
 			if (!unchanged)
 				words.checkOffered(docVO, StoredProfile.storedClass(document.getId()), folderId);
 			// And a custom List's choice it brings, whether the Class changed or not
-			words.checkChoices(docVO, name -> StoredProfile.storedText(document.getId(), name), folderId);
+			words.checkChoices(docVO, docVO.getTemplate(), name -> StoredProfile.storedText(document.getId(), name),
+					folderId);
 		});
 		EditMarks.mark(document.getId());
 	}

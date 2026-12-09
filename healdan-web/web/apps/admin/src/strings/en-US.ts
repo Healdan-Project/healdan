@@ -1919,6 +1919,7 @@ export const adminEnUS = {
   'admin.settings.properties.kind.PERSON': 'Person',
   // Add Property and a property's Edit
   'admin.settings.properties.property.addTitle': 'Add Property',
+  'admin.settings.properties.property.aRemovedChoice': 'a choice you removed',
   'admin.settings.properties.property.editTitle': 'Edit {name}',
   'admin.settings.properties.property.nameNote': 'The name people see. At most 255 characters.',
   'admin.settings.properties.property.internal': "The name people see. Healdan's own name for it, {name}, never changes.",

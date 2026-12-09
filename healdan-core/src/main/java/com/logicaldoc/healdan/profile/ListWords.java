@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.ExtensibleObject;
+import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.util.spring.Context;
 
@@ -211,18 +212,20 @@ public class ListWords {
 	 * property's list doesn't offer, as {@link #checkOffered} refuses a Class: one that differs from what's stored and
 	 * from what the object inherits, and that nothing in the firm holds ({@link #held}). Call it where
 	 * {@link #checkOffered} is called, under {@link #share}, after {@link #follow}, whether or not the Class changed.
+	 * The caller gives the profile's template it holds, which it has just stamped on the object, so a store with no
+	 * custom List reads nothing more for it.
 	 *
 	 * @param obj the document or folder as it will be stored
+	 * @param template the profile's template, as the caller read it
 	 * @param stored a property's value as stored now, by its name; null for none, as for a new object
 	 * @param folderId the folder it inherits from
 	 * @throws NotOffered (the property's name) if it brings a choice its list doesn't offer
 	 * @throws com.logicaldoc.core.PersistenceException if what it inherits can't be read
 	 */
-	public void checkChoices(ExtensibleObject obj, Function<String, String> stored, long folderId)
+	public void checkChoices(ExtensibleObject obj, Template template, Function<String, String> stored, long folderId)
 			throws com.logicaldoc.core.PersistenceException {
 		Map<String, Object> inherited = null;
-		for (Map.Entry<String, Attribute> definition : ProfileSchema.get().template().getTemplateAttributes()
-				.entrySet()) {
+		for (Map.Entry<String, Attribute> definition : template.getTemplateAttributes().entrySet()) {
 			String name = definition.getKey();
 			Attribute list = definition.getValue();
 			if (HealdanConstants.ATTR_DOCCLASS.equals(name) || HealdanConstants.ATTR_DOCSUBCLASS.equals(name)

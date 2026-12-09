@@ -54,6 +54,7 @@ import com.logicaldoc.healdan.api.admin.AdminMattersResourceTest.Body;
 import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
@@ -106,6 +107,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 	@After
 	public void finish() {
 		PropertiesTestHooks.reset();
+		ProfileTemplateLockTestHooks.reset();
 		pool.shutdownNow();
 	}
 
@@ -323,6 +325,39 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		assertEquals(List.of(), actions());
 	}
 
+	/**
+	 * The template's row held by another writer throughout a property change's short wait (a Classic Interface save of
+	 * the matter's label): busy, saying so rather than that people are filing (final review of Phase 3, item 4)
+	 */
+	@Test
+	public void testAChangeWhileTheTemplateIsHeldSaysWhy() throws Exception {
+		long templateId = HealdanSettings.get().profileTemplateId();
+		CountDownLatch holding = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		Future<?> saving = pool.submit(() -> transaction.execute(status -> {
+			jdbc().queryForList("select ld_id from ld_template where ld_id = ? for update", templateId);
+			holding.countDown();
+			try {
+				release.await(60, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return null;
+		}));
+		ProfileTemplateLockTestHooks.waitFor(java.time.Duration.ofMillis(300));
+		try {
+			assertTrue(holding.await(30, TimeUnit.SECONDS));
+			assertProblem(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER")).send(), 409, "busy",
+					Busy.SAVING);
+		} finally {
+			release.countDown();
+			saving.get(30, TimeUnit.SECONDS);
+		}
+		assertNull(ProfileSchema.get().template().getAttribute("fee"));
+		assertEquals(List.of(), actions());
+	}
+
 	// Custom properties
 
 	@Test
@@ -419,7 +454,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 			throw new ObjectOptimisticLockingFailureException(Template.class, templateId);
 		});
 
-		assertProblem(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER")).send(), 409, "busy", Busy.MESSAGE);
+		assertProblem(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER")).send(), 409, "busy", Busy.CHANGED);
 
 		assertNull(ProfileSchema.get().template().getAttribute("fee"));
 		assertEquals(List.of(), actions());

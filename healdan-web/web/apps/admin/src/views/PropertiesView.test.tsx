@@ -6,10 +6,13 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { settingsKeys } from '../settings/queries'
 import { expectNoAxeViolations } from '../test/axe'
+import type { adminComponents } from '@healdan/api'
 import { firmSettings, problem, propertiesPage, propertiesRoutes, type Routes } from '../test/fakeApi'
 import { slowAnswer } from '../test/slowAnswer'
 import { renderApp } from '../test/renderApp'
+import { workspaceKeys } from '../workspace/queries'
 
+type A = adminComponents['schemas']
 type Sent = { query?: Record<string, unknown>; body?: unknown }
 
 // axe runs once for each state drawn. jsdom draws no colours: every colour is a token, which test/colours.test.ts checks.
@@ -127,6 +130,21 @@ describe('Settings > Properties: Classes and Subclasses', () => {
     expect(queryClient.getQueryState(settingsKeys.firm)?.isInvalidated).toBe(true)
   })
 
+  it("asks the Workspace Editor's folder properties and search folders again after a change, as they name the words", async () => {
+    const { queryClient } = await openProperties()
+    queryClient.setQueryData(workspaceKeys.properties(5), { properties: [] })
+    queryClient.setQueryData(workspaceKeys.searchFolder(9), {})
+    queryClient.setQueryData(workspaceKeys.access(5), {})
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add Class' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add Class' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Memos{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(queryClient.getQueryState(workspaceKeys.properties(5))?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(workspaceKeys.searchFolder(9))?.isInvalidated).toBe(true)
+    // A folder's access names no word
+    expect(queryClient.getQueryState(workspaceKeys.access(5))?.isInvalidated).toBe(false)
+  })
+
   it('renames a Class: the dialog says the documents follow, shows it is working, and sends it once', async () => {
     const slow = slowAnswer<void>()
     const server = propertiesRoutes()
@@ -175,13 +193,15 @@ describe('Settings > Properties: Classes and Subclasses', () => {
   })
 
   it('keeps the dialog and what was typed when people are filing, and says to try again', async () => {
-    await openProperties('/settings/properties', { 'PUT /v1/admin/properties/classes': problem(409, 'busy') })
+    const filing = 'People are filing just now, so nothing was changed. Try again in a moment.'
+    await openProperties('/settings/properties', { 'PUT /v1/admin/properties/classes': problem(409, 'busy', filing) })
     await userEvent.click(within(main()).getByRole('button', { name: 'Rename Class…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Rename Class Agreements' })
     const name = within(dialog).getByRole('textbox', { name: 'New Name' }) as HTMLInputElement
     await userEvent.clear(name)
     await userEvent.type(name, 'Contracts{Enter}')
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('People are filing just now, so nothing was changed. Try again in a moment.')
+    // The server's sentence, which says what held the change
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(filing)
     expect(name.value).toBe('Contracts')
   })
 
@@ -345,6 +365,58 @@ describe('Settings > Properties: custom properties', () => {
         body: { label: 'Privilege', choices: [{ from: 'Litigation', to: 'Disputes' }, { from: 'Legal Advice', to: 'Legal Advice' }] },
       },
     ])
+  })
+
+  it('says a choice removed in Edit that something holds now by its name, and reads which choices are held again', async () => {
+    const { ApiError } = await import('@healdan/api')
+    const start = propertiesPage()
+    for (const property of start.custom) property.choices = property.choices.map((choice) => ({ ...choice, held: false }))
+    const server = propertiesRoutes(start)
+    const read = server['GET /v1/admin/properties'] as () => A['PropertiesPage']
+    let refused = false
+    await openCustom({
+      ...server,
+      'GET /v1/admin/properties': () => {
+        const page = read()
+        // Since the page was read, someone filed under Legal Advice
+        if (refused)
+          for (const property of page.custom)
+            property.choices = property.choices.map((choice) => (choice.name === 'Legal Advice' ? { ...choice, held: true } : choice))
+        return page
+      },
+      'PUT /v1/admin/properties/custom': () => {
+        refused = true
+        return new ApiError(409, 'in-use', "Something holds None.", { code: 'in-use', documents: 1, folders: 0, searchFolders: 0, inTrash: 0 })
+      },
+    })
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: 'Edit Privilege' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Privilege' })
+    const choices = within(dialog).getByRole('group', { name: 'Choices' })
+    expect(within(choices).getByRole('button', { name: 'Remove Legal Advice' })).toBeTruthy()
+    await userEvent.click(within(choices).getByRole('button', { name: 'Remove None' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect((await within(dialog).findByRole('alert')).textContent).toBe("Something holds None now, so it wasn't removed: 1 document.")
+    await waitFor(() => expect(within(choices).queryByRole('button', { name: 'Remove Legal Advice' })).toBeNull())
+    expect(within(choices).getByRole('textbox', { name: 'Choice 1' })).toBeTruthy()
+  })
+
+  it('says "a choice you removed" when Edit removed more than one and something holds one', async () => {
+    const { ApiError } = await import('@healdan/api')
+    const page = propertiesPage()
+    for (const property of page.custom) property.choices = property.choices.map((choice) => ({ ...choice, held: false }))
+    await openCustom({
+      ...propertiesRoutes(page),
+      'PUT /v1/admin/properties/custom': new ApiError(409, 'in-use', 'Held.', { code: 'in-use', documents: 0, folders: 1, searchFolders: 0, inTrash: 0 }),
+    })
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: 'Edit Privilege' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Privilege' })
+    const choices = within(dialog).getByRole('group', { name: 'Choices' })
+    await userEvent.click(within(choices).getByRole('button', { name: 'Remove None' }))
+    await userEvent.click(within(choices).getByRole('button', { name: 'Remove Litigation' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect((await within(dialog).findByRole('alert')).textContent).toBe("Something holds a choice you removed now, so it wasn't removed: 1 folder.")
   })
 
   it('edits a property of another kind without choices, and removes one nothing holds after asking', async () => {

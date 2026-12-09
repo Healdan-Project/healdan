@@ -7,6 +7,7 @@ import { ASK_ON_RETURN, useApi } from '@healdan/shell'
 import { adminKey } from '../queries'
 import { settingsKeys } from '../settings/queries'
 import { plural, t } from '../strings'
+import { workspaceKeys } from '../workspace/queries'
 
 type A = adminComponents['schemas']
 
@@ -43,7 +44,8 @@ export type PropertiesQuery = { class?: string; subclass?: string; name?: string
 /**
  * A change, made at once: sent, then the page it answers put where it's read, after any read on its way is cancelled,
  * so an older answer can't land over it. Firm Settings' Classes, which the Default Class is chosen from, are asked again,
- * as a rename or a removal changes them. A refusal of a Remove that met a holder the page didn't show, or any `409` or
+ * as a rename or a removal changes them, and so are the Workspace Editor's folder properties (their values, Classes and
+ * choices) and search folders' rules, which name the words too; a folder's access names none. A refusal of a Remove that met a holder the page didn't show, or any `409` or
  * `404`, makes the page read again, as it no longer says what holds what. Gives back the page.
  */
 export async function changeProperties(
@@ -59,6 +61,8 @@ export async function changeProperties(
     await queryClient.cancelQueries({ queryKey: propertiesKeys.page, exact: true })
     queryClient.setQueryData(propertiesKeys.page, page)
     void queryClient.invalidateQueries({ queryKey: settingsKeys.firm })
+    void queryClient.invalidateQueries({ queryKey: workspaceKeys.folders, predicate: ({ queryKey }) => queryKey[3] === 'properties' })
+    void queryClient.invalidateQueries({ queryKey: workspaceKeys.searchFolders })
     return page
   } catch (error) {
     if (error instanceof ApiError && (error.status === 409 || error.status === 404)) void queryClient.invalidateQueries({ queryKey: propertiesKeys.page })

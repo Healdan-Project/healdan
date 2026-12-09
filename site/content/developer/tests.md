@@ -1341,14 +1341,18 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     search folder there by the Class and Subclass, made through the admin API, lists it. Renamed, the Subclass carries
     the document (its details, and its value through the API) and the search folder's rule, which still lists it, and
     neither word offers **Remove** while held. A custom Date property added on **Custom Properties** is set on the
-    document in **Edit Properties** (the day typed into the field's parts), stored, and counted on the page, whose
-    **Edit…** then offers no **Remove Property…**. Last, the document's words are taken off it (its Class and Subclass
-    follow the folder again, its date cleared) and it's deleted and removed from the Trash, the search folder's rule
-    names no Class and it's deleted too, and **Remove** takes the property, a Subclass and the Class with the rest.
-    A test can't destroy a document (only the nightly job does, a day or more after its removal), so taking its words
-    off is what frees them. `afterAll` does the same through the APIs, each step on its own whatever the run got to,
-    and deletes the run's folder, throwing the first failure at the end, so a run that fails midway leaves no Class or
-    property behind, and it passes run after run on one stack, in either browser.
+    document in **Edit Properties** (the day typed into the field's parts), stored, shown in the document's details as
+    the day, and counted on the page, whose **Edit…** then offers no **Remove Property…**. Last, the document's words
+    are taken off it (its Class and Subclass follow the folder again, its date cleared) and it's deleted and removed
+    from the Trash, the search folder's rule names no Class and it's deleted too, the renamed Subclass then offers
+    **Remove**, and **Remove** takes the property, a Subclass and the Class with the rest. A test can't destroy a
+    document (only the nightly job does, a day or more after its removal), so taking its words off is what frees them.
+    `afterAll` does the same through the APIs, each step on its own whatever the run got to, and deletes the run's
+    folder, throwing the first failure at the end. It doesn't count only on what the page confirmed: the Class counts
+    as made from the moment **Add** is pressed (a `404` at its removal is fine), the property is found by its label
+    through `GET /v1/admin/properties`, and every document in the run's folder, not just the one whose doc # the
+    filing said, has its words taken off and is deleted and removed from the Trash before the Class is removed. It
+    passes run after run on one stack, in either browser.
   - `admin-storage.spec.ts` walks Phase 3's Storage screens (Admin app spec §8.6). As `admin`, with names of its own
     run, it finds `Smoke Garage` reachable on the Backends list, with its page and the storage settings and their
     limits, which it only reads: none of its requests there writes, and a value outside a setting's limits is said

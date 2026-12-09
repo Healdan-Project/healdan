@@ -347,7 +347,7 @@ public class AdminPropertiesResource {
 	 * field refusal {@code 422 validation} (a taken name {@code name-taken}), {@link NotFound} {@code 404},
 	 * {@link InUse} {@code 409 in-use} with its holders, {@link IsDefault} {@code 409 is-default}, {@link BuiltIn}
 	 * {@code 409 built-in}, and {@link Busy}, or a version check of the template lost to another store of it,
-	 * {@code 409 busy}. Its other refusals go to the {@code ProblemMapper}, as {@code 409 refused}.
+	 * {@code 409 busy}, its {@code detail} saying what held the change. Its other refusals go to the {@code ProblemMapper}, as {@code 409 refused}.
 	 */
 	private static <T> T run(String failure, PeopleRequests.Call<T> call, UnaryOperator<String> fields) {
 		try {
@@ -369,7 +369,7 @@ public class AdminPropertiesResource {
 		} catch (BuiltIn e) {
 			throw ApiProblem.conflict("built-in", e.getMessage());
 		} catch (Busy e) {
-			throw busy();
+			throw ApiProblem.conflict("busy", e.getMessage());
 		} catch (PersistenceException e) {
 			if (stale(e))
 				throw busy();
@@ -382,8 +382,9 @@ public class AdminPropertiesResource {
 		}
 	}
 
+	/** A version check lost to another store of the same row */
 	private static ApiProblem busy() {
-		return ApiProblem.conflict("busy", Busy.MESSAGE);
+		return ApiProblem.conflict("busy", Busy.CHANGED);
 	}
 
 	/**

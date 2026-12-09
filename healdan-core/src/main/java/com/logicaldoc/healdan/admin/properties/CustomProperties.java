@@ -569,14 +569,15 @@ public class CustomProperties {
 	 * template; one transaction, under the lists' lock, taken first; then the template's row ({@link ProfileTemplateLock},
 	 * tried, never waited for), which every Healdan writer of the template takes before it reads it, as two stores of one
 	 * read would lose the first's change (review finding M7). Either lock held by another throughout its short wait is
-	 * {@link Busy}, nothing changed.
+	 * {@link Busy}, nothing changed, saying which: people filing ({@link Busy#MESSAGE}), or a save of the template
+	 * ({@link Busy#SAVING}).
 	 */
 	private void change(Transactions.Work<Void> work) throws PersistenceException {
 		settingsSave.alone(() -> Transactions.run(transactions, () -> {
 			if (!words.tryHoldForChange())
 				throw new Busy();
 			if (!templateLock.tryHold())
-				throw new Busy();
+				throw new Busy(Busy.SAVING);
 			work.run();
 			Runnable seam = beforeCommit;
 			if (seam != null)

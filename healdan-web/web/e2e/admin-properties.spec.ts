@@ -12,16 +12,20 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, devic
 // search folder by the Class and that Subclass, made through the admin API in the run's folder, finds it. The Subclass,
 // renamed, carries the document (its Subclass in the User app's details and in the API) and the search folder's rule, which
 // still finds it, and Remove is offered for neither the Class nor the Subclass while they're held. A custom Date property
-// added on Custom Properties is set on the document in the User app's Edit Properties, and counted on the page, whose Edit
-// then offers no Remove Property…. Last, once the document holds none of the run's words (its Class and Subclass follow
+// added on Custom Properties is set on the document in the User app's Edit Properties, shown in its details, and counted
+// on the page, whose Edit then offers no Remove Property…. Last, once the document holds none of the run's words (its Class and Subclass follow
 // the folder again and its date is cleared) and it's deleted and removed from the Trash, and the search folder's rule
-// names no Class and it's deleted too, Remove is offered and takes the property, a Subclass and the Class with the rest.
+// names no Class and it's deleted too, Remove is offered for the renamed Subclass, and takes the property, a Subclass and
+// the Class with the rest.
 //
 // A document can't be destroyed for good from a test: only the nightly job does, a day or more after its removal from
 // the Trash. So the run takes its words off the document first, which is what frees them, as the earlier versions it
 // leaves keep their words without holding them. Everything the run adds has names of its own run, one set per browser per
 // run, so a second run on the same stack and the other browser never meet it; afterAll does the same again, each step
-// tried on its own whatever the run got to, and throws the first failure once everything is closed. A run that's killed,
+// tried on its own whatever the run got to, and throws the first failure once everything is closed. It finds what a
+// failure may have left between the server's write and the page's word of it: the Class is counted as made before Add is
+// pressed, the property is looked up by its label, and every document in the run's folder is cleared and deleted before
+// the Class is removed. A run that's killed,
 // rather than one that fails, leaves its Class, its property and its folder on the stack. It changes nothing global: the
 // Default Class, the smoke stack's Classes and webuser are only read, and the run's folder is in the shared E2E folder.
 test.describe.configure({ mode: 'serial' })
@@ -50,9 +54,16 @@ const settingsGroup = (page: Page) => pane(page).getByRole('region', { name: 'Se
 const said = (page: Page, text: string) => page.getByRole('region', { name: 'Notifications' }).getByRole('status').filter({ hasText: new RegExp(`^${escape(text).source}$`) })
 const classesTable = () => main(admin).getByRole('table', { name: 'Classes', exact: true })
 const subclassesTable = () => main(admin).getByRole('table', { name: `Subclasses of ${names.docClass}`, exact: true })
-/** The Subclasses' names, as the table lists them */
-const subclassNames = () => subclassesTable().locator('tbody tr td:first-child').allInnerTexts()
-const subclassRow = (name: string) => subclassesTable().locator('tbody tr').filter({ has: admin.getByRole('cell', { name, exact: true }) })
+/** The Subclasses' names, as the table lists them: each row's first cell, the heading's row having none */
+async function subclassNames(): Promise<string[]> {
+  const listed: string[] = []
+  for (const row of await subclassesTable().getByRole('row').all()) {
+    const cells = row.getByRole('cell')
+    if ((await cells.count()) > 0) listed.push(await cells.first().innerText())
+  }
+  return listed
+}
+const subclassRow = (name: string) => subclassesTable().getByRole('row').filter({ has: admin.getByRole('cell', { name, exact: true }) })
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
 async function adminApi<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
@@ -125,17 +136,26 @@ async function removeFromTrash(id: number, owner: 'webuser' | 'admin') {
   expect([204, 404], `removing Trash item ${id}: HTTP ${status}`).toContain(status)
 }
 
-/** The run's document holding none of the run's words, deleted and removed from the Trash, through webuser's token */
-async function dropDocument() {
-  if (!made.docNumber) return
+/** A document holding none of the run's words, deleted and removed from the Trash, through webuser's token */
+async function dropDocument(docNumber = made.docNumber, property = made.property) {
+  if (!docNumber) return
   const values: Record<string, null> = { docclass: null, docsubclass: null }
-  if (made.property) values[made.property] = null
-  const cleared = await api!.patch(`/api/v1/documents/${made.docNumber}/properties`, { ...authorized(token), data: { values } })
-  expect([200, 404], `clearing the run's words from # ${made.docNumber}: HTTP ${cleared.status()}`).toContain(cleared.status())
-  const deleted = await api!.delete(`/api/v1/documents/${made.docNumber}`, authorized(token))
-  expect([200, 404], `deleting # ${made.docNumber}: HTTP ${deleted.status()}`).toContain(deleted.status())
+  if (property) values[property] = null
+  const cleared = await api!.patch(`/api/v1/documents/${docNumber}/properties`, { ...authorized(token), data: { values } })
+  expect([200, 404], `clearing the run's words from # ${docNumber}: HTTP ${cleared.status()}`).toContain(cleared.status())
+  const deleted = await api!.delete(`/api/v1/documents/${docNumber}`, authorized(token))
+  expect([200, 404], `deleting # ${docNumber}: HTTP ${deleted.status()}`).toContain(deleted.status())
   if (deleted.status() === 200) await removeFromTrash(((await deleted.json()) as { id: number }).id, 'webuser')
-  made.docNumber = 0
+  if (docNumber === made.docNumber) made.docNumber = 0
+}
+
+/** The doc #s of the documents in the run's folder, which a filing that failed before its Filed as # may have left */
+async function documentsInFolder(): Promise<number[]> {
+  const listed = await api!.get(`/api/v1/folders/${folderId}/children?limit=200`, authorized(token))
+  if (listed.status() === 404) return []
+  expect(listed.ok(), `listing ${names.folder}: HTTP ${listed.status()}`).toBe(true)
+  const items = ((await listed.json()) as { items: { type: string; docNumber?: number }[] }).items
+  return items.filter((item) => item.type === 'document' && item.docNumber !== undefined).map((item) => item.docNumber!)
 }
 
 /** The search folder's rule naming no Class, then the folder deleted and removed from the admin's Trash */
@@ -192,7 +212,19 @@ test.afterAll(async () => {
       failed ??= failure
     }
   }
-  if (api && token) await attempt(dropDocument)
+  // The property by its label, as an add that failed after the server's write leaves made.property empty
+  if (signedIn && !made.property)
+    await attempt(async () => {
+      made.property = (await properties()).custom.find((one) => one.label === names.property)?.name ?? ''
+    })
+  if (api && token) {
+    await attempt(dropDocument)
+    // Any other document in the run's folder, as one whose filing failed before the page said its doc #
+    if (folderId)
+      await attempt(async () => {
+        for (const docNumber of await documentsInFolder()) await dropDocument(docNumber)
+      })
+  }
   if (signedIn) {
     await attempt(dropSearchFolder)
     if (made.property) {
@@ -267,8 +299,9 @@ test('Properties is in the Settings group after Documents, and opens its page on
 test('Add Class and Add Subclass make the run\'s own, and Move Up, Move Down and a drag put the Subclasses in order, each move said', async () => {
   await openClasses()
   await main(admin).getByRole('button', { name: 'Add Class', exact: true }).click()
-  await nameIt(admin.getByRole('dialog', { name: 'Add Class' }), 'Name', names.docClass, 'Add', `Added ${names.docClass}.`)
+  // Counted as made before Add is pressed, so afterAll removes it whatever happens after the server's write (404 is fine)
   made.docClass = true
+  await nameIt(admin.getByRole('dialog', { name: 'Add Class' }), 'Name', names.docClass, 'Add', `Added ${names.docClass}.`)
   // The new Class is chosen, with no Subclasses yet, and nothing holds it, so it can be removed
   await expect(main(admin).getByRole('heading', { level: 2, name: `Subclasses of ${names.docClass}` })).toBeVisible()
   await expect(main(admin).getByText(`${names.docClass} has no Subclasses.`)).toBeVisible()
@@ -397,6 +430,10 @@ test('a custom Date property added on Custom Properties is set on the document i
     await details.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(details.getByRole('button', { name: 'Save', exact: true })).toBeHidden()
     expect(String(await valueOf(made.docNumber, made.property))).toMatch(/^2026-03-14/)
+    // The details show it, after the built-in ones, as the day in the browser's words
+    const day = await user.evaluate(() => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(2026, 2, 14)))
+    await expect(details.getByRole('term').filter({ hasText: new RegExp(`^${escape(names.property).source}$`) })).toBeVisible()
+    await expect(details.getByRole('definition').filter({ hasText: new RegExp(`^${escape(day).source}$`) })).toBeVisible()
   })
 
   await test.step("the page counts the document, and the property's Edit offers no Remove while it's held", async () => {
@@ -432,6 +469,8 @@ test('once nothing holds them, Remove is offered and takes the property, a Subcl
 
   await test.step('a Subclass, then the Class, whose Subclasses go with it', async () => {
     await openClasses()
+    // Freed: the renamed Subclass, held until now, can be removed
+    await expect(subclassesTable().getByRole('button', { name: `Remove ${names.renamed}`, exact: true })).toBeVisible()
     await subclassesTable().getByRole('button', { name: `Remove ${names.letter}`, exact: true }).click()
     const subclass = admin.getByRole('alertdialog', { name: `Remove Subclass ${names.letter}?` })
     await subclass.getByRole('button', { name: 'Remove', exact: true }).click()

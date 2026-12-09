@@ -33,6 +33,7 @@ import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.AttributeOptionDAO;
 import com.logicaldoc.core.metadata.AttributeSet;
 import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.core.searchengine.SearchEngine;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
@@ -315,6 +316,28 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		documentDao.restore(trashed.getId(), correspondence.getId(), documentHistory(admin));
 		awaitAsyncWork();
 		assertEquals("Mail", text(reload(trashed), CLASS));
+	}
+
+	/**
+	 * A rename marks its holders to be indexed again whole ({@code TO_INDEX}), not by their properties alone: CE's
+	 * metadata-only index ({@code TO_INDEX_METADATA}) writes the entry anew without the file's text, so the document
+	 * would leave every search by its words (final review of Phase 3, item 3)
+	 */
+	@Test
+	public void testARenameKeepsTheFilesTextInTheIndex() throws Exception {
+		Document filed = createWith(correspondence, "filed.txt", Map.of(CLASS, "Letters"));
+		SearchEngine.get().unlock();
+		DocumentManager.get().index(filed.getId(), null, null);
+		assertEquals(IndexingStatus.INDEXED, reload(filed).getIndexed());
+		assertTrue(SearchEngine.get().getHit(filed.getId()).getContent().contains("filing"));
+
+		options.renameClass("Letters", "Mail", admin);
+		// What CE's Indexer does with each document it finds marked
+		DocumentManager.get().index(filed.getId(), null, null);
+
+		assertEquals("Mail", text(reload(filed), CLASS));
+		String content = SearchEngine.get().getHit(filed.getId()).getContent();
+		assertTrue(content, content != null && content.contains("filing"));
 	}
 
 	@Test

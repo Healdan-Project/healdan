@@ -87,7 +87,7 @@ public class ProfileDocumentListener implements DocumentListener {
 				locals.addAll(inheritance.applyOnCreate(document, folderId));
 				// A Class or a List's choice the new document brings must be one the list offers (Review Focus 2)
 				ListWords.get().checkOffered(document, null, folderId);
-				ListWords.get().checkChoices(document, name -> null, folderId);
+				ListWords.get().checkChoices(document, template, name -> null, folderId);
 			});
 			dictionary.put(LOCALS, locals);
 			defaultToCreator(document, HealdanConstants.ATTR_AUTHOR);
@@ -179,7 +179,8 @@ public class ProfileDocumentListener implements DocumentListener {
 			Inheritance.get().stampValueObject(document, folderId, false, !unchanged);
 			if (!unchanged)
 				words.checkOffered(document, StoredProfile.storedClass(document.getId()), folderId);
-			words.checkChoices(document, name -> StoredProfile.storedText(document.getId(), name), folderId);
+			words.checkChoices(document, document.getTemplate(),
+					name -> StoredProfile.storedText(document.getId(), name), folderId);
 		});
 		if (edit)
 			EditMarks.mark(document.getId());

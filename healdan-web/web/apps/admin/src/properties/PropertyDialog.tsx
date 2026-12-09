@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import type { adminComponents } from '@healdan/api'
+import { ApiError, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
 import { Button, Dialog, Icon, IconButton, SelectField, TextField, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
@@ -11,7 +11,7 @@ import { Refusal } from '../forms/Refusal'
 import { fieldSentences } from '../settings/checks'
 import { t } from '../strings'
 import formStyles from '../forms/Form.module.css'
-import { changeProperties, inUseOf, KINDS, kindLabel, tooLong } from './queries'
+import { changeProperties, inUseOf, KINDS, kindLabel, propertiesKeys, tooLong } from './queries'
 import styles from './Properties.module.css'
 
 type A = adminComponents['schemas']
@@ -77,6 +77,26 @@ export function PropertyDialog({ property, onClose, onRemove }: PropertyDialogPr
   const ready = label.trim() !== '' && !tooLong(label) && problems.length === 0
   const said = fields.size > 0
   const renames = choices.some((choice) => choice.from !== undefined && choice.from !== choice.to.trim())
+  // The choices as stored that the dialog no longer has
+  const removed = (property?.choices ?? []).map((choice) => choice.name).filter((name) => !choices.some((choice) => choice.from === name))
+
+  /** Reads the page again and marks each choice the dialog has as held or not, as it is now; what was typed is kept */
+  async function heldAgain() {
+    if (property === undefined) return
+    try {
+      await queryClient.refetchQueries({ queryKey: propertiesKeys.page, exact: true })
+    } catch {
+      return
+    }
+    const now = queryClient.getQueryData<A['PropertiesPage']>(propertiesKeys.page)?.custom.find((one) => one.name === property.name)
+    if (now === undefined) return
+    setChoices((rows) =>
+      rows.map((row) => {
+        const stored = row.from === undefined ? undefined : now.choices.find((choice) => choice.name === row.from)
+        return stored === undefined ? row : { ...row, held: stored.held }
+      }),
+    )
+  }
 
   function changeChoices(next: ChoiceRow[]) {
     setChoices(next)
@@ -109,7 +129,11 @@ export function PropertyDialog({ property, onClose, onRemove }: PropertyDialogPr
       }
       onClose()
     } catch (error) {
-      setFailure(inUseOf(error, label.trim()))
+      if (editing && error instanceof ApiError && error.code === 'in-use') {
+        // An Edit is refused as in use only for a choice it removed that something holds now: named when it's the one
+        setFailure(inUseOf(error, removed.length === 1 ? removed[0]! : t('admin.settings.properties.property.aRemovedChoice')))
+        await heldAgain()
+      } else setFailure(inUseOf(error, label.trim()))
     } finally {
       setBusy(false)
     }

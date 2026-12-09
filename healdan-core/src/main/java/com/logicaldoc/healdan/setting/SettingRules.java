@@ -254,7 +254,8 @@ public final class SettingRules {
 	 * Labels the profile's matter attribute with the singular matter label, as a saved label asks. In the caller's
 	 * transaction, if one is open, else in one of its own. A label that's the one stored changes nothing and takes
 	 * nothing. Another changes the template as stored: the template's row is taken first ({@link ProfileTemplateLock}),
-	 * as a custom property's change takes it, and the template read after it, so neither store loses the other's change.
+	 * as a custom property's change takes it, and the template read after it, as stored, not as the caller's session
+	 * may hold it from before, so neither store loses the other's change.
 	 *
 	 * @param label the singular label
 	 * @throws HealdanRuleException ({@link #TEMPLATE_BUSY}) if a change of the properties held the template throughout
@@ -268,6 +269,13 @@ public final class SettingRules {
 		Transactions.run(new TransactionTemplate(Context.get(PlatformTransactionManager.class)), () -> {
 			if (!ProfileTemplateLock.get().tryHold())
 				throw new HealdanRuleException(TEMPLATE_BUSY);
+			/*
+			 * Read as stored: the caller's session may hold the template from a read before the row was taken (the
+			 * label's comparison above, in the caller's transaction), which another writer may have changed since
+			 */
+			Long id = HealdanSettings.get().profileTemplateId();
+			if (id != null)
+				TemplateDAO.get().evict(id);
 			Template template = ProfileSchema.get().template();
 			Attribute matter = template.getAttribute(HealdanConstants.ATTR_MATTER);
 			if (matter != null && !label.equals(matter.getLabel())) {

@@ -406,9 +406,12 @@ tags:
         the Trash, and `inTrash`, which the lists' counts leave out); `409
         is-default` for removing the Default Class, which the Firm settings
         page sets; `409 built-in` for a custom property's route naming one of
-        the profile's own; and `409 busy` when people filed throughout the
-        change's short wait for the lists, so nothing changed and the same
-        change can be tried again.
+        the profile's own; and `409 busy` when what the change needs was
+        held throughout its short wait, so nothing changed and the same
+        change can be tried again: its `detail` is a sentence to show, which
+        says what held it (people filing, who hold the lists; for a custom
+        property, a save of the settings, which holds the profile's
+        template; or another store of the same row, which came first).
       - Each list says, for each word, whether anything holds it (`held`):
         a document or a folder, in the Trash or not, or, for a Class or a
         Subclass, a search folder's rule. A word held can't be removed, so
@@ -7117,7 +7120,7 @@ paths:
           or `invalid`; `choices` `required` for a List without one,
           `invalid` for another kind with any, and a choice blank, too long
           or `name-taken` (two alike).
-        - `409 busy` while people file.
+        - `409 busy` while people file or the settings are being saved.
 
         Recorded as `property.added`, with its internal name, label, kind
         and a List's choices.
@@ -7170,7 +7173,7 @@ paths:
           case, or two alike (rename one at a time to swap two).
         - `409 built-in` for one of the profile's own; `409 in-use`, with
           its holders, for a choice removed that something holds;
-          `409 busy` while people file.
+          `409 busy` while people file or the settings are being saved.
 
         Recorded as `property.changed`, with the label and the choices
         before and after, and for a rename how many documents, folders and
@@ -7217,7 +7220,7 @@ paths:
         - `404 not-found` when no custom property has the internal name.
         - `409 built-in` for one of the profile's own; `409 in-use`, with
           its holders, while anything holds a value of it; `409 busy` while
-          people file.
+          people file or the settings are being saved.
 
         Recorded as `property.removed`.
       tags: [Properties]
@@ -7254,7 +7257,7 @@ paths:
         - `422 validation` for `names` missing (`required`).
         - `409 built-in` for a built-in property's name; `409 refused` when
           the names aren't the list as it is now; `409 busy` while people
-          file.
+          file or the settings are being saved.
 
         Recorded as `property.reordered`, with the labels before and after.
       tags: [Properties]
