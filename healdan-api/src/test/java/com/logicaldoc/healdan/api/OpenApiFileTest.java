@@ -157,7 +157,8 @@ public class OpenApiFileTest {
 		assertEquals(List.of("code", "detail", "fields", "sealed", "status", "title", "type"),
 				names(problem.path("properties")));
 		assertEquals(List.of("web-session-only", "admins-only", "not-found", "refused", "validation",
-				"secret-key-missing", "storage-unavailable", "storage-unreachable", "provider-linked", "not-linked"),
+				"secret-key-missing", "storage-unavailable", "storage-unreachable", "provider-linked", "not-linked",
+				"email-not-set-up", "settings-not-saved"),
 				texts(problem.path("properties").path("code").path("examples")));
 	}
 

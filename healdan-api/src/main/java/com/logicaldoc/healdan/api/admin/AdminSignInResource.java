@@ -27,6 +27,7 @@ import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.Paging;
 import com.logicaldoc.healdan.api.admin.SignInView.CheckView;
+import com.logicaldoc.healdan.api.admin.SignInView.EnabledBody;
 import com.logicaldoc.healdan.api.admin.SignInView.LinkedView;
 import com.logicaldoc.healdan.api.admin.SignInView.MapEntry;
 import com.logicaldoc.healdan.api.admin.SignInView.NewProvider;
@@ -62,8 +63,8 @@ import jakarta.ws.rs.core.Response;
  * {@code /v1/admin/sign-in}: the Sign-In screens (Admin app Stage 2 spec sections 7.1, 7.2 and 8.1), through
  * {@link SignInAdministration}, which makes every change as the Classic Interface's Sign-In tab does, with
  * {@code SignInProviders}' and {@code SignInAdmin}'s rules and messages, and records it: the screen, the options and
- * the buttons' order, Add Provider, a provider's page, its Save and Remove, Check, Linked People and Unlink Everyone.
- * A person's Unlink is {@link AdminUsersResource#unlink}, beside their other actions.
+ * the buttons' order, Add Provider, a provider's page, its Save, Turn On and Turn Off, and Remove, Check, Linked People
+ * and Unlink Everyone. A person's Unlink is {@link AdminUsersResource#unlink}, beside their other actions.
  * <p>
  * The checks come in the contract's order: the body ({@code 400}), the provider ({@code 404}), the fields
  * ({@code 422}, an id refused among them: {@code invalid}, {@code id-reserved} or {@code id-taken}), then the rules
@@ -261,6 +262,35 @@ public class AdminSignInResource {
 			return null;
 		});
 		return Response.noContent().build();
+	}
+
+	/**
+	 * Turn On and Turn Off: changes whether people can sign in through the provider, and nothing else, from the
+	 * provider as stored, so a page read before another administrator's save can't undo it. The secret and the last
+	 * Check stay. Checks, in order: the body ({@code 400}), the provider ({@code 404}), {@code enabled}
+	 * ({@code 422 required}), then {@code SignInProviders}' rules, which a stored value that no longer passes them
+	 * refuses as the page's Save would ({@code 409 refused}).
+	 *
+	 * @param id a provider's id
+	 * @param body whether people can sign in through it
+	 * @param request the request, whose address the redirect address starts with when Healdan has no public one
+	 * @return the provider's page, as saved
+	 */
+	@POST
+	@Path("providers/{id}/enabled")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public ProviderView setEnabled(@PathParam("id") String id, EnabledBody body, @Context HttpServletRequest request) {
+		if (body == null)
+			throw ApiProblem.badRequest("Send whether the provider is on as a JSON object.");
+		checkProvider(id);
+		if (body.enabled() == null)
+			refuse(List.of(new FieldError("enabled", REQUIRED,
+					"Say whether people can sign in through the provider.")));
+
+		User actor = caller();
+		RedirectBase base = RedirectBase.of(request);
+		return ProviderView.of(run("Can't turn the sign-in provider " + id + (body.enabled() ? " on" : " off"),
+				() -> service().setEnabled(id, body.enabled(), base, actor)));
 	}
 
 	/**

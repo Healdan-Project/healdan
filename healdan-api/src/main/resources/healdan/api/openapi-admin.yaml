@@ -43,7 +43,9 @@ info:
       describes: `503 storage-unavailable`, on a server without Healdan's
       storage module, and `409 secret-key-missing`, with `sealed`, when
       Healdan's secret key file is missing as an S3 secret is typed. The
-      Sign-In routes have theirs, which the Sign-In tag describes.
+      Sign-In routes have theirs, which the Sign-In tag describes, and the
+      Settings routes theirs, `409 email-not-set-up` and
+      `500 settings-not-saved`, which the Settings tag describes.
     - Every change is recorded in the administration record: when, who and
       from where, its area, its action (such as `matter.moved`), what it
       acted on, and the fields it changed with their old and new values. A
@@ -314,6 +316,52 @@ tags:
         (`POST /v1/admin/users/{id}/unlink`, the People tag's), is recorded
         straight after it, aimed at the provider. Check is recorded with
         whether it passed. A change that changes nothing isn't recorded.
+  - name: Settings
+    description: |
+      The Settings area (`AdminArea.SETTINGS`): the pages Firm, Passwords
+      and Sessions, Documents and Email (Admin app Stage 2 spec sections
+      6.2, 7.3 to 7.6 and 8.1). Only members of `admin`, on the web
+      session, reach these routes: no session is `401 unauthenticated`, a
+      device token `403 web-session-only`, and anyone else
+      `403 admins-only`.
+
+      - Every rule and sentence is the one the Classic Interface's Healdan
+        Settings and LogicalDOC's own settings give, through the classes
+        that own them, so the two can't disagree while both exist. Each
+        page reads and saves the settings where they're kept: Healdan's in
+        its own table, LogicalDOC's in its configuration file,
+        `context.properties`.
+      - A page's Save is all or none. Its checks come in the general
+        order: `400 bad-request` for a body that isn't the page's JSON
+        object, holds a member the page doesn't take or of the wrong type,
+        or a null in a list; `422 validation` with `required` for each
+        number, switch or list left out; then `422 validation` naming
+        every field the page's rules refuse at once, each by its member's
+        name, with a code (`required`, `too-long`, `invalid` or
+        `out-of-range`) and a sentence the page shows beside the field;
+        then `409 refused` for the rest. Text left out is taken as blank,
+        and refused as blank where the page needs it. Text is trimmed
+        before it's checked.
+      - The codes of this area, beside those: `500 settings-not-saved`
+        when Healdan couldn't write its configuration file, so nothing was
+        saved and nothing was changed (a fault of the server's, not of
+        what was typed: `detail` says so, and the page can be saved again
+        once the file can be written); and `409 email-not-set-up`, for
+        **Send Test Email** while outgoing email isn't set up.
+      - The mail server's password and Microsoft 365's client secret are
+        write-only. Nothing here answers them, only whether each is stored
+        (`hasPassword`, `hasClientSecret`), no problem quotes what a
+        request sent as one, and Send Test Email's answer has each stored
+        one replaced by `[hidden]`.
+      - Each save is recorded as one `settings.changed` in the Settings
+        area, aimed at the page by its name (`Firm`, `Passwords and
+        Sessions`, `Documents`, `Email`), with each field changed, before
+        and after; a secret only as changed. **Raise...** is recorded as
+        `settings.next-document-number-raised`. A save that changes
+        nothing isn't recorded, nor is Send Test Email. A save that writes
+        the configuration file is recorded straight after it, and one that
+        doesn't inside its transaction.
+      - Two administrators saving one page: the later save wins.
 paths:
   /v1/admin/dashboard:
     get:
@@ -6131,6 +6179,57 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/sign-in/providers/{id}/enabled:
+    post:
+      operationId: adminSetSignInProviderEnabled
+      summary: Turn a provider on or off
+      description: |
+        **Turn On** and **Turn Off**: changes whether people can sign in
+        through the provider, and nothing else. The provider is read as
+        stored and saved with only `enabled` changed, so a page read before
+        another administrator's save can't undo it. The client secret and
+        the last Check stay. Nobody is unlinked. Answers the page, as saved.
+
+        - `404 not-found` for an id no provider has.
+        - `422 validation` for `enabled` missing (`required`).
+        - `409 refused` for a stored value that no longer passes the
+          Sign-In tab's rules, as a Save of the page would be refused, such
+          as a plain `http://` issuer the server no longer takes; or a
+          provider removed while the change waited.
+
+        Recorded as `sign-in-provider.changed`, with `enabled` before and
+        after. Turning on a provider that's on, or off one that's off,
+        changes nothing and isn't recorded.
+      tags: [Sign-In]
+      parameters:
+        - $ref: '#/components/parameters/SignInProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInProviderEnabled'
+      responses:
+        '200':
+          description: The provider's page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInProvider'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/sign-in/providers/{id}/linked:
     get:
       operationId: adminListLinkedPeople
@@ -6202,6 +6301,373 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
         '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/firm:
+    get:
+      operationId: adminGetFirmSettings
+      summary: Settings > Firm
+      description: |
+        Settings > Firm (Admin app Stage 2 spec section 7.3) as stored: what
+        a matter is called, how matter numbers are handed out, the default
+        Class, the next doc # and the Recent lists' window, with the Class
+        options the default Class is one of, and the matter numbers two
+        clients share, which refuse firm-wide numbering, for the page to
+        say before Save.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FirmSettings'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveFirmSettings
+      summary: Save Settings > Firm
+      description: |
+        Saves the page, all or none, and answers it as saved. The next doc #
+        isn't in the body: `adminRaiseNextDocumentNumber` changes it. The
+        labels and the default Class are trimmed; a label left out is
+        blank.
+
+        - `400 bad-request` for a member the page doesn't take, such as
+          `nextDocumentNumber`, or one of the wrong type.
+        - `422 validation` for `recentDays` missing (`required`); then for
+          every field refused at once: a label blank (`required`), over 50
+          characters (`too-long`) or holding characters Healdan can't keep
+          (`invalid`); `numbering` blank (`required`), not one of the two
+          (`invalid`), or `SYSTEM_WIDE` while two clients share a matter
+          number (`invalid`, each shared number in the sentence);
+          `defaultClass` blank (`required`) or not one of `classOptions`
+          (`invalid`); `recentDays` outside 1 to 3,650 (`out-of-range`).
+
+        Recorded as `settings.changed`, aimed at `Firm`.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FirmSettingsChange'
+      responses:
+        '200':
+          description: The page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FirmSettings'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/firm/next-document-number:
+    post:
+      operationId: adminRaiseNextDocumentNumber
+      summary: 'Raise the next doc #'
+      description: |
+        **Raise...**: the next document gets the number given, which must be
+        above the number the next document gets now: the next doc # never
+        goes down. Answers the number the next document gets now.
+
+        - `422 validation` on `to`: missing (`required`), not above the next
+          doc # now, or above 999,999,999,999 (`out-of-range`, the sentence
+          saying the next doc # now).
+
+        Recorded as `settings.next-document-number-raised`, aimed at `Firm`,
+        with the number before and after.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NextDocumentNumberRaise'
+      responses:
+        '200':
+          description: The number the next document gets now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextDocumentNumber'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/access:
+    get:
+      operationId: adminGetAccessSettings
+      summary: Settings > Passwords and Sessions
+      description: |
+        Settings > Passwords and Sessions (Admin app Stage 2 spec section
+        7.4) as stored: the password rules, the browser's idle sign-out,
+        device sign-ins, a provider sign-in's re-check and the other sites
+        allowed to call the API. A setting LogicalDOC's file lacks reads as
+        LogicalDOC applies it; an idle sign-out LogicalDOC doesn't apply
+        reads as 0, which a save refuses.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessSettings'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveAccessSettings
+      summary: Save Settings > Passwords and Sessions
+      description: |
+        Saves the page, all or none, then shortens the device sign-ins that
+        would outlast the new maximum, and answers the page as saved.
+        `checkAtSignIn` isn't taken: the page only shows it. Origins are
+        trimmed, a blank one dropped and each kept once.
+
+        - `400 bad-request` for a member the page doesn't take, such as
+          `checkAtSignIn`, one of the wrong type, or a null origin.
+        - `422 validation` for each member missing (`required`); then for
+          every field refused at once, each `out-of-range` but the origins:
+          `minLength` outside 8 to 64; `expireDays` outside 0 to 3,650;
+          `idleMinutes` under 5; `deviceIdleDays` or `deviceMaxDays`
+          outside 1 to 3,650, or `deviceMaxDays` under `deviceIdleDays`;
+          `recheckMinutes` under 1; and `apiOrigins` holding one that isn't
+          `http://` or `https://` and a host, with an optional port and no
+          path (`invalid`).
+        - `500 settings-not-saved` when the configuration file couldn't be
+          written: nothing was saved.
+
+        Recorded as `settings.changed`, aimed at `Passwords and Sessions`.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessSettingsChange'
+      responses:
+        '200':
+          description: The page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessSettings'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/documents:
+    get:
+      operationId: adminGetDocumentSettings
+      summary: Settings > Documents
+      description: |
+        Settings > Documents (Admin app Stage 2 spec section 7.5) as stored:
+        what an upload takes, the largest Office file to preview, Copy To's
+        and Download as ZIP's limits, and how long removed items are kept.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentSettings'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveDocumentSettings
+      summary: Save Settings > Documents
+      description: |
+        Saves the page, all or none, and answers it as saved. Each file type
+        is trimmed, its leading dots taken off and put in lower case; a
+        blank one is dropped and each kept once.
+
+        - `400 bad-request` for a member the page doesn't take, one of the
+          wrong type, or a null file type.
+        - `422 validation` for each member missing (`required`); then for
+          every field refused at once, each `out-of-range` but the types:
+          `largestFileMb` under 1; `refusedTypes` holding one with a space,
+          a dot or a comma (`invalid`); `previewLargestMb` under 0;
+          `copyMaxDocuments`, `zipMaxDocuments` or `zipMaxBytes` under 1;
+          `removedDays` outside 1 to 365.
+        - `500 settings-not-saved` when the configuration file couldn't be
+          written: nothing was saved.
+
+        Recorded as `settings.changed`, aimed at `Documents`.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentSettings'
+      responses:
+        '200':
+          description: The page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentSettings'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email:
+    get:
+      operationId: adminGetEmailSettings
+      summary: Settings > Email
+      description: |
+        Settings > Email (Admin app Stage 2 spec section 7.6) as stored: the
+        mail server and the From address, whether the password and
+        Microsoft 365's client secret are stored (never either), and whether
+        outgoing email is set up, for the page's banner.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSettings'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveEmailSettings
+      summary: Save Settings > Email
+      description: |
+        Saves the page, all or none, and answers it as saved, with no
+        secret. `password` and `clientSecret` are write-only: left out, null
+        or empty keeps the one stored. Text is trimmed, and text left out is
+        empty. LogicalDOC's own emails (a new device's, the sign-in
+        throttle's) use the new settings straight away.
+
+        - `400 bad-request` for a member the page doesn't take, such as
+          `hasPassword`, or one of the wrong type.
+        - `422 validation` for `port` missing (`required`); then for every
+          field refused at once: `kind` (`required`, `invalid`); `host`
+          blank (`required`), over 255 characters (`too-long`), or with a
+          space or a control character (`invalid`); `port` outside 1 to
+          65535 (`out-of-range`); `security` (`required`, `invalid`); a
+          control character in `username`, `clientId` or `clientTenant`, or
+          in a `password` or `clientSecret` sent (`invalid`, the secret not
+          quoted); `sender` blank (`required`) or not one plain email
+          address (`invalid`); and for Microsoft 365, `username`,
+          `clientId`, `clientTenant` and, unless one is stored,
+          `clientSecret` blank (`required`).
+        - `500 settings-not-saved` when the configuration file couldn't be
+          written: nothing was saved.
+
+        Recorded as `settings.changed`, aimed at `Email`; a secret only as
+        changed, and only when it differs from the one stored.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailSettingsChange'
+      responses:
+        '200':
+          description: The page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSettings'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email/test:
+    post:
+      operationId: adminSendTestEmail
+      summary: Send Test Email
+      description: |
+        **Send Test Email**: sends a plain email to the signed-in
+        administrator's own address, as stored now, through the settings
+        saved, and answers what became of it. A mail server that doesn't
+        take it is an answer (`sent` false, with what it answered), not a
+        problem. Takes no body. Not recorded.
+
+        - `409 email-not-set-up` while outgoing email isn't set up: nothing
+          is sent.
+        - `409 refused` when the administrator's account has no email
+          address.
+      tags: [Settings]
+      responses:
+        '200':
+          description: What became of the test email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestEmail'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
@@ -6521,7 +6987,8 @@ components:
           type: string
           description: What clients switch on.
           examples: [web-session-only, admins-only, not-found, refused, validation, secret-key-missing,
-            storage-unavailable, storage-unreachable, provider-linked, not-linked]
+            storage-unavailable, storage-unreachable, provider-linked, not-linked, email-not-set-up,
+            settings-not-saved]
         fields:
           type: array
           items:
@@ -10904,3 +11371,354 @@ components:
           description: Each person unlinked; none with nobody linked
           items:
             $ref: '#/components/schemas/UnlinkedPerson'
+    SignInProviderEnabled:
+      type: object
+      description: Turn On or Turn Off
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether people can sign in through the provider
+    FirmSettings:
+      type: object
+      description: Settings > Firm, as stored
+      additionalProperties: false
+      required: [matterLabel, matterLabelPlural, numbering, defaultClass, nextDocumentNumber, recentDays,
+        classOptions, numberingClashes]
+      properties:
+        matterLabel:
+          type: string
+          description: What one matter is called, at most 50 characters
+          examples: [Matter]
+        matterLabelPlural:
+          type: string
+          description: What several are called, at most 50 characters
+          examples: [Matters]
+        numbering:
+          $ref: '#/components/schemas/MatterNumbering'
+        defaultClass:
+          type: string
+          description: The Class a document gets when it's filed with none; one of `classOptions`
+        nextDocumentNumber:
+          type: integer
+          format: int64
+          description: |
+            The number the next document gets. A save leaves it alone:
+            **Raise...** (`adminRaiseNextDocumentNumber`) changes it, never
+            down
+        recentDays:
+          type: integer
+          description: Days, how far back the Recent lists look, from 1 to 3,650
+        classOptions:
+          type: array
+          description: The Class options, in their order, which the default Class is one of
+          items:
+            type: string
+        numberingClashes:
+          type: array
+          description: |
+            One line for each matter number two clients share, such as
+            `1: 998.1, 999.1`; while there's any, `SYSTEM_WIDE` is refused,
+            and the page says so before Save. Empty when there's none
+          items:
+            type: string
+    MatterNumbering:
+      type: string
+      description: |
+        How matter numbers are handed out: `PER_CLIENT`, each client's
+        from 1, or `SYSTEM_WIDE`, one sequence for the whole firm
+      enum: [PER_CLIENT, SYSTEM_WIDE]
+    FirmSettingsChange:
+      type: object
+      description: 'Settings > Firm as its Save sends it; the next doc # isn''t in it'
+      additionalProperties: false
+      required: [matterLabel, matterLabelPlural, numbering, defaultClass, recentDays]
+      properties:
+        matterLabel:
+          type: string
+          description: At most 50 characters, trimmed
+        matterLabelPlural:
+          type: string
+          description: At most 50 characters, trimmed
+        numbering:
+          type: string
+          description: '`PER_CLIENT` or `SYSTEM_WIDE`'
+        defaultClass:
+          type: string
+          description: One of `classOptions`, trimmed
+        recentDays:
+          type: integer
+          description: Days, from 1 to 3,650
+    NextDocumentNumberRaise:
+      type: object
+      description: '**Raise...**: the number the next document gets'
+      additionalProperties: false
+      required: [to]
+      properties:
+        to:
+          type: integer
+          format: int64
+          description: 'Above the next doc # now, and at most 999,999,999,999'
+    NextDocumentNumber:
+      type: object
+      description: The number the next document gets
+      additionalProperties: false
+      required: [nextDocumentNumber]
+      properties:
+        nextDocumentNumber:
+          type: integer
+          format: int64
+    AccessSettings:
+      type: object
+      description: |
+        Settings > Passwords and Sessions, as stored, each setting
+        LogicalDOC's file lacks as LogicalDOC applies it
+      additionalProperties: false
+      required: [minLength, upper, lower, digit, symbol, expireDays, refuseUsedBefore, offerForgot, checkAtSignIn,
+        idleMinutes, deviceIdleDays, deviceMaxDays, recheckMinutes, apiOrigins]
+      properties:
+        minLength:
+          type: integer
+          description: Characters, a password's minimum length; a save takes 8 to 64
+        upper:
+          type: boolean
+          description: Whether a password must include an upper-case letter
+        lower:
+          type: boolean
+          description: Whether it must include a lower-case letter
+        digit:
+          type: boolean
+          description: Whether it must include a digit
+        symbol:
+          type: boolean
+          description: Whether it must include a symbol
+        expireDays:
+          type: integer
+          description: Days after which a password expires, 0 for never; a save takes 0 to 3,650
+        refuseUsedBefore:
+          type: boolean
+          description: Whether a password used before is refused
+        offerForgot:
+          type: boolean
+          description: |
+            Whether the sign-in page offers **Forgot Your Password?**, which
+            it does only while outgoing email is set up too
+        checkAtSignIn:
+          type: boolean
+          description: |
+            Only shown, never saved: whether a person whose password no
+            longer meets the rules must choose a new one at their next
+            sign-in. While it's true, the page says before Save that
+            tightening a rule asks those people for a new password
+        idleMinutes:
+          type: integer
+          description: |
+            Minutes a browser may be left idle before it's signed out; a
+            save takes 5 or more. 0 when LogicalDOC signs nobody out, which
+            a save refuses
+        deviceIdleDays:
+          type: integer
+          description: Days a device's sign-in may go unused before it expires; a save takes 1 to 3,650
+        deviceMaxDays:
+          type: integer
+          description: |
+            Days a device's sign-in lasts at most; a save takes 1 to 3,650,
+            and not fewer than `deviceIdleDays`
+        recheckMinutes:
+          type: integer
+          description: Minutes after which a provider sign-in is checked again; a save takes 1 or more
+        apiOrigins:
+          type: array
+          description: The other sites allowed to call the API, each `https://host` or `https://host:port`
+          items:
+            type: string
+    AccessSettingsChange:
+      type: object
+      description: Settings > Passwords and Sessions as its Save sends it; `checkAtSignIn` isn't in it
+      additionalProperties: false
+      required: [minLength, upper, lower, digit, symbol, expireDays, refuseUsedBefore, offerForgot, idleMinutes,
+        deviceIdleDays, deviceMaxDays, recheckMinutes, apiOrigins]
+      properties:
+        minLength:
+          type: integer
+          description: Characters, from 8 to 64
+        upper:
+          type: boolean
+        lower:
+          type: boolean
+        digit:
+          type: boolean
+        symbol:
+          type: boolean
+        expireDays:
+          type: integer
+          description: Days, from 0 (never) to 3,650
+        refuseUsedBefore:
+          type: boolean
+        offerForgot:
+          type: boolean
+        idleMinutes:
+          type: integer
+          description: Minutes, 5 or more
+        deviceIdleDays:
+          type: integer
+          description: Days, from 1 to 3,650
+        deviceMaxDays:
+          type: integer
+          description: Days, from 1 to 3,650, and not fewer than `deviceIdleDays`
+        recheckMinutes:
+          type: integer
+          description: Minutes, 1 or more
+        apiOrigins:
+          type: array
+          description: One origin each, trimmed; a blank one is dropped
+          items:
+            type: string
+    DocumentSettings:
+      type: object
+      description: Settings > Documents, as stored and as its Save sends it
+      additionalProperties: false
+      required: [largestFileMb, refusedTypes, previewLargestMb, copyMaxDocuments, zipMaxDocuments, zipMaxBytes,
+        removedDays]
+      properties:
+        largestFileMb:
+          type: integer
+          description: MB, the largest file an upload takes; a save takes 1 or more
+        refusedTypes:
+          type: array
+          description: |
+            The file types an upload refuses, each its extension in lower
+            case without the dot, such as `exe`; none for none
+          items:
+            type: string
+        previewLargestMb:
+          type: integer
+          description: MB, the largest Office file to preview; 0 for no limit
+        copyMaxDocuments:
+          type: integer
+          description: Documents, the most **Copy To...** copies at once; a save takes 1 or more
+        zipMaxDocuments:
+          type: integer
+          description: Documents, the most **Download as ZIP** puts in one ZIP; a save takes 1 or more
+        zipMaxBytes:
+          type: integer
+          format: int64
+          description: Bytes, the most of files **Download as ZIP** puts in one ZIP; a save takes 1 or more
+        removedDays:
+          type: integer
+          description: Days removed items can still be restored; a save takes 1 to 365
+    EmailKind:
+      type: string
+      description: '`smtp`, a mail server, or `microsoft365`, which signs in with an app registered for Healdan'
+      enum: [smtp, microsoft365]
+    EmailSecurity:
+      type: string
+      description: How the connection to the mail server is secured
+      enum: [none, starttls, tls, ssl]
+    EmailSettings:
+      type: object
+      description: |
+        Settings > Email, as stored: no secret, only whether each is
+        stored
+      additionalProperties: false
+      required: [kind, host, port, security, username, hasPassword, sender, clientId, hasClientSecret, clientTenant,
+        setUp]
+      properties:
+        kind:
+          $ref: '#/components/schemas/EmailKind'
+        host:
+          type: string
+          description: The mail server's address
+          examples: [smtp.firm.example]
+        port:
+          type: integer
+          description: The mail server's port, from 1 to 65535
+        security:
+          $ref: '#/components/schemas/EmailSecurity'
+        username:
+          type: string
+          description: The mail server's username; empty for none
+        hasPassword:
+          type: boolean
+          description: Whether the mail server's password is stored; never the password
+        sender:
+          type: string
+          description: The From address
+          examples: [office@firm.example]
+        clientId:
+          type: string
+          description: Microsoft 365's client ID; empty for none
+        hasClientSecret:
+          type: boolean
+          description: Whether Microsoft 365's client secret is stored; never the secret
+        clientTenant:
+          type: string
+          description: Microsoft 365's tenant; empty for none
+        setUp:
+          type: boolean
+          description: |
+            Whether outgoing email is set up, for the page's banner: a mail
+            server other than this machine, a From address an administrator
+            set, and LogicalDOC sending email
+    EmailSettingsChange:
+      type: object
+      description: |
+        Settings > Email as its Save sends it, with the secrets typed. Text
+        left out is empty, and text is trimmed
+      additionalProperties: false
+      required: [port]
+      properties:
+        kind:
+          type: string
+          description: '`smtp` or `microsoft365`'
+        host:
+          type: string
+          description: At most 255 characters, with no space
+        port:
+          type: integer
+          description: From 1 to 65535
+        security:
+          type: string
+          description: '`none`, `starttls`, `tls` or `ssl`'
+        username:
+          type: string
+          description: Needed for Microsoft 365, the mailbox Healdan sends from
+        password:
+          type: [string, 'null']
+          description: |
+            Write-only: the mail server's new password. Left out, null or
+            empty keeps the one stored
+        sender:
+          type: string
+          description: The From address, one plain email address
+        clientId:
+          type: string
+          description: Needed for Microsoft 365
+        clientSecret:
+          type: [string, 'null']
+          description: |
+            Write-only: Microsoft 365's new client secret. Left out, null or
+            empty keeps the one stored; needed for Microsoft 365 when none
+            is
+        clientTenant:
+          type: string
+          description: Needed for Microsoft 365
+    TestEmail:
+      type: object
+      description: What became of **Send Test Email**
+      additionalProperties: false
+      required: [to, sent, answer]
+      properties:
+        to:
+          type: string
+          description: The address it went to, the administrator's own
+        sent:
+          type: boolean
+          description: Whether the mail server took it
+        answer:
+          type: [string, 'null']
+          description: |
+            When it didn't, what the mail server or the sending answered,
+            at most 1,000 characters, each stored secret replaced by
+            `[hidden]`; null when it was sent

@@ -443,6 +443,64 @@ public class AdminSignInResourceTest extends ApiTestCase {
 		assertEquals(2, records().size());
 	}
 
+	// Turn On and Turn Off
+
+	/** They change enabled alone, so a page read before another administrator's save can't undo it */
+	@Test
+	public void testTurnOffAndOn() throws Exception {
+		ok(put(PROVIDERS + "/entra").webSession(web).json(added(SECRET)).send());
+		// Another administrator's change since this page was read
+		ok(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("label", "Sign In with Contoso")
+				.with("groups", List.of())).send());
+		jdbc().update("delete from hd_admin_event");
+
+		ApiResponse response = post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled",
+				false)).send();
+
+		JsonNode off = ok(response).json();
+		assertFalse(off.path("enabled").booleanValue());
+		assertEquals("Sign In with Contoso", off.path("label").textValue());
+		assertEquals(0, off.path("groups").size());
+		assertTrue(off.path("hasSecret").booleanValue());
+		assertEquals(SECRET, SignInProviders.get().secret("entra"));
+		assertNoSecret(response.text(), SECRET);
+		assertEquals(off, ok(get(PROVIDERS + "/entra").webSession(web).send()).json());
+		assertEquals(List.of("sign-in-provider.changed"), actions(SignInAdministrationKinds.PROVIDER));
+		assertEquals("{\"enabled\":{\"before\":\"true\",\"after\":\"false\"}}",
+				PeopleFixtures.detail("sign-in-provider.changed"));
+
+		// The same again changes nothing, and isn't recorded
+		assertFalse(ok(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", false))
+				.send()).json().path("enabled").booleanValue());
+		assertEquals(1, records().size());
+		assertTrue(ok(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", true))
+				.send()).json().path("enabled").booleanValue());
+		assertEquals(2, records().size());
+
+		// The body, the provider, the member, then the rules
+		assertProblem(post(PROVIDERS + "/entra/enabled").webSession(web).json("[]").send(), 400, "bad-request", null);
+		assertProblem(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", "yes"))
+				.send(), 400, "bad-request", null);
+		assertProblem(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", true)
+				.with("label", "x")).send(), 400, "bad-request", null);
+		assertProblem(post(PROVIDERS + "/ghost/enabled").webSession(web).json(new Body().with("enabled", true))
+				.send(), 404, "not-found", null);
+		assertFields(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body()).send(), "enabled:required");
+		try {
+			// A stored value that no longer passes its rule refuses Turn On, as the page's Save would be refused
+			SignInTestHooks.allowHttp(true);
+			ok(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("enabled", false)
+					.with("issuer", "http://keycloak:8080/realms/healdan")).send());
+			SignInTestHooks.allowHttp(false);
+			assertProblem(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", true))
+					.send(), 409, "refused", "The issuer address must start with https://.");
+			assertFalse(SignInProviders.get().find("entra").orElseThrow().enabled());
+		} finally {
+			SignInTestHooks.allowHttp(false);
+		}
+		assertEquals(3, records().size());
+	}
+
 	// Linked People, and Unlink Everyone
 
 	@Test
@@ -642,7 +700,8 @@ public class AdminSignInResourceTest extends ApiTestCase {
 				put(SIGN_IN + "/order").json(new Body().with("ids", List.of("entra"))),
 				post(PROVIDERS).json(new Body().with("id", "auth").with("preset", "authentik")),
 				get(PROVIDERS + "/entra"), put(PROVIDERS + "/entra").json(provider(ROUTE_SECRET)),
-				post(PROVIDERS + "/entra/check"), get(PROVIDERS + "/entra/linked"),
+				post(PROVIDERS + "/entra/check"), post(PROVIDERS + "/entra/enabled").json(new Body().with("enabled",
+						false)), get(PROVIDERS + "/entra/linked"),
 				post(USERS + "/" + userId + "/unlink"), post(PROVIDERS + "/entra/unlink-all"),
 				delete(PROVIDERS + "/entra")));
 	}

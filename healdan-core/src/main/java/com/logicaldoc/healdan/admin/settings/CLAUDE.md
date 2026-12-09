@@ -1,6 +1,6 @@
 # admin.settings (healdan-core)
 
-The Admin app's Settings pages' services (Admin app Stage 2 spec §6.2, §7.3 to §7.6, §8).
+The Admin app's Settings pages' services (Admin app Stage 2 spec §6.2, §7.3 to §7.6, §8). Their routes are `healdan-api`'s `AdminSettingsResource` (its package's `CLAUDE.md`), which calls them with no transaction open, as `SettingsSave` must not join one.
 
 - A page's service adds no rule where a class owns one: the rules both it and the Classic Interface's Healdan Settings (`web.HealdanSettingsServiceImpl`) apply, with their words, are `setting.SettingRules` (labels, numbering mode's spelling, default Class, Recent window, next doc #, removed days, a device sign-in's days, the API's origins, and `labelMatterAttribute`, which a saved label calls); the numbering clash is `MatterNumbering.checkMode`, re-checked by `setMode` in the save's transaction; the next doc # is `DocNumberCounter`'s. A rule only a page has (Documents' file limits and types) lives in its service.
 - A save checks every field first and throws one `admin.FieldRefusal` listing each refused field (name as the record field, code, sentence), which the route turns into `422 validation`; nothing is written then. Labels, the default Class and refused types are stripped first.

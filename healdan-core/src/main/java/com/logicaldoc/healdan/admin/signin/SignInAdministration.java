@@ -431,6 +431,56 @@ public class SignInAdministration {
 	}
 
 	/**
+	 * Turn On and Turn Off: changes whether people can sign in through a provider, and nothing else. The provider is
+	 * read as stored, under {@link SignInProviders}' lock, and saved with only {@code enabled} changed, through
+	 * {@link SignInProviders#save(SignInProvider, String, boolean)}, which checks every stored value again as the
+	 * page's Save would, and keeps the secret, so the last Check stays. So a page read before another administrator's
+	 * change can't undo it. Recorded as a save that changed only {@code enabled} is; one that changes nothing isn't.
+	 *
+	 * @param id the provider's id
+	 * @param enabled whether people can sign in through it
+	 * @param base where the redirect address starts, for the request
+	 * @param actor who turns it on or off
+	 * @return the provider's page as saved
+	 * @throws PersistenceException error at data layer
+	 * @throws HealdanRuleException if there is no such provider, in the words a save of a removed provider's page
+	 *         gives, or as {@link SignInProviders#save} refuses a stored value that no longer passes its rule, such as
+	 *         a plain {@code http://} issuer the server no longer takes
+	 */
+	public ProviderDetail setEnabled(String id, boolean enabled, RedirectBase base, User actor)
+			throws PersistenceException {
+		Objects.requireNonNull(base, "base");
+		Objects.requireNonNull(actor, "actor");
+		// The save's lock, held to the commit, so the provider read is the one saved, and a remove can't come between
+		synchronized (providers) {
+			try {
+				inTransaction(() -> {
+					SignInProvider before = providers.find(id).orElseThrow(() -> new HealdanRuleException(REMOVED));
+					if (before.enabled() == enabled)
+						return null;
+					// No secret typed: the stored one is kept, and with it the last Check
+					providers.save(new SignInProvider(before.id(), before.preset(), before.label(), enabled,
+							before.issuer(), before.clientId(), before.hasSecret(), before.identityClaim(),
+							before.usernameClaim(), before.emailClaim(), before.groupsClaim(), before.linkByEmail()),
+							null, false);
+					SignInProvider after = providers.find(id).orElseThrow();
+					Map<String, Change> changes = new LinkedHashMap<>();
+					changed(changes, "enabled", String.valueOf(before.enabled()), String.valueOf(after.enabled()));
+					if (!changes.isEmpty())
+						events.record(new AdminEvent(AdminArea.SIGN_IN, "sign-in-provider.changed", TARGET_KIND, null,
+								id, changes), actor);
+					return null;
+				});
+			} finally {
+				// As a save does: the next sign-in fetches the discovery document again
+				client.forget(id);
+			}
+			// Under the lock, which a remove takes too, so the provider just saved is there to read
+			return provider(id, base);
+		}
+	}
+
+	/**
 	 * Removes a provider nobody is linked to, as {@link SignInProviders#remove} does: its settings, its last Check
 	 * among them, and its group map go.
 	 *

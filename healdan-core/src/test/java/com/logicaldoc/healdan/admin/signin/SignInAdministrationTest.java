@@ -455,6 +455,88 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(before + 1, eventCount());
 	}
 
+	/**
+	 * Turn On and Turn Off change enabled alone, from the provider as stored, so they can't undo another
+	 * administrator's change made since the page was read, and keep the secret and the last Check
+	 */
+	@Test
+	public void testSetEnabledChangesOnlyEnabled() throws Exception {
+		service().save("entra", entra(SECRET), false, BASE, admin);
+		// Another administrator's change since this page was read
+		ProviderDraft other = new ProviderDraft("Sign In with Contoso", true, ISSUER, "client-1", null, "oid", "upn",
+				"mail", "roles", false, List.of(), "entra");
+		service().save("entra", other, false, BASE, admin);
+		String checked = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString();
+		settings().set("signin.entra.checked", checked);
+		settings().set("signin.entra.checked.ok", "true");
+		String sealed = settings().get(SignInProviders.secretKey("entra"));
+		int before = eventCount();
+
+		ProviderDetail off = service().setEnabled("entra", false, BASE, admin);
+
+		assertFalse(off.enabled());
+		assertEquals(off, service().provider("entra", BASE));
+		assertEquals("Sign In with Contoso", off.label());
+		assertEquals("upn", off.usernameClaim());
+		assertEquals("mail", off.emailClaim());
+		assertEquals("roles", off.groupsClaim());
+		assertFalse(off.linkByEmail());
+		assertEquals(List.of(), off.groups());
+		assertTrue(off.hasSecret());
+		assertEquals(sealed, settings().get(SignInProviders.secretKey("entra")));
+		assertEquals(SECRET, SignInProviders.get().secret("entra"));
+		// The last Check was of the same connection, so it stays
+		assertEquals(checked, settings().get("signin.entra.checked"));
+		assertEquals(Boolean.TRUE, off.checkedOk());
+		assertNowhere(SECRET, off);
+		List<String> events = events();
+		assertEquals(before + 1, events.size());
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra "
+				+ "{\"enabled\":{\"before\":\"true\",\"after\":\"false\"}}", events.get(events.size() - 1));
+
+		// Off again changes nothing, and isn't recorded
+		assertFalse(service().setEnabled("entra", false, BASE, admin).enabled());
+		assertEquals(before + 1, eventCount());
+
+		// And on again
+		assertTrue(service().setEnabled("entra", true, BASE, admin).enabled());
+		assertTrue(SignInProviders.get().find("entra").orElseThrow().enabled());
+		events = events();
+		assertEquals(before + 2, events.size());
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra "
+				+ "{\"enabled\":{\"before\":\"false\",\"after\":\"true\"}}", events.get(events.size() - 1));
+		assertEquals(checked, settings().get("signin.entra.checked"));
+	}
+
+	/**
+	 * Turn On is refused as a save of the stored values would be, as Turn On through the page's Save is: here a plain
+	 * http:// issuer kept from when the server took one
+	 */
+	@Test
+	public void testSetEnabledIsRefusedAsASaveOfTheStoredValues() throws Exception {
+		SignInTestHooks.allowHttp(true);
+		service().save("entra", new ProviderDraft("Sign In", false, "http://login.fake.example/v2.0", "client-1",
+				SECRET, "oid", "preferred_username", "email", "groups", true, List.of(), "entra"), false, BASE, admin);
+		SignInTestHooks.allowHttp(false);
+		int before = eventCount();
+
+		assertEquals("The issuer address must start with https://.",
+				assertThrows(HealdanRuleException.class, () -> service().setEnabled("entra", true, BASE, admin))
+						.getMessage());
+
+		assertFalse(SignInProviders.get().find("entra").orElseThrow().enabled());
+		assertEquals(before, eventCount());
+	}
+
+	@Test
+	public void testSetEnabledRefusesAProviderThatDoesntExist() {
+		assertEquals("That provider doesn't exist. Someone may have removed it meanwhile.",
+				assertThrows(HealdanRuleException.class, () -> service().setEnabled("entra", true, BASE, admin))
+						.getMessage());
+		assertEquals(List.of(), settings().names("signin.entra."));
+		assertEquals(0, eventCount());
+	}
+
 	@Test
 	public void testSaveWithTheKeyMissingAsksForANewKey() throws Exception {
 		service().save("entra", entra(SECRET), false, BASE, admin);
