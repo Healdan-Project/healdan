@@ -13,6 +13,7 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentListener;
+import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.core.security.user.User;
@@ -67,9 +68,15 @@ public class ProfileDocumentListener implements DocumentListener {
 		 */
 		ListWords words = ListWords.get();
 		words.share();
-		words.follow(document);
+		boolean followed = words.follow(document);
 		stampInMatter(document, transaction, dictionary);
-		words.follow(document);
+		followed |= words.follow(document);
+		/*
+		 * Read before a rename, so indexed meanwhile with the old word, as the Indexer's own store is (it indexes, writes
+		 * INDEXED with JDBC over the rename's mark, then stores): indexed again
+		 */
+		if (followed && document.getIndexed() == IndexingStatus.INDEXED)
+			document.setIndexingStatus(IndexingStatus.TO_INDEX);
 	}
 
 	private static void stampInMatter(Document document, DocumentHistory transaction, Map<String, Object> dictionary)

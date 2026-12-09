@@ -260,7 +260,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 				"name:name-taken");
 		assertFields(post(SUBCLASSES + "?class=Pleadings").webSession(web).json(name("SUB1")).send(),
 				"name:name-taken");
-		assertFields(post(CLASSES).webSession(web).json(name("x".repeat(256))).send(), "name:too-long");
+		assertFields(post(CLASSES).webSession(web).json(name("x".repeat(236))).send(), "name:too-long");
 		// 409
 		assertProblem(delete(CLASSES + "?class=Docs").webSession(web).send(), 409, "is-default", null);
 		assertProblem(put(CLASSES + "/order").webSession(web).json(names("Docs", "Letters")).send(), 409, "refused",

@@ -72,8 +72,12 @@ public class ClassOptions {
 	/** The form's field a name refusal names */
 	static final String NAME_FIELD = "name";
 
-	/** The option column's length ({@code ld_extoption.ld_value}), in characters as PostgreSQL counts them */
-	static final int MAX_LENGTH = 255;
+	/**
+	 * The longest name, in characters as PostgreSQL counts them: the option column's length
+	 * ({@code ld_extoption.ld_value}, 255) less room for the {@code .<id>} (up to 20 characters) LogicalDOC adds to a
+	 * removed option's value, so a word of any length the page takes can be removed
+	 */
+	static final int MAX_LENGTH = 235;
 
 	static final String CLASS_ADDED = "class.added";
 
@@ -151,12 +155,13 @@ public class ClassOptions {
 		List<AttributeOption> subclasses = options().findByAttribute(setId, SUBCLASS);
 		Map<String, Long> documents = rows.documentsByWord(CLASS, null);
 		Set<String> held = rows.heldWords(CLASS);
+		String defaultClass = firm.defaultClass();
 		List<ClassRow> list = new ArrayList<>();
 		for (AttributeOption option : options().findByAttribute(setId, CLASS)) {
 			String name = option.getValue();
 			int count = (int) subclasses.stream().filter(s -> name.equals(s.getCategory())).count();
 			list.add(new ClassRow(name, option.getPosition(), count, documents.getOrDefault(name, 0L),
-					firm.isDefaultClass(name), held.contains(name)));
+					name.equals(defaultClass), held.contains(name)));
 		}
 		return list;
 	}
@@ -240,6 +245,7 @@ public class ClassOptions {
 	 */
 	public void addSubclass(String className, String name, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
+		checkFirst(className, null, true, name);
 		change(() -> {
 			long setId = setId();
 			AttributeOption docClass = classOption(setId, className);
@@ -275,6 +281,7 @@ public class ClassOptions {
 	 */
 	public void renameClass(String from, String to, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
+		checkFirst(from, null, true, to);
 		settingsSave.alone(() -> {
 			change(() -> {
 				long setId = setId();
@@ -326,6 +333,7 @@ public class ClassOptions {
 	 */
 	public void renameSubclass(String className, String from, String to, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
+		checkFirst(className, from, true, to);
 		change(() -> {
 			long setId = setId();
 			String docClass = classOption(setId, className).getValue();
@@ -365,6 +373,7 @@ public class ClassOptions {
 	 */
 	public void removeClass(String name, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
+		checkFirst(name, null, false, null);
 		settingsSave.alone(() -> {
 			change(() -> {
 				long setId = setId();
@@ -404,6 +413,7 @@ public class ClassOptions {
 	 */
 	public void removeSubclass(String className, String name, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
+		checkFirst(className, name, false, null);
 		change(() -> {
 			long setId = setId();
 			String docClass = classOption(setId, className).getValue();
@@ -453,6 +463,7 @@ public class ClassOptions {
 	 */
 	public void orderSubclasses(String className, List<String> names, User actor) throws PersistenceException {
 		Objects.requireNonNull(actor, "actor");
+		checkFirst(className, null, false, null);
 		change(() -> {
 			long setId = setId();
 			String docClass = classOption(setId, className).getValue();
@@ -482,6 +493,27 @@ public class ClassOptions {
 		return new WordUse(held[0], held[1], named[0], held[2] + named[1]);
 	}
 
+	/**
+	 * Checks what a change names, and a name it gives, before it waits for the lists' lock, in the admin API's order
+	 * ({@code 404}, then {@code 422}, then a {@code 409} such as {@link Busy}); the change checks them again under the
+	 * lock, as another change may come between
+	 *
+	 * @param className the Class it acts on
+	 * @param subclass the Subclass it acts on, or null
+	 * @param naming whether it gives a name
+	 * @param name the name it gives, as sent
+	 */
+	private void checkFirst(String className, String subclass, boolean naming, String name)
+			throws PersistenceException {
+		long setId = setId();
+		String docClass = classOption(setId, className).getValue();
+		if (subclass != null)
+			find(options().findByAttributeAndCategory(setId, SUBCLASS, docClass), subclass)
+					.orElseThrow(() -> noSubclass(docClass, subclass));
+		if (naming)
+			name(name);
+	}
+
 	/** A change: one transaction, under the lists' lock, taken first */
 	@FunctionalInterface
 	private interface Work {
@@ -491,7 +523,7 @@ public class ClassOptions {
 	private void change(Work work) throws PersistenceException {
 		Transactions.run(transactions, () -> {
 			if (!words.tryHoldForChange())
-				throw new Busy();
+				throw new Busy(words.heldByAnotherChange() ? Busy.CHANGING : Busy.MESSAGE);
 			work.run();
 			Runnable seam = beforeCommit;
 			if (seam != null)

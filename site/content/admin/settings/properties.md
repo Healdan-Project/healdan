@@ -30,7 +30,7 @@ counting those in the Trash. The Default Class, the one a document gets when its
 **Default**. Click a Class's name to show its Subclasses on the right, under **Subclasses of** and the Class's name,
 with how many documents hold each.
 
-- **Add Class** and **Add Subclass** ask for a **Name**, at most 255 characters, which goes at the end of its list.
+- **Add Class** and **Add Subclass** ask for a **Name**, at most 235 characters, which goes at the end of its list.
   Names are compared without regard to case or to spaces at either end, and a Class's name must be unlike every other
   Class's. **A Subclass's name must be unlike every Subclass's, whatever its Class:** two Classes can't each have a
   Subclass called "General", as LogicalDOC keeps every Class's Subclasses in one list.
@@ -67,7 +67,9 @@ Healdan keeps every document, folder and search folder holding a word its lists 
   remembers a rename only while it runs, so after a restart such a form is refused on the word's field, and the person
   chooses again.
 - **A change waits for filings already on their way,** up to 3 seconds. If people go on filing throughout, nothing
-  changes, and the page says "People are filing just now, so nothing was changed. Try again in a moment.". Try it
+  changes, and the page says "People are filing just now, so nothing was changed. Try again in a moment.", or, when
+  it's another administrator's change that's on its way, "Another change of the properties is being made just now, so
+  nothing was changed. Try again in a moment.". Try it
   again. On a firm that files all the time the page can say it again and again: keep trying, or make the change out
   of hours.
 - **A filing that comes while a list is changing waits** until the change is done, up to 30 seconds, and then files
@@ -80,7 +82,7 @@ Healdan keeps every document, folder and search folder holding a word its lists 
 The properties your firm adds, with their **Kind**, a List's **Choices** and how many documents hold a value
 (**Documents With a Value**). The tab's name counts them.
 
-- **Add Property** asks for the **Name** people see, at most 255 characters and unlike every other property's, the
+- **Add Property** asks for the **Name** people see, at most 235 characters and unlike every other property's, the
   built-in ones' included, and a **Kind**: **Text**, **Number**, **Date**, **Yes or No**, **List** or **Person**. A List
   needs at least one choice: **Add Choice** adds a field for each (**Choice 1**, **Choice 2** and so on), each unlike
   the others.

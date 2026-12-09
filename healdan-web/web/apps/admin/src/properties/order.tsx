@@ -39,20 +39,34 @@ export interface Ordering {
  * A list put in a new order by dragging a row onto another, or by each row's Move Up and Move Down, which the keyboard
  * and a single pointer reach (Sign-In's pattern): each move is sent at once (`send`, which answers the ids in the order the
  * server now has), the moves held meanwhile, and said as it's done, the focus kept on the button moved once the rows are
- * drawn in the new order.
+ * drawn in the new order. `scope` names the list the rows are of where one hook serves several (a Class's Subclasses):
+ * a refusal, and the focus a move would put back, belong to the list it was of, and go when another is shown.
  */
-export function useOrdering(ids: readonly string[], nameOf: (id: string) => string, send: (next: string[]) => Promise<string[]>): Ordering {
+export function useOrdering(
+  ids: readonly string[],
+  nameOf: (id: string) => string,
+  send: (next: string[]) => Promise<string[]>,
+  scope?: string,
+): Ordering {
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<unknown>()
+  const [failure, setFailure] = useState<{ error: unknown; scope?: string }>()
   const [dragging, setDragging] = useState<string>()
   const [over, setOver] = useState<string>()
-  const moved = useRef<{ id: string; direction: Direction; order: string[] }>(undefined)
+  const moved = useRef<{ id: string; direction: Direction; order: string[]; scope?: string }>(undefined)
   const buttons = useRef(new Map<string, HTMLButtonElement>())
+
+  // Another list shown: the last one's refusal goes (set while drawing, as React adjusts state to a changed prop)
+  const [shownScope, setShownScope] = useState(scope)
+  if (shownScope !== scope) {
+    setShownScope(scope)
+    setFailure(undefined)
+  }
 
   // After every render, until the rows are in the move's order
   useEffect(() => {
     const move = moved.current
-    if (move === undefined || busy || move.order.join('\u0000') !== ids.join('\u0000')) return
+    if (move !== undefined && move.scope !== scope) moved.current = undefined
+    if (move === undefined || move.scope !== scope || busy || move.order.join('\u0000') !== ids.join('\u0000')) return
     moved.current = undefined
     const index = ids.indexOf(move.id)
     // At the top or the bottom its button is greyed, so the focus goes to the other
@@ -68,9 +82,9 @@ export function useOrdering(ids: readonly string[], nameOf: (id: string) => stri
     try {
       const saved = await send(next)
       toast(t('admin.settings.properties.moved', { name: nameOf(id), position: saved.indexOf(id) + 1, count: saved.length }))
-      if (direction !== undefined) moved.current = { id, direction, order: saved }
+      if (direction !== undefined) moved.current = { id, direction, order: saved, scope }
     } catch (error) {
-      setFailure(error)
+      setFailure({ error, scope })
     } finally {
       setBusy(false)
     }
@@ -78,7 +92,7 @@ export function useOrdering(ids: readonly string[], nameOf: (id: string) => stri
 
   return {
     busy,
-    failure,
+    failure: failure !== undefined && failure.scope === scope ? failure.error : undefined,
     move: (id, direction) => {
       const index = ids.indexOf(id)
       void order(movedTo(ids, id, direction === 'up' ? index - 1 : index + 1), id, direction)

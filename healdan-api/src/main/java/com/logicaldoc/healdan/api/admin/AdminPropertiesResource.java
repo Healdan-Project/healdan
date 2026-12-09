@@ -19,6 +19,7 @@ import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.properties.BuiltIn;
 import com.logicaldoc.healdan.admin.properties.Busy;
 import com.logicaldoc.healdan.admin.properties.ChoiceEdit;
+import com.logicaldoc.healdan.admin.properties.ChoiceRow;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.ClassRow;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
@@ -405,9 +406,16 @@ public class AdminPropertiesResource {
 		for (ClassRow row : classes().classes())
 			classList.add(ClassView.of(row, subclasses.getOrDefault(row.name(), List.of())));
 		List<CustomView> customList = new ArrayList<>();
-		for (CustomProperty property : custom().list())
-			customList.add(CustomView.of(property,
-					property.kind() == PropertyKind.LIST ? custom().choices(property.name()) : List.of()));
+		for (CustomProperty property : custom().list()) {
+			List<ChoiceRow> choices;
+			try {
+				choices = property.kind() == PropertyKind.LIST ? custom().choices(property.name()) : List.of();
+			} catch (NotFound gone) {
+				// Removed by another administrator since the list was read: the page as it is now hasn't it
+				continue;
+			}
+			customList.add(CustomView.of(property, choices));
+		}
 		return new PropertiesPage(classList, customList, custom().builtIn().stream().map(BuiltInView::of).toList());
 	}
 

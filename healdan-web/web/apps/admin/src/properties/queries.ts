@@ -111,8 +111,8 @@ export function kindLabel(kind: A['CustomPropertyKind']): string {
 
 export const KINDS: A['CustomPropertyKind'][] = ['TEXT', 'NUMBER', 'DATE', 'YES_NO', 'LIST', 'PERSON']
 
-/** The longest a name may be, in characters as the server counts them (code points) */
-export const NAME_MAX = 255
+/** The longest a name may be, in characters as the server counts them (code points): ClassOptions.MAX_LENGTH */
+export const NAME_MAX = 235
 
 /** Whether a name is longer than the server takes */
 export function tooLong(name: string): boolean {

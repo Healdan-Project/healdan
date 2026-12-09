@@ -18,6 +18,10 @@ public class Busy extends HealdanRuleException {
 	/** What the administrator reads when people filing held the lists throughout */
 	public static final String MESSAGE = "People are filing just now, so nothing was changed. Try again in a moment.";
 
+	/** What the administrator reads when another administrator's change of a list held the lists throughout */
+	public static final String CHANGING = "Another change of the properties is being made just now, so nothing was "
+			+ "changed. Try again in a moment.";
+
 	/**
 	 * What the administrator reads when another save of the profile's template held it throughout: the Classic
 	 * Interface's Healdan Settings saving the matter's label
@@ -35,7 +39,7 @@ public class Busy extends HealdanRuleException {
 	}
 
 	/**
-	 * @param message what held the change, {@link #MESSAGE} or {@link #SAVING}
+	 * @param message what held the change, {@link #MESSAGE}, {@link #CHANGING} or {@link #SAVING}
 	 */
 	public Busy(String message) {
 		super(message);

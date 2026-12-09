@@ -181,7 +181,14 @@ public class FirmSettingsService {
 	 * @return true if it's the Default Class
 	 */
 	public boolean isDefaultClass(String docClass) {
-		return Objects.equals(docClass, settings.defaultClass());
+		return Objects.equals(docClass, defaultClass());
+	}
+
+	/**
+	 * @return the Default Class, read once for a whole list
+	 */
+	public String defaultClass() {
+		return settings.defaultClass();
 	}
 
 	/**

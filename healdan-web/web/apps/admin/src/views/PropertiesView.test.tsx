@@ -272,6 +272,17 @@ describe('Settings > Properties: Classes and Subclasses', () => {
     await waitFor(() => expect(document.activeElement).toBe(within(table('Classes')).getByRole('button', { name: 'Move Research Up' })))
   })
 
+  it("says a Subclass order's refusal under its own Class only", async () => {
+    const refused = "Class Correspondence's Subclass list has changed since the page was loaded. Reload it and try again."
+    await openProperties('/settings/properties', { 'PUT /v1/admin/properties/subclasses/order': problem(409, 'refused', refused) })
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Correspondence' }))
+    within(table('Subclasses of Correspondence')).getByRole('button', { name: 'Move Letter Out Up' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await within(main()).findByText(refused)).toBeTruthy()
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Agreements' }))
+    await waitFor(() => expect(within(main()).queryByText(refused)).toBeNull())
+  })
+
   it('moves a Subclass by dragging its row onto another', async () => {
     const server = propertiesRoutes()
     const orders = recording(server['PUT /v1/admin/properties/subclasses/order'] as (r: Sent) => unknown)

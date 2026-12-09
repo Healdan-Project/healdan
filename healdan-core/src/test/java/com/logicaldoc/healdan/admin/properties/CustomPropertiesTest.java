@@ -176,7 +176,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 		assertFields(() -> properties.add("  ", PropertyKind.TEXT, null, admin), "name:required");
 		assertFields(() -> properties.add(null, PropertyKind.TEXT, null, admin), "name:required");
-		assertFields(() -> properties.add("x".repeat(256), PropertyKind.TEXT, null, admin), "name:too-long");
+		assertFields(() -> properties.add("x".repeat(236), PropertyKind.TEXT, null, admin), "name:too-long");
 		FieldRefusal cantKeep = assertFields(() -> properties.add("a\u0000b", PropertyKind.TEXT, null, admin),
 				"name:invalid");
 		assertTrue(cantKeep.getMessage(), cantKeep.getMessage().contains(StorableText.CANT_KEEP));
@@ -189,7 +189,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				"choices:required");
 		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("a\u0000"), admin),
 				"choices:invalid");
-		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("y".repeat(256)), admin),
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("y".repeat(236)), admin),
 				"choices:too-long");
 		// Every field at once
 		assertFields(() -> properties.add(" ", PropertyKind.LIST, List.of(), admin), "name:required",
@@ -203,8 +203,10 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		Map<String, Attribute> after = snapshot();
 		assertEquals(1, after.size() - before.size());
 		assertEquals(1, events().size());
-		// 255 characters, counted as PostgreSQL counts them
-		properties.add("\uD83D\uDCC1".repeat(255), PropertyKind.LIST, List.of("\uD83D\uDCC1".repeat(255)), admin);
+		// 235 characters, counted as PostgreSQL counts them; and the longest choice can be removed
+		CustomProperty longest = properties.add("\uD83D\uDCC1".repeat(235), PropertyKind.LIST,
+				List.of("\uD83D\uDCC1".repeat(235)), admin);
+		properties.remove(longest.name(), admin);
 	}
 
 	// Values
@@ -743,6 +745,10 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		// Filing goes on
 		createWith(correspondence, "after.txt", Map.of());
 		assertThrows(NotFound.class, () -> properties.remove("privilege", admin));
+		// Its choices are gone for good, so no later store of the set renames them again, and its name stays taken
+		assertEquals(Long.valueOf(0), jdbc.queryForObject(
+				"select count(*) from ld_extoption where ld_attribute = 'privilege'", Long.class));
+		assertEquals("privilege2", properties.add("Privilege", PropertyKind.LIST, List.of("None"), admin).name());
 	}
 
 	// Order

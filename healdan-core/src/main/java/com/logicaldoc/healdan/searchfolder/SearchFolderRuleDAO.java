@@ -84,7 +84,7 @@ public class SearchFolderRuleDAO {
 			throw ListWords.notOffered(CLASS_FIELD, docClass);
 		if (docSubclass != null && !(sameClass && Objects.equals(stored.docSubclass(), docSubclass))
 				&& !words.subclassOffered(docClass, docSubclass)
-				&& !words.held(HealdanConstants.ATTR_DOCSUBCLASS, docSubclass))
+				&& !words.heldPair(docClass, docSubclass))
 			throw ListWords.subclassNotOffered(SUBCLASS_FIELD, docClass, docSubclass);
 		int updated = jdbc.update(
 				"update hd_searchfolder set hd_days = ?, hd_onlymine = ?, hd_kind = ?, hd_docclass = ?, hd_docsubclass = ? where hd_folderid = ?",

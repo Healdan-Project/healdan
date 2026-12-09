@@ -6776,7 +6776,7 @@ paths:
       description: |
         Adds a Class at the end of the list.
 
-        - `422 validation` for `name` missing, blank, longer than 255
+        - `422 validation` for `name` missing, blank, longer than 235
           characters, holding a character Healdan can't keep, or
           `name-taken`.
         - `409 busy` while people file.
@@ -12538,7 +12538,7 @@ components:
       properties:
         name:
           type: string
-          description: Trimmed; at most 255 characters
+          description: Trimmed; at most 235 characters
     PropertyOrder:
       type: object
       description: A list in a new order
@@ -12558,7 +12558,7 @@ components:
       properties:
         label:
           type: string
-          description: The name people see, trimmed; at most 255 characters
+          description: The name people see, trimmed; at most 235 characters
         kind:
           type: string
           description: A `CustomPropertyKind`

@@ -60,6 +60,8 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
       const saved = await change('PUT', '/v1/admin/properties/subclasses/order', { names } satisfies A['PropertyOrder'], { class: current!.name })
       return saved.classes.find((one) => one.name === current!.name)?.subclasses.map((one) => one.name) ?? names
     },
+    // One hook for every Class's Subclasses: a refusal or a move's focus is the Class's it was of
+    current?.name,
   )
 
   return (

@@ -46,6 +46,7 @@ import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileTemplateLock;
+import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
@@ -133,10 +134,12 @@ public class CustomProperties {
 
 	private final JdbcTemplate jdbc;
 
+	private final CacheEvictor evictor;
+
 	@Autowired
 	public CustomProperties(ProfileSchema schema, ListWords words, WordRows rows, AdminEvents events,
 			SettingsSave settingsSave, ProfileTemplateLock templateLock, PlatformTransactionManager transactionManager,
-			DataSource dataSource) {
+			DataSource dataSource, CacheEvictor evictor) {
 		this.schema = schema;
 		this.words = words;
 		this.rows = rows;
@@ -145,6 +148,7 @@ public class CustomProperties {
 		this.templateLock = templateLock;
 		this.transactions = new TransactionTemplate(transactionManager);
 		this.jdbc = new JdbcTemplate(dataSource);
+		this.evictor = evictor;
 	}
 
 	/**
@@ -165,10 +169,23 @@ public class CustomProperties {
 		List<String> names = custom.stream().map(Map.Entry::getKey).toList();
 		Map<String, Long> documents = rows.documentsWithValue(names);
 		Set<String> held = rows.valuesHeld(names);
+		// Every List's choices in a statement per attribute set (one, the profile's, but for a List LogicalDOC's editor
+		// made on another), never one per property
+		Map<Long, List<AttributeOption>> bySet = new HashMap<>();
 		List<CustomProperty> list = new ArrayList<>();
-		for (Map.Entry<String, Attribute> entry : custom)
-			list.add(view(entry.getKey(), entry.getValue(), documents.getOrDefault(entry.getKey(), 0L),
-					held.contains(entry.getKey())));
+		for (Map.Entry<String, Attribute> entry : custom) {
+			Attribute attribute = entry.getValue();
+			List<String> choices = List.of();
+			if (PropertyKind.of(attribute) == PropertyKind.LIST) {
+				Long setId = attribute.getSetId();
+				if (!bySet.containsKey(setId))
+					bySet.put(setId, optionDao().findByAttribute(setId, null));
+				choices = bySet.get(setId).stream().filter(o -> entry.getKey().equals(o.getAttribute()))
+						.map(AttributeOption::getValue).toList();
+			}
+			list.add(new CustomProperty(entry.getKey(), label(entry.getKey(), attribute), PropertyKind.of(attribute),
+					choices, documents.getOrDefault(entry.getKey(), 0L), held.contains(entry.getKey())));
+		}
 		return list;
 	}
 
@@ -368,7 +385,14 @@ public class CustomProperties {
 			TemplateDAO.get().store(template);
 			AttributeSet set = profileSet();
 			if (Objects.equals(attribute.getSetId(), set.getId())) {
-				optionDao().deleteBySetIdAndAttribute(set.getId(), name);
+				/*
+				 * Its choices deleted for good (nothing holds them): LogicalDOC's delete only renames an option to
+				 * value.<id>, and its every later store of the set renames again each one of an attribute the set
+				 * lacks (deleteOrphaned reads deleted options too), until the value overflows its column and every
+				 * store of the set fails. The name stays taken through this removal's record (nameTaken).
+				 */
+				jdbc.update("delete from ld_extoption where ld_setid = ? and ld_attribute = ?", set.getId(), name);
+				evictor.evictAttributeOptions();
 				if (set.getTemplateAttributes().remove(name) != null)
 					AttributeSetDAO.get().store(set);
 			}
@@ -461,8 +485,9 @@ public class CustomProperties {
 
 	/**
 	 * @return true if the name is a built-in property's, or anything holds or held it: any template's or attribute
-	 *         set's attribute, an option, a document's, folder's or version's value (empty or not), or a local mark,
-	 *         so a property never takes over the values of one removed
+	 *         set's attribute, an option, a document's, folder's or version's value (empty or not), a local mark, or a
+	 *         removed property's record (whose choices {@link #remove} deletes), so a property never takes over the
+	 *         values of one removed
 	 */
 	private boolean nameTaken(String name) {
 		if (schema.isBuiltIn(name))
@@ -475,7 +500,11 @@ public class CustomProperties {
 				    or exists (select 1 from ld_document_ext where ld_name = ?)
 				    or exists (select 1 from ld_folder_ext where ld_name = ?)
 				    or exists (select 1 from ld_version_ext where ld_name = ?)
-				""", Boolean.class, name, name, name, name, name, name, name));
+				    or exists (select 1 from hd_admin_event
+				                where hd_action = ? and hd_targetkind = ? and hd_detail like ?)
+				""", Boolean.class, name, name, name, name, name, name, name, REMOVED, TARGET,
+				// A name is [a-z0-9] only, so it needs no escaping in JSON or in a like pattern
+				"%\"name\":{\"before\":\"" + name + "\"%"));
 	}
 
 	/**
@@ -569,13 +598,14 @@ public class CustomProperties {
 	 * template; one transaction, under the lists' lock, taken first; then the template's row ({@link ProfileTemplateLock},
 	 * tried, never waited for), which every Healdan writer of the template takes before it reads it, as two stores of one
 	 * read would lose the first's change (review finding M7). Either lock held by another throughout its short wait is
-	 * {@link Busy}, nothing changed, saying which: people filing ({@link Busy#MESSAGE}), or a save of the template
+	 * {@link Busy}, nothing changed, saying which: people filing ({@link Busy#MESSAGE}), another administrator's change of a list
+	 * ({@link Busy#CHANGING}), or a save of the template
 	 * ({@link Busy#SAVING}).
 	 */
 	private void change(Transactions.Work<Void> work) throws PersistenceException {
 		settingsSave.alone(() -> Transactions.run(transactions, () -> {
 			if (!words.tryHoldForChange())
-				throw new Busy();
+				throw new Busy(words.heldByAnotherChange() ? Busy.CHANGING : Busy.MESSAGE);
 			if (!templateLock.tryHold())
 				throw new Busy(Busy.SAVING);
 			work.run();

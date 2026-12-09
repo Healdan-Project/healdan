@@ -129,6 +129,20 @@ public class ListWords {
 		return true;
 	}
 
+	/**
+	 * Says what held the lists' lock when {@link #tryHoldForChange} gave up: another change of a list, which holds it
+	 * exclusive, or people filing, who hold it shared. Read in the change's transaction; it can't fail.
+	 *
+	 * @return true if another session holds it exclusive now
+	 */
+	public boolean heldByAnotherChange() {
+		return Boolean.TRUE.equals(jdbc.queryForObject("""
+				select exists (select 1 from pg_locks
+				 where locktype = 'advisory' and mode = 'ExclusiveLock' and granted and pid <> pg_backend_pid()
+				   and database = (select oid from pg_database where datname = current_database())
+				   and ((cast(classid as bigint) << 32) | cast(objid as bigint)) = ?)""", Boolean.class, LOCK_KEY));
+	}
+
 	/** @return false if interrupted while it waited to try again */
 	private static boolean pause(Runnable seam) {
 		if (seam != null)
@@ -205,6 +219,24 @@ public class ListWords {
 			return Boolean.TRUE.equals(jdbc.queryForObject(values, Boolean.class, attribute, word, attribute, word));
 		return Boolean.TRUE.equals(jdbc.queryForObject(values + " or exists (select 1 from hd_searchfolder where %s = ?)"
 				.formatted(rule), Boolean.class, attribute, word, attribute, word, word));
+	}
+
+	/**
+	 * @param docClass a Class
+	 * @param subclass a Subclass
+	 * @return true if a document or folder holds the two together, the Trash's included, or a search folder's rule
+	 *         names them: {@link #held} for a Subclass, which is a word of its Class's list only
+	 */
+	public boolean heldPair(String docClass, String subclass) {
+		String c = HealdanConstants.ATTR_DOCCLASS;
+		String s = HealdanConstants.ATTR_DOCSUBCLASS;
+		return Boolean.TRUE.equals(jdbc.queryForObject("""
+				select exists (select 1 from ld_document_ext e join ld_document_ext c on c.ld_docid = e.ld_docid
+				                where c.ld_name = ? and c.ld_stringvalue = ? and e.ld_name = ? and e.ld_stringvalue = ?)
+				    or exists (select 1 from ld_folder_ext e join ld_folder_ext c on c.ld_folderid = e.ld_folderid
+				                where c.ld_name = ? and c.ld_stringvalue = ? and e.ld_name = ? and e.ld_stringvalue = ?)
+				    or exists (select 1 from hd_searchfolder where hd_docclass = ? and hd_docsubclass = ?)""",
+				Boolean.class, c, docClass, s, subclass, c, docClass, s, subclass, docClass, subclass));
 	}
 
 	/**
@@ -297,15 +329,19 @@ public class ListWords {
 	 * and isn't offered again: the Class first, so a Subclass follows within its renamed Class.
 	 *
 	 * @param obj a document or folder, before it's written
+	 * @return true if it gave any value a new word: the object was read before a rename, so a document's index entry
+	 *         may hold the old word
 	 */
-	public void follow(ExtensibleObject obj) {
+	public boolean follow(ExtensibleObject obj) {
 		if (renamed.isEmpty() || obj == null || obj.getAttributes() == null)
-			return;
-		followAttribute(obj, HealdanConstants.ATTR_DOCCLASS, null);
-		followAttribute(obj, HealdanConstants.ATTR_DOCSUBCLASS, text(obj.getValue(HealdanConstants.ATTR_DOCCLASS)));
+			return false;
+		boolean changed = followAttribute(obj, HealdanConstants.ATTR_DOCCLASS, null);
+		changed |= followAttribute(obj, HealdanConstants.ATTR_DOCSUBCLASS,
+				text(obj.getValue(HealdanConstants.ATTR_DOCCLASS)));
 		for (String name : obj.getAttributeNames())
 			if (!HealdanConstants.ATTR_DOCCLASS.equals(name) && !HealdanConstants.ATTR_DOCSUBCLASS.equals(name))
-				followAttribute(obj, name, null);
+				changed |= followAttribute(obj, name, null);
+		return changed;
 	}
 
 	/**
@@ -325,14 +361,17 @@ public class ListWords {
 		return follow(HealdanConstants.ATTR_DOCSUBCLASS, docClass, subclass);
 	}
 
-	private void followAttribute(ExtensibleObject obj, String name, String category) {
+	/** @return true if it gave the value a new word */
+	private boolean followAttribute(ExtensibleObject obj, String name, String category) {
 		Attribute attribute = obj.getAttribute(name);
 		if (attribute == null || attribute.getType() != Attribute.Type.STRING)
-			return;
+			return false;
 		String value = attribute.getStringValue();
 		String followed = follow(name, category, value);
-		if (!Objects.equals(value, followed))
-			attribute.setStringValue(followed);
+		if (Objects.equals(value, followed))
+			return false;
+		attribute.setStringValue(followed);
+		return true;
 	}
 
 	private String follow(String attribute, String category, String word) {

@@ -22,6 +22,7 @@ import com.logicaldoc.core.document.AbstractDocument;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.Version;
 import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
@@ -82,6 +83,26 @@ public class CacheEvictor {
 	 */
 	public void evictTemplates(Collection<Long> ids) {
 		evict(Template.class, ids);
+	}
+
+	/**
+	 * Evicts every attribute option, now and when the transaction ends, after a delete of option rows with JDBC.
+	 */
+	public void evictAttributeOptions() {
+		evictAllOptions();
+		if (TransactionSynchronizationManager.isSynchronizationActive())
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCompletion(int status) {
+					evictAllOptions();
+				}
+			});
+	}
+
+	private void evictAllOptions() {
+		Cache cache = sessionFactory.getCache();
+		if (cache != null)
+			cache.evictEntityData(AttributeOption.class);
 	}
 
 	/**

@@ -192,7 +192,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 	public void testANameIsCheckedBeforeAnythingIsWritten() throws Exception {
 		assertField(FieldRefusal.REQUIRED, () -> options.addClass("  ", admin));
 		assertField(FieldRefusal.REQUIRED, () -> options.addClass(null, admin));
-		assertField(FieldRefusal.TOO_LONG, () -> options.addClass("x".repeat(256), admin));
+		assertField(FieldRefusal.TOO_LONG, () -> options.addClass("x".repeat(236), admin));
 		FieldRefusal cantKeep = assertField(FieldRefusal.INVALID, () -> options.addClass("a\u0000b", admin));
 		assertTrue(cantKeep.getMessage(), cantKeep.getMessage().contains(StorableText.CANT_KEEP));
 		// Taken, trimmed and without case
@@ -202,11 +202,14 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(List.of("Docs", "Letters", "Pleadings"), ProfileSchema.get().classOptions());
 		assertEquals(List.of(), events());
 
-		// 255 characters is the option column's length, counted as PostgreSQL counts them
-		String emoji = "\uD83D\uDCC1".repeat(255);
+		// 235 characters, counted as PostgreSQL counts them: the option column's 255 less room for the .<id> a removal adds
+		String emoji = "\uD83D\uDCC1".repeat(235);
 		options.addClass(emoji, admin);
 		assertTrue(ProfileSchema.get().classOptions().contains(emoji));
-		options.addClass("y".repeat(255), admin);
+		options.addClass("y".repeat(235), admin);
+		// So the longest name can be removed too
+		options.removeClass(emoji, admin);
+		assertFalse(ProfileSchema.get().classOptions().contains(emoji));
 	}
 
 	@Test
@@ -338,6 +341,26 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals("Mail", text(reload(filed), CLASS));
 		String content = SearchEngine.get().getHit(filed.getId()).getContent();
 		assertTrue(content, content != null && content.contains("filing"));
+	}
+
+	/**
+	 * A document read before a rename and stored after it, as the Indexer's pass that was reading its file then is
+	 * (it indexes the old word, writes INDEXED with JDBC over the rename's mark, then stores), is marked again
+	 */
+	@Test
+	public void testADocumentReadBeforeARenameIsIndexedAgainAtItsStore() throws Exception {
+		Document filed = createWith(correspondence, "filed.txt", Map.of(CLASS, "Letters"));
+		Document read = reload(filed);
+
+		options.renameClass("Letters", "Mail", admin);
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id = ?", IndexingStatus.INDEXED.ordinal(),
+				filed.getId());
+		read.setIndexingStatus(IndexingStatus.INDEXED);
+		documentDao.store(read);
+
+		Document now = reload(filed);
+		assertEquals("Mail", text(now, CLASS));
+		assertEquals(IndexingStatus.TO_INDEX, now.getIndexed());
 	}
 
 	@Test
@@ -605,6 +628,34 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(List.of(), events());
 	}
 
+	/** A change that finds another administrator's change holding the lists says so, not that people are filing */
+	@Test(timeout = 120_000)
+	public void testAChangeBehindAnotherChangeSaysSo() throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch go = new CountDownLatch(1);
+		ClassOptions.beforeCommit = () -> {
+			held.countDown();
+			await(go);
+		};
+		Future<?> first = pool.submit(() -> {
+			options.addClass("Memos", admin);
+			return null;
+		});
+		try {
+			assertTrue(held.await(30, TimeUnit.SECONDS));
+			ClassOptions.beforeCommit = null;
+
+			Busy busy = assertThrows(Busy.class, () -> options.addClass("Notes", admin));
+
+			assertEquals(Busy.CHANGING, busy.getMessage());
+			go.countDown();
+			first.get(60, TimeUnit.SECONDS);
+		} finally {
+			go.countDown();
+		}
+		assertEquals(List.of("Docs", "Letters", "Pleadings", "Memos"), ProfileSchema.get().classOptions());
+	}
+
 	/** Review finding 3: a Subclass renamed, then its Class renamed, is followed for a filing that held both */
 	@Test
 	public void testASubclassRenamedThenItsClassRenamedIsFollowed() throws Exception {
@@ -640,6 +691,10 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Pleadings", null))));
 		NotOfferedCheck.refused("rule.docSubclass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
 				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Letters", "Motions"))));
+		// Another Class's Subclass, though documents hold it with that Class: a Subclass is a word of its Class's list
+		createWith(correspondence, "letter.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
+		NotOfferedCheck.refused("rule.docSubclass", () -> inTransaction(() -> SearchFolderRuleDAO.get()
+				.save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Docs", "Sub1"))));
 		assertTrue(SearchFolderRuleDAO.get().find(search.getId()).map(r -> r.docClass() == null).orElse(true));
 	}
 
