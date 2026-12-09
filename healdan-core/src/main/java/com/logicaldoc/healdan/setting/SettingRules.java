@@ -255,7 +255,8 @@ public final class SettingRules {
 	 * transaction, if one is open, else in one of its own. A label that's the one stored changes nothing and takes
 	 * nothing. Another changes the template as stored: the template's row is taken first ({@link ProfileTemplateLock}),
 	 * as a custom property's change takes it, and the template read after it, as stored, not as the caller's session
-	 * may hold it from before, so neither store loses the other's change.
+	 * may hold it from before, so neither store loses the other's change. The caller's copy is dropped from its session
+	 * to read it so: a caller must not have changed the template before it calls this, as that change would be lost.
 	 *
 	 * @param label the singular label
 	 * @throws HealdanRuleException ({@link #TEMPLATE_BUSY}) if a change of the properties held the template throughout

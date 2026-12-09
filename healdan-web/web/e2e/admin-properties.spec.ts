@@ -220,10 +220,14 @@ test.afterAll(async () => {
   if (api && token) {
     await attempt(dropDocument)
     // Any other document in the run's folder, as one whose filing failed before the page said its doc #
-    if (folderId)
+    if (folderId) {
+      let left: number[] = []
       await attempt(async () => {
-        for (const docNumber of await documentsInFolder()) await dropDocument(docNumber)
+        left = await documentsInFolder()
       })
+      // Each on its own, so one that fails doesn't keep the rest
+      for (const docNumber of left) await attempt(() => dropDocument(docNumber))
+    }
   }
   if (signedIn) {
     await attempt(dropSearchFolder)

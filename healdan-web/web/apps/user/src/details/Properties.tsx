@@ -14,8 +14,8 @@ export type DetailsContext = 'folder' | 'search'
 // The fields of an email, which the server fills from the message; a document that isn't one has them empty.
 const emailFields = ['emailfrom', 'emailto', 'emailsent', 'emailreceived']
 
-// The profile's own properties (the server's ProfileSchema.builtIn()); any other is one the firm added on Settings ›
-// Properties, which the list shows after them
+// The profile's own properties, the names of healdan-core's ProfileSchema.BUILT_IN (scripts/built-in-properties.test.mjs
+// fails when the two differ); any other is one the firm added on Settings › Properties, which the list shows after them
 const builtIn = new Set([
   'client',
   'matter',

@@ -40,9 +40,12 @@ with how many documents hold each.
 - **Rename Class…** (above the Subclasses) and a Subclass's **Rename…** give the word a new name. The dialog says how
   many documents hold it. Everything that holds the old word follows, in one go: documents, folders (workspace
   templates' folders included), search folders' rules, items in the Trash and removed items, and, for the Default
-  Class, the **Default Class** on [Firm](../firm/). The documents are indexed again, so a search finds them by the new
-  word. Earlier versions of a document keep the word they were filed under. A rename takes about 3 seconds for every
-  200,000 documents and folders that hold the word.
+  Class, the **Default Class** on [Firm](../firm/). Earlier versions of a document keep the word they were filed
+  under. The change itself, in the database, takes about 3 seconds for every 200,000 documents and folders that hold
+  the word. Then every document that holds it and isn't in the Trash is indexed again, so a search finds it by the new
+  word, and the Indexer reads each one's file again from its storage to do it: for a Class many thousands of
+  documents hold, that's hours of the Indexer's work. **Waiting** on the [Search Index](../../system/search-and-indexing/#waiting)
+  page counts the documents still to go.
 - **Remove** shows only beside a word nothing holds: no document, folder or search folder, those in the Trash and
   removed items included, which the list's count leaves out. Removing a Class removes its Subclasses with it. If
   something came to hold the word since the page was read, nothing is removed, and the question says what holds it,
@@ -98,10 +101,12 @@ The properties your firm adds, with their **Kind**, a List's **Choices** and how
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish. The Classic Interface's **Healdan Settings** save of the
-  word for a matter doesn't take turns, so it can meet either midway. Whichever finds the other at work waits up to 3
-  seconds and then changes nothing: a property's change says "Settings are being saved just now, so the property
-  wasn't changed. Try again in a moment.", and a settings save says "The properties are being changed just now, so the
-  settings weren't saved. Try again in a moment.".
+  word for a matter doesn't take turns, so it can meet either midway, and whichever finds the other at work waits up to
+  3 seconds. A property's change then changes nothing and says "Settings are being saved just now, so the property
+  wasn't changed. Try again in a moment.". A settings save says "The properties are being changed just now, so the
+  settings weren't saved. Try again in a moment.": from **Firm** nothing is saved, but the Classic Interface's save has
+  kept its new words for a matter, and only the Matter property's label keeps the old one. Save it again once the
+  change is done, and the label follows.
 
 A custom property isn't among the search's filters or the document lists' columns, and search folders' rules choose
 only by Class and Subclass.
