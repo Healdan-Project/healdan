@@ -237,7 +237,8 @@ test('Settings is a group in the left pane, with Firm, Passwords and Sessions, E
   // What every page is now, put back at the end of each test and in afterAll
   stored = { firm: await read<FirmSettings>('firm'), access: await read<AccessSettings>('access'), documents: await read<DocumentSettings>('documents') }
 
-  await expect(settingsGroup(admin).getByRole('link')).toHaveText(['Firm', 'Passwords and Sessions', 'Email', 'Documents'])
+  // Properties, after them, has a spec of its own (admin-properties.spec.ts)
+  await expect(settingsGroup(admin).getByRole('link')).toHaveText(['Firm', 'Passwords and Sessions', 'Email', 'Documents', 'Properties'])
   for (const [entry, path] of [
     ['Firm', 'firm'],
     ['Passwords and Sessions', 'access'],
