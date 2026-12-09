@@ -95,6 +95,8 @@ RUN mkdir -p /opt/logicaldoc/defaults /opt/logicaldoc/conf /opt/logicaldoc/repos
 # Declared last: CI passes a new REVISION for every commit, and an ARG invalidates the cache of every RUN after it.
 ARG VERSION=local
 ARG REVISION=unknown
+# The commit, for the Admin app's About (healdan-core's AboutService); a local build's "unknown" shows no build there
+ENV HEALDAN_REVISION=${REVISION}
 # description replaces the Ubuntu base image's own.
 LABEL org.opencontainers.image.title="Healdan (LogicalDOC Community fork)" \
       org.opencontainers.image.description="LogicalDOC Community document management on Tomcat 11" \

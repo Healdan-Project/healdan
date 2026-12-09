@@ -80,6 +80,32 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 		assertEquals(ZoneId.systemDefault().getId(), about.timeZone());
 	}
 
+	/**
+	 * The build is the commit the image was made from, which its build passes as {@code HEALDAN_REVISION}; a local
+	 * build's {@code unknown}, and a blank one, are none. The commit isn't a secret: the Environment tab and the report
+	 * show it whole.
+	 */
+	@Test
+	public void testTheBuildIsTheImagesRevision() {
+		String commit = "56893ec7e0a1b2c3d4e5f60718293a4b5c6d7e8f";
+		AboutTestHooks.plantEnvironment(Map.of(AboutService.REVISION, commit));
+		AboutInfo about = AboutService.get().read();
+
+		assertEquals(commit, about.build());
+		assertEquals(commit, value(about.environment(), "system", AboutService.REVISION));
+		assertTrue(AboutService.report(about, Instant.now()).contains("Build: " + commit + "\n"));
+
+		AboutTestHooks.plantEnvironment(Map.of(AboutService.REVISION, " " + commit + " "));
+		assertEquals(commit, AboutService.get().read().build());
+
+		for (String none : List.of("unknown", "UNKNOWN", "", "   ")) {
+			AboutTestHooks.plantEnvironment(Map.of(AboutService.REVISION, none));
+			about = AboutService.get().read();
+			assertNull("'" + none + "'", about.build());
+			assertFalse(AboutService.report(about, Instant.now()).contains("Build:"));
+		}
+	}
+
 	@Test
 	public void testThePublicAddress() {
 		saveConfig("server.url", "https://dms.firm.example/");

@@ -12814,9 +12814,10 @@ components:
         build:
           type: [string, 'null']
           description: |
-            The commit the server was built from, where its image records
-            one; null otherwise, and the page leaves the row out. Healdan's
-            image doesn't record one the server can read yet, so it's null
+            The commit the server was built from, as Healdan's image records
+            it in the variable `HEALDAN_REVISION` (CI's build passes the
+            commit); null where there's none, as for a local build, whose
+            image records `unknown`, and then the page leaves the row out
         licence:
           $ref: '#/components/schemas/AboutLicence'
         basedOn:

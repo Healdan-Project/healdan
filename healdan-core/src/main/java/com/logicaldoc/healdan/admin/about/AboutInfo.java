@@ -12,8 +12,8 @@ import java.util.List;
  *
  * @param version Healdan's version, LogicalDOC's {@code product.release}, as the Dashboard's Server tile gives it; null
  *        when the configuration has none
- * @param build the commit the image was built from, where the image records one; null otherwise, which is always for
- *        now, as the image keeps its revision only in a label the server can't read
+ * @param build the commit the image was built from, as its build set {@code HEALDAN_REVISION}; null where it records
+ *        none (a local build's {@code unknown}, or a server run outside Healdan's image)
  * @param licence Healdan's licence
  * @param basedOn what Healdan is a modified version of, credited through any rebrand
  * @param docs the address of Healdan's docs site

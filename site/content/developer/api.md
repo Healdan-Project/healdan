@@ -2185,7 +2185,8 @@ The routes:
   as none, which would read every file's text. A pattern with a control character, or one the configuration file
   can't keep, is `422 invalid`. Nothing needs a restart.
 - **`GET /v1/admin/about`** is About (`About`): `version` (as the Dashboard's Server tile gives it, or null), `build`
-  (the commit, null while Healdan's image records none the server can read, as now), `licence` (`id`, `name`, `url`),
+  (the commit the image was built from, which Healdan's image records in `HEALDAN_REVISION` from its `REVISION`
+  build argument; null for an image built with none, as a local build is), `licence` (`id`, `name`, `url`),
   `basedOn`, `docs`, `publicAddress` (or null), `database` (`product`, `version`), `java` (`version`, `vendor`),
   `memory` (`usedBytes`, `totalBytes`, `maxBytes`), `system` (`name`, `version`, `architecture`, `processors`),
   `timeZone`, `parts` (each `id` and `version`, by id) and `environment` (each `scope`, `system`, `java` or

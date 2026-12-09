@@ -14,7 +14,7 @@ About only reads: nothing on it changes anything. Its two cards:
 
 | Card | What it shows |
 |---|---|
-| **Healdan** | **Version**, the one the Dashboard's Server tile shows; **Build**, the commit the server was built from, only where the server records one (Healdan's image doesn't yet, so the row isn't shown); **License**, the GNU Lesser General Public License v3.0, linked to its text; **Based On**, LogicalDOC Community Edition, which Healdan is a modified version of; and **Docs**, linked to this site |
+| **Healdan** | **Version**, the one the Dashboard's Server tile shows; **Build**, the commit the server's image was built from, which an image built by Healdan's CI records; an image you build yourself records none, unless you pass `--build-arg REVISION=<commit>`, and the row isn't shown; **License**, the GNU Lesser General Public License v3.0, linked to its text; **Based On**, LogicalDOC Community Edition, which Healdan is a modified version of; and **Docs**, linked to this site |
 | **This Server** | **Public Address**, as set (see the Install manual's [Configuration](../../../install/configuration/)), or "Not set"; **Database**, its product and version, such as PostgreSQL 18.1; **Java**, its version and who made it; **Memory**, what Java has in use, what it holds and the most it will take; **System**, the operating system, its version and architecture, and the processors Java can use; and **Time Zone**, the server's |
 
 Under them, three tabs, the one that's open in the page's address, as `/admin/settings/about?tab=environment`:

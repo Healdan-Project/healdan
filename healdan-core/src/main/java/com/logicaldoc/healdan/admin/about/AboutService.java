@@ -70,6 +70,12 @@ public class AboutService {
 	/** The setting LogicalDOC keeps its release in, which Healdan's version follows */
 	static final String RELEASE = "product.release";
 
+	/**
+	 * The environment variable the image's build sets to the commit it was made from ({@code REVISION}, as CI passes
+	 * it), which About shows as the build; a local build's {@code unknown}, and none, are no build
+	 */
+	public static final String REVISION = "HEALDAN_REVISION";
+
 	private static final Logger log = LoggerFactory.getLogger(AboutService.class);
 
 	private final JdbcTemplate jdbc;
@@ -120,13 +126,25 @@ public class AboutService {
 				visible(mask.shown(name, value)))));
 
 		Runtime runtime = Runtime.getRuntime();
-		return new AboutInfo(release(), null, LICENCE, BASED_ON, HealdanSystemInfo.HELP,
+		return new AboutInfo(release(), build(variables), LICENCE, BASED_ON, HealdanSystemInfo.HELP,
 				PublicAddress.configured().map(PublicAddress.Address::base).orElse(null), database(),
 				new Java(Runtime.version().toString(), System.getProperty("java.vendor")),
 				new Memory(runtime.totalMemory() - runtime.freeMemory(), runtime.totalMemory(), runtime.maxMemory()),
 				new OperatingSystem(System.getProperty("os.name"), System.getProperty("os.version"),
 						System.getProperty("os.arch"), runtime.availableProcessors()),
 				ZoneId.systemDefault().getId(), parts(), List.copyOf(rows));
+	}
+
+	/**
+	 * @param variables the environment variables
+	 * @return the commit the image was made from, as its build set {@link #REVISION}, trimmed, written as a row is;
+	 *         null when it's unset, blank or a local build's {@code unknown}
+	 */
+	static String build(Map<String, String> variables) {
+		String revision = variables.get(REVISION);
+		if (revision == null || revision.isBlank() || revision.strip().equalsIgnoreCase("unknown"))
+			return null;
+		return visible(revision.strip());
 	}
 
 	/**
