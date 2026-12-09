@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { screen, within } from '@testing-library/react'
+import type { components } from '@healdan/api'
+import { formatDay } from '@healdan/ui'
 import { describe, expect, it } from 'vitest'
 import { letter, propertiesOf } from '../test/details'
-import { document } from '../test/fakeApi'
+import { document, field } from '../test/fakeApi'
 import { renderWithRouter } from '../test/renderWithRouter'
 import css from './details.module.css?raw'
 import { Properties } from './Properties'
+
+type S = components['schemas']
 
 // The Properties tab names the list (DetailsPanel), so it's found by its first label
 const listed = async () => (await screen.findAllByRole('term'))[0]!.closest('dl') as HTMLElement
@@ -57,6 +61,34 @@ describe('Properties', () => {
   it('styles the Location link as a link with the shared focus outline', () => {
     expect(css).toMatch(/\.property a\s*{[^}]*color: var\(--hd-accent-text\)/)
     expect(css).toMatch(/\.property a:focus-visible\s*{[^}]*outline: var\(--hd-focus-outline\)/)
+  })
+
+  it('shows each property the firm added that has a value, after the built-in ones, in the order listed', async () => {
+    const custom = (name: string, label: string, type: S['ProfileField']['type'], value: S['ProfileField']['value']) =>
+      field({ name, label, type, value, source: value === null ? null : 'local' })
+    const fields = [
+      ...propertiesOf(),
+      custom('reviewdate', 'Review Date', 'date', '2026-12-09T00:00:00Z'),
+      custom('fee', 'Fee', 'decimal', 1250.5),
+      custom('memo', 'Memo', 'string', null),
+      custom('privileged', 'Privileged', 'boolean', false),
+      custom('reviewer', 'Reviewer', 'user', { id: 7, name: 'Sam Okafor' }),
+    ]
+    await renderWithRouter(<Properties document={letter} fields={fields} context="folder" />)
+
+    const list = await listed()
+    const terms = within(list).getAllByRole('term').map((term) => term.textContent)
+    expect(terms.slice(-4)).toEqual(['Review Date', 'Fee', 'Privileged', 'Reviewer'])
+    expect(terms.indexOf('Review Date')).toBeGreaterThan(terms.indexOf('Date Filed'))
+    const value = (label: string) => within(list).getByText(label).nextElementSibling?.textContent
+    expect(value('Review Date')).toBe(formatDay('2026-12-09'))
+    expect(value('Fee')).toBe('1250.5')
+    expect(value('Privileged')).toBe('No')
+    expect(value('Reviewer')).toBe('Sam Okafor')
+    // One with no value isn't listed, nor a built-in one the list leaves out
+    expect(within(list).queryByText('Memo')).toBeNull()
+    expect(within(list).queryByText('Comments')).toBeNull()
+    expect(within(list).queryByText('Legacy Doc #')).toBeNull()
   })
 
   it('shows no email field for a document that has none of them', async () => {

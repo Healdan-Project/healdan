@@ -22,7 +22,8 @@ doc #, which can't be edited, and the Date filed.
 | From, To, CC, Subject, Sent, Received, Message-ID | an email's details. See [Emails](../emails/) |
 
 Your administrator can add more properties, and keeps the Class and Subclass lists: see the Admin Guide's
-[Properties](../../../admin/settings/properties/).
+[Properties](../../../admin/settings/properties/). A document's details show each property your firm added that has a
+value, after the ones above, in your administrator's order.
 
 ## Editing in the App
 

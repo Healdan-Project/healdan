@@ -14,6 +14,26 @@ export type DetailsContext = 'folder' | 'search'
 // The fields of an email, which the server fills from the message; a document that isn't one has them empty.
 const emailFields = ['emailfrom', 'emailto', 'emailsent', 'emailreceived']
 
+// The profile's own properties (the server's ProfileSchema.builtIn()); any other is one the firm added on Settings ›
+// Properties, which the list shows after them
+const builtIn = new Set([
+  'client',
+  'matter',
+  'author',
+  'typist',
+  'docclass',
+  'docsubclass',
+  'comments',
+  'legacydocnum',
+  'emailfrom',
+  'emailto',
+  'emailcc',
+  'emailsubject',
+  'emailsent',
+  'emailreceived',
+  'emailmessageid',
+])
+
 // The date properties that are moments, the message's own; every other date property is a day, kept as its UTC midnight
 // (as the form and the helper write it), so it shows as that day wherever the person is
 const moments = new Set(['emailsent', 'emailreceived'])
@@ -30,8 +50,9 @@ export function textOf(field: S['ProfileField'] | undefined): string {
 
 /**
  * A document's properties, read only (the form that edits them is `PropertiesForm`): Location in search results; Client, Matter,
- * Class, Subclass, Author, Typist and Date Filed; and an email's From, To, Sent and Received. Names and labels come
- * from the properties the server lists, so the firm's own words show.
+ * Class, Subclass, Author, Typist and Date Filed; an email's From, To, Sent and Received; then each property the firm
+ * added that has a value, in the order the server lists them. Names and labels come from the properties the server
+ * lists, so the firm's own words show.
  */
 export function Properties({ document, fields, context }: { document: S['DocumentView']; fields: S['ProfileField'][]; context: DetailsContext }) {
   const byName = new Map(fields.map((field) => [field.name, field]))
@@ -61,6 +82,11 @@ export function Properties({ document, fields, context }: { document: S['Documen
   add('typist')
   entries.push({ label: t('details.dateFiled'), value: formatDate(document.dateFiled) })
   if (emailFields.some((name) => textOf(byName.get(name)) !== '')) for (const name of emailFields) add(name)
+  for (const field of fields) {
+    if (builtIn.has(field.name)) continue
+    const value = textOf(field)
+    if (value !== '') entries.push({ label: field.label, value })
+  }
 
   // The Properties tab names them (DetailsPanel)
   return <PropertyList rows={entries} />
