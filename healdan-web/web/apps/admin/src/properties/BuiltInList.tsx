@@ -27,7 +27,8 @@ export function BuiltInList({ page }: { page: A['PropertiesPage'] }) {
           <tbody>
             {page.builtIn.map((one) => (
               <tr key={one.name}>
-                <td className={styles.name}>{one.label}</td>
+                {/* A built-in name is short and fixed, so it keeps its own width and the sentence takes the rest */}
+                <td>{one.label}</td>
                 <td className={styles.wrap}>{t(`admin.settings.properties.builtIn.source.${one.source}`)}</td>
               </tr>
             ))}
