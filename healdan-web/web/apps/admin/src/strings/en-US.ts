@@ -1208,7 +1208,7 @@ export const adminEnUS = {
   'admin.serverLog.tab.levels': 'Detail Levels',
   'admin.serverLog.tab.levelsCount': 'Detail Levels ({count} Changed)',
   // Detail Levels: each part changed, its level, what it shipped as, and Reset
-  'admin.levels.about': 'Turn up one part of the server while you chase a fault. Every other part stays as it shipped.',
+  'admin.levels.about': 'Turn up one part of the server while you chase a fault. The other parts keep their levels.',
   'admin.levels.add': 'Add a Part…',
   'admin.levels.list': 'Parts at Another Level',
   'admin.levels.part': 'Part of the Server',
@@ -1231,7 +1231,7 @@ export const adminEnUS = {
   'admin.levels.changed': '{part} is now at {level}.',
   'admin.levels.wasReset': '{part} is back at the level it shipped with.',
   'admin.levels.caution':
-    "Debug and Trace write far more to the log, and can slow the server, so reset each part when you're done. A level lasts across restarts until it's reset, and the Classic Interface's log settings don't change it. Nothing can be set quieter than Error, so the Errors screen keeps working.",
+    "Debug and Trace write far more to the log, and can slow the server, so reset each part when you're done. Some parts then write the words people search for and parts of documents' text, which stay in the log, its backups and any log you send for help. A level lasts across restarts until it's reset, and the Classic Interface's log settings don't change it. Nothing can be set quieter than Error, so the Errors screen keeps working.",
   'admin.levels.secrets':
     "Some parts can't be set to Debug or Trace, and a few not to Trace, as they would write passwords, session IDs or tickets to the log: Healdan says which when you try. A package above one of them can be, and that part stays at the level it shipped with.",
   // Add a Part: a logger's name, Healdan's own packages offered, and its level
@@ -1244,6 +1244,7 @@ export const adminEnUS = {
   'admin.addPart.nameBad': 'Write a package or class name: names of letters and digits joined by dots, such as com.logicaldoc.healdan.signin.',
   'admin.addPart.root': "The whole server can't be set here. Name a part of it.",
   'admin.addPart.tooLong': 'Use {max} characters at most.',
+  'admin.addPart.narrower': 'A name with no dot covers too much of the server for Debug or Trace. Name a narrower part, such as com.logicaldoc.healdan.',
 
   // The Audit Trail (spec 8.8): what was done, newest first
   'admin.nav.audit': 'Audit Trail',
@@ -1998,7 +1999,8 @@ export const adminEnUS = {
   'admin.settings.indexing.includes': 'Index the Text of Files Named',
   'admin.settings.indexing.includesHint': 'Patterns, separated by commas, such as *.pdf, *.docx: * stands for any characters and ? for one, in any case. Empty means every file.',
   'admin.settings.indexing.excludes': 'But Never the Text of Files Named',
-  'admin.settings.indexing.excludesHint': 'Patterns, as above, which win over those above. Such a file is still indexed by its name, Class and other properties: only its text is left out.',
+  'admin.settings.indexing.excludesHint':
+    "Patterns, as above, which win over those above. LogicalDOC's Indexer sets such a file to Skip, so search doesn't find it at all. A reindex or Try Again that reaches it first indexes it by its name, Class and other properties, never its text.",
   'admin.settings.indexing.unreadable': "When a File's Text Can't Be Read",
   'admin.settings.indexing.unreadable.retry': 'Try It Again at Each Indexer Run',
   'admin.settings.indexing.unreadable.skip': 'Set It to Skip',
@@ -2018,6 +2020,7 @@ export const adminEnUS = {
   'admin.settings.indexing.threadsHint':
     "From 1 to 8, and also the reindex's. More is faster and takes more memory. LogicalDOC's Indexer reads 5 at once at most, whatever the number.",
   'admin.settings.indexing.threadsRestart': 'A change takes effect once the server restarts.',
+  'admin.settings.indexing.threadsOutside': "LogicalDOC is set to read {count} at once, which Healdan doesn't save. Enter {min} to {max}.",
   'admin.settings.indexing.fromNowOn': "A change applies to what's indexed from now on, not to the documents indexed already.",
   'admin.settings.indexing.reindex': 'Reindex on Search Index',
   // Settings > About (spec 7.9): read-only, two cards and three tabs, and the report

@@ -1357,9 +1357,11 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,
     and **Download as a Report** saves `healdan-about-<time>.txt`, through `downloadBy`, the server's answer `200`
-    `text/plain`. On the Server Log's **Detail Levels** tab, **Add a Part…** sets `com.logicaldoc.healdan.signin`,
-    picked from **Healdan's Parts**, to Debug: the row and the tab's count, one more than before, as **Detail Levels (1 Changed)** on a stack with none, are there,
-    and still after a reload, and **Reset** takes them away. On **Indexing**, a time limit of 5 is said beside
+    `text/plain`. On the Server Log's **Detail Levels** tab, **Add a Part…** first says that `org`, a name with no dot,
+    can't be set to Debug, with **Add** greyed out, then sets `com.logicaldoc.healdan.signin`, picked from **Healdan's
+    Parts**, to Debug: the row and the tab's count are there, the count one more than before unless a killed run left
+    the part set (as **Detail Levels (1 Changed)** on a stack with none), and still after a reload, and **Reset** takes
+    them away. On **Indexing**, a time limit of 5 is said beside
     **Give Up on One File After** before **Save**; the stored limit plus 30 seconds is saved, kept after a reload, and
     recorded in the Audit Trail as `timeoutSeconds: <before> → <after>`. It reads first what it counts on (the parts
     changed before it and the stored settings), so the counts it expects hold whatever an earlier run left, and puts

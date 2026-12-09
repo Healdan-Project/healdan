@@ -8,7 +8,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, downloadBy, signIn } from './helpers'
 // left pane's Settings group lists Indexing and About after Properties. About shows the version the Dashboard's Server
 // tile shows, with its parts, environment and notices on three tabs, each in the address, and Download as a Report saves
 // a text file. On the Server Log's Detail Levels tab, Add a Part… sets com.logicaldoc.healdan.signin to Debug, the tab's
-// name counts it and the row says what it shipped as; Reset puts it back. On Indexing, the per-file time limit is changed,
+// name counts it and the row says what it shipped as, after the dialog has said a name with no dot can't be set to
+// Debug; Reset puts it back. On Indexing, the per-file time limit is changed,
 // saved, seen in the Audit Trail's Administration rows, and put back.
 //
 // Two things here are global, so the run puts each back, at the test's end and again in afterAll, each tried on its own
@@ -193,6 +194,10 @@ test(`Detail Levels: ${PART} set to Debug, counted in the tab's name, then reset
 
   await main().getByRole('button', { name: 'Add a Part…' }).click()
   const dialog = admin.getByRole('dialog', { name: 'Add a Part' })
+  // A name with no dot covers too much of the server for Debug, said before Add
+  await dialog.getByRole('textbox', { name: /Part of the Server/ }).fill('org')
+  await expect(dialog.getByText('A name with no dot covers too much of the server for Debug or Trace.', { exact: false })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
   await dialog.getByRole('group', { name: "Healdan's Parts" }).getByRole('button', { name: PART, exact: true }).click()
   await expect(dialog.getByRole('textbox', { name: /Part of the Server/ })).toHaveValue(PART)
   await expect(dialog.getByRole('combobox', { name: 'Level' })).toHaveValue('DEBUG')

@@ -2176,10 +2176,12 @@ The routes:
   Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
 - **`GET`, `PUT /v1/admin/settings/indexing`** is Indexing (`IndexingSettings`): `includes` and `excludes`, the
   patterns of the file names whose text is read and never read, each list joined by `, ` (empty `includes` for every
-  file; a file `excludes` names is still indexed by its properties, only its text left out), `unreadable` (`retry`,
+  file; LogicalDOC's Indexer sets a file `excludes` names to Skip at its next run, and a reindex or Try Again that
+  reaches it first indexes it by its properties alone, its text never read), `unreadable` (`retry`,
   `skip` or `properties`: what happens to a document whose text can't be read), `timeoutSeconds` (10 to 86,400; 0
   when LogicalDOC is set to wait without limit, which a Save refuses), `maxTextCharacters` (characters, not bytes;
-  0 for all of it), `threads` (1 to 8: the reindex reads that many at once, LogicalDOC's Indexer at most 5) and
+  0 for all of it), `threads` (1 to 8: the reindex reads that many at once, LogicalDOC's Indexer at most 5; read as
+  stored outside that, as LogicalDOC's own screen can write any number, which a Save refuses) and
   `threadsNeedRestart`, whether a change of `threads` waits for a restart, false now, which the `PUT`
   (`IndexingSettingsChange`) doesn't take. The `PUT` needs every other member, the patterns too: left out isn't taken
   as none, which would read every file's text. A pattern with a control character, or one the configuration file
@@ -2192,7 +2194,8 @@ The routes:
   `timeZone`, `parts` (each `id` and `version`, by id) and `environment` (each `scope`, `system`, `java` or
   `database`, `name` and `value`, by scope then name). A value that looks secret is `********`, and so is every
   secret the server holds wherever it stands in a value; the Admin Guide's
-  [Secrets](../../admin/system/system-information/#secrets) lists what's masked and what isn't. It records nothing.
+  [Secrets](../../admin/system/system-information/#secrets) lists what's masked and what isn't. It's `no-store`, as
+  the report is, and records nothing.
 - **`GET /v1/admin/about/report`** is the same, as a plain text file to save (`text/plain; charset=UTF-8`, an
   attachment named `healdan-about-<UTC yyyyMMdd-HHmmss>.txt`, `no-store`), one line a fact, part and environment row,
   a value's line breaks written `\n`, masked as the page is. It records nothing.
@@ -2323,7 +2326,9 @@ changes nothing, and anything that only reads, a log's download and the export i
   across restarts, and answers the tab as it is then. `{logger}` is one path segment, a package's or class's name
   (Java names joined by dots, `$` taken), percent-encoded: a segment with matrix parameters is `400`. A name that
   isn't one, `root` in any case, or one over 245 characters is `422` on `logger` (`invalid`, `too-long`), with a
-  `level` missing (`required`) or quieter than Error or unknown (`invalid`) named at the same time. A level that
+  `level` missing (`required`) or quieter than Error or unknown (`invalid`) named at the same time. With both taken,
+  `DEBUG` or `TRACE` on a name with no dot, such as `org`, which covers too much of the server, is `422` `invalid` on
+  `logger`; `ERROR`, `WARN` and `INFO` are taken there. A level that
   would have the part write a secret (a password, a session id or a ticket) is `409 refused`, its `detail` naming the
   part and the most detailed level it takes; a package above such a part can be set, and the part stays at its
   shipped level. Recorded as `log-level.changed`, aimed at the part (`logger`) by its name, with its level before and
