@@ -462,6 +462,24 @@ public class SignInProviders {
 	}
 
 	/**
+	 * Turn Off: stops people signing in through a provider by writing its
+	 * {@code enabled} setting alone, so it always works, even for a provider
+	 * whose stored values {@link #save} would refuse now, such as a plain
+	 * {@code http://} issuer kept from when the server took one (Admin app
+	 * Stage 2, owner's ruling). The secret, the group map and the last Check
+	 * stay. Turning one on is a save, which checks every value again.
+	 *
+	 * @param id the provider's id
+	 * @throws HealdanRuleException if there is no such provider
+	 */
+	public synchronized void turnOff(String id) throws HealdanRuleException {
+		if (id == null || !ids().contains(id))
+			throw refuse("That provider doesn't exist.");
+		settings.set(key(id, ENABLED), Boolean.toString(false));
+		log.info("Sign-in provider {} turned off", id);
+	}
+
+	/**
 	 * Removes a provider that has no linked accounts: every setting of it and its
 	 * group map go, and its id leaves the list. The rows that record which
 	 * accounts it once linked stay, as history.

@@ -510,15 +510,29 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 
 	/**
 	 * Turn On is refused as a save of the stored values would be, as Turn On through the page's Save is: here a plain
-	 * http:// issuer kept from when the server took one
+	 * http:// issuer kept from when the server took one. Turn Off always works (final review I3): the provider can be
+	 * turned off, and not on again.
 	 */
 	@Test
 	public void testSetEnabledIsRefusedAsASaveOfTheStoredValues() throws Exception {
 		SignInTestHooks.allowHttp(true);
-		service().save("entra", new ProviderDraft("Sign In", false, "http://login.fake.example/v2.0", "client-1",
+		service().save("entra", new ProviderDraft("Sign In", true, "http://login.fake.example/v2.0", "client-1",
 				SECRET, "oid", "preferred_username", "email", "groups", true, List.of(), "entra"), false, BASE, admin);
 		SignInTestHooks.allowHttp(false);
+		String sealed = settings().get(SignInProviders.secretKey("entra"));
 		int before = eventCount();
+
+		ProviderDetail off = service().setEnabled("entra", false, BASE, admin);
+
+		assertFalse(off.enabled());
+		assertFalse(SignInProviders.get().find("entra").orElseThrow().enabled());
+		assertEquals("http://login.fake.example/v2.0", off.issuer());
+		assertEquals(sealed, settings().get(SignInProviders.secretKey("entra")));
+		List<String> events = events();
+		assertEquals(before + 1, events.size());
+		assertEquals("SIGN_IN sign-in-provider.changed sign-in-provider null entra "
+				+ "{\"enabled\":{\"before\":\"true\",\"after\":\"false\"}}", events.get(events.size() - 1));
+		before = eventCount();
 
 		assertEquals("The issuer address must start with https://.",
 				assertThrows(HealdanRuleException.class, () -> service().setEnabled("entra", true, BASE, admin))

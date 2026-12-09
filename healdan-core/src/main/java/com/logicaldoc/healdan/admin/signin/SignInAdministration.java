@@ -432,10 +432,12 @@ public class SignInAdministration {
 
 	/**
 	 * Turn On and Turn Off: changes whether people can sign in through a provider, and nothing else. The provider is
-	 * read as stored, under {@link SignInProviders}' lock, and saved with only {@code enabled} changed, through
+	 * read as stored, under {@link SignInProviders}' lock. Turn On saves it with only {@code enabled} changed, through
 	 * {@link SignInProviders#save(SignInProvider, String, boolean)}, which checks every stored value again as the
-	 * page's Save would, and keeps the secret, so the last Check stays. So a page read before another administrator's
-	 * change can't undo it. Recorded as a save that changed only {@code enabled} is; one that changes nothing isn't.
+	 * page's Save would, and keeps the secret, so the last Check stays. Turn Off always works: it writes the
+	 * {@code enabled} setting alone ({@link SignInProviders#turnOff}), checking nothing. So a page read before another
+	 * administrator's change can't undo it. Recorded as a save that changed only {@code enabled} is; one that changes
+	 * nothing isn't.
 	 *
 	 * @param id the provider's id
 	 * @param enabled whether people can sign in through it
@@ -444,8 +446,8 @@ public class SignInAdministration {
 	 * @return the provider's page as saved
 	 * @throws PersistenceException error at data layer
 	 * @throws HealdanRuleException if there is no such provider, in the words a save of a removed provider's page
-	 *         gives, or as {@link SignInProviders#save} refuses a stored value that no longer passes its rule, such as
-	 *         a plain {@code http://} issuer the server no longer takes
+	 *         gives, or, turning it on, as {@link SignInProviders#save} refuses a stored value that no longer passes
+	 *         its rule, such as a plain {@code http://} issuer the server no longer takes
 	 */
 	public ProviderDetail setEnabled(String id, boolean enabled, RedirectBase base, User actor)
 			throws PersistenceException {
@@ -458,11 +460,15 @@ public class SignInAdministration {
 					SignInProvider before = providers.find(id).orElseThrow(() -> new HealdanRuleException(REMOVED));
 					if (before.enabled() == enabled)
 						return null;
-					// No secret typed: the stored one is kept, and with it the last Check
-					providers.save(new SignInProvider(before.id(), before.preset(), before.label(), enabled,
-							before.issuer(), before.clientId(), before.hasSecret(), before.identityClaim(),
-							before.usernameClaim(), before.emailClaim(), before.groupsClaim(), before.linkByEmail()),
-							null, false);
+					if (enabled)
+						// No secret typed: the stored one is kept, and with it the last Check
+						providers.save(new SignInProvider(before.id(), before.preset(), before.label(), true,
+								before.issuer(), before.clientId(), before.hasSecret(), before.identityClaim(),
+								before.usernameClaim(), before.emailClaim(), before.groupsClaim(),
+								before.linkByEmail()), null, false);
+					else
+						// Turn Off always works: its setting alone, with no value checked again
+						providers.turnOff(id);
 					SignInProvider after = providers.find(id).orElseThrow();
 					Map<String, Change> changes = new LinkedHashMap<>();
 					changed(changes, "enabled", String.valueOf(before.enabled()), String.valueOf(after.enabled()));

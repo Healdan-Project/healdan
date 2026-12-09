@@ -2096,9 +2096,10 @@ The routes:
   and answers `204`; the records of who it linked stay. `409 provider-linked` while anyone is linked.
 - **`POST /v1/admin/sign-in/providers/{id}/enabled`** with `{ "enabled" }` is Turn On and Turn Off: it changes
   `enabled` alone, from the provider as stored, so a page read before another administrator's save can't undo it, and
-  answers the page. The secret and the last Check stay, and nobody is unlinked. `enabled` missing is `422 required`,
-  and a stored value that no longer passes the Sign-In tab's rules, such as a plain `http://` issuer the server no
-  longer takes, `409 refused`, as a Save of the page would be. It's recorded as `sign-in-provider.changed`, with
+  answers the page. The secret and the last Check stay, and nobody is unlinked. `enabled` missing is `422 required`.
+  Turn Off always works, checking none of the stored values; turning a provider on with a stored value that no longer
+  passes the Sign-In tab's rules, such as a plain `http://` issuer the server no longer takes, is `409 refused`, as a
+  Save of the page would be. It's recorded as `sign-in-provider.changed`, with
   `enabled` alone; turning on a provider that's on changes nothing.
 - **`POST /v1/admin/sign-in/providers/{id}/check`**, with no body, is Check: it asks the provider, with the saved
   values and the redirect address the sign-in pages send, whether a sign-in through it would work, keeps when it ran

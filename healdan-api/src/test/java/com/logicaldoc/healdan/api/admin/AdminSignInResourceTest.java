@@ -487,18 +487,21 @@ public class AdminSignInResourceTest extends ApiTestCase {
 				.send(), 404, "not-found", null);
 		assertFields(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body()).send(), "enabled:required");
 		try {
-			// A stored value that no longer passes its rule refuses Turn On, as the page's Save would be refused
+			// A stored value that no longer passes its rule refuses Turn On, as the page's Save would be refused; Turn
+			// Off always works
 			SignInTestHooks.allowHttp(true);
-			ok(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("enabled", false)
+			ok(put(PROVIDERS + "/entra").webSession(web).json(provider(null).with("enabled", true)
 					.with("issuer", "http://keycloak:8080/realms/healdan")).send());
 			SignInTestHooks.allowHttp(false);
+			assertFalse(ok(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", false))
+					.send()).json().path("enabled").booleanValue());
 			assertProblem(post(PROVIDERS + "/entra/enabled").webSession(web).json(new Body().with("enabled", true))
 					.send(), 409, "refused", "The issuer address must start with https://.");
 			assertFalse(SignInProviders.get().find("entra").orElseThrow().enabled());
 		} finally {
 			SignInTestHooks.allowHttp(false);
 		}
-		assertEquals(3, records().size());
+		assertEquals(4, records().size());
 	}
 
 	// Linked People, and Unlink Everyone

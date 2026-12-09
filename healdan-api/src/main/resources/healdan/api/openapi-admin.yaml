@@ -6195,13 +6195,14 @@ paths:
         stored and saved with only `enabled` changed, so a page read before
         another administrator's save can't undo it. The client secret and
         the last Check stay. Nobody is unlinked. Answers the page, as saved.
+        Turn Off always works: it checks none of the stored values.
 
         - `404 not-found` for an id no provider has.
         - `422 validation` for `enabled` missing (`required`).
-        - `409 refused` for a stored value that no longer passes the
+        - `409 refused` for a provider removed while the change waited; and,
+          turning it on, for a stored value that no longer passes the
           Sign-In tab's rules, as a Save of the page would be refused, such
-          as a plain `http://` issuer the server no longer takes; or a
-          provider removed while the change waited.
+          as a plain `http://` issuer the server no longer takes.
 
         Recorded as `sign-in-provider.changed`, with `enabled` before and
         after. Turning on a provider that's on, or off one that's off,
