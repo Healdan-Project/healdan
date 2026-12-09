@@ -25,16 +25,22 @@ export function textProblem(value: string, max: number, optional = false): strin
 }
 
 /**
- * What a `422 validation` said of each field it named: the server's sentence for it, which the Settings routes write to be
- * shown beside the field (the page's own rule, as a `409 refused`'s is), else the catalogue's word for its code.
+ * What a `422 validation` said of each field it named, for a Settings page and Raise… only: the server's sentence for it
+ * (its `detail`), which Healdan's settings services write to be shown beside the field, as the Classic tab shows them, a
+ * rule's sentence as a `409 refused`'s is (spec 6.2); else the catalogue's word for its code (`fieldErrors`). A field named
+ * twice keeps its first. Every other form says a field's problem in the catalogue's words alone.
  */
 export function fieldSentences(failure: unknown): Map<string, string> {
   const said = fieldErrors(failure)
   if (!(failure instanceof ApiError) || failure.code !== 'validation') return said
   const fields = (failure.body as { fields?: unknown } | null)?.fields
   if (!Array.isArray(fields)) return said
+  // The first item for a field is what's said of it, as fieldErrors keeps the first
+  const seen = new Set<string>()
   for (const item of fields as { field?: unknown; detail?: unknown }[]) {
-    if (typeof item?.field === 'string' && typeof item.detail === 'string' && item.detail.trim() !== '') said.set(item.field, item.detail)
+    if (typeof item?.field !== 'string' || seen.has(item.field)) continue
+    seen.add(item.field)
+    if (typeof item.detail === 'string' && item.detail.trim() !== '') said.set(item.field, item.detail)
   }
   return said
 }

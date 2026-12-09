@@ -149,6 +149,23 @@ describe('A Settings page', () => {
     expect(field('Largest File').value).toBe('250')
   })
 
+  it("shows another administrator's save when the window comes back over a field typed back to what was stored", async () => {
+    let stored: A['DocumentSettings'] = documentSettings
+    await openDocuments({ 'GET /v1/admin/settings/documents': () => stored })
+    await userEvent.clear(field('Largest File'))
+    await userEvent.type(field('Largest File'), '250')
+    await userEvent.clear(field('Largest File'))
+    await userEvent.type(field('Largest File'), '100')
+    expect(isDisabled(button('Save'))).toBe(true)
+    // Another administrator saves the page meanwhile
+    stored = { ...documentSettings, largestFileMb: 300 }
+    returnToPage()
+    await waitFor(() => expect(field('Largest File').value).toBe('300'))
+    // Nothing here differs from what's stored, so Save can't put 100 back over it
+    expect(isDisabled(button('Save'))).toBe(true)
+    expect(within(main()).queryByRole('button', { name: 'Discard' })).toBeNull()
+  })
+
   it('says a page that could not be read, with Try Again', async () => {
     let failing = true
     await renderApp('/settings/documents', { ...settingsRoutes(), 'GET /v1/admin/settings/documents': () => (failing ? problem(503, 'server-error') : documentSettings) })

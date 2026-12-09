@@ -130,8 +130,16 @@ function SettingsFormOf<T extends object>({ title, stored, save, check, warnBefo
     return sentences.get(field)
   }
 
+  /**
+   * A change over what's typed; a field typed back to what's stored is dropped from it, so it shows what's stored again,
+   * and a save made meanwhile elsewhere is shown when the page is read again, never put back over by this page's Save
+   */
   function change(next: Partial<T>) {
-    setTyped((before) => ({ ...before, ...next }))
+    setTyped((before) => {
+      const after: Partial<T> = { ...before, ...next }
+      for (const key of Object.keys(next) as (keyof T)[]) if (same(after[key], stored[key])) delete after[key]
+      return after
+    })
   }
 
   function discard() {
