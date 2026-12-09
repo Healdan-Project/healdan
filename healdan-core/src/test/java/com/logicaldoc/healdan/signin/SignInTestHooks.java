@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 
 import javax.net.ssl.SSLContext;
@@ -134,6 +135,20 @@ public final class SignInTestHooks {
 	 */
 	public static void refuseEmails(String answer) {
 		OutgoingEmail.sender = email -> {
+			throw new MessagingException(answer);
+		};
+	}
+
+	/**
+	 * Makes the mail server hold every email Healdan sends, until {@link #reset}, as one that never answers: the
+	 * sending waits until {@code release} is counted down, then is refused with the given answer.
+	 *
+	 * @param release what lets the sending end
+	 * @param answer the mail server's answer then, the message of the {@code MessagingException} the sending throws
+	 */
+	public static void holdEmails(CountDownLatch release, String answer) {
+		OutgoingEmail.sender = email -> {
+			release.await();
 			throw new MessagingException(answer);
 		};
 	}

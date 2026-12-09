@@ -141,15 +141,15 @@ public class FirmSettingsService {
 		hd.put(HealdanSettings.RECENT_MATTERS_DAYS, Integer.toString(page.recentDays()));
 		NumberingMode newMode = mode;
 		saver.save(PAGE, hd, Map.of(), () -> changes(read(), wanted), actor, () -> {
-			// As the Classic save does: the profile's matter attribute takes the singular label
-			SettingRules.labelMatterAttribute(label);
 			try {
-				// Checked again here, as a clash may have come since
+				// Checked again here, as a clash may have come since; first, so a refusal leaves the template alone
 				numbering.setMode(newMode);
 			} catch (HealdanRuleException e) {
 				throw new FieldRefusal(List.of(new FieldRefusal.Field("numbering", FieldRefusal.INVALID,
 						e.getMessage())));
 			}
+			// As the Classic save does: the profile's matter attribute takes the singular label
+			SettingRules.labelMatterAttribute(label);
 		});
 	}
 

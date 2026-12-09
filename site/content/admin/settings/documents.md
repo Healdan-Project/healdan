@@ -13,7 +13,7 @@ happens when two administrators save are as every Settings page has them: see
 | Setting | What it does |
 |---|---|
 | **Largest File** | the largest file anyone can file or save as a version, in MB, 1 or more. 100 to begin with. A bigger one is refused, in the User app's filing tray as "That file is too large.", and so it is for the Healdan Helper's saves and an email filed from Outlook |
-| **File Types Refused** | the kinds of file nobody can file, by their extensions, separated by commas, such as `exe, bat`, each without a dot or a space. Healdan keeps them in lower case. Empty refuses none. `exe, iso` to begin with |
+| **File Types Refused** | the kinds of file nobody can file, by their extensions, separated by commas, such as `exe, bat`, each without a dot or a space, and in the letters of Western European languages, as LogicalDOC's settings file keeps no others. Healdan keeps them in lower case. Empty refuses none. `exe, iso` to begin with |
 | **Largest Office File to Preview** | the largest file that gets a preview, in MB, [Office previews](../../office-previews/) included. 0 means no limit, as to begin with |
 
 ## Copying, Downloading and Removing
@@ -22,7 +22,7 @@ happens when two administrators save are as every Settings page has them: see
 |---|---|
 | **Copy To… Takes at Most** | the most documents a folder's **Copy To…** copies, counting only those the person can copy. A folder that holds more is refused before anything is made. 50 to begin with. A copy takes about 1.2 seconds a document, in one request, so a higher limit can outlast a reverse proxy's timeout: see [Known Limitations](../../../install/known-limitations/#the-user-app) |
 | **Download as ZIP Takes at Most** | the most documents one **Download as ZIP** takes, 1,000 to begin with |
-| **A ZIP Holds at Most** | the most of files, in MB before they're zipped, one **Download as ZIP** takes, 2,048 (2 GB) to begin with |
+| **A ZIP Holds at Most** | the most a ZIP's files may add up to before they're zipped, in MB, for one **Download as ZIP**. 2,048 (2 GB) to begin with |
 | **Removed Items Kept** | how many days an administrator can still restore an item removed from the Trash, before the nightly job destroys it for good, from 1 to 365. 30 to begin with. A change applies to everything already removed, not only to what is removed after it. See [The Trash and Removed Items](../../the-trash-and-removed-items/) |
 
 A folder's copy and a ZIP also stop at 1,000 folders, which isn't a setting. See the User Guide's

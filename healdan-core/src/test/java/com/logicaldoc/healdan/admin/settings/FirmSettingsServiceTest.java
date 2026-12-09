@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -21,8 +22,11 @@ import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.docnumber.DocNumberCounter;
+import com.logicaldoc.healdan.matter.MatterNumbering;
 import com.logicaldoc.healdan.matter.NumberingMode;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
@@ -182,6 +186,41 @@ public class FirmSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals(1, refused.fields().size());
 		assertEquals("numbering", refused.fields().get(0).name());
 		assertTrue(refused.getMessage(), refused.getMessage().contains("1: 998.1, 999.1"));
+		assertUnchanged();
+	}
+
+	/**
+	 * Final review I12: a clash that came after the page's check, which the save's step finds, is found before the
+	 * profile's matter attribute takes the new label, so the template is never changed for a save that's refused
+	 */
+	@Test
+	public void testAClashFoundInTheSaveIsFoundBeforeTheLabelChanges() throws Exception {
+		List<String> labelAtSetMode = new ArrayList<>();
+		MatterNumbering clashing = new MatterNumbering(HealdanSettings.get(), Context.get(DataSource.class)) {
+			@Override
+			public void checkMode(NumberingMode mode) {
+				// The page's check passes
+			}
+
+			@Override
+			public void setMode(NumberingMode mode) throws HealdanRuleException {
+				try {
+					labelAtSetMode.add(profileMatterLabel());
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+				throw new HealdanRuleException("Matter numbers clash now.");
+			}
+		};
+		FirmSettingsService service = new FirmSettingsService(HealdanSettings.get(), clashing, DocNumberCounter.get(),
+				Context.get(SettingsSave.class), Context.get(AdminEvents.class));
+
+		FieldRefusal refused = assertThrows(FieldRefusal.class, () -> service
+				.save(with("Project", "Projects", NumberingMode.SYSTEM_WIDE.name(), "Docs", 30), admin));
+
+		assertEquals(List.of(new FieldRefusal.Field("numbering", FieldRefusal.INVALID, "Matter numbers clash now.")),
+				refused.fields());
+		assertEquals(List.of("Matter"), labelAtSetMode);
 		assertUnchanged();
 	}
 

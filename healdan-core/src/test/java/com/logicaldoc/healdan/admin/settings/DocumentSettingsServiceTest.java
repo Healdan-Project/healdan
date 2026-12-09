@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.admin.settings;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -174,6 +175,22 @@ public class DocumentSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals("100", config().getProperty("default.upload.maxsize"));
 		assertNull(settings().get("copy.maxDocuments"));
 		assertNull(settings().get("trash.removedDays"));
+		assertEquals(List.of(), events());
+	}
+
+	/** Final review I1: a type LogicalDOC's settings file would give back as another is refused, nothing written */
+	@Test
+	public void testATypeTheSettingsFileCantKeepIsRefused() throws Exception {
+		String stored = config().getProperty("default.upload.disallow");
+		for (String type : List.of("\u0434\u043e\u043a", "${HOME}", "_b64_ZXhl")) {
+			FieldRefusal refused = assertThrows(FieldRefusal.class,
+					() -> service().save(page(10, List.of("exe", type), 0, 50, 1000, 2_000_000_000L, 30), admin));
+			assertEquals(1, refused.fields().size());
+			assertEquals("refusedTypes", refused.fields().get(0).name());
+			assertEquals(FieldRefusal.INVALID, refused.fields().get(0).code());
+			assertTrue(refused.fields().get(0).message(), refused.fields().get(0).message().startsWith("A file type "));
+		}
+		assertEquals(stored, config().getProperty("default.upload.disallow"));
 		assertEquals(List.of(), events());
 	}
 

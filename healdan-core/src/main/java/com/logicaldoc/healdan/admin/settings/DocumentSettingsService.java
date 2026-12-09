@@ -142,6 +142,9 @@ public class DocumentSettingsService {
 			if (!TYPE.matcher(type).matches() || !StorableText.holds(type))
 				return new Problem(FieldRefusal.INVALID,
 						"'%s' isn't a file type. Write each as its extension, such as exe.".formatted(entry.strip()));
+			Problem file = SettingRules.fileText(type, "A file type");
+			if (file != null)
+				return file;
 			types.add(type);
 		}
 		into.addAll(types);

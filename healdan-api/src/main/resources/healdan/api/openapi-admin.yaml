@@ -342,6 +342,12 @@ tags:
         then `409 refused` for the rest. Text left out is taken as blank,
         and refused as blank where the page needs it. Text is trimmed
         before it's checked.
+      - Text a page writes to LogicalDOC's configuration file is refused
+        (`invalid`) where the file would give it back as something else: a
+        character above U+00FF (such as `€`), a leading space, tab or form
+        feed, `${` anywhere (which LogicalDOC reads as a variable), or a
+        leading `_b64_` (which it reads as encoded). The sentence never
+        quotes a secret.
       - The codes of this area, beside those: `500 settings-not-saved`
         when Healdan couldn't write its configuration file, so nothing was
         saved and nothing was changed (a fault of the server's, not of
@@ -6526,7 +6532,8 @@ paths:
         - `422 validation` for each member missing (`required`); then for
           every field refused at once, each `out-of-range` but the types:
           `largestFileMb` under 1; `refusedTypes` holding one with a space,
-          a dot or a comma (`invalid`); `previewLargestMb` under 0;
+          a dot or a comma, or one the configuration file can't keep
+          (`invalid`); `previewLargestMb` under 0;
           `copyMaxDocuments`, `zipMaxDocuments` or `zipMaxBytes` under 1;
           `removedDays` outside 1 to 365.
         - `500 settings-not-saved` when the configuration file couldn't be
@@ -6604,9 +6611,12 @@ paths:
           control character in `username`, `clientId` or `clientTenant`, or
           in a `password` or `clientSecret` sent (`invalid`, the secret not
           quoted); `sender` blank (`required`) or not one plain email
-          address (`invalid`); and for Microsoft 365, `username`,
-          `clientId`, `clientTenant` and, unless one is stored,
-          `clientSecret` blank (`required`).
+          address (`invalid`); `clientTenant` with anything but letters,
+          digits, dots and hyphens (`invalid`), as it goes into the path of
+          Microsoft's token address; text the configuration file can't keep
+          (`invalid`); and for Microsoft 365, `username`, `clientId`,
+          `clientTenant` and, unless one is stored, `clientSecret` blank
+          (`required`).
         - `500 settings-not-saved` when the configuration file couldn't be
           written: nothing was saved.
 
@@ -6649,7 +6659,10 @@ paths:
         administrator's own address, as stored now, through the settings
         saved, and answers what became of it. A mail server that doesn't
         take it is an answer (`sent` false, with what it answered), not a
-        problem. Takes no body. Not recorded.
+        problem, and so is one that doesn't answer within 30 seconds
+        (`sent` false, `answer` saying so): the sending goes on alone, and
+        only the server's log hears how it ended. Takes no body. Not
+        recorded.
 
         - `409 email-not-set-up` while outgoing email isn't set up: nothing
           is sent.
@@ -11703,7 +11716,9 @@ components:
             is
         clientTenant:
           type: string
-          description: Needed for Microsoft 365
+          description: |
+            Needed for Microsoft 365: its ID or its domain, only letters,
+            digits, dots and hyphens
     TestEmail:
       type: object
       description: What became of **Send Test Email**
@@ -11721,4 +11736,5 @@ components:
           description: |
             When it didn't, what the mail server or the sending answered,
             at most 1,000 characters, each stored secret replaced by
-            `[hidden]`; null when it was sent
+            `[hidden]`, or that the mail server didn't answer within 30
+            seconds; null when it was sent

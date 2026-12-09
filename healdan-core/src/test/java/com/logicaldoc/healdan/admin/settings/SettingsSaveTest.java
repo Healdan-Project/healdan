@@ -206,6 +206,35 @@ public class SettingsSaveTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(), events());
 	}
 
+	/**
+	 * Final review I1: a file written whole that gives back another value, as a character above U+00FF comes back,
+	 * is written again as it was, so the next start doesn't read the new values; memory and Healdan's rows are put
+	 * back, and nothing is recorded
+	 */
+	@Test
+	public void testAFileThatGivesBackAnotherValueIsWrittenAgainAsItWas() throws Exception {
+		config().setProperty(LogicalDocSettings.UPLOAD_DISALLOW, "exe");
+		config().setProperty(LD, "10");
+		config().write();
+
+		SettingsSave.NotSaved failed = assertThrows(SettingsSave.NotSaved.class,
+				() -> save().save("Documents", map(HD_A, "7"),
+						map(LD, "33", LogicalDocSettings.UPLOAD_DISALLOW, "exe,\u0434\u043e\u043a"),
+						() -> Map.of("copyMaxDocuments", new Change("50", "7"), "largestFileMb", new Change("10", "33"),
+								"refusedTypes", new Change("exe", "exe, \u0434\u043e\u043a")),
+						admin));
+		assertTrue(failed.getMessage(), failed.getMessage().contains("Nothing was changed"));
+
+		assertEquals("10", config().getProperty(LD));
+		assertEquals("exe", config().getProperty(LogicalDocSettings.UPLOAD_DISALLOW));
+		// The file too, as the next start reads it
+		ContextProperties file = new ContextProperties();
+		assertEquals("10", file.getProperty(LD));
+		assertEquals("exe", file.getProperty(LogicalDocSettings.UPLOAD_DISALLOW));
+		assertNull(settings().get(HD_A));
+		assertEquals(List.of(), events());
+	}
+
 	/** Review Focus 4: two administrators saving one page at once leave one of their pages, whole */
 	@Test
 	public void testTwoSavesAtOnceLeaveOnePageWhole() throws Exception {

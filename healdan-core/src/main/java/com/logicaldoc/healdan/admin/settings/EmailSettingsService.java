@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.admin.settings;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -10,6 +11,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -25,6 +31,8 @@ import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.UrlCredentials;
+import com.logicaldoc.healdan.setting.SettingRules;
+import com.logicaldoc.healdan.setting.SettingRules.Problem;
 import com.logicaldoc.healdan.signin.OutgoingEmail;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Texts;
@@ -87,11 +95,30 @@ public class EmailSettingsService {
 	/** The test email's subject */
 	static final String TEST_SUBJECT = "Healdan's test email";
 
+	/** How long Send Test Email waits for the mail server */
+	static final Duration TEST_WAIT = Duration.ofSeconds(30);
+
+	/** What Send Test Email says when the mail server didn't answer in {@link #TEST_WAIT} */
+	static final String TIMED_OUT = "The mail server didn't answer within %d seconds. Check the server, port and "
+			.formatted(TEST_WAIT.toSeconds()) + "security.";
+
+	/** The sending thread's name */
+	static final String TEST_THREAD = "healdan-test-email";
+
+	/** How long a test email is waited for: {@link #TEST_WAIT}, which a test shortens */
+	static volatile Duration testWait = TEST_WAIT;
+
 	/** The longest mail server address */
 	static final int MAX_HOST_LENGTH = 255;
 
 	/** The longest answer a test gives back */
 	static final int MAX_ANSWER_LENGTH = 1000;
+
+	/**
+	 * A tenant as Microsoft names one, its ID or a domain: it goes into the path of Microsoft's token address as it is,
+	 * so nothing else is taken
+	 */
+	static final Pattern TENANT = Pattern.compile("[A-Za-z0-9.-]+");
 
 	/** What stands for a secret found in a mail server's answer */
 	static final String HIDDEN = "[hidden]";
@@ -197,6 +224,20 @@ public class EmailSettingsService {
 		else if (microsoft && clientTenant.isEmpty())
 			refused.add(new FieldRefusal.Field("clientTenant", FieldRefusal.REQUIRED,
 					"Microsoft 365 needs the tenant the app is registered in."));
+		else if (!clientTenant.isEmpty() && !TENANT.matcher(clientTenant).matches())
+			refused.add(new FieldRefusal.Field("clientTenant", FieldRefusal.INVALID,
+					("'%s' isn't a tenant. Write its ID or its domain, such as contoso.onmicrosoft.com, with only "
+							+ "letters, digits, dots and hyphens.").formatted(clientTenant)));
+		// What LogicalDOC's settings file would give back as something else, for a field with no refusal yet
+		fileText(refused, "host", host, "The mail server's address");
+		fileText(refused, "username", username, "The username");
+		if (newPassword)
+			fileText(refused, "password", password, "The password");
+		fileText(refused, "sender", sender, "The From address");
+		fileText(refused, "clientId", clientId, "The client ID");
+		if (newSecret)
+			fileText(refused, "clientSecret", clientSecret, "The client secret");
+		fileText(refused, "clientTenant", clientTenant, "The tenant");
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
 
@@ -228,10 +269,12 @@ public class EmailSettingsService {
 
 	/**
 	 * Send Test Email: sends a plain email to the administrator's own address through {@link OutgoingEmail}, with the
-	 * settings saved now, and says what became of it. It isn't recorded.
+	 * settings saved now, and says what became of it. It isn't recorded. The sending is waited for
+	 * {@link #TEST_WAIT} at most, as LogicalDOC gives the mail server no time limit; after that the page is told so
+	 * ({@link #TIMED_OUT}), and the sending goes on alone to its end, which only the log hears of.
 	 *
 	 * @param actor the administrator, with the email address as stored now
-	 * @return where it went, and the mail server's refusal as text if it didn't take it
+	 * @return where it went, and the mail server's refusal as text if it didn't take it, or {@link #TIMED_OUT}
 	 * @throws EmailNotSetUp if outgoing email isn't set up ({@link OutgoingEmail#isSetUp()}); nothing is sent
 	 * @throws HealdanRuleException if the administrator has no email address; nothing is sent
 	 */
@@ -243,17 +286,48 @@ public class EmailSettingsService {
 		if (StringUtils.isEmpty(to))
 			throw new HealdanRuleException("Your account has no email address, so the test email has nowhere to go. "
 					+ "Give your account one first.");
+		long account = actor.getId();
+		String text = "This is a test email from Healdan, sent from Settings > Email by " + actor.getUsername()
+				+ ". It reached you, so Healdan can send email.";
+		/*
+		 * On a thread of its own, waited for a while: LogicalDOC sets JavaMail no time limit, so a server that never
+		 * answers (the wrong security for the port, or a firewall that drops the connection) would hold the request
+		 * for good. The thread opens no transaction of its own while it waits, and one given up on goes on to its end
+		 * alone, logging as a refused test does.
+		 */
+		CompletableFuture<Void> sending = new CompletableFuture<>();
+		Thread.ofVirtual().name(TEST_THREAD).start(() -> {
+			try {
+				OutgoingEmail.sendText(actor, TEST_SUBJECT, text);
+				sending.complete(null);
+			} catch (Throwable e) {
+				sending.completeExceptionally(e);
+			}
+		});
+		Duration wait = testWait;
 		try {
-			OutgoingEmail.sendText(actor, TEST_SUBJECT, "This is a test email from Healdan, sent from Settings > Email "
-					+ "by " + actor.getUsername() + ". It reached you, so Healdan can send email.");
+			sending.get(wait.toMillis(), TimeUnit.MILLISECONDS);
 			return new TestEmailResult(to, true, null);
-		} catch (Exception e) {
+		} catch (TimeoutException e) {
+			log.info("A test email the account {} asked for had no answer from the mail server within {} ms", account,
+					wait.toMillis());
+			sending.whenComplete((sent, failure) -> {
+				if (failure != null)
+					log.info("A test email the account {} asked for, given up on, wasn't taken: {}", account,
+							Texts.causes(failure));
+			});
+			return new TestEmailResult(to, false, TIMED_OUT);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return new TestEmailResult(to, false, TIMED_OUT);
+		} catch (ExecutionException e) {
+			Throwable failure = e.getCause() == null ? e : e.getCause();
 			/*
 			 * Never the exception itself, at any level: a mail server's answer can quote a secret, which only the
 			 * scrubbed answer leaves out
 			 */
-			String answer = answer(e);
-			log.info("A test email the account {} asked for wasn't taken: {}", actor.getId(), Texts.causes(e));
+			String answer = answer(failure);
+			log.info("A test email the account {} asked for wasn't taken: {}", account, Texts.causes(failure));
 			log.debug("The mail server's answer to the test email: {}", answer);
 			return new TestEmailResult(to, false, answer);
 		}
@@ -319,6 +393,18 @@ public class EmailSettingsService {
 		if (!address(sender))
 			refused.add(new FieldRefusal.Field("sender", FieldRefusal.INVALID,
 					"'%s' isn't an email address. Write it as name@example.com.".formatted(sender)));
+	}
+
+	/**
+	 * Refuses text LogicalDOC's settings file would give back as something else ({@link SettingRules#fileText}),
+	 * unless the field is refused already
+	 */
+	private static void fileText(List<FieldRefusal.Field> refused, String field, String text, String what) {
+		if (refused.stream().anyMatch(f -> f.name().equals(field)))
+			return;
+		Problem problem = SettingRules.fileText(text, what);
+		if (problem != null)
+			refused.add(new FieldRefusal.Field(field, problem.code(), problem.message()));
 	}
 
 	/** @return true if the text is one plain email address, with no name around it */

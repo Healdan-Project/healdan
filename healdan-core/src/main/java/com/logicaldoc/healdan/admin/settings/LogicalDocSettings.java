@@ -9,8 +9,11 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.logicaldoc.core.security.Tenant;
+import com.logicaldoc.healdan.util.Texts;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.spring.Context;
 
@@ -30,6 +33,8 @@ public final class LogicalDocSettings {
 
 	/** The largest Office file {@code PreviewWorker} converts for a preview, in MB; 0 for no limit */
 	public static final String PREVIEW_MAX_FILE_SIZE = Tenant.DEFAULT_NAME + ".gui.preview.maxfilesize";
+
+	private static final Logger log = LoggerFactory.getLogger(LogicalDocSettings.class);
 
 	private LogicalDocSettings() {
 	}
@@ -65,8 +70,10 @@ public final class LogicalDocSettings {
 	/**
 	 * Sets the values and writes the file once, then reads it back, as CE's write can fail without saying so (its last
 	 * step, the move of the new file over the old, only logs a failure). If any of it fails, the values CE holds in
-	 * memory are put back as they were, so what Healdan reads is what the file holds. Under the bean's own lock, which
-	 * CE's {@code write} and {@code setProperty} take too.
+	 * memory are put back as they were, and the file is written again from them, best effort, so that a file that took
+	 * the new values but gave back others (a character it can't keep, which {@code SettingRules.fileText} refuses
+	 * before) holds the old ones again, and what Healdan reads is what the file holds. Under the bean's own lock,
+	 * which CE's {@code write} and {@code setProperty} take too.
 	 *
 	 * @param changes each key and its new value; null to remove a key
 	 * @throws IOException if the file can't be written, or doesn't hold the values afterwards
@@ -99,6 +106,14 @@ public final class LogicalDocSettings {
 					else
 						config.put(key, value);
 				});
+				// The file may hold the new values, if only the read-back failed: it's written again as memory is
+				try {
+					config.write();
+				} catch (IOException | RuntimeException again) {
+					e.addSuppressed(again);
+					log.warn("context.properties may hold settings a failed save wrote, until it's written again: {}",
+							Texts.causes(again));
+				}
 				throw e;
 			}
 		}

@@ -2126,6 +2126,9 @@ it as saved.
   is named at once, `422 validation`, each by its member's name, with `required`, `too-long`, `invalid` or
   `out-of-range` and a sentence the page shows beside the field. Text left out is taken as blank, and text is
   trimmed. Each schema in `openapi-admin.yaml` gives a number's unit and the values a Save takes.
+- **Text kept in `context.properties` is refused where the file would give it back as something else**, `422
+  invalid`: a character above U+00FF, such as `€`, which the file can't hold; a leading space, tab or form feed, which
+  it drops; `${` anywhere, which LogicalDOC reads as a variable; and a leading `_b64_`, which it reads as encoded.
 - **`500 settings-not-saved`** means Healdan couldn't write its configuration file, `context.properties`, which holds
   LogicalDOC's settings: nothing was saved, and the `detail` says so. Healdan's own settings, kept in its database, are
   put back. It's the server's fault, not what was typed, and the same Save works once the file can be written.
@@ -2161,10 +2164,13 @@ The routes:
   `port`, `security` (`none`, `starttls`, `tls` or `ssl`), `username`, `hasPassword`, `sender` (the From address),
   `clientId`, `hasClientSecret`, `clientTenant` and `setUp`, whether outgoing email is set up. The `PUT`
   (`EmailSettingsChange`) takes the page with `password` and `clientSecret` instead of the two `has` members, and not
-  `setUp`. Microsoft 365 needs a username, a client ID, a tenant and a client secret, sent or stored.
+  `setUp`. Microsoft 365 needs a username, a client ID, a tenant and a client secret, sent or stored. `clientTenant`
+  takes only letters, digits, dots and hyphens, as it goes into Microsoft's token address.
 - **`POST /v1/admin/settings/email/test`**, with no body, is Send Test Email: it sends a plain email to the signed-in
   administrator's own address, as stored now, and answers `{ "to", "sent", "answer" }`, `answer` being what the mail
-  server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did.
+  server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did. A
+  mail server that doesn't answer within 30 seconds is `sent` false too, its `answer` saying so; the sending goes on
+  alone, and only the server's log hears how it ended.
   Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
 
 ### Monitoring

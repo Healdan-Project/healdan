@@ -49,6 +49,12 @@ public final class SettingRules {
 	/** An origin the API may be called from: scheme, host and optional port, no path */
 	private static final Pattern ORIGIN = Pattern.compile("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$");
 
+	/** The highest character LogicalDOC's settings file keeps: it writes one byte a character, as ISO-8859-1 */
+	private static final char MAX_FILE_CHAR = '\u00ff';
+
+	/** The start of a value LogicalDOC's settings file reads as base64 ({@code AdvancedProperties.getString}) */
+	private static final String FILE_BASE64 = "_b64_";
+
 	private SettingRules() {
 	}
 
@@ -198,6 +204,39 @@ public final class SettingRules {
 			return new Problem(FieldRefusal.INVALID,
 					"'%s' isn't an origin. Write it as https://host or https://host:port, with no path."
 							.formatted(origin));
+		return null;
+	}
+
+	/**
+	 * Whether LogicalDOC's settings file, {@code context.properties}, gives back the text as it was written, for every
+	 * text a settings page writes there. CE writes one byte a character ({@code OrderedProperties.store}), so a
+	 * character above U+00FF comes back as another; Java's {@code Properties.load} drops a value's leading spaces,
+	 * tabs and form feeds; and CE's reads put an environment variable's value for {@code ${NAME}} and decode a value
+	 * starting {@code _b64_} ({@code AdvancedProperties}), so a password or a username holding either would be read
+	 * as something else, a username of {@code ${DB_PASSWORD}} as the database's password. The Classic Interface's
+	 * Healdan Settings writes nothing to the file, so only the Admin app's pages call this. The sentence never quotes
+	 * the text, which may be a secret.
+	 *
+	 * @param text the text as it will be written; null or empty is fine
+	 * @param what the field as the sentence names it, first letter capitalised: {@code The password}
+	 * @return why the file can't keep it, or null
+	 */
+	public static Problem fileText(String text, String what) {
+		if (StringUtils.isEmpty(text))
+			return null;
+		char first = text.charAt(0);
+		if (first == ' ' || first == '\t' || first == '\f')
+			return new Problem(FieldRefusal.INVALID, "%s cannot start with a space or a tab.".formatted(what));
+		if (text.startsWith(FILE_BASE64))
+			return new Problem(FieldRefusal.INVALID,
+					"%s cannot start with %s, which LogicalDOC reads as encoded text.".formatted(what, FILE_BASE64));
+		if (text.contains("${"))
+			return new Problem(FieldRefusal.INVALID,
+					"%s cannot contain ${, which LogicalDOC reads as the start of a variable.".formatted(what));
+		if (text.chars().anyMatch(c -> c > MAX_FILE_CHAR))
+			return new Problem(FieldRefusal.INVALID,
+					"%s cannot contain characters LogicalDOC's settings file can't keep, such as \u20ac or letters "
+							.formatted(what) + "outside Western European languages.");
 		return null;
 	}
 

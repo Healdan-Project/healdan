@@ -11,10 +11,12 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 
 import javax.sql.DataSource;
 
@@ -86,6 +88,7 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 	@Override
 	public void tearDown() throws IOException {
 		SignInTestHooks.reset();
+		EmailSettingsService.testWait = EmailSettingsService.TEST_WAIT;
 		for (Map.Entry<String, String> saved : savedConfig.entrySet())
 			if (saved.getValue() == null)
 				config().remove(saved.getKey());
@@ -373,6 +376,117 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals("Your account has no email address, so the test email has nowhere to go. "
 				+ "Give your account one first.", refused.getMessage());
 		assertEquals(List.of(), emails);
+	}
+
+	/**
+	 * Final review I1: text LogicalDOC's settings file would give back as something else is refused before anything is
+	 * written, never quoting a secret: a character it writes as another, a leading space it drops, and the ${ and
+	 * _b64_ its reads expand and decode
+	 */
+	@Test
+	public void testTextTheSettingsFileCantKeepIsRefused() throws Exception {
+		EmailSettings page = smtp("smtp.firm.example", 25, "none", "healdan", "office@firm.example");
+		String euro = "Pw-\u20ac9f3kQz";
+		assertEquals(List.of(new FieldRefusal.Field("password", FieldRefusal.INVALID,
+				"The password cannot contain characters LogicalDOC's settings file can't keep, such as \u20ac or "
+						+ "letters outside Western European languages.")),
+				refusedFields(page, euro, null));
+		assertEquals(List.of(new FieldRefusal.Field("password", FieldRefusal.INVALID,
+				"The password cannot start with a space or a tab.")), refusedFields(page, " " + PASSWORD, null));
+		assertEquals(List.of(new FieldRefusal.Field("username", FieldRefusal.INVALID,
+				"The username cannot contain ${, which LogicalDOC reads as the start of a variable.")),
+				refusedFields(smtp("smtp.firm.example", 25, "none", "${DB_PASSWORD}", "office@firm.example"), null,
+						null));
+		assertEquals(List.of(new FieldRefusal.Field("host", FieldRefusal.INVALID,
+				"The mail server's address cannot contain characters LogicalDOC's settings file can't keep, such as "
+						+ "\u20ac or letters outside Western European languages.")),
+				refusedFields(smtp("smtp.\u0444\u0438\u0440\u043c\u0430.example", 25, "none", "", "office@firm.example"),
+						null, null));
+		assertEquals(List.of(new FieldRefusal.Field("clientSecret", FieldRefusal.INVALID,
+				"The client secret cannot start with _b64_, which LogicalDOC reads as encoded text.")),
+				refusedFields(new EmailSettings("microsoft365", "smtp.office365.com", 587, "starttls",
+						"office@firm.example", false, "office@firm.example", "client-1", false, "tenant-1", false),
+						null, "_b64_" + CLIENT_SECRET));
+		assertEquals("localhost", config().getProperty("default.smtp.host"));
+		assertEquals("", config().getProperty("default.smtp.password"));
+		assertEquals("", config().getProperty("default.smtp.username"));
+		assertEquals("localhost", new ContextProperties().getProperty("default.smtp.host"));
+		assertEquals(List.of(), events());
+
+		// Latin-1's own letters are kept as they are, and a space inside
+		String latin = "Pw-\u00e9\u00df 9f3kQz";
+		service().save(page, latin, null, admin);
+		assertEquals(latin, config().getProperty("default.smtp.password"));
+		assertEquals(latin, new ContextProperties().getProperty("default.smtp.password"));
+	}
+
+	/** Each field refused when the page is saved; never a secret in the message */
+	private List<FieldRefusal.Field> refusedFields(EmailSettings page, String password, String clientSecret) {
+		FieldRefusal refused = assertThrows(FieldRefusal.class,
+				() -> service().save(page, password, clientSecret, admin));
+		for (String secret : new String[] { password, clientSecret })
+			if (secret != null)
+				assertFalse(refused.getMessage().contains(secret.strip()));
+		return refused.fields();
+	}
+
+	/** Final review I11: the tenant goes into Microsoft's token address as it is, so only an ID's or a domain's text */
+	@Test
+	public void testATenantIsAnIdOrADomain() throws Exception {
+		EmailSettings page = new EmailSettings("microsoft365", "smtp.office365.com", 587, "starttls",
+				"office@firm.example", false, "office@firm.example", "client-1", false, "contoso/../common", false);
+		assertEquals(List.of(new FieldRefusal.Field("clientTenant", FieldRefusal.INVALID,
+				"'contoso/../common' isn't a tenant. Write its ID or its domain, such as contoso.onmicrosoft.com, "
+						+ "with only letters, digits, dots and hyphens.")),
+				assertThrows(FieldRefusal.class, () -> service().save(page, null, CLIENT_SECRET, admin)).fields());
+		assertEquals("", config().getProperty("default.smtp.clientTenant"));
+
+		service().save(new EmailSettings("microsoft365", "smtp.office365.com", 587, "starttls", "office@firm.example",
+				false, "office@firm.example", "client-1", false, "contoso.onmicrosoft.com", false), null, CLIENT_SECRET,
+				admin);
+		assertEquals("contoso.onmicrosoft.com", config().getProperty("default.smtp.clientTenant"));
+		service().save(new EmailSettings("microsoft365", "smtp.office365.com", 587, "starttls", "office@firm.example",
+				false, "office@firm.example", "client-1", false, "8e3c5c2a-1f0b-4c0e-9d1a-2b3c4d5e6f70", false), null,
+				null, admin);
+		assertEquals("8e3c5c2a-1f0b-4c0e-9d1a-2b3c4d5e6f70", config().getProperty("default.smtp.clientTenant"));
+	}
+
+	/**
+	 * Final review I2: a mail server that never answers is given up on after the wait, which the test shortens, and the
+	 * sending's end, later, logs no secret at any level
+	 */
+	@Test(timeout = 30_000)
+	public void testATestTheMailServerNeverAnswersIsGivenUpOn() throws Exception {
+		setUpEmail();
+		config().setProperty("default.smtp.password", PASSWORD);
+		admin.setEmail("admin@firm.example");
+		EmailSettingsService.testWait = Duration.ofMillis(300);
+		CountDownLatch release = new CountDownLatch(1);
+		SignInTestHooks.holdEmails(release, "535 5.7.8 Authentication failed for " + PASSWORD);
+
+		try (LogCapture log = LogCapture.root();
+				LogCapture debug = LogCapture.of(EmailSettingsService.class, Level.DEBUG)) {
+			long started = System.nanoTime();
+			TestEmailResult result = service().test(admin);
+			assertTrue(Duration.ofNanos(System.nanoTime() - started).toSeconds() < 10);
+
+			assertEquals(new TestEmailResult("admin@firm.example", false, EmailSettingsService.TIMED_OUT), result);
+			assertEquals("The mail server didn't answer within 30 seconds. Check the server, port and security.",
+					EmailSettingsService.TIMED_OUT);
+
+			// The sending ends later, refused, and only the log hears of it
+			release.countDown();
+			long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+			while (debug.lines().stream().noneMatch(line -> line.contains("given up on"))
+					&& System.nanoTime() < deadline)
+				Thread.sleep(20);
+			assertTrue(debug.lines().toString(), debug.lines().stream().anyMatch(line -> line.contains("given up on")));
+			List<String> logged = new ArrayList<>(log.texts());
+			logged.addAll(debug.texts());
+			for (String line : logged)
+				assertFalse(line, line.contains(PASSWORD));
+		}
+		assertEquals(List.of(), events());
 	}
 
 	@Test
