@@ -1,0 +1,403 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { settingsKeys } from '../settings/queries'
+import { expectNoAxeViolations } from '../test/axe'
+import { firmSettings, problem, propertiesPage, propertiesRoutes, type Routes } from '../test/fakeApi'
+import { slowAnswer } from '../test/slowAnswer'
+import { renderApp } from '../test/renderApp'
+
+type Sent = { query?: Record<string, unknown>; body?: unknown }
+
+// axe runs once for each state drawn. jsdom draws no colours: every colour is a token, which test/colours.test.ts checks.
+
+const main = () => screen.getByRole('main')
+const table = (name: string) => within(main()).getByRole('table', { name })
+const rowsOf = (name: string) => within(table(name)).getAllByRole('row').slice(1)
+const cellsOf = (row: HTMLElement) => within(row).getAllByRole('cell').map((cell) => cell.textContent)
+const isDisabled = (element: HTMLElement) => element.getAttribute('disabled') !== null || element.closest('fieldset[disabled]') !== null
+
+async function openProperties(path = '/settings/properties', routes: Routes = {}) {
+  const server = propertiesRoutes()
+  const rendered = await renderApp(path, { ...server, ...routes })
+  await within(main()).findByRole('tablist', { name: 'Property Lists' })
+  expect(within(main()).getByRole('heading', { level: 1, name: 'Properties' })).toBeTruthy()
+  return { ...rendered, server }
+}
+
+/** A route that records what it was sent and answers as the fake server would */
+function recording(route: (request: Sent) => unknown) {
+  const sent: Sent[] = []
+  return {
+    sent,
+    route: (request: Sent) => {
+      sent.push({ query: request.query, body: request.body })
+      return route(request)
+    },
+  }
+}
+
+describe('Settings > Properties: the page', () => {
+  it('opens at /admin/settings/properties on Class and Subclass: each Class with its Subclasses, documents and the default', async () => {
+    const { view } = await openProperties()
+    const tabs = within(main()).getByRole('tablist', { name: 'Property Lists' })
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Class and Subclass', 'Custom Properties (3)', 'Built In'])
+    expect(within(tabs).getByRole('tab', { name: 'Class and Subclass' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(table('Classes')).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Class', 'Subclasses', 'Documents', 'Order', 'Actions'])
+    expect(rowsOf('Classes').map((row) => cellsOf(row).slice(0, 3))).toEqual([
+      ['Agreements', '2', '212'],
+      ['Correspondence', '3', '488'],
+      ['DocsDefault', '0', '391'],
+      ['Email', '0', '0'],
+      ['Pleadings', '2', '53'],
+      ['Research', '0', '0'],
+    ])
+    // The first Class is chosen, its Subclasses beside it
+    expect(within(table('Classes')).getByRole('button', { name: 'Agreements' }).getAttribute('aria-pressed')).toBe('true')
+    expect(rowsOf('Subclasses of Agreements').map((row) => cellsOf(row).slice(0, 2))).toEqual([
+      ['Lease', '140'],
+      ['Loan', '72'],
+    ])
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('offers Remove only where nothing holds the word: not the Default Class, nor a Class held only by the Trash', async () => {
+    await openProperties()
+    const removes = within(table('Classes')).queryAllByRole('button', { name: /^Remove / })
+    expect(removes.map((one) => one.getAttribute('aria-label'))).toEqual(['Remove Research'])
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Correspondence' }))
+    const subclasses = table('Subclasses of Correspondence')
+    expect(within(subclasses).queryAllByRole('button', { name: /^Remove / }).map((one) => one.getAttribute('aria-label'))).toEqual(['Remove File Note'])
+    expect(within(subclasses).getAllByRole('button', { name: /^Rename / })).toHaveLength(3)
+  })
+
+  it('says which Class is the default and links to Firm Settings, where it changes', async () => {
+    await openProperties()
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Docs' }))
+    expect(within(main()).getByText("Docs is the Default Class, which a document gets when its folder sets none, so it can't be removed.")).toBeTruthy()
+    expect(within(main()).getByRole('link', { name: 'Change the Default Class on Firm Settings' }).getAttribute('href')).toBe('/admin/settings/firm')
+    expect(within(main()).getByText('Docs has no Subclasses.')).toBeTruthy()
+  })
+
+  it('keeps the tab in the address, and Built In has no controls', async () => {
+    const { router, view } = await openProperties()
+    await userEvent.click(within(main()).getByRole('tab', { name: 'Custom Properties (3)' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'custom' }))
+    await userEvent.click(within(main()).getByRole('tab', { name: 'Built In' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'built-in' }))
+    const panel = within(main()).getByRole('tabpanel', { name: 'Built In' })
+    expect(within(panel).queryAllByRole('button')).toEqual([])
+    expect(within(panel).queryAllByRole('textbox')).toEqual([])
+    expect(rowsOf('Built In').map(cellsOf).slice(0, 3)).toEqual([
+      ['Client', "From the matter it's filed in."],
+      ['Matter', "From the matter it's filed in."],
+      ['Class', "The Class list: set on a folder for what's filed in it, else the Default Class."],
+    ])
+    await expectNoAxeViolations(view.container)
+    await userEvent.click(within(main()).getByRole('tab', { name: 'Class and Subclass' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+  })
+
+  it('opens on the tab the address names', async () => {
+    await openProperties('/settings/properties?tab=custom')
+    expect(within(main()).getByRole('tab', { name: 'Custom Properties (3)' }).getAttribute('aria-selected')).toBe('true')
+    expect(table('Custom Properties')).toBeTruthy()
+  })
+
+  it('says a page that could not be read, with Try Again', async () => {
+    await renderApp('/settings/properties', { 'GET /v1/admin/properties': problem(500, 'server-error') })
+    expect(await within(main()).findByRole('button', { name: 'Try Again' })).toBeTruthy()
+  })
+})
+
+describe('Settings > Properties: Classes and Subclasses', () => {
+  it('adds a Class, and asks Firm Settings for its Classes again', async () => {
+    const { api, queryClient } = await openProperties()
+    queryClient.setQueryData(settingsKeys.firm, firmSettings)
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add Class' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add Class' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), ' Memos {Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.callsTo('POST /v1/admin/properties/classes')[0]!.body).toEqual({ name: 'Memos' })
+    expect(rowsOf('Classes').map((row) => cellsOf(row)[0])).toContain('Memos')
+    expect(await screen.findByText('Added Memos.')).toBeTruthy()
+    expect(queryClient.getQueryState(settingsKeys.firm)?.isInvalidated).toBe(true)
+  })
+
+  it('renames a Class: the dialog says the documents follow, shows it is working, and sends it once', async () => {
+    const slow = slowAnswer<void>()
+    const server = propertiesRoutes()
+    const renames = recording(async (request) => {
+      await slow.answered
+      return (server['PUT /v1/admin/properties/classes'] as (r: Sent) => unknown)(request)
+    })
+    const { api } = await openProperties('/settings/properties', { ...server, 'PUT /v1/admin/properties/classes': renames.route })
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Correspondence' }))
+    await userEvent.click(within(main()).getByRole('button', { name: 'Rename Class…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Class Correspondence' })
+    expect(dialog.textContent).toContain('The 488 documents that hold it follow the new name, and are indexed again.')
+    expect(dialog.textContent).toContain('Folders, search folders and items in the Trash that hold it follow too. Earlier versions keep the old name.')
+    const name = within(dialog).getByRole('textbox', { name: 'New Name' }) as HTMLInputElement
+    expect(name.value).toBe('Correspondence')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Letters/Post 100%')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
+    // Working: said, the field held, Cancel greyed, and a second press sends nothing
+    expect(await within(dialog).findByText('Renaming. Everything that holds it follows, which can take a few seconds.')).toBeTruthy()
+    expect(isDisabled(name)).toBe(true)
+    expect(isDisabled(within(dialog).getByRole('button', { name: 'Cancel' }))).toBe(true)
+    fireEvent.submit(name.closest('form')!)
+    slow.answer()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(renames.sent).toEqual([{ query: { class: 'Correspondence' }, body: { name: 'Letters/Post 100%' } }])
+    expect(api.callsTo('PUT /v1/admin/properties/classes')).toHaveLength(1)
+    // The renamed Class stays chosen
+    expect(within(table('Classes')).getByRole('button', { name: 'Letters/Post 100%' }).getAttribute('aria-pressed')).toBe('true')
+    expect(await screen.findByText('Renamed Correspondence to Letters/Post 100%.')).toBeTruthy()
+  })
+
+  it("says a name another Class has beside the field, in the server's words", async () => {
+    await openProperties('/settings/properties', {
+      'PUT /v1/admin/properties/classes': new (await import('@healdan/api')).ApiError(422, 'validation', 'Fields', {
+        fields: [{ field: 'name', code: 'name-taken', detail: "There's a Class named Pleadings already." }],
+      }),
+    })
+    await userEvent.click(within(main()).getByRole('button', { name: 'Rename Class…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Class Agreements' })
+    const name = within(dialog).getByRole('textbox', { name: 'New Name' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'pleadings{Enter}')
+    expect(await within(dialog).findByText("There's a Class named Pleadings already.")).toBeTruthy()
+    expect(name.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('keeps the dialog and what was typed when people are filing, and says to try again', async () => {
+    await openProperties('/settings/properties', { 'PUT /v1/admin/properties/classes': problem(409, 'busy') })
+    await userEvent.click(within(main()).getByRole('button', { name: 'Rename Class…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Class Agreements' })
+    const name = within(dialog).getByRole('textbox', { name: 'New Name' }) as HTMLInputElement
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Contracts{Enter}')
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('People are filing just now, so nothing was changed. Try again in a moment.')
+    expect(name.value).toBe('Contracts')
+  })
+
+  it('adds, renames and removes a Subclass, naming its Class in the query', async () => {
+    const server = propertiesRoutes()
+    const adds = recording(server['POST /v1/admin/properties/subclasses'] as (r: Sent) => unknown)
+    const renames = recording(server['PUT /v1/admin/properties/subclasses'] as (r: Sent) => unknown)
+    const removes = recording(server['DELETE /v1/admin/properties/subclasses'] as (r: Sent) => unknown)
+    await openProperties('/settings/properties', {
+      ...server,
+      'POST /v1/admin/properties/subclasses': adds.route,
+      'PUT /v1/admin/properties/subclasses': renames.route,
+      'DELETE /v1/admin/properties/subclasses': removes.route,
+    })
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Correspondence' }))
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add Subclass' }))
+    const add = await screen.findByRole('dialog', { name: 'Add a Subclass to Correspondence' })
+    await userEvent.type(within(add).getByRole('textbox', { name: 'Name' }), 'Memo{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(adds.sent).toEqual([{ query: { class: 'Correspondence' }, body: { name: 'Memo' } }])
+
+    await userEvent.click(within(table('Subclasses of Correspondence')).getByRole('button', { name: 'Rename Letter In' }))
+    const rename = await screen.findByRole('dialog', { name: 'Rename Subclass Letter In' })
+    expect(rename.textContent).toContain('The 171 documents that hold it follow the new name')
+    const name = within(rename).getByRole('textbox', { name: 'New Name' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Received{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(renames.sent).toEqual([{ query: { class: 'Correspondence', subclass: 'Letter In' }, body: { name: 'Received' } }])
+
+    await userEvent.click(within(table('Subclasses of Correspondence')).getByRole('button', { name: 'Remove File Note' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Remove Subclass File Note?' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Remove Subclass File Note?' })).toBeNull())
+    expect(removes.sent).toEqual([{ query: { class: 'Correspondence', subclass: 'File Note' }, body: undefined }])
+    expect(rowsOf('Subclasses of Correspondence').map((row) => cellsOf(row)[0])).toEqual(['Received', 'Letter Out', 'Memo'])
+  })
+
+  it('says how many holders, the Trash\'s among them, when a Remove met one the page did not show', async () => {
+    const holders = new (await import('@healdan/api')).ApiError(409, 'in-use', 'Class Research can\'t be removed.', {
+      code: 'in-use',
+      documents: 0,
+      folders: 1,
+      searchFolders: 0,
+      inTrash: 2,
+    })
+    const { api } = await openProperties('/settings/properties', { 'DELETE /v1/admin/properties/classes': holders })
+    const reads = api.callsTo('GET /v1/admin/properties').length
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Remove Research' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Remove Class Research?' })
+    expect(question.textContent).toContain('Nothing holds it, so nothing else changes. Its Subclasses go with it.')
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    expect((await within(question).findByRole('alert')).textContent).toBe("Something holds Research now, so it wasn't removed: 1 folder and 2 items in the Trash.")
+    // The page is read again, so its rows say what holds what now
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/properties').length).toBeGreaterThan(reads))
+  })
+
+  it('moves a Class from the keyboard, sending the new order, the focus kept on the button moved', async () => {
+    const server = propertiesRoutes()
+    const orders = recording(server['PUT /v1/admin/properties/classes/order'] as (r: Sent) => unknown)
+    await openProperties('/settings/properties', { ...server, 'PUT /v1/admin/properties/classes/order': orders.route })
+    expect(isDisabled(within(table('Classes')).getByRole('button', { name: 'Move Agreements Up' }))).toBe(true)
+    within(table('Classes')).getByRole('button', { name: 'Move Research Up' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(rowsOf('Classes').map((row) => cellsOf(row)[0]).at(-2)).toBe('Research'))
+    expect(orders.sent[0]!.body).toEqual({ names: ['Agreements', 'Correspondence', 'Docs', 'Email', 'Research', 'Pleadings'] })
+    expect(await screen.findByText('Research is now 5 of 6.')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(table('Classes')).getByRole('button', { name: 'Move Research Up' })))
+  })
+
+  it('moves a Subclass by dragging its row onto another', async () => {
+    const server = propertiesRoutes()
+    const orders = recording(server['PUT /v1/admin/properties/subclasses/order'] as (r: Sent) => unknown)
+    await openProperties('/settings/properties', { ...server, 'PUT /v1/admin/properties/subclasses/order': orders.route })
+    await userEvent.click(within(table('Classes')).getByRole('button', { name: 'Correspondence' }))
+    const [first, , last] = rowsOf('Subclasses of Correspondence')
+    expect(first!.getAttribute('draggable')).toBe('true')
+    const dataTransfer = { setData: () => undefined, getData: () => '', effectAllowed: 'move', dropEffect: 'move' }
+    fireEvent.dragStart(last!, { dataTransfer })
+    fireEvent.dragOver(first!, { dataTransfer })
+    expect(first!.getAttribute('data-drop')).toBe('before')
+    fireEvent.drop(first!, { dataTransfer })
+    fireEvent.dragEnd(last!, { dataTransfer })
+    await waitFor(() => expect(orders.sent).toEqual([{ query: { class: 'Correspondence' }, body: { names: ['File Note', 'Letter In', 'Letter Out'] } }]))
+    await waitFor(() => expect(rowsOf('Subclasses of Correspondence').map((row) => cellsOf(row)[0])).toEqual(['File Note', 'Letter In', 'Letter Out']))
+  })
+})
+
+describe('Settings > Properties: custom properties', () => {
+  async function openCustom(routes: Routes = {}) {
+    const rendered = await openProperties('/settings/properties?tab=custom', routes)
+    await within(main()).findByRole('table', { name: 'Custom Properties' })
+    return rendered
+  }
+
+  it('lists each with its kind, choices and documents with a value', async () => {
+    const { view } = await openCustom()
+    expect(within(main()).getByText('Properties the firm adds. A folder can set one for everything filed in it.')).toBeTruthy()
+    expect(rowsOf('Custom Properties').map((row) => cellsOf(row).slice(0, 4))).toEqual([
+      ['Counterparty', 'Text', '—', '96'],
+      ['Privilege', 'List', 'None, Legal Advice, Litigation', '31'],
+      ['Review Date', 'Date', '—', '0'],
+    ])
+    expect(within(table('Custom Properties')).getAllByRole('button', { name: /^Edit / }).map((one) => one.getAttribute('aria-label'))).toEqual([
+      'Edit Counterparty',
+      'Edit Privilege',
+      'Edit Review Date',
+    ])
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('adds a List property with its choices, said before Add Property where they would be refused', async () => {
+    const server = propertiesRoutes()
+    const adds = recording(server['POST /v1/admin/properties/custom'] as (r: Sent) => unknown)
+    const { view } = await openCustom({ ...server, 'POST /v1/admin/properties/custom': adds.route })
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add Property' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add Property' })
+    expect(dialog.textContent).toContain("Kinds: Text, Number, Date, Yes or No, List, Person. The kind can't change once the property exists.")
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Status')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Kind' }), 'LIST')
+    const choices = within(dialog).getByRole('group', { name: 'Choices' })
+    expect(within(dialog).getByText('Add at least one choice.')).toBeTruthy()
+    expect(isDisabled(within(dialog).getByRole('button', { name: 'Add Property' }))).toBe(true)
+    await userEvent.click(within(choices).getByRole('button', { name: 'Add Choice' }))
+    await userEvent.type(within(choices).getByRole('textbox', { name: 'Choice 1' }), 'Open')
+    await userEvent.click(within(choices).getByRole('button', { name: 'Add Choice' }))
+    await userEvent.type(within(choices).getByRole('textbox', { name: 'Choice 2' }), ' open')
+    expect(within(dialog).getByText('Two choices are named open.')).toBeTruthy()
+    await userEvent.clear(within(choices).getByRole('textbox', { name: 'Choice 2' }))
+    await userEvent.type(within(choices).getByRole('textbox', { name: 'Choice 2' }), 'Closed')
+    await expectNoAxeViolations(view.baseElement)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Property' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(adds.sent[0]!.body).toEqual({ label: 'Status', kind: 'LIST', choices: ['Open', 'Closed'] })
+    expect(rowsOf('Custom Properties').map((row) => cellsOf(row)[0])).toContain('Status')
+  })
+
+  it("edits a property: its kind can't be changed, a choice renamed carries its documents, one held can't be removed", async () => {
+    const server = propertiesRoutes()
+    const edits = recording(server['PUT /v1/admin/properties/custom'] as (r: Sent) => unknown)
+    await openCustom({ ...server, 'PUT /v1/admin/properties/custom': edits.route })
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: 'Edit Privilege' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Privilege' })
+    expect(within(dialog).queryByRole('combobox', { name: 'Kind' })).toBeNull()
+    expect(dialog.textContent).toContain("Kind: List. The kind can't change once the property exists.")
+    // Held, so neither the property nor its held choices can be removed
+    expect(within(dialog).queryByRole('button', { name: 'Remove Property…' })).toBeNull()
+    const choices = within(dialog).getByRole('group', { name: 'Choices' })
+    expect(within(choices).queryByRole('button', { name: 'Remove Litigation' })).toBeNull()
+    expect(within(choices).getByRole('button', { name: 'Remove None' })).toBeTruthy()
+    const litigation = within(choices).getByRole('textbox', { name: 'Choice 3' })
+    await userEvent.clear(litigation)
+    await userEvent.type(litigation, 'Disputes')
+    await userEvent.click(within(choices).getByRole('button', { name: 'Remove None' }))
+    await userEvent.click(within(choices).getByRole('button', { name: 'Move Disputes Up' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(edits.sent).toEqual([
+      {
+        query: { name: 'privilege' },
+        body: { label: 'Privilege', choices: [{ from: 'Litigation', to: 'Disputes' }, { from: 'Legal Advice', to: 'Legal Advice' }] },
+      },
+    ])
+  })
+
+  it('edits a property of another kind without choices, and removes one nothing holds after asking', async () => {
+    const server = propertiesRoutes()
+    const edits = recording(server['PUT /v1/admin/properties/custom'] as (r: Sent) => unknown)
+    const removes = recording(server['DELETE /v1/admin/properties/custom'] as (r: Sent) => unknown)
+    await openCustom({ ...server, 'PUT /v1/admin/properties/custom': edits.route, 'DELETE /v1/admin/properties/custom': removes.route })
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: 'Edit Review Date' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Edit Review Date' })
+    expect(within(dialog).queryByRole('group', { name: 'Choices' })).toBeNull()
+    const name = within(dialog).getByRole('textbox', { name: 'Name' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Review By{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(edits.sent).toEqual([{ query: { name: 'reviewdate' }, body: { label: 'Review By' } }])
+
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: 'Edit Review By' }))
+    dialog = await screen.findByRole('dialog', { name: 'Edit Review By' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property…' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Remove Review By?' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Remove Review By?' })).toBeNull())
+    expect(removes.sent).toEqual([{ query: { name: 'reviewdate' }, body: undefined }])
+    expect(rowsOf('Custom Properties').map((row) => cellsOf(row)[0])).toEqual(['Counterparty', 'Privilege'])
+  })
+
+  it("says a label the server refuses beside Name, and an answer that isn't a field's above the buttons", async () => {
+    const { ApiError } = await import('@healdan/api')
+    await openCustom({
+      'POST /v1/admin/properties/custom': new ApiError(422, 'validation', 'Fields', {
+        fields: [{ field: 'label', code: 'name-taken', detail: "There's a property named Class already." }],
+      }),
+    })
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add Property' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add Property' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'class')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Property' }))
+    expect(await within(dialog).findByText("There's a property named Class already.")).toBeTruthy()
+    expect(within(dialog).getByRole('textbox', { name: 'Name' }).getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('moves a custom property from the keyboard', async () => {
+    const server = propertiesRoutes()
+    const orders = recording(server['PUT /v1/admin/properties/custom/order'] as (r: Sent) => unknown)
+    await openCustom({ ...server, 'PUT /v1/admin/properties/custom/order': orders.route })
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: 'Move Review Date Up' }))
+    await waitFor(() => expect(orders.sent[0]!.body).toEqual({ names: ['counterparty', 'reviewdate', 'privilege'] }))
+    await waitFor(() => expect(rowsOf('Custom Properties').map((row) => cellsOf(row)[0])).toEqual(['Counterparty', 'Review Date', 'Privilege']))
+  })
+
+  it('reads an empty page', async () => {
+    await renderApp('/settings/properties?tab=custom', { ...propertiesRoutes(propertiesPage({ custom: [] })) })
+    expect(await within(main()).findByText('The firm has added no properties yet.')).toBeTruthy()
+    await act(async () => undefined)
+  })
+})

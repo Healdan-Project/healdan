@@ -3,7 +3,7 @@
 
 import { createMemoryHistory } from '@tanstack/react-router'
 import { describe, expect, it } from 'vitest'
-import { ADMIN_BASE, appAddressOf, clientHref, groupHref, groupIdFrom, pathOf, providerHref, providerIdFrom, reindexHref, routes, searchId, searchIndexSearch } from './addresses'
+import { ADMIN_BASE, appAddressOf, clientHref, groupHref, groupIdFrom, pathOf, providerHref, propertiesSearch, providerIdFrom, reindexHref, routes, searchId, searchIndexSearch } from './addresses'
 import { createAdminRouter } from './router'
 
 // CE's UrlRewriteFilter isn't anchored at the start of the path, and login.jsp drops some return paths, so no address
@@ -73,6 +73,7 @@ describe('The Admin app\'s addresses', () => {
         '/admin/settings/access',
         '/admin/settings/email',
         '/admin/settings/documents',
+        '/admin/settings/properties',
       ].sort(),
     )
     expect(routes.dashboard).toBe('/')
@@ -164,6 +165,15 @@ describe("The Search Index's address", () => {
     expect(reindexHref('matter', 12)).toBe('/admin/search-index?reindex=matter&id=12')
     expect(reindexHref('folder', 115, 11)).toBe('/admin/search-index?reindex=folder&id=115&matter=11')
     expect(reindexHref('everything')).toBe('/admin/search-index?reindex=everything')
+  })
+})
+
+describe("Settings > Properties' address", () => {
+  it("reads its tab, Class and Subclass by default, and leaves out anything else, a Class's name among it", () => {
+    expect(propertiesSearch({ tab: 'custom' })).toEqual({ tab: 'custom' })
+    expect(propertiesSearch({ tab: 'built-in' })).toEqual({ tab: 'built-in' })
+    expect(propertiesSearch({ tab: 'classes', class: 'Letters' })).toEqual({})
+    expect(propertiesSearch({ tab: 'sideways' })).toEqual({})
   })
 })
 
