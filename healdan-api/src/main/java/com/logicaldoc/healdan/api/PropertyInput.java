@@ -155,16 +155,25 @@ public final class PropertyInput {
 	/**
 	 * Gives a Class and Subclass sent as text the words they were renamed to, if they were since the client read the
 	 * lists and aren't offered again ({@code ListWords}), before anything compares them, so a client that read the
-	 * lists before a rename isn't refused, nor its Subclass taken as outside its Class. The store follows again under
-	 * the lists' lock.
+	 * lists before a rename isn't refused, nor its Subclass taken as outside its Class; and a custom List's choice
+	 * likewise. The store follows again under the lists' lock.
 	 */
 	private static Map<String, JsonNode> followRenames(Map<String, JsonNode> sent, Map<String, ProfileField> fields) {
+		ListWords words = ListWords.get();
+		Map<String, JsonNode> followed = new LinkedHashMap<>(sent);
+		for (Map.Entry<String, JsonNode> entry : sent.entrySet()) {
+			ProfileField field = fields.get(entry.getKey());
+			if (field != null && field.options() != null && entry.getValue() != null && entry.getValue().isTextual()
+					&& !CLASS.equals(entry.getKey()) && !SUBCLASS.equals(entry.getKey())) {
+				String choice = words.followChoice(entry.getKey(), entry.getValue().textValue());
+				if (!choice.equals(entry.getValue().textValue()))
+					followed.put(entry.getKey(), TextNode.valueOf(choice));
+			}
+		}
 		JsonNode sentClass = sent.get(CLASS);
 		JsonNode sentSubclass = sent.get(SUBCLASS);
 		if (!(sentClass != null && sentClass.isTextual()) && !(sentSubclass != null && sentSubclass.isTextual()))
-			return sent;
-		ListWords words = ListWords.get();
-		Map<String, JsonNode> followed = new LinkedHashMap<>(sent);
+			return followed;
 		String docClass;
 		if (sentClass != null && sentClass.isTextual()) {
 			docClass = words.followClass(sentClass.textValue());

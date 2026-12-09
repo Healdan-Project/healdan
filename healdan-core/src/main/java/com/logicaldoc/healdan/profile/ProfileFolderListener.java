@@ -103,8 +103,9 @@ public class ProfileFolderListener implements FolderListener {
 			Set<String> locals = new HashSet<>();
 			Vetoes.check(Vetoes.ids(parentId), List.of(), () -> {
 				locals.addAll(inheritance.applyOnCreate(folder, parentId));
-				// A Class the new folder brings must be one the list offers (Review Focus 2)
+				// A Class or a List's choice the new folder brings must be one the list offers (Review Focus 2)
 				ListWords.get().checkOffered(folder, null, parentId);
+				ListWords.get().checkChoices(folder, name -> null, parentId);
 			});
 			inheritance.stampFixed(folder, place.fixed());
 			dictionary.put(LOCALS, locals);
@@ -130,6 +131,8 @@ public class ProfileFolderListener implements FolderListener {
 				if (!unchanged)
 					ListWords.get().checkOffered(folder,
 							values.getOrDefault(HealdanConstants.ATTR_DOCCLASS, Value.BLANK).string(), parentId);
+				ListWords.get().checkChoices(folder, name -> values.getOrDefault(name, Value.BLANK).string(),
+						parentId);
 			});
 		} else {
 			inheritance.restampFolder(folder, parentId, moved);

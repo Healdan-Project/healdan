@@ -36,6 +36,17 @@ public class ProfileSchema {
 
 	private static final Set<String> FIXED = Set.of(HealdanConstants.ATTR_CLIENT, HealdanConstants.ATTR_MATTER);
 
+	/**
+	 * The profile's own attributes, which Healdan's seeds make and its rules read, in the seeds' order: the fixed ones,
+	 * the lists and the document-only ones. Any other attribute of the template is one the firm added.
+	 */
+	private static final List<String> BUILT_IN = List.of(HealdanConstants.ATTR_CLIENT, HealdanConstants.ATTR_MATTER,
+			HealdanConstants.ATTR_AUTHOR, HealdanConstants.ATTR_TYPIST, HealdanConstants.ATTR_DOCCLASS,
+			HealdanConstants.ATTR_DOCSUBCLASS, HealdanConstants.ATTR_COMMENTS, HealdanConstants.ATTR_LEGACYDOCNUM,
+			HealdanConstants.ATTR_EMAILFROM, HealdanConstants.ATTR_EMAILTO, HealdanConstants.ATTR_EMAILCC,
+			HealdanConstants.ATTR_EMAILSUBJECT, HealdanConstants.ATTR_EMAILSENT, HealdanConstants.ATTR_EMAILRECEIVED,
+			HealdanConstants.ATTR_EMAILMESSAGEID);
+
 	public static ProfileSchema get() {
 		return Context.get(ProfileSchema.class);
 	}
@@ -94,6 +105,22 @@ public class ProfileSchema {
 				lists.add(name);
 		}
 		return lists;
+	}
+
+	/**
+	 * @return the profile's own attributes, in the seeds' order, whether the template has them all or not
+	 */
+	public List<String> builtIn() {
+		return BUILT_IN;
+	}
+
+	/**
+	 * @param name an attribute's name
+	 * @return true if it's one of the profile's own, which only Healdan's seeds make and nothing on Settings &gt;
+	 *         Properties changes
+	 */
+	public boolean isBuiltIn(String name) {
+		return name != null && BUILT_IN.contains(name);
 	}
 
 	/**

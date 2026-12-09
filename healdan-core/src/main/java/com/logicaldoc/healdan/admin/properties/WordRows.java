@@ -104,6 +104,51 @@ class WordRows {
 		return counts;
 	}
 
+	/** A value of any type: text that isn't empty, a number, a date, a person or yes or no */
+	private static final String A_VALUE = "(coalesce(e.ld_stringvalue, '') <> '' or e.ld_intvalue is not null "
+			+ "or e.ld_doublevalue is not null or e.ld_datevalue is not null)";
+
+	/**
+	 * @param attribute a property
+	 * @return how many documents and folders hold a value of it, of any type: those not in the Trash, documents then
+	 *         folders, then those in the Trash or removed
+	 */
+	long[] valueHeld(String attribute) {
+		long[] counts = new long[3];
+		for (Table table : Table.values()) {
+			String sql = """
+					select count(*) filter (where o.ld_deleted = 0), count(*) filter (where o.ld_deleted <> 0)
+					  from %s e join %s o on o.ld_id = e.%s
+					 where e.ld_name = :attribute and %s %s
+					""".formatted(table.ext, table.objects, table.id, A_VALUE, table.counted);
+			long[] found = jdbc.queryForObject(sql, params(attribute, null, null),
+					(rs, i) -> new long[] { rs.getLong(1), rs.getLong(2) });
+			counts[table == Table.DOCUMENT ? 0 : 1] = found[0];
+			counts[2] += found[1];
+		}
+		return counts;
+	}
+
+	/**
+	 * @param attributes properties
+	 * @return how many documents not in the Trash hold a value of each, of any type, shortcuts aside; a property none
+	 *         holds isn't in it
+	 */
+	Map<String, Long> documentsWithValue(List<String> attributes) {
+		Map<String, Long> counts = new HashMap<>();
+		if (attributes.isEmpty())
+			return counts;
+		jdbc.query("""
+				select e.ld_name, count(*) from ld_document_ext e join ld_document o on o.ld_id = e.ld_docid
+				 where e.ld_name in (:attributes) and o.ld_deleted = 0 and o.ld_docref is null and %s
+				 group by e.ld_name
+				""".formatted(A_VALUE), new MapSqlParameterSource("attributes", attributes),
+				rs -> {
+					counts.put(rs.getString(1), rs.getLong(2));
+				});
+		return counts;
+	}
+
 	/**
 	 * @param attribute the list's attribute
 	 * @param docClass for the Subclass list, the Class whose Subclasses are counted; else null

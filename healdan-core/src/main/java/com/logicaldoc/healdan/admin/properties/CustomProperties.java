@@ -1,0 +1,716 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.properties;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+import javax.sql.DataSource;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.PersistentObject;
+import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSet;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.metadata.TemplateDAO;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.AdminArea;
+import com.logicaldoc.healdan.admin.AdminEvent;
+import com.logicaldoc.healdan.admin.AdminEvent.Change;
+import com.logicaldoc.healdan.admin.AdminEvents;
+import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.admin.FieldRefusal.Field;
+import com.logicaldoc.healdan.profile.ListWords;
+import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
+import com.logicaldoc.util.spring.Context;
+
+/**
+ * Settings &gt; Properties' custom properties (Admin app Stage 2 spec section 7.7): the attributes of the
+ * {@code Healdan profile} template that aren't the profile's own ({@link ProfileSchema#builtIn}).
+ * <p>
+ * A property is always optional, and inherited from folders as every attribute but the document-only ones is
+ * ({@link ProfileSchema#inheritable}), after the built-in ones in the profile's order. Its internal name, the
+ * attribute's, is made once from its first label ({@link #slug}) and never changes; its label can. Its kind
+ * ({@link PropertyKind}) never changes. A List's choices are options of the profile's attribute set, which holds the
+ * attribute too, so LogicalDOC keeps them when it stores the set; they follow the Class list's rules
+ * ({@link ClassOptions}): a renamed choice carries every document and folder that holds it (the Trash's, removed
+ * items' and workspace templates' folders included, the documents marked to be indexed again, versions keeping the old
+ * word), and one that anything holds can't be removed. A property that anything holds a value of can't be removed.
+ * <p>
+ * Each change is one transaction under the lists' lock ({@link ListWords#tryHoldForChange}), taken first, giving up
+ * with {@link Busy} while people file throughout its short wait, and writes one row of the administration record
+ * ({@link AdminEvents#record}, area {@code SETTINGS}). Every field is checked before anything is written. No method
+ * takes a built-in property's name ({@link BuiltIn}), so nothing here changes, retypes, moves or removes one (Review
+ * Focus 1 and 2). It checks nobody's rights: that's the route's.
+ */
+@Service
+public class CustomProperties {
+
+	/** The form's field of the label, which people know as the property's name */
+	static final String NAME_FIELD = ClassOptions.NAME_FIELD;
+
+	static final String KIND_FIELD = "kind";
+
+	static final String CHOICES_FIELD = "choices";
+
+	/** The longest internal name made from a label, before a number that keeps it unique */
+	static final int MAX_SLUG = 40;
+
+	/** The internal name of a label with no letter or digit a name keeps */
+	static final String NO_SLUG = "property";
+
+	static final String ADDED = "property.added";
+
+	static final String CHANGED = "property.changed";
+
+	static final String REMOVED = "property.removed";
+
+	static final String REORDERED = "property.reordered";
+
+	/** The record's target kind */
+	static final String TARGET = "property";
+
+	/** Where each built-in property's value comes from */
+	private static final Map<String, String> SOURCES = Map.ofEntries(
+			Map.entry(HealdanConstants.ATTR_CLIENT, BuiltInProperty.SOURCE_MATTER),
+			Map.entry(HealdanConstants.ATTR_MATTER, BuiltInProperty.SOURCE_MATTER),
+			Map.entry(HealdanConstants.ATTR_AUTHOR, BuiltInProperty.SOURCE_FILER),
+			Map.entry(HealdanConstants.ATTR_TYPIST, BuiltInProperty.SOURCE_FILER),
+			Map.entry(HealdanConstants.ATTR_DOCCLASS, BuiltInProperty.SOURCE_CLASS),
+			Map.entry(HealdanConstants.ATTR_DOCSUBCLASS, BuiltInProperty.SOURCE_SUBCLASS),
+			Map.entry(HealdanConstants.ATTR_COMMENTS, BuiltInProperty.SOURCE_TYPED),
+			Map.entry(HealdanConstants.ATTR_LEGACYDOCNUM, BuiltInProperty.SOURCE_LEGACY),
+			Map.entry(HealdanConstants.ATTR_EMAILFROM, BuiltInProperty.SOURCE_EMAIL),
+			Map.entry(HealdanConstants.ATTR_EMAILTO, BuiltInProperty.SOURCE_EMAIL),
+			Map.entry(HealdanConstants.ATTR_EMAILCC, BuiltInProperty.SOURCE_EMAIL),
+			Map.entry(HealdanConstants.ATTR_EMAILSUBJECT, BuiltInProperty.SOURCE_EMAIL),
+			Map.entry(HealdanConstants.ATTR_EMAILSENT, BuiltInProperty.SOURCE_EMAIL),
+			Map.entry(HealdanConstants.ATTR_EMAILRECEIVED, BuiltInProperty.SOURCE_EMAIL),
+			Map.entry(HealdanConstants.ATTR_EMAILMESSAGEID, BuiltInProperty.SOURCE_EMAIL));
+
+	/** Tests: run at the end of a change's transaction, before it commits */
+	static volatile Runnable beforeCommit;
+
+	private final ProfileSchema schema;
+
+	private final ListWords words;
+
+	private final WordRows rows;
+
+	private final AdminEvents events;
+
+	private final TransactionTemplate transactions;
+
+	private final JdbcTemplate jdbc;
+
+	@Autowired
+	public CustomProperties(ProfileSchema schema, ListWords words, WordRows rows, AdminEvents events,
+			PlatformTransactionManager transactionManager, DataSource dataSource) {
+		this.schema = schema;
+		this.words = words;
+		this.rows = rows;
+		this.events = events;
+		this.transactions = new TransactionTemplate(transactionManager);
+		this.jdbc = new JdbcTemplate(dataSource);
+	}
+
+	/**
+	 * @return the bean in the application context
+	 */
+	public static CustomProperties get() {
+		return Context.get(CustomProperties.class);
+	}
+
+	/**
+	 * @return the custom properties in the profile's order, each with its choices and how many documents hold a value
+	 *         of it; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
+	 *         LogicalDOC's own editor makes, isn't among them
+	 * @throws PersistenceException if the choices can't be read
+	 */
+	public List<CustomProperty> list() throws PersistenceException {
+		List<Map.Entry<String, Attribute>> custom = custom(schema.template());
+		Map<String, Long> documents = rows.documentsWithValue(custom.stream().map(Map.Entry::getKey).toList());
+		List<CustomProperty> list = new ArrayList<>();
+		for (Map.Entry<String, Attribute> entry : custom)
+			list.add(view(entry.getKey(), entry.getValue(), documents.getOrDefault(entry.getKey(), 0L)));
+		return list;
+	}
+
+	/**
+	 * @param name a custom property's internal name
+	 * @return a List's choices in their order, each with how many documents not in the Trash hold it; none for
+	 *         another kind
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws NotFound if there's no such custom property
+	 * @throws PersistenceException if the choices can't be read
+	 */
+	public List<ChoiceRow> choices(String name) throws PersistenceException {
+		Attribute attribute = find(schema.template(), name);
+		if (PropertyKind.of(attribute) != PropertyKind.LIST)
+			return List.of();
+		Map<String, Long> documents = rows.documentsByWord(name, null);
+		return options(attribute, name).stream()
+				.map(o -> new ChoiceRow(o.getValue(), o.getPosition(), documents.getOrDefault(o.getValue(), 0L)))
+				.toList();
+	}
+
+	/**
+	 * @return the profile's own properties that the template has, in the seeds' order, each with where its value
+	 *         comes from
+	 */
+	public List<BuiltInProperty> builtIn() {
+		Template template = schema.template();
+		List<BuiltInProperty> list = new ArrayList<>();
+		for (String name : schema.builtIn()) {
+			Attribute attribute = template.getAttribute(name);
+			if (attribute != null)
+				list.add(new BuiltInProperty(name, label(name, attribute), SOURCES.get(name)));
+		}
+		return list;
+	}
+
+	/**
+	 * Adds a property after every other, optional and inherited from folders.
+	 *
+	 * @param label the name people see, trimmed here
+	 * @param kind what it holds
+	 * @param choices a List's choices in their order, each trimmed here; null or empty for another kind
+	 * @param actor who adds it
+	 * @return the property, with the internal name made from the label
+	 * @throws FieldRefusal ({@code name}, {@code kind}, {@code choices}) for a label that's blank, too long or holds
+	 *         what Healdan can't keep, no kind, a List with no choice, a choice that's blank, too long, can't be kept
+	 *         or is named twice, or choices for another kind; every field refused at once
+	 * @throws NameTaken ({@code name}) if another property, built-in ones included, has the label, compared trimmed
+	 *         and without case
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
+	 * @throws PersistenceException if it can't be stored
+	 */
+	public CustomProperty add(String label, PropertyKind kind, List<String> choices, User actor)
+			throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		List<Field> refused = new ArrayList<>();
+		String clean = text(label, NAME_FIELD, "A name", refused);
+		if (kind == null)
+			refused.add(new Field(KIND_FIELD, FieldRefusal.REQUIRED, "Choose a kind."));
+		List<String> list = kind == null ? List.of() : choices(kind, choices, refused);
+		if (!refused.isEmpty())
+			throw new FieldRefusal(refused);
+
+		// Made outside the lock, as it reads every document's and folder's values; checked again inside
+		String[] name = { freeName(clean) };
+		change(() -> {
+			Template template = schema.template();
+			labelTaken(template, null, clean);
+			if (template.getAttribute(name[0]) != null || nameTaken(name[0]))
+				name[0] = freeName(clean);
+
+			Attribute attribute = new Attribute();
+			attribute.setLabel(clean);
+			attribute.setType(kind.type());
+			attribute.setEditor(kind.editor());
+			attribute.setMandatory(false);
+			attribute.setPosition(template.getTemplateAttributes().values().stream().mapToInt(Attribute::getPosition)
+					.max().orElse(-1) + 1);
+			if (kind == PropertyKind.LIST) {
+				AttributeSet set = profileSet();
+				attribute.setSetId(set.getId());
+				// The set holds the attribute, or LogicalDOC drops its options when it stores the set
+				set.getTemplateAttributes().put(name[0], new Attribute(attribute));
+				AttributeSetDAO.get().store(set);
+			}
+			template.getTemplateAttributes().put(name[0], attribute);
+			TemplateDAO.get().store(template);
+			for (int i = 0; i < list.size(); i++) {
+				AttributeOption option = new AttributeOption(attribute.getSetId(), name[0], list.get(i));
+				option.setPosition(i);
+				optionDao().store(option);
+			}
+
+			Map<String, Change> changes = new LinkedHashMap<>();
+			changes.put("name", new Change(null, name[0]));
+			changes.put("label", new Change(null, clean));
+			changes.put("kind", new Change(null, kind.name()));
+			if (kind == PropertyKind.LIST)
+				changes.put("choices", new Change(null, String.join(", ", list)));
+			record(ADDED, clean, changes, actor);
+			return null;
+		});
+		return new CustomProperty(name[0], clean, kind, list, 0);
+	}
+
+	/**
+	 * Changes a property's label and, for a List, its choices: each choice the edits name is kept, renamed or added,
+	 * in their order, and each they don't name is removed. A renamed choice carries every document and folder that
+	 * holds it, as a Class's rename does. The internal name and the kind never change. An edit that changes nothing
+	 * isn't recorded.
+	 *
+	 * @param name the property's internal name
+	 * @param label its label, trimmed here
+	 * @param choices a List's choices as the edit leaves them; null to leave them as they are, and null or empty for
+	 *        another kind
+	 * @param actor who edits it
+	 * @return the property as it is now
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws NotFound if there's no such custom property, or a choice an edit names isn't in its list
+	 * @throws FieldRefusal ({@code name}, {@code choices}) as {@link #add} refuses them, and a choice named twice
+	 * @throws NameTaken ({@code name}) for a label another property has; ({@code choices}) for a new name that another
+	 *         choice of the list has now, compared trimmed and without case (so two choices are never merged, nor
+	 *         swapped in one edit), or that LogicalDOC keeps for a removed choice
+	 * @throws InUse if a document or folder holds a choice the edit removes, in the Trash or not
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
+	 * @throws PersistenceException if it can't be stored; nothing changed
+	 */
+	public CustomProperty edit(String name, String label, List<ChoiceEdit> choices, User actor)
+			throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		PropertyKind kind = PropertyKind.of(find(schema.template(), name));
+		List<Field> refused = new ArrayList<>();
+		String clean = text(label, NAME_FIELD, "A name", refused);
+		List<ChoiceEdit> edits = choices == null ? null : choiceEdits(kind, choices, refused);
+		if (!refused.isEmpty())
+			throw new FieldRefusal(refused);
+
+		change(() -> {
+			Template template = schema.template();
+			Attribute attribute = find(template, name);
+			String before = label(name, attribute);
+			labelTaken(template, name, clean);
+			Map<String, Change> changes = new LinkedHashMap<>();
+
+			if (edits != null && kind == PropertyKind.LIST)
+				editChoices(name, before, attribute, edits, changes);
+
+			if (!clean.equals(attribute.getLabel())) {
+				attribute.setLabel(clean);
+				TemplateDAO.get().store(template);
+				AttributeSet set = profileSet();
+				Attribute inSet = set.getTemplateAttribute(name);
+				if (inSet != null && Objects.equals(attribute.getSetId(), set.getId())) {
+					inSet.setLabel(clean);
+					AttributeSetDAO.get().store(set);
+				}
+				changes.put("label", new Change(before, clean));
+			}
+			if (!changes.isEmpty())
+				record(CHANGED, clean, changes, actor);
+			return null;
+		});
+		Attribute attribute = find(schema.template(), name);
+		return view(name, attribute, rows.documentsWithValue(List.of(name)).getOrDefault(name, 0L));
+	}
+
+	/**
+	 * Removes a property no document or folder holds a value of, in the Trash or not, with its choices. Earlier
+	 * versions keep their values, and its internal name is never made again.
+	 *
+	 * @param name the property's internal name
+	 * @param actor who removes it
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws NotFound if there's no such custom property
+	 * @throws InUse if a document or folder holds a value of it, in the Trash or not
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
+	 * @throws PersistenceException if it can't be stored
+	 */
+	public void remove(String name, User actor) throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		find(schema.template(), name);
+		change(() -> {
+			Template template = schema.template();
+			Attribute attribute = find(template, name);
+			String label = label(name, attribute);
+			long[] held = rows.valueHeld(name);
+			WordUse use = new WordUse(held[0], held[1], 0, held[2]);
+			if (use.held())
+				throw new InUse("Property " + label, use);
+			PropertyKind kind = PropertyKind.of(attribute);
+			List<String> choices = kind == PropertyKind.LIST
+					? options(attribute, name).stream().map(AttributeOption::getValue).toList()
+					: List.of();
+
+			template.getTemplateAttributes().remove(name);
+			TemplateDAO.get().store(template);
+			AttributeSet set = profileSet();
+			if (Objects.equals(attribute.getSetId(), set.getId())) {
+				optionDao().deleteBySetIdAndAttribute(set.getId(), name);
+				if (set.getTemplateAttributes().remove(name) != null)
+					AttributeSetDAO.get().store(set);
+			}
+			jdbc.update("delete from hd_local_value where hd_attribute = ?", name);
+
+			Map<String, Change> changes = new LinkedHashMap<>();
+			changes.put("name", new Change(name, null));
+			changes.put("label", new Change(label, null));
+			changes.put("kind", new Change(kind.name(), null));
+			if (kind == PropertyKind.LIST)
+				changes.put("choices", new Change(String.join(", ", choices), null));
+			record(REMOVED, label, changes, actor);
+			return null;
+		});
+	}
+
+	/**
+	 * Puts the custom properties in a new order, after the built-in ones, which never move.
+	 *
+	 * @param names every custom property's internal name, once each, in the new order
+	 * @param actor who orders them
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws HealdanRuleException if the names aren't the list as it is now, which someone may have changed
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
+	 * @throws PersistenceException if it can't be stored
+	 */
+	public void order(List<String> names, User actor) throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		Objects.requireNonNull(names, "names");
+		Template now = schema.template();
+		for (String name : names)
+			if (schema.isBuiltIn(name))
+				throw new BuiltIn(label(name, now.getAttribute(name)));
+		change(() -> {
+			Template template = schema.template();
+			List<Map.Entry<String, Attribute>> custom = custom(template);
+			List<String> current = custom.stream().map(Map.Entry::getKey).toList();
+			if (names.size() != current.size() || !new HashSet<>(names).equals(new HashSet<>(current)))
+				throw new HealdanRuleException(
+						"The custom properties have changed since the page was loaded. Reload it and try again.");
+			if (names.equals(current))
+				return null;
+
+			int position = template.getTemplateAttributes().entrySet().stream()
+					.filter(e -> schema.isBuiltIn(e.getKey())).mapToInt(e -> e.getValue().getPosition()).max()
+					.orElse(-1) + 1;
+			for (String name : names)
+				template.getAttribute(name).setPosition(position++);
+			// The firm's attributes of no kind here keep their order, after them
+			for (Map.Entry<String, Attribute> other : sorted(template))
+				if (!schema.isBuiltIn(other.getKey()) && !names.contains(other.getKey()))
+					other.getValue().setPosition(position++);
+			TemplateDAO.get().store(template);
+
+			Map<String, Change> changes = Map.of("order",
+					new Change(labels(template, current), labels(template, names)));
+			record(REORDERED, null, changes, actor);
+			return null;
+		});
+	}
+
+	/**
+	 * The internal name a label makes: its letters and digits, lower case, accents taken off, at most
+	 * {@link #MAX_SLUG} of them; {@link #NO_SLUG} for a label with none (one in a script with no Latin letters, or
+	 * only symbols). {@code Review Date} makes {@code reviewdate}, and an
+	 * accented e makes e.
+	 *
+	 * @param label a label
+	 * @return its slug, before any number that makes it unique
+	 */
+	static String slug(String label) {
+		String plain = Normalizer.normalize(label, Normalizer.Form.NFKD).replaceAll("\\p{M}+", "");
+		String slug = plain.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
+		if (slug.length() > MAX_SLUG)
+			slug = slug.substring(0, MAX_SLUG);
+		return slug.isEmpty() ? NO_SLUG : slug;
+	}
+
+	/**
+	 * @return the label's slug, or the slug with the first number from 2 that makes it a name nothing uses
+	 */
+	private String freeName(String label) {
+		String slug = slug(label);
+		if (!nameTaken(slug))
+			return slug;
+		for (int n = 2;; n++)
+			if (!nameTaken(slug + n))
+				return slug + n;
+	}
+
+	/**
+	 * @return true if the name is a built-in property's, or anything holds or held it: any template's or attribute
+	 *         set's attribute, an option, a document's, folder's or version's value (empty or not), or a local mark,
+	 *         so a property never takes over the values of one removed
+	 */
+	private boolean nameTaken(String name) {
+		if (schema.isBuiltIn(name))
+			return true;
+		return Boolean.TRUE.equals(jdbc.queryForObject("""
+				select exists (select 1 from ld_template_ext where ld_name = ?)
+				    or exists (select 1 from ld_attributeset_ext where ld_name = ?)
+				    or exists (select 1 from ld_extoption where ld_attribute = ?)
+				    or exists (select 1 from hd_local_value where hd_attribute = ?)
+				    or exists (select 1 from ld_document_ext where ld_name = ?)
+				    or exists (select 1 from ld_folder_ext where ld_name = ?)
+				    or exists (select 1 from ld_version_ext where ld_name = ?)
+				""", Boolean.class, name, name, name, name, name, name, name));
+	}
+
+	/**
+	 * Keeps, renames, adds and removes a List's choices, in the change's transaction, under the lock: every check
+	 * first, then the writes
+	 */
+	private void editChoices(String name, String label, Attribute attribute, List<ChoiceEdit> edits,
+			Map<String, Change> changes) throws PersistenceException {
+		List<AttributeOption> current = options(attribute, name);
+		Map<String, AttributeOption> byValue = new HashMap<>();
+		current.forEach(o -> byValue.put(o.getValue(), o));
+
+		for (ChoiceEdit edit : edits) {
+			if (edit.from() != null && !byValue.containsKey(edit.from()))
+				throw new NotFound("%s has no choice %s. Someone may have changed it meanwhile.".formatted(label,
+						edit.from()));
+			for (AttributeOption option : current)
+				if (!option.getValue().equals(edit.from()) && fold(option.getValue()).equals(fold(edit.to())))
+					throw new NameTaken(CHOICES_FIELD,
+							"%s has a choice named %s already.".formatted(label, option.getValue()));
+			AttributeOption own = edit.from() != null ? byValue.get(edit.from()) : null;
+			if (!edit.to().equals(edit.from()))
+				takenExactly(attribute.getSetId(), name, edit.to(), own);
+		}
+		Set<String> kept = new HashSet<>();
+		edits.stream().map(ChoiceEdit::from).filter(Objects::nonNull).forEach(kept::add);
+		List<AttributeOption> removed = current.stream().filter(o -> !kept.contains(o.getValue())).toList();
+		for (AttributeOption option : removed) {
+			long[] held = rows.held(name, option.getValue(), null);
+			WordUse use = new WordUse(held[0], held[1], 0, held[2]);
+			if (use.held())
+				throw new InUse("Choice %s of %s".formatted(option.getValue(), label), use);
+		}
+
+		String before = String.join(", ", current.stream().map(AttributeOption::getValue).toList());
+		for (AttributeOption option : removed)
+			optionDao().delete(option.getId(), PersistentObject.DELETED_CODE_DEFAULT);
+		long[] counts = new long[3];
+		List<String> from = new ArrayList<>();
+		List<String> to = new ArrayList<>();
+		for (int i = 0; i < edits.size(); i++) {
+			ChoiceEdit edit = edits.get(i);
+			AttributeOption option;
+			if (edit.from() == null) {
+				option = new AttributeOption(attribute.getSetId(), name, edit.to());
+			} else {
+				option = byValue.get(edit.from());
+				if (!edit.to().equals(edit.from())) {
+					WordRows.Renamed renamed = rows.rename(name, null, edit.from(), edit.to());
+					counts[0] += renamed.documents();
+					counts[1] += renamed.folders();
+					counts[2] += renamed.inTrash();
+					from.add(edit.from());
+					to.add(edit.to());
+					option.setValue(edit.to());
+				} else if (option.getPosition() == i) {
+					continue;
+				}
+			}
+			option.setPosition(i);
+			optionDao().store(option);
+		}
+		for (int i = 0; i < from.size(); i++)
+			words.renamed(name, null, from.get(i), to.get(i));
+
+		String after = String.join(", ", edits.stream().map(ChoiceEdit::to).toList());
+		if (!before.equals(after))
+			changes.put("choices", new Change(before, after));
+		if (!from.isEmpty()) {
+			changes.put("documents", new Change(null, Long.toString(counts[0])));
+			changes.put("folders", new Change(null, Long.toString(counts[1])));
+			changes.put("inTrash", new Change(null, Long.toString(counts[2])));
+			changes.put("renamed", new Change(String.join(", ", from), String.join(", ", to)));
+		}
+	}
+
+	/**
+	 * Refuses a choice LogicalDOC's options of the attribute have exactly but the one renamed, as they're unique by
+	 * value in it (its index {@code AK_EXTOPTION}): a removed choice's kept value
+	 */
+	private void takenExactly(Long setId, String attribute, String choice, AttributeOption own) throws NameTaken {
+		for (Long id : jdbc.queryForList(
+				"select ld_id from ld_extoption where ld_setid = ? and ld_attribute = ? and ld_value = ?", Long.class,
+				setId, attribute, choice))
+			if (own == null || own.getId() != id)
+				throw new NameTaken(CHOICES_FIELD, "The choice %s can't be used. Choose another.".formatted(choice));
+	}
+
+	/** Change of a list: one transaction, under the lists' lock, taken first */
+	private void change(Transactions.Work<Void> work) throws PersistenceException {
+		Transactions.run(transactions, () -> {
+			if (!words.tryHoldForChange())
+				throw new Busy();
+			work.run();
+			Runnable seam = beforeCommit;
+			if (seam != null)
+				seam.run();
+			return null;
+		});
+	}
+
+	private void record(String action, String label, Map<String, Change> changes, User actor) {
+		events.record(new AdminEvent(AdminArea.SETTINGS, action, TARGET, null, label, changes), actor);
+	}
+
+	/**
+	 * @return the custom property of the name
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws NotFound if the template has no custom property of the name, or one of no kind here
+	 */
+	private Attribute find(Template template, String name) throws HealdanRuleException {
+		if (schema.isBuiltIn(name))
+			throw new BuiltIn(label(name, template.getAttribute(name)));
+		Attribute attribute = name == null ? null : template.getAttribute(name);
+		if (attribute == null || PropertyKind.of(attribute) == null)
+			throw new NotFound("There's no custom property %s. Someone may have removed it meanwhile.".formatted(name));
+		return attribute;
+	}
+
+	/** @return the custom properties of a kind here, in the profile's order */
+	private List<Map.Entry<String, Attribute>> custom(Template template) {
+		return sorted(template).stream()
+				.filter(e -> !schema.isBuiltIn(e.getKey()) && PropertyKind.of(e.getValue()) != null).toList();
+	}
+
+	private static List<Map.Entry<String, Attribute>> sorted(Template template) {
+		return template.getTemplateAttributes().entrySet().stream()
+				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
+						.thenComparing(Map.Entry::getKey))
+				.toList();
+	}
+
+	private CustomProperty view(String name, Attribute attribute, long documents) throws PersistenceException {
+		PropertyKind kind = PropertyKind.of(attribute);
+		List<String> choices = kind == PropertyKind.LIST
+				? options(attribute, name).stream().map(AttributeOption::getValue).toList()
+				: List.of();
+		return new CustomProperty(name, label(name, attribute), kind, choices, documents);
+	}
+
+	private static List<AttributeOption> options(Attribute attribute, String name) throws PersistenceException {
+		return attribute.getSetId() == null ? List.of() : optionDao().findByAttribute(attribute.getSetId(), name);
+	}
+
+	/**
+	 * Refuses a label another attribute has, built-in or not, compared trimmed and without case
+	 */
+	private static void labelTaken(Template template, String own, String label) throws NameTaken {
+		for (Map.Entry<String, Attribute> other : template.getTemplateAttributes().entrySet())
+			if (!other.getKey().equals(own) && fold(label(other.getKey(), other.getValue())).equals(fold(label)))
+				throw new NameTaken("There's a property named %s already.".formatted(label(other.getKey(),
+						other.getValue())));
+	}
+
+	private static String labels(Template template, List<String> names) {
+		return String.join(", ", names.stream().map(n -> label(n, template.getAttribute(n))).toList());
+	}
+
+	private static String label(String name, Attribute attribute) {
+		return attribute == null ? name : StringUtils.defaultIfBlank(attribute.getLabel(), name);
+	}
+
+	/** @return a List's choices trimmed, checked, refusals added; another kind's none, refused if it has any */
+	private static List<String> choices(PropertyKind kind, List<String> choices, List<Field> refused) {
+		if (kind != PropertyKind.LIST) {
+			if (choices != null && !choices.isEmpty())
+				refused.add(new Field(CHOICES_FIELD, FieldRefusal.INVALID, "Only a List has choices."));
+			return List.of();
+		}
+		if (choices == null || choices.isEmpty()) {
+			refused.add(new Field(CHOICES_FIELD, FieldRefusal.REQUIRED, "Add at least one choice."));
+			return List.of();
+		}
+		List<String> clean = new ArrayList<>();
+		for (String choice : choices) {
+			String text = text(choice, CHOICES_FIELD, "A choice", refused);
+			if (text == null)
+				return List.of();
+			clean.add(text);
+		}
+		return unique(clean, refused) ? clean : List.of();
+	}
+
+	/** @return a List's edits with their new names trimmed and checked, refusals added */
+	private static List<ChoiceEdit> choiceEdits(PropertyKind kind, List<ChoiceEdit> edits, List<Field> refused)
+			throws HealdanRuleException {
+		if (kind != PropertyKind.LIST) {
+			if (!edits.isEmpty())
+				refused.add(new Field(CHOICES_FIELD, FieldRefusal.INVALID, "Only a List has choices."));
+			return List.of();
+		}
+		Set<String> froms = new HashSet<>();
+		for (ChoiceEdit edit : edits)
+			if (Objects.requireNonNull(edit, "choice").from() != null && !froms.add(edit.from()))
+				throw new HealdanRuleException(
+						"The choice %s is named twice. Reload the page and try again.".formatted(edit.from()));
+		List<String> names = choices(kind, edits.stream().map(ChoiceEdit::to).toList(), refused);
+		if (names.isEmpty())
+			return List.of();
+		List<ChoiceEdit> clean = new ArrayList<>();
+		for (int i = 0; i < edits.size(); i++)
+			clean.add(new ChoiceEdit(edits.get(i).from(), names.get(i)));
+		return clean;
+	}
+
+	/** @return false, with a refusal added, if two choices have one name, trimmed and without case */
+	private static boolean unique(List<String> choices, List<Field> refused) {
+		Set<String> seen = new HashSet<>();
+		for (String choice : choices)
+			if (!seen.add(fold(choice))) {
+				refused.add(new Field(CHOICES_FIELD, FieldRefusal.TAKEN,
+						"There are two choices named %s.".formatted(choice)));
+				return false;
+			}
+		return true;
+	}
+
+	/**
+	 * @return the text trimmed; null, with a refusal added, if it's blank, too long or holds what Healdan can't keep
+	 */
+	private static String text(String text, String field, String what, List<Field> refused) {
+		String clean = StringUtils.strip(text);
+		if (StringUtils.isEmpty(clean))
+			refused.add(new Field(field, FieldRefusal.REQUIRED, "%s can't be empty.".formatted(what)));
+		else if (!StorableText.holds(clean))
+			refused.add(new Field(field, FieldRefusal.INVALID,
+					"%s cannot contain %s.".formatted(what, StorableText.CANT_KEEP)));
+		else if (clean.codePointCount(0, clean.length()) > ClassOptions.MAX_LENGTH)
+			refused.add(new Field(field, FieldRefusal.TOO_LONG,
+					"%s cannot be longer than %d characters.".formatted(what, ClassOptions.MAX_LENGTH)));
+		else
+			return clean;
+		return null;
+	}
+
+	private static String fold(String text) {
+		return text == null ? "" : StringUtils.strip(text).toLowerCase(Locale.ROOT);
+	}
+
+	/** @return the profile's attribute set, which holds the Class and Subclass lists and every custom List */
+	private AttributeSet profileSet() throws PersistenceException {
+		Attribute docClass = schema.template().getAttribute(HealdanConstants.ATTR_DOCCLASS);
+		if (docClass == null || docClass.getSetId() == null)
+			throw new IllegalStateException("The profile's Class has no list");
+		return AttributeSetDAO.get().initialize(AttributeSetDAO.get().findById(docClass.getSetId()));
+	}
+
+	private static AttributeOptionDAO optionDao() {
+		return AttributeOptionDAO.get();
+	}
+}

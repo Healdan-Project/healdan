@@ -177,6 +177,29 @@ public class PropertiesResourceTest extends ApiTestCase {
 		assertRefused(file("s.docx"), token, values(CLASS, "Letters"), List.of("docclass not-an-option"));
 	}
 
+	/** A custom List's choice a client read before its rename is followed too, as a Class is */
+	@Test
+	public void testAChoiceAClientReadBeforeARenameIsFollowed() throws Exception {
+		com.logicaldoc.healdan.admin.properties.CustomProperties custom = com.logicaldoc.healdan.admin.properties.CustomProperties
+				.get();
+		custom.add("Privilege", com.logicaldoc.healdan.admin.properties.PropertyKind.LIST,
+				List.of("None", "Litigation"), boss);
+		Document d = file("r.docx");
+		String token = signIn(clerk);
+		custom.edit("privilege", "Privilege",
+				List.of(com.logicaldoc.healdan.admin.properties.ChoiceEdit.keep("None"),
+						new com.logicaldoc.healdan.admin.properties.ChoiceEdit("Litigation", "Disputes")),
+				boss);
+
+		ApiResponse patched = patch(properties(d)).token(token).json(values("privilege", "Litigation")).send();
+
+		assertEquals(patched.toString(), 200, patched.status());
+		assertEquals("Disputes", field(patched, "privilege").path("value").textValue());
+
+		ListWordsTestHooks.forgetRenames();
+		assertRefused(file("s.docx"), token, values("privilege", "Litigation"), List.of("privilege not-an-option"));
+	}
+
 	@Test
 	public void testLegacyDocNumber() throws Exception {
 		Document d = file("a.docx");

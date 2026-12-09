@@ -7,9 +7,11 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import javax.sql.DataSource;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -192,12 +194,60 @@ public class ListWords {
 	 *         (a rename moves every holder) is
 	 */
 	public boolean held(String attribute, String word) {
-		String rule = HealdanConstants.ATTR_DOCSUBCLASS.equals(attribute) ? "hd_docsubclass" : "hd_docclass";
-		return Boolean.TRUE.equals(jdbc.queryForObject("""
+		String values = """
 				select exists (select 1 from ld_document_ext where ld_name = ? and ld_stringvalue = ?)
-				    or exists (select 1 from ld_folder_ext where ld_name = ? and ld_stringvalue = ?)
-				    or exists (select 1 from hd_searchfolder where %s = ?)
-				""".formatted(rule), Boolean.class, attribute, word, attribute, word, word));
+				    or exists (select 1 from ld_folder_ext where ld_name = ? and ld_stringvalue = ?)""";
+		// Only a Class and a Subclass are named by search folders' rules
+		String rule = HealdanConstants.ATTR_DOCSUBCLASS.equals(attribute) ? "hd_docsubclass"
+				: HealdanConstants.ATTR_DOCCLASS.equals(attribute) ? "hd_docclass" : null;
+		if (rule == null)
+			return Boolean.TRUE.equals(jdbc.queryForObject(values, Boolean.class, attribute, word, attribute, word));
+		return Boolean.TRUE.equals(jdbc.queryForObject(values + " or exists (select 1 from hd_searchfolder where %s = ?)"
+				.formatted(rule), Boolean.class, attribute, word, attribute, word, word));
+	}
+
+	/**
+	 * Refuses a choice of a custom List property (Admin app Stage 2 spec section 7.7) that the store brings and the
+	 * property's list doesn't offer, as {@link #checkOffered} refuses a Class: one that differs from what's stored and
+	 * from what the object inherits, and that nothing in the firm holds ({@link #held}). Call it where
+	 * {@link #checkOffered} is called, under {@link #share}, after {@link #follow}, whether or not the Class changed.
+	 *
+	 * @param obj the document or folder as it will be stored
+	 * @param stored a property's value as stored now, by its name; null for none, as for a new object
+	 * @param folderId the folder it inherits from
+	 * @throws NotOffered (the property's name) if it brings a choice its list doesn't offer
+	 * @throws com.logicaldoc.core.PersistenceException if what it inherits can't be read
+	 */
+	public void checkChoices(ExtensibleObject obj, Function<String, String> stored, long folderId)
+			throws com.logicaldoc.core.PersistenceException {
+		Map<String, Object> inherited = null;
+		for (Map.Entry<String, Attribute> definition : ProfileSchema.get().template().getTemplateAttributes()
+				.entrySet()) {
+			String name = definition.getKey();
+			Attribute list = definition.getValue();
+			if (HealdanConstants.ATTR_DOCCLASS.equals(name) || HealdanConstants.ATTR_DOCSUBCLASS.equals(name)
+					|| list.getType() != Attribute.Type.STRING || list.getEditor() != Attribute.EDITOR_LISTBOX
+					|| list.getSetId() == null)
+				continue;
+			String word = text(obj.getValue(name));
+			if (word == null || offered(name, null, word) || word.equals(stored.apply(name)))
+				continue;
+			if (inherited == null)
+				inherited = Inheritance.get().inheritedFrom(folderId);
+			if (word.equals(text(inherited.get(name))) || held(name, word))
+				continue;
+			throw new NotOffered(name, "%s isn't in %s's list any more. Choose another.".formatted(word,
+					StringUtils.defaultIfBlank(list.getLabel(), name)));
+		}
+	}
+
+	/**
+	 * @param attribute a custom List property
+	 * @param word one of its choices
+	 * @return the choice it was renamed to, if it was and isn't offered again; else itself
+	 */
+	public String followChoice(String attribute, String word) {
+		return follow(attribute, null, word);
 	}
 
 	/**

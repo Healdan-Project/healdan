@@ -195,6 +195,10 @@ public final class AuditWords {
 		words("subclass.renamed", "Renamed a Subclass");
 		words("subclass.removed", "Removed a Subclass");
 		words("subclass.reordered", "Changed the order of a Class's Subclasses");
+		words("property.added", "Added a custom property");
+		words("property.changed", "Changed a custom property");
+		words("property.removed", "Removed a custom property");
+		words("property.reordered", "Changed the order of the custom properties");
 		// Monitoring
 		words("error.resolved", "Marked an error resolved");
 		words("error.reopened", "Marked an error unresolved");

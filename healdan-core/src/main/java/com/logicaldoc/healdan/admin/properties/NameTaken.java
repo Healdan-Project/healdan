@@ -19,6 +19,14 @@ public class NameTaken extends FieldRefusal {
 	 * @param message the sentence, which names the word that has it
 	 */
 	public NameTaken(String message) {
-		super(List.of(new Field(ClassOptions.NAME_FIELD, TAKEN, message)));
+		this(ClassOptions.NAME_FIELD, message);
+	}
+
+	/**
+	 * @param field the form's field, such as a custom property's {@code choices}
+	 * @param message the sentence, which names the word that has it
+	 */
+	public NameTaken(String field, String message) {
+		super(List.of(new Field(field, TAKEN, message)));
 	}
 }
