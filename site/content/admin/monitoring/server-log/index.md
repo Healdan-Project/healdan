@@ -9,6 +9,11 @@ shows the server's log files: the main log, `dms.log`, and the logs some of Logi
 It doesn't show the container's own output, such as the start-up tool's messages before the server starts, which
 `docker compose logs app` has: see the Install manual's [Troubleshooting](../../../install/troubleshooting/).
 
+It has two tabs: **Log**, the log's lines, which it opens on, and **Detail Levels**, where a part of the server is
+made to log more while you chase a fault (see [Detail Levels](#detail-levels)). The tab that's open is in the page's
+address, as `/admin/server-log?tab=levels`. While **Detail Levels** is open, the log isn't read, and **Pause**,
+**Follow** and **Download** aren't shown.
+
 ## Choosing a Log
 
 The **Log** menu has **Main Log** first, then each other log that holds anything, A to Z by the name the menu gives
@@ -99,7 +104,8 @@ of it: try again, or reload the page, which asks you to sign in if you've been s
 
 For a zip of the logs with the server's settings and environment, for whoever helps you with a problem, use
 **Download the logs** on the Classic Interface's
-[System Information](../../system/system-information/#downloading-the-logs).
+[System Information](../../system/system-information/#downloading-the-logs), and for the server's details alone,
+About's [Download as a Report](../../system/system-information/#download-as-a-report).
 
 ## A User Name and Password in a URL
 
@@ -108,3 +114,53 @@ host: `https://user:password@host` shows as `https://host`, and the search finds
 one is recognised, so take a line as holding what the server logged: see
 [A User Name and Password in a URL](../errors/#a-user-name-and-password-in-a-url) for what isn't. The files themselves
 aren't changed, so **Download** has them as the server wrote them.
+
+## Detail Levels
+
+Each part of the server writes to the log at a level: **Error**, **Warning**, **Info**, **Debug** or **Trace**, from
+the fewest lines to the most. Each part is a Java package or class, named as the server's logging names it, such as
+`com.logicaldoc.healdan.signin`, and the parts inside a package follow it unless they're set themselves. As Healdan
+ships, most parts write at Info.
+
+The **Detail Levels** tab lists only the parts whose level was changed here, by name, each with its level, **Shipped
+As**, the level it had before, which **Reset** puts back, and **Reset**. "Not known" there means Healdan couldn't read
+the server's logging settings. With none changed, it says "Every part of the server is at the level it shipped with."
+The tab's name counts the parts changed, as **Detail Levels (2 Changed)**, so one left on is seen whichever tab is
+open.
+
+- **Add a Part…** takes the part's name, with Healdan's own packages listed under the field, each filling it at a press,
+  and its level, **Debug** to begin with. The name is a package's or a class's: names of letters and digits joined by
+  dots, at most 245 characters; an inner class's `$` is taken. **Add** sets it, and the part joins the list. Adding a
+  part that's listed already changes its level.
+- **The level** beside a part changes it as soon as you choose another, and says so, as
+  "com.logicaldoc.healdan.signin is now at Trace."
+- **Reset** puts the part back at the level it shipped with, and it leaves the list.
+
+A change applies at once, to every line written from then on, and lasts across restarts until it's reset. Nothing can
+be set quieter than Error, so the [Errors](../errors/) screen always hears of a part's errors, and the server as a
+whole (its root) can't be set here. A level set here is kept by Healdan, not in the server's logging file, so the
+Classic Interface's **Log** tab neither shows it nor changes it, and setting a level there doesn't undo one set here.
+
+Debug and Trace write far more to the log, and can slow the server: the log rolls over sooner, so its older lines go
+sooner (see [Choosing a Log](#choosing-a-log)). Reset each part when you're done.
+
+### Parts That Would Write a Secret
+
+Some parts can't be set to Debug or Trace, and a few not to Trace, as they would then write passwords, session IDs or
+tickets to the log or the server's output: LogicalDOC's sending of email, which writes the mail server's password,
+the parts that write the session ID a sign-in opens or a download link's or password reset's ticket, Spring Security's
+and CXF's request lines and headers, and the libraries that write each request's headers or every value an SQL
+statement sends or reads. Setting one of them is refused, in a sentence that names the part and why, as
+"com.logicaldoc.core.communication.EMailSender can't be set more detailed than Info: beyond Info it writes the mail
+server's password to the server's log or output.", and nothing changes.
+
+A package above one of them, such as `com.logicaldoc.core` at Debug, can be set: the part inside it then stays at the
+level it shipped with, while the rest of the package follows. A part that a later Healdan adds to this list, set here
+before, is left as it shipped at the next start. The list is what Healdan's makers found by reading the server's code
+and its libraries: it isn't a proof that no other part writes a secret at Debug, so reset each part when you're done.
+
+### What Healdan Records
+
+Each change is recorded in the [Audit Trail](../audit-trail/), among its **Administration** rows: "Changed a part's
+detail level" and "Reset a part's detail level", aimed at the part by its name, with its level before and after. A
+level chosen again that the part has already isn't recorded.

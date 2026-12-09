@@ -321,6 +321,16 @@ the global `index.maxtext` (where the page's 0 is the key's -1) and `threadpool.
 text-can't-be-read choices and the text limit's unit as they really behave, and says on the page if a field needs a
 restart.
 
+> **Correction (2026-12-09, Phase 4's build).** Three things the build found CE does differently from these words:
+> - **"Never files named" is "never the text of files named".** A file the exclude patterns name is still indexed by
+>   its properties (its name, Class and the rest); only its text is never read. It's set to Skip only where the
+>   properties-only patterns, which the page doesn't show, leave it out too. The page and the manual say so.
+> - **The text kept is in characters**, not megabytes as the mockup drew it: CE cuts the text with `substring`. 0 is
+>   still all of it.
+> - **Files read at once stays 1 to 8,** and the reindex reads that many at once, but LogicalDOC's Indexer reads 5 at
+>   once at most whatever the number, as its pool's size is fixed when the pool is made. The page and the manual say
+>   so. No field needs a restart.
+
 ### 7.9 Settings › About
 
 Read-only. **Healdan:** version, build, licence, the credit to LogicalDOC Community Edition (which stays through any

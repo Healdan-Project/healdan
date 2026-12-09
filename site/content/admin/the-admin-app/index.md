@@ -13,9 +13,10 @@ people who sign in and the groups they're in, with a page for each person and gr
 [Users and Groups](../users-and-groups/)); the sign-in providers people sign in through, with a page for each (see
 [Sign-In](../sign-in/)); the search index, with the documents that couldn't be indexed and the reindexes (see
 [Search and Indexing](../system/search-and-indexing/)); the errors the server has logged, its log
-files, the Audit Trail of who did what and the background jobs (see [Monitoring](../monitoring/)); and the firm's
-settings: what a matter is called, passwords and sessions, outgoing email, the limits on documents, and the Class
-and Subclass lists with the properties the firm adds (see [Settings](../settings/)). Everything else is still done in the Classic Interface, which the rest of this guide
+files and the level each part of the server logs at, the Audit Trail of who did what and the background jobs (see
+[Monitoring](../monitoring/)); and the firm's settings: what a matter is called, passwords and sessions, outgoing
+email, the limits on documents, the Class and Subclass lists with the properties the firm adds, and the index's
+settings, with About, what Healdan is and what it runs on (see [Settings](../settings/)). Everything else is still done in the Classic Interface, which the rest of this guide
 describes, and the Admin app links there.
 
 {{< callout type="warning" >}}
@@ -76,7 +77,7 @@ The left pane has what the Admin app has so far: **Dashboard**; under **Firm**, 
 takes your install's word for matters, such as **Projects**, and **Workspace Templates**; under **People**, **Users**,
 **Groups** and **Sign-In**; under **Storage**, **Stores** and **Backends**; under **Search**, **Search Index**; under
 **Monitoring**, **Errors**, **Server Log**, **Audit Trail** and **Background Jobs**; under **Settings**, **Firm**,
-**Passwords and Sessions**, **Email**, **Documents** and **Properties**; and at its foot **Classic Interface**, which opens the Classic Interface, in the same window, for everything else. The entry for the screen
+**Passwords and Sessions**, **Email**, **Documents**, **Properties**, **Indexing** and **About**; and at its foot **Classic Interface**, which opens the Classic Interface, in the same window, for everything else. The entry for the screen
 you're on is marked, and so is a list's entry while one of its pages is open, such as **Matters** for a matter's page.
 
 An entry shows a count where something there needs attention, as Needs Attention counts it (below): **Backends**, how
@@ -209,11 +210,11 @@ from. Why is in the [Server Log](../monitoring/server-log/).
 Everything else, which the rest of this guide describes there: the permissions of documents, and of a Store beyond who
 can see it; Healdan Settings; for people, the Security settings under **Access Control**, making read-only accounts
 and deleting accounts (see [In the Classic Interface](../users-and-groups/#in-the-classic-interface)); and the screens
-[System](../system/) covers, such as the search index's settings, outgoing email and reports. Its Scheduled Tasks,
-System Information's **Log** tab and the Last Changes report still work there too, beside the Admin app's Background
+[System](../system/) covers, such as reports. Its Scheduled Tasks, System Information's **Log** tab and the Last
+Changes report still work there too, beside the Admin app's Background
 Jobs, Server Log and Audit Trail (see [What's Still in the Classic
 Interface](../monitoring/#whats-still-in-the-classic-interface)), and so do the Search and Indexing screen's buttons
-and tabs, beside the Search Index (see [In the Classic
+and tabs, beside the Search Index and Indexing (see [In the Classic
 Interface](../system/search-and-indexing/#in-the-classic-interface)). **Classic Interface**, in your menu or at the
 foot of the left pane, opens it, on the same sign-in. Its own ways of making and changing clients, matters, templates,
 users and groups still work there too, and so do Healdan Settings' **Sign-In** tab, which does what the Admin app's

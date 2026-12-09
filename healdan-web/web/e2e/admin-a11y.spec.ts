@@ -16,8 +16,9 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // Cancel question, the Reindex dialog on each of its five choices, and the User app's Reindex question), and on Stage 2's
 // Sign-In (Stage 2 spec 7.1: the list, its rows checked at the app's row height, Add Provider, and the sign-in overlay's
 // provider's page on each of its four tabs) and its first Settings pages (Stage 2 spec 7.3 to 7.6: Firm with Raise…,
-// Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question) and Properties (7.7: its
-// three tabs, and Add Class), in the light theme
+// Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question), Properties (7.7: its
+// three tabs, and Add Class), Indexing with a problem beside a field (7.8), About on each of its three tabs (7.9) and the
+// Server Log's Detail Levels tab with Add a Part… open (7.13), in the light theme
 // and in the dark one, which Playwright's `colorScheme` switches as the system's setting would, and in a tablet-wide window
 // with the left pane opened over the main area, where the Stores, Backends, Errors, Audit Trail and Search Index lists are
 // checked too. A real browser draws the page, so this is where the screens' colour contrast is checked: the
@@ -31,7 +32,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // and matter, Phase 3's at its Store Smoke and the storage overlay's Smoke Garage, which every smoke stack has, and Phase
 // 5's and Phase 6's at matter 1.1, and Sign-In's at the sign-in overlay's provider, Smoke SSO, all of which they only
 // read; Add Provider is cancelled with nothing sent. The Settings pages are only read too: Raise… is cancelled,
-// Documents' change is discarded after the Leave question is cancelled, and Properties' Add Class is cancelled.
+// Documents' change is discarded after the Leave question is cancelled, Properties' Add Class is cancelled, Indexing's
+// change is discarded, and Add a Part… is cancelled.
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the Dashboard in the ${scheme} theme`, () => {
@@ -404,6 +406,21 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(main().getByRole('status').filter({ hasText: 'Paused' })).toBeVisible()
           await check('the Server Log, paused')
           await main().getByRole('button', { name: 'Follow', exact: true }).click()
+          await expect(main().getByRole('status').filter({ hasText: 'Following Live' })).toBeVisible()
+        })
+
+        // Stage 2's Detail Levels tab (Stage 2 spec 7.13), and Add a Part…, cancelled with nothing sent
+        await test.step("the Server Log's Detail Levels tab, with Add a Part… open", async () => {
+          await main().getByRole('tab', { name: /^Detail Levels/ }).click()
+          await expect(main().getByRole('button', { name: 'Add a Part…' })).toBeVisible()
+          await check("the Server Log's Detail Levels")
+          await main().getByRole('button', { name: 'Add a Part…' }).click()
+          const dialog = page.getByRole('dialog', { name: 'Add a Part' })
+          await expect(dialog.getByRole('group', { name: "Healdan's Parts" })).toBeVisible()
+          await check('Add a Part')
+          await dialog.getByRole('button', { name: 'Cancel' }).click()
+          await expect(dialog).toBeHidden()
+          await main().getByRole('tab', { name: 'Log', exact: true }).click()
           await expect(main().getByRole('status').filter({ hasText: 'Following Live' })).toBeVisible()
         })
 
@@ -828,8 +845,9 @@ for (const scheme of ['light', 'dark'] as const) {
 
     // Stage 2's Settings pages (Stage 2 spec 7.3 to 7.7), each opened from the left pane: Firm, with Raise… opened and
     // cancelled; Passwords and Sessions, whose Re-check shows its problem where the stack still stores 0; Email;
-    // Documents, with a problem typed and then discarded; and Properties on each of its three tabs, with Add Class
-    // opened and cancelled. It only reads: no request it makes may change anything
+    // Documents, with a problem typed and then discarded; Properties on each of its three tabs, with Add Class
+    // opened and cancelled; Indexing, with a problem typed and then discarded; and About on each of its three tabs. It
+    // only reads: no request it makes may change anything
     test('the Settings pages, with a problem shown, the Leave question, Raise… and Properties\' tabs', async () => {
       const settings = page.getByRole('navigation', { name: 'Navigation' }).getByRole('region', { name: 'Settings' })
       const changes: string[] = []
@@ -894,6 +912,25 @@ for (const scheme of ['light', 'dark'] as const) {
         await main().getByRole('tab', { name: 'Built In' }).click()
         await expect(main().getByRole('table', { name: 'Built In' })).toBeVisible()
         await check('Settings: Properties, Built In')
+
+        // Indexing (Stage 2 spec 7.8), with a problem typed and then discarded; and About (7.9) on each of its three tabs
+        await open('Indexing')
+        const limit = main().getByRole('textbox', { name: 'Give Up on One File After' })
+        await limit.fill('5')
+        await expect(limit).toHaveAccessibleDescription(/Enter a number from 10 to 86,400\./)
+        await check('Settings: Indexing, with a problem beside a field')
+        await main().getByRole('button', { name: 'Discard' }).click()
+        await expect(limit).not.toHaveValue('5')
+        await settings.getByRole('link', { name: 'About', exact: true }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'About' })).toBeVisible()
+        await expect(main().getByRole('table', { name: 'Parts', exact: true })).toBeVisible()
+        await check('Settings: About, Parts')
+        await main().getByRole('tab', { name: 'Environment' }).click()
+        await expect(main().getByRole('table', { name: 'Environment' })).toBeVisible()
+        await check('Settings: About, Environment')
+        await main().getByRole('tab', { name: 'Open-Source Notices' }).click()
+        await expect(main().getByRole('region', { name: 'Open-Source Notices' })).not.toBeEmpty()
+        await check('Settings: About, Open-Source Notices')
 
         // Back where the next test starts
         await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Dashboard' }).click()
