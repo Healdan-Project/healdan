@@ -153,7 +153,8 @@ Stuck Files, Errors.", and never says that nothing needs your attention while it
 Ten tiles, each with its status in words and a line of detail. A tile opens the screen behind it: **Storage
 Backends** and **Disk** open **Backends** (**Disk** the Classic Interface on a server that doesn't use storage
 backends); **Server**, **Database** and **Memory** open **Server Log**; **Previews** and **Background Jobs** open
-**Background Jobs**; **Search Index** opens **Search Index**; and the others, for now, the Classic Interface.
+**Background Jobs**; **Search Index** opens **Search Index**; **Sign-In** opens **Sign-In**; and **Outgoing Email**
+opens **Email**, under **Settings**.
 
 The status is:
 

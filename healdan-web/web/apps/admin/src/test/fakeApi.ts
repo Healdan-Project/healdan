@@ -36,12 +36,12 @@ export const health: A['HealthTile'][] = [
   tile('database', { detail: 'PostgreSQL 18.4, 1.1 GB', used: Math.round(1.1 * GB) }),
   tile('disk', { detail: '195 of 500 GB used', used: 195 * GB, total: 500 * GB }),
   tile('memory', { detail: '2.4 of 4 GB used', used: Math.round(2.4 * GB), total: 4 * GB }),
-  tile('sign-in', { detail: 'Authentik answering' }),
+  tile('sign-in', { detail: 'Authentik answering', link: '/admin/sign-in' }),
   tile('storage-backends', { status: 'attention', detail: '2 reachable, 3 files stuck' }),
   tile('search-index', { status: 'attention', detail: '5 waiting, 2 failed', link: '/admin/search-index' }),
   tile('previews', { detail: '3 waiting, none given up' }),
   tile('background-jobs', { detail: '11 on schedule' }),
-  tile('outgoing-email', { status: 'off', detail: 'Not set up' }),
+  tile('outgoing-email', { status: 'off', detail: 'Not set up', link: '/admin/settings/email' }),
 ]
 
 export const attention: A['AttentionItem'][] = [

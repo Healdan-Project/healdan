@@ -140,7 +140,9 @@ public class DashboardService {
 	 * The screens the Dashboard links to (spec section 8.1): the Admin app's address once a screen has shipped, and
 	 * the Classic Interface until then. Each phase that ships a screen changes its row; Phase 2 shipped Clients, Matters
 	 * and Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the Server Log, the
-	 * Audit Trail and Background Jobs (ruling P5-R19), and Phase 6 the Search Index (ruling P6-R15). The unresolved
+	 * Audit Trail and Background Jobs (ruling P5-R19), and Phase 6 the Search Index (ruling P6-R15); Stage 2 Sign-In
+	 * and Settings &gt; Email (the Outgoing Email tile). {@link #SETTINGS}, where a full disk leads while storage
+	 * backends are off, stays the Classic Interface's: the Admin app has no screen for CE's storage. The unresolved
 	 * errors' item opens Errors with Unresolved Only set, as the Errors screen's address takes it, since it counts
 	 * those alone (ruling P5-R37).
 	 */
@@ -152,7 +154,8 @@ public class DashboardService {
 		STORES("/admin/stores"),
 		BACKENDS("/admin/backends"),
 		USERS("/admin/users"),
-		SIGN_IN_PROVIDERS(Landing.CLASSIC),
+		SIGN_IN_PROVIDERS("/admin/sign-in"),
+		EMAIL("/admin/settings/email"),
 		SETTINGS(Landing.CLASSIC),
 		UNRESOLVED_ERRORS("/admin/errors?unresolved=true"),
 		SERVER_LOG("/admin/server-log"),
@@ -417,7 +420,7 @@ public class DashboardService {
 				() -> previewsTile(previewsNow.value())));
 		health.add(tile(HealthTile.BACKGROUND_JOBS, Screen.BACKGROUND_JOBS, jobsNow,
 				() -> jobsTile(jobsNow.value(), now)));
-		health.add(tile(HealthTile.OUTGOING_EMAIL, Screen.SETTINGS, mailNow, () -> mailTile(mailNow.value(), now)));
+		health.add(tile(HealthTile.OUTGOING_EMAIL, Screen.EMAIL, mailNow, () -> mailTile(mailNow.value(), now)));
 		return new Dashboard(attention, unchecked, health, oldest(now, storageNow, indexNow, previewsNow, errorsNow,
 				jobsNow, volumesNow, databaseNow, signInNow, mailNow));
 	}
