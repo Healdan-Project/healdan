@@ -116,6 +116,11 @@ public class IndexingSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals(120, read.timeoutSeconds());
 		assertEquals(0, read.maxTextCharacters());
 		assertEquals(1, read.threads());
+
+		// A number outside what a save takes, as LogicalDOC's own screen writes any, reads as stored, for the page to
+		// say so beside it (Phase 4's final review)
+		set(Map.of("threadpool.IndexerTask.max", "12"));
+		assertEquals(12, service().read().threads());
 	}
 
 	@Test

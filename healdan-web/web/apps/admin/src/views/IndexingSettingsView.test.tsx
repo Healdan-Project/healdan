@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
-import { indexingSettings, settingsFieldProblem, settingsRoutes, type Routes } from '../test/fakeApi'
+import { indexingSettings, problem, settingsFieldProblem, settingsRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 type A = adminComponents['schemas']
@@ -42,8 +42,9 @@ describe('Settings > Indexing', () => {
     expect(field('Index the Text of Files Named').value).toBe('')
     expect(described(field('Index the Text of Files Named'))).toContain('Empty means every file.')
     expect(field('But Never the Text of Files Named').value).toBe('*.exe, *.bin, *.iso')
-    // An excluded file is still indexed by its properties: only its text is left out
-    expect(described(field('But Never the Text of Files Named'))).toContain('still indexed by its name, Class and other properties')
+    // What LogicalDOC's Indexer really does with an excluded file, and what a reindex does (Phase 4's final review)
+    expect(described(field('But Never the Text of Files Named'))).toContain("LogicalDOC's Indexer sets such a file to Skip, so search doesn't find it at all.")
+    expect(described(field('But Never the Text of Files Named'))).toContain('A reindex or Try Again that reaches it first indexes it by its name, Class and other properties, never its text.')
     const unreadable = select("When a File's Text Can't Be Read")
     expect(unreadable.value).toBe('retry')
     expect([...unreadable.options].map((option) => option.textContent)).toEqual(['Try It Again at Each Indexer Run', 'Set It to Skip', 'Index It by Its Properties Alone'])
@@ -99,6 +100,27 @@ describe('Settings > Indexing', () => {
     await openIndexing({ 'GET /v1/admin/settings/indexing': { ...indexingSettings, timeoutSeconds: 0 } })
     expect(field('Give Up on One File After').value).toBe('0')
     expect(described(field('Give Up on One File After'))).toContain("LogicalDOC is set to wait without limit, which Healdan doesn't save. Enter 10 seconds or more.")
+  })
+
+  it('shows a stored number of files read at once outside 1 to 8 as what a save won\'t take', async () => {
+    await openIndexing({ 'GET /v1/admin/settings/indexing': { ...indexingSettings, threads: 12 } })
+    expect(field('Files Read at Once').value).toBe('12')
+    expect(described(field('Files Read at Once'))).toContain("LogicalDOC is set to read 12 at once, which Healdan doesn't save. Enter 1 to 8.")
+    expect(isDisabled(button('Save'))).toBe(true)
+    await userEvent.clear(field('Files Read at Once'))
+    await userEvent.type(field('Files Read at Once'), '4')
+    expect(isDisabled(button('Save'))).toBe(false)
+  })
+
+  it("says the server's sentence above Save when the override file sets a key the save changes, what was typed kept", async () => {
+    const sentence = 'context-override.properties sets default.parser.timeout, which takes the place of what this page saves, so nothing was saved. Change it there.'
+    const { view } = await openIndexing({ 'PUT /v1/admin/settings/indexing': problem(409, 'refused', sentence) })
+    await userEvent.clear(field('Give Up on One File After'))
+    await userEvent.type(field('Give Up on One File After'), '300')
+    await userEvent.click(button('Save'))
+    expect(await within(main()).findByText(sentence)).toBeTruthy()
+    expect(field('Give Up on One File After').value).toBe('300')
+    await expectNoAxeViolations(view.container)
   })
 
   it('sends the whole page but threadsNeedRestart, the patterns as typed', async () => {

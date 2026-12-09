@@ -24,7 +24,8 @@ const UNREADABLE: readonly A['IndexingUnreadable'][] = ['retry', 'skip', 'proper
 
 /**
  * Settings > Indexing, at /admin/settings/indexing (spec 7.8): which files' text is read, by the patterns of their names
- * (an excluded file is still indexed by its properties, only its text left out), what happens to a document whose
+ * (LogicalDOC's Indexer sets an excluded file to Skip; a reindex or Try Again that reaches it first indexes it by its
+ * properties alone), what happens to a document whose
  * file's text can't be read, the time one file is given, the text kept from it (in characters, 0 all of it) and the
  * files read at once, which the reindex reads too. A change applies to what's indexed from now on, so the page links to
  * Reindex on Search Index; it says a restart is needed only where the server says so (`threadsNeedRestart`).
@@ -91,7 +92,14 @@ export function IndexingSettingsView() {
             </SettingRow>
             <SettingRow
               label={t('admin.settings.indexing.threads')}
-              hint={stored.threadsNeedRestart ? `${t('admin.settings.indexing.threadsHint')} ${t('admin.settings.indexing.threadsRestart')}` : t('admin.settings.indexing.threadsHint')}
+              hint={
+                // A number LogicalDOC's own screen stored outside what a save takes: said where it's stored, with what a save takes
+                stored.threads < THREADS.min || stored.threads > THREADS.max
+                  ? t('admin.settings.indexing.threadsOutside', { count: formatCount(stored.threads), min: formatCount(THREADS.min), max: formatCount(THREADS.max) })
+                  : stored.threadsNeedRestart
+                    ? `${t('admin.settings.indexing.threadsHint')} ${t('admin.settings.indexing.threadsRestart')}`
+                    : t('admin.settings.indexing.threadsHint')
+              }
               error={error('threads')}
             >
               {(control) => <SettingNumber control={control} value={values.threads} onChange={(threads) => change({ threads })} />}

@@ -220,7 +220,8 @@ picks the row the arrow keys are on, and never starts the reindex.
 - **It follows the patterns** (see [Indexing Settings](#indexing-settings)) as they are at each document's turn, as LogicalDOC
   does when a document is saved: a file they have indexed by its properties only, such as an `.iso` to begin with, is
   indexed so, its text never read, and one they leave out altogether is skipped and set to Skip, keeping any entry it
-  had.
+  had. LogicalDOC's Indexer sets a file the exclude patterns name to Skip at its next run, so a reindex finds such a
+  file only before then, or one indexed before its name was added to them.
 - **A document whose file's storage can't be reached** at its turn is skipped too, keeping its entry and staying as it
   was, with no row on the **History** tab, even with **Index It by Its Properties Alone** chosen: a reindex once the
   [storage backend](../../storage-backends/) is back covers it. LogicalDOC's reader still logs two errors for each such document: one naming its file, as "Cannot parse
@@ -321,7 +322,7 @@ choose less there if the change concerns only some documents.
 | Setting | What it does |
 |---|---|
 | **Index the Text of Files Named** | the files whose text is read, by patterns of their names separated by commas, such as `*.pdf, *.docx`: `*` stands for any characters and `?` for one, and case doesn't matter. Empty means every file, as to begin with |
-| **But Never the Text of Files Named** | patterns as above, which win over the first: the text of a file they name is never read. Such a file is still indexed by its properties, its name, its Class and the rest, so a search finds it by those, but never by the words inside it. `*.exe, *.bin, *.iso` to begin with |
+| **But Never the Text of Files Named** | patterns as above, which win over the first: the text of a file they name is never read. LogicalDOC's Indexer sets such a file to Skip at its next run, so a search doesn't find it at all, not even by its name. A reindex or **Try Again** that reaches it before the Indexer does, and a reindex of one indexed before its name was added here, index it by its properties alone, its name, its Class and the rest, as the properties-only patterns have it (see [What Isn't on the Indexing Page](#what-isnt-on-the-indexing-page)). `*.exe, *.bin, *.iso` to begin with |
 | **When a File's Text Can't Be Read** | what happens to a document whose file's text can't be read, one of the three choices below |
 
 The choices for a file whose text can't be read:
@@ -362,7 +363,7 @@ These settings of the Classic tab aren't in the Admin app, and keep the values t
 
 | Setting | What it does |
 |---|---|
-| Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are indexed by their properties: empty, as to begin with, means all of them. A file these leave out too isn't indexed at all, but set to Skip. A reindex and **Try Again** follow them |
+| Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
 | Sorting | which documents the Indexer takes first, such as the most recent. **none** to begin with |
 | Batch | how many documents one run of the Indexer takes. 500 to begin with |
 | Filters, Languages, Parsers' aliases | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to (see [The Other Tabs](#the-other-tabs)) |

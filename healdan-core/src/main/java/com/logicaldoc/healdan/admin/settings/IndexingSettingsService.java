@@ -27,7 +27,10 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * Settings &gt; Indexing (Admin app Stage 2 spec section 7.8): which files LogicalDOC indexes and how hard its indexer
- * works. Every value is LogicalDOC's, in {@code context.properties} through {@link LogicalDocSettings}: the default
+ * works. A file the exclude patterns name is saved to be indexed by its properties, but LogicalDOC's Indexer, which
+ * checks only the include and exclude patterns, sets it to Skip at its next run; a reindex or Try Again that reaches it
+ * first indexes it by its properties alone. A stored number of threads outside 1 to 8, which LogicalDOC's own screen
+ * can write, is read as stored, and a save refuses it. Every value is LogicalDOC's, in {@code context.properties} through {@link LogicalDocSettings}: the default
  * tenant's {@code index.includes}, {@code index.excludes}, {@code index.ignorecontenterror},
  * {@code index.skiponerror} and {@code parser.timeout}, and the global {@code index.maxtext} and
  * {@code threadpool.IndexerTask.max}. Each is read again at each use: the patterns by CE's save of a document
