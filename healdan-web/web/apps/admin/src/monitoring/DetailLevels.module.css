@@ -1,0 +1,113 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The Server Log's Detail Levels tab (Stage 2 spec 7.13): what it's for, Add a Part..., the parts changed in a plain
+   table, each row with its own controls, then the caution; and Add a Part's suggestions, Healdan's packages. */
+
+.about {
+  max-width: 760px;
+  margin: var(--hd-space-3) 0;
+  color: var(--hd-text-secondary);
+}
+
+.actions {
+  margin-bottom: var(--hd-space-4);
+}
+
+/* The table scrolls sideways in a narrow window, never the page */
+.tableBox {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  max-width: 960px;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
+  border-bottom: 1px solid var(--hd-line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table thead th {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
+/* A row's level, held while its change is on its way: a fieldset that draws nothing of its own */
+.hold {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A part's name, as the server's logging names it, wrapping at its dots where it must */
+.part {
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-size: var(--hd-font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--hd-text-secondary);
+}
+
+.none {
+  margin: var(--hd-space-3) 0;
+  color: var(--hd-text-secondary);
+}
+
+/* What Debug costs, and what can't be set: in the caution colour, under the list */
+.caution {
+  max-width: 760px;
+  margin: var(--hd-space-4) 0 0;
+  color: var(--hd-caution-text);
+}
+
+.secrets {
+  max-width: 760px;
+  margin: var(--hd-space-2) 0 0;
+  color: var(--hd-text-secondary);
+}
+
+/* Add a Part's suggestions: each fills the field at a press */
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+}
+
+.suggestionsLabel {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.suggestionList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-1) var(--hd-space-3);
+}
+
+.suggestion {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hd-accent-text);
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-size: var(--hd-font-size-small);
+  text-align: start;
+  cursor: pointer;
+}
+
+.suggestion:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  border-radius: var(--hd-radius-small);
+}

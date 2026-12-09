@@ -77,8 +77,8 @@ export const NAV: readonly NavGroup[] = [
       { label: 'admin.nav.jobs', route: routes.jobs, icon: 'clockPlay', count: ['job-failed', 'job-overdue'] },
     ],
   },
-  // Firm, Passwords and Sessions, Email and Documents, in Stage 2's Phase 2 (Stage 2 spec 6.1), and Properties, in its
-  // Phase 3, each named as its page's heading is; Indexing and About join in later phases
+  // Firm, Passwords and Sessions, Email and Documents, in Stage 2's Phase 2 (Stage 2 spec 6.1), Properties, in its Phase 3,
+  // and Indexing and About, in its Phase 4, each named as its page's heading is
   {
     group: 'admin.nav.settings',
     items: [
@@ -87,6 +87,8 @@ export const NAV: readonly NavGroup[] = [
       { label: 'admin.settings.email.title', route: routes.settingsEmail, icon: 'email' },
       { label: 'admin.settings.documents.title', route: routes.settingsDocuments, icon: 'files' },
       { label: 'admin.settings.properties.title', route: routes.settingsProperties, icon: 'adjustments' },
+      { label: 'admin.settings.indexing.title', route: routes.settingsIndexing, icon: 'listSearch' },
+      { label: 'admin.about.title', route: routes.settingsAbout, icon: 'infoCircle' },
     ],
   },
 ]

@@ -1273,6 +1273,71 @@ export function logRoutes(main: A['LogLine'][] = logEntries()): Routes {
   return {
     'GET /v1/admin/logs': logInfos,
     'GET /v1/admin/logs/*/lines': ({ params, query }: { params: string[]; query?: Record<string, unknown> }) => logs[params[0]!]?.({ query }) ?? notFound(),
+    // The Detail Levels tab's count, which the screen's tabs name: nothing changed
+    'GET /v1/admin/log/levels': logLevelsOf([]),
+  }
+}
+
+/** The packages Add a Part… suggests, Healdan's own, as the server lists them */
+export const logLevelSuggestions = [
+  'com.logicaldoc.healdan',
+  'com.logicaldoc.healdan.admin',
+  'com.logicaldoc.healdan.api',
+  'com.logicaldoc.healdan.email',
+  'com.logicaldoc.healdan.parser',
+  'com.logicaldoc.healdan.preview',
+  'com.logicaldoc.healdan.search',
+  'com.logicaldoc.healdan.signin',
+  'com.logicaldoc.healdan.storage',
+  'com.logicaldoc.healdan.trash',
+  'com.logicaldoc.healdan.web',
+]
+
+/** The Detail Levels tab as the server answers it: `items`, the parts changed, by name */
+export function logLevelsOf(items: A['LogLevel'][]): A['LogLevels'] {
+  return { items: [...items].sort((one, other) => one.logger.localeCompare(other.logger)), levels: ['ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE'], suggestions: logLevelSuggestions }
+}
+
+/** Healdan's sign-in at Debug, shipped at Info, as the mockup draws it */
+export const signinAtDebug: A['LogLevel'] = { logger: 'com.logicaldoc.healdan.signin', level: 'DEBUG', shipped: 'INFO' }
+/** Healdan's storage at Debug, shipped at Info */
+export const storageAtDebug: A['LogLevel'] = { logger: 'com.logicaldoc.healdan.storage', level: 'DEBUG', shipped: 'INFO' }
+
+/** The part that would write the mail server's password to the log beyond Info, which the server refuses more detail of */
+export const LEVEL_SECRET_PART = 'com.logicaldoc.core.communication.EMailSender'
+export const LEVEL_SECRET_SENTENCE = `${LEVEL_SECRET_PART} can't be set more detailed than Info: beyond Info it writes the mail server's password to the server's log or output.`
+
+/**
+ * The Detail Levels routes, a fake server that keeps the parts changed, so each change answers the tab as it is then:
+ * `PUT` sets a level (any case), refusing a name that isn't one, a level quieter than Error and more detail of
+ * LEVEL_SECRET_PART than Info, as the server does; `DELETE` resets one, a `404` for a part with no level set. A part's
+ * shipped level is Info.
+ */
+export function logLevelRoutes(start: A['LogLevel'][] = []): Routes & { items: () => A['LogLevel'][] } {
+  let items = [...start]
+  const answer = () => logLevelsOf(items)
+  type Q = { params: string[]; body?: unknown }
+  const partOf = (params: string[]) => decodeURIComponent(params[0] ?? '')
+  return {
+    items: () => items,
+    'GET /v1/admin/log/levels': () => answer(),
+    'PUT /v1/admin/log/levels/*': ({ params, body }: Q) => {
+      const logger = partOf(params)
+      const level = String((body as { level?: unknown } | undefined)?.level ?? '').toUpperCase()
+      if (!/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(logger) || logger.toLowerCase() === 'root')
+        return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields: [{ field: 'logger', code: 'invalid', detail: 'Not a part.' }] })
+      if (!['ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE'].includes(level))
+        return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields: [{ field: 'level', code: 'invalid', detail: 'Nothing can be set quieter than Error.' }] })
+      if (logger === LEVEL_SECRET_PART && (level === 'DEBUG' || level === 'TRACE')) return problem(409, 'refused', LEVEL_SECRET_SENTENCE)
+      items = [...items.filter((one) => one.logger !== logger), { logger, level: level as A['LogLevelName'], shipped: 'INFO' }]
+      return answer()
+    },
+    'DELETE /v1/admin/log/levels/*': ({ params }: Q) => {
+      const logger = partOf(params)
+      if (!items.some((one) => one.logger === logger)) return problem(404, 'not-found', "There's no detail level set for that part.")
+      items = items.filter((one) => one.logger !== logger)
+      return answer()
+    },
   }
 }
 
@@ -2114,6 +2179,17 @@ export const documentSettings: A['DocumentSettings'] = {
   removedDays: 30,
 }
 
+/** GET /v1/admin/settings/indexing: every file's text but three kinds, retried at each run, 120 s, all of it, 2 at once */
+export const indexingSettings: A['IndexingSettings'] = {
+  includes: '',
+  excludes: '*.exe, *.bin, *.iso',
+  unreadable: 'retry',
+  timeoutSeconds: 120,
+  maxTextCharacters: 0,
+  threads: 2,
+  threadsNeedRestart: false,
+}
+
 /** A `422 validation` naming each field with its code and the server's sentence for it, as the settings routes answer */
 export function settingsFieldProblem(...fields: { field: string; code: string; detail: string }[]): ApiError {
   return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields })
@@ -2143,6 +2219,8 @@ export function settingsRoutes(): Routes {
     'POST /v1/admin/settings/email/test': { to: me.email!, sent: true, answer: null } satisfies A['TestEmail'],
     'GET /v1/admin/settings/documents': documentSettings,
     'PUT /v1/admin/settings/documents': ({ body }: { body?: unknown }) => body as A['DocumentSettings'],
+    'GET /v1/admin/settings/indexing': indexingSettings,
+    'PUT /v1/admin/settings/indexing': ({ body }: { body?: unknown }) => ({ ...(body as A['IndexingSettingsChange']), threadsNeedRestart: false }) satisfies A['IndexingSettings'],
   }
 }
 
@@ -2279,6 +2357,42 @@ export function propertiesRoutes(start: A['PropertiesPage'] = propertiesPage()):
       return answer()
     },
   }
+}
+
+// Settings > About (Stage 2): the server as GET /v1/admin/about describes it, its parts and environment, a secret masked.
+// Every name here starts about.
+
+/** Settings > About: Healdan 9.3.2 with no build recorded, on PostgreSQL 18.1 and Java 25, 2 GB in use of 3, at most 4 */
+export const aboutInfo: A['About'] = {
+  version: '9.3.2',
+  build: null,
+  licence: { id: 'LGPL-3.0-only', name: 'GNU Lesser General Public License v3.0', url: 'https://github.com/Healdan-Project/healdan/blob/master/LICENSE' },
+  basedOn: 'LogicalDOC Community Edition',
+  docs: 'https://docs.healdan.com',
+  publicAddress: 'https://dms.ashcombe-reeve.example',
+  database: { product: 'PostgreSQL', version: '18.1' },
+  java: { version: '25.0.1+8-LTS', vendor: 'Eclipse Adoptium' },
+  memory: { usedBytes: 2 * GB, totalBytes: 3 * GB, maxBytes: 4 * GB },
+  system: { name: 'Linux', version: '6.8.0', architecture: 'amd64', processors: 4 },
+  timeZone: 'Europe/London',
+  parts: [
+    { id: 'healdan-api', version: '9.3.2' },
+    { id: 'healdan-core', version: '9.3.2' },
+    { id: 'healdan-storage', version: '9.3.2' },
+    { id: 'logicaldoc-core', version: '9.3.2' },
+  ],
+  environment: [
+    { scope: 'system', name: 'DB_PASSWORD', value: '********' },
+    { scope: 'system', name: 'TZ', value: 'Europe/London' },
+    { scope: 'java', name: 'java.vendor', value: 'Eclipse Adoptium' },
+    { scope: 'java', name: 'user.home', value: null },
+    { scope: 'database', name: 'db.product.name', value: 'PostgreSQL' },
+  ],
+}
+
+/** About's route; the report is downloaded through a frame, as a file */
+export function aboutRoutes(): Routes {
+  return { 'GET /v1/admin/about': aboutInfo }
 }
 
 export interface Call {

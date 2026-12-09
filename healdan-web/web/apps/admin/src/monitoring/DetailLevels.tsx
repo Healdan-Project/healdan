@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { ApiError, type adminComponents } from '@healdan/api'
+import { ErrorPanel, useApi } from '@healdan/shell'
+import { Button, SelectField, toast } from '@healdan/ui'
+import { Refusal } from '../forms/Refusal'
+import { StaleNote } from '../people/StaleNote'
+import { t } from '../strings'
+import { adminEnUS } from '../strings/en-US'
+import { AddPartDialog } from './AddPartDialog'
+import { LEVELS, levelsKey, resetLevel, setLevel, useLogLevels } from './levelQueries'
+import styles from './DetailLevels.module.css'
+
+type A = adminComponents['schemas']
+
+/** A level in words, as Detail Levels says it; one the catalogue doesn't hold (a level the logging file names) as itself */
+export function levelWords(level: string): string {
+  const key = `admin.levels.level.${level.toUpperCase()}`
+  return Object.hasOwn(adminEnUS, key) ? t(key as keyof typeof adminEnUS) : level
+}
+
+/**
+ * The Server Log's Detail Levels tab (Stage 2 spec 7.13): only the parts of the server whose level was changed, each with
+ * its level, which changes at once, what it shipped as, and Reset, which puts it back; Add a Part… takes another, Healdan's
+ * own packages suggested. No level quieter than Error is offered, nor the root. A caution says what Debug costs, that a
+ * level lasts across restarts until it's reset, and which parts can't be set more detailed than Info. A refusal, as a
+ * part that would write secrets at that level, is said under the list in the server's sentence.
+ */
+export function DetailLevels() {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  const asked = useLogLevels()
+  const [adding, setAdding] = useState(false)
+  const [busy, setBusy] = useState<string>()
+  const [failure, setFailure] = useState<unknown>()
+  const actions = useRef<HTMLDivElement>(null)
+  const page = asked.data
+  if (page === undefined) return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.none}>{t('common.loading')}</p>
+  // What the server offers, in its order, never quieter than Error
+  const levels = page.levels.filter((one) => LEVELS.includes(one))
+
+  async function change(logger: string, level: A['LogLevelName']) {
+    setBusy(logger)
+    setFailure(undefined)
+    try {
+      await setLevel(api, queryClient, logger, level)
+      toast(t('admin.levels.changed', { part: logger, level: levelWords(level) }))
+    } catch (error) {
+      setFailure(error)
+      if (error instanceof ApiError && error.status === 404) void queryClient.invalidateQueries({ queryKey: levelsKey })
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  async function reset(logger: string) {
+    setBusy(logger)
+    setFailure(undefined)
+    try {
+      await resetLevel(api, queryClient, logger)
+      toast(t('admin.levels.wasReset', { part: logger }))
+    } catch (error) {
+      setFailure(error)
+      if (error instanceof ApiError && error.status === 404) void queryClient.invalidateQueries({ queryKey: levelsKey })
+    } finally {
+      setBusy(undefined)
+      // The row the focus was in has gone
+      actions.current?.querySelector('button')?.focus()
+    }
+  }
+
+  return (
+    <>
+      <StaleNote failed={asked.isError} onRetry={() => void asked.refetch()} />
+      <p className={styles.about}>{t('admin.levels.about')}</p>
+      <div ref={actions} className={styles.actions}>
+        <Button
+          onPress={() => {
+            setFailure(undefined)
+            setAdding(true)
+          }}
+        >
+          {t('admin.levels.add')}
+        </Button>
+      </div>
+      {page.items.length === 0 ? (
+        <p className={styles.none}>{t('admin.levels.none')}</p>
+      ) : (
+        <div className={styles.tableBox}>
+          <table className={styles.table} aria-label={t('admin.levels.list')}>
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.levels.part')}</th>
+                <th scope="col">{t('admin.levels.level')}</th>
+                <th scope="col">{t('admin.levels.shipped')}</th>
+                <th scope="col">{t('admin.levels.actions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((item) => (
+                <tr key={item.logger}>
+                  <td className={styles.part}>{item.logger}</td>
+                  <td>
+                    <fieldset disabled={busy === item.logger} className={styles.hold}>
+                      <SelectField
+                        label={t('admin.levels.levelOf', { part: item.logger })}
+                        labelHidden
+                        value={item.level}
+                        onChange={(next) => {
+                          const chosen = levels.find((one) => one === next)
+                          if (chosen !== undefined && chosen !== item.level) void change(item.logger, chosen)
+                        }}
+                        options={levels.map((one) => ({ value: one, label: levelWords(one) }))}
+                      />
+                    </fieldset>
+                  </td>
+                  <td className={item.shipped === null ? styles.muted : undefined}>{item.shipped === null ? t('admin.levels.shippedUnknown') : levelWords(item.shipped)}</td>
+                  <td>
+                    <Button variant="quiet" aria-label={t('admin.levels.resetName', { part: item.logger })} isDisabled={busy === item.logger} onPress={() => void reset(item.logger)}>
+                      {t('admin.levels.reset')}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Refusal failure={failure} />
+      <p className={styles.caution}>{t('admin.levels.caution')}</p>
+      <p className={styles.secrets}>{t('admin.levels.secrets')}</p>
+      {adding && (
+        <AddPartDialog
+          levels={levels}
+          suggestions={page.suggestions}
+          submit={async (logger, level) => {
+            await setLevel(api, queryClient, logger, level)
+            toast(t('admin.levels.changed', { part: logger, level: levelWords(level) }))
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </>
+  )
+}

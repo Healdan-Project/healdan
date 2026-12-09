@@ -19,16 +19,23 @@ export const settingsKeys = {
   access: adminKey('/v1/admin/settings/access'),
   email: adminKey('/v1/admin/settings/email'),
   documents: adminKey('/v1/admin/settings/documents'),
+  indexing: adminKey('/v1/admin/settings/indexing'),
 }
 
 /** The settings pages' routes, each a GET of the page and a PUT of its change answered with it as saved */
-export type SettingsPath = '/v1/admin/settings/firm' | '/v1/admin/settings/access' | '/v1/admin/settings/email' | '/v1/admin/settings/documents'
+export type SettingsPath =
+  | '/v1/admin/settings/firm'
+  | '/v1/admin/settings/access'
+  | '/v1/admin/settings/email'
+  | '/v1/admin/settings/documents'
+  | '/v1/admin/settings/indexing'
 
 const KEYS: Record<SettingsPath, readonly unknown[]> = {
   '/v1/admin/settings/firm': settingsKeys.firm,
   '/v1/admin/settings/access': settingsKeys.access,
   '/v1/admin/settings/email': settingsKeys.email,
   '/v1/admin/settings/documents': settingsKeys.documents,
+  '/v1/admin/settings/indexing': settingsKeys.indexing,
 }
 
 /** A Settings page as stored, asked again each time the window comes back (spec 6.2), so the later save wins on screen too */
@@ -45,6 +52,7 @@ export const useFirmSettings = () => useSettings<A['FirmSettings']>('/v1/admin/s
 export const useAccessSettings = () => useSettings<A['AccessSettings']>('/v1/admin/settings/access')
 export const useEmailSettings = () => useSettings<A['EmailSettings']>('/v1/admin/settings/email')
 export const useDocumentSettings = () => useSettings<A['DocumentSettings']>('/v1/admin/settings/documents')
+export const useIndexingSettings = () => useSettings<A['IndexingSettings']>('/v1/admin/settings/indexing')
 
 /**
  * A page's save: its change sent, then the page as saved put where it's read, after any read on its way is cancelled, so
@@ -70,5 +78,37 @@ export function useEmailPage() {
     queryFn: ({ signal }) => api.get<A['EmailSettings']>('/v1/admin/settings/email', undefined, { signal }),
     select: withSecrets,
     meta: ASK_ON_RETURN,
+  })
+}
+
+/**
+ * Settings > About (spec 7.9), read-only: the server as it is now, its environment masked by the server, asked again each
+ * time the window comes back
+ */
+export function useAbout() {
+  const api = useApi()
+  return useQuery({
+    queryKey: adminKey('/v1/admin/about'),
+    queryFn: ({ signal }) => api.get<A['About']>('/v1/admin/about', undefined, { signal }),
+    meta: ASK_ON_RETURN,
+  })
+}
+
+/** Where the apps serve their open-source notices, which About's third tab shows and the Help menu opens */
+export const NOTICES = '/app/notices.txt'
+
+/**
+ * The apps' open-source notices, as the User app serves them (a file of its build, not an API route), read with the
+ * page's own cookies; asked once a page, as they change only with a new build
+ */
+export function useNotices() {
+  return useQuery({
+    queryKey: ['notices'],
+    queryFn: async ({ signal }) => {
+      const answer = await fetch(NOTICES, { credentials: 'same-origin', signal })
+      if (!answer.ok) throw new Error(`The notices answered HTTP ${answer.status}`)
+      return answer.text()
+    },
+    staleTime: Infinity,
   })
 }
