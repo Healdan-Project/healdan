@@ -28,7 +28,8 @@ so above **Save** when a change makes a rule stricter: "People whose password no
 to choose a new one at their next sign-in."
 
 LogicalDOC's other password rules, at most so many characters in a row such as `abcd` or `1234`, and no character used
-more than so many times, aren't shown, and keep their values. So does its setting that disables an account nobody has
+more than so many times, aren't shown, and keep their values. As shipped, LogicalDOC also refuses a password that uses
+any one character more than three times, which a long passphrase can meet. So does its setting that disables an account nobody has
 used for a while, which isn't shown because it would count only browser sign-ins and could disable `admin` in a firm
 that signs in through a provider.
 
