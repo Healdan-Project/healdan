@@ -3,8 +3,10 @@ title: Outgoing Email
 weight: 4
 ---
 
-Healdan sends email through your firm's mail server, which you set under **Administration → Settings → Outgoing
-Email**. Until you do, nothing it tries to send goes out.
+Healdan sends email through your firm's mail server, which you set in the Admin app, on **Email** under **Settings**
+in its left pane: see [Email](../../settings/email/). Until you do, nothing it tries to send goes out. The Classic
+Interface's **Administration → Settings → Outgoing Email** changes the same settings while administrators can open
+it, and whichever saves later wins; its **Message Templates** tab, below, is only there.
 
 ## What Healdan Sends
 
@@ -36,31 +38,15 @@ Email**. Until you do, nothing it tries to send goes out.
 
 ## The Mail Server
 
-| Setting | What it holds |
-|---|---|
-| Protocol | **SMTP** for most mail servers, or **SMTP Microsoft 365** for Microsoft's |
-| Server, Port | the mail server's address and port, such as `smtp.healdan.example` and 587 |
-| Connection Security | **None**, **STARTTLS**, **TLS** or **SSL**. Ask whoever runs your mail server; it's usually STARTTLS on port 587 |
-| Use secure authentication | sends the username and password encrypted |
-| Username, Password | the account Healdan signs in to the mail server with, if it needs one |
-| Sender Email | the address Healdan's emails come from. It's `logicaldoc@acme.com` to begin with, so change it |
-| Use user's email as sender | sends what someone emails from their own address, rather than the Sender Email |
-| Target folder, Foldering | keeps a copy of every email sent, as a document. Leave Target folder empty: Healdan files documents only in a matter's folders, and no one matter is the place for every email the firm sends |
-
-Click **Save**.
-
-### Microsoft 365
-
-Choosing **SMTP Microsoft 365** fills in Microsoft's server, port 587 and STARTTLS, and adds a **Client ID**,
-**Tenant ID** and **Client secret**. They name an app registered for your firm in Microsoft Entra ID that may send
-mail by SMTP; whoever runs your Microsoft 365 sets it up.
+[Email](../../settings/email/) describes the mail server's settings, **SMTP** or **Microsoft 365**, and its From
+address, and how its password and client secret are kept.
 
 ## When Email Counts as Set Up
 
 The `admin` alert and the email of a temporary password go only once outgoing email counts as set up:
 
-- the server isn't empty or this computer (`localhost`, `127.0.0.1` or `::1`), and the Sender Email isn't empty or
-  `logicaldoc@acme.com`;
+- the server isn't empty or this computer (`localhost`, `127.0.0.1` or `::1`), and the **From Address** isn't empty
+  or `logicaldoc@acme.com`;
 - **Sending messages** is on for the **Default** run level, on the **Run level** tab of **Administration → System →
   General**. It's on to begin with;
 - `smtp.nosend` isn't `true` in `context.properties`, in the configuration volume. It isn't set to begin with.
@@ -71,13 +57,13 @@ show you each temporary password instead.
 
 ## Testing It
 
-**Save** first: the test uses the saved settings, not the ones on the screen. Then click **Test Connection**, enter
-an address to send to, and Healdan sends it a short test email. It says "Connection established" if the mail server
-took the email, or "Connection failed" if it didn't.
+**Send Test Email**, on [Email](../../settings/email/#send-test-email), sends a short email to your own address with
+the saved settings, and says what the mail server answered.
 
 ## Message Templates
 
-The **Message Templates** tab holds the subject and text of each email Healdan sends, in each language: choose
+The **Message Templates** tab of the Classic Interface's **Administration → Settings → Outgoing Email** holds the
+subject and text of each email Healdan sends, in each language: choose
 the **Language** first. Select a template to change its wording, and click **Save**.
 
 | Template | Sent for |

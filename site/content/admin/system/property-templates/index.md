@@ -45,7 +45,7 @@ The **Healdan profile** template holds the properties every document and folder 
 Healdan refuses a Subclass whose Category isn't the document's Class. A Category can't be changed in the list: to
 move a Subclass to another Class, right-click it, choose **Delete**, which takes effect at once, and add it again.
 
-Keep the Class that [Healdan Settings](../../healdan-settings/) names as the **Default Class** in the list.
+Keep the Class that [Firm](../../settings/firm/) names as the **Default Class** in the list.
 
 ## Adding a Property
 
@@ -76,8 +76,8 @@ details belong to one document.
   template takes **docclass** or **docsubclass** from, the **Healdan profile** set as Healdan ships, or to take that
   property out of it, to everyone, administrators included: either would empty the Class or Subclass list.
 - **Healdan's own properties.** Don't delete them, rename them or change their type: Healdan's rules, its search and
-  its API use them. The Matter property's label comes from the matter label in
-  [Healdan Settings](../../healdan-settings/), which sets it again each time they're saved.
+  its API use them. The Matter property's label comes from the word for a matter on
+  [Firm](../../settings/firm/), which sets it again each time it's saved.
 
 ## Other Templates
 

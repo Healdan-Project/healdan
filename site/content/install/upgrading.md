@@ -361,7 +361,7 @@ Classic Interface's two deleted states, which Healdan's Trash view and the night
   deleting it and the time it last changed as the time it was deleted.
 - **What was already removed counts as removed on the upgrade's first start.** An administrator sees those items in
   **Removed** at once, and can restore any of them. The nightly job destroys what is left once **Removed Items
-  Kept** days have passed, 30 by default (see [Healdan Settings](../../admin/healdan-settings/)). So everything
+  Kept** days have passed, 30 by default (see [Documents](../../admin/settings/documents/)). So everything
   removed before the upgrade is destroyed that many days after it, unless an administrator restores it first.
   Nobody is shown as having removed those items, as LogicalDOC didn't record who did.
 - **Rows LogicalDOC left in the Trash under a folder that was removed** go to Removed with that folder.

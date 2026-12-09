@@ -32,11 +32,11 @@ when three things hold, and without any of them the link isn't drawn and Healdan
 - **`LOGICALDOC_PUBLIC_URL` is set,** to an `https://` address (or a plain `http://` one on this machine). The link
   is built from it, never from the address a request arrived at, so a forged request can't send a link to another
   host. See [Reverse Proxy](../reverse-proxy/).
-- **Outgoing email is set up,** under **Administration → System → Outgoing Email**: see the Admin Guide's
-  [Outgoing Email](../../admin/system/outgoing-email/). An install still on LogicalDOC's `localhost` mail server
+- **Outgoing email is set up,** on the Admin app's **Email**, under **Settings**: see the Admin Guide's
+  [Email](../../admin/settings/email/) and [Outgoing Email](../../admin/system/outgoing-email/). An install still on LogicalDOC's `localhost` mail server
   doesn't count.
-- **Show lost password link** is on in the Admin Guide's [Interface Settings](../../admin/system/interface-settings/).
-  It's on as shipped.
+- **Offer Forgot Your Password?** is on, on the Admin app's **Passwords and Sessions**: see the Admin Guide's
+  [Passwords and Sessions](../../admin/settings/passwords-and-sessions/). It's on as shipped.
 
 The email is LogicalDOC's "Request for password reset" template, which an administrator can reword, with its link
 set to `<public address>/signin/new-password#…`. A link works once, for 15 minutes.

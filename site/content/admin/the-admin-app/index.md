@@ -12,9 +12,11 @@ workspace templates (see [Workspace Templates](../workspace-templates/)); the St
 people who sign in and the groups they're in, with a page for each person and group (see
 [Users and Groups](../users-and-groups/)); the sign-in providers people sign in through, with a page for each (see
 [Sign-In](../sign-in/)); the search index, with the documents that couldn't be indexed and the reindexes (see
-[Search and Indexing](../system/search-and-indexing/)); and the errors the server has logged, its log
-files, the Audit Trail of who did what and the background jobs (see [Monitoring](../monitoring/)). Everything else is
-still done in the Classic Interface, which the rest of this guide describes, and the Admin app links there.
+[Search and Indexing](../system/search-and-indexing/)); the errors the server has logged, its log
+files, the Audit Trail of who did what and the background jobs (see [Monitoring](../monitoring/)); and the firm's
+settings: what a matter is called, passwords and sessions, outgoing email and the limits on documents (see
+[Settings](../settings/)). Everything else is still done in the Classic Interface, which the rest of this guide
+describes, and the Admin app links there.
 
 {{< callout type="warning" >}}
 An administrator can read every document: an account in the `admin` group skips every permission check. Give each
@@ -73,8 +75,8 @@ Interface. See [Reverse Proxy](../../install/reverse-proxy/).
 The left pane has what the Admin app has so far: **Dashboard**; under **Firm**, **Clients**, **Matters**, which
 takes your install's word for matters, such as **Projects**, and **Workspace Templates**; under **People**, **Users**,
 **Groups** and **Sign-In**; under **Storage**, **Stores** and **Backends**; under **Search**, **Search Index**; under
-**Monitoring**, **Errors**, **Server Log**, **Audit Trail** and **Background Jobs**; and at its foot **Classic
-Interface**, which opens the Classic Interface, in the same window, for everything else. The entry for the screen
+**Monitoring**, **Errors**, **Server Log**, **Audit Trail** and **Background Jobs**; under **Settings**, **Firm**,
+**Passwords and Sessions**, **Email** and **Documents**; and at its foot **Classic Interface**, which opens the Classic Interface, in the same window, for everything else. The entry for the screen
 you're on is marked, and so is a list's entry while one of its pages is open, such as **Matters** for a matter's page.
 
 An entry shows a count where something there needs attention, as Needs Attention counts it (below): **Backends**, how

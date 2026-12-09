@@ -1310,6 +1310,26 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     on a Mac, put the browser on a network of its own, where `keycloak` doesn't answer:
     `docker network create <net>`, and `docker network connect <net>` with the app's container and again with
     Keycloak's, then run `test-web.sh` with `WEB_NETWORK=<net> WEB_KEYCLOAK_URL=http://<Keycloak's container>:8080`.
+  - `admin-settings.spec.ts` walks Stage 2's first Settings pages (Admin app Stage 2 spec §6.1, §6.2, §7.3 to §7.6). As
+    `admin`, it finds **Firm**, **Passwords and Sessions**, **Email** and **Documents** under **Settings** in the left
+    pane, each opening its page, marked as the open one, with **Save** greyed out. Each test then changes a setting,
+    sees it take effect, and finds the save as the newest "Changed settings" row of the Audit Trail's Administration
+    rows, with the field's old and new value. **Firm**: the word for a matter, renamed to one of the run's own
+    (`Brief <run>`, `Briefs <run>`), is the Admin app's left pane's after a reload and `webuser`'s User app's (**Recent
+    …** and **My …**) at its next load. **Passwords and Sessions**: a **Minimum Length** 4 longer (the smoke stack's
+    stored **Check a Provider Sign-In Again Every** of 0 said beside its field, with **Save** greyed out until it's
+    set to 1) refuses, at **Choose a New Password** after **Reset Password** on a person of the run's own, made
+    through the admin API, a password the old minimum took, in the rule's own sentence under **New Password**, and a
+    longer one signs them in. **Documents**: **Largest File** of 0 is said beside the field before **Save**, and of 1
+    refuses a 1.5 MB file `webuser` drops on a folder of the run's own in the shared `E2E` folder, as "That file is too
+    large." in the filing tray; once the limit is put back, the same file is filed. **Email** is only read: it says
+    **Set Up** or **Not Set Up**, and only where it's not set up is **Send Test Email** pressed, which the server refuses
+    before sending anything. Each test puts its page back through the admin API at its end, and `afterAll` puts every
+    page back again, so a run that fails midway changes nothing for the specs after it, and it passes run after run on
+    one stack, in either browser. The one exception is Re-check, which a save can't put back to 0: once the spec has
+    run it's 1. Only `test-signin.sh`'s device tokens depend on 0, and it runs before step 9. **Raise…** isn't pressed,
+    as the next document number can't go down again. The run's person stays on the stack, as the Admin app deletes no
+    account, one per browser per run.
   - `admin-storage.spec.ts` walks Phase 3's Storage screens (Admin app spec §8.6). As `admin`, with names of its own
     run, it finds `Smoke Garage` reachable on the Backends list, with its page and the storage settings and their
     limits, which it only reads: none of its requests there writes, and a value outside a setting's limits is said
@@ -1399,8 +1419,13 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     768 × 1024 the Search Index, the Reindex dialog within the window with nothing scrolling sideways, on **Matter** and
     on **Folder**, and, with rows the test serves, the Waiting and History tables' sideways boxes, fitting at 768 and
     scrolling at 480 pixels, each a named region and a Tab stop only while narrower than its table, reached by Tab and
-    scrolled by the arrow keys), and last the signed-out screen. Phase 4's dialogs
-    are opened on a person and a group it makes in each theme, with names of its own run, so it changes nothing global.
+    scrolled by the arrow keys), Stage 2's Sign-In (the list, each row 34 pixels high, **Add Provider**, cancelled, and
+    the sign-in overlay's provider `Smoke SSO` on each of its four tabs) and Settings pages (Firm with **Raise…**
+    opened and cancelled, Passwords and Sessions with the smoke stack's stored Re-check of 0 said beside its field,
+    Email, and Documents with a value it refuses said beside its field and the Leave question, cancelled, before
+    **Discard**), each with a listener failing it on any request that writes, and last the signed-out screen. Phase
+    4's dialogs are opened on a person and a group it makes in each theme, with names of its own run, so it changes
+    nothing global.
     A check that follows the press of a button that goes pending (**Create User**, **Reset Password**, **Create Group**)
     first waits for React Aria's announcement of the button to go: a node in its live region that names the button by
     `aria-labelledby` and stays 7 seconds, after the button has gone with its form, which axe would otherwise find

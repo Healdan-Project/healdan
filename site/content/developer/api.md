@@ -205,7 +205,7 @@ apart; a blank name is "Unnamed device".
 
 - **A token stops working** when it hasn't been used for 30 days, 365 days after sign-in at the latest
   (`expiresAt`), when it's revoked, and when its user is disabled or deleted. An administrator can change the 30
-  and the 365 in [Healdan Settings](../../admin/healdan-settings/).
+  and the 365 on [Passwords and Sessions](../../admin/settings/passwords-and-sessions/).
 - **Changing your password signs out every device.** For a lost device, do that, then delete any LogicalDOC API
   keys you don't recognise: in the web page, under the person icon in the top bar, **Security → API Keys**,
   right-click a key and choose **Delete**. A device token can't make a key, but whoever had the device may have had
@@ -1398,11 +1398,12 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
 ## Calling the API from Another Origin
 
 A page served from Healdan's own address needs nothing. A page served from somewhere else, such as an add-in's
-development server, needs its origin in **API origins allowed (CORS)** in
-[Healdan Settings](../../admin/healdan-settings/), the `api.cors.origins` setting. It's empty to begin with.
+development server, needs its origin in **Other Sites Allowed to Call the API** on
+[Passwords and Sessions](../../admin/settings/passwords-and-sessions/), the `api.cors.origins` setting. It's empty to
+begin with.
 
-- **Exact origins only:** scheme, host and an optional port, such as `https://localhost:3000`, separated by commas.
-  No path, and no `*`.
+- **Exact origins only:** scheme, host and an optional port, such as `https://localhost:3000`, one a line on the page
+  (the setting holds them separated by commas). No path, and no `*`.
 - **For a listed origin,** the API answers preflight requests and adds the CORS headers. It allows `GET`, `POST`,
   `PATCH` and `DELETE`, the `Authorization` and `Content-Type` request headers, and lets the page read `Location`
   and `Content-Disposition`. Preflights are cached for 10 minutes. No credentials are allowed: tokens aren't
@@ -2113,7 +2114,8 @@ The routes:
 
 ### Settings
 
-The Settings area's routes, for the Admin app's Settings pages Firm, Passwords and Sessions, Documents and Email.
+The Settings area's routes, for the Admin app's [Settings](../../admin/settings/) pages Firm, Passwords and
+Sessions, Documents and Email.
 Every rule and sentence is the one the Classic Interface's Healdan
 Settings and LogicalDOC's own settings give, through the same classes, so the two can't disagree while both exist.
 Each page has a `GET`, which answers the page as stored, and a `PUT`, its Save, which takes the whole page and answers

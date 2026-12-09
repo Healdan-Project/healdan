@@ -57,7 +57,7 @@ Each helper signs in once with the person's username and password, and keeps a d
 `Healdan Helper on <computer>`, in the Mac's keychain, or on Ubuntu in the desktop's keyring (GNOME Keyring). It never stores the password.
 
 - **The usual limits apply.** A sign-in unused for 30 days stops working, and none lasts more than 365 days. Change
-  both in [Healdan Settings](../../admin/healdan-settings/#device-sign-ins).
+  both on [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#sessions-and-devices).
 - **Changing someone's password,** or disabling them, signs out every helper of theirs, and so does
   **Sign Out Everywhere** on their page in the Admin app. The helper then asks for the password again, and keeps any
   saves waiting on the Mac meanwhile.

@@ -3,28 +3,36 @@ title: Interface Settings
 weight: 2
 ---
 
-How the web page looks and behaves for everyone is set under **Administration → Settings → GUI Settings**. Each
-tab has its own **Save**. Others see a change after they next sign in.
+How the Classic Interface looks and behaves for everyone is set under **Administration → Settings → GUI Settings**.
+Each tab has its own **Save**. Others see a change after they next sign in.
+
+The settings there that the User app and the Healdan Helper follow are in the Admin app now, which changes them
+through the same rules, and whichever saves later wins:
+
+| In the GUI Settings tab | In the Admin app |
+|---|---|
+| Upload max. size | **Largest File** on [Documents](../../settings/documents/) |
+| Disallowed extensions | **File Types Refused** on [Documents](../../settings/documents/) |
+| Max. preview file size | **Largest Office File to Preview** on [Documents](../../settings/documents/) |
+| Session timeout | **Sign Out a Browser Left Idle After** on [Passwords and Sessions](../../settings/passwords-and-sessions/) |
+| Show lost password link | **Offer Forgot Your Password?** on [Passwords and Sessions](../../settings/passwords-and-sessions/) |
 
 ## The GUI Settings Tab
 
-The tab holds about sixty settings. These are the ones a firm is most likely to change:
+The tab holds about sixty settings. Apart from the five above, Healdan's own apps don't use them, so the Admin app
+doesn't show them: they change the Classic Interface, which is for administrators only. These are the ones a firm is
+most likely to have changed:
 
 | Setting | What it changes |
 |---|---|
-| Welcome message | a message everyone sees when they sign in. Empty to begin with |
-| Upload max. size | the largest file anyone can upload, in MB. 100 to begin with. It applies to the Healdan Helper's saves too |
-| Disallowed extensions | the kinds of file nobody can upload, such as `exe`. It applies to the Healdan Helper's saves too |
-| Max. preview file size | the largest file that gets a preview, in MB. 0 means no limit. It applies to [Office previews](../../office-previews/) too |
+| Welcome message | a message everyone sees when they sign in to the Classic Interface. Empty to begin with |
 | Preview timeout | how long a preview may take to open, in seconds |
 | On double click | whether double-clicking a document downloads it or opens its preview |
 | Document Tab | which of a document's tabs opens first: **properties** or **preview** |
 | Note max size | the longest note anyone can add to a document, in characters |
-| Session timeout | how many minutes of doing nothing sign someone out of the web page. 30 to begin with |
 | Lock on editing | locks a document while someone changes its properties, so two people can't change them at once |
 | Ask comment on save | asks for a comment each time someone saves a document's properties. Off to begin with |
 | Save Login | LogicalDOC's **Remember me**. Healdan's sign-in page has none, so it does nothing there |
-| Show lost password link | shows **Forgot Your Password?** on the sign-in page. It's on to begin with, and it needs [outgoing email](../outgoing-email/) and the public address (`LOGICALDOC_PUBLIC_URL`) too |
 | Show language in login | LogicalDOC's language picker. Healdan's sign-in page has none, so it does nothing there |
 
 ## The Grids Tab
