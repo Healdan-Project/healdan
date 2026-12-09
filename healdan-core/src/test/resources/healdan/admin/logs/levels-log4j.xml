@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- LogLevelsTest's logging configuration, as log.xml would be: no appenders; a logger with its own level and one
+	under it with another; one with additivity="false"; one named with no level, which inherits; and LogicalDOC's core
+	at info with its security package at warn, as log.xml ships them, above the parts that would write a secret -->
+<Configuration status="off">
+	<Loggers>
+		<Logger name="test.shipped" level="warn" />
+		<Logger name="test.shipped.Quiet" level="error" />
+		<Logger name="test.alone" level="info" additivity="false" />
+		<logger name="test.bare" />
+		<Logger name="com.logicaldoc.core" level="info" />
+		<Logger name="com.logicaldoc.core.security" level="warn" />
+		<Root level="info" />
+	</Loggers>
+</Configuration>
