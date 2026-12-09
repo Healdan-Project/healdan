@@ -36,7 +36,7 @@ async function renderPane(nav: readonly NavGroup[], routes: Routes = {}) {
 }
 
 describe('The left pane', () => {
-  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, and the Classic Interface at its foot', async () => {
+  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, Firm, Passwords and Sessions, Email and Documents under Settings, and the Classic Interface at its foot', async () => {
     // Nothing needs attention, so no entry has a count
     const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const links = within(pane()).getAllByRole('link')
@@ -55,14 +55,19 @@ describe('The left pane', () => {
       ['Server Log', '/admin/server-log'],
       ['Audit Trail', '/admin/audit'],
       ['Background Jobs', '/admin/jobs'],
+      ['Firm', '/admin/settings/firm'],
+      ['Passwords and Sessions', '/admin/settings/access'],
+      ['Email', '/admin/settings/email'],
+      ['Documents', '/admin/settings/documents'],
       ['Classic Interface', '/frontend.jsp'],
     ])
-    expect(within(pane()).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Firm', 'People', 'Storage', 'Search', 'Monitoring'])
+    expect(within(pane()).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Firm', 'People', 'Storage', 'Search', 'Monitoring', 'Settings'])
     expect(within(pane()).getByRole('region', { name: 'Firm' })).toBeTruthy()
     expect(within(pane()).getByRole('region', { name: 'People' })).toBeTruthy()
     expect(within(pane()).getByRole('region', { name: 'Storage' })).toBeTruthy()
     expect(within(pane()).getByRole('region', { name: 'Search' })).toBeTruthy()
     expect(within(pane()).getByRole('region', { name: 'Monitoring' })).toBeTruthy()
+    expect(within(pane()).getByRole('region', { name: 'Settings' })).toBeTruthy()
     await expectNoAxeViolations(view.container)
   })
 
@@ -89,6 +94,20 @@ describe('The left pane', () => {
     const search = within(pane()).getByRole('region', { name: 'Search' })
     expect(await within(search).findByRole('link', { name: 'Search Index, 2 need attention' })).toBeTruthy()
     expect(screenAt('/admin/search-index')).toBe('Search Index')
+  })
+
+  it('names the Settings pages, and marks the open one, as it marks a list\'s entry', async () => {
+    expect(['/admin/settings/firm', '/admin/settings/access', '/admin/settings/email', '/admin/settings/documents'].map((path) => screenAt(path))).toEqual([
+      'Firm',
+      'Passwords and Sessions',
+      'Email',
+      'Documents',
+    ])
+    await renderApp('/settings/email')
+    const settings = within(pane()).getByRole('region', { name: 'Settings' })
+    expect(within(settings).getByRole('link', { name: 'Email' }).getAttribute('aria-current')).toBe('page')
+    expect(within(settings).getByRole('link', { name: 'Firm' }).getAttribute('aria-current')).toBeNull()
+    expect(within(pane()).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull()
   })
 
   it("names the Monitoring screens where the Dashboard's rows link to them", () => {

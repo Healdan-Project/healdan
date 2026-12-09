@@ -301,8 +301,8 @@ weight: 13
   Mac 16.114 can't read the selected messages. With several selected, Outlook turns the Healdan button off and closes
   a pinned pane, which comes back when you select one message.
 - **A message over the upload limit can't be filed.** Healdan refuses a message larger than its upload limit
-  (100 MB as Healdan is installed) and the pane says so. An administrator sets it under **Administration → Settings →
-  GUI Settings** as **Upload max. size**: see [Interface Settings](../../admin/system/interface-settings/).
+  (100 MB as Healdan is installed) and the pane says so. An administrator sets it as **Largest File** on the Admin
+  app's **Documents**, under **Settings**: see [Documents](../../admin/settings/documents/).
 - **Moving or deleting the mail afterwards isn't followed.** Healdan files a copy of the message. Moving it to
   another folder in Outlook, or deleting it, changes nothing in Healdan, and the other way round.
 - **Encrypted and rights-protected messages.** Healdan files an encrypted message (S/MIME or PGP/MIME) or a

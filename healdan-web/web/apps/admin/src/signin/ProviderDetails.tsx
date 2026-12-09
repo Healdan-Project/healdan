@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, CheckField, Icon, TextField, toast } from '@healdan/ui'
-import { Refusal } from '../forms/Refusal'
+import { CheckField, CopyButton, TextField } from '@healdan/ui'
 import { t } from '../strings'
 import type { Draft, Field } from './draft'
 import { providerName } from './text'
@@ -31,34 +30,13 @@ export function Fixed({ label, value, children }: { label: string; value: string
  * and the address stays to be selected.
  */
 function RedirectAddress({ provider }: { provider: A['SignInProvider'] }) {
-  const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
-  const [refused, setRefused] = useState(false)
-
-  async function copy(to: Clipboard) {
-    setRefused(false)
-    try {
-      await to.writeText(provider.redirect)
-      toast(t('admin.provider.copied'))
-    } catch {
-      setRefused(true)
-    }
-  }
-
   return (
     <Fixed label={t('admin.provider.redirect')} value={provider.redirect}>
       <span className={styles.withCopy}>
         <span className={styles.note}>{t('admin.provider.redirectNote', { provider: providerName(provider.label) })}</span>
-        {clipboard !== undefined && (
-          <Button aria-label={t('admin.provider.copyName')} onPress={() => void copy(clipboard)}>
-            <span className={styles.withCopy}>
-              <Icon name="copy" size={14} />
-              {t('admin.provider.copy')}
-            </span>
-          </Button>
-        )}
+        <CopyButton text={provider.redirect} label={t('admin.provider.copy')} name={t('admin.provider.copyName')} copied={t('admin.provider.copied')} refused={t('admin.provider.copyFailed')} />
       </span>
       {provider.redirectGuessed && <span className={styles.note}>{t('admin.provider.redirectGuessed')}</span>}
-      {refused && <Refusal>{t('admin.provider.copyFailed')}</Refusal>}
     </Fixed>
   )
 }

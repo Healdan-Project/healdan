@@ -60,8 +60,8 @@ Neither holds:
 Healdan never deletes a file from a backend at once. It holds every deleted file for the **holding period**, 30 days
 to begin with: in the bucket, or in a local backend's `.held` folder, where Healdan looks for a file that's missing
 from its place. So a database restored from a backup younger than the holding period finds every file it names, on
-every backend. **Keep the holding period at least as long as the oldest backup you'd restore,** under **Settings**
-on the Admin app's **Backends**: see [Held Deletes and the Holding Period](../../admin/storage-backends/held-deletes/).
+every backend. **Keep the holding period at least as long as the oldest backup you'd restore,** under **Storage
+Settings** on the Admin app's **Backends**: see [Held Deletes and the Holding Period](../../admin/storage-backends/held-deletes/).
 
 One kind of file comes back newer than the backup: a file LogicalDOC rewrote in place since, such as a version whose
 file was replaced with **Replace file**. It comes back with its newest bytes, as it would on a server without storage

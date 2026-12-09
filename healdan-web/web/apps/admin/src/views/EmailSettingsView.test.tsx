@@ -1,0 +1,197 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import type { adminComponents } from '@healdan/api'
+import { expectNoAxeViolations } from '../test/axe'
+import { emailSettings, problem, settingsRoutes, type Routes } from '../test/fakeApi'
+import { renderApp } from '../test/renderApp'
+
+type A = adminComponents['schemas']
+type Sent = { body?: unknown }
+
+// axe runs once for each state drawn. jsdom draws no colours, so the two themes' colours aren't checked here: every colour
+// is a token, which test/colours.test.ts checks on each surface of both themes, and the phase's browser spec runs axe in
+// the light theme and the dark one.
+
+const main = () => screen.getByRole('main')
+const field = (name: string) => within(main()).getByRole('textbox', { name }) as HTMLInputElement
+const select = (name: string) => within(main()).getByRole('combobox', { name }) as HTMLSelectElement
+const secret = (name: string) => within(main()).getByLabelText(name, { selector: 'input' }) as HTMLInputElement
+const button = (name: string) => within(main()).getByRole('button', { name })
+const isDisabled = (element: HTMLElement) => element.getAttribute('disabled') !== null || element.closest('fieldset[disabled]') !== null
+const described = (element: HTMLElement) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ')
+
+const SET_UP = 'Outgoing email is set up. Healdan uses it for temporary passwords, Forgot Your Password? and the admin sign-in alert.'
+const NOT_SET_UP = "Outgoing email isn't set up, so Healdan can't send temporary passwords, Forgot Your Password? or the admin sign-in alert. Save a mail server and a From address."
+
+async function openEmail(routes: Routes = {}) {
+  const rendered = await renderApp('/settings/email', { ...settingsRoutes(), ...routes })
+  await within(main()).findByRole('heading', { level: 1, name: 'Email' })
+  await within(main()).findByRole('textbox', { name: 'Server' })
+  return rendered
+}
+
+/** PUT /settings/email answered as the fake does, and what was sent */
+function saving() {
+  const sent: A['EmailSettingsChange'][] = []
+  const route = ({ body }: Sent) => {
+    const change = body as A['EmailSettingsChange']
+    sent.push(change)
+    const { password, clientSecret, ...rest } = change
+    return { ...emailSettings, ...rest, hasPassword: emailSettings.hasPassword || (password ?? '') !== '', hasClientSecret: emailSettings.hasClientSecret || (clientSecret ?? '') !== '' } as A['EmailSettings']
+  }
+  return { sent, route }
+}
+
+describe('Settings > Email', () => {
+  it('opens at /admin/settings/email: set up, the mail server, its password only as set, and the From address', async () => {
+    const { view } = await openEmail()
+    expect(within(main()).getByText('Set Up')).toBeTruthy()
+    expect(main().textContent).toContain(SET_UP)
+    expect(within(main()).getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual(['Mail Server', 'What People See', 'Send Test Email'])
+    expect(select('Kind').value).toBe('smtp')
+    expect(field('Server').value).toBe('smtp.ashcombe-reeve.example')
+    expect(field('Port').value).toBe('587')
+    expect(select('Security').value).toBe('starttls')
+    expect(field('Username').value).toBe('healdan@ashcombe-reeve.example')
+    expect(secret('Password').value).toBe('')
+    expect(secret('Password').type).toBe('password')
+    expect(described(secret('Password'))).toBe('Set. Leave empty to keep it.')
+    expect(field('From Address').value).toBe('healdan@ashcombe-reeve.example')
+    // No Microsoft 365 field for SMTP
+    expect(within(main()).queryByRole('textbox', { name: 'Client ID' })).toBeNull()
+    await expectNoAxeViolations(view.container)
+  })
+
+  it("says when outgoing email isn't set up, and a password that isn't", async () => {
+    const { view } = await openEmail({ 'GET /v1/admin/settings/email': { ...emailSettings, host: 'localhost', hasPassword: false, setUp: false } satisfies A['EmailSettings'] })
+    expect(within(main()).getByText('Not Set Up')).toBeTruthy()
+    expect(main().textContent).toContain(NOT_SET_UP)
+    expect(described(secret('Password'))).toBe('Not set.')
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('swaps the password for a client ID, client secret and tenant for Microsoft 365', async () => {
+    const { view } = await openEmail()
+    await userEvent.selectOptions(select('Kind'), 'microsoft365')
+    expect(within(main()).queryByLabelText('Password', { selector: 'input' })).toBeNull()
+    expect(field('Client ID').value).toBe('')
+    expect(described(secret('Client Secret'))).toContain('Not set.')
+    expect(field('Tenant').value).toBe('')
+    expect(described(field('Username'))).toContain('The mailbox Healdan sends from.')
+    await expectNoAxeViolations(view.container)
+    await userEvent.selectOptions(select('Kind'), 'smtp')
+    expect(secret('Password')).toBeTruthy()
+    expect(within(main()).queryByRole('textbox', { name: 'Client ID' })).toBeNull()
+  })
+
+  it('sends the page without what it only shows, a secret only when typed, then forgets the secret', async () => {
+    const put = saving()
+    const { api } = await openEmail({ 'PUT /v1/admin/settings/email': put.route })
+    await userEvent.clear(field('Port'))
+    await userEvent.type(field('Port'), '465')
+    await userEvent.selectOptions(select('Security'), 'ssl')
+    await userEvent.click(button('Save'))
+    await waitFor(() => expect(put.sent).toHaveLength(1))
+    expect(put.sent[0]).toEqual({
+      kind: 'smtp',
+      host: 'smtp.ashcombe-reeve.example',
+      port: 465,
+      security: 'ssl',
+      username: 'healdan@ashcombe-reeve.example',
+      sender: 'healdan@ashcombe-reeve.example',
+      clientId: '',
+      clientTenant: '',
+    } satisfies A['EmailSettingsChange'])
+    await waitFor(() => expect(isDisabled(button('Save'))).toBe(true))
+    await userEvent.type(secret('Password'), 'n3w-pa55')
+    await userEvent.click(button('Save'))
+    await waitFor(() => expect(put.sent).toHaveLength(2))
+    expect(put.sent[1]!.password).toBe('n3w-pa55')
+    expect(put.sent[1]).not.toHaveProperty('clientSecret')
+    await waitFor(() => expect(secret('Password').value).toBe(''))
+    // Nothing the app asks for again carries it
+    expect(JSON.stringify(api.calls.filter((call) => call.method === 'GET'))).not.toContain('n3w-pa55')
+  })
+
+  it("sends a client secret typed for Microsoft 365, and says before Save what it needs", async () => {
+    const put = saving()
+    await openEmail({ 'PUT /v1/admin/settings/email': put.route })
+    await userEvent.selectOptions(select('Kind'), 'microsoft365')
+    expect(described(field('Client ID'))).toContain('This needs a value.')
+    expect(described(secret('Client Secret'))).toContain('This needs a value.')
+    expect(described(field('Tenant'))).toContain('This needs a value.')
+    expect(isDisabled(button('Save'))).toBe(true)
+    await userEvent.type(field('Client ID'), 'app-1')
+    await userEvent.type(secret('Client Secret'), 's3cret')
+    await userEvent.type(field('Tenant'), 'firm.onmicrosoft.com')
+    await userEvent.click(button('Save'))
+    await waitFor(() => expect(put.sent).toHaveLength(1))
+    expect(put.sent[0]).toMatchObject({ kind: 'microsoft365', clientId: 'app-1', clientSecret: 's3cret', clientTenant: 'firm.onmicrosoft.com' })
+    expect(put.sent[0]).not.toHaveProperty('password')
+  })
+
+  it('needs a From address before Save, as the server does', async () => {
+    await openEmail()
+    await userEvent.clear(field('From Address'))
+    expect(described(field('From Address'))).toContain('This needs a value.')
+    expect(isDisabled(button('Save'))).toBe(true)
+  })
+
+  it("takes a tenant of letters, digits, dots and hyphens only, as Microsoft's address carries it", async () => {
+    await openEmail()
+    await userEvent.selectOptions(select('Kind'), 'microsoft365')
+    await userEvent.type(field('Client ID'), 'app-1')
+    await userEvent.type(secret('Client Secret'), 's3cret')
+    await userEvent.type(field('Tenant'), 'contoso/../common')
+    expect(described(field('Tenant'))).toContain("Write the tenant's ID or its domain, such as contoso.onmicrosoft.com, with only letters, digits, dots and hyphens.")
+    expect(isDisabled(button('Save'))).toBe(true)
+    await userEvent.clear(field('Tenant'))
+    await userEvent.type(field('Tenant'), ' contoso.onmicrosoft.com ')
+    expect(described(field('Tenant'))).not.toContain('Write')
+    expect(isDisabled(button('Save'))).toBe(false)
+  })
+
+  it('greys Send Test Email while a change is unsaved, and says why', async () => {
+    await openEmail()
+    expect(isDisabled(button('Send Test Email'))).toBe(false)
+    expect(main().textContent).toContain('To your own address, alex@example.test, with the saved settings.')
+    await userEvent.type(field('Server'), 'x')
+    expect(isDisabled(button('Send Test Email'))).toBe(true)
+    expect(described(button('Send Test Email'))).toBe('Save or discard the changes first: Send Test Email uses the saved settings.')
+    await userEvent.click(button('Discard'))
+    expect(isDisabled(button('Send Test Email'))).toBe(false)
+  })
+
+  it('sends a test email and says it went', async () => {
+    const { api, view } = await openEmail()
+    await userEvent.click(button('Send Test Email'))
+    expect(await within(main()).findByText('Sent a test email to alex@example.test. Check that it arrived.')).toBeTruthy()
+    expect(api.callsTo('POST /v1/admin/settings/email/test')).toHaveLength(1)
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('says what the mail server answered when it refused the test email', async () => {
+    const { view } = await openEmail({
+      'POST /v1/admin/settings/email/test': { to: 'alex@example.test', sent: false, answer: '535 5.7.8 Authentication failed for [hidden]' } satisfies A['TestEmail'],
+    })
+    await userEvent.click(button('Send Test Email'))
+    expect(await within(main()).findByText("The test email to alex@example.test wasn't sent. What the mail server answered:")).toBeTruthy()
+    expect(within(main()).getByText('535 5.7.8 Authentication failed for [hidden]')).toBeTruthy()
+    await expectNoAxeViolations(view.container)
+  })
+
+  it("says outgoing email isn't set up when the server refuses the test for it", async () => {
+    await openEmail({ 'POST /v1/admin/settings/email/test': problem(409, 'email-not-set-up') })
+    await userEvent.click(button('Send Test Email'))
+    expect((await within(main()).findByRole('alert')).textContent).toBe("Outgoing email isn't set up yet. Save a mail server and a From address first.")
+  })
+})

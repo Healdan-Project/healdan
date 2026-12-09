@@ -98,7 +98,8 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 			Map.entry(HealthTile.SERVER, SERVER_LOG), Map.entry(HealthTile.DATABASE, SERVER_LOG),
 			Map.entry(HealthTile.MEMORY, SERVER_LOG), Map.entry(HealthTile.PREVIEWS, JOBS),
 			Map.entry(HealthTile.BACKGROUND_JOBS, JOBS), Map.entry(AttentionItem.INDEX_FAILED, SEARCH_INDEX),
-			Map.entry(HealthTile.SEARCH_INDEX, SEARCH_INDEX));
+			Map.entry(HealthTile.SEARCH_INDEX, SEARCH_INDEX), Map.entry(HealthTile.SIGN_IN, "/admin/sign-in"),
+			Map.entry(HealthTile.OUTGOING_EMAIL, "/admin/settings/email"));
 
 	private final HealdanFixtures fx = new HealdanFixtures();
 

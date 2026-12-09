@@ -1,6 +1,6 @@
 ---
 title: Storage Backends
-weight: 10
+weight: 11
 ---
 
 A **storage backend**, or **backend**, is a place where Healdan keeps documents' files: a folder on the server, or a
@@ -64,7 +64,7 @@ Under the list are two more parts:
 
 - **Files with No Store:** the files whose document isn't in a Store, waiting to move or stuck, with **Stuck Files**
   and **Retry** when any are stuck. See [Waiting and Stuck Files](waiting-and-stuck-files/#files-with-no-store).
-- **Settings:** **Holding Period (Days)** (see [Held Deletes and the Holding Period](held-deletes/)),
+- **Storage Settings:** **Holding Period (Days)** (see [Held Deletes and the Holding Period](held-deletes/)),
   **Read Cache (GB)** (see [The Read Cache](the-read-cache/)) and **Parallel Transfers**, how many files move between
   backends at once: 4 to begin with, from 1 to 16. Each says its limits under it, and a value outside them, or one
   that isn't a whole number, says so at once, as "Enter a whole number from 1 to 16." **Save**, under them, saves

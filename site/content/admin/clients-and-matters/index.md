@@ -5,7 +5,7 @@ weight: 2
 
 Every matter belongs to a client, and only admins create them. A matter **is** its workspace: one folder in a
 Store, copied from a template. Your install can call matters something else, such as projects: see the matter label
-in [Healdan Settings](../healdan-settings/). The Admin app's screens use that word too, as in **Projects** and **New
+on [Firm](../settings/firm/), under **Settings** in the Admin app. The Admin app's screens use that word too, as in **Projects** and **New
 Project**.
 
 Clients and matters are made and managed in [the Admin app](../the-admin-app/): **Clients** and **Matters** are under
@@ -334,7 +334,7 @@ matter back.
 
 ## Matter Numbers
 
-How matters are numbered is one setting for the whole install, in [Healdan Settings](../healdan-settings/). Choose it
+How matters are numbered is one setting for the whole install, **Matter Numbers** on [Firm](../settings/firm/). Choose it
 before clients start sharing matter numbers:
 
 | | Per client (the default) | System-wide |

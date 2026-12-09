@@ -102,11 +102,6 @@ export function changeOf(draft: Draft, enabled: boolean, extra: { preset?: A['Si
   return change
 }
 
-/** The stored provider as Save would send it, with `enabled` as given: Turn On and Turn Off, which change nothing else */
-export function storedChange(provider: A['SignInProvider'], enabled: boolean): A['SignInProviderChange'] {
-  return changeOf(draftOf(provider), enabled)
-}
-
 /** A problem with the draft, said before Save, and the field it's about when it's one of the page's */
 export interface DraftProblem {
   key: string

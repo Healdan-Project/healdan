@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Dialog, formatDateTime, Icon, TextField, toast } from '@healdan/ui'
+import { Button, CopyButton, Dialog, formatDateTime, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import { backendsChanged, useKeyEvents } from './queries'
@@ -83,36 +83,13 @@ function useKeyChange(backend: A['Backend'], route: 'confirm' | 'enter', done: s
 function KeyText({ recoveryKey }: { recoveryKey: string }) {
   const groups = recoveryKey.split(' ')
   const half = Math.ceil(groups.length / 2)
-  const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
-  const [refused, setRefused] = useState(false)
-
-  async function copy(to: Clipboard) {
-    setRefused(false)
-    try {
-      await to.writeText(recoveryKey)
-      toast(t('admin.recoveryKey.copied'))
-    } catch {
-      setRefused(true)
-    }
-  }
-
   return (
-    <>
-      <div className={styles.row}>
-        <div role="group" aria-label={t('admin.recoveryKey.key')} className={styles.key}>
-          <span className={styles.keyLine}>{groups.slice(0, half).join(' ')}</span> <span className={styles.keyLine}>{groups.slice(half).join(' ')}</span>
-        </div>
-        {clipboard !== undefined && (
-          <Button onPress={() => void copy(clipboard)}>
-            <span className={styles.row}>
-              <Icon name="copy" size={14} />
-              {t('admin.recoveryKey.copy')}
-            </span>
-          </Button>
-        )}
+    <div className={styles.row}>
+      <div role="group" aria-label={t('admin.recoveryKey.key')} className={styles.key}>
+        <span className={styles.keyLine}>{groups.slice(0, half).join(' ')}</span> <span className={styles.keyLine}>{groups.slice(half).join(' ')}</span>
       </div>
-      {refused && <Refusal>{t('admin.recoveryKey.copyFailed')}</Refusal>}
-    </>
+      <CopyButton text={recoveryKey} label={t('admin.recoveryKey.copy')} copied={t('admin.recoveryKey.copied')} refused={t('admin.recoveryKey.copyFailed')} />
+    </div>
   )
 }
 

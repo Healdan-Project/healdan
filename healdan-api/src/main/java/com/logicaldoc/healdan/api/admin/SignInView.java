@@ -169,4 +169,10 @@ public final class SignInView {
 	 */
 	public record OrderBody(List<String> ids) {
 	}
+
+	/**
+	 * {@code SignInProviderEnabled}: Turn On or Turn Off, null when it wasn't sent.
+	 */
+	public record EnabledBody(Boolean enabled) {
+	}
 }

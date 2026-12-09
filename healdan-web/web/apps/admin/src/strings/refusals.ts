@@ -12,8 +12,9 @@ const RULE_CODES: readonly string[] = ['refused', 'provider-linked', 'not-linked
 /**
  * The rule's own sentence a refusal carries, which Healdan writes to be shown as it is (P2-R12), or undefined when it
  * carries none: the `detail` of a `409 refused`, `provider-linked` or `not-linked`, and the `message` of a problem a
- * check found (`MatterProblem`, `TemplateProblem`). Nothing else the server says is ever shown, and an ordinary Error's
- * message never is.
+ * check found (`MatterProblem`, `TemplateProblem`). The only other server text shown is each field's `detail` of a
+ * Settings page's `422 validation` and Raise…'s, a rule's sentence shown beside its field (`settings/checks.ts`'
+ * `fieldSentences`); nothing else the server says is ever shown, and an ordinary Error's message never is.
  */
 export function ruleSentence(refusal: unknown): string | undefined {
   if (refusal instanceof ApiError) return RULE_CODES.includes(refusal.code) && refusal.detail.trim() !== '' ? refusal.detail : undefined

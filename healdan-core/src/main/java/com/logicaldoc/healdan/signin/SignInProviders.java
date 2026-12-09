@@ -32,6 +32,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -68,7 +69,8 @@ public class SignInProviders {
 
 	static final String ADMIN_ALERT_RECIPIENTS = "signin.adminAlert.recipients";
 
-	static final String RECHECK_MINUTES = "signin.recheck.minutes";
+	/** How many minutes pass between a device token's checks with its provider, an {@code hd_setting} row */
+	public static final String RECHECK_MINUTES = "signin.recheck.minutes";
 
 	public static final String DEFAULT_PASSWORD_LABEL = "Sign In with a Password";
 
@@ -452,32 +454,29 @@ public class SignInProviders {
 	 */
 	public synchronized void save(SignInProvider p, String newSecret, boolean newKey, List<GroupMapping> mappings)
 			throws PersistenceException {
-		try {
-			new TransactionTemplate(Context.get(PlatformTransactionManager.class)).executeWithoutResult(status -> {
-				try {
-					save(p, newSecret, newKey);
-					saveGroups(p.id(), mappings);
-				} catch (PersistenceException e) {
-					// A checked exception: wrapped, so that the template rolls back
-					throw new Checked(e);
-				}
-			});
-		} catch (Checked e) {
-			throw e.wrapped;
-		}
+		Transactions.run(new TransactionTemplate(Context.get(PlatformTransactionManager.class)), () -> {
+			save(p, newSecret, newKey);
+			saveGroups(p.id(), mappings);
+			return null;
+		});
 	}
 
-	/** Carries a {@link PersistenceException} out of a transaction, which then rolls back */
-	private static final class Checked extends RuntimeException {
-
-		private static final long serialVersionUID = 1L;
-
-		private final transient PersistenceException wrapped;
-
-		Checked(PersistenceException wrapped) {
-			super(wrapped);
-			this.wrapped = wrapped;
-		}
+	/**
+	 * Turn Off: stops people signing in through a provider by writing its
+	 * {@code enabled} setting alone, so it always works, even for a provider
+	 * whose stored values {@link #save} would refuse now, such as a plain
+	 * {@code http://} issuer kept from when the server took one (Admin app
+	 * Stage 2, owner's ruling). The secret, the group map and the last Check
+	 * stay. Turning one on is a save, which checks every value again.
+	 *
+	 * @param id the provider's id
+	 * @throws HealdanRuleException if there is no such provider
+	 */
+	public synchronized void turnOff(String id) throws HealdanRuleException {
+		if (id == null || !ids().contains(id))
+			throw refuse("That provider doesn't exist.");
+		settings.set(key(id, ENABLED), Boolean.toString(false));
+		log.info("Sign-in provider {} turned off", id);
 	}
 
 	/**

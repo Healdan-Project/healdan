@@ -1,0 +1,23 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Copy and, when the browser refused it, the sentence under it, which never moves what's beside the button */
+.copy {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hd-space-2);
+}
+
+.face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+}
+
+.refused {
+  display: block;
+  max-width: 40ch;
+  color: var(--hd-required);
+  font-size: var(--hd-font-size-small);
+}

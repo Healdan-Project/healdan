@@ -8,7 +8,7 @@ with, so that a backup restored later still finds every file it names:
 
 - a version that's deleted;
 - a document destroyed, by **Permanently Delete** on the Classic Interface's **Deleted documents** report, or by the Trash's nightly job once it has been
-  removed for [Removed Items Kept](../../healdan-settings/) days (see [The Trash and Removed
+  removed for [Removed Items Kept](../../settings/documents/) days (see [The Trash and Removed
   Items](../../the-trash-and-removed-items/));
 - a preview or thumbnail that's made again;
 - a file's old copy, once the mover has copied it to its Store's new backend;
@@ -30,7 +30,7 @@ an S3 object that Healdan is using again, as when the same file was uploaded to 
 
 ## The Holding Period
 
-Set it under **Settings** on the [Backends list](../#the-backends-list), as **Holding Period (Days)**, from 1 to 365,
+Set it under **Storage Settings** on the [Backends list](../#the-backends-list), as **Holding Period (Days)**, from 1 to 365,
 and press **Save**. A change applies to the copies held from then on: those already held keep their date.
 
 **Keep it at least as long as the oldest backup you'd restore.** A database restored from a backup younger than the

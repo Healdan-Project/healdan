@@ -171,9 +171,33 @@ public final class OutgoingEmail {
 	 * @throws Exception if the template can't be read or formatted, or the mail server didn't take the email
 	 */
 	public static void sendTemplate(User user, String template, Map<String, Object> dictionary) throws Exception {
+		EMail email = to(user);
+		email.setHtml(true);
+		fill(email, template, dictionary);
+		send(email);
+	}
+
+	/**
+	 * Builds a plain-text email from the system to a user and hands it to the mail server, on the calling thread, as
+	 * {@link #sendTemplate} does: Settings &gt; Email's Send Test Email uses it, with the settings saved now.
+	 *
+	 * @param user the recipient, who has an email address
+	 * @param subject the subject
+	 * @param text the text
+	 * @throws Exception if the mail server didn't take the email
+	 */
+	public static void sendText(User user, String subject, String text) throws Exception {
+		EMail email = to(user);
+		email.setHtml(false);
+		email.setSubject(subject);
+		email.setMessageText(text);
+		send(email);
+	}
+
+	/** @return an email from the system to the user, in the user's language, with no subject or text yet */
+	private static EMail to(User user) {
 		EMail email = new EMail();
 		email.setTenantId(user.getTenantId());
-		email.setHtml(true);
 		email.setLocale(user.getLocale());
 		email.setAuthor("SYSTEM");
 		Recipient recipient = new Recipient();
@@ -181,7 +205,6 @@ public final class OutgoingEmail {
 		recipient.setName(user.getFullName());
 		recipient.setMode(Recipient.Mode.TO);
 		email.getRecipients().add(recipient);
-		fill(email, template, dictionary);
-		send(email);
+		return email;
 	}
 }

@@ -282,9 +282,16 @@ describe('Signing in with a password', () => {
     expect(isDisabled(within(section()).getByRole('button', { name: 'Save' }))).toBe(false)
   })
 
-  it("says when outgoing email isn't set up", async () => {
-    await openSignIn({ 'GET /v1/admin/sign-in': signInScreen({ outgoingEmail: false }) })
+  it("says when outgoing email isn't set up, with the way to Email", async () => {
+    const { view } = await openSignIn({ 'GET /v1/admin/sign-in': signInScreen({ outgoingEmail: false }) })
     expect(section().textContent).toContain("Outgoing email isn't set up, so this email can't be sent until it is.")
+    expect(within(section()).getByRole('link', { name: 'Set Up Email' }).getAttribute('href')).toBe('/admin/settings/email')
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('offers no way to Email while it is set up', async () => {
+    await openSignIn()
+    expect(within(section()).queryByRole('link', { name: 'Set Up Email' })).toBeNull()
   })
 
   it('puts back what the server has with Discard Changes', async () => {

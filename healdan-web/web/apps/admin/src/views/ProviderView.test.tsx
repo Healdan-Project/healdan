@@ -57,6 +57,17 @@ function saving(page: A['SignInProvider'] = signInAuthentik) {
   return { sent, route }
 }
 
+/** POST of a provider's enabled answered with the page, on or off as sent, and what was sent */
+function turning(page: A['SignInProvider'] = signInAuthentik) {
+  const sent: A['SignInProviderEnabled'][] = []
+  const route = ({ body }: Sent) => {
+    const change = body as A['SignInProviderEnabled']
+    sent.push(change)
+    return { ...page, enabled: change.enabled } satisfies A['SignInProvider']
+  }
+  return { sent, route }
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe("A provider's page", () => {
@@ -222,6 +233,16 @@ describe("A provider's Details", () => {
     expect(JSON.stringify(api.calls.filter((call) => call.method === 'GET'))).not.toContain('n3w-s3cret')
   })
 
+  it('saves with Enter in a field, as a form does, and not while Save is greyed', async () => {
+    const put = saving()
+    await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': put.route })
+    await userEvent.type(textbox('Client ID'), '{Enter}')
+    expect(put.sent).toHaveLength(0)
+    await userEvent.type(textbox('Client ID'), '-dms{Enter}')
+    await waitFor(() => expect(put.sent).toHaveLength(1))
+    expect(put.sent[0]!.clientId).toBe('healdan-dms')
+  })
+
   it("says the server's refusal before Save, and a field's beside it", async () => {
     const { unmount } = (await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': problem(409, 'refused', 'The client id is not what Authentik expects.') })).view
     await userEvent.type(textbox('Client ID'), '2')
@@ -300,37 +321,43 @@ describe("A provider's actions", () => {
     await expectNoAxeViolations(view.container)
   })
 
-  it('asks before Turn Off with people linked, saying nobody is unlinked', async () => {
-    const put = saving()
-    await openProvider('/sign-in/provider?id=authentik', { 'PUT /v1/admin/sign-in/providers/authentik': put.route })
+  it('asks before Turn Off with people linked, saying nobody is unlinked, and sends only that it is off', async () => {
+    const turned = turning()
+    const { api } = await openProvider('/sign-in/provider?id=authentik', { 'POST /v1/admin/sign-in/providers/authentik/enabled': turned.route })
     await userEvent.click(action('Turn Off')!)
     const question = await screen.findByRole('alertdialog', { name: 'Turn Off Authentik?' })
     expect(question.textContent).toContain("The 3 people linked to it can't sign in through it until it's on again.")
     expect(question.textContent).toContain('Nobody is unlinked')
     await userEvent.click(within(question).getByRole('button', { name: 'Turn Off' }))
-    await waitFor(() => expect(put.sent).toHaveLength(1))
-    expect(put.sent[0]!.enabled).toBe(false)
-    expect(put.sent[0]!.clientId).toBe('healdan')
-    expect(put.sent[0]).not.toHaveProperty('secret')
+    await waitFor(() => expect(turned.sent).toHaveLength(1))
+    expect(turned.sent[0]).toEqual({ enabled: false })
+    // Nothing else of the page is sent again
+    expect(api.callsTo('PUT /v1/admin/sign-in/providers/authentik')).toHaveLength(0)
     expect(await screen.findByText('Authentik is off.')).toBeTruthy()
   })
 
   it('turns off without asking with nobody linked, and turns on', async () => {
     let quiet: A['SignInProvider'] = { ...signInAuthentik, linked: 0 }
-    const put = saving(quiet)
+    const turned = turning(quiet)
     await openProvider('/sign-in/provider?id=authentik', {
       'GET /v1/admin/sign-in/providers/authentik': () => quiet,
-      'PUT /v1/admin/sign-in/providers/authentik': (request: Sent) => (quiet = put.route(request)),
+      'POST /v1/admin/sign-in/providers/authentik/enabled': (request: Sent) => (quiet = turned.route(request)),
     })
     await userEvent.click(action('Turn Off')!)
-    await waitFor(() => expect(put.sent).toHaveLength(1))
+    await waitFor(() => expect(turned.sent).toHaveLength(1))
     expect(screen.queryByRole('alertdialog', { name: /^Turn Off/ })).toBeNull()
-    expect(put.sent[0]!.enabled).toBe(false)
+    expect(turned.sent[0]).toEqual({ enabled: false })
     // Its answer is the page, now off, which offers Turn On, asking nothing
     await userEvent.click(await within(main()).findByRole('button', { name: 'Turn On' }))
-    await waitFor(() => expect(put.sent).toHaveLength(2))
-    expect(put.sent[1]!.enabled).toBe(true)
+    await waitFor(() => expect(turned.sent).toHaveLength(2))
+    expect(turned.sent[1]).toEqual({ enabled: true })
     expect(await screen.findByText('Authentik is on.')).toBeTruthy()
+  })
+
+  it("says a refused Turn On in the rule's words", async () => {
+    await openProvider('/sign-in/provider?id=entra', { 'POST /v1/admin/sign-in/providers/entra/enabled': problem(409, 'refused', 'The issuer address must start with https://.') })
+    await userEvent.click(action('Turn On')!)
+    expect((await within(main()).findByRole('alert')).textContent).toBe('The issuer address must start with https://.')
   })
 
   it('asks before Remove with nobody linked, then goes back to the list', async () => {

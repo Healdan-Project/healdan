@@ -14,7 +14,7 @@ import { Refusal } from '../forms/Refusal'
 import { ActivityPanel } from '../monitoring/ActivityPanel'
 import { StaleNote } from '../people/StaleNote'
 import { idRefusal } from '../signin/AddProviderDialog'
-import { changed, changeOf, draftOf, FIELDS, problemsOf, storedChange, type Draft } from '../signin/draft'
+import { changed, changeOf, draftOf, FIELDS, problemsOf, type Draft } from '../signin/draft'
 import { GroupMap } from '../signin/GroupMap'
 import { LinkedPeople } from '../signin/LinkedPeople'
 import { NewKeyQuestion } from '../signin/NewKeyQuestion'
@@ -200,9 +200,9 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
     }
   }
 
-  /** Turn On and Turn Off: the stored settings, sent with whether it's on, which change nothing else */
+  /** Turn On and Turn Off: whether it's on, alone, which the server checks against the stored settings */
   async function turn(enabled: boolean) {
-    const saved = await api.send<A['SignInProvider']>('PUT', apiPath`/v1/admin/sign-in/providers/${provider.id}`, storedChange(provider, enabled))
+    const saved = await api.send<A['SignInProvider']>('POST', apiPath`/v1/admin/sign-in/providers/${provider.id}/enabled`, { enabled } satisfies A['SignInProviderEnabled'])
     signInChanged(queryClient, saved)
     toast(t(enabled ? 'admin.provider.turnedOn' : 'admin.provider.turnedOff', { name }))
   }
@@ -244,7 +244,7 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
       <Problems problems={problems.map(({ key, sentence }) => ({ key, sentence }))} />
       <Refusal>{refusal}</Refusal>
       <div className={styles.buttons}>
-        <Button variant="default" isDisabled={!ready} isPending={saving} onPress={() => void save()}>
+        <Button type="submit" variant="default" isDisabled={!ready} isPending={saving}>
           {t('admin.provider.save')}
         </Button>
         {dirty && (
@@ -257,11 +257,19 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
   )
 
   const form = (content: ReactNode) => (
-    // Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved
-    <fieldset disabled={saving} className={styles.hold}>
-      {content}
-      {saveBar}
-    </fieldset>
+    // A form, so Enter in a field saves while Save is offered
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (ready && !saving) void save()
+      }}
+    >
+      {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
+      <fieldset disabled={saving} className={styles.hold}>
+        {content}
+        {saveBar}
+      </fieldset>
+    </form>
   )
 
   const tabs = [

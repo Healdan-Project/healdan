@@ -34,6 +34,11 @@ export const routes = {
   signIn: '/sign-in',
   // A provider's id, which an administrator chooses, is never a path segment: it goes in the query (providerHref)
   provider: '/sign-in/provider',
+  // The Settings group (Stage 2 spec 6.1): one page each, as its left pane names them
+  settingsFirm: '/settings/firm',
+  settingsAccess: '/settings/access',
+  settingsEmail: '/settings/email',
+  settingsDocuments: '/settings/documents',
 } as const
 
 /**

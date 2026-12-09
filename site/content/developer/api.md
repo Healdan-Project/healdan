@@ -205,7 +205,7 @@ apart; a blank name is "Unnamed device".
 
 - **A token stops working** when it hasn't been used for 30 days, 365 days after sign-in at the latest
   (`expiresAt`), when it's revoked, and when its user is disabled or deleted. An administrator can change the 30
-  and the 365 in [Healdan Settings](../../admin/healdan-settings/).
+  and the 365 on [Passwords and Sessions](../../admin/settings/passwords-and-sessions/).
 - **Changing your password signs out every device.** For a lost device, do that, then delete any LogicalDOC API
   keys you don't recognise: in the web page, under the person icon in the top bar, **Security → API Keys**,
   right-click a key and choose **Delete**. A device token can't make a key, but whoever had the device may have had
@@ -1398,11 +1398,12 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
 ## Calling the API from Another Origin
 
 A page served from Healdan's own address needs nothing. A page served from somewhere else, such as an add-in's
-development server, needs its origin in **API origins allowed (CORS)** in
-[Healdan Settings](../../admin/healdan-settings/), the `api.cors.origins` setting. It's empty to begin with.
+development server, needs its origin in **Other Sites Allowed to Call the API** on
+[Passwords and Sessions](../../admin/settings/passwords-and-sessions/), the `api.cors.origins` setting. It's empty to
+begin with.
 
-- **Exact origins only:** scheme, host and an optional port, such as `https://localhost:3000`, separated by commas.
-  No path, and no `*`.
+- **Exact origins only:** scheme, host and an optional port, such as `https://localhost:3000`, one a line on the page
+  (the setting holds them separated by commas). No path, and no `*`.
 - **For a listed origin,** the API answers preflight requests and adds the CORS headers. It allows `GET`, `POST`,
   `PATCH` and `DELETE`, the `Authorization` and `Content-Type` request headers, and lets the page read `Location`
   and `Content-Disposition`. Preflights are cached for 10 minutes. No credentials are allowed: tokens aren't
@@ -1493,8 +1494,9 @@ A change is checked in one order, and a refusal changes nothing:
 Beside `401` and the two `403`s above, these are the only problems the admin routes answer, but for the Storage
 routes' two (see [Storage](#storage)): `503 storage-unavailable`, on a server without Healdan's storage module, after a
 body that isn't the JSON expected and before anything else, and `409 secret-key-missing`, which a sign-in provider's
-save answers too; the Sign-In routes' `409 provider-linked` and `409 not-linked` (see [Sign-In](#sign-in)); and Try
-Again's `503 storage-unreachable` (see [Search Index](#search-index)). A create that loses a
+save answers too; the Sign-In routes' `409 provider-linked` and `409 not-linked` (see [Sign-In](#sign-in)); the
+Settings routes' `409 email-not-set-up` and `500 settings-not-saved` (see [Settings](#settings)); and Try Again's
+`503 storage-unreachable` (see [Search Index](#search-index)). A create that loses a
 race for its number, of two creates of one client number, or of one number in one client's matters, at the same
 moment, is answered as a number already used, `409 refused` with the same sentence: the database's unique index
 refuses the second, and the server asks the number's check again once the first has committed.
@@ -2092,6 +2094,13 @@ The routes:
   id or the secret forgets the last Check.
 - **`DELETE /v1/admin/sign-in/providers/{id}`** removes the provider, its settings, its last Check and its group map,
   and answers `204`; the records of who it linked stay. `409 provider-linked` while anyone is linked.
+- **`POST /v1/admin/sign-in/providers/{id}/enabled`** with `{ "enabled" }` is Turn On and Turn Off: it changes
+  `enabled` alone, from the provider as stored, so a page read before another administrator's save can't undo it, and
+  answers the page. The secret and the last Check stay, and nobody is unlinked. `enabled` missing is `422 required`.
+  Turn Off always works, checking none of the stored values; turning a provider on with a stored value that no longer
+  passes the Sign-In tab's rules, such as a plain `http://` issuer the server no longer takes, is `409 refused`, as a
+  Save of the page would be. It's recorded as `sign-in-provider.changed`, with
+  `enabled` alone; turning on a provider that's on changes nothing.
 - **`POST /v1/admin/sign-in/providers/{id}/check`**, with no body, is Check: it asks the provider, with the saved
   values and the redirect address the sign-in pages send, whether a sign-in through it would work, keeps when it ran
   and whether it passed, and answers `SignInCheck`, `{ "ok", "problems", "checked" }`, each problem a sentence.
@@ -2103,6 +2112,67 @@ The routes:
   `POST /v1/admin/users/{id}/unlink` does and recorded alike, and answers `UnlinkedEveryone`, `{ "unlinked" }`, each
   an `UnlinkedPerson`.
 - An id no provider has is `404` on every route but a `PUT` with `adding` true, which adds one.
+
+### Settings
+
+The Settings area's routes, for the Admin app's [Settings](../../admin/settings/) pages Firm, Passwords and
+Sessions, Documents and Email.
+Every rule and sentence is the one the Classic Interface's Healdan
+Settings and LogicalDOC's own settings give, through the same classes, so the two can't disagree while both exist.
+Each page has a `GET`, which answers the page as stored, and a `PUT`, its Save, which takes the whole page and answers
+it as saved.
+
+- **A Save is all or none.** After the general order's `400`s (a member the page doesn't take, one of the wrong type,
+  a null in a list), each number, switch or list left out is `422 required`; then every field the page's rules refuse
+  is named at once, `422 validation`, each by its member's name, with `required`, `too-long`, `invalid` or
+  `out-of-range` and a sentence the page shows beside the field. Text left out is taken as blank, and text is
+  trimmed. Each schema in `openapi-admin.yaml` gives a number's unit and the values a Save takes.
+- **Text kept in `context.properties` is refused where the file would give it back as something else**, `422
+  invalid`: a character above U+00FF, such as `€`, which the file can't hold; a leading space, tab or form feed, which
+  it drops; `${` anywhere, which LogicalDOC reads as a variable; and a leading `_b64_`, which it reads as encoded.
+- **`500 settings-not-saved`** means Healdan couldn't write its configuration file, `context.properties`, which holds
+  LogicalDOC's settings: nothing was saved, and the `detail` says so. Healdan's own settings, kept in its database, are
+  put back. It's the server's fault, not what was typed, and the same Save works once the file can be written.
+- **The mail server's password and Microsoft 365's client secret are write-only.** No answer holds them, only
+  `hasPassword` and `hasClientSecret`; a `PUT` that leaves one out, or sends it null or empty, keeps the one stored;
+  and no problem quotes one.
+- **Each Save is recorded** as one `settings.changed`, aimed at the page by its name (`Firm`, `Passwords and
+  Sessions`, `Documents` or `Email`), with each field changed, before and after, and a secret only as changed;
+  **Raise...** as `settings.next-document-number-raised`. A Save that changes nothing isn't recorded, nor is a test
+  email. Two administrators saving one page: the later Save wins.
+
+The routes:
+
+- **`GET`, `PUT /v1/admin/settings/firm`** is Firm (`FirmSettings`): `matterLabel` and `matterLabelPlural` (at most
+  50 characters), `numbering` (`PER_CLIENT` or `SYSTEM_WIDE`), `defaultClass`, `nextDocumentNumber` and `recentDays`
+  (1 to 3,650), with `classOptions`, which the default Class is one of, and `numberingClashes`, a line for each matter
+  number two clients share, which refuse `SYSTEM_WIDE`. The `PUT` (`FirmSettingsChange`) takes all but the next
+  doc #, the lists and nothing else.
+- **`POST /v1/admin/settings/firm/next-document-number`** with `{ "to" }` is Raise...: the next document gets that
+  number, which must be above the one it would get now and at most 999,999,999,999 (`422 out-of-range` on `to`). It
+  answers `{ "nextDocumentNumber" }`.
+- **`GET`, `PUT /v1/admin/settings/access`** is Passwords and Sessions (`AccessSettings`): `minLength` (8 to 64),
+  the switches `upper`, `lower`, `digit` and `symbol`, `expireDays` (0 for never, at most 3,650),
+  `refuseUsedBefore`, `offerForgot`, `checkAtSignIn` (shown only: the `PUT` doesn't take it), `idleMinutes` (5 or
+  more; 0 when LogicalDOC signs nobody out, which a Save refuses), `deviceIdleDays` and `deviceMaxDays` (1 to 3,650,
+  the second not under the first), `recheckMinutes` (1 or more) and `apiOrigins`. A Save also shortens the device
+  sign-ins that would outlast the new maximum.
+- **`GET`, `PUT /v1/admin/settings/documents`** is Documents (`DocumentSettings`, the `PUT` taking the same):
+  `largestFileMb` (1 or more), `refusedTypes` (each an extension, stored in lower case without its dot),
+  `previewLargestMb` (0 for no limit), `copyMaxDocuments`, `zipMaxDocuments` and `zipMaxBytes` (each 1 or more) and
+  `removedDays` (1 to 365).
+- **`GET`, `PUT /v1/admin/settings/email`** is Email (`EmailSettings`): `kind` (`smtp` or `microsoft365`), `host`,
+  `port`, `security` (`none`, `starttls`, `tls` or `ssl`), `username`, `hasPassword`, `sender` (the From address),
+  `clientId`, `hasClientSecret`, `clientTenant` and `setUp`, whether outgoing email is set up. The `PUT`
+  (`EmailSettingsChange`) takes the page with `password` and `clientSecret` instead of the two `has` members, and not
+  `setUp`. Microsoft 365 needs a username, a client ID, a tenant and a client secret, sent or stored. For Microsoft 365,
+  `clientTenant` takes only letters, digits, dots and hyphens, as it goes into Microsoft's token address.
+- **`POST /v1/admin/settings/email/test`**, with no body, is Send Test Email: it sends a plain email to the signed-in
+  administrator's own address, as stored now, and answers `{ "to", "sent", "answer" }`, `answer` being what the mail
+  server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did. A
+  mail server that doesn't answer within 30 seconds is `sent` false too, its `answer` saying so; the sending goes on
+  alone, and only the server's log hears how it ended.
+  Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
 
 ### Monitoring
 

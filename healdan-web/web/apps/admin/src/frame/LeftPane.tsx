@@ -77,6 +77,17 @@ export const NAV: readonly NavGroup[] = [
       { label: 'admin.nav.jobs', route: routes.jobs, icon: 'clockPlay', count: ['job-failed', 'job-overdue'] },
     ],
   },
+  // Firm, Passwords and Sessions, Email and Documents, in Stage 2's Phase 2 (Stage 2 spec 6.1), each named as its page's
+  // heading is; Properties, Indexing and About join in later phases
+  {
+    group: 'admin.nav.settings',
+    items: [
+      { label: 'admin.settings.firm.title', route: routes.settingsFirm, icon: 'buildingEstate' },
+      { label: 'admin.settings.access.title', route: routes.settingsAccess, icon: 'key' },
+      { label: 'admin.settings.email.title', route: routes.settingsEmail, icon: 'email' },
+      { label: 'admin.settings.documents.title', route: routes.settingsDocuments, icon: 'files' },
+    ],
+  },
 ]
 
 /** The label of the screen at a path of the app (with ADMIN_BASE, no query), or undefined when no shipped screen is there */

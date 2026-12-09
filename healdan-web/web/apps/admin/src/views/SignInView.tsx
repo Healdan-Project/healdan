@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
 import { Button, Icon, IconButton, StatusDot, toast } from '@healdan/ui'
@@ -15,7 +15,7 @@ import { PasswordOptions } from '../signin/PasswordOptions'
 import { signInKeys, useSignIn } from '../signin/queries'
 import { checkedWords, kindOf, statusDot, statusWords } from '../signin/text'
 import { plural, t } from '../strings'
-import { EditsContext, type EditState } from '../workspace/edits'
+import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
 import clientStyles from '../clients/Clients.module.css'
 import styles from '../signin/SignIn.module.css'
@@ -42,15 +42,7 @@ function movedTo(ids: readonly string[], id: string, target: number): string[] {
 export function SignInView() {
   const asked = useSignIn()
   // Where the options stand (edits.ts), so leaving the page over a change unsaved, or a save on its way, asks first
-  const parts = useRef(new Map<string, EditState>())
-  const [standing, setStanding] = useState<EditState>('clean')
-  const report = useCallback((part: string, state: EditState) => {
-    if (state === 'clean') parts.current.delete(part)
-    else parts.current.set(part, state)
-    const all = [...parts.current.values()]
-    setStanding(all.includes('saving') ? 'saving' : all.length > 0 ? 'dirty' : 'clean')
-  }, [])
-  const changing = useCallback(() => parts.current.size > 0, [])
+  const { report, standing, changing } = useEditParts()
 
   if (asked.data === undefined) {
     return (

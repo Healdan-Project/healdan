@@ -133,7 +133,7 @@ describe('The Backends page when storage backends are off', () => {
     expect(within(main()).queryByRole('grid')).toBeNull()
     expect(within(main()).queryByRole('button')).toBeNull()
     expect(within(main()).queryByRole('textbox')).toBeNull()
-    expect(within(main()).queryByRole('heading', { name: 'Settings' })).toBeNull()
+    expect(within(main()).queryByRole('heading', { name: 'Storage Settings' })).toBeNull()
     expect(api.callsTo('GET /v1/admin/storage/stuck-files')).toEqual([])
     await expectNoAxeViolations(view.container)
   })
@@ -287,13 +287,13 @@ describe('The files with no Store', () => {
 })
 
 describe('The storage settings', () => {
-  const field = (name: string) => within(within(main()).getByRole('region', { name: 'Settings' })).getByRole('textbox', { name: new RegExp(`^${name}`) }) as HTMLInputElement
-  const save = () => within(within(main()).getByRole('region', { name: 'Settings' })).getByRole('button', { name: 'Save' })
+  const field = (name: string) => within(within(main()).getByRole('region', { name: 'Storage Settings' })).getByRole('textbox', { name: new RegExp(`^${name}`) }) as HTMLInputElement
+  const save = () => within(within(main()).getByRole('region', { name: 'Storage Settings' })).getByRole('button', { name: 'Save' })
 
   it('shows each setting with its limits, and saves all three', async () => {
     const saved = storageSettings({ holdDays: 45 })
     const { api, view } = await renderApp('/backends', { 'PUT /v1/admin/storage/settings': saved })
-    await within(main()).findByRole('region', { name: 'Settings' })
+    await within(main()).findByRole('region', { name: 'Storage Settings' })
     await waitFor(() => expect(field('Holding Period').value).toBe('30'))
     expect(field('Read Cache').value).toBe('20')
     expect(field('Parallel Transfers').value).toBe('4')
@@ -316,7 +316,7 @@ describe('The storage settings', () => {
 
   it('says a setting outside its limits before Save, which is greyed out', async () => {
     const { api } = await renderApp('/backends', { 'GET /v1/admin/storage/settings': storageSettings({ limits: { holdDays: { min: 1, max: 365 }, cacheGb: { min: 1, max: 500 }, transfers: { min: 1, max: 16 } } }) })
-    await within(main()).findByRole('region', { name: 'Settings' })
+    await within(main()).findByRole('region', { name: 'Storage Settings' })
     await waitFor(() => expect(field('Read Cache').value).toBe('20'))
     await userEvent.clear(field('Read Cache'))
     await userEvent.type(field('Read Cache'), '501')
@@ -342,7 +342,7 @@ describe('The storage settings', () => {
       fields: [{ field: 'transfers', code: 'out-of-range', detail: 'Parallel transfers is out of range.' }],
     })
     await renderApp('/backends', { 'PUT /v1/admin/storage/settings': () => refusal })
-    await within(main()).findByRole('region', { name: 'Settings' })
+    await within(main()).findByRole('region', { name: 'Storage Settings' })
     await waitFor(() => expect(field('Parallel Transfers').value).toBe('4'))
     await userEvent.clear(field('Parallel Transfers'))
     await userEvent.type(field('Parallel Transfers'), '8')
@@ -354,7 +354,7 @@ describe('The storage settings', () => {
 
   it('keeps what is typed when the window comes back', async () => {
     await renderApp('/backends')
-    await within(main()).findByRole('region', { name: 'Settings' })
+    await within(main()).findByRole('region', { name: 'Storage Settings' })
     await waitFor(() => expect(field('Holding Period').value).toBe('30'))
     await userEvent.clear(field('Holding Period'))
     await userEvent.type(field('Holding Period'), '60')

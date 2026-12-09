@@ -41,8 +41,9 @@ export function isLostRequest(error: unknown): boolean {
 }
 
 /**
- * The fields a `422 validation` names, each with its message from the catalogue (the server's own text is never shown),
- * by the property's name. A field named twice keeps its first message. Empty for any other error.
+ * The fields a `422 validation` names, each with its message from the catalogue, never the server's own text, by the
+ * property's name. A field named twice keeps its first message. Empty for any other error. (The Admin app's Settings
+ * pages and Raise… alone show each field's `detail` instead, a rule's sentence: its `settings/checks.ts`' `fieldSentences`.)
  */
 export function fieldErrors(error: unknown): Map<string, string> {
   const messages = new Map<string, string>()

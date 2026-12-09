@@ -11,8 +11,12 @@ import { BackendsView, backendsSearch } from './views/BackendsView'
 import { BackendView } from './views/BackendView'
 import { ClientView, clientSearch } from './views/ClientView'
 import { ClientsView, clientsSearch } from './views/ClientsView'
+import { AccessSettingsView } from './views/AccessSettingsView'
 import { DashboardView } from './views/DashboardView'
+import { DocumentSettingsView } from './views/DocumentSettingsView'
+import { EmailSettingsView } from './views/EmailSettingsView'
 import { ErrorsView, errorsSearch } from './views/ErrorsView'
+import { FirmSettingsView } from './views/FirmSettingsView'
 import { GroupsView, groupsSearch } from './views/GroupsView'
 import { GroupView } from './views/GroupView'
 import { JobsView } from './views/JobsView'
@@ -229,6 +233,12 @@ const providerRoute = createRoute({
   },
 })
 
+// The Settings pages (Stage 2 spec 6.2), each its own address, with nothing in its query
+const settingsFirmRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsFirm, component: FirmSettingsView })
+const settingsAccessRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsAccess, component: AccessSettingsView })
+const settingsEmailRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsEmail, component: EmailSettingsView })
+const settingsDocumentsRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsDocuments, component: DocumentSettingsView })
+
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
   clientsRoute,
@@ -252,6 +262,10 @@ const routeTree = rootRoute.addChildren([
   searchIndexRoute,
   signInRoute,
   providerRoute,
+  settingsFirmRoute,
+  settingsAccessRoute,
+  settingsEmailRoute,
+  settingsDocumentsRoute,
 ])
 
 /**

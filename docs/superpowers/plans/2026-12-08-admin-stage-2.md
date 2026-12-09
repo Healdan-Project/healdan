@@ -14,7 +14,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-08-admin-stage-2-design.md`](../specs/2026-12-08-admin-stage-2-design.md), with its [mockups](../specs/2026-12-08-admin-stage-2-mockups/README.md). Every task's implementer reads the sections its task names, and the first spec's §7.2 and §9. Where a mockup and the spec differ, the spec wins; the mockups' README lists three places they do.
 
-**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In`; its departures from this plan are in the [Decision Log](#decision-log).
+**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In`, and Phase 2 (Tasks 5 to 9) on 2026-12-08 too, in pull request `Admin app: Settings`; their departures from this plan are in the [Decision Log](#decision-log).
 
 ## Global Constraints
 
@@ -569,17 +569,7 @@ public final class FixedSettings {
 
 ## Carried From Phase 1's Reviews
 
-Findings the reviews judged safe to merge without, to settle where named. None is a known fault in what a person sees today, but for the last.
-
-**At the start of Phase 2 (Task 5 or Task 8), so its pages don't copy them:**
-
-- `SignInAdministration`'s `inTransaction` and `Checked` helper is a copy of `SignInProviders`'. Share one, beside `Savepoints`, before `SettingsSave` makes a third.
-- The copy-to-clipboard-with-refusal logic is in four components. Make one shared `CopyButton` (`@healdan/ui` or the shell).
-- The edit-parts aggregation (`report`, `changing`) is in four views. Make a `useEditParts` hook, and build `SettingsPage` on it.
-- Enter doesn't save on a provider's page, which is a `fieldset`, not a `<form>`. Decide it for `SettingsPage` and make the provider's page match.
-- Turn On and Turn Off resend the page's cached copy of every setting, group map included, so they can undo a change another administrator made since the page was read. The server should change `enabled` alone.
-- The alert's "outgoing email isn't set up" notice on Sign-In links to Email once that page exists (spec §7.1).
-- The contract's `Settings` tag, with the first settings route.
+Findings the reviews judged safe to merge without, to settle where named. None is a known fault in what a person sees today, but for the last. Phase 2 settled those listed for its start: one transaction helper (`util.Transactions`), `CopyButton`, `useEditParts`, Enter saving a `<form>` on a provider's page and every Settings page, Turn On and Turn Off changing `enabled` alone, the alert's link to Email, and the `Settings` tag.
 
 **In a small follow-up to Sign-In:**
 
@@ -591,6 +581,54 @@ Findings the reviews judged safe to merge without, to settle where named. None i
 - Toasts name a provider two ways; the page shown when a new provider's id was taken since has no heading or Try Again; a mid-paragraph line break and an unclear "their page" in `site/content/install/sign-in/_index.md`.
 
 **For the owner's list of server warnings:** every unlink logs LogicalDOC's warning "password already marked as expired" (`SignInAdmin.unlinkNow`). It predates this work, and two new routes now produce it.
+
+## Carried From Phase 2's Reviews
+
+Findings Phase 2's reviews judged safe to merge without; the whole-branch review's Important and listed Minor findings were fixed before its pull request.
+
+**Task 5 (the settings frame):**
+
+- If the file's write and the put-back of Healdan's rows both fail, the new values stay unrecorded (logged).
+- `SettingsSave` joins a caller's transaction; no route opens one, but consider asserting none.
+- Firm's Default Class skips `StorableText.holds` when there are no Class options.
+- No test shows that a save after a Classic-tab change records the Classic value as "before".
+- `changed(...)` is repeated in the services.
+
+**Task 6 (Passwords and Sessions, and Email, on the server):**
+
+- Scrubbing a secret out of a mail server's answer garbles the answer when the secret is very short.
+- A stored secret can't be cleared, and switching the kind keeps the other kind's (documented).
+- `ApiTokens.capLifetime` runs outside the save's lock.
+- No ceiling on the idle minutes or the re-check minutes beyond the `int`'s.
+- Tests to add: a generated temporary password through `checkPasswordCompliance`, the client secret's scrub, a kind switch.
+- `AccessSettings`' javadoc says origins are `https` only.
+
+**Task 7 (the settings API):**
+
+- `FirmSettingsChange.required` is stricter than the route.
+- Jackson coerces `"30"` and `1.9` into numbers on every route.
+- `ProviderClient.forget` runs on an unchanged `enabled`.
+- `run`, `required` and `refuse` are repeated across the admin resources.
+- No route test for Microsoft 365 with text left out.
+
+**Task 8 (the first four pages):**
+
+- Raise… shows a stale "now" after a `422`.
+- `edits.ts`' `clear()` also resets `standing`.
+- The last test email's answer stays after later edits.
+- No tests for Enter in the Raise… dialog or in the origins' text box.
+- A label's length is counted in UTF-16 units on the server and in code points on the page.
+- The Admin app shows a new matter word only after a reload.
+
+**The final review's re-review:**
+
+- A hand-edited stored value holding an unresolved `${X}`, a `\uXXXX` escape or a raw `_b64_` in Email's host, username or client ID (or the tenant, which SMTP sends back as stored) blocks Email saves until it's retyped.
+- A given-up test email's worker has no cap per press: a single "still waiting" guard would do.
+
+**For later tasks:**
+
+- Task 14 (Detail Levels): LogicalDOC's `EMailSender` at Debug prints the SMTP conversation, its sign-in step included, to standard output (`mail.debug.auth`). Keep that logger off Debug, or warn before it's set there.
+- Task 15 (About): mask `default.smtp.password` and the client secret in the report and in Environment.
 
 ## Decision Log
 
@@ -604,3 +642,16 @@ Entries are added as the build meets a choice the plan didn't make.
 6. **Phase 1, 2026-12-08.** The provider's answer carries `httpAllowed`, so the page refuses an `http://` issuer before Save everywhere but the sign-in overlay.
 7. **Phase 1, 2026-12-08.** The local runs were the touched test classes and the browser specs for Sign-In, people, access and accessibility; the whole Java suites and the smoke test are left to CI on the pull request.
 8. **Phase 1, 2026-12-08, the pull request's review.** A provider's Save says its intent: a new provider's first save sends `adding`, and only it adds, so a page left open can't change a provider added since under its id, or add again one removed (`404`). Check keeps its outcome only if the issuer, client ID and sealed secret it checked are still stored. An unlink's record carries the person's user id as its target's id, which the person filter matches. `SignInAdmin` says which accounts it unlinked and from which provider (`unlinkAccount`, `Unlinked.accounts`), so neither unlink route guesses. `SignInProviders.save` refuses a linked change with a `LinkedChange`, after every value's own rule, as on the Sign-In tab. Linked People pages and filters in SQL. The app shows a `provider-linked` or `not-linked` refusal's own sentence, and a refused id on a first save as Add Provider says it.
+9. **Phase 2, 2026-12-08.** Refuse a Password Used Before is a switch over LogicalDOC's history count: off writes 0, on keeps a stored count above 0 and turns 0 into 3, LogicalDOC's shipped value. The Must Include switches work the same way over their counts.
+10. **Phase 2, 2026-12-08.** A `422`'s sentences are the server's, shown beside each field on a Settings page and in Raise…, as the Classic tab shows them; every other form keeps the catalogue's words. A field the page draws no place for has its sentence said above Save.
+11. **Phase 2, 2026-12-08.** A file that can't be written is `500 settings-not-saved`, the server's fault, not a `409`: nothing is changed, and the same Save works once the file can be.
+12. **Phase 2, 2026-12-08.** Send Test Email while outgoing email isn't set up is `409 email-not-set-up` (`EmailNotSetUp`), apart from a plain refusal; a mail server that refuses the email is an answer, `sent` false, not a problem; one that doesn't answer within 30 seconds is too (the final review).
+13. **Phase 2, 2026-12-08.** `SettingsSave.save` asks the page's changes through a `Supplier`, under its lock, against what's stored then, and takes an optional `Step` (Firm's `setMode` and matter attribute) inside the rows' transaction, for a page with no `context.properties` keys.
+14. **Phase 2, 2026-12-08.** The rules the Classic save and the pages share moved from `HealdanSettingsServiceImpl` into `setting.SettingRules`, with their words, so the two can't disagree.
+15. **Phase 2, 2026-12-08.** Turn On and Turn Off are `POST /sign-in/providers/{id}/enabled`, changing `enabled` alone. The final review's ruling: Turn Off always works, writing that setting alone (`SignInProviders.turnOff`); Turn On checks every stored value, as Save does.
+16. **Phase 2, 2026-12-08.** Raise… is one dialog, the new number and a Raise button, with no second question: the number can only go up, and the dialog says so.
+17. **Phase 2, 2026-12-08.** The ZIP's size is bytes on the server and MB on the page (`SettingNumber`'s `scale`), and a stored size that isn't a whole MB stays as stored until it's typed.
+18. **Phase 2, 2026-12-08.** The Backends list's storage settings are named **Storage Settings**, as axe's `landmark-unique` refuses a region named **Settings** beside the left pane's group.
+19. **Phase 2, 2026-12-08.** Check a Provider Sign-In Again Every takes 1 or more, as the spec says, though the smoke stack stores 0; a run of `admin-settings.spec.ts` leaves it at 1.
+20. **Phase 2, 2026-12-08.** Text the pages write to `context.properties` is refused where the file would give it back as something else (`SettingRules.fileText`), and a failed read-back writes the file again from memory (the final review).
+21. **Phase 2, 2026-12-08.** The local runs were the touched test classes and the browser specs for Settings, Sign-In, access, people, storage and accessibility on a local stack; the whole Java suites and the smoke test are left to CI on the pull request. The final review's fixes ran the touched classes and the web checks only.

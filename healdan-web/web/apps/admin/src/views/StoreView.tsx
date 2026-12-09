@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
 import { Button, formatCount, formatDateTime, formatSize, Icon, StatusDot, Table, Tabs, toast, type TableSort } from '@healdan/ui'
@@ -23,7 +23,7 @@ import { StoreAccessPanel } from '../stores/StoreAccessPanel'
 import { StoreStoragePanel } from '../stores/StoreStoragePanel'
 import { backendLabel, filesState, mattersInSentence, ORIGINAL_BACKEND_ID, readersOf } from '../stores/text'
 import { plural, t } from '../strings'
-import { EditsContext, type EditState } from '../workspace/edits'
+import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
 import clientStyles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
@@ -109,15 +109,7 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
   // The figures come from the summary, which hasn't been worked out since the server started while they're null
   const pending = store.documents === null
   // Where Who Can See It stands (edits.ts), so leaving the page over a change unsaved, or a save on its way, asks first
-  const parts = useRef(new Map<string, EditState>())
-  const [standing, setStanding] = useState<EditState>('clean')
-  const report = useCallback((part: string, state: EditState) => {
-    if (state === 'clean') parts.current.delete(part)
-    else parts.current.set(part, state)
-    const all = [...parts.current.values()]
-    setStanding(all.includes('saving') ? 'saving' : all.length > 0 ? 'dirty' : 'clean')
-  }, [])
-  const changing = useCallback(() => parts.current.size > 0, [])
+  const { report, standing, changing } = useEditParts()
 
   function choose(next: string) {
     // A tab isn't a step of its own, as an order isn't

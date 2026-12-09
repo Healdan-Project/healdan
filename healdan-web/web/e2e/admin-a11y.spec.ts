@@ -15,7 +15,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // and on Phase 6's (8.9 and 13: the Search Index on each tab, Run Indexer Now greyed out, a running reindex's card with its
 // Cancel question, the Reindex dialog on each of its five choices, and the User app's Reindex question), and on Stage 2's
 // Sign-In (Stage 2 spec 7.1: the list, its rows checked at the app's row height, Add Provider, and the sign-in overlay's
-// provider's page on each of its four tabs), in the light theme
+// provider's page on each of its four tabs) and its first Settings pages (Stage 2 spec 7.3 to 7.6: Firm with Raise…,
+// Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question), in the light theme
 // and in the dark one, which Playwright's `colorScheme` switches as the system's setting would, and in a tablet-wide window
 // with the left pane opened over the main area, where the Stores, Backends, Errors, Audit Trail and Search Index lists are
 // checked too. A real browser draws the page, so this is where the screens' colour contrast is checked: the
@@ -28,7 +29,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // are drawn from answers the test gives the page itself. The find and Phase 2's screens look at the smoke fixture's client
 // and matter, Phase 3's at its Store Smoke and the storage overlay's Smoke Garage, which every smoke stack has, and Phase
 // 5's and Phase 6's at matter 1.1, and Sign-In's at the sign-in overlay's provider, Smoke SSO, all of which they only
-// read; Add Provider is cancelled with nothing sent.
+// read; Add Provider is cancelled with nothing sent. The Settings pages are only read too: Raise… is cancelled, and
+// Documents' change is discarded after the Leave question is cancelled.
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the Dashboard in the ${scheme} theme`, () => {
@@ -221,7 +223,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await pane.getByRole('link', { name: 'Backends' }).click()
         await expect(row('Backends', 'Smoke Garage')).toBeVisible()
         // The settings are drawn once they've come
-        await expect(main().getByRole('region', { name: 'Settings' }).getByRole('textbox', { name: 'Parallel Transfers' })).toBeVisible()
+        await expect(main().getByRole('region', { name: 'Storage Settings' }).getByRole('textbox', { name: 'Parallel Transfers' })).toBeVisible()
         await check('the Backends list, with the files with no Store and the settings')
         // Add Backend, opened on its S3 fields, as it starts, and cancelled
         await main().getByRole('button', { name: 'Add Backend' }).click()
@@ -821,6 +823,65 @@ for (const scheme of ['light', 'dark'] as const) {
         page.off('request', writes)
       }
       expect(changes, "Sign-In's screens and dialogs, only read").toEqual([])
+    })
+
+    // Stage 2's first Settings pages (Stage 2 spec 7.3 to 7.6), each opened from the left pane: Firm, with Raise… opened
+    // and cancelled; Passwords and Sessions, whose Re-check shows its problem where the stack still stores 0; Email; and
+    // Documents, with a problem typed and then discarded. It only reads: no request it makes may change anything
+    test('the Settings pages, with a problem shown, the Leave question and Raise…', async () => {
+      const settings = page.getByRole('navigation', { name: 'Navigation' }).getByRole('region', { name: 'Settings' })
+      const changes: string[] = []
+      const writes = (request: Request) => {
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) changes.push(`${request.method()} ${new URL(request.url()).pathname}`)
+      }
+      const open = async (entry: string) => {
+        await settings.getByRole('link', { name: entry, exact: true }).click()
+        await expect(main().getByRole('heading', { level: 1, name: entry })).toBeVisible()
+        await expect(main().getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+        await expect(main().getByText('Loading…')).toHaveCount(0)
+      }
+      page.on('request', writes)
+      try {
+        await open('Firm')
+        await check('Settings: Firm')
+        await test.step('Raise…, cancelled', async () => {
+          await main().getByRole('button', { name: 'Raise…' }).click()
+          const dialog = page.getByRole('dialog', { name: 'Raise the Next Document Number' })
+          await expect(dialog.getByRole('textbox', { name: 'New Next Document Number' })).toBeVisible()
+          await check('Raise the Next Document Number')
+          await dialog.getByRole('button', { name: 'Cancel' }).click()
+          await expect(dialog).toBeHidden()
+        })
+
+        await open('Passwords and Sessions')
+        await check('Settings: Passwords and Sessions')
+
+        await open('Email')
+        await expect(main().getByRole('heading', { level: 2, name: 'Send Test Email' })).toBeVisible()
+        await check('Settings: Email')
+
+        await open('Documents')
+        const largest = main().getByRole('textbox', { name: 'Largest File' })
+        await largest.fill('0')
+        await expect(largest).toHaveAccessibleDescription(/Enter 1 or more\./)
+        await check('Settings: Documents, with a problem beside a field')
+        // Leaving with the change asks first; Cancel stays with it, and Discard puts the page back
+        await settings.getByRole('link', { name: 'Firm', exact: true }).click()
+        const leave = page.getByRole('alertdialog', { name: 'Leave the Changes to the Documents Settings?' })
+        await expect(leave).toBeVisible()
+        await check('the Leave question of a Settings page')
+        await leave.getByRole('button', { name: 'Cancel' }).click()
+        await expect(leave).toBeHidden()
+        await main().getByRole('button', { name: 'Discard' }).click()
+        await expect(largest).not.toHaveValue('0')
+
+        // Back where the next test starts
+        await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Dashboard' }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+      } finally {
+        page.off('request', writes)
+      }
+      expect(changes, 'the Settings pages, only read').toEqual([])
     })
 
     test('a tablet-wide window, with the left pane opened over the main area', async () => {

@@ -256,7 +256,9 @@ and its password is removed again.
 ## Turning a Provider Off
 
 **Turn Off**, on the provider's page, turns it off. With people linked to it, it asks first, saying how many can't
-sign in through it while it's off, and that nobody is unlinked. While it's off:
+sign in through it while it's off, and that nobody is unlinked. It always works, even for a provider whose saved
+settings Healdan would no longer take, such as a plain `http://` issuer once Healdan no longer allows one; **Turn On**
+checks them again, as **Save** does. While it's off:
 
 - its button leaves the sign-in page, and the Healdan Helper stops offering it, so its linked people can't sign in;
 - Healdan stops contacting the provider;

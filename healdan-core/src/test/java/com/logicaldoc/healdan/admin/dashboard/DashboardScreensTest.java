@@ -23,7 +23,7 @@ import com.logicaldoc.healdan.admin.storage.StorageRecords.StoreBackendInfo;
  * Where the Dashboard's links go (Admin app spec section 8.1): each screen the Admin app has shipped at its address
  * there, and every other at the Classic Interface until its phase ships it. Phase 2 shipped Clients, Matters and
  * Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the Server Log, the Audit Trail
- * and Background Jobs, and Phase 6 the Search Index.
+ * and Background Jobs, and Phase 6 the Search Index; Stage 2 Sign-In and Settings &gt; Email.
  */
 public class DashboardScreensTest {
 
@@ -45,6 +45,9 @@ public class DashboardScreensTest {
 		shipped.put(Screen.AUDIT_TRAIL, "/admin/audit");
 		shipped.put(Screen.BACKGROUND_JOBS, "/admin/jobs");
 		shipped.put(Screen.SEARCH_INDEX, "/admin/search-index");
+		// Stage 2: Sign-In and Settings > Email; the Classic Interface's settings stay where storage backends are off
+		shipped.put(Screen.SIGN_IN_PROVIDERS, "/admin/sign-in");
+		shipped.put(Screen.EMAIL, "/admin/settings/email");
 
 		for (Screen screen : Screen.values())
 			assertEquals(screen.name(), shipped.getOrDefault(screen, CLASSIC), screen.link);

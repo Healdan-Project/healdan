@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useCallback, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi, useMe } from '@healdan/shell'
 import { Button, formatDate, formatDateTime, Icon, StatusDot, Tabs, toast, type IconName } from '@healdan/ui'
@@ -25,7 +25,7 @@ import { providerName } from '../signin/text'
 import { UnlinkDialog } from '../signin/UnlinkDialog'
 import { mattersInSentence } from '../stores/text'
 import { plural, t } from '../strings'
-import { EditsContext, type EditState } from '../workspace/edits'
+import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
 import clientStyles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
@@ -147,15 +147,7 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   useFocusWhenGone(provider === undefined && unlinkFrom === undefined, resetButton)
   const disabled = person.status === 'disabled'
   // Where the groups stand (edits.ts), so leaving the page over a change unsaved, or a save on its way, asks first
-  const parts = useRef(new Map<string, EditState>())
-  const [standing, setStanding] = useState<EditState>('clean')
-  const report = useCallback((part: string, state: EditState) => {
-    if (state === 'clean') parts.current.delete(part)
-    else parts.current.set(part, state)
-    const all = [...parts.current.values()]
-    setStanding(all.includes('saving') ? 'saving' : all.length > 0 ? 'dirty' : 'clean')
-  }, [])
-  const changing = useCallback(() => parts.current.size > 0, [])
+  const { report, standing, changing } = useEditParts()
 
   // The sentences of the actions the server would refuse, said under them: only those the page offers, each describing
   // its greyed button (why), so a screen reader says which is whose
