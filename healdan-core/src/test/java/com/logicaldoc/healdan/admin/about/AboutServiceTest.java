@@ -304,6 +304,43 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 		assertEquals("true abc", mask.shown("NOTE", "true abc"));
 	}
 
+	/**
+	 * Phase 4's final review: more words a secret's name holds, the short ones only as a whole part of the name, so
+	 * that PATH and CATALINA_* stay readable; and a value the masks scan can't take long, however it's made
+	 */
+	@Test
+	public void testTheMasksFurtherWords() {
+		EnvironmentMask mask = new EnvironmentMask(List.of());
+		for (String name : List.of("SLACK_WEBHOOK_URL", "AZURE_SAS", "STORAGE_SAS_URL", "URL_SIG", "REQUEST_SIGNATURE",
+				"GH_PAT", "ci.pat", "OTP_SEED", "MFA_OTP", "RANDOM_SEED", "WALLET_PHRASE", "RECOVERY_PHRASE"))
+			assertEquals(name, EnvironmentMask.MASK, mask.shown(name, "value"));
+		for (String name : List.of("PATH", "CLASSPATH", "LD_LIBRARY_PATH", "JAVA_HOME", "CATALINA_OPTS",
+				"CATALINA_BASE", "PATTERN", "SIGTERM_WAIT", "BASE_URL", "DATABASE", "OTPLIB", "SASL_MECH", "PATCH"))
+			assertEquals(name, "value", mask.shown(name, "value"));
+
+		// Inside a value: an Azure SAS, an S3 presigned address's signature, a URL's sig
+		assertEquals("BlobEndpoint=https://a.blob.example/;SharedAccessSignature=********&sig=********",
+				mask.shown("AZURE_STORAGE", "BlobEndpoint=https://a.blob.example/;SharedAccessSignature=sv=2022&sig=abc"));
+		assertEquals("https://b.example/f?sv=2022-11-02&sig=********",
+				mask.shown("BLOB_URL", "https://b.example/f?sv=2022-11-02&sig=Zm9vYmFy%3D"));
+		assertEquals("https://s3.example/f?X-Amz-Date=20261209&X-Amz-Signature=********",
+				mask.shown("DOWNLOAD", "https://s3.example/f?X-Amz-Date=20261209&X-Amz-Signature=0a1b2c3d"));
+		assertEquals("-Dhook.webhook=******** -Dfile.encoding=UTF-8",
+				mask.shown("CATALINA_OPTS", "-Dhook.webhook=https://hooks.example/T0/B1 -Dfile.encoding=UTF-8"));
+		// The words left readable inside a value too
+		assertEquals("-Dpath=/x -Dsigterm.wait=5 -Dcatalina.base=/y",
+				mask.shown("JAVA_OPTS", "-Dpath=/x -Dsigterm.wait=5 -Dcatalina.base=/y"));
+
+		// A long run of the characters a name is made of, with no = or space after it, takes no time to scan
+		for (String value : List.of("a".repeat(10_000), "pass".repeat(2_500), "-" + "pass".repeat(2_500),
+				"\"" + "pass".repeat(2_500), "x=" + "pass".repeat(2_500) + " y", "--" + "a.b-".repeat(2_500))) {
+			long began = System.nanoTime();
+			mask.shown("NOTE", value);
+			long millis = (System.nanoTime() - began) / 1_000_000;
+			assertTrue(value.substring(0, 8) + "... took " + millis + " ms", millis < 500);
+		}
+	}
+
 	private static void provider(String id, String secret) throws Exception {
 		SignInProvider p = SignInProvider.fromPreset(id, Preset.ENTRA);
 		SignInProviders.get().save(new SignInProvider(id, Preset.ENTRA, "Entra", false,

@@ -66,6 +66,14 @@ describe('Settings > About', () => {
       ['Database', 'PostgreSQL 18.1'],
       ['Java', '25.0.1+8-LTS'],
     ])
+
+  })
+
+  it("says the system's architecture and processors alone when its name and version aren't known", async () => {
+    await openAbout('/settings/about', {
+      'GET /v1/admin/about': { ...aboutInfo, system: { ...aboutInfo.system, name: null, version: null } },
+    })
+    expect(facts('This Server').find(([term]) => term === 'System')).toEqual(['System', 'amd64, 4 processors'])
   })
 
   it('lists the parts on its first tab, counted in its name, the tab in the address', async () => {

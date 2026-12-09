@@ -21,9 +21,10 @@ import com.logicaldoc.healdan.admin.UrlCredentials;
  * may move) and goes further, in four layers:
  * <ol>
  * <li>a value whose name holds a word a secret's name holds ({@link #SECRET_WORDS}, in any case: {@code pass},
- * {@code pw}, {@code key}, {@code auth} and {@code jwt} alone among them, where the Classic tab needs
- * {@code password} or {@code api key}), is shown as {@link #MASK} whole; the shell's {@code PWD} and {@code OLDPWD},
- * folders, are the exceptions;</li>
+ * {@code pw}, {@code key}, {@code auth}, {@code jwt}, {@code signature}, {@code webhook}, {@code seed} and
+ * {@code phrase} anywhere, and {@code sig}, {@code sas}, {@code pat} and {@code otp} only as a whole part of the name,
+ * where the Classic tab needs {@code password} or {@code api key}), is shown as {@link #MASK} whole; the shell's
+ * {@code PWD} and {@code OLDPWD}, folders, are the exceptions;</li>
  * <li>inside any other value, a private key's PEM block; an assignment whose name holds such a word
  * ({@code -Dapp.password=...}, {@code --token=...}, {@code ?user=a&password=...}); an option so named and its value
  * after a space ({@code --password p4ss}, {@code -storepass changeit}); a JSON member so named; an HTTP
@@ -48,9 +49,20 @@ public final class EnvironmentMask {
 
 	/**
 	 * The words a secret's name holds: {@code pass} takes {@code password}, {@code passwd} and {@code passphrase} in,
-	 * {@code pw} {@code pwd}. The index's token filters ({@code index.tokenfilter.*}) are settings, not tokens.
+	 * {@code pw} {@code pwd}, {@code signature} an Azure {@code SharedAccessSignature} and S3's
+	 * {@code X-Amz-Signature}. The short {@code sig}, {@code sas}, {@code pat} (a personal access token, as
+	 * {@code GH_PAT}) and {@code otp} count only as a whole part of a name, with no letter or digit beside them, so
+	 * {@code PATH}, {@code CLASSPATH}, {@code SIGTERM} and {@code SASL} stay readable. The index's token filters
+	 * ({@code index.tokenfilter.*}) are settings, not tokens.
 	 */
-	static final String SECRET_WORDS = "pass|pw|secret|token(?!filter)|credential|key|auth|private|cookie|salt|jwt";
+	static final String SECRET_WORDS = "pass|pw|secret|token(?!filter)|credential|key|auth|private|cookie|salt|jwt"
+			+ "|signature|webhook|seed|phrase|(?<![a-z0-9])(?:sig|sas|pat|otp)(?![a-z0-9])";
+
+	/**
+	 * The most characters of a name the patterns inside a value look at on either side of its word, so that a long
+	 * run of a name's characters with no {@code =} after it can't take long to scan
+	 */
+	private static final int NAME_PART = 80;
 
 	/**
 	 * The words a LogicalDOC setting's name holds when its value is a secret to look for in other values: narrower
@@ -75,8 +87,8 @@ public final class EnvironmentMask {
 			.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)");
 
 	/** An option whose name holds a secret's word, then its value after spaces: --password p4ss, -storepass x */
-	private static final Pattern SECRET_OPTION = Pattern.compile("(?i)((?<![^\\s])--?[\\w.-]*(?:" + SECRET_WORDS
-			+ ")[\\w.-]*\\s+)(\"[^\"]*\"|'[^']*'|[^\\s\"'-]\\S*)");
+	private static final Pattern SECRET_OPTION = Pattern.compile("(?i)((?<![^\\s])--?[\\w.-]{0," + NAME_PART + "}(?:"
+			+ SECRET_WORDS + ")[\\w.-]{0," + NAME_PART + "}\\s+)(\"[^\"]*\"|'[^']*'|[^\\s\"'-]\\S*)");
 
 	/** A JSON Web Token by its shape: a header and a claims part, each base64url JSON, then a signature */
 	private static final Pattern JWT = Pattern
@@ -85,13 +97,16 @@ public final class EnvironmentMask {
 	/** The shell's working folders, which hold {@code pwd} in their names */
 	private static final Set<String> NOT_SECRET = Set.of("PWD", "OLDPWD");
 
-	/** name=value, quoted or not, whose name holds a secret's word: -D options, --options, a query's parameters */
-	private static final Pattern SECRET_ASSIGNMENT = Pattern
-			.compile("(?i)([\\w.-]*(?:" + SECRET_WORDS + ")[\\w.-]*\\s*=)(\"[^\"]*\"|'[^']*'|[^\\s&]*)");
+	/**
+	 * name=value, quoted or not, whose name holds a secret's word: -D options, --options, a query's parameters. The
+	 * name starts where no name's character stands before it, so a run of them is tried from its start alone.
+	 */
+	private static final Pattern SECRET_ASSIGNMENT = Pattern.compile("(?i)((?<![\\w.-])[\\w.-]{0," + NAME_PART + "}(?:"
+			+ SECRET_WORDS + ")[\\w.-]{0," + NAME_PART + "}\\s*=)(\"[^\"]*\"|'[^']*'|[^\\s&]*)");
 
 	/** "name": "value" in JSON, whose name holds a secret's word */
-	private static final Pattern SECRET_MEMBER = Pattern
-			.compile("(?i)(\"[^\"]*(?:" + SECRET_WORDS + ")[^\"]*\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
+	private static final Pattern SECRET_MEMBER = Pattern.compile("(?i)(\"[^\"]{0," + NAME_PART + "}(?:" + SECRET_WORDS
+			+ ")[^\"]{0," + NAME_PART + "}\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
 
 	/** An HTTP credential written out, as in an Authorization header: 8 characters or more, so not a word after it */
 	private static final Pattern HTTP_CREDENTIAL = Pattern

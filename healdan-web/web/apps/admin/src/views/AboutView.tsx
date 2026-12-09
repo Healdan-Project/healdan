@@ -53,7 +53,8 @@ function OutLink({ href, children }: { href: string; children: ReactNode }) {
 /** The system's name, version and architecture, each where it's known, and the processors: "Linux 6.8.0 (amd64), 4 processors" */
 function systemLine(system: A['AboutSystem']): string {
   const name = [system.name, system.version].filter((part) => part !== null && part !== '').join(' ')
-  const withArchitecture = system.architecture ? `${name} (${system.architecture})`.trim() : name
+  // The architecture in brackets after a name, alone without one
+  const withArchitecture = system.architecture ? (name !== '' ? `${name} (${system.architecture})` : system.architecture) : name
   return [withArchitecture, plural('admin.about.processors', system.processors)].filter((part) => part !== '').join(', ')
 }
 

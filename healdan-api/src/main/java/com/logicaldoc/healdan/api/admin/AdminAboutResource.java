@@ -39,11 +39,13 @@ public class AdminAboutResource {
 			.withZone(ZoneOffset.UTC);
 
 	/**
-	 * @return About as it is now, its environment masked
+	 * @return About as it is now, its environment masked, {@code no-store}, as the report is: it holds the server's
+	 *         environment, which no browser or proxy should keep
 	 */
 	@GET
-	public AboutInfo about() {
-		return AboutService.get().read();
+	public Response about() {
+		AboutInfo about = AboutService.get().read();
+		return Response.ok(about).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
 	}
 
 	/**

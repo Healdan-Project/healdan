@@ -83,8 +83,11 @@ public class AdminAboutResourceTest extends ApiTestCase {
 	public void testAbout() throws Exception {
 		AboutTestHooks.plantEnvironment(Map.of("HEALDAN_PLAIN", "visible-value"));
 
-		JsonNode about = ok(get(ABOUT).webSession(web).send()).json();
+		ApiResponse answer = ok(get(ABOUT).webSession(web).send());
+		JsonNode about = answer.json();
 
+		// Never kept by a browser or a proxy, as the report isn't (Phase 4's final review)
+		assertEquals("no-store", answer.header("Cache-Control"));
 		assertEquals("LogicalDOC Community Edition", about.path("basedOn").textValue());
 		assertEquals(config().getProperty("product.release"), about.path("version").textValue());
 		assertTrue(about.path("build").isNull());
