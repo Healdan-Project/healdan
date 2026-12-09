@@ -92,7 +92,7 @@ test('the Backends screen: Smoke Garage reachable and its page, and the settings
     expect(asked.status, 'GET /storage/settings').toBe(200)
     const settings = asked.body!
     expect(settings.on).toBe(true)
-    const form = main(page).getByRole('region', { name: 'Settings' })
+    const form = main(page).getByRole('region', { name: 'Storage Settings' })
     const counts = new Intl.NumberFormat('en-US')
     const fields = [
       { label: 'Holding Period (Days)', setting: 'holdDays' },

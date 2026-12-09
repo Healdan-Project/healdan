@@ -25,6 +25,7 @@ export const adminEnUS = {
   'admin.nav.storage': 'Storage',
   'admin.nav.search': 'Search',
   'admin.nav.monitoring': 'Monitoring',
+  'admin.nav.settings': 'Settings',
   // The screens, each under its group
   'admin.nav.clients': 'Clients',
   'admin.nav.matters': '{matters}',
@@ -509,8 +510,8 @@ export const adminEnUS = {
   'admin.backends.other.stuckFiles': 'Stuck Files',
   'admin.backends.other.retry': 'Retry',
 
-  // The storage settings, under the Backends list
-  'admin.storageSettings.title': 'Settings',
+  // The storage settings, under the Backends list: not "Settings" alone, which names the left pane's group
+  'admin.storageSettings.title': 'Storage Settings',
   'admin.storageSettings.holdDays': 'Holding Period (Days)',
   'admin.storageSettings.holdDaysNote': "How many days a file's old copy is held after a move or a delete before it's purged, from {min} to {max}.",
   'admin.storageSettings.cacheGb': 'Read Cache (GB)',

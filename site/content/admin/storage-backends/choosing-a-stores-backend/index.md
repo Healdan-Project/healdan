@@ -44,7 +44,7 @@ from where it is: documents open as usual throughout.
 
 - **When:** at once, whenever something gives files a new place, and every 5 minutes besides.
 - **In what order:** files waiting on the server to be uploaded first, then the rest, newest documents first.
-- **How many at once:** **Parallel Transfers**, under **Settings** on the [Backends list](../#the-backends-list), 4
+- **How many at once:** **Parallel Transfers**, under **Storage Settings** on the [Backends list](../#the-backends-list), 4
   to begin with, from 1 to 16. More moves a large Store sooner, if the server's connection has room. A new value
   applies as soon as it's saved.
 - **When one fails:** it's tried again later, and after ten failures it's left where it is: see
