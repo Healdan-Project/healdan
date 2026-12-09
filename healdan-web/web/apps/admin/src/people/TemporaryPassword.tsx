@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Icon, toast } from '@healdan/ui'
-import { Refusal } from '../forms/Refusal'
+import { CopyButton } from '@healdan/ui'
 import { t } from '../strings'
 import styles from './People.module.css'
 
@@ -16,37 +14,14 @@ type A = adminComponents['schemas']
  * given, as where several are shown each names its person; `autoFocus` puts the focus on its Copy, the dialog's first stop.
  */
 export function PasswordText({ password, label = t('admin.password.label'), autoFocus = true }: { password: string; label?: string; autoFocus?: boolean }) {
-  const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
-  const [refused, setRefused] = useState(false)
-
-  async function copy(to: Clipboard) {
-    setRefused(false)
-    try {
-      await to.writeText(password)
-      toast(t('admin.password.copied'))
-    } catch {
-      setRefused(true)
-    }
-  }
-
   return (
-    <>
-      <div className={styles.row}>
-        <p role="group" aria-label={label} className={styles.password}>
-          {password}
-        </p>
-        {clipboard !== undefined && (
-          // The dialog's first stop, so Enter never closes it, and its password, unseen
-          <Button autoFocus={autoFocus} onPress={() => void copy(clipboard)}>
-            <span className={styles.row}>
-              <Icon name="copy" size={14} />
-              {t('admin.password.copy')}
-            </span>
-          </Button>
-        )}
-      </div>
-      {refused && <Refusal>{t('admin.password.copyFailed')}</Refusal>}
-    </>
+    <div className={styles.row}>
+      <p role="group" aria-label={label} className={styles.password}>
+        {password}
+      </p>
+      {/* The dialog's first stop, so Enter never closes it, and its password, unseen */}
+      <CopyButton text={password} label={t('admin.password.copy')} copied={t('admin.password.copied')} refused={t('admin.password.copyFailed')} autoFocus={autoFocus} />
+    </div>
   )
 }
 

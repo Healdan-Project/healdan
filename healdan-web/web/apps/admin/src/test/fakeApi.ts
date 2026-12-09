@@ -2042,6 +2042,11 @@ export function signInRoutes(): Routes {
   return {
     'GET /v1/admin/sign-in': signInScreen(),
     'GET /v1/admin/sign-in/providers/*': ({ params }: { params: string[] }) => pages[params[0]!] ?? notFound(),
+    // Turn On and Turn Off: the page, on or off as sent
+    'POST /v1/admin/sign-in/providers/*/enabled': ({ params, body }: { params: string[]; body?: unknown }) => {
+      const page = pages[params[0]!]
+      return page === undefined ? notFound() : { ...page, enabled: (body as A['SignInProviderEnabled']).enabled }
+    },
     'GET /v1/admin/sign-in/providers/*/linked': ({ params, query }: { params: string[]; query?: Record<string, unknown> }) =>
       params[0] === 'authentik' ? signInLinkedList(query) : pages[params[0]!] ? signInLinkedList(query, []) : notFound(),
     'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => peopleGroups(query),

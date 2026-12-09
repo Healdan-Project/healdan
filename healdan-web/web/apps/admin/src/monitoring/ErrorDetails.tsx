@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { Fragment, useId, useState, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, IconButton, toast } from '@healdan/ui'
+import { Button, CopyButton, Icon, IconButton } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
@@ -21,31 +21,7 @@ type A = adminComponents['schemas']
  * secure address or the machine itself). A copy it refuses says so beside the button, and the details stay to select.
  */
 function CopyDetails({ detail }: { detail: A['ErrorDetail'] }) {
-  const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
-  const [refused, setRefused] = useState(false)
-  if (clipboard === undefined) return null
-
-  async function copy(to: Clipboard) {
-    setRefused(false)
-    try {
-      await to.writeText(errorDetailsText(detail))
-      toast(t('admin.errors.copied'))
-    } catch {
-      setRefused(true)
-    }
-  }
-
-  return (
-    <>
-      <Button onPress={() => void copy(clipboard)}>
-        <span className={styles.row}>
-          <Icon name="copy" size={14} />
-          {t('admin.errors.copy')}
-        </span>
-      </Button>
-      {refused && <Refusal>{t('admin.errors.copyFailed')}</Refusal>}
-    </>
-  )
+  return <CopyButton text={() => errorDetailsText(detail)} label={t('admin.errors.copy')} copied={t('admin.errors.copied')} refused={t('admin.errors.copyFailed')} />
 }
 
 /** What the server logged: a fault's message or stack, its own lines kept, as text in a box named by its heading */

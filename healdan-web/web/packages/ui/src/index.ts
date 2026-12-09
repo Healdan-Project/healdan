@@ -4,6 +4,7 @@
 import './tokens.css'
 
 export { Button, type ButtonProps } from './components/Button'
+export { CopyButton, type CopyButtonProps } from './components/CopyButton'
 export { ButtonGroup, type ButtonGroupProps } from './components/ButtonGroup'
 export { IconButton, type IconButtonProps } from './components/IconButton'
 export { TOOLTIP_DELAY, Tooltip, type TooltipProps } from './components/Tooltip'

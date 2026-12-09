@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents, type components } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
 import { Button, Icon, toast, toastWithAction, type ToastAction } from '@healdan/ui'
@@ -12,7 +12,7 @@ import { ServerLink, useFollow } from '../frame/ServerLink'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
 import { AccessPanel } from './AccessPanel'
-import { EditsContext, type EditState } from './edits'
+import { EditsContext, useEditParts } from './edits'
 import { DeleteFolderDialog, FolderNameDialog, MoveFolderDialog, namesBeside } from './FolderDialogs'
 import { actionsOf, FolderTree, type FolderAction } from './FolderTree'
 import { LeavePageQuestion } from './LeavePageQuestion'
@@ -62,46 +62,35 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
   const [selected, setSelected] = useState(root.id)
   const [expanded, setExpanded] = useState(() => holding(root))
   const [open, setOpen] = useState<Open | null>(null)
-  // Where each panel of the chosen folder stands (edits.ts), and the folder chosen over an unsaved change, asked about,
-  // or over a save on its way, which opens once it's saved
-  const parts = useRef(new Map<string, EditState>())
+  // The folder chosen over an unsaved change, asked about, or over a save on its way, which opens once it's saved
   const [leaving, setLeaving] = useState<number | null>(null)
   const [waiting, setWaiting] = useState<number | null>(null)
   const waitingFor = useRef<number | null>(null)
-  // Where the panels stand together: a save on its way, else a change unsaved, else nothing, for leaving the page
-  const [standing, setStanding] = useState<EditState>('clean')
 
   const wait = (id: number | null) => {
     waitingFor.current = id
     setWaiting(id)
   }
 
-  const report = useCallback((part: string, state: EditState) => {
-    const was = parts.current.get(part)
-    if (state === 'clean') parts.current.delete(part)
-    else parts.current.set(part, state)
-    const all = [...parts.current.values()]
-    setStanding(all.includes('saving') ? 'saving' : all.length > 0 ? 'dirty' : 'clean')
+  // Where each panel of the chosen folder stands (edits.ts), together for leaving the page (LeavePageQuestion; changing the
+  // tab doesn't ask, as the editor stays where it is), and the folder waiting for a save, chosen once it's saved
+  const { report, standing, changing, states, clear } = useEditParts((_part, was, state, all) => {
     const next = waitingFor.current
     if (was !== 'saving' || state === 'saving' || next === null) return
     // Refused: the panel says why, and the folder chosen meanwhile is forgotten
     if (state === 'dirty') return wait(null)
-    const states = [...parts.current.values()]
-    if (states.includes('saving')) return
+    if (all.includes('saving')) return
     wait(null)
-    if (states.includes('dirty')) setLeaving(next)
+    if (all.includes('dirty')) setLeaving(next)
     else setSelected(next)
-  }, [])
-
-  // Leaving the page over a change asks first (LeavePageQuestion); changing the tab doesn't, as the editor stays where it is
-  const changing = useCallback(() => parts.current.size > 0, [])
+  })
 
   /** Another folder chosen: at once, after asking over an unsaved change, or once a save on its way is saved */
   function choose(id: number) {
     if (id === selected) return wait(null)
-    const states = [...parts.current.values()]
-    if (states.includes('saving')) return wait(id)
-    if (states.includes('dirty')) return setLeaving(id)
+    const now = states()
+    if (now.includes('saving')) return wait(id)
+    if (now.includes('dirty')) return setLeaving(id)
     setSelected(id)
   }
 
@@ -140,7 +129,7 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
     changed()
     setExpanded((was) => new Set([...was, String(into.id)]))
     // The new folder is chosen, unless that would drop a change to the chosen one
-    if (parts.current.size === 0) setSelected(made.id)
+    if (!changing()) setSelected(made.id)
     toast(t('admin.folderDialog.created', { name: made.name }))
   }
 
@@ -161,7 +150,7 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
     changed()
     // Only a chosen folder that went with it gives way, to the folder it was in
     if (on.id === node.id || below(on).some((one) => one.id === node.id)) {
-      parts.current.clear()
+      clear()
       setSelected((from ?? root).id)
     }
     const done = t('admin.deleteFolder.done', { name: on.name })
@@ -319,7 +308,7 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
             title={t('admin.workspace.leaveTitle', { name: node.name })}
             confirm={t('admin.access.discard')}
             run={async () => {
-              parts.current.clear()
+              clear()
               setSelected(leaving)
             }}
             onClose={() => setLeaving(null)}

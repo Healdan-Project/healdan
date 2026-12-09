@@ -1712,6 +1712,10 @@ export const adminEnUS = {
   'problems.secret-key-missing': "Healdan's secret key file is missing.",
   'problems.provider-linked': 'People are linked to this provider. Unlink them first.',
   'problems.not-linked': "This person isn't linked to a sign-in provider.",
+  // A Settings page's (Stage 2 spec 6.2): the save that wrote nothing, as the file it writes refused, and a test email
+  // asked for before outgoing email is set up
+  'problems.settings-not-saved': "Nothing was saved: Healdan couldn't write its settings file. Your changes are still here, so you can try again.",
+  'problems.email-not-set-up': "Outgoing email isn't set up yet. Save a mail server and a From address first.",
 } as const satisfies Record<`admin.${string}` | `problems.${string}`, string>
 
 export const adminPlurals = {
