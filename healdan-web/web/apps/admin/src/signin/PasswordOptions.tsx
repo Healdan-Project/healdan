@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
 import { Button, CheckField, TextField, toast } from '@healdan/ui'
+import { routes } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { PersonPicker } from '../pickers/PersonPicker'
@@ -24,7 +26,8 @@ const sameRecipients = (one: readonly string[], other: readonly string[]) => one
 /**
  * The two small forms under the providers (spec 7.1), with one Save: the words of the sign-in page's link to sign in with a
  * password, and the email sent when `admin` signs in with its password, on or off, and who gets it, each added from a
- * search for people and each removed. The alert's form says when outgoing email isn't set up. What the server would
+ * search for people and each removed. The alert's form says when outgoing email isn't set up, with the way to Email
+ * (spec 7.1). What the server would
  * refuse is said before Save, which is greyed until something changed and nothing's wrong; Discard Changes puts back what
  * the server has. It tells the page where it stands (useEditState), so leaving the page over a change asks first.
  */
@@ -92,7 +95,14 @@ export function PasswordOptions({ screen }: { screen: A['SignInScreen'] }) {
             description={t('admin.signIn.password.labelNote')}
           />
           <CheckField label={t('admin.signIn.alert.label')} description={t('admin.signIn.alert.note')} checked={options.adminAlert} onChange={(adminAlert) => change({ adminAlert })} />
-          {!screen.outgoingEmail && <p className={styles.note}>{t('admin.signIn.alert.noEmail')}</p>}
+          {!screen.outgoingEmail && (
+            <p className={styles.note}>
+              {t('admin.signIn.alert.noEmail')}{' '}
+              <Link to={routes.settingsEmail} className={styles.link}>
+                {t('admin.settings.setUpEmail')}
+              </Link>
+            </p>
+          )}
           <p id={toId} className={styles.listLabel}>
             {t('admin.signIn.alert.to')}
           </p>

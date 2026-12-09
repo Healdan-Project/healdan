@@ -1,0 +1,246 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The Settings pages (Stage 2 spec 6.2): each section's rows, a setting's name and hint on the left and its control and
+   unit on the right, then one Save for the page. The page scrolls as a whole, as Sign-In's does. */
+
+.page {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-6);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hd-space-2) var(--hd-space-4);
+  margin-bottom: var(--hd-space-4);
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--hd-weight-bold);
+}
+
+.note {
+  margin: 0;
+  color: var(--hd-text-secondary);
+}
+
+/* The page's fields, held while its save is on its way: a fieldset that draws nothing of its own */
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-5);
+  max-width: 760px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+}
+
+.sectionTitle {
+  margin: 0 0 var(--hd-space-2);
+  color: var(--hd-section-text);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* A setting: its name on the left, its control on the right, a line between it and the next */
+.row {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) minmax(0, 3fr);
+  gap: var(--hd-space-2) var(--hd-space-5);
+  align-items: start;
+  padding: var(--hd-space-3) 0;
+  border-bottom: 1px solid var(--hd-line);
+}
+
+/* In a narrow window the control goes under its name */
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  padding-top: 3px;
+}
+
+.label {
+  color: var(--hd-text);
+}
+
+.hint {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hd-space-2);
+  min-width: 0;
+}
+
+.withUnit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-2) var(--hd-space-3);
+  max-width: 100%;
+}
+
+.unit {
+  color: var(--hd-text-secondary);
+}
+
+.error {
+  color: var(--hd-required);
+  font-size: var(--hd-font-size-small);
+}
+
+.input {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 0 var(--hd-space-3);
+  border: 1px solid var(--hd-field-line);
+  border-radius: var(--hd-radius);
+  background: var(--hd-field);
+  color: var(--hd-text);
+  font: inherit;
+}
+
+.input:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--hd-required);
+}
+
+.number {
+  width: 10ch;
+  text-align: end;
+}
+
+.text {
+  width: 36ch;
+  max-width: 100%;
+}
+
+.lines {
+  width: 44ch;
+  max-width: 100%;
+  padding-block: var(--hd-space-2);
+  resize: vertical;
+}
+
+.select {
+  max-width: 100%;
+}
+
+.switch {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--hd-accent-fill);
+}
+
+.switch:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+/* A group of switches, each with its words, as Must Include's */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2) var(--hd-space-4);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+}
+
+/* A value the page shows, with what changes it beside it: the next document number and Raise… */
+.shown {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  color: var(--hd-accent-text);
+  font-size: var(--hd-font-size-small);
+}
+
+.link:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  border-radius: var(--hd-radius-small);
+}
+
+/* The page's one Save, what a change will do above it, and that a change is recorded beside it */
+.saveBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
+}
+
+.recorded {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+/* Email's banner: whether outgoing email is set up, and what Healdan uses it for */
+.banner {
+  max-width: 760px;
+  margin: 0 0 var(--hd-space-5);
+  padding: var(--hd-space-3) var(--hd-space-4);
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+  color: var(--hd-text);
+}
+
+/* Send Test Email's answer: what the mail server said, its own lines kept */
+.answer {
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+  color: var(--hd-text);
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-size: var(--hd-font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.said {
+  margin: 0;
+  color: var(--hd-text);
+}

@@ -2055,6 +2055,97 @@ export function signInRoutes(): Routes {
   }
 }
 
+// Settings (Stage 2): Firm, Passwords and Sessions, Email and Documents, as stored, and their saves. Every name here
+// starts settings, or names its page's settings.
+
+/** GET /v1/admin/settings/firm: matters numbered for each client, Docs the default Class, no number shared */
+export const firmSettings: A['FirmSettings'] = {
+  matterLabel: 'Matter',
+  matterLabelPlural: 'Matters',
+  numbering: 'PER_CLIENT',
+  defaultClass: 'Docs',
+  nextDocumentNumber: 10418,
+  recentDays: 30,
+  classOptions: ['Agreements', 'Correspondence', 'Docs', 'Email', 'Pleadings', 'Research'],
+  numberingClashes: [],
+}
+
+/** GET /v1/admin/settings/access: 12 characters with three kinds, no expiry, check at sign-in off, no other sites */
+export const accessSettings: A['AccessSettings'] = {
+  minLength: 12,
+  upper: true,
+  lower: true,
+  digit: true,
+  symbol: false,
+  expireDays: 0,
+  refuseUsedBefore: true,
+  offerForgot: true,
+  checkAtSignIn: false,
+  idleMinutes: 30,
+  deviceIdleDays: 30,
+  deviceMaxDays: 365,
+  recheckMinutes: 15,
+  apiOrigins: [],
+}
+
+/** GET /v1/admin/settings/email: the firm's SMTP server with STARTTLS, its password stored, set up */
+export const emailSettings: A['EmailSettings'] = {
+  kind: 'smtp',
+  host: 'smtp.ashcombe-reeve.example',
+  port: 587,
+  security: 'starttls',
+  username: 'healdan@ashcombe-reeve.example',
+  hasPassword: true,
+  sender: 'healdan@ashcombe-reeve.example',
+  clientId: '',
+  hasClientSecret: false,
+  clientTenant: '',
+  setUp: true,
+}
+
+/** GET /v1/admin/settings/documents: 100 MB uploads, five types refused, 50 MB previews, a 2 GB ZIP, 30 days kept */
+export const documentSettings: A['DocumentSettings'] = {
+  largestFileMb: 100,
+  refusedTypes: ['exe', 'bat', 'cmd', 'scr', 'js'],
+  previewLargestMb: 50,
+  copyMaxDocuments: 50,
+  zipMaxDocuments: 500,
+  zipMaxBytes: 2 * GB,
+  removedDays: 30,
+}
+
+/** A `422 validation` naming each field with its code and the server's sentence for it, as the settings routes answer */
+export function settingsFieldProblem(...fields: { field: string; code: string; detail: string }[]): ApiError {
+  return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields })
+}
+
+/**
+ * The four Settings pages and their saves, each answered with the page as saved: what was sent over what's stored, a
+ * secret sent as stored, and a Raise as the number asked for. Send Test Email sends, to the signed-in administrator.
+ */
+export function settingsRoutes(): Routes {
+  return {
+    'GET /v1/admin/settings/firm': firmSettings,
+    'PUT /v1/admin/settings/firm': ({ body }: { body?: unknown }) => ({ ...firmSettings, ...(body as A['FirmSettingsChange']) }) as A['FirmSettings'],
+    'POST /v1/admin/settings/firm/next-document-number': ({ body }: { body?: unknown }) => ({ nextDocumentNumber: (body as A['NextDocumentNumberRaise']).to }) satisfies A['NextDocumentNumber'],
+    'GET /v1/admin/settings/access': accessSettings,
+    'PUT /v1/admin/settings/access': ({ body }: { body?: unknown }) => ({ ...accessSettings, ...(body as A['AccessSettingsChange']) }) satisfies A['AccessSettings'],
+    'GET /v1/admin/settings/email': emailSettings,
+    'PUT /v1/admin/settings/email': ({ body }: { body?: unknown }) => {
+      const { password, clientSecret, ...change } = body as A['EmailSettingsChange']
+      return {
+        ...emailSettings,
+        ...change,
+        hasPassword: emailSettings.hasPassword || (password ?? '') !== '',
+        hasClientSecret: emailSettings.hasClientSecret || (clientSecret ?? '') !== '',
+      } as A['EmailSettings']
+    },
+    'POST /v1/admin/settings/email/test': { to: me.email!, sent: true, answer: null } satisfies A['TestEmail'],
+    'GET /v1/admin/settings/documents': documentSettings,
+    'PUT /v1/admin/settings/documents': ({ body }: { body?: unknown }) => body as A['DocumentSettings'],
+  }
+}
+
 export interface Call {
   method: string
   path: string

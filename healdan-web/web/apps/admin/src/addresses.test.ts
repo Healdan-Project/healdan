@@ -69,6 +69,10 @@ describe('The Admin app\'s addresses', () => {
         '/admin/search-index',
         '/admin/sign-in',
         '/admin/sign-in/provider',
+        '/admin/settings/firm',
+        '/admin/settings/access',
+        '/admin/settings/email',
+        '/admin/settings/documents',
       ].sort(),
     )
     expect(routes.dashboard).toBe('/')
