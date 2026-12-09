@@ -260,6 +260,32 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(), events());
 	}
 
+	/** A page whose text is null, as a caller may pass it: each needed field refused as required, never a fault */
+	@Test
+	public void testNullTextIsRefusedAsRequired() {
+		FieldRefusal refused = assertThrows(FieldRefusal.class, () -> service().save(
+				new EmailSettings(null, null, 25, null, null, false, null, null, false, null, false), null, null,
+				admin));
+		assertEquals(List.of(
+				new FieldRefusal.Field("kind", FieldRefusal.REQUIRED, "Choose SMTP or Microsoft 365."),
+				new FieldRefusal.Field("host", FieldRefusal.REQUIRED, "Enter the mail server's address."),
+				new FieldRefusal.Field("security", FieldRefusal.REQUIRED,
+						"Choose None, STARTTLS, TLS or SSL for the security."),
+				new FieldRefusal.Field("sender", FieldRefusal.REQUIRED, "Enter the From address.")),
+				refused.fields());
+
+		// Each of kind and security alone, in an otherwise good page
+		assertEquals(List.of(new FieldRefusal.Field("security", FieldRefusal.REQUIRED,
+				"Choose None, STARTTLS, TLS or SSL for the security.")),
+				assertThrows(FieldRefusal.class, () -> service().save(smtp("smtp.firm.example", 25, null, "",
+						"office@firm.example"), null, null, admin)).fields());
+		assertEquals(List.of(new FieldRefusal.Field("kind", FieldRefusal.REQUIRED, "Choose SMTP or Microsoft 365.")),
+				assertThrows(FieldRefusal.class, () -> service().save(new EmailSettings(null, "smtp.firm.example", 25,
+						"none", "", false, "office@firm.example", "", false, "", false), null, null, admin)).fields());
+		assertEquals("localhost", config().getProperty("default.smtp.host"));
+		assertEquals(List.of(), events());
+	}
+
 	@Test
 	public void testAHostNameHasNoSpacesAndTheFromAddressIsNeeded() {
 		FieldRefusal refused = assertThrows(FieldRefusal.class,

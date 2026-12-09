@@ -164,7 +164,8 @@ public class EmailSettingsService {
 		if (page.port() < 1 || page.port() > 65535)
 			refused.add(new FieldRefusal.Field("port", FieldRefusal.OUT_OF_RANGE,
 					"The port must be between 1 and 65535."));
-		if (!SECURITIES.contains(security))
+		// A null is refused as left out: List.of's contains throws on one
+		if (security == null || !SECURITIES.contains(security))
 			refused.add(new FieldRefusal.Field("security",
 					StringUtils.isEmpty(security) ? FieldRefusal.REQUIRED : FieldRefusal.INVALID,
 					"Choose None, STARTTLS, TLS or SSL for the security."));

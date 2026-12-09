@@ -390,6 +390,64 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		assertEquals(List.of(), records());
 	}
 
+	/**
+	 * Every text member of every page's Save, left out or sent as null, is taken as blank: refused as required where
+	 * the page needs it, beside the other fields, and never a fault. A list sent as null is required too
+	 */
+	@Test
+	public void testTextLeftOutOrNullIsRefusedNotAFault() throws Exception {
+		List<String> logged;
+		try (LogCapture log = LogCapture.root()) {
+			// Firm: each label, the numbering and the default Class
+			List<String> firmText = List.of("matterLabel", "matterLabelPlural", "numbering", "defaultClass");
+			Body firmNulls = new Body().with("recentDays", 30);
+			for (String member : firmText)
+				firmNulls.with(member, null);
+			for (Body body : List.of(new Body().with("recentDays", 30), firmNulls))
+				assertFields(put(FIRM).webSession(web).json(body).send(), "matterLabel:required",
+						"matterLabelPlural:required", "numbering:required", "defaultClass:required");
+
+			// Passwords and Sessions and Documents: their lists, which hold their only text
+			assertFields(put(ACCESS).webSession(web).json(access(12, 45).with("apiOrigins", null)).send(),
+					"apiOrigins:required");
+			assertFields(put(DOCUMENTS).webSession(web).json(documents(25).with("refusedTypes", null)).send(),
+					"refusedTypes:required");
+
+			// Email: every text member, the secrets among them, left out, then each sent as null
+			List<String> emailText = List.of("kind", "host", "security", "username", "password", "sender", "clientId",
+					"clientSecret", "clientTenant");
+			Body emailNulls = new Body().with("port", 25);
+			for (String member : emailText)
+				emailNulls.with(member, null);
+			for (Body body : List.of(new Body().with("port", 25), emailNulls))
+				assertFields(put(EMAIL).webSession(web).json(body).send(), "kind:required", "host:required",
+						"security:required", "sender:required");
+			// Each alone, in an otherwise good page: security and kind were the ones that reached a fault
+			for (String member : emailText) {
+				Body left = smtp();
+				left.remove(member);
+				Body nulled = smtp().with(member, null);
+				for (Body body : List.of(left, nulled)) {
+					ApiResponse response = put(EMAIL).webSession(web).json(body).send();
+					switch (member) {
+					case "kind", "host", "security", "sender" -> assertFields(response, member + ":required");
+					default -> ok(response);
+					}
+				}
+			}
+			// The review's example
+			assertFields(put(EMAIL).webSession(web).json(new Body().with("kind", "smtp").with("host", "h")
+					.with("port", 25).with("sender", "a@b.example")).send(), "security:required");
+
+			logged = log.lines();
+		}
+
+		// No fault: nothing the Errors screen would show
+		for (String line : logged)
+			assertFalse(line, line.startsWith("ERROR "));
+		assertEquals(List.of(), records().stream().filter(row -> !row.contains("settings.changed")).toList());
+	}
+
 	@Test
 	public void testSendTestEmail() throws Exception {
 		// Not set up: its own code, before anything else
@@ -479,7 +537,8 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 
 		assertEquals(PASSWORD, config().getProperty("default.smtp.password"));
 		assertEquals(CLIENT_SECRET, config().getProperty("default.smtp.clientSecret"));
-		assertTrue(answers.get(answers.size() - 1).text(), answers.stream().anyMatch(a -> a.text().contains("[hidden]")));
+		assertTrue(answers.get(answers.size() - 1).text(),
+				answers.stream().anyMatch(a -> a.text().contains("[hidden]")));
 		List<String> records = records();
 		assertFalse(records.isEmpty());
 		for (String secret : secrets) {

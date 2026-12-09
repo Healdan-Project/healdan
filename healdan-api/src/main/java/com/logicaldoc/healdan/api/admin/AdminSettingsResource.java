@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.api.admin;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.PersistenceException;
@@ -104,8 +105,8 @@ public class AdminSettingsResource {
 		User actor = caller();
 		run("Can't save the Firm settings", () -> {
 			// The text left out is blank, which the service refuses in its own words, beside the other fields
-			FirmSettingsService.get().save(new FirmSettings(body.matterLabel(), body.matterLabelPlural(),
-					body.numbering(), body.defaultClass(), 0, body.recentDays()), actor);
+			FirmSettingsService.get().save(new FirmSettings(blank(body.matterLabel()), blank(body.matterLabelPlural()),
+					blank(body.numbering()), blank(body.defaultClass()), 0, body.recentDays()), actor);
 			return null;
 		});
 		return firm();
@@ -271,9 +272,10 @@ public class AdminSettingsResource {
 		User actor = caller();
 		run("Can't save the Email settings", () -> {
 			// The text left out is empty, which the service refuses in its own words where a field needs one
-			EmailSettingsService.get().save(new EmailSettings(body.kind(), body.host(), body.port(), body.security(),
-					body.username(), false, body.sender(), body.clientId(), false, body.clientTenant(), false),
-					body.password(), body.clientSecret(), actor);
+			EmailSettingsService.get().save(new EmailSettings(blank(body.kind()), blank(body.host()), body.port(),
+					blank(body.security()), blank(body.username()), false, blank(body.sender()),
+					blank(body.clientId()), false, blank(body.clientTenant()), false), body.password(),
+					body.clientSecret(), actor);
 			return null;
 		});
 		return email();
@@ -328,6 +330,14 @@ public class AdminSettingsResource {
 	private static void required(List<FieldError> fields, String field, Object value, String detail) {
 		if (value == null)
 			fields.add(new FieldError(field, REQUIRED, detail));
+	}
+
+	/**
+	 * @return the text, or empty for text left out or sent as null, which the page's service takes as blank: it
+	 *         refuses blank as {@code required} where the page needs the field, never as a fault
+	 */
+	private static String blank(String text) {
+		return StringUtils.defaultString(text);
 	}
 
 	/**
