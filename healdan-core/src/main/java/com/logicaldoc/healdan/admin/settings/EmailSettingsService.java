@@ -116,7 +116,7 @@ public class EmailSettingsService {
 
 	/**
 	 * A tenant as Microsoft names one, its ID or a domain: it goes into the path of Microsoft's token address as it is,
-	 * so nothing else is taken
+	 * so nothing else is taken for Microsoft 365. An SMTP save leaves the stored one as it is, whatever it holds
 	 */
 	static final Pattern TENANT = Pattern.compile("[A-Za-z0-9.-]+");
 
@@ -224,7 +224,8 @@ public class EmailSettingsService {
 		else if (microsoft && clientTenant.isEmpty())
 			refused.add(new FieldRefusal.Field("clientTenant", FieldRefusal.REQUIRED,
 					"Microsoft 365 needs the tenant the app is registered in."));
-		else if (!clientTenant.isEmpty() && !TENANT.matcher(clientTenant).matches())
+		// Microsoft 365's alone: SMTP sends back the tenant stored, which LogicalDOC's own screen may have written
+		else if (microsoft && !TENANT.matcher(clientTenant).matches())
 			refused.add(new FieldRefusal.Field("clientTenant", FieldRefusal.INVALID,
 					("'%s' isn't a tenant. Write its ID or its domain, such as contoso.onmicrosoft.com, with only "
 							+ "letters, digits, dots and hyphens.").formatted(clientTenant)));

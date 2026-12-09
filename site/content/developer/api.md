@@ -2165,8 +2165,8 @@ The routes:
   `port`, `security` (`none`, `starttls`, `tls` or `ssl`), `username`, `hasPassword`, `sender` (the From address),
   `clientId`, `hasClientSecret`, `clientTenant` and `setUp`, whether outgoing email is set up. The `PUT`
   (`EmailSettingsChange`) takes the page with `password` and `clientSecret` instead of the two `has` members, and not
-  `setUp`. Microsoft 365 needs a username, a client ID, a tenant and a client secret, sent or stored. `clientTenant`
-  takes only letters, digits, dots and hyphens, as it goes into Microsoft's token address.
+  `setUp`. Microsoft 365 needs a username, a client ID, a tenant and a client secret, sent or stored. For Microsoft 365,
+  `clientTenant` takes only letters, digits, dots and hyphens, as it goes into Microsoft's token address.
 - **`POST /v1/admin/settings/email/test`**, with no body, is Send Test Email: it sends a plain email to the signed-in
   administrator's own address, as stored now, and answers `{ "to", "sent", "answer" }`, `answer` being what the mail
   server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did. A

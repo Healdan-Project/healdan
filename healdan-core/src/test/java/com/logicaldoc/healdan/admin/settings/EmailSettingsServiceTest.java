@@ -452,6 +452,27 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 	}
 
 	/**
+	 * The re-review: the tenant's rule is Microsoft 365's alone, so a tenant stored by LogicalDOC's own screen or by hand,
+	 * which an SMTP page sends back as stored, doesn't block an SMTP save; a Microsoft 365 save still refuses it
+	 */
+	@Test
+	public void testAStoredTenantOnlyMicrosoft365UsesDoesntBlockAnSmtpSave() throws Exception {
+		config().setProperty("default.smtp.clientTenant", "contoso/x");
+
+		service().save(new EmailSettings("smtp", "smtp.firm.example", 587, "starttls", "healdan", false,
+				"office@firm.example", "", false, "contoso/x", false), null, null, admin);
+		assertEquals("smtp.firm.example", config().getProperty("default.smtp.host"));
+		assertEquals("contoso/x", config().getProperty("default.smtp.clientTenant"));
+
+		FieldRefusal refused = assertThrows(FieldRefusal.class, () -> service().save(new EmailSettings("microsoft365",
+				"smtp.office365.com", 587, "starttls", "office@firm.example", false, "office@firm.example", "client-1",
+				false, "contoso/x", false), null, CLIENT_SECRET, admin));
+		assertEquals(List.of("clientTenant"), refused.fields().stream().map(FieldRefusal.Field::name).toList());
+		assertEquals(FieldRefusal.INVALID, refused.fields().get(0).code());
+		assertEquals("smtp", config().getProperty("default.smtp.protocol"));
+	}
+
+	/**
 	 * Final review I2: a mail server that never answers is given up on after the wait, which the test shortens, and the
 	 * sending's end, later, logs no secret at any level
 	 */

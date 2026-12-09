@@ -8,7 +8,7 @@ import { useApi } from '@healdan/shell'
 import { Button, Dialog, formatCount, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
-import { fieldSentences } from './checks'
+import { fieldSentences, typedNumber } from './checks'
 import { settingsKeys } from './queries'
 import formStyles from '../forms/Form.module.css'
 
@@ -37,7 +37,7 @@ export function RaiseNumberDialog({ current, onClose }: RaiseNumberDialogProps) 
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<unknown>()
 
-  const to = typed.trim() === '' ? NaN : Number(typed.trim())
+  const to = typedNumber(typed)
   const problem =
     typed.trim() === ''
       ? undefined

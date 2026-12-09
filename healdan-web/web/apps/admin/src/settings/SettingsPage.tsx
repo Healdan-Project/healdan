@@ -172,7 +172,7 @@ function SettingsFormOf<T extends object>({ title, stored, save, check, warnBefo
   // Drawn first, so that `placed` holds every field the page has a place for
   const drawn = children({ values, stored, change, error, dirty, saving })
   const standingSentences = [...sentences].filter(([field]) => fields.includes(field) && standing(field))
-  const unplaced = standingSentences.filter(([field]) => !placed.has(field)).map(([, sentence]) => sentence)
+  const unplaced = standingSentences.filter(([field]) => !placed.has(field))
   const besideFields = standingSentences.some(([field]) => placed.has(field) && (problems as Partial<Record<string, string>>)[field] === undefined)
 
   return (
@@ -192,8 +192,8 @@ function SettingsFormOf<T extends object>({ title, stored, save, check, warnBefo
             <Problems problems={warnings} />
             {besideFields && <p className={styles.said}>{t('admin.settings.fieldsRefused')}</p>}
           </div>
-          {unplaced.map((sentence) => (
-            <Refusal key={sentence}>{sentence}</Refusal>
+          {unplaced.map(([field, sentence]) => (
+            <Refusal key={field}>{sentence}</Refusal>
           ))}
           <Refusal failure={general} />
           <div className={styles.buttons}>

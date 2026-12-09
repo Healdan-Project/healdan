@@ -620,6 +620,11 @@ Findings Phase 2's reviews judged safe to merge without; the whole-branch review
 - A label's length is counted in UTF-16 units on the server and in code points on the page.
 - The Admin app shows a new matter word only after a reload.
 
+**The final review's re-review:**
+
+- A hand-edited stored value holding an unresolved `${X}`, a `\uXXXX` escape or a raw `_b64_` in Email's host, username or client ID (or the tenant, which SMTP sends back as stored) blocks Email saves until it's retyped.
+- A given-up test email's worker has no cap per press: a single "still waiting" guard would do.
+
 **For later tasks:**
 
 - Task 14 (Detail Levels): LogicalDOC's `EMailSender` at Debug prints the SMTP conversation, its sign-in step included, to standard output (`mail.debug.auth`). Keep that logger off Debug, or warn before it's set there.

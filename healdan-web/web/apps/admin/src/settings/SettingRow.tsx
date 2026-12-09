@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useId, useState, type ReactNode } from 'react'
+import { typedNumber } from './checks'
 import styles from './Settings.module.css'
 
 /** What a row gives its control: the id its label names, and the ids that describe it */
@@ -97,18 +98,12 @@ const controlProps = (control: SettingControl) => ({
   'aria-invalid': control.invalid ? true : undefined,
 })
 
-/** A number as a person types one: digits, with at most one decimal point, and nothing else */
-const TYPED_NUMBER = /^(\d+(\.\d*)?|\.\d+)$/
-
 /**
- * A number as typed: NaN for nothing, or for what isn't digits with at most one decimal point, so a sign, an exponent,
- * hex and a thousands comma, which `Number` would read, are no number here. A decimal point is taken in any unit, so a
- * fraction where the server's unit is whole is said to need a whole number, not to be no number.
+ * A number as typed (`checks.ts`' `typedNumber`): NaN for nothing, or for what isn't digits with at most one decimal
+ * point. A decimal point is taken in any unit, so a fraction where the server's unit is whole is said to need a whole
+ * number, not to be no number.
  */
-function parseNumber(text: string): number {
-  const trimmed = text.trim()
-  return TYPED_NUMBER.test(trimmed) ? Number(trimmed) : NaN
-}
+const parseNumber = typedNumber
 
 /** A number typed, in the server's unit: as typed where that's the field's unit, else to the nearest whole one */
 function inUnit(typed: number, scale: number): number {

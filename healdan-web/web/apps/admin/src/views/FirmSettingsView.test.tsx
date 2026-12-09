@@ -139,6 +139,13 @@ describe('Raise…', () => {
     await userEvent.clear(to)
     await userEvent.type(to, '1000000000000')
     expect(dialog.textContent).toContain('Enter 999,999,999,999 or less.')
+    // Digits only, as a Settings page's numbers: an exponent or hex isn't a number here
+    for (const typed of ['1e5', '0x10000', '+20000']) {
+      await userEvent.clear(to)
+      await userEvent.type(to, typed)
+      expect(dialog.textContent).toContain('Enter a number above 10,418.')
+      expect(isDisabled(within(dialog).getByRole('button', { name: 'Raise' }))).toBe(true)
+    }
     await userEvent.clear(to)
     await userEvent.type(to, '20000')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Raise to 20,000' }))

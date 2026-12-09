@@ -6,6 +6,18 @@ import { fieldErrors } from '@healdan/shell'
 import { formatCount } from '@healdan/ui'
 import { t } from '../strings'
 
+/** A number as a person types one: digits, with at most one decimal point, and nothing else */
+const TYPED_NUMBER = /^(\d+(\.\d*)?|\.\d+)$/
+
+/**
+ * A number as typed in a Settings page or Raise…: NaN for nothing, or for what isn't digits with at most one decimal
+ * point, so a sign, an exponent, hex and a thousands comma, which `Number` would read, are no number here
+ */
+export function typedNumber(text: string): number {
+  const trimmed = text.trim()
+  return TYPED_NUMBER.test(trimmed) ? Number(trimmed) : NaN
+}
+
 /** The most a whole number the server reads as an `int` holds; a page's number above it is a `400` with no field named */
 export const INT_MAX = 2_147_483_647
 

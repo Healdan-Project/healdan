@@ -6612,9 +6612,9 @@ paths:
           control character in `username`, `clientId` or `clientTenant`, or
           in a `password` or `clientSecret` sent (`invalid`, the secret not
           quoted); `sender` blank (`required`) or not one plain email
-          address (`invalid`); `clientTenant` with anything but letters,
-          digits, dots and hyphens (`invalid`), as it goes into the path of
-          Microsoft's token address; text the configuration file can't keep
+          address (`invalid`); for Microsoft 365, `clientTenant` with
+          anything but letters, digits, dots and hyphens (`invalid`), as it
+          goes into the path of Microsoft's token address; text the configuration file can't keep
           (`invalid`); and for Microsoft 365, `username`, `clientId`,
           `clientTenant` and, unless one is stored, `clientSecret` blank
           (`required`).
@@ -11719,7 +11719,7 @@ components:
           type: string
           description: |
             Needed for Microsoft 365: its ID or its domain, only letters,
-            digits, dots and hyphens
+            digits, dots and hyphens. For SMTP it isn't checked
     TestEmail:
       type: object
       description: What became of **Send Test Email**
