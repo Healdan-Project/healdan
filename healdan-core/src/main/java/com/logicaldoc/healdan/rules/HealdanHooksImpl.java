@@ -36,6 +36,7 @@ import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.preview.ConversionPages;
 import com.logicaldoc.healdan.profile.EditMarks;
 import com.logicaldoc.healdan.profile.Inheritance;
+import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.Propagation;
 import com.logicaldoc.healdan.profile.StoredProfile;
@@ -133,11 +134,22 @@ public class HealdanHooksImpl implements HealdanHooks {
 				|| !MatterLocator.get().locate(document.getFolder()).isInsideMatter())
 			return;
 
+		// Under the lists' lock, shared, with a word renamed meanwhile followed (Review Focus 2)
+		ListWords words = ListWords.get();
+		words.share();
+		words.follow(docVO);
 		boolean unchanged = StoredProfile.unchanged(document.getId(), docVO.getValue(HealdanConstants.ATTR_DOCCLASS),
 				docVO.getValue(HealdanConstants.ATTR_DOCSUBCLASS));
 		long folderId = document.getFolder().getId();
-		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(document.getId()),
-				() -> Inheritance.get().stampValueObject(docVO, folderId, true, !unchanged));
+		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(document.getId()), () -> {
+			Inheritance.get().stampValueObject(docVO, folderId, true, !unchanged);
+			// A Class the edit brings must be one the list offers
+			if (!unchanged)
+				words.checkOffered(docVO, StoredProfile.storedClass(document.getId()), folderId);
+			// And a custom List's choice it brings, whether the Class changed or not
+			words.checkChoices(docVO, docVO.getTemplate(), name -> StoredProfile.storedText(document.getId(), name),
+					folderId);
+		});
 		EditMarks.mark(document.getId());
 	}
 
@@ -172,6 +184,8 @@ public class HealdanHooksImpl implements HealdanHooks {
 	@Override
 	public void beforeDocumentRestore(long docId, long folderId, DocumentHistory transaction)
 			throws PersistenceException {
+		// The restore re-stamps the document from its folder: not while a list's word changes (Review Focus 2)
+		ListWords.get().share();
 		Folder target = FolderDAO.get().findById(folderId);
 		Long docRef = rows.documentRef(docId);
 		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(docId), () -> {
@@ -248,6 +262,8 @@ public class HealdanHooksImpl implements HealdanHooks {
 	@Override
 	public void beforeFolderRestore(long folderId, long parentId, FolderHistory transaction)
 			throws PersistenceException {
+		// The restore re-stamps the tree from its parent (afterFolderRestore): not while a list's word changes
+		ListWords.get().share();
 		Vetoes.check(Vetoes.ids(folderId, parentId), List.of(), () -> {
 			rules.checkFolderRestore(folderId, parentId, FilingRules.actor(transaction));
 			PermissionRules.get().checkRestore(folderId, parentId);

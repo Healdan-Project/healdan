@@ -25,6 +25,8 @@ export const workspaceKeys = {
   folders: ['admin', 'folders'] as const,
   access: (id: number) => ['admin', 'folders', id, 'access'] as const,
   properties: (id: number) => ['admin', 'folders', id, 'properties'] as const,
+  /** Every search folder's rule */
+  searchFolders: ['admin', 'search-folders'] as const,
   searchFolder: (id: number) => ['admin', 'search-folders', id] as const,
   /** What a folder holds, through the public route a delete's question uses */
   contents: (id: number) => ['folders', id, 'contents'] as const,

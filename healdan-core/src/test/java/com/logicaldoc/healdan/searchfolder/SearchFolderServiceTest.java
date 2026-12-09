@@ -363,6 +363,8 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testCopiedFromTemplateKeepsRule() throws Exception {
+		// A rule names words the lists offer
+		offerLetters();
 		Folder template = fx.storeTemplate(store);
 		SearchFolderRule custom = rule(14, true, Kind.EMAILS, "Letters", "Sub1");
 		Folder inTemplate = service.create(template.getId(), "My letters", custom, admin);
@@ -435,6 +437,8 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testUpdateChangesOnlyNameAndRule() throws Exception {
+		// A rule names words the lists offer
+		offerLetters();
 		assertRefused(BAD_DAYS, () -> service.create(documents.getId(), "Bad", rule(0, false, Kind.ALL, null, null),
 				alice));
 		assertRefused(SUBCLASS_WITHOUT_CLASS, () -> service.create(documents.getId(), "Bad",
@@ -631,5 +635,15 @@ public class SearchFolderServiceTest extends AbstractHealdanTestCase {
 				fail("Background version saves didn't finish");
 			Thread.sleep(50L);
 		}
+	}
+
+	/** Puts Letters, with its Subclasses Sub1 and Sub2, in the lists */
+	private static void offerLetters() throws Exception {
+		long setId = AttributeSetDAO.get().findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true)
+				.getId();
+		AttributeOptionDAO options = AttributeOptionDAO.get();
+		options.store(new AttributeOption(setId, HealdanConstants.ATTR_DOCCLASS, "Letters"));
+		options.store(new AttributeOption(setId, HealdanConstants.ATTR_DOCSUBCLASS, "Sub1", "Letters"));
+		options.store(new AttributeOption(setId, HealdanConstants.ATTR_DOCSUBCLASS, "Sub2", "Letters"));
 	}
 }

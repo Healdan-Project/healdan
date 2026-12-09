@@ -438,6 +438,8 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testSearchFolders() throws Exception {
+		// A rule's Class and Subclass are words the lists offer
+		options();
 		SearchFolderRule rule = new SearchFolderRule(0L, 14, true, Kind.EMAILS, "Letters", "Sub1");
 		long created = admins.createSearchFolder(letters.getId(), "Recent Mail", rule, admin);
 		Folder folder = folderDao.findById(created);

@@ -16,7 +16,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // Cancel question, the Reindex dialog on each of its five choices, and the User app's Reindex question), and on Stage 2's
 // Sign-In (Stage 2 spec 7.1: the list, its rows checked at the app's row height, Add Provider, and the sign-in overlay's
 // provider's page on each of its four tabs) and its first Settings pages (Stage 2 spec 7.3 to 7.6: Firm with Raise…,
-// Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question), in the light theme
+// Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question) and Properties (7.7: its
+// three tabs, and Add Class), in the light theme
 // and in the dark one, which Playwright's `colorScheme` switches as the system's setting would, and in a tablet-wide window
 // with the left pane opened over the main area, where the Stores, Backends, Errors, Audit Trail and Search Index lists are
 // checked too. A real browser draws the page, so this is where the screens' colour contrast is checked: the
@@ -29,8 +30,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // are drawn from answers the test gives the page itself. The find and Phase 2's screens look at the smoke fixture's client
 // and matter, Phase 3's at its Store Smoke and the storage overlay's Smoke Garage, which every smoke stack has, and Phase
 // 5's and Phase 6's at matter 1.1, and Sign-In's at the sign-in overlay's provider, Smoke SSO, all of which they only
-// read; Add Provider is cancelled with nothing sent. The Settings pages are only read too: Raise… is cancelled, and
-// Documents' change is discarded after the Leave question is cancelled.
+// read; Add Provider is cancelled with nothing sent. The Settings pages are only read too: Raise… is cancelled,
+// Documents' change is discarded after the Leave question is cancelled, and Properties' Add Class is cancelled.
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the Dashboard in the ${scheme} theme`, () => {
@@ -825,10 +826,11 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(changes, "Sign-In's screens and dialogs, only read").toEqual([])
     })
 
-    // Stage 2's first Settings pages (Stage 2 spec 7.3 to 7.6), each opened from the left pane: Firm, with Raise… opened
-    // and cancelled; Passwords and Sessions, whose Re-check shows its problem where the stack still stores 0; Email; and
-    // Documents, with a problem typed and then discarded. It only reads: no request it makes may change anything
-    test('the Settings pages, with a problem shown, the Leave question and Raise…', async () => {
+    // Stage 2's Settings pages (Stage 2 spec 7.3 to 7.7), each opened from the left pane: Firm, with Raise… opened and
+    // cancelled; Passwords and Sessions, whose Re-check shows its problem where the stack still stores 0; Email;
+    // Documents, with a problem typed and then discarded; and Properties on each of its three tabs, with Add Class
+    // opened and cancelled. It only reads: no request it makes may change anything
+    test('the Settings pages, with a problem shown, the Leave question, Raise… and Properties\' tabs', async () => {
       const settings = page.getByRole('navigation', { name: 'Navigation' }).getByRole('region', { name: 'Settings' })
       const changes: string[] = []
       const writes = (request: Request) => {
@@ -874,6 +876,24 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(leave).toBeHidden()
         await main().getByRole('button', { name: 'Discard' }).click()
         await expect(largest).not.toHaveValue('0')
+
+        // Properties (Stage 2 spec 7.7) has no Save: each of its three tabs, and Add Class, cancelled
+        await settings.getByRole('link', { name: 'Properties', exact: true }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Properties' })).toBeVisible()
+        await expect(main().getByRole('table', { name: 'Classes', exact: true })).toBeVisible()
+        await check('Settings: Properties, Class and Subclass')
+        await main().getByRole('button', { name: 'Add Class', exact: true }).click()
+        const addClass = page.getByRole('dialog', { name: 'Add Class' })
+        await expect(addClass.getByRole('textbox', { name: 'Name' })).toBeVisible()
+        await check('Add Class')
+        await addClass.getByRole('button', { name: 'Cancel' }).click()
+        await expect(addClass).toBeHidden()
+        await main().getByRole('tab', { name: /^Custom Properties/ }).click()
+        await expect(main().getByRole('button', { name: 'Add Property', exact: true })).toBeVisible()
+        await check('Settings: Properties, Custom Properties')
+        await main().getByRole('tab', { name: 'Built In' }).click()
+        await expect(main().getByRole('table', { name: 'Built In' })).toBeVisible()
+        await check('Settings: Properties, Built In')
 
         // Back where the next test starts
         await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Dashboard' }).click()

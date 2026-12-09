@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createRootRoute, createRoute, createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router'
 import { ErrorPanel, parseSearch, stringifySearch } from '@healdan/shell'
-import { ADMIN_BASE, routes, searchIndexSearch } from './addresses'
+import { ADMIN_BASE, propertiesSearch, routes, searchIndexSearch } from './addresses'
 import { Frame } from './frame/Frame'
 import { AuditView, auditSearch } from './views/AuditView'
 import { BackendsView, backendsSearch } from './views/BackendsView'
@@ -23,6 +23,7 @@ import { JobsView } from './views/JobsView'
 import { MattersView, mattersSearch } from './views/MattersView'
 import { MatterView, matterSearch } from './views/MatterView'
 import { SearchIndexView } from './views/SearchIndexView'
+import { PropertiesView } from './views/PropertiesView'
 import { ProviderView, providerSearch } from './views/ProviderView'
 import { ServerLogView, serverLogSearch } from './views/ServerLogView'
 import { SignInView } from './views/SignInView'
@@ -239,6 +240,16 @@ const settingsAccessRoute = createRoute({ getParentRoute: () => rootRoute, path:
 const settingsEmailRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsEmail, component: EmailSettingsView })
 const settingsDocumentsRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsDocuments, component: DocumentSettingsView })
 
+// Settings > Properties (spec 7.7): its tab in the query, each change made at once through a dialog, so no page Save
+const settingsPropertiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.settingsProperties,
+  validateSearch: propertiesSearch,
+  component: function PropertiesRoute() {
+    return <PropertiesView search={settingsPropertiesRoute.useSearch()} />
+  },
+})
+
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
   clientsRoute,
@@ -266,6 +277,7 @@ const routeTree = rootRoute.addChildren([
   settingsAccessRoute,
   settingsEmailRoute,
   settingsDocumentsRoute,
+  settingsPropertiesRoute,
 ])
 
 /**

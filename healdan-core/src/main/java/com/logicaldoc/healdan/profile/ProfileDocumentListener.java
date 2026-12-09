@@ -13,6 +13,7 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentListener;
+import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.core.security.user.User;
@@ -61,6 +62,25 @@ public class ProfileDocumentListener implements DocumentListener {
 		if (!position.isInsideMatter())
 			return;
 
+		/*
+		 * Under the lists' lock, shared, so a rename of a word waits for this store, or this store for it; a word
+		 * renamed meanwhile, sent by a client or read from a cache, is written as renamed (Review Focus 2)
+		 */
+		ListWords words = ListWords.get();
+		words.share();
+		boolean followed = words.follow(document);
+		stampInMatter(document, transaction, dictionary);
+		followed |= words.follow(document);
+		/*
+		 * Read before a rename, so indexed meanwhile with the old word, as the Indexer's own store is (it indexes, writes
+		 * INDEXED with JDBC over the rename's mark, then stores): indexed again
+		 */
+		if (followed && document.getIndexed() == IndexingStatus.INDEXED)
+			document.setIndexingStatus(IndexingStatus.TO_INDEX);
+	}
+
+	private static void stampInMatter(Document document, DocumentHistory transaction, Map<String, Object> dictionary)
+			throws PersistenceException {
 		Inheritance inheritance = Inheritance.get();
 		Template template = ProfileSchema.get().template();
 		document.setTemplate(template);
@@ -70,8 +90,12 @@ public class ProfileDocumentListener implements DocumentListener {
 		long folderId = document.getFolder().getId();
 		if (document.getId() == 0L) {
 			Set<String> locals = new HashSet<>();
-			Vetoes.check(Vetoes.ids(folderId), List.of(),
-					() -> locals.addAll(inheritance.applyOnCreate(document, folderId)));
+			Vetoes.check(Vetoes.ids(folderId), List.of(), () -> {
+				locals.addAll(inheritance.applyOnCreate(document, folderId));
+				// A Class or a List's choice the new document brings must be one the list offers (Review Focus 2)
+				ListWords.get().checkOffered(document, null, folderId);
+				ListWords.get().checkChoices(document, template, name -> null, folderId);
+			});
 			dictionary.put(LOCALS, locals);
 			defaultToCreator(document, HealdanConstants.ATTR_AUTHOR);
 			defaultToCreator(document, HealdanConstants.ATTR_TYPIST);
@@ -150,13 +174,21 @@ public class ProfileDocumentListener implements DocumentListener {
 				|| !MatterLocator.get().locate(document.getFolder()).isInsideMatter())
 			return;
 
+		ListWords words = ListWords.get();
+		words.share();
+		words.follow(document);
 		boolean unchanged = StoredProfile.unchanged(document.getId(),
 				document.getValue(HealdanConstants.ATTR_DOCCLASS), document.getValue(HealdanConstants.ATTR_DOCSUBCLASS));
 		// Only a check-in that changes the profile is an edit; WebDAV, CMIS and the text editor pass no metadata
 		boolean edit = StoredProfile.changed(document.getId(), document, ProfileSchema.get().inheritable());
 		long folderId = document.getFolder().getId();
-		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(document.getId()),
-				() -> Inheritance.get().stampValueObject(document, folderId, false, !unchanged));
+		Vetoes.check(Vetoes.ids(folderId), Vetoes.ids(document.getId()), () -> {
+			Inheritance.get().stampValueObject(document, folderId, false, !unchanged);
+			if (!unchanged)
+				words.checkOffered(document, StoredProfile.storedClass(document.getId()), folderId);
+			words.checkChoices(document, document.getTemplate(),
+					name -> StoredProfile.storedText(document.getId(), name), folderId);
+		});
 		if (edit)
 			EditMarks.mark(document.getId());
 	}

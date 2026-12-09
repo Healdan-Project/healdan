@@ -1,0 +1,1001 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.properties;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.logicaldoc.core.document.Document;
+import com.logicaldoc.core.document.DocumentManager;
+import com.logicaldoc.core.document.IndexingStatus;
+import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.core.folder.FolderEvent;
+import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSet;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.security.Tenant;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.profile.ListWordsTestHooks;
+import com.logicaldoc.healdan.profile.ListWords;
+import com.logicaldoc.healdan.profile.NotOffered;
+import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
+import com.logicaldoc.healdan.profile.ProfileView;
+import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
+import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.setting.SettingRules;
+import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
+import com.logicaldoc.util.spring.Context;
+
+/**
+ * Settings &gt; Properties' custom properties (Admin app Stage 2 spec section 7.7, Review Focus 1 and 2): each is an
+ * optional attribute of the profile, inherited from folders; its internal name is made once; a List's choices follow
+ * the Class list's rules; and nothing here touches a built-in property.
+ */
+public class CustomPropertiesTest extends AbstractRulesTestCase {
+
+	private static final List<String> PRIVILEGE = List.of("None", "Legal Advice", "Litigation");
+
+	private CustomProperties properties;
+
+	private ExecutorService pool;
+
+	@Before
+	public void createProperties() {
+		properties = Context.get(CustomProperties.class);
+		pool = Executors.newFixedThreadPool(2);
+	}
+
+	@After
+	public void resetSeams() {
+		CustomProperties.beforeCommit = null;
+		ListWordsTestHooks.reset();
+		ProfileTemplateLockTestHooks.reset();
+		pool.shutdownNow();
+	}
+
+	// Adding
+
+	@Test
+	public void testAddPutsAnOptionalInheritedAttributeAfterTheBuiltInOnes() throws Exception {
+		int lastBuiltIn = ProfileSchema.get().template().getTemplateAttributes().values().stream()
+				.mapToInt(Attribute::getPosition).max().orElseThrow();
+
+		CustomProperty added = properties.add("  Review Date ", PropertyKind.DATE, null, admin);
+
+		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false), added);
+		Attribute attribute = ProfileSchema.get().template().getAttribute("reviewdate");
+		assertNotNull(attribute);
+		assertEquals("Review Date", attribute.getLabel());
+		assertEquals(Attribute.Type.DATE, attribute.getType());
+		assertFalse(attribute.isMandatory());
+		assertFalse(attribute.isReadonly());
+		assertFalse(attribute.isHidden());
+		assertEquals(lastBuiltIn + 1, attribute.getPosition());
+		assertTrue(ProfileSchema.get().inheritable().contains("reviewdate"));
+		assertEquals(List.of(added), properties.list());
+		assertEquals(List.of("property.added property Review Date {\"kind\":{\"before\":null,\"after\":\"DATE\"},"
+				+ "\"label\":{\"before\":null,\"after\":\"Review Date\"},\"name\":{\"before\":null,\"after\":\"reviewdate\"}}"),
+				events());
+
+		// The next goes after it
+		properties.add("Counterparty", PropertyKind.TEXT, List.of(), admin);
+		assertEquals(lastBuiltIn + 2, ProfileSchema.get().template().getAttribute("counterparty").getPosition());
+		assertEquals(List.of("reviewdate", "counterparty"), properties.list().stream().map(CustomProperty::name).toList());
+	}
+
+	@Test
+	public void testEachKindIsOneAttributeType() throws Exception {
+		Map<PropertyKind, Attribute.Type> types = Map.of(PropertyKind.TEXT, Attribute.Type.STRING, PropertyKind.NUMBER,
+				Attribute.Type.DOUBLE, PropertyKind.DATE, Attribute.Type.DATE, PropertyKind.YES_NO,
+				Attribute.Type.BOOLEAN, PropertyKind.LIST, Attribute.Type.STRING, PropertyKind.PERSON,
+				Attribute.Type.USER);
+		for (PropertyKind kind : PropertyKind.values()) {
+			CustomProperty added = properties.add("Kind " + kind, kind, kind == PropertyKind.LIST ? PRIVILEGE : null,
+					admin);
+			Attribute attribute = ProfileSchema.get().template().getAttribute(added.name());
+			assertEquals(kind.name(), types.get(kind), attribute.getType());
+			assertEquals(kind.name(), kind == PropertyKind.LIST ? Attribute.EDITOR_LISTBOX : Attribute.EDITOR_DEFAULT,
+					attribute.getEditor());
+			assertEquals(kind, PropertyKind.of(attribute));
+		}
+
+		// A List's choices are the profile set's options, the set holding the attribute so LogicalDOC keeps them
+		CustomProperty list = properties.list().stream().filter(p -> p.kind() == PropertyKind.LIST).findFirst()
+				.orElseThrow();
+		assertEquals(PRIVILEGE, list.choices());
+		AttributeSet set = profileSet();
+		Attribute attribute = ProfileSchema.get().template().getAttribute(list.name());
+		assertEquals(Long.valueOf(set.getId()), attribute.getSetId());
+		assertNotNull(set.getAttribute(list.name()));
+		assertEquals(PRIVILEGE, AttributeOptionDAO.get().findByAttribute(set.getId(), list.name()).stream()
+				.map(AttributeOption::getValue).toList());
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
+				new ChoiceRow("Litigation", 2, 0, false)), properties.choices(list.name()));
+	}
+
+	@Test
+	public void testTheInternalNameIsMadeOnceUniqueAndNeverABuiltInOne() throws Exception {
+		assertEquals("societegenerale", properties.add("Soci\u00E9t\u00E9 G\u00E9n\u00E9rale", PropertyKind.TEXT, null, admin).name());
+		// A built-in property's name, made from a label no property has
+		assertEquals("emailfrom2", properties.add("E-mail From", PropertyKind.TEXT, null, admin).name());
+		// A label with no letter a name can keep
+		assertEquals("property", properties.add("\u671F\u65E5", PropertyKind.DATE, null, admin).name());
+		assertEquals("property2", properties.add("\u5099\u8003", PropertyKind.TEXT, null, admin).name());
+		// Another property's name
+		assertEquals("societegenerale2", properties.add("Societe-Generale!", PropertyKind.TEXT, null, admin).name());
+
+		// A removed property's name stays with the values documents filed meanwhile were given, empty or not
+		properties.add("Counterparty", PropertyKind.TEXT, null, admin);
+		createWith(correspondence, "after.txt", Map.of());
+		properties.remove("counterparty", admin);
+		assertNull(ProfileSchema.get().template().getAttribute("counterparty"));
+		assertEquals("counterparty2", properties.add("Counter Party", PropertyKind.NUMBER, null, admin).name());
+
+		// A new label never changes the name
+		properties.edit("counterparty2", "Other Side", null, admin);
+		Attribute renamed = ProfileSchema.get().template().getAttribute("counterparty2");
+		assertEquals("Other Side", renamed.getLabel());
+		assertEquals(Attribute.Type.DOUBLE, renamed.getType());
+	}
+
+	@Test
+	public void testEverythingIsCheckedBeforeAnythingIsWritten() throws Exception {
+		Map<String, Attribute> before = snapshot();
+
+		assertFields(() -> properties.add("  ", PropertyKind.TEXT, null, admin), "name:required");
+		assertFields(() -> properties.add(null, PropertyKind.TEXT, null, admin), "name:required");
+		assertFields(() -> properties.add("x".repeat(236), PropertyKind.TEXT, null, admin), "name:too-long");
+		FieldRefusal cantKeep = assertFields(() -> properties.add("a\u0000b", PropertyKind.TEXT, null, admin),
+				"name:invalid");
+		assertTrue(cantKeep.getMessage(), cantKeep.getMessage().contains(StorableText.CANT_KEEP));
+		assertFields(() -> properties.add("Fee", null, null, admin), "kind:required");
+		assertFields(() -> properties.add("Fee", PropertyKind.NUMBER, List.of("1"), admin), "choices:invalid");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of(), admin), "choices:required");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("None", " none "), admin),
+				"choices:taken");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("None", " "), admin),
+				"choices:required");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("a\u0000"), admin),
+				"choices:invalid");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("y".repeat(236)), admin),
+				"choices:too-long");
+		// Every field at once
+		assertFields(() -> properties.add(" ", PropertyKind.LIST, List.of(), admin), "name:required",
+				"choices:required");
+		// A label another property has, built-in ones included, trimmed and in any case
+		NameTaken taken = assertThrows(NameTaken.class, () -> properties.add(" CLASS ", PropertyKind.TEXT, null, admin));
+		assertEquals(CustomProperties.NAME_FIELD, taken.fields().get(0).name());
+		properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		assertThrows(NameTaken.class, () -> properties.add("fee ", PropertyKind.TEXT, null, admin));
+
+		Map<String, Attribute> after = snapshot();
+		assertEquals(1, after.size() - before.size());
+		assertEquals(1, events().size());
+		// 235 characters, counted as PostgreSQL counts them; and the longest choice can be removed
+		CustomProperty longest = properties.add("\uD83D\uDCC1".repeat(235), PropertyKind.LIST,
+				List.of("\uD83D\uDCC1".repeat(235)), admin);
+		properties.remove(longest.name(), admin);
+	}
+
+	// Values
+
+	@Test
+	public void testADocumentShowsItAndAFolderValueReachesWhatsFiledInIt() throws Exception {
+		CustomProperty counterparty = properties.add("Counterparty", PropertyKind.TEXT, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+
+		setFolderValue(documents, counterparty.name(), "Acme Ltd");
+		Document filed = createWith(documents, "filed.txt", Map.of("privilege", "Litigation"));
+
+		ProfileField inherited = field(ProfileView.get().forDocument(reload(filed)), counterparty.name());
+		assertEquals("Acme Ltd", inherited.value());
+		assertEquals(ProfileView.Source.INHERITED, inherited.source());
+		assertEquals(Long.valueOf(documents.getId()), inherited.inheritedFromId());
+		assertFalse(inherited.required());
+		assertTrue(inherited.editable());
+		ProfileField privilege = field(ProfileView.get().forDocument(reload(filed)), "privilege");
+		assertEquals("Litigation", privilege.value());
+		assertEquals(ProfileView.Source.LOCAL, privilege.source());
+		assertEquals(PRIVILEGE, privilege.options().stream().map(ProfileView.Option::value).toList());
+		ProfileField onNew = field(ProfileView.get().forNewDocument(documents.getId(), alice), counterparty.name());
+		assertEquals("Acme Ltd", onNew.value());
+
+		// A folder's change passes down to what's filed in it
+		setFolderValue(documents, counterparty.name(), "Beta plc");
+		awaitAsyncWork();
+		assertEquals("Beta plc", text(reload(filed), counterparty.name()));
+		assertEquals(1, find("counterparty").documentsWithValue());
+		assertEquals(1, find("privilege").documentsWithValue());
+		assertEquals(1, properties.choices("privilege").get(2).documents());
+	}
+
+	// Editing
+
+	@Test
+	public void testAnEditChangesTheLabelAndChoicesNeverTheNameOrKind() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+
+		CustomProperty edited = properties.edit("privilege", " Privileged ", List.of(ChoiceEdit.keep("Litigation"),
+				ChoiceEdit.keep("None"), ChoiceEdit.add(" Common Interest "), ChoiceEdit.keep("Legal Advice")), admin);
+
+		assertEquals(new CustomProperty("privilege", "Privileged", PropertyKind.LIST,
+				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false), edited);
+		Attribute attribute = ProfileSchema.get().template().getAttribute("privilege");
+		assertEquals(Attribute.Type.STRING, attribute.getType());
+		assertEquals(Attribute.EDITOR_LISTBOX, attribute.getEditor());
+		assertEquals("Privileged", attribute.getLabel());
+		assertEquals(List.of("Litigation", "None", "Common Interest", "Legal Advice"),
+				field(ProfileView.get().forNewDocument(documents.getId(), alice), "privilege").options().stream()
+						.map(ProfileView.Option::value).toList());
+		assertEquals(("property.changed property Privileged {\"choices\":{\"before\":\"None, Legal Advice, Litigation\","
+				+ "\"after\":\"Litigation, None, Common Interest, Legal Advice\"},"
+				+ "\"label\":{\"before\":\"Privilege\",\"after\":\"Privileged\"}}"), events().get(1));
+
+		// Nothing changed: nothing recorded
+		properties.edit("privilege", "Privileged", null, admin);
+		assertEquals(2, events().size());
+		// A choice is only a List's
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		assertFields(() -> properties.edit(fee.name(), "Fee", List.of(ChoiceEdit.add("1")), admin),
+				"choices:invalid");
+		assertThrows(NotFound.class, () -> properties.edit("nope", "Nope", null, admin));
+		assertThrows(NotFound.class,
+				() -> properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("Gone")), admin));
+		assertFields(() -> properties.edit("privilege", "Privileged", List.of(), admin), "choices:required");
+	}
+
+	/**
+	 * Remove is offered only when nothing holds a value (spec section 7.7): each property and choice says whether
+	 * anything does, a folder or the Trash too, though its count is of live documents only, and the removal agrees
+	 */
+	@Test
+	public void testEachRowSaysWhetherAnythingHoldsAValueOrChoice() throws Exception {
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		properties.add("Memo", PropertyKind.TEXT, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		// Fee only in the Trash; Privilege's Litigation only on a folder
+		Document trashed = createWith(correspondence, "t.txt", Map.of(fee.name(), 12.5));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+		setFolderValue(fx.folder(documents, "Disputes"), "privilege", "Litigation");
+
+		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true),
+				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false),
+				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true)), properties.list());
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
+				new ChoiceRow("Litigation", 2, 0, true)), properties.choices("privilege"));
+		assertTrue(properties.edit("privilege", "Privilege", null, admin).held());
+
+		assertThrows(InUse.class, () -> properties.remove("fee", admin));
+		assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), admin));
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")),
+				admin);
+		properties.remove("memo", admin);
+	}
+
+	/**
+	 * Review finding M7: a property change racing another store of the profile's template, which a Settings &gt; Firm
+	 * save of the matter's label makes (here outside Settings' lock, as the Classic Interface's save does), finds the
+	 * template's row taken, tries again, and then makes its change on the template as stored, never a fault, and neither
+	 * change is lost; no statement waits for the row
+	 */
+	@Test
+	public void testAChangeRacingAnotherStoreOfTheTemplateWaitsForIt() throws Exception {
+		CountDownLatch stored = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		Future<?> other = holdingTheTemplate("Case", stored, release);
+		assertTrue(stored.await(30, TimeUnit.SECONDS));
+		CountDownLatch tried = new CountDownLatch(1);
+		ProfileTemplateLockTestHooks.onBusy(tried::countDown);
+
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		// The add finds the template's row taken by the other store, and waits for it without a waiting statement
+		assertTrue(tried.await(30, TimeUnit.SECONDS));
+		assertEquals(0, rowLockWaits());
+		release.countDown();
+		other.get(30, TimeUnit.SECONDS);
+
+		assertEquals("fee", added.get(30, TimeUnit.SECONDS).name());
+		Template template = ProfileSchema.get().template();
+		assertNotNull(template.getAttribute("fee"));
+		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+		assertEquals(1, events().size());
+	}
+
+	/**
+	 * A save of the matter's label whose transaction read the template before it took the row (Settings &gt; Firm's
+	 * save reads it to compare the label) stores the template as it is once the row is its own, not its session's copy
+	 * from before: a property added in between is kept, and the save is no fault (final review of Phase 3, item 13)
+	 */
+	@Test
+	public void testALabelSaveThatReadTheTemplateEarlierKeepsAPropertyAddedSince() throws Exception {
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		Transactions.run(transaction, () -> {
+			// Read in the save's session, as its own check of the label reads it
+			assertNull(ProfileSchema.get().template().getAttribute("fee"));
+			try {
+				pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin)).get(30, TimeUnit.SECONDS);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+			SettingRules.labelMatterAttribute("Case");
+			return null;
+		});
+
+		Template template = ProfileSchema.get().template();
+		assertNotNull(template.getAttribute("fee"));
+		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+	}
+
+	/** A change that finds the template's row taken throughout its short wait gives up, changing nothing */
+	@Test
+	public void testAChangeGivesUpWhileTheTemplateStaysTaken() throws Exception {
+		CountDownLatch stored = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		Future<?> other = holdingTheTemplate("Case", stored, release);
+		assertTrue(stored.await(30, TimeUnit.SECONDS));
+		ProfileTemplateLockTestHooks.waitFor(java.time.Duration.ofMillis(300));
+		try {
+			Busy busy = assertThrows(Busy.class, () -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+			// Its cause, not the lists' (final review of Phase 3, item 4)
+			assertEquals(Busy.SAVING, busy.getMessage());
+		} finally {
+			release.countDown();
+			other.get(30, TimeUnit.SECONDS);
+		}
+		assertNull(ProfileSchema.get().template().getAttribute("fee"));
+		assertEquals("Case", ProfileSchema.get().template().getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+		assertEquals(List.of(), events());
+	}
+
+	/**
+	 * Review finding 1 (Task 12): while a change holds the template's row until its commit, a document or folder that
+	 * names the template can still be made, as its foreign key's lock on the row is one the change's doesn't exclude;
+	 * a filing that never shares the lists' lock must never wait for a property change
+	 */
+	@Test
+	public void testAHeldChangeLetsAFolderNamingTheTemplateBeMade() throws Exception {
+		CountDownLatch holding = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CustomProperties.beforeCommit = () -> {
+			holding.countDown();
+			try {
+				release.await(30, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		try {
+			assertTrue(holding.await(30, TimeUnit.SECONDS));
+			long templateId = HealdanSettings.get().profileTemplateId();
+			Future<?> made = pool.submit(() -> insertFolderNaming(templateId));
+			// It doesn't wait for the change's commit
+			made.get(10, TimeUnit.SECONDS);
+		} finally {
+			release.countDown();
+		}
+		assertEquals("fee", added.get(30, TimeUnit.SECONDS).name());
+	}
+
+	/**
+	 * Review finding 2 (Task 12): the Classic Interface's save of the matter's label, which takes no Settings lock,
+	 * coming while a property change holds the template finds its row taken, waits, and then labels the template as
+	 * the change left it, so the property isn't lost
+	 */
+	@Test
+	public void testClassicsLabelAfterAChangeKeepsTheChange() throws Exception {
+		CountDownLatch holding = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CustomProperties.beforeCommit = () -> {
+			holding.countDown();
+			try {
+				release.await(30, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		Future<?> labelled;
+		try {
+			assertTrue(holding.await(30, TimeUnit.SECONDS));
+			CountDownLatch tried = new CountDownLatch(1);
+			ProfileTemplateLockTestHooks.onBusy(tried::countDown);
+			// As the Classic Interface's save calls it: in no transaction of its own
+			labelled = pool.submit(() -> {
+				SettingRules.labelMatterAttribute("Case");
+				return null;
+			});
+			assertTrue(tried.await(30, TimeUnit.SECONDS));
+			assertEquals(0, rowLockWaits());
+		} finally {
+			release.countDown();
+		}
+		added.get(30, TimeUnit.SECONDS);
+		labelled.get(30, TimeUnit.SECONDS);
+
+		Template template = ProfileSchema.get().template();
+		assertNotNull(template.getAttribute("fee"));
+		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+	}
+
+	/** Another store of the template, held open after it wrote, as a save that hasn't committed yet */
+	private Future<?> holdingTheTemplate(String label, CountDownLatch stored, CountDownLatch release) {
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		return pool.submit(() -> Transactions.run(transaction, () -> {
+			SettingRules.labelMatterAttribute(label);
+			stored.countDown();
+			try {
+				assertTrue(release.await(30, TimeUnit.SECONDS));
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return null;
+		}));
+	}
+
+	/**
+	 * Makes a folder that names the template, as a filing's insert does, on a connection of its own, and rolls it back:
+	 * a copy of a folder's row, every column as it is but the id, the name and the template
+	 */
+	private void insertFolderNaming(long templateId) {
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		transaction.execute(status -> {
+			List<String> columns = jdbc.queryForList("""
+					select column_name from information_schema.columns
+					 where table_schema = current_schema() and table_name = 'ld_folder' order by ordinal_position
+					""", String.class);
+			long id = jdbc.queryForObject("select max(ld_id) + 1000 from ld_folder", Long.class);
+			String values = String.join(", ", columns.stream().map(column -> switch (column) {
+			case "ld_id" -> Long.toString(id);
+			case "ld_name" -> "'Made " + id + "'";
+			case "ld_templateid" -> Long.toString(templateId);
+			default -> column;
+			}).toList());
+			jdbc.update("insert into ld_folder (%s) select %s from ld_folder where ld_id = ?"
+					.formatted(String.join(", ", columns), values), documents.getId());
+			status.setRollbackOnly();
+			return null;
+		});
+	}
+
+	/** @return how many of this test database's statements wait for a row's lock */
+	private long rowLockWaits() {
+		return jdbc.queryForObject("""
+				select count(*) from pg_stat_activity
+				 where datname = current_database() and wait_event_type = 'Lock' and wait_event in ('transactionid', 'tuple')
+				""", Long.class);
+	}
+
+	/** Review finding M3: an edit's choices that aren't choices are refused on the field, never a fault */
+	@Test
+	public void testAnEditsChoicesAreRefusedOnTheFieldNeverAFault() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+
+		assertFields(() -> properties.edit("privilege", "Privilege",
+				java.util.Arrays.asList(ChoiceEdit.keep("None"), null), admin), "choices:invalid");
+		assertFields(() -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), admin), "choices:invalid");
+		assertFields(() -> properties.add("Status", PropertyKind.LIST, java.util.Arrays.asList("Open", null), admin),
+				"choices:required");
+		assertEquals(PRIVILEGE, find("privilege").choices());
+		assertEquals(1, events().size());
+	}
+
+	/** Review Focus 2: a renamed choice carries every holder, the Trash's and a workspace template's included */
+	@Test
+	public void testARenamedChoiceCarriesItsHolders() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		Folder disputes = fx.folder(documents, "Disputes");
+		setFolderValue(disputes, "privilege", "Litigation");
+		setFolderValue(template, "privilege", "Litigation");
+		Document filed = createWith(disputes, "filed.txt", Map.of());
+		Document local = createWith(correspondence, "local.txt", Map.of("privilege", "Litigation"));
+		Document trashed = createWith(correspondence, "trashed.txt", Map.of("privilege", "Litigation"));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+		// A Class of the same word isn't this list's
+		jdbc.update("update ld_document_ext set ld_stringvalue = 'Litigation' where ld_docid = ? and ld_name = 'docclass'",
+				doc.getId());
+		CacheEvictor.get().evictDocuments(List.of(doc.getId()));
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id in (?, ?)", IndexingStatus.INDEXED.ordinal(),
+				filed.getId(), local.getId());
+		long versionsHolding = extRows("ld_version_ext", "privilege", "Litigation");
+		assertTrue(versionsHolding > 0);
+		// Cached before the rename
+		assertEquals("Litigation", text(reload(filed), "privilege"));
+		assertEquals("Litigation", text(reload(disputes), "privilege"));
+
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"),
+				new ChoiceEdit("Litigation", " Disputes ")), admin);
+
+		assertEquals(List.of("None", "Legal Advice", "Disputes"), find("privilege").choices());
+		assertEquals("Disputes", text(reload(filed), "privilege"));
+		assertEquals("Disputes", text(reload(local), "privilege"));
+		assertEquals("Disputes", text(reload(disputes), "privilege"));
+		assertEquals("Disputes", text(reload(template), "privilege"));
+		assertEquals("Litigation", text(reload(doc), HealdanConstants.ATTR_DOCCLASS));
+		assertEquals(0, extRows("ld_document_ext", "privilege", "Litigation"));
+		assertEquals(0, extRows("ld_folder_ext", "privilege", "Litigation"));
+		assertEquals(versionsHolding, extRows("ld_version_ext", "privilege", "Litigation"));
+		for (Document d : List.of(filed, local))
+			assertEquals(Integer.valueOf(IndexingStatus.TO_INDEX.ordinal()), jdbc.queryForObject(
+					"select ld_indexed from ld_document where ld_id = ?", Integer.class, d.getId()));
+		long folders = jdbc.queryForObject("""
+				select count(*) from ld_folder_ext e join ld_folder f on f.ld_id = e.ld_folderid
+				 where e.ld_name = 'privilege' and e.ld_stringvalue = 'Disputes' and f.ld_deleted = 0
+				""", Long.class);
+		assertTrue(folders >= 2);
+		assertEquals(("property.changed property Privilege {\"choices\":{\"before\":\"None, Legal Advice, Litigation\","
+				+ "\"after\":\"None, Legal Advice, Disputes\"},\"documents\":{\"before\":null,\"after\":\"2\"},"
+				+ "\"folders\":{\"before\":null,\"after\":\"%d\"},\"inTrash\":{\"before\":null,\"after\":\"1\"},"
+				+ "\"renamed\":{\"before\":\"Litigation\",\"after\":\"Disputes\"}}").formatted(folders),
+				events().get(1));
+
+		// The Trash's document comes back with the new word
+		documentDao.restore(trashed.getId(), correspondence.getId(), documentHistory(admin));
+		awaitAsyncWork();
+		assertEquals("Disputes", text(reload(trashed), "privilege"));
+	}
+
+	/** Choices are unique in their List, trimmed and in any case; two Lists may share one */
+	@Test
+	public void testChoicesAreUniqueInTheirListOnly() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Status", PropertyKind.LIST, List.of("Open", "None"), admin);
+		int recorded = events().size();
+
+		// A rename to another choice's name, in any case, would merge them: refused, as a swap is
+		assertFields(() -> properties.edit("privilege", "Privilege", List.of(new ChoiceEdit("None", " litigation"),
+				ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")), admin), "choices:taken");
+		NameTaken merge = assertThrows(NameTaken.class, () -> properties.edit("privilege", "Privilege",
+				List.of(new ChoiceEdit("None", " litigation"), ChoiceEdit.keep("Legal Advice")), admin));
+		assertEquals(CustomProperties.CHOICES_FIELD, merge.fields().get(0).name());
+		assertThrows(NameTaken.class, () -> properties.edit("privilege", "Privilege", List.of(
+				new ChoiceEdit("None", "Litigation"), ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "None")),
+				admin));
+		assertThrows(NameTaken.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"), ChoiceEdit.add("LITIGATION")), admin));
+		// A choice named twice
+		assertThrows(HealdanRuleException.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), admin));
+		assertEquals(PRIVILEGE, find("privilege").choices());
+		assertEquals(recorded, events().size());
+
+		// A change of case is a rename
+		properties.edit("privilege", "Privilege",
+				List.of(new ChoiceEdit("None", "NONE"), ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")),
+				admin);
+		assertEquals(List.of("NONE", "Legal Advice", "Litigation"), find("privilege").choices());
+		assertEquals(List.of("Open", "None"), find("status").choices());
+	}
+
+	/** Review Focus 2: a choice held only in the Trash can't be removed, and the refusal says so */
+	@Test
+	public void testAHeldChoiceCantBeRemovedTrashIncluded() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		Document trashed = createWith(correspondence, "t.txt", Map.of("privilege", "Legal Advice"));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+		setFolderValue(template, "privilege", "Litigation");
+		int recorded = events().size();
+
+		InUse inTrash = assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")), admin));
+		assertEquals(new WordUse(0, 0, 0, 1), inTrash.use());
+		assertEquals("Choice Legal Advice of Privilege can't be removed: 1 item in the Trash holds it.",
+				inTrash.getMessage());
+		InUse byFolder = assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), admin));
+		assertEquals(new WordUse(0, 1, 0, 0), byFolder.use());
+		assertEquals(PRIVILEGE, find("privilege").choices());
+		assertEquals(recorded, events().size());
+
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")),
+				admin);
+		assertEquals(List.of("Legal Advice", "Litigation"), find("privilege").choices());
+		// Its name can come back
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation"),
+				ChoiceEdit.add("None")), admin);
+		assertEquals(PRIVILEGE.size(), find("privilege").choices().size());
+	}
+
+	/** Review Focus 2: a choice no list offers and nothing holds can't be filed, as a Class can't */
+	@Test
+	public void testAChoiceNoListOffersIsRefusedWhereAStoreBringsIt() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+
+		refusedOn("privilege", () -> createWith(correspondence, "ghost.txt", Map.of("privilege", "Ghost")));
+		assertEquals(0, documentsNamed("ghost.txt"));
+		Document edited = createWith(correspondence, "edited.txt", Map.of("privilege", "None"));
+		refusedOn("privilege", () -> edit(edited, Map.of("privilege", "Ghost")));
+		assertEquals("None", text(reload(edited), "privilege"));
+		Folder folder = fx.folder(documents, "Ghostly");
+		refusedOn("privilege", () -> setFolderValue(folder, "privilege", "Ghost"));
+
+		// A word the firm still holds is no new word; one left as it was isn't checked
+		jdbc.update("update ld_folder_ext set ld_stringvalue = 'Legacy' where ld_folderid = ? and ld_name = 'privilege'",
+				folder.getId());
+		CacheEvictor.get().evictFolders(List.of(folder.getId()));
+		Document inherits = createWith(folder, "inherits.txt", Map.of());
+		assertEquals("Legacy", text(reload(inherits), "privilege"));
+		edit(inherits, Map.of(HealdanConstants.ATTR_COMMENTS, "Seen"));
+		assertEquals("Legacy", text(reload(inherits), "privilege"));
+
+		// A renamed choice is followed while remembered, refused after a restart
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"),
+				new ChoiceEdit("Litigation", "Disputes")), admin);
+		Document followed = createWith(correspondence, "followed.txt", Map.of("privilege", "Litigation"));
+		assertEquals("Disputes", text(reload(followed), "privilege"));
+		ListWordsTestHooks.forgetRenames();
+		refusedOn("privilege", () -> createWith(correspondence, "stale.txt", Map.of("privilege", "Litigation")));
+	}
+
+	/**
+	 * The check of a store's choices reads the template its caller holds, the one just stamped on the object, not the
+	 * profile's again on every store (final review of Phase 3, item 14)
+	 */
+	@Test
+	public void testAStoresChoicesAreCheckedAgainstTheTemplateItsCallerHolds() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		Document vo = documentVO(correspondence, "given.txt");
+		vo.setValue("privilege", "Ghost");
+		Template held = ProfileSchema.get().template();
+
+		refusedOn("privilege", () -> ListWords.get().checkChoices(vo, held, name -> null, correspondence.getId()));
+		// A template with no List property brings nothing to check
+		ListWords.get().checkChoices(vo, new Template(), name -> null, correspondence.getId());
+	}
+
+	/** Review Focus 2: a filing that comes during a choice's rename waits for it, then files the new word */
+	@Test(timeout = 120_000)
+	public void testAFilingBehindAChoiceRenameEndsWithTheNewWord() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		CountDownLatch held = new CountDownLatch(1);
+		CountDownLatch go = new CountDownLatch(1);
+		CountDownLatch writeWaits = new CountDownLatch(1);
+		CustomProperties.beforeCommit = () -> {
+			held.countDown();
+			await(go);
+		};
+		ListWordsTestHooks.onBusyShare(writeWaits::countDown);
+		Future<?> renaming = pool.submit(() -> properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"),
+				ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "Disputes")), admin));
+		try {
+			assertTrue(held.await(30, TimeUnit.SECONDS));
+			CustomProperties.beforeCommit = null;
+			Future<Document> filing = pool.submit(
+					() -> create(correspondence, "racing.txt", Map.of("privilege", "Litigation")));
+			assertTrue("The filing didn't wait for the rename", writeWaits.await(30, TimeUnit.SECONDS));
+			assertFalse(filing.isDone());
+			go.countDown();
+			renaming.get(60, TimeUnit.SECONDS);
+			Document filed = filing.get(60, TimeUnit.SECONDS);
+			awaitAsyncWork();
+			assertEquals("Disputes", text(reload(filed), "privilege"));
+		} finally {
+			go.countDown();
+		}
+	}
+
+	// Removing
+
+	@Test
+	public void testRemoveIsRefusedWhileAnythingHoldsAValue() throws Exception {
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		Document holder = createWith(correspondence, "fee.txt", Map.of(fee.name(), 12.5));
+		setFolderValue(template, "privilege", "None");
+		int recorded = events().size();
+
+		InUse byDocument = assertThrows(InUse.class, () -> properties.remove(fee.name(), admin));
+		assertEquals(new WordUse(1, 0, 0, 0), byDocument.use());
+		assertEquals("Property Fee can't be removed: 1 document holds it.", byDocument.getMessage());
+		InUse byFolder = assertThrows(InUse.class, () -> properties.remove("privilege", admin));
+		assertEquals(new WordUse(0, 1, 0, 0), byFolder.use());
+		documentDao.delete(holder.getId(), documentHistory(admin));
+		InUse inTrash = assertThrows(InUse.class, () -> properties.remove(fee.name(), admin));
+		assertEquals(new WordUse(0, 0, 0, 1), inTrash.use());
+		assertEquals(recorded, events().size());
+		assertNotNull(ProfileSchema.get().template().getAttribute(fee.name()));
+
+		setFolderValue(template, "privilege", "");
+		properties.remove("privilege", admin);
+
+		assertNull(ProfileSchema.get().template().getAttribute("privilege"));
+		assertNull(profileSet().getAttribute("privilege"));
+		assertEquals(List.of(), AttributeOptionDAO.get().findByAttribute(profileSet().getId(), "privilege"));
+		assertEquals(Long.valueOf(0), jdbc.queryForObject(
+				"select count(*) from hd_local_value where hd_attribute = 'privilege'", Long.class));
+		assertFalse(ProfileSchema.get().inheritable().contains("privilege"));
+		assertEquals(List.of("fee"), properties.list().stream().map(CustomProperty::name).toList());
+		assertEquals("property.removed property Privilege {\"choices\":{\"before\":\"None, Legal Advice, Litigation\","
+				+ "\"after\":null},\"kind\":{\"before\":\"LIST\",\"after\":null},\"label\":{\"before\":\"Privilege\","
+				+ "\"after\":null},\"name\":{\"before\":\"privilege\",\"after\":null}}", events().get(recorded));
+		// Filing goes on
+		createWith(correspondence, "after.txt", Map.of());
+		assertThrows(NotFound.class, () -> properties.remove("privilege", admin));
+		// Its choices are gone for good, so no later store of the set renames them again, and its name stays taken
+		assertEquals(Long.valueOf(0), jdbc.queryForObject(
+				"select count(*) from ld_extoption where ld_attribute = 'privilege'", Long.class));
+		assertEquals("privilege2", properties.add("Privilege", PropertyKind.LIST, List.of("None"), admin).name());
+	}
+
+	// Order
+
+	@Test
+	public void testReordersTheCustomPropertiesAfterTheBuiltInOnes() throws Exception {
+		int lastBuiltIn = ProfileSchema.get().template().getTemplateAttributes().values().stream()
+				.mapToInt(Attribute::getPosition).max().orElseThrow();
+		properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		properties.add("Counterparty", PropertyKind.TEXT, null, admin);
+		properties.add("Review Date", PropertyKind.DATE, null, admin);
+		int recorded = events().size();
+
+		properties.order(List.of("reviewdate", "fee", "counterparty"), admin);
+
+		assertEquals(List.of("reviewdate", "fee", "counterparty"),
+				properties.list().stream().map(CustomProperty::name).toList());
+		assertEquals(lastBuiltIn + 1, ProfileSchema.get().template().getAttribute("reviewdate").getPosition());
+		assertEquals(lastBuiltIn + 3, ProfileSchema.get().template().getAttribute("counterparty").getPosition());
+		assertEquals("property.reordered property null {\"order\":{\"before\":\"Fee, Counterparty, Review Date\","
+				+ "\"after\":\"Review Date, Fee, Counterparty\"}}", events().get(recorded));
+
+		assertThrows(HealdanRuleException.class, () -> properties.order(List.of("fee", "counterparty"), admin));
+		assertThrows(HealdanRuleException.class,
+				() -> properties.order(List.of("fee", "fee", "counterparty"), admin));
+		properties.order(List.of("reviewdate", "fee", "counterparty"), admin);
+		assertEquals(recorded + 1, events().size());
+	}
+
+	// Built in
+
+	/** Review Focus 1 and 2: nothing here takes a built-in property's name, and the seeds' attributes stay as they were */
+	@Test
+	public void testNoCallTouchesABuiltInProperty() throws Exception {
+		Map<String, Attribute> before = builtInSnapshot();
+		List<String> classes = ProfileSchema.get().classOptions();
+
+		for (String name : ProfileSchema.get().builtIn()) {
+			assertThrows(name, BuiltIn.class, () -> properties.edit(name, "Other", null, admin));
+			assertThrows(name, BuiltIn.class, () -> properties.edit(name, "Other", List.of(ChoiceEdit.add("X")), admin));
+			assertThrows(name, BuiltIn.class, () -> properties.remove(name, admin));
+			assertThrows(name, BuiltIn.class, () -> properties.order(List.of(name), admin));
+		}
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		assertThrows(BuiltIn.class, () -> properties.order(List.of("privilege", HealdanConstants.ATTR_CLIENT, "fee"),
+				admin));
+		properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("None"), new ChoiceEdit("Litigation", "Disputes")),
+				admin);
+		properties.order(List.of("privilege", "fee"), admin);
+		properties.remove(fee.name(), admin);
+		properties.remove("privilege", admin);
+
+		assertEquals(before, builtInSnapshot());
+		assertEquals(classes, ProfileSchema.get().classOptions());
+		assertEquals(List.of(), properties.list());
+	}
+
+	@Test
+	public void testBuiltInListsEachOfTheProfilesOwnWithWhereItsValueComesFrom() throws Exception {
+		List<BuiltInProperty> builtIn = properties.builtIn();
+
+		assertEquals(ProfileSchema.get().builtIn(), builtIn.stream().map(BuiltInProperty::name).toList());
+		Map<String, String> sources = new LinkedHashMap<>();
+		builtIn.forEach(p -> sources.put(p.name(), p.source()));
+		assertEquals(BuiltInProperty.SOURCE_MATTER, sources.get(HealdanConstants.ATTR_CLIENT));
+		assertEquals(BuiltInProperty.SOURCE_MATTER, sources.get(HealdanConstants.ATTR_MATTER));
+		assertEquals(BuiltInProperty.SOURCE_CLASS, sources.get(HealdanConstants.ATTR_DOCCLASS));
+		assertEquals(BuiltInProperty.SOURCE_SUBCLASS, sources.get(HealdanConstants.ATTR_DOCSUBCLASS));
+		assertEquals(BuiltInProperty.SOURCE_FILER, sources.get(HealdanConstants.ATTR_AUTHOR));
+		assertEquals(BuiltInProperty.SOURCE_FILER, sources.get(HealdanConstants.ATTR_TYPIST));
+		assertEquals(BuiltInProperty.SOURCE_TYPED, sources.get(HealdanConstants.ATTR_COMMENTS));
+		assertEquals(BuiltInProperty.SOURCE_LEGACY, sources.get(HealdanConstants.ATTR_LEGACYDOCNUM));
+		assertEquals(BuiltInProperty.SOURCE_EMAIL, sources.get(HealdanConstants.ATTR_EMAILMESSAGEID));
+		assertEquals(BuiltInProperty.SOURCE_EMAIL, sources.get(HealdanConstants.ATTR_EMAILSUBJECT));
+		Template template = ProfileSchema.get().template();
+		for (BuiltInProperty p : builtIn)
+			assertEquals(template.getAttribute(p.name()).getLabel(), p.label());
+		// Every attribute the profile's rules name is a built-in one
+		Template profile = ProfileSchema.get().template();
+		assertTrue(ProfileSchema.get().builtIn().containsAll(profile.getAttributeNames()));
+	}
+
+	/** A change that fails at its end changes nothing: the template, the set, the options and the record */
+	@Test
+	public void testAChangeThatFailsChangesNothing() throws Exception {
+		Map<String, Attribute> before = snapshot();
+		CustomProperties.beforeCommit = () -> {
+			throw new IllegalStateException("The commit fails");
+		};
+
+		assertThrows(IllegalStateException.class, () -> properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin));
+
+		CustomProperties.beforeCommit = null;
+		assertEquals(before, snapshot());
+		assertNull(profileSet().getAttribute("privilege"));
+		assertEquals(List.of(), AttributeOptionDAO.get().findByAttribute(profileSet().getId(), "privilege"));
+		assertEquals(List.of(), events());
+		assertEquals("privilege", properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin).name());
+	}
+
+	// Helpers
+
+	private CustomProperty find(String name) throws Exception {
+		return properties.list().stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();
+	}
+
+	private static AttributeSet profileSet() throws Exception {
+		return AttributeSetDAO.get().findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true);
+	}
+
+	/** @return every attribute of the template as it is now, copied, by name */
+	private static Map<String, Attribute> snapshot() {
+		Map<String, Attribute> copy = new TreeMap<>();
+		ProfileSchema.get().template().getTemplateAttributes().forEach((n, a) -> copy.put(n, new Shape(a)));
+		return copy;
+	}
+
+	/** @return the built-in attributes, of the template and the set, as they are now */
+	private static Map<String, Attribute> builtInSnapshot() throws Exception {
+		Map<String, Attribute> copy = new TreeMap<>();
+		ProfileSchema.get().template().getTemplateAttributes().forEach((n, a) -> {
+			if (ProfileSchema.get().isBuiltIn(n))
+				copy.put(n, new Shape(a));
+		});
+		profileSet().getTemplateAttributes().forEach((n, a) -> copy.put("set." + n, new Shape(a)));
+		return copy;
+	}
+
+	/** An attribute compared by what Settings &gt; Properties could change */
+	private static final class Shape extends Attribute {
+
+		private static final long serialVersionUID = 1L;
+
+		Shape(Attribute attribute) {
+			super(attribute);
+		}
+
+		private List<Object> key() {
+			return java.util.Arrays.asList(getLabel(), getType(), getEditor(), isMandatory(), isReadonly(), isHidden(),
+					isMultiple(), getPosition(), getSetId(), getDependsOn());
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Shape c && key().equals(c.key());
+		}
+
+		@Override
+		public int hashCode() {
+			return key().hashCode();
+		}
+
+		@Override
+		public String toString() {
+			return key().toString();
+		}
+	}
+
+	private static void refusedOn(String field, org.junit.function.ThrowingRunnable call) {
+		Throwable thrown = assertThrows(Throwable.class, call);
+		NotOffered refusal = null;
+		for (Throwable t = thrown; t != null && refusal == null; t = t.getCause())
+			if (t instanceof NotOffered n)
+				refusal = n;
+		assertTrue(String.valueOf(thrown), refusal != null);
+		assertEquals(field, refusal.field());
+		assertTrue(refusal.getMessage(), refusal.getMessage().contains("any more"));
+	}
+
+	private static FieldRefusal assertFields(org.junit.function.ThrowingRunnable call, String... fields) {
+		FieldRefusal refused = assertThrows(FieldRefusal.class, call);
+		List<String> found = new ArrayList<>();
+		refused.fields().forEach(f -> found.add(f.name() + ":" + f.code()));
+		assertEquals(List.of(fields), found);
+		return refused;
+	}
+
+	private static ProfileField field(List<ProfileField> fields, String name) {
+		return fields.stream().filter(f -> f.name().equals(name)).findFirst().orElseThrow();
+	}
+
+	/** Edits through CE's update, as the GUI and the web services do */
+	private void edit(Document document, Map<String, Object> values) throws Exception {
+		Document current = reload(document);
+		Document vo = new Document(current);
+		vo.getAttributes().replaceAll((n, a) -> new Attribute(a));
+		values.forEach(vo::setValue);
+		DocumentManager.get().update(current, vo, documentHistory(admin));
+	}
+
+	private long documentsNamed(String fileName) {
+		return jdbc.queryForObject("select count(*) from ld_document where ld_filename = ?", Long.class, fileName);
+	}
+
+	private Document createWith(Folder folder, String fileName, Map<String, Object> values) throws Exception {
+		Document created = create(folder, fileName, values);
+		awaitAsyncWork();
+		return created;
+	}
+
+	private Document create(Folder folder, String fileName, Map<String, Object> values) throws Exception {
+		Document vo = documentVO(folder, fileName);
+		values.forEach(vo::setValue);
+		return DocumentManager.get().create(content(), vo, documentHistory(admin)).getDocument();
+	}
+
+	/** Edits the folder's value as CE's folder save does, which passes it down */
+	private void setFolderValue(Folder folder, String name, String value) throws Exception {
+		Folder current = reload(folder);
+		current.setValue(name, value);
+		FolderHistory transaction = folderHistory(admin);
+		transaction.setEvent(FolderEvent.CHANGED);
+		folderDao.store(current, transaction);
+	}
+
+	private static String text(Document document, String name) {
+		Attribute attribute = document.getAttribute(name);
+		return attribute != null ? attribute.getStringValue() : null;
+	}
+
+	private static String text(Folder folder, String name) {
+		Attribute attribute = folder.getAttribute(name);
+		return attribute != null ? attribute.getStringValue() : null;
+	}
+
+	private long extRows(String table, String name, String value) {
+		return jdbc.queryForObject("select count(*) from %s where ld_name = ? and ld_stringvalue = ?".formatted(table),
+				Long.class, name, value);
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			if (!latch.await(60, TimeUnit.SECONDS))
+				throw new IllegalStateException("Not released");
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private List<String> events() {
+		return new ArrayList<>(jdbc.query("""
+				select hd_action, hd_targetkind, hd_targetname, hd_detail from hd_admin_event
+				 where hd_area = 'SETTINGS' order by hd_id
+				""", (rs, n) -> "%s %s %s %s".formatted(rs.getString(1), rs.getString(2), rs.getString(3),
+				rs.getString(4))));
+	}
+
+}

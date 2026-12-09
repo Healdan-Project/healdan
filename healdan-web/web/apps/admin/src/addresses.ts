@@ -39,6 +39,8 @@ export const routes = {
   settingsAccess: '/settings/access',
   settingsEmail: '/settings/email',
   settingsDocuments: '/settings/documents',
+  // Its tab in the query (propertiesSearch); a Class's name never in the address
+  settingsProperties: '/settings/properties',
 } as const
 
 /**
@@ -87,6 +89,19 @@ export function reindexHref(kind: ReindexKind, id?: number, matter?: number): st
   if (id !== undefined) params.set('id', String(id))
   if (matter !== undefined) params.set('matter', String(matter))
   return `${ADMIN_BASE}${routes.searchIndex}?${params.toString()}`
+}
+
+/** Settings > Properties' tabs (spec 7.7): Class and Subclass, the one it opens on, Custom Properties and Built In */
+export type PropertiesTab = 'classes' | 'custom' | 'built-in'
+
+/** What Settings > Properties' address holds: the tab open, when it isn't Class and Subclass */
+export interface PropertiesSearch {
+  tab?: Exclude<PropertiesTab, 'classes'>
+}
+
+/** The address's parameters Settings > Properties reads; any other, or a tab that isn't one, is left out */
+export function propertiesSearch(search: Record<string, unknown>): PropertiesSearch {
+  return search.tab === 'custom' || search.tab === 'built-in' ? { tab: search.tab } : {}
 }
 
 /** A client's page, with ADMIN_BASE: the client's id, as one segment */

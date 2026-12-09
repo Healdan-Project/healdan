@@ -32,6 +32,9 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
@@ -122,6 +125,11 @@ public class MatterServiceTest extends AbstractRulesTestCase {
 		setAcl(demo, ace(everyone, READ_ONLY), ace(it, MODIFY));
 		demoDocuments = fx.folder(reload(demo), "Documents");
 		demoInvoices = fx.folder(reload(demoDocuments), "Invoices");
+		// A Class a folder is given is one the list offers
+		long setId = AttributeSetDAO.get().findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true)
+				.getId();
+		for (String docClass : List.of("Financial", "Letters"))
+			AttributeOptionDAO.get().store(new AttributeOption(setId, HealdanConstants.ATTR_DOCCLASS, docClass));
 		editClass(demoInvoices, "Financial");
 		fx.folder(reload(demoInvoices), "Paid");
 		demoSecured = fx.folder(reload(demo), "Secured Documents");
@@ -829,7 +837,7 @@ public class MatterServiceTest extends AbstractRulesTestCase {
 	/**
 	 * Gives a search folder of the template its rule
 	 */
-	private void rule(Folder searchFolder, int days, boolean onlyMine) {
+	private void rule(Folder searchFolder, int days, boolean onlyMine) throws Exception {
 		SearchFolderRuleDAO.get()
 				.save(new SearchFolderRule(searchFolder.getId(), days, onlyMine, SearchFolderRule.Kind.ALL, null, null));
 	}

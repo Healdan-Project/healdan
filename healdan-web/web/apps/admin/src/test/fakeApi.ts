@@ -2146,6 +2146,141 @@ export function settingsRoutes(): Routes {
   }
 }
 
+// Settings > Properties (Stage 2): the Class list with each Class's Subclasses, the custom properties and the built-in
+// ones, as the mockup draws them, and a server that keeps them, so each change answers the page as it is then. Every
+// name here starts properties.
+
+/** A Subclass or a choice: held, unless said otherwise, when documents hold it */
+export function propertiesWord(name: string, documents = 0, held = documents > 0): A['PropertyWord'] {
+  return { name, documents, held }
+}
+
+/** A Class, held when documents hold it unless said otherwise */
+export function propertiesClass(name: string, documents: number, subclasses: A['PropertyWord'][] = [], over: Partial<A['PropertyClass']> = {}): A['PropertyClass'] {
+  return { name, documents, isDefault: false, held: documents > 0, subclasses, ...over }
+}
+
+export const propertiesCorrespondence = propertiesClass('Correspondence', 488, [propertiesWord('Letter In', 171), propertiesWord('Letter Out', 203), propertiesWord('File Note')])
+
+/** The Class list: Docs the default; Research held by nothing; Email held only by an item in the Trash */
+export const propertiesClasses: A['PropertyClass'][] = [
+  propertiesClass('Agreements', 212, [propertiesWord('Lease', 140), propertiesWord('Loan', 72)]),
+  propertiesCorrespondence,
+  propertiesClass('Docs', 391, [], { isDefault: true }),
+  propertiesClass('Email', 0, [], { held: true }),
+  propertiesClass('Pleadings', 53, [propertiesWord('Claim', 20), propertiesWord('Defence', 33)]),
+  propertiesClass('Research', 0),
+]
+
+export const propertiesCustom: A['CustomProperty'][] = [
+  { name: 'counterparty', label: 'Counterparty', kind: 'TEXT', documents: 96, held: true, choices: [] },
+  { name: 'privilege', label: 'Privilege', kind: 'LIST', documents: 31, held: true, choices: [propertiesWord('None', 0), propertiesWord('Legal Advice', 12), propertiesWord('Litigation', 19)] },
+  { name: 'reviewdate', label: 'Review Date', kind: 'DATE', documents: 0, held: false, choices: [] },
+]
+
+export const propertiesBuiltIn: A['BuiltInProperty'][] = [
+  { name: 'client', label: 'Client', source: 'matter' },
+  { name: 'matter', label: 'Matter', source: 'matter' },
+  { name: 'docclass', label: 'Class', source: 'class' },
+  { name: 'docsubclass', label: 'Subclass', source: 'subclass' },
+  { name: 'author', label: 'Author', source: 'filer' },
+  { name: 'comments', label: 'Comments', source: 'typed' },
+  { name: 'legacydocnum', label: 'Old Document Number', source: 'legacy' },
+  { name: 'emailfrom', label: 'From', source: 'email' },
+]
+
+export function propertiesPage(over: Partial<A['PropertiesPage']> = {}): A['PropertiesPage'] {
+  return { classes: propertiesClasses, custom: propertiesCustom, builtIn: propertiesBuiltIn, ...over }
+}
+
+/** The internal name a label makes, as the server makes it, without its number */
+function propertiesSlug(label: string): string {
+  return label.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40) || 'property'
+}
+
+/**
+ * The Properties routes over a page the fake server keeps: each change makes it on the page and answers the page, as the
+ * server does. A Class, a Subclass and a property are named in the query, as the server takes them.
+ */
+export function propertiesRoutes(start: A['PropertiesPage'] = propertiesPage()): Routes & { page: () => A['PropertiesPage'] } {
+  const page: A['PropertiesPage'] = structuredClone(start)
+  type Q = { query?: Record<string, unknown>; body?: unknown }
+  const classOf = (query?: Record<string, unknown>) => page.classes.find((one) => one.name === query?.class)
+  const named = (body: unknown) => String((body as A['PropertyName']).name ?? '').trim()
+  const answer = () => structuredClone(page)
+  const reorder = <T extends { name: string }>(items: T[], names: string[]) => names.map((name) => items.find((one) => one.name === name)!)
+  const choiceWords = (choices: string[] | undefined) => (choices ?? []).map((name) => propertiesWord(name.trim()))
+  return {
+    page: () => page,
+    'GET /v1/admin/properties': answer,
+    'POST /v1/admin/properties/classes': ({ body }: Q) => {
+      page.classes.push(propertiesClass(named(body), 0))
+      return answer()
+    },
+    'PUT /v1/admin/properties/classes': ({ query, body }: Q) => {
+      const one = classOf(query)
+      if (one === undefined) return problem(404, 'not-found')
+      one.name = named(body)
+      return answer()
+    },
+    'DELETE /v1/admin/properties/classes': ({ query }: Q) => {
+      page.classes = page.classes.filter((one) => one.name !== query?.class)
+      return answer()
+    },
+    'PUT /v1/admin/properties/classes/order': ({ body }: Q) => {
+      page.classes = reorder(page.classes, (body as A['PropertyOrder']).names ?? [])
+      return answer()
+    },
+    'POST /v1/admin/properties/subclasses': ({ query, body }: Q) => {
+      classOf(query)?.subclasses.push(propertiesWord(named(body)))
+      return answer()
+    },
+    'PUT /v1/admin/properties/subclasses': ({ query, body }: Q) => {
+      const word = classOf(query)?.subclasses.find((one) => one.name === query?.subclass)
+      if (word === undefined) return problem(404, 'not-found')
+      word.name = named(body)
+      return answer()
+    },
+    'DELETE /v1/admin/properties/subclasses': ({ query }: Q) => {
+      const one = classOf(query)
+      if (one !== undefined) one.subclasses = one.subclasses.filter((word) => word.name !== query?.subclass)
+      return answer()
+    },
+    'PUT /v1/admin/properties/subclasses/order': ({ query, body }: Q) => {
+      const one = classOf(query)
+      if (one !== undefined) one.subclasses = reorder(one.subclasses, (body as A['PropertyOrder']).names ?? [])
+      return answer()
+    },
+    'POST /v1/admin/properties/custom': ({ body }: Q) => {
+      const sent = body as A['NewCustomProperty']
+      const label = (sent.label ?? '').trim()
+      page.custom.push({ name: propertiesSlug(label), label, kind: sent.kind as A['CustomPropertyKind'], documents: 0, held: false, choices: choiceWords(sent.choices) })
+      return answer()
+    },
+    'PUT /v1/admin/properties/custom': ({ query, body }: Q) => {
+      const one = page.custom.find((property) => property.name === query?.name)
+      if (one === undefined) return problem(404, 'not-found')
+      const sent = body as A['CustomPropertyChange']
+      one.label = (sent.label ?? '').trim()
+      if (sent.choices !== undefined)
+        one.choices = sent.choices.map((choice) => {
+          const kept = one.choices.find((word) => word.name === choice.from)
+          const to = (choice.to ?? '').trim()
+          return kept === undefined ? propertiesWord(to) : { ...kept, name: to }
+        })
+      return answer()
+    },
+    'DELETE /v1/admin/properties/custom': ({ query }: Q) => {
+      page.custom = page.custom.filter((property) => property.name !== query?.name)
+      return answer()
+    },
+    'PUT /v1/admin/properties/custom/order': ({ body }: Q) => {
+      page.custom = reorder(page.custom, (body as A['PropertyOrder']).names ?? [])
+      return answer()
+    },
+  }
+}
+
 export interface Call {
   method: string
   path: string

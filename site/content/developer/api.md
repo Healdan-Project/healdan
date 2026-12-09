@@ -2170,9 +2170,72 @@ The routes:
 - **`POST /v1/admin/settings/email/test`**, with no body, is Send Test Email: it sends a plain email to the signed-in
   administrator's own address, as stored now, and answers `{ "to", "sent", "answer" }`, `answer` being what the mail
   server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did. A
-  mail server that doesn't answer within 30 seconds is `sent` false too, its `answer` saying so; the sending goes on
-  alone, and only the server's log hears how it ended.
+  mail server that doesn't answer within 30 seconds is `sent` false too, its `answer` saying so; the sending's thread is
+  interrupted, which ends one blocked on the mail server's connection, and only the server's log hears how it ended.
+  While a sending given up on still runs, another test sends nothing and answers that the last one is still waiting.
   Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
+
+### Properties
+
+The Settings area's routes for the Admin app's [Properties](../../admin/settings/properties/) page: the Class list and each
+Class's Subclasses, the firm's custom properties, and the profile's built-in properties, which can't be changed here.
+Each change is made at once and answers the whole page as it is now (`PropertiesPage`): `classes`, each with `name`,
+`documents` (how many documents not in the Trash hold it), `isDefault`, `held` and its `subclasses`; `custom`, each
+with `name` (its internal name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
+`documents`, `held` and a List's `choices`; and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`,
+`subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`. The
+lists are a firm's option lists, short enough to answer whole.
+
+- **A Class, a Subclass or a custom property is named in the query,** percent-encoded, never in the path: `class`,
+  `subclass` and `name`. A Class's name can hold anything a person types, `/`, `%`, `;`, `?` and `#` among them, which
+  a path segment can't carry: Tomcat refuses an encoded slash, and a semicolon starts a path parameter. A custom
+  property is named by its internal name, which never changes. A query parameter a route needs, missing, is `400`;
+  sent empty, it names nothing, so it's `404`.
+- **`held` says whether anything holds a word or a property's value:** a document or a folder, in the Trash or not,
+  or, for a Class or a Subclass, a search folder's rule. Something held can't be removed, so the Admin app offers
+  Remove only where `held` is false. The counts are of documents not in the Trash.
+- **A rename gives every holder of the old word the new one,** in one transaction: documents and folders (in the
+  Trash too, and workspace templates' folders), search folders' rules and the Default Class. The documents are queued
+  to be indexed again; earlier versions keep the word they were filed under.
+- **The checks** come in the general order. After the `400`s (the body, a null in a list, a member the route doesn't
+  take), a word or property no list has now is `404`; then every field refused is named at once, `422 validation`: a
+  name `required`, `too-long` (over 255 characters) or `invalid`, and `name-taken` for a name another word of the list
+  has, compared trimmed and without case (a Subclass's name can be in one Class only); a custom property's `label` the
+  same, `kind` `required` or `invalid`, and `choices` `required`, `invalid` or `name-taken`. Then the `409`s:
+  `in-use`, with `documents`, `folders`, `searchFolders` and `inTrash`, how many of each hold it, the last being
+  what the lists' counts leave out; `is-default` for the Default Class, which the Firm settings page sets; `built-in` for a
+  custom property's route naming one of the profile's own; `busy` when what the change needs was held throughout its
+  short wait, so nothing changed and the same change can be tried again, its `detail` a sentence to show that says
+  which: people filing, who hold the lists, a save of the settings, which holds the profile's template, or another
+  store of the same row, which came first; and `refused` for an order that isn't the list as it is now.
+- **Each change is recorded** in the Settings area: `class.added`, `class.renamed`, `class.removed` and
+  `class.reordered`; `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and
+  `property.added`, `property.changed`, `property.removed` and `property.reordered`. A rename records how many
+  documents, folders, search folders and items in the Trash followed it. A change that changes nothing isn't recorded.
+- **What the lists mean for the other routes.** A filing, a property change, a folder's values or a search folder's
+  rule that brings a Class, a Subclass or a List's choice no list offers is `422 validation` with the field's code
+  `not-an-option`, on every route; a word documents or folders already hold is kept where nothing new brings it, such
+  as a template's folders copied into a new matter. A Class, Subclass or choice a client read before a rename is taken
+  as the word it was renamed to. A write that comes while a list changes waits for the change, up to 30 seconds, then
+  is `409 refused`, nothing written, and can be sent again.
+
+The routes:
+
+- **`GET /v1/admin/properties`** is the page.
+- **`POST /v1/admin/properties/classes`** with `{ "name" }` is Add Class, at the end of the list;
+  **`PUT /v1/admin/properties/classes?class=`** with `{ "name" }` renames a Class; and
+  **`DELETE /v1/admin/properties/classes?class=`** removes one nothing holds, with its Subclasses.
+- **`POST`, `PUT` and `DELETE /v1/admin/properties/subclasses?class=`** do the same for a Class's Subclasses, the
+  `PUT` and the `DELETE` naming the Subclass in `subclass` too.
+- **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices" }` is Add Property: optional, inherited
+  from folders, its internal name made once from its label. **`PUT /v1/admin/properties/custom?name=`** with
+  `{ "label", "choices" }` is its Edit: `choices` is the whole list as the edit leaves it, each `{ "from", "to" }`,
+  `from` null for a new choice, a choice no `from` names being removed and a renamed one carrying its documents;
+  without `choices` they stay as they are. The kind never changes, and `kind` is `400` there.
+  **`DELETE /v1/admin/properties/custom?name=`** removes one nothing holds a value of.
+- **`PUT /v1/admin/properties/classes/order`**, **`PUT /v1/admin/properties/subclasses/order?class=`** and
+  **`PUT /v1/admin/properties/custom/order`** take `{ "names" }`, every word, or every custom property's internal
+  name, once each, in the new order. Custom properties stay after the built-in ones.
 
 ### Monitoring
 

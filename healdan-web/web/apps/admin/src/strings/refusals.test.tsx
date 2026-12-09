@@ -32,6 +32,13 @@ describe('What an Admin form says of a refusal', () => {
     expect(refusalFor()(problem(409, 'provider-linked', ''))).toBe('People are linked to this provider. Unlink them first.')
   })
 
+  it("says a 409 busy by its own sentence, which names what held the change, the catalogue's when it has none", () => {
+    const saving = 'Settings are being saved just now, so the property wasn\'t changed. Try again in a moment.'
+    expect(ruleSentence(problem(409, 'busy', saving))).toBe(saving)
+    expect(refusalFor()(problem(409, 'busy', saving))).toBe(saving)
+    expect(refusalFor()(problem(409, 'busy', ''))).toBe('People are filing just now, so nothing was changed. Try again in a moment.')
+  })
+
   it('says a check\'s problem by its own message, as New Matter\'s check words it', () => {
     const found = { code: 'store-unreadable', message: "Everyone can't read the Store Regional Office.", fixAction: 'grant-store-read' }
     expect(ruleSentence(found)).toBe(found.message)

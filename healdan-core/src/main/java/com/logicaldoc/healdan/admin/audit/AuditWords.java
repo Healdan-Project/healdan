@@ -187,6 +187,18 @@ public final class AuditWords {
 		// Settings: the target's name is the page's
 		words("settings.changed", "Changed settings");
 		words("settings.next-document-number-raised", "Raised the next document number");
+		words("class.added", "Added a Class");
+		words("class.renamed", "Renamed a Class");
+		words("class.removed", "Removed a Class");
+		words("class.reordered", "Changed the order of the Classes");
+		words("subclass.added", "Added a Subclass");
+		words("subclass.renamed", "Renamed a Subclass");
+		words("subclass.removed", "Removed a Subclass");
+		words("subclass.reordered", "Changed the order of a Class's Subclasses");
+		words("property.added", "Added a custom property");
+		words("property.changed", "Changed a custom property");
+		words("property.removed", "Removed a custom property");
+		words("property.reordered", "Changed the order of the custom properties");
 		// Monitoring
 		words("error.resolved", "Marked an error resolved");
 		words("error.reopened", "Marked an error unresolved");

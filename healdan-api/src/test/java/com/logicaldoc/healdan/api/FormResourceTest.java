@@ -14,6 +14,10 @@ import org.junit.Before;
 import org.junit.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
+import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
@@ -125,6 +129,9 @@ public class FormResourceTest extends ApiTestCase {
 	public void testInheritedFromAFolder() throws Exception {
 		Folder sub = fx.folder(documents, "Sub");
 		Folder current = FolderDAO.get().findById(documents.getId(), true);
+		// A Class a folder is given is one the list offers
+		AttributeOptionDAO.get().store(new AttributeOption(AttributeSetDAO.get()
+				.findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true).getId(), "docclass", "Letters"));
 		current.setValue("docclass", "Letters");
 		FolderHistory transaction = fx.folderHistory(fx.admin());
 		transaction.setEvent(FolderEvent.CHANGED);

@@ -18,7 +18,11 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Permission;
+import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 
@@ -39,6 +43,10 @@ public class DeleteTreeCacheTest extends AbstractRulesTestCase {
 	@Test
 	public void testDeleteThenReadThenRestoreKeepsProfileAndPermissions() throws Exception {
 		Folder letters = fx.folder(correspondence, "Letters");
+		// A Class a store brings is one the list offers (Admin app Stage 2, Review Focus 2)
+		AttributeOptionDAO.get().store(new AttributeOption(AttributeSetDAO.get()
+				.findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true).getId(),
+				HealdanConstants.ATTR_DOCCLASS, "Letters"));
 		Document vo = documentVO(letters, "letter.eml.txt");
 		vo.setValue(HealdanConstants.ATTR_DOCCLASS, "Letters");
 		vo.setValue(HealdanConstants.ATTR_EMAILSUBJECT, "Demo plan");

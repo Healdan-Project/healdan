@@ -276,7 +276,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   its own screens and in the shell's shared components alike. Outside React, `messageFor(error, catalogue?)` does the
   same.
 - **Refusals.** Every form and dialog says a refusal through `useRefusalFor()`, in `strings/refusals.ts`: the rule's own
-  sentence, which Healdan writes to be shown as it is, when the refusal carries one (a `409 refused`'s `detail`, or the
+  sentence, which Healdan writes to be shown as it is, when the refusal carries one (the `detail` of a `409 refused`,
+  of Sign-In's `provider-linked` and `not-linked`, or of Properties' `busy`, which says what held the change; or the
   `message` of a problem a check found, `MatterProblem` or `TemplateProblem`), drawn as text; otherwise the catalogue's
   message for the problem's code. A `422 validation` names its fields, which the form shows beside them, in the
   catalogue's words for each code (the shell's `fieldErrors`). The one exception is a Settings page's `422` and

@@ -173,6 +173,22 @@ public class SettingsSave {
 		}
 	}
 
+	/**
+	 * Runs work that changes what a page's checks read, under the lock every save takes, so no save checks or writes
+	 * meanwhile: Settings &gt; Properties' rename or removal of a Class, which a Firm save's Default Class names. A save
+	 * that began before it waits, and checks again in its own transaction ({@link Step}).
+	 *
+	 * @param <T> what the work returns
+	 * @param work the work, which opens its own transaction
+	 * @return what it returns
+	 * @throws PersistenceException what it throws
+	 */
+	public <T> T alone(Transactions.Work<T> work) throws PersistenceException {
+		synchronized (lock) {
+			return work.run();
+		}
+	}
+
 	/** Puts the replaced rows back, each only where it still holds this save's value */
 	private void putBack(String page, Map<String, String> written, Map<String, String> replaced)
 			throws PersistenceException {

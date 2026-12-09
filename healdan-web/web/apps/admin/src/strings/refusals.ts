@@ -6,12 +6,15 @@ import { ApiError } from '@healdan/api'
 import { useMessageFor } from '@healdan/shell'
 import { t } from './index'
 
-/** The problems whose `detail` is a rule's sentence: `refused`, and the Sign-In rules' own codes, which say which change */
-const RULE_CODES: readonly string[] = ['refused', 'provider-linked', 'not-linked']
+/**
+ * The problems whose `detail` is a rule's sentence: `refused`, the Sign-In rules' own codes, which say which change, and
+ * Settings › Properties' `busy`, which says what held the change (people filing, or a save of the settings)
+ */
+const RULE_CODES: readonly string[] = ['refused', 'provider-linked', 'not-linked', 'busy']
 
 /**
  * The rule's own sentence a refusal carries, which Healdan writes to be shown as it is (P2-R12), or undefined when it
- * carries none: the `detail` of a `409 refused`, `provider-linked` or `not-linked`, and the `message` of a problem a
+ * carries none: the `detail` of a `409 refused`, `provider-linked`, `not-linked` or `busy`, and the `message` of a problem a
  * check found (`MatterProblem`, `TemplateProblem`). The only other server text shown is each field's `detail` of a
  * Settings page's `422 validation` and Raise…'s, a rule's sentence shown beside its field (`settings/checks.ts`'
  * `fieldSentences`); nothing else the server says is ever shown, and an ordinary Error's message never is.

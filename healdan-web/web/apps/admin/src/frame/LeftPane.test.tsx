@@ -36,7 +36,7 @@ async function renderPane(nav: readonly NavGroup[], routes: Routes = {}) {
 }
 
 describe('The left pane', () => {
-  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, Firm, Passwords and Sessions, Email and Documents under Settings, and the Classic Interface at its foot', async () => {
+  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, Firm, Passwords and Sessions, Email, Documents and Properties under Settings, and the Classic Interface at its foot', async () => {
     // Nothing needs attention, so no entry has a count
     const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const links = within(pane()).getAllByRole('link')
@@ -59,6 +59,7 @@ describe('The left pane', () => {
       ['Passwords and Sessions', '/admin/settings/access'],
       ['Email', '/admin/settings/email'],
       ['Documents', '/admin/settings/documents'],
+      ['Properties', '/admin/settings/properties'],
       ['Classic Interface', '/frontend.jsp'],
     ])
     expect(within(pane()).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Firm', 'People', 'Storage', 'Search', 'Monitoring', 'Settings'])
@@ -97,11 +98,12 @@ describe('The left pane', () => {
   })
 
   it('names the Settings pages, and marks the open one, as it marks a list\'s entry', async () => {
-    expect(['/admin/settings/firm', '/admin/settings/access', '/admin/settings/email', '/admin/settings/documents'].map((path) => screenAt(path))).toEqual([
+    expect(['/admin/settings/firm', '/admin/settings/access', '/admin/settings/email', '/admin/settings/documents', '/admin/settings/properties'].map((path) => screenAt(path))).toEqual([
       'Firm',
       'Passwords and Sessions',
       'Email',
       'Documents',
+      'Properties',
     ])
     await renderApp('/settings/email')
     const settings = within(pane()).getByRole('region', { name: 'Settings' })

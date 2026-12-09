@@ -1,0 +1,120 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { ApiError, type adminComponents, type Api } from '@healdan/api'
+import { ASK_ON_RETURN, useApi } from '@healdan/shell'
+import { adminKey } from '../queries'
+import { settingsKeys } from '../settings/queries'
+import { plural, t } from '../strings'
+import { workspaceKeys } from '../workspace/queries'
+
+type A = adminComponents['schemas']
+
+/** The page's key, under the route's own segments (adminKey) */
+export const propertiesKeys = {
+  page: adminKey('/v1/admin/properties'),
+}
+
+/**
+ * Settings > Properties: the Classes with their Subclasses, the custom properties and the built-in ones, asked again each
+ * time the window comes back, so another administrator's change shows
+ */
+export function useProperties() {
+  const api = useApi()
+  return useQuery({
+    queryKey: propertiesKeys.page,
+    queryFn: ({ signal }) => api.get<A['PropertiesPage']>('/v1/admin/properties', undefined, { signal }),
+    meta: ASK_ON_RETURN,
+  })
+}
+
+/** The routes a change goes to */
+export type PropertiesPath =
+  | '/v1/admin/properties/classes'
+  | '/v1/admin/properties/classes/order'
+  | '/v1/admin/properties/subclasses'
+  | '/v1/admin/properties/subclasses/order'
+  | '/v1/admin/properties/custom'
+  | '/v1/admin/properties/custom/order'
+
+/** What names the Class, the Subclass or the property a change acts on: always the query, never the path */
+export type PropertiesQuery = { class?: string; subclass?: string; name?: string }
+
+/**
+ * A change, made at once: sent, then the page it answers put where it's read, after any read on its way is cancelled,
+ * so an older answer can't land over it. Firm Settings' Classes, which the Default Class is chosen from, are asked again,
+ * as a rename or a removal changes them, and so are the Workspace Editor's folder properties (their values, Classes and
+ * choices) and search folders' rules, which name the words too; a folder's access names none. A refusal of a Remove that met a holder the page didn't show, or any `409` or
+ * `404`, makes the page read again, as it no longer says what holds what. Gives back the page.
+ */
+export async function changeProperties(
+  api: Api,
+  queryClient: QueryClient,
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: PropertiesPath,
+  body?: object,
+  query?: PropertiesQuery,
+): Promise<A['PropertiesPage']> {
+  try {
+    const page = await api.send<A['PropertiesPage']>(method, path, body, query)
+    await queryClient.cancelQueries({ queryKey: propertiesKeys.page, exact: true })
+    queryClient.setQueryData(propertiesKeys.page, page)
+    void queryClient.invalidateQueries({ queryKey: settingsKeys.firm })
+    void queryClient.invalidateQueries({ queryKey: workspaceKeys.folders, predicate: ({ queryKey }) => queryKey[3] === 'properties' })
+    void queryClient.invalidateQueries({ queryKey: workspaceKeys.searchFolders })
+    return page
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 409 || error.status === 404)) void queryClient.invalidateQueries({ queryKey: propertiesKeys.page })
+    throw error
+  }
+}
+
+/** What an `in-use` refusal says holds the word: how many of each, the Trash's apart */
+interface Holders {
+  documents?: unknown
+  folders?: unknown
+  searchFolders?: unknown
+  inTrash?: unknown
+}
+
+const count = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0)
+
+/**
+ * A Remove's refusal as the page says it: an `in-use` one, which a holder the page didn't show met, as a sentence that
+ * names how many of each kind hold the word, the items in the Trash among them, which the list's counts leave out (spec
+ * 7.7), given as a problem a check found (`{ code, message }`), which Refusal draws as it is; any other as it came.
+ */
+export function inUseOf(error: unknown, name: string): unknown {
+  if (!(error instanceof ApiError) || error.code !== 'in-use') return error
+  const holders = (error.body ?? {}) as Holders
+  const parts = (
+    [
+      ['admin.settings.properties.holders.documents', count(holders.documents)],
+      ['admin.settings.properties.holders.folders', count(holders.folders)],
+      ['admin.settings.properties.holders.searchFolders', count(holders.searchFolders)],
+      ['admin.settings.properties.holders.inTrash', count(holders.inTrash)],
+    ] as const
+  )
+    .filter(([, n]) => n > 0)
+    .map(([key, n]) => plural(key, n))
+  if (parts.length === 0) return error
+  // "1 folder and 2 items in the Trash", as the server's own sentence joins them
+  const holderList = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`
+  return { code: 'in-use', message: t('admin.settings.properties.inUse', { name, holders: holderList }) }
+}
+
+/** A custom property's kind, as the page names it */
+export function kindLabel(kind: A['CustomPropertyKind']): string {
+  return t(`admin.settings.properties.kind.${kind}`)
+}
+
+export const KINDS: A['CustomPropertyKind'][] = ['TEXT', 'NUMBER', 'DATE', 'YES_NO', 'LIST', 'PERSON']
+
+/** The longest a name may be, in characters as the server counts them (code points): ClassOptions.MAX_LENGTH */
+export const NAME_MAX = 235
+
+/** Whether a name is longer than the server takes */
+export function tooLong(name: string): boolean {
+  return [...name.trim()].length > NAME_MAX
+}

@@ -68,6 +68,8 @@ public class PropagationTest extends AbstractRulesTestCase {
 				true);
 		AttributeOptionDAO options = AttributeOptionDAO.get();
 		options.store(new AttributeOption(set.getId(), CLASS, "Letters"));
+		// A Class a store brings is one the list offers (Admin app Stage 2, Review Focus 2)
+		options.store(new AttributeOption(set.getId(), CLASS, "Financial"));
 		options.store(new AttributeOption(set.getId(), SUBCLASS, "Sub1", "Letters"));
 		options.store(new AttributeOption(set.getId(), SUBCLASS, "Sub2", "Docs"));
 	}

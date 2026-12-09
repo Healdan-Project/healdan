@@ -49,8 +49,9 @@ none is refused, and says so), through the saved settings, not what's on the scr
 unsaved it's greyed out, and says to save or discard the change first. Healdan then says "Sent a test email to" your address, "Check that it arrived.", or that it wasn't
 sent, followed by what the mail server answered, with any stored password or secret in it shown as `[hidden]`. A mail
 server that doesn't answer within 30 seconds, as when **Security** doesn't match the port or a firewall drops the
-connection, gets "The mail server didn't answer within 30 seconds. Check the server, port and security." While
-that test is still waiting, another press sends nothing and says the last test email is still waiting. Until
+connection, gets "The mail server didn't answer within 30 seconds. Check the server, port and security." Healdan then
+stops waiting for that server, so the next press tries again; in the rare case where the sending can't be stopped, while
+it still waits another press sends nothing and says the last test email is still waiting. Until
 outgoing email counts as set up, it says "Outgoing email isn't set up yet. Save a mail server and a From address
 first." and sends nothing. A test isn't recorded in the Audit Trail.
 

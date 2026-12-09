@@ -48,6 +48,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.support.DbSnapshot;
@@ -151,6 +153,51 @@ public class PropertiesResourceTest extends ApiTestCase {
 		assertEquals(cleared.toString(), 200, cleared.status());
 		assertInherited(field(cleared, CLASS), "Memos");
 		assertEquals(Set.of(), LocalValueDAO.get().locals(LocalValueDAO.DOCUMENT, d.getId()));
+	}
+
+	/**
+	 * Review finding 3: a client that read the lists before a rename sends the old words, which the API follows, so
+	 * the Subclass isn't refused as outside its Class; after a restart, which forgets the renames, the old word is
+	 * refused on its field
+	 */
+	@Test
+	public void testOldWordsAClientReadBeforeARenameAreFollowed() throws Exception {
+		Document d = file("r.docx");
+		String token = signIn(clerk);
+		ClassOptions.get().renameClass("Letters", "Mail", boss);
+
+		ApiResponse patched = patch(properties(d)).token(token).json(values(CLASS, "Letters", SUBCLASS, "Sub1"))
+				.send();
+
+		assertEquals(patched.toString(), 200, patched.status());
+		assertEquals("Mail", field(patched, CLASS).path("value").textValue());
+		assertEquals("Sub1", field(patched, SUBCLASS).path("value").textValue());
+
+		ListWordsTestHooks.forgetRenames();
+		assertRefused(file("s.docx"), token, values(CLASS, "Letters"), List.of("docclass not-an-option"));
+	}
+
+	/** A custom List's choice a client read before its rename is followed too, as a Class is */
+	@Test
+	public void testAChoiceAClientReadBeforeARenameIsFollowed() throws Exception {
+		com.logicaldoc.healdan.admin.properties.CustomProperties custom = com.logicaldoc.healdan.admin.properties.CustomProperties
+				.get();
+		custom.add("Privilege", com.logicaldoc.healdan.admin.properties.PropertyKind.LIST,
+				List.of("None", "Litigation"), boss);
+		Document d = file("r.docx");
+		String token = signIn(clerk);
+		custom.edit("privilege", "Privilege",
+				List.of(com.logicaldoc.healdan.admin.properties.ChoiceEdit.keep("None"),
+						new com.logicaldoc.healdan.admin.properties.ChoiceEdit("Litigation", "Disputes")),
+				boss);
+
+		ApiResponse patched = patch(properties(d)).token(token).json(values("privilege", "Litigation")).send();
+
+		assertEquals(patched.toString(), 200, patched.status());
+		assertEquals("Disputes", field(patched, "privilege").path("value").textValue());
+
+		ListWordsTestHooks.forgetRenames();
+		assertRefused(file("s.docx"), token, values("privilege", "Litigation"), List.of("privilege not-an-option"));
 	}
 
 	@Test

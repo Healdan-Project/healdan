@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.properties;
+
+import java.util.List;
+
+/**
+ * A property the firm added to the profile, as Settings &gt; Properties shows it.
+ *
+ * @param name its internal name, the attribute's, made once from the first label and never changed
+ * @param label the name people see, which can change
+ * @param kind what it holds, which never changes
+ * @param choices a List's choices, in their order; empty for any other kind
+ * @param documentsWithValue how many documents not in the Trash hold a value of it (shortcuts aside), set on the
+ *        document or inherited from its folder
+ * @param held true if a document or folder holds a value of it, of any type, in the Trash or not, so it can't be
+ *        removed ({@link InUse})
+ */
+public record CustomProperty(String name, String label, PropertyKind kind, List<String> choices,
+		long documentsWithValue, boolean held) {
+
+	public CustomProperty {
+		choices = List.copyOf(choices);
+	}
+}

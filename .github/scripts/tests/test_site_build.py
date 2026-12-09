@@ -374,7 +374,7 @@ class SiteBuild(unittest.TestCase):
 
     # The demo stack and docs gaps, PR 4
 
-    ADMIN_SYSTEM_PAGES = {"property-templates": "Property Templates", "interface-settings": "Interface Settings",
+    ADMIN_SYSTEM_PAGES = {"interface-settings": "Interface Settings",
                           "search-and-indexing": "Search and Indexing", "outgoing-email": "Outgoing Email",
                           "webdav-cmis-and-web-services": "WebDAV, CMIS and Web Services",
                           "scheduled-tasks": "Scheduled Tasks", "system-information": "System Information",
@@ -436,6 +436,14 @@ class SiteBuild(unittest.TestCase):
         for slug, title in self.USER_GAP_PAGES.items():
             page = self.html(f"/user/{slug}/")
             self.assertEqual(f"{title} – Healdan Documentation", self.text(page, "title"), slug)
+
+    def test_property_templates_page_redirects_to_properties(self):
+        # The Admin app's Properties replaced LogicalDOC's template editor for the Healdan profile (Admin app Stage 2),
+        # and old links to the page that described that editor land on Properties
+        page = self.html("/admin/system/property-templates/")
+        self.assertIn(f"url={BASE_URL}admin/settings/properties/", page)
+        self.assertEqual("Properties – Healdan Documentation",
+                         self.text(self.html("/admin/settings/properties/"), "title"))
 
     def test_dropbox_page_redirects_to_downloading(self):
         # Healdan hides Dropbox (the hide-dropbox seed), and old links to its page land on Downloading Documents
