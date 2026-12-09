@@ -7,16 +7,22 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.matter.NumberingMode;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.ProfileTemplateLock;
 import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * The rules of Healdan's own settings that both the Classic Interface's Healdan Settings
@@ -240,19 +246,35 @@ public final class SettingRules {
 		return null;
 	}
 
+	/** What a save that found the profile's template taken throughout its short wait says */
+	public static final String TEMPLATE_BUSY = "The properties are being changed just now, so the settings weren't "
+			+ "saved. Try again in a moment.";
+
 	/**
 	 * Labels the profile's matter attribute with the singular matter label, as a saved label asks. In the caller's
-	 * transaction, if one is open.
+	 * transaction, if one is open, else in one of its own. A label that's the one stored changes nothing and takes
+	 * nothing. Another changes the template as stored: the template's row is taken first ({@link ProfileTemplateLock}),
+	 * as a custom property's change takes it, and the template read after it, so neither store loses the other's change.
 	 *
 	 * @param label the singular label
+	 * @throws HealdanRuleException ({@link #TEMPLATE_BUSY}) if a change of the properties held the template throughout
+	 *         the short wait; nothing changed
 	 * @throws PersistenceException error at data layer
 	 */
 	public static void labelMatterAttribute(String label) throws PersistenceException {
-		Template template = ProfileSchema.get().template();
-		Attribute matter = template.getAttribute(HealdanConstants.ATTR_MATTER);
-		if (matter != null && !label.equals(matter.getLabel())) {
-			matter.setLabel(label);
-			TemplateDAO.get().store(template);
-		}
+		Attribute now = ProfileSchema.get().template().getAttribute(HealdanConstants.ATTR_MATTER);
+		if (now == null || label.equals(now.getLabel()))
+			return;
+		Transactions.run(new TransactionTemplate(Context.get(PlatformTransactionManager.class)), () -> {
+			if (!ProfileTemplateLock.get().tryHold())
+				throw new HealdanRuleException(TEMPLATE_BUSY);
+			Template template = ProfileSchema.get().template();
+			Attribute matter = template.getAttribute(HealdanConstants.ATTR_MATTER);
+			if (matter != null && !label.equals(matter.getLabel())) {
+				matter.setLabel(label);
+				TemplateDAO.get().store(template);
+			}
+			return null;
+		});
 	}
 }

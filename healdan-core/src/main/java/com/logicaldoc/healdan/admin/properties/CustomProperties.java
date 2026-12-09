@@ -45,8 +45,7 @@ import com.logicaldoc.healdan.admin.FieldRefusal.Field;
 import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
-import com.logicaldoc.healdan.setting.HealdanSettings;
-import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.healdan.profile.ProfileTemplateLock;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
@@ -128,7 +127,7 @@ public class CustomProperties {
 
 	private final SettingsSave settingsSave;
 
-	private final CacheEvictor evictor;
+	private final ProfileTemplateLock templateLock;
 
 	private final TransactionTemplate transactions;
 
@@ -136,14 +135,14 @@ public class CustomProperties {
 
 	@Autowired
 	public CustomProperties(ProfileSchema schema, ListWords words, WordRows rows, AdminEvents events,
-			SettingsSave settingsSave, CacheEvictor evictor, PlatformTransactionManager transactionManager,
+			SettingsSave settingsSave, ProfileTemplateLock templateLock, PlatformTransactionManager transactionManager,
 			DataSource dataSource) {
 		this.schema = schema;
 		this.words = words;
 		this.rows = rows;
 		this.events = events;
 		this.settingsSave = settingsSave;
-		this.evictor = evictor;
+		this.templateLock = templateLock;
 		this.transactions = new TransactionTemplate(transactionManager);
 		this.jdbc = new JdbcTemplate(dataSource);
 	}
@@ -567,20 +566,17 @@ public class CustomProperties {
 
 	/**
 	 * A change: under Settings' lock, which a Settings &gt; Firm save takes to store the matter's label in the same
-	 * template; one transaction, under the lists' lock, taken first; then the template's row, so a store of it that
-	 * another change began first (LogicalDOC's own editor) ends before the work reads it, and one that comes later waits
-	 * for this commit, as two stores of one read would lose the first's change (review finding M7). The template is
-	 * read afresh after the lock, never from the second-level cache.
+	 * template; one transaction, under the lists' lock, taken first; then the template's row ({@link ProfileTemplateLock},
+	 * tried, never waited for), which every Healdan writer of the template takes before it reads it, as two stores of one
+	 * read would lose the first's change (review finding M7). Either lock held by another throughout its short wait is
+	 * {@link Busy}, nothing changed.
 	 */
 	private void change(Transactions.Work<Void> work) throws PersistenceException {
 		settingsSave.alone(() -> Transactions.run(transactions, () -> {
 			if (!words.tryHoldForChange())
 				throw new Busy();
-			Long templateId = HealdanSettings.get().profileTemplateId();
-			if (templateId != null) {
-				jdbc.queryForList("select ld_id from ld_template where ld_id = ? for update", Long.class, templateId);
-				evictor.evictTemplates(List.of(templateId));
-			}
+			if (!templateLock.tryHold())
+				throw new Busy();
 			work.run();
 			Runnable seam = beforeCommit;
 			if (seam != null)

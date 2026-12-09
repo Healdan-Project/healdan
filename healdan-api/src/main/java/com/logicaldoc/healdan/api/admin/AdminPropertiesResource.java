@@ -228,8 +228,9 @@ public class AdminPropertiesResource {
 	@Path("subclasses/order")
 	@Consumes(MediaType.APPLICATION_JSON)
 	public PropertiesPage orderSubclasses(@QueryParam("class") String docClass, OrderBody body) {
-		List<String> names = order(body);
+		// The query's 400 before the order's 422
 		named(docClass, "class", "Class");
+		List<String> names = order(body);
 		User actor = caller();
 		return change("Can't reorder the Subclasses", () -> classes().orderSubclasses(docClass, names, actor));
 	}

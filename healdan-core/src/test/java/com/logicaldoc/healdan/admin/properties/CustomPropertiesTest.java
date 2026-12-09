@@ -46,10 +46,12 @@ import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.NotOffered;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
 import com.logicaldoc.healdan.profile.ProfileView;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.setting.SettingRules;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
@@ -78,6 +80,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	public void resetSeams() {
 		CustomProperties.beforeCommit = null;
 		ListWordsTestHooks.reset();
+		ProfileTemplateLockTestHooks.reset();
 		pool.shutdownNow();
 	}
 
@@ -301,32 +304,23 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 	/**
 	 * Review finding M7: a property change racing another store of the profile's template, which a Settings &gt; Firm
-	 * save of the matter's label makes (here as LogicalDOC's own editor would, outside Settings' lock), waits for it
-	 * and then makes its change on the template as stored, never a fault, and neither change is lost
+	 * save of the matter's label makes (here outside Settings' lock, as the Classic Interface's save does), finds the
+	 * template's row taken, tries again, and then makes its change on the template as stored, never a fault, and neither
+	 * change is lost; no statement waits for the row
 	 */
 	@Test
 	public void testAChangeRacingAnotherStoreOfTheTemplateWaitsForIt() throws Exception {
 		CountDownLatch stored = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
-		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
-		Future<?> other = pool.submit(() -> Transactions.run(transaction, () -> {
-			SettingRules.labelMatterAttribute("Case");
-			stored.countDown();
-			try {
-				assertTrue(release.await(30, TimeUnit.SECONDS));
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-			return null;
-		}));
+		Future<?> other = holdingTheTemplate("Case", stored, release);
 		assertTrue(stored.await(30, TimeUnit.SECONDS));
+		CountDownLatch tried = new CountDownLatch(1);
+		ProfileTemplateLockTestHooks.onBusy(tried::countDown);
 
 		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
-		// The add reaches the template's row, which the other store holds until its commit
-		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-		while (rowLockWaits() == 0 && !added.isDone() && System.nanoTime() < until)
-			Thread.sleep(20);
-		assertEquals(1, rowLockWaits());
+		// The add finds the template's row taken by the other store, and waits for it without a waiting statement
+		assertTrue(tried.await(30, TimeUnit.SECONDS));
+		assertEquals(0, rowLockWaits());
 		release.countDown();
 		other.get(30, TimeUnit.SECONDS);
 
@@ -335,6 +329,136 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertNotNull(template.getAttribute("fee"));
 		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
 		assertEquals(1, events().size());
+	}
+
+	/** A change that finds the template's row taken throughout its short wait gives up, changing nothing */
+	@Test
+	public void testAChangeGivesUpWhileTheTemplateStaysTaken() throws Exception {
+		CountDownLatch stored = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		Future<?> other = holdingTheTemplate("Case", stored, release);
+		assertTrue(stored.await(30, TimeUnit.SECONDS));
+		ProfileTemplateLockTestHooks.waitFor(java.time.Duration.ofMillis(300));
+		try {
+			assertThrows(Busy.class, () -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		} finally {
+			release.countDown();
+			other.get(30, TimeUnit.SECONDS);
+		}
+		assertNull(ProfileSchema.get().template().getAttribute("fee"));
+		assertEquals("Case", ProfileSchema.get().template().getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+		assertEquals(List.of(), events());
+	}
+
+	/**
+	 * Review finding 1 (Task 12): while a change holds the template's row until its commit, a document or folder that
+	 * names the template can still be made, as its foreign key's lock on the row is one the change's doesn't exclude;
+	 * a filing that never shares the lists' lock must never wait for a property change
+	 */
+	@Test
+	public void testAHeldChangeLetsAFolderNamingTheTemplateBeMade() throws Exception {
+		CountDownLatch holding = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CustomProperties.beforeCommit = () -> {
+			holding.countDown();
+			try {
+				release.await(30, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		try {
+			assertTrue(holding.await(30, TimeUnit.SECONDS));
+			long templateId = HealdanSettings.get().profileTemplateId();
+			Future<?> made = pool.submit(() -> insertFolderNaming(templateId));
+			// It doesn't wait for the change's commit
+			made.get(10, TimeUnit.SECONDS);
+		} finally {
+			release.countDown();
+		}
+		assertEquals("fee", added.get(30, TimeUnit.SECONDS).name());
+	}
+
+	/**
+	 * Review finding 2 (Task 12): the Classic Interface's save of the matter's label, which takes no Settings lock,
+	 * coming while a property change holds the template finds its row taken, waits, and then labels the template as
+	 * the change left it, so the property isn't lost
+	 */
+	@Test
+	public void testClassicsLabelAfterAChangeKeepsTheChange() throws Exception {
+		CountDownLatch holding = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CustomProperties.beforeCommit = () -> {
+			holding.countDown();
+			try {
+				release.await(30, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		Future<?> labelled;
+		try {
+			assertTrue(holding.await(30, TimeUnit.SECONDS));
+			CountDownLatch tried = new CountDownLatch(1);
+			ProfileTemplateLockTestHooks.onBusy(tried::countDown);
+			// As the Classic Interface's save calls it: in no transaction of its own
+			labelled = pool.submit(() -> {
+				SettingRules.labelMatterAttribute("Case");
+				return null;
+			});
+			assertTrue(tried.await(30, TimeUnit.SECONDS));
+			assertEquals(0, rowLockWaits());
+		} finally {
+			release.countDown();
+		}
+		added.get(30, TimeUnit.SECONDS);
+		labelled.get(30, TimeUnit.SECONDS);
+
+		Template template = ProfileSchema.get().template();
+		assertNotNull(template.getAttribute("fee"));
+		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+	}
+
+	/** Another store of the template, held open after it wrote, as a save that hasn't committed yet */
+	private Future<?> holdingTheTemplate(String label, CountDownLatch stored, CountDownLatch release) {
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		return pool.submit(() -> Transactions.run(transaction, () -> {
+			SettingRules.labelMatterAttribute(label);
+			stored.countDown();
+			try {
+				assertTrue(release.await(30, TimeUnit.SECONDS));
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return null;
+		}));
+	}
+
+	/**
+	 * Makes a folder that names the template, as a filing's insert does, on a connection of its own, and rolls it back:
+	 * a copy of a folder's row, every column as it is but the id, the name and the template
+	 */
+	private void insertFolderNaming(long templateId) {
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		transaction.execute(status -> {
+			List<String> columns = jdbc.queryForList("""
+					select column_name from information_schema.columns
+					 where table_schema = current_schema() and table_name = 'ld_folder' order by ordinal_position
+					""", String.class);
+			long id = jdbc.queryForObject("select max(ld_id) + 1000 from ld_folder", Long.class);
+			String values = String.join(", ", columns.stream().map(column -> switch (column) {
+			case "ld_id" -> Long.toString(id);
+			case "ld_name" -> "'Made " + id + "'";
+			case "ld_templateid" -> Long.toString(templateId);
+			default -> column;
+			}).toList());
+			jdbc.update("insert into ld_folder (%s) select %s from ld_folder where ld_id = ?"
+					.formatted(String.join(", ", columns), values), documents.getId());
+			status.setRollbackOnly();
+			return null;
+		});
 	}
 
 	/** @return how many of this test database's statements wait for a row's lock */

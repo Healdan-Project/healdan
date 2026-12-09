@@ -389,7 +389,8 @@ tags:
         carry (Tomcat refuses an encoded slash, and a semicolon starts a
         path parameter). A custom property is named by its internal name,
         which never changes. A query parameter a route needs, missing, is
-        `400 bad-request`.
+        `400 bad-request`; one sent empty names nothing, so it's
+        `404 not-found`.
       - The checks come in the general order: `400 bad-request` (the body,
         a null in a list, a member the route doesn't take, such as a custom
         property's `kind` on an edit), `404 not-found` (a Class, Subclass or

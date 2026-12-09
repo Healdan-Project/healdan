@@ -240,6 +240,12 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 				null))).send(), 400, "bad-request", null);
 		assertProblem(put(CLASSES).webSession(web).json(name("X")).send(), 400, "bad-request", null);
 		assertProblem(delete(SUBCLASSES + "?class=Letters").webSession(web).send(), 400, "bad-request", null);
+		// The query's 400 before the body's 422 (review finding 4)
+		assertProblem(put(SUBCLASSES + "/order").webSession(web).json(new Body()).send(), 400, "bad-request", null);
+		// An empty name names nothing (review finding 8)
+		assertProblem(put(CLASSES + "?class=").webSession(web).json(name("X")).send(), 404, "not-found", null);
+		assertProblem(delete(SUBCLASSES + "?class=Letters&subclass=").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(CUSTOM + "?name=").webSession(web).send(), 404, "not-found", null);
 		// 404 before the name's 422
 		assertProblem(put(CLASSES + "?class=Nope").webSession(web).json(name("")).send(), 404, "not-found", null);
 		assertProblem(delete(SUBCLASSES + "?class=Letters&subclass=Nope").webSession(web).send(), 404, "not-found",
