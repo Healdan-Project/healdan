@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -22,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,6 +39,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminEvent.Change;
+import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.util.config.ContextProperties;
@@ -173,6 +176,84 @@ public class SettingsSaveTest extends AbstractHealdanTestCase {
 		assertThrows(IllegalArgumentException.class, () -> save().save("Firm", map(HD_A, "8"), map(LD, "5"),
 				() -> Map.of("copyMaxDocuments", new Change("50", "8")), admin, () -> {
 				}));
+	}
+
+	/**
+	 * #371's review: only the keys whose value differs from what LogicalDOC reads are written, so a key stored as a
+	 * ${...} reference keeps its stored text when another field of the page is saved
+	 */
+	@Test
+	public void testAKeyLeftAsItWasKeepsItsStoredText() throws Exception {
+		System.setProperty("healdan.test.refused", "exe");
+		try {
+			config().setProperty(LogicalDocSettings.UPLOAD_DISALLOW, "${healdan.test.refused}");
+			config().write();
+			// The page read the expanded value, and sends it back unchanged with another field changed
+			assertEquals("exe", LogicalDocSettings.get(LogicalDocSettings.UPLOAD_DISALLOW));
+
+			save().save("Documents", Map.of(), map(LD, "33", LogicalDocSettings.UPLOAD_DISALLOW, "exe"),
+					() -> Map.of("largestFileMb", new Change("10", "33")), admin);
+
+			assertEquals("33", config().getProperty(LD));
+			assertEquals("${healdan.test.refused}", config().get(LogicalDocSettings.UPLOAD_DISALLOW));
+			ContextProperties file = new ContextProperties();
+			assertEquals("33", file.getProperty(LD));
+			assertEquals("${healdan.test.refused}", file.get(LogicalDocSettings.UPLOAD_DISALLOW));
+		} finally {
+			System.clearProperty("healdan.test.refused");
+		}
+	}
+
+	/**
+	 * #371's review: a changed key that context-override.properties sets refuses the save, naming the key, as
+	 * LogicalDOC would go on reading the override's value; nothing is written or recorded
+	 */
+	@Test
+	public void testAChangedKeyTheOverrideSetsRefusesTheSave() throws Exception {
+		config().setProperty(LD, "10");
+		config().write();
+		try (AutoCloseable override = override(LD, "77")) {
+			HealdanRuleException refused = assertThrows(HealdanRuleException.class,
+					() -> save().save("Documents", map(HD_A, "7"), map(LD, "33"),
+							() -> Map.of("copyMaxDocuments", new Change("50", "7"),
+									"largestFileMb", new Change("77", "33")),
+							admin));
+			assertTrue(refused.getMessage(), refused.getMessage().contains(LD));
+			assertFalse(refused instanceof FieldRefusal);
+		}
+
+		assertNull(settings().get(HD_A));
+		assertEquals("10", config().getProperty(LD));
+		assertEquals("10", new ContextProperties().getProperty(LD));
+		assertEquals(List.of(), events());
+	}
+
+	/** An overridden key the page leaves as LogicalDOC reads it doesn't refuse the save, and isn't written */
+	@Test
+	public void testAnUnchangedOverriddenKeyDoesntRefuse() throws Exception {
+		config().setProperty(LD, "10");
+		config().write();
+		try (AutoCloseable override = override(LD, "77")) {
+			save().save("Documents", map(HD_A, "7"), map(LD, "77"),
+					() -> Map.of("copyMaxDocuments", new Change("50", "7")), admin);
+		}
+
+		assertEquals("7", settings().get(HD_A));
+		assertEquals("10", config().get(LD));
+		assertEquals("10", new ContextProperties().get(LD));
+		assertEquals(1, events().size());
+	}
+
+	/**
+	 * Gives the shared configuration an override of the key, as context-override.properties would, until closed
+	 */
+	private static AutoCloseable override(String key, String value) throws ReflectiveOperationException {
+		Field field = ContextProperties.class.getDeclaredField("overrideProperties");
+		field.setAccessible(true);
+		Properties overrides = (Properties) field.get(config());
+		overrides.setProperty(key, value);
+		assertEquals(value, config().getProperty(key));
+		return () -> overrides.remove(key);
 	}
 
 	/** Review Focus 4: context.properties can't be written once hd_setting has committed */

@@ -10,6 +10,9 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -510,6 +513,93 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 				assertFalse(line, line.contains(PASSWORD));
 		}
 		assertEquals(List.of(), events());
+	}
+
+	/**
+	 * #371's review: one test email at a time. While a test given up on still waits, another press sends nothing and
+	 * says so; once that sending ends, the next press sends.
+	 */
+	@Test(timeout = 30_000)
+	public void testOneTestEmailAtATime() throws Exception {
+		setUpEmail();
+		admin.setEmail("admin@firm.example");
+		EmailSettingsService.testWait = Duration.ofMillis(300);
+		CountDownLatch release = new CountDownLatch(1);
+		// Held where an interrupt doesn't reach, so it waits until released
+		SignInTestHooks.holdEmailsThroughInterrupts(release, "451 4.3.0 Try again later");
+
+		try (LogCapture log = LogCapture.of(EmailSettingsService.class, Level.DEBUG);
+				AutoCloseable released = release::countDown) {
+			assertEquals(new TestEmailResult("admin@firm.example", false, EmailSettingsService.TIMED_OUT),
+					service().test(admin));
+
+			// A second press, while the first still waits, sends nothing: a send now would reach the capture
+			SignInTestHooks.captureEmails(emails);
+			assertEquals(new TestEmailResult("admin@firm.example", false, EmailSettingsService.STILL_WAITING),
+					service().test(admin));
+			assertEquals(List.of(), emails);
+
+			release.countDown();
+			awaitGivenUpOnsEnd(log);
+
+			assertEquals(new TestEmailResult("admin@firm.example", true, null), service().test(admin));
+			assertEquals(1, emails.size());
+		}
+	}
+
+	/**
+	 * A test given up on whose mail server accepted the connection and never answers, so JavaMail waits in a blocking
+	 * socket read: its thread is interrupted once the wait is given up, which ends the sending, so the next press
+	 * sends instead of answering that the last one still waits until a restart
+	 */
+	@Test(timeout = 30_000)
+	public void testATestGivenUpOnIsInterruptedSoTheNextPressSends() throws Exception {
+		setUpEmail();
+		admin.setEmail("admin@firm.example");
+		EmailSettingsService.testWait = Duration.ofMillis(300);
+		try (ServerSocket silent = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
+				LogCapture log = LogCapture.of(EmailSettingsService.class, Level.DEBUG);
+				LogCapture root = LogCapture.root()) {
+			List<Socket> accepted = new ArrayList<>();
+			Thread acceptor = Thread.ofVirtual().start(() -> {
+				try {
+					// Accepts and never answers: no greeting, so the client's read blocks
+					while (true)
+						accepted.add(silent.accept());
+				} catch (IOException e) {
+					// Closed at the end of the test
+				}
+			});
+			try {
+				SignInTestHooks.sendThroughSmtp(InetAddress.getLoopbackAddress().getHostAddress(),
+						silent.getLocalPort());
+				assertEquals(new TestEmailResult("admin@firm.example", false, EmailSettingsService.TIMED_OUT),
+						service().test(admin));
+
+				awaitGivenUpOnsEnd(log);
+
+				SignInTestHooks.captureEmails(emails);
+				assertEquals(new TestEmailResult("admin@firm.example", true, null), service().test(admin));
+				assertEquals(1, emails.size());
+				// The interrupted sending logged no exception, only its classes
+				for (String text : root.texts())
+					assertFalse(text, text.contains("\n"));
+			} finally {
+				silent.close();
+				acceptor.join(5_000);
+				for (Socket socket : accepted)
+					socket.close();
+			}
+		}
+	}
+
+	/** Waits for the info line the sending given up on logs as it ends, which comes once it has ended */
+	private static void awaitGivenUpOnsEnd(LogCapture log) throws InterruptedException {
+		long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+		while (log.lines().stream().noneMatch(line -> line.contains("given up on"))
+				&& System.nanoTime() < deadline)
+			Thread.sleep(20);
+		assertTrue(log.lines().toString(), log.lines().stream().anyMatch(line -> line.contains("given up on")));
 	}
 
 	@Test

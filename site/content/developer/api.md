@@ -2170,8 +2170,9 @@ The routes:
 - **`POST /v1/admin/settings/email/test`**, with no body, is Send Test Email: it sends a plain email to the signed-in
   administrator's own address, as stored now, and answers `{ "to", "sent", "answer" }`, `answer` being what the mail
   server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did. A
-  mail server that doesn't answer within 30 seconds is `sent` false too, its `answer` saying so; the sending goes on
-  alone, and only the server's log hears how it ended.
+  mail server that doesn't answer within 30 seconds is `sent` false too, its `answer` saying so; the sending's thread is
+  interrupted, which ends one blocked on the mail server's connection, and only the server's log hears how it ended.
+  While a sending given up on still runs, another test sends nothing and answers that the last one is still waiting.
   Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
 
 ### Monitoring

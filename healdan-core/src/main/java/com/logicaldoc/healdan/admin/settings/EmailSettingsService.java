@@ -284,8 +284,9 @@ public class EmailSettingsService {
 	 * Send Test Email: sends a plain email to the administrator's own address through {@link OutgoingEmail}, with the
 	 * settings saved now, and says what became of it. It isn't recorded. The sending is waited for
 	 * {@link #TEST_WAIT} at most, as LogicalDOC gives the mail server no time limit; after that the page is told so
-	 * ({@link #TIMED_OUT}), and the sending goes on alone to its end, which only the log hears of. Until it ends, no
-	 * other test is sent ({@link #STILL_WAITING}).
+	 * ({@link #TIMED_OUT}), and the sending's thread is interrupted, which ends a sending blocked on the mail server's
+	 * socket; one that goes on all the same ends alone, and only the log hears of it. Until it ends, no other test is
+	 * sent ({@link #STILL_WAITING}).
 	 *
 	 * @param actor the administrator, with the email address as stored now
 	 * @return where it went, and the mail server's refusal as text if it didn't take it, or {@link #TIMED_OUT}, or
@@ -307,15 +308,15 @@ public class EmailSettingsService {
 		/*
 		 * On a thread of its own, waited for a while: LogicalDOC sets JavaMail no time limit, so a server that never
 		 * answers (the wrong security for the port, or a firewall that drops the connection) would hold the request
-		 * for good. The thread opens no transaction of its own while it waits, and one given up on goes on to its end
-		 * alone, logging as a refused test does. One at a time: while the last one given up on still waits, no other
+		 * for good. The thread opens no transaction of its own while it waits, and one given up on is interrupted, then
+		 * ends alone, logging as a refused test does. One at a time: while the last one given up on still waits, no other
 		 * starts, so presses against a server that never answers don't pile up threads and connections.
 		 */
 		CompletableFuture<Void> sending = new CompletableFuture<>();
 		CompletableFuture<Void> last = lastTest.get();
 		if ((last != null && !last.isDone()) || !lastTest.compareAndSet(last, sending))
 			return new TestEmailResult(to, false, STILL_WAITING);
-		Thread.ofVirtual().name(TEST_THREAD).start(() -> {
+		Thread worker = Thread.ofVirtual().name(TEST_THREAD).start(() -> {
 			try {
 				OutgoingEmail.sendText(actor, TEST_SUBJECT, text);
 				sending.complete(null);
@@ -330,6 +331,13 @@ public class EmailSettingsService {
 		} catch (TimeoutException e) {
 			log.info("A test email the account {} asked for had no answer from the mail server within {} ms", account,
 					wait.toMillis());
+			/*
+			 * Interrupted, so a sending blocked reading from a mail server that accepted the connection and never
+			 * answers ends: on a virtual thread, an interrupt closes the socket a blocking read waits on. One stuck
+			 * where an interrupt doesn't reach goes on alone, and holds the next test until it ends.
+			 */
+			if (!sending.isDone())
+				worker.interrupt();
 			sending.whenComplete((sent, failure) -> {
 				if (failure != null)
 					log.info("A test email the account {} asked for, given up on, wasn't taken: {}", account,

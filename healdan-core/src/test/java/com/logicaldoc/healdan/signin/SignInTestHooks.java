@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 
@@ -15,6 +16,8 @@ import javax.net.ssl.SSLContext;
 import com.logicaldoc.core.communication.EMail;
 
 import jakarta.mail.MessagingException;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
 
 /**
  * Lets a test set what {@link SignInProviders#httpAllowed()} reads, which in
@@ -150,6 +153,47 @@ public final class SignInTestHooks {
 		OutgoingEmail.sender = email -> {
 			release.await();
 			throw new MessagingException(answer);
+		};
+	}
+
+	/**
+	 * As {@link #holdEmails}, but the sending goes on waiting when its thread is interrupted, as one stuck where an
+	 * interrupt doesn't reach would: only {@code release} ends it.
+	 *
+	 * @param release what lets the sending end
+	 * @param answer the mail server's answer then
+	 */
+	public static void holdEmailsThroughInterrupts(CountDownLatch release, String answer) {
+		OutgoingEmail.sender = email -> {
+			boolean interrupted = false;
+			while (true) {
+				try {
+					release.await();
+					break;
+				} catch (InterruptedException e) {
+					interrupted = true;
+				}
+			}
+			if (interrupted)
+				Thread.currentThread().interrupt();
+			throw new MessagingException(answer);
+		};
+	}
+
+	/**
+	 * Sends every email through JavaMail's SMTP transport to the given server, until {@link #reset}: it connects,
+	 * reads the server's greeting and closes, so a server that accepts and never answers holds the sending in a
+	 * blocking socket read.
+	 *
+	 * @param host the server's address
+	 * @param port its port
+	 */
+	public static void sendThroughSmtp(String host, int port) {
+		OutgoingEmail.sender = email -> {
+			Session session = Session.getInstance(new Properties());
+			try (Transport transport = session.getTransport("smtp")) {
+				transport.connect(host, port, null, null);
+			}
 		};
 	}
 
