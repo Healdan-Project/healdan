@@ -544,6 +544,29 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		assertEquals(List.of(), actions());
 	}
 
+	/** A changed key the server's override file sets refuses the save, as LogicalDOC would go on reading it */
+	@Test
+	public void testIndexingRefusesAKeyTheOverrideSets() throws Exception {
+		config().setProperty("threadpool.IndexerTask.max", "2");
+		config().write();
+		java.lang.reflect.Field field = ContextProperties.class.getDeclaredField("overrideProperties");
+		field.setAccessible(true);
+		java.util.Properties overrides = (java.util.Properties) field.get(config());
+		overrides.setProperty("threadpool.IndexerTask.max", "3");
+		ApiResponse refused;
+		try {
+			refused = put(INDEXING).webSession(web).json(indexing().with("threads", 6)).send();
+		} finally {
+			overrides.remove("threadpool.IndexerTask.max");
+		}
+
+		assertProblem(refused, 409, "refused", null);
+		String detail = refused.json().path("detail").textValue();
+		assertTrue(detail, detail.contains("threadpool.IndexerTask.max"));
+		assertEquals("2", config().getProperty("threadpool.IndexerTask.max"));
+		assertEquals(List.of(), actions());
+	}
+
 	// Who gets in
 
 	@Test

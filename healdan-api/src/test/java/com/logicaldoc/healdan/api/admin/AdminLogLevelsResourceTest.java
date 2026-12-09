@@ -117,6 +117,12 @@ public class AdminLogLevelsResourceTest extends ApiTestCase {
 		assertFields(put(LEVELS + "/" + tooLong).webSession(web).json(new Body().with("level", "WARN")).send(),
 				"logger:too-long");
 		assertProblem(delete(LEVELS + "/" + tooLong).webSession(web).send(), 404, "not-found", null);
+		// Far past the longest
+		String thousand = longName(1_000);
+		assertEquals(1_000, thousand.length());
+		assertFields(put(LEVELS + "/" + thousand).webSession(web).json(new Body().with("level", "WARN")).send(),
+				"logger:too-long");
+		assertProblem(delete(LEVELS + "/" + thousand).webSession(web).send(), 404, "not-found", null);
 	}
 
 	@Test
@@ -131,8 +137,10 @@ public class AdminLogLevelsResourceTest extends ApiTestCase {
 		assertProblem(put(path + ";x=1").webSession(web).json(new Body().with("level", "DEBUG")).send(), 400,
 				"bad-request", "A part's name holds no ';'.");
 		assertProblem(delete(path + ";x=1").webSession(web).send(), 400, "bad-request", "A part's name holds no ';'.");
-		// The level missing, then the name and the level at once
+		// The name and the level at once, the level missing too
 		assertFields(put(path).webSession(web).json(new Body()).send(), "level:required");
+		assertFields(put(LEVELS + "/1abc").webSession(web).json(new Body()).send(), "logger:invalid",
+				"level:required");
 		assertFields(put(LEVELS + "/1abc").webSession(web).json(new Body().with("level", "loud")).send(),
 				"logger:invalid", "level:invalid");
 		assertFields(put(LEVELS + "/ROOT").webSession(web).json(new Body().with("level", "DEBUG")).send(),

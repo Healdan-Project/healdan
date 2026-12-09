@@ -20,12 +20,15 @@ import com.logicaldoc.healdan.admin.UrlCredentials;
  * ({@code logicaldoc-webapp}'s {@code HealdanSecrets}, which {@code healdan-core} can't reach and no Healdan change
  * may move) and goes further, in four layers:
  * <ol>
- * <li>a value whose name holds a word a secret's name holds ({@link #SECRET_WORDS}, in any case: {@code key},
- * {@code auth} and {@code pwd} alone among them, where the Classic tab needs {@code api key} or {@code access key}),
- * is shown as {@link #MASK} whole; the shell's {@code PWD} and {@code OLDPWD}, folders, are the exceptions;</li>
- * <li>inside any other value, an assignment whose name holds such a word ({@code -Dapp.password=...},
- * {@code --token=...}, {@code ?user=a&password=...}), a JSON member so named, and an HTTP {@code Bearer} or
- * {@code Basic} credential have their value masked;</li>
+ * <li>a value whose name holds a word a secret's name holds ({@link #SECRET_WORDS}, in any case: {@code pass},
+ * {@code pw}, {@code key}, {@code auth} and {@code jwt} alone among them, where the Classic tab needs
+ * {@code password} or {@code api key}), is shown as {@link #MASK} whole; the shell's {@code PWD} and {@code OLDPWD},
+ * folders, are the exceptions;</li>
+ * <li>inside any other value, a private key's PEM block; an assignment whose name holds such a word
+ * ({@code -Dapp.password=...}, {@code --token=...}, {@code ?user=a&password=...}); an option so named and its value
+ * after a space ({@code --password p4ss}, {@code -storepass changeit}); a JSON member so named; an HTTP
+ * {@code Bearer} or {@code Basic} credential; and a JSON Web Token by its shape ({@code eyJ...} in three dotted
+ * parts) are masked;</li>
  * <li>the user part of every URL is taken out ({@link UrlCredentials#cut}: {@code scheme://user:secret@host} reads
  * {@code scheme://host});</li>
  * <li>every secret the server is known to hold (see {@link AboutService}: the values the first layer masks, the
@@ -44,11 +47,18 @@ public final class EnvironmentMask {
 	public static final String MASK = "********";
 
 	/**
-	 * The words a secret's name holds. The index's token filters ({@code index.tokenfilter.*}) are settings, not
-	 * tokens.
+	 * The words a secret's name holds: {@code pass} takes {@code password}, {@code passwd} and {@code passphrase} in,
+	 * {@code pw} {@code pwd}. The index's token filters ({@code index.tokenfilter.*}) are settings, not tokens.
 	 */
-	static final String SECRET_WORDS = "password|passwd|passphrase|pwd|secret|token(?!filter)|credential|key|auth"
-			+ "|private|cookie|salt";
+	static final String SECRET_WORDS = "pass|pw|secret|token(?!filter)|credential|key|auth|private|cookie|salt|jwt";
+
+	/**
+	 * The words a LogicalDOC setting's name holds when its value is a secret to look for in other values: narrower
+	 * than {@link #SECRET_WORDS}, as the configuration names many plain settings with {@code key}, {@code auth} or
+	 * {@code pass} in them ({@code command.keytool}, {@code anonymous.key}, a licence number, the password rules)
+	 */
+	static final String SECRET_SETTING_WORDS = "password|passwd|secret|token(?!filter)|credential"
+			+ "|(?:encryption|security|private|api|access)[._-]?key";
 
 	/** A known secret this short or longer is masked anywhere, even inside a word */
 	static final int LONG_SECRET = 12;
@@ -57,6 +67,20 @@ public final class EnvironmentMask {
 	static final int MIN_KNOWN = 6;
 
 	private static final Pattern SECRET_NAME = Pattern.compile("(?i).*(?:" + SECRET_WORDS + ").*");
+
+	private static final Pattern SECRET_SETTING = Pattern.compile("(?i).*(?:" + SECRET_SETTING_WORDS + ").*");
+
+	/** A private key's PEM block, or what's left of one cut short */
+	private static final Pattern PRIVATE_KEY = Pattern
+			.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)");
+
+	/** An option whose name holds a secret's word, then its value after spaces: --password p4ss, -storepass x */
+	private static final Pattern SECRET_OPTION = Pattern.compile("(?i)((?<![^\\s])--?[\\w.-]*(?:" + SECRET_WORDS
+			+ ")[\\w.-]*\\s+)(\"[^\"]*\"|'[^']*'|[^\\s\"'-]\\S*)");
+
+	/** A JSON Web Token by its shape: a header and a claims part, each base64url JSON, then a signature */
+	private static final Pattern JWT = Pattern
+			.compile("(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*");
 
 	/** The shell's working folders, which hold {@code pwd} in their names */
 	private static final Set<String> NOT_SECRET = Set.of("PWD", "OLDPWD");
@@ -102,6 +126,14 @@ public final class EnvironmentMask {
 	}
 
 	/**
+	 * @param name a LogicalDOC setting's name
+	 * @return whether its value is a secret to look for in other values ({@link #SECRET_SETTING_WORDS})
+	 */
+	public static boolean isSecretSetting(String name) {
+		return name != null && SECRET_SETTING.matcher(name).matches();
+	}
+
+	/**
 	 * @param value a value a name gives as a secret
 	 * @return whether it's one to look for in other values: long enough not to mask words, and not a switch
 	 */
@@ -120,9 +152,12 @@ public final class EnvironmentMask {
 		if (isSecretName(name))
 			return MASK;
 
-		String shown = SECRET_ASSIGNMENT.matcher(value).replaceAll("$1" + Matcher.quoteReplacement(MASK));
+		String shown = PRIVATE_KEY.matcher(value).replaceAll(Matcher.quoteReplacement(MASK));
+		shown = SECRET_ASSIGNMENT.matcher(shown).replaceAll("$1" + Matcher.quoteReplacement(MASK));
+		shown = SECRET_OPTION.matcher(shown).replaceAll("$1" + Matcher.quoteReplacement(MASK));
 		shown = SECRET_MEMBER.matcher(shown).replaceAll("$1\"" + Matcher.quoteReplacement(MASK) + "\"");
 		shown = HTTP_CREDENTIAL.matcher(shown).replaceAll("$1$2" + Matcher.quoteReplacement(MASK));
+		shown = JWT.matcher(shown).replaceAll(Matcher.quoteReplacement(MASK));
 		shown = UrlCredentials.cut(shown);
 		for (Pattern secret : known)
 			shown = secret.matcher(shown).replaceAll(Matcher.quoteReplacement(MASK));

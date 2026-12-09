@@ -4873,12 +4873,12 @@ paths:
 
         - `400 bad-request` for a body that isn't the JSON object expected,
           a member it doesn't take, or a `logger` segment with a `;`.
-        - `422 validation` for `level` missing (`required`); then, both at
-          once: `logger` blank, `root` in any case, or not a Java package's
-          or class's name, identifiers joined by dots (`invalid`), or over
-          245 characters (`too-long`); `level` not one of `levels`, in any
-          case (`invalid`: `OFF` and `FATAL` say nothing can be set quieter
-          than Error).
+        - `422 validation`, both at once: `logger` blank, `root` in any
+          case, or not a Java package's or class's name, identifiers joined
+          by dots (`invalid`), or over 245 characters (`too-long`); `level`
+          left out (`required`) or not one of `levels`, in any case
+          (`invalid`: `OFF` and `FATAL` say nothing can be set quieter than
+          Error).
         - `409 refused` for a level more detailed than a part of the server
           can be set to without writing a secret to the log or the server's
           output, such as the mail sender beyond Info, which would write the
@@ -6963,14 +6963,17 @@ paths:
         Read-only, and not recorded.
 
         No secret is in it. An environment value is `********` whole where
-        its name holds `password`, `passwd`, `passphrase`, `pwd` (but the
-        shell's `PWD` and `OLDPWD`), `secret`, `token` (but the index's
-        `tokenfilter` settings), `credential`, `key`, `auth`, `private`,
-        `cookie` or `salt`, in any case; empty stays empty, so a secret
-        that isn't set says so. In any other value, an assignment so named
-        (`-Dapp.password=…`, `--token=…`, `?password=…`), a JSON member so
-        named and an HTTP `Bearer` or `Basic` credential have their value
-        masked, every URL's user part is taken out
+        its name holds `pass` (so `password`, `passwd` and `passphrase`
+        too), `pw` (so `pwd`, but the shell's `PWD` and `OLDPWD`),
+        `secret`, `token` (but the index's `tokenfilter` settings),
+        `credential`, `key`, `auth`, `private`, `cookie`, `salt` or `jwt`,
+        in any case; empty stays empty, so a secret that isn't set says
+        so. In any other value, a private key's PEM block, an assignment
+        so named (`-Dapp.password=…`, `--token=…`, `?password=…`), an
+        option so named and the value after it (`--password p4ss`,
+        `-storepass changeit`), a JSON member so named, an HTTP `Bearer`
+        or `Basic` credential and a JSON Web Token by its shape (`eyJ…` in
+        three dotted parts) are masked, every URL's user part is taken out
         (`scheme://user:secret@host` reads `scheme://host`), and every
         secret the server holds (the values masked by their names, the
         configuration's secret settings, such as the database's and the
@@ -6978,6 +6981,11 @@ paths:
         is masked wherever it stands. What none of these recognise still
         shows: a secret under a name without those words that the server
         doesn't hold as one.
+
+        A character in an environment row that would reorder, hide or
+        break the page around it (a format character, such as a
+        right-to-left override, or a line or paragraph separator) is
+        written out as `\uXXXX`.
       tags: [Settings]
       responses:
         '200':
@@ -7000,9 +7008,11 @@ paths:
         **Download as a Report**: About as plain text, for a support
         request, masked as `GET /v1/admin/about` is: Healdan, this server,
         each part on a line of its own, then each environment row as
-        `scope name=value`, a value's line breaks written as `\n`, and when
-        it was made. An attachment named for when it was made, in UTC, such
-        as `healdan-about-20261209-104107.txt`, `no-store`. Not recorded.
+        `scope name=value`, a value's line breaks written as `\n` and its
+        other control characters and what the page writes out as
+        `\uXXXX`, and when it was made. An attachment named for when it
+        was made, in UTC, such as `healdan-about-20261209-104107.txt`,
+        `no-store`. Not recorded.
       tags: [Settings]
       responses:
         '200':

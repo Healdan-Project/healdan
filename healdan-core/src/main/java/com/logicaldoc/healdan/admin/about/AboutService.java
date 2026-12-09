@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.sql.DataSource;
@@ -49,9 +50,10 @@ import com.logicaldoc.util.spring.Context;
  * Review Focus 3: no secret is in either. The Environment tab lists what the Classic Interface's Environment tab lists
  * (the environment variables, the Java system properties and the database driver's facts), each value through an
  * {@link EnvironmentMask} that knows every secret the server holds, wherever it can be read without a request: the
- * values the variables and properties name as secrets, the configuration's settings so named
- * ({@code jdbc.password}, {@code smtp.password}, {@code smtp.clientSecret}, {@code proxy.password} and the rest), and
- * each sign-in provider's client secret, opened. The other members are facts read on purpose (a version, a product's
+ * values the variables and properties name as secrets, the configuration's secret settings by the narrower
+ * {@link EnvironmentMask#isSecretSetting} ({@code jdbc.password}, {@code smtp.password}, {@code smtp.clientSecret},
+ * {@code proxy.password} and the rest, as written and as LogicalDOC decodes them; not {@code command.keytool} or
+ * {@code anonymous.key}), and each sign-in provider's client secret, opened, each provider on its own. The other members are facts read on purpose (a version, a product's
  * name, the public address, which can hold no user part), never a setting's value, and the report is made from the
  * same {@link AboutInfo}, so it shows nothing the page doesn't.
  */
@@ -77,10 +79,19 @@ public class AboutService {
 	/** The environment variables: the process's; tests plant others */
 	volatile Supplier<Map<String, String>> environment = System::getenv;
 
+	/** A sign-in provider's client secret, opened, by its id; tests fail one */
+	volatile Function<String, String> secretOf;
+
 	@Autowired
 	public AboutService(DataSource dataSource, SignInProviders providers) {
 		this.jdbc = new JdbcTemplate(dataSource);
 		this.providers = providers;
+		this.secretOf = defaultSecretOf();
+	}
+
+	/** @return how a provider's client secret is read: through {@link SignInProviders#secret} */
+	Function<String, String> defaultSecretOf() {
+		return providers::secret;
 	}
 
 	public static AboutService get() {
@@ -100,12 +111,13 @@ public class AboutService {
 
 		EnvironmentMask mask = new EnvironmentMask(knownSecrets(variables, properties));
 		List<EnvironmentRow> rows = new ArrayList<>();
-		variables.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.SYSTEM, name,
-				mask.shown(name, value))));
-		properties.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.JAVA, name,
-				mask.shown(name, value))));
-		facts.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.DATABASE, name,
-				mask.shown(name, value))));
+		// Masked first, then written so that nothing in a row can reorder or hide the page around it
+		variables.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.SYSTEM, visible(name),
+				visible(mask.shown(name, value)))));
+		properties.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.JAVA, visible(name),
+				visible(mask.shown(name, value)))));
+		facts.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.DATABASE, visible(name),
+				visible(mask.shown(name, value)))));
 
 		Runtime runtime = Runtime.getRuntime();
 		return new AboutInfo(release(), null, LICENCE, BASED_ON, HealdanSystemInfo.HELP,
@@ -167,15 +179,33 @@ public class AboutService {
 		properties.forEach((name, value) -> secret(secrets, name, value));
 		ContextProperties config = Context.get().getConfig();
 		for (String name : config.stringPropertyNames())
-			// As LogicalDOC reads it, ${...} expanded, and as it's written
-			secret(secrets, name, config.getProperty(name));
+			if (EnvironmentMask.isSecretSetting(name)) {
+				// As it's written, and as LogicalDOC reads it: a _b64_ value (one with a line break) decoded, ${...}
+				// expanded
+				secrets.add(config.getProperty(name));
+				try {
+					secrets.add(config.getString(name));
+				} catch (RuntimeException e) {
+					// A _b64_ value that isn't base64, which LogicalDOC can't read either
+					log.warn("About couldn't decode the setting {} to mask it: {}", name, Texts.causes(e));
+				}
+			}
+		List<SignInProvider> all;
 		try {
-			for (SignInProvider provider : providers.all())
-				secrets.add(providers.secret(provider.id()));
+			all = providers.all();
 		} catch (RuntimeException e) {
 			// Then the secrets aren't looked for, which only matters if one was typed somewhere else too
-			log.warn("About couldn't read the sign-in providers' client secrets to mask them: {}", Texts.causes(e));
+			log.warn("About couldn't list the sign-in providers to mask their secrets: {}", Texts.causes(e));
+			all = List.of();
 		}
+		for (SignInProvider provider : all)
+			try {
+				secrets.add(secretOf.apply(provider.id()));
+			} catch (RuntimeException e) {
+				// Each on its own, so one that can't be read doesn't keep the others' from being looked for
+				log.warn("About couldn't read the client secret of the sign-in provider {} to mask it: {}",
+						provider.id(), Texts.causes(e));
+			}
 		secrets.removeIf(Objects::isNull);
 		return secrets;
 	}
@@ -183,6 +213,33 @@ public class AboutService {
 	private static void secret(List<String> secrets, String name, String value) {
 		if (EnvironmentMask.isSecretName(name) && value != null)
 			secrets.add(value);
+	}
+
+	/**
+	 * @return the text with each character that would reorder, hide or break what follows it on a page (a format
+	 *         character such as a right-to-left override, a line or paragraph separator) written out as a backslash,
+	 *         {@code u} and its four hex digits; null for null
+	 */
+	static String visible(String text) {
+		if (text == null)
+			return null;
+		StringBuilder shown = null;
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (isInvisible(c)) {
+				if (shown == null)
+					shown = new StringBuilder(text.length() + 8).append(text, 0, i);
+				shown.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+			} else if (shown != null)
+				shown.append(c);
+		}
+		return shown != null ? shown.toString() : text;
+	}
+
+	private static boolean isInvisible(char c) {
+		int type = Character.getType(c);
+		return type == Character.FORMAT || type == Character.LINE_SEPARATOR
+				|| type == Character.PARAGRAPH_SEPARATOR;
 	}
 
 	private static String release() {
@@ -210,7 +267,10 @@ public class AboutService {
 		return String.format(Locale.ROOT, "%,d MB", bytes / (1024 * 1024));
 	}
 
-	/** Adds a line, its line breaks and other control characters written out so each row stays one line */
+	/**
+	 * Adds a line, its line breaks, other control characters and what {@link #visible} writes out written out, so
+	 * each row stays one line and nothing reorders the report
+	 */
 	private static void line(StringBuilder text, String line) {
 		StringBuilder clean = new StringBuilder(line.length());
 		for (int i = 0; i < line.length(); i++) {
@@ -220,7 +280,7 @@ public class AboutService {
 			case '\r' -> clean.append("\\r");
 			case '\t' -> clean.append(' ');
 			default -> {
-				if (Character.isISOControl(c))
+				if (Character.isISOControl(c) || isInvisible(c))
 					clean.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
 				else
 					clean.append(c);

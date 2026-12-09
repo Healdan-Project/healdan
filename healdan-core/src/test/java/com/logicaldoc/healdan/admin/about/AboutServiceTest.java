@@ -173,8 +173,12 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testTheReport() {
-		AboutTestHooks.plantEnvironment(Map.of("HEALDAN_TWO_LINES", "one\ntwo"));
+		// A right-to-left override and a line separator, which would reorder or break what follows
+		String hidden = "a" + (char) 0x202E + "b" + (char) 0x2028 + "c";
+		AboutTestHooks.plantEnvironment(Map.of("HEALDAN_TWO_LINES", "one\ntwo", "HEALDAN_HIDDEN", hidden));
 		AboutInfo about = AboutService.get().read();
+		// The page shows them written out too
+		assertEquals("a\\u202eb\\u2028c", value(about.environment(), "system", "HEALDAN_HIDDEN"));
 
 		String report = AboutService.report(about, Instant.parse("2026-12-09T10:00:00Z"));
 
@@ -186,7 +190,46 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 		assertTrue(report.contains("\nhealdan-core " + version(about, "healdan-core") + "\n"));
 		// A row is one line, whatever its value holds
 		assertTrue(report.contains("\nsystem HEALDAN_TWO_LINES=one\\ntwo\n"));
+		assertTrue(report, report.contains("\nsystem HEALDAN_HIDDEN=a\\u202eb\\u2028c\n"));
+		assertTrue(AboutService.report(new AboutInfo("9.3.2" + (char) 0x202E, null, about.licence(), about.basedOn(),
+				about.docs(), null, about.database(), about.java(), about.memory(), about.system(), about.timeZone(),
+				List.of(), List.of()), Instant.EPOCH).startsWith("Healdan\nVersion: 9.3.2\\u202e\n"));
 		assertTrue(report.endsWith("Made 2026-12-09T10:00:00Z\n"));
+	}
+
+	/**
+	 * Fix round 1: LogicalDOC's settings whose names hold key but aren't secrets (a command, a licence number, the
+	 * anonymous key's shipped word) aren't looked for in other values, while its secret settings still are, a multi-line
+	 * one as LogicalDOC decodes it
+	 */
+	@Test
+	public void testOnlySecretSettingsAreLookedFor() {
+		saveConfig("command.keytool", "keytool");
+		saveConfig("default.anonymous.key", "default");
+		saveConfig("converter.AcmeCadConverter.licenseKey", "123456");
+		saveConfig("converter.OnlyOfficeConverter.security.key", "office-jwt-key-77");
+		// LogicalDOC writes a value holding a line break encoded
+		saveConfig("default.smtp.password", "_b64_" + java.util.Base64.getEncoder()
+				.encodeToString("two-line-pw\nsecond-half".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		AboutTestHooks.plantEnvironment(Map.of("NOTE_PLAIN", "run keytool as default with 123456",
+				"NOTE_OFFICE", "office office-jwt-key-77", "NOTE_MAIL", "mail two-line-pw\nsecond-half end"));
+
+		List<EnvironmentRow> rows = AboutService.get().read().environment();
+
+		assertEquals("run keytool as default with 123456", value(rows, "system", "NOTE_PLAIN"));
+		assertEquals("office ********", value(rows, "system", "NOTE_OFFICE"));
+		assertEquals("mail ******** end", value(rows, "system", "NOTE_MAIL"));
+	}
+
+	/** Fix round 1: a provider whose secret can't be read doesn't keep the others' from being looked for */
+	@Test
+	public void testEachProvidersSecretIsLookedFor() throws Exception {
+		provider("aaa", "first-provider-secret");
+		provider("bbb", CLIENT_SECRET);
+		AboutTestHooks.failSecretOf("aaa");
+		AboutTestHooks.plantEnvironment(Map.of("NOTE_PROVIDER", "client " + CLIENT_SECRET));
+
+		assertEquals("client ********", value(AboutService.get().read().environment(), "system", "NOTE_PROVIDER"));
 	}
 
 	@Test
@@ -196,7 +239,9 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 		// By name, as the Classic tab does, and the names it misses
 		for (String name : List.of("DB_PASSWORD", "jdbc.password", "SMTP_PASSWD", "CLIENT_SECRET", "GITHUB_TOKEN",
 				"API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "MYSQL_PWD", "GPG_PASSPHRASE",
-				"X_AUTH_HEADER", "SESSION_COOKIE", "SALT", "SSH_PRIVATE", "healdan.secretKey", "Db_Credentials"))
+				"X_AUTH_HEADER", "SESSION_COOKIE", "SALT", "SSH_PRIVATE", "healdan.secretKey", "Db_Credentials",
+				// Fix round 1: shorter names
+				"SMTP_PASS", "HEALDAN_DB_PASS", "db.pass", "DB_PW", "ldap.pw", "APP_JWT"))
 			assertEquals(name, EnvironmentMask.MASK, mask.shown(name, "value"));
 		for (String name : List.of("PATH", "JAVA_HOME", "PWD", "OLDPWD", "index.tokenfilter.stemmer", "LANG"))
 			assertEquals(name, "value", mask.shown(name, "value"));
@@ -214,6 +259,17 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 				mask.shown("SPRING_APPLICATION_JSON", "{\"user\":\"u\",\"password\":\"p\\\"w\"}"));
 		assertEquals("Authorization: Bearer ********", mask.shown("HEADER", "Authorization: Bearer abcdefgh.ijk"));
 		assertEquals("basic setup", mask.shown("MODE", "basic setup"));
+		// Fix round 1: shorter names inside values, an option and its value apart, a private key, a bare JWT
+		assertEquals("-Xmx1g -Ddb.pass=******** -Dldap.pw=******** -Dfile.encoding=UTF-8",
+				mask.shown("CATALINA_OPTS", "-Xmx1g -Ddb.pass=s3cr3t -Dldap.pw=x -Dfile.encoding=UTF-8"));
+		assertEquals("run --password ******** --verbose", mask.shown("ARGS", "run --password p4ss --verbose"));
+		assertEquals("keytool -storepass ******** -alias healdan -keypass ********",
+				mask.shown("CMD", "keytool -storepass changeit -alias healdan -keypass \"a b\""));
+		assertEquals("run --password --verbose", mask.shown("ARGS", "run --password --verbose"));
+		assertEquals("key: ******** end", mask.shown("TLS", "key: -----BEGIN RSA PRIVATE KEY-----\nMIIEow\nAbc=\n"
+				+ "-----END RSA PRIVATE KEY----- end"));
+		assertEquals("cut: ********", mask.shown("TLS", "cut: -----BEGIN PRIVATE KEY-----\nMIIEow"));
+		assertEquals("the ******** one", mask.shown("NOTE", "the eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl one"));
 
 		// A known secret, anywhere, and a short one only standing alone
 		assertEquals("x********y", mask.shown("NOTE", "xknown-secret-1y"));

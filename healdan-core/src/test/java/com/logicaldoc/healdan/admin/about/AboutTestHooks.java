@@ -29,8 +29,25 @@ public final class AboutTestHooks {
 		AboutService.get().environment = () -> variables;
 	}
 
+	/**
+	 * Has reading that provider's client secret fail, as one that can't be opened might, until {@link #reset()}
+	 *
+	 * @param id the provider's id
+	 */
+	public static void failSecretOf(String id) {
+		AboutService service = AboutService.get();
+		java.util.function.Function<String, String> secretOf = service.defaultSecretOf();
+		service.secretOf = provider -> {
+			if (provider.equals(id))
+				throw new IllegalStateException("The test's provider secret can't be read");
+			return secretOf.apply(provider);
+		};
+	}
+
 	public static void reset() {
-		AboutService.get().environment = System::getenv;
+		AboutService service = AboutService.get();
+		service.environment = System::getenv;
+		service.secretOf = service.defaultSecretOf();
 	}
 
 	/**
