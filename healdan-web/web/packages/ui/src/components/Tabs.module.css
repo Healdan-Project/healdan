@@ -55,6 +55,19 @@
   padding-top: var(--hd-space-4);
 }
 
+/* Tabs that fill their parent's flex column, the shown panel a flex column of it, so a box in it scrolls on its own */
+.fill {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.panel[data-fill] {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* A panel with nothing focusable in it takes the focus itself, as React Aria makes it */
 .panel[data-focus-visible] {
   border-radius: var(--hd-radius-small);

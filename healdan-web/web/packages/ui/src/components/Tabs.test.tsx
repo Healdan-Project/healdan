@@ -10,6 +10,7 @@ import { expectNoAxeViolations } from '../test/axe'
 import { Button } from './Button'
 import { Tabs } from './Tabs'
 import css from './Tabs.module.css?raw'
+import styles from './Tabs.module.css'
 
 function Harness({ initial = 'properties', onSelect = vi.fn() }: { initial?: string; onSelect?: (id: string) => void }) {
   const [selected, setSelected] = useState(initial)
@@ -30,6 +31,27 @@ function Harness({ initial = 'properties', onSelect = vi.fn() }: { initial?: str
 }
 
 describe('Tabs', () => {
+  it('with fill, takes the height its flex column leaves, its shown panel a flex column of it, so a box there scrolls on its own', () => {
+    render(
+      <Tabs label="Log" fill selected="log" onSelect={() => {}} tabs={[{ id: 'log', label: 'Log', content: <p>Lines</p> }]} />,
+    )
+    // The tabs' own element, which holds the strip and the panels
+    const root = screen.getByRole('tablist').parentElement!
+    expect(root.classList.contains(styles.fill!)).toBe(true)
+    expect(screen.getByRole('tabpanel', { name: 'Log' }).hasAttribute('data-fill')).toBe(true)
+    const rule = (selector: string) => new RegExp(`${selector.replace(/[.[\]]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+    expect(rule('.fill')).toMatch(/flex:\s*1 1 0/)
+    expect(rule('.fill')).toMatch(/min-height:\s*0/)
+    expect(rule('.panel[data-fill]')).toMatch(/display:\s*flex/)
+    expect(rule('.panel[data-fill]')).toMatch(/flex-direction:\s*column/)
+    expect(rule('.panel[data-fill]')).toMatch(/flex:\s*1 1 0/)
+    expect(rule('.panel[data-fill]')).toMatch(/min-height:\s*0/)
+    // Without it, neither is
+    render(<Harness />)
+    expect(screen.getByRole('tabpanel', { name: 'Properties' }).hasAttribute('data-fill')).toBe(false)
+    expect(screen.getByRole('tablist', { name: 'Document Details' }).parentElement!.classList.contains(styles.fill!)).toBe(false)
+  })
+
   it('shows the selected tab and its panel alone, named by the tab', () => {
     render(<Harness />)
     expect(screen.getByRole('tablist', { name: 'Document Details' })).toBeTruthy()

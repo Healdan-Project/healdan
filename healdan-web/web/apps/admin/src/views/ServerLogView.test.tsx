@@ -279,6 +279,13 @@ describe("The Server Log's lines", () => {
     expect(last.getAttribute('data-continues')).toBe('true')
   })
 
+  it("puts the box in tabs that fill the page's height, so it scrolls on its own, not the page", async () => {
+    const { view } = await renderApp('/server-log', logRoutes())
+    await screen.findByRole('region', { name: 'Lines of Main Log' })
+    expect(screen.getByRole('tabpanel', { name: 'Log' }).hasAttribute('data-fill')).toBe(true)
+    expect(view.container.querySelector('[data-fill]')?.contains(box())).toBe(true)
+  })
+
   it('wraps long lines inside the box, without breaking the page', () => {
     const rule = (name: string) => new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`).exec(monitoringCss)?.[1] ?? ''
     expect(rule('message')).toMatch(/white-space:\s*pre-wrap/)

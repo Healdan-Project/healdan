@@ -112,6 +112,8 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
       </div>
       <Tabs
         label={t('admin.serverLog.tabs')}
+        // The box of lines fills the rest of the page and scrolls inside, as it did before the tabs
+        fill
         selected={onLevels ? 'levels' : 'log'}
         // A tab isn't a step of its own
         onSelect={(next) => change({ tab: next === 'levels' ? 'levels' : undefined })}

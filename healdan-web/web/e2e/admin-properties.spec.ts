@@ -268,7 +268,7 @@ test('Properties is in the Settings group after Documents, and opens its page on
   await expect(admin).toHaveURL(/\/admin\/settings\/properties$/)
   signedIn = true
 
-  await expect(settingsGroup(admin).getByRole('link')).toHaveText(['Firm', 'Passwords and Sessions', 'Email', 'Documents', 'Properties'])
+  await expect(settingsGroup(admin).getByRole('link')).toHaveText(['Firm', 'Passwords and Sessions', 'Email', 'Documents', 'Properties', 'Indexing', 'About'])
   await expect(settingsGroup(admin).getByRole('link', { name: 'Properties', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(main(admin).getByRole('heading', { level: 1, name: 'Properties' })).toBeVisible()
   const tabs = main(admin).getByRole('tablist', { name: 'Property Lists' })

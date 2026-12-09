@@ -26,15 +26,20 @@ export interface TabsProps {
   /** The tab shown: the caller keeps it, so it can outlive the panel */
   selected: string
   onSelect: (id: string) => void
+  /**
+   * Takes the height its parent's flex column leaves, the shown panel a flex column of it, so a box in the panel that
+   * fills it scrolls on its own rather than the page (the Server Log's box of lines)
+   */
+  fill?: boolean
 }
 
 /**
  * Tabs drawn as the Healdan Helper's segmented control (its polish spec, section 6.2): equal segments on a pill-coloured
  * track, the selected one raised. React Aria gives the roles, the arrow keys between the tabs and Tab into the panel.
  */
-export function Tabs({ label, tabs, selected, onSelect }: TabsProps) {
+export function Tabs({ label, tabs, selected, onSelect, fill = false }: TabsProps) {
   return (
-    <AriaTabs selectedKey={selected} onSelectionChange={(key) => onSelect(String(key))} className={styles.tabs}>
+    <AriaTabs selectedKey={selected} onSelectionChange={(key) => onSelect(String(key))} className={fill ? `${styles.tabs} ${styles.fill}` : styles.tabs}>
       <TabList aria-label={label} className={styles.list}>
         {tabs.map((tab) => (
           <Tab key={tab.id} id={tab.id} className={styles.tab}>
@@ -48,6 +53,7 @@ export function Tabs({ label, tabs, selected, onSelect }: TabsProps) {
           id={tab.id}
           shouldForceMount={tab.keepMounted}
           className={styles.panel}
+          data-fill={fill || undefined}
           // React Aria makes a kept panel inert but leaves it showing
           style={({ state }) => (state.selectedKey === tab.id ? undefined : { display: 'none' })}
         >
