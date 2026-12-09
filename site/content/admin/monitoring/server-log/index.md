@@ -130,8 +130,10 @@ open.
 
 - **Add a Part…** takes the part's name, with Healdan's own packages listed under the field, each filling it at a press,
   and its level, **Debug** to begin with. The name is a package's or a class's: names of letters and digits joined by
-  dots, at most 245 characters; an inner class's `$` is taken. **Add** sets it, and the part joins the list. Adding a
-  part that's listed already changes its level.
+  dots, at most 245 characters; an inner class's `$` is taken. A name with no dot, such as `org` or `com`, covers too
+  much of the server for **Debug** or **Trace**, which the dialog says before **Add**: name a narrower part, such as
+  `org.apache.solr`. Such a name can still be set to **Error**, **Warning** or **Info**. **Add** sets it, and the part
+  joins the list. Adding a part that's listed already changes its level.
 - **The level** beside a part changes it as soon as you choose another, and says so, as
   "com.logicaldoc.healdan.signin is now at Trace."
 - **Reset** puts the part back at the level it shipped with, and it leaves the list.
@@ -144,13 +146,22 @@ Classic Interface's **Log** tab neither shows it nor changes it, and setting a l
 Debug and Trace write far more to the log, and can slow the server: the log rolls over sooner, so its older lines go
 sooner (see [Choosing a Log](#choosing-a-log)). Reset each part when you're done.
 
+{{< callout type="warning" >}}
+A more detailed level can put your firm's own words in the log. At Debug, LogicalDOC's search
+(`com.logicaldoc.core.searchengine`) writes the words of every search, its fillers (`com.logicaldoc.core.filler`)
+part of a document's text, and its data layer the text of every query; at Info, the search index (`org.apache.solr`)
+writes each query. The log stays in the server's logs volume, in its backups and in any log you send for help, until
+it rolls over. The parts held back below are held for credentials alone, not for such content.
+{{< /callout >}}
+
 ### Parts That Would Write a Secret
 
 Some parts can't be set to Debug or Trace, and a few not to Trace, as they would then write passwords, session IDs or
 tickets to the log or the server's output: LogicalDOC's sending of email, which writes the mail server's password,
 the parts that write the session ID a sign-in opens or a download link's or password reset's ticket, Spring Security's
-and CXF's request lines and headers, and the libraries that write each request's headers or every value an SQL
-statement sends or reads. Setting one of them is refused, in a sentence that names the part and why, as
+and CXF's request lines and headers, the libraries that write each request's headers or cookies or every value an SQL
+statement sends or reads, Hibernate's core (`org.hibernate.orm.core`), whose list of the records it saves shows every
+field, password hashes included, and the AWS SDK's signing of storage requests, which can show a security token. Setting one of them is refused, in a sentence that names the part and why, as
 "com.logicaldoc.core.communication.EMailSender can't be set more detailed than Info: beyond Info it writes the mail
 server's password to the server's log or output.", and nothing changes.
 

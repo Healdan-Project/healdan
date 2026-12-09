@@ -12,6 +12,9 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -20,10 +23,10 @@ import javax.sql.DataSource;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.config.Configuration;
-import org.apache.logging.log4j.core.config.Configurator;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.security.user.User;
@@ -36,6 +39,8 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.spring.Context;
+
+import jakarta.annotation.PreDestroy;
 
 /**
  * Server Log &gt; Detail Levels (Admin app Stage 2 spec section 7.13), on a Log4j context of the test's own made from
@@ -200,24 +205,25 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 	}
 
 	/**
-	 * LogicalDOC's own log screens write {@code log.xml} and call {@code LogConfigurator.initializeLogging()}, which
-	 * calls {@code Configurator.initialize}: on a running context that reads the file again into a new configuration,
-	 * and the levels are put back on it
+	 * The server's own logging read again into a new configuration, whatever reads it (the Classic Interface's log
+	 * settings call {@code Configurator.initialize}, which reloads a running context only while it has no
+	 * configuration location of its own): the levels are put back on it, each time, so the test reloads twice and
+	 * doesn't depend on what reloaded the context before it (Phase 4's final review)
 	 */
 	@Test
-	public void testLogicalDocsReinitialisingLeavesTheLevels() throws Exception {
+	public void testAReloadOfTheServersLoggingLeavesTheLevels() throws Exception {
 		levels.logging = server;
 		LoggerContext live = server.get();
 		try {
 			levels.set("test.initialize", "TRACE", admin);
-			Configuration before = live.getConfiguration();
-			String location = before.getConfigurationSource().getLocation();
+			for (int reload = 0; reload < 2; reload++) {
+				Configuration before = live.getConfiguration();
 
-			LoggerContext initialised = Configurator.initialize(null, location);
+				live.reconfigure();
 
-			assertSame(live, initialised);
-			assertNotSame(before, live.getConfiguration());
-			assertEquals(Level.TRACE, live.getLogger("test.initialize").getLevel());
+				assertNotSame(before, live.getConfiguration());
+				assertEquals(Level.TRACE, live.getLogger("test.initialize").getLevel());
+			}
 		} finally {
 			levels.reset("test.initialize", admin);
 		}
@@ -260,7 +266,10 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		List<String> parts = SecretLoggers.ALL.stream().map(SecretLoggers.Secret::logger).toList();
 		for (String part : List.of("com.logicaldoc.core.security.SessionManager", "org.springframework.security",
 				"org.hibernate.orm.jdbc.extract", "com.logicaldoc.cmis.ServiceFactory",
-				"com.logicaldoc.webservice.rest.endpoint.RestAuthService", "org.apache.cxf.transport.http.Headers"))
+				"com.logicaldoc.webservice.rest.endpoint.RestAuthService", "org.apache.cxf.transport.http.Headers",
+				// Phase 4's final review: cookies with their values, entities with every property, signed requests
+				"org.apache.http.client.protocol", "org.apache.hc.client5.http.protocol", "org.hibernate.orm.core",
+				"software.amazon.awssdk.http.auth", "software.amazon.awssdk.auth.signer"))
 			assertTrue(part, parts.contains(part));
 
 		ShippedLevels shipped = ShippedLevels.of(context.getConfiguration());
@@ -305,13 +314,29 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 					assertThrows(FieldRefusal.class, () -> levels.set(name, "DEBUG", admin)).fields());
 		assertEquals(FieldRefusal.TOO_LONG, assertThrows(FieldRefusal.class,
 				() -> levels.set("a".repeat(LogLevels.MAX_NAME + 1), "DEBUG", admin)).fields().get(0).code());
-		levels.set("a".repeat(LogLevels.MAX_NAME), "DEBUG", admin);
+		levels.set("a".repeat(LogLevels.MAX_NAME), "WARN", admin);
 		levels.reset("a".repeat(LogLevels.MAX_NAME), admin);
 
 		// Both at once, and a reset of a name that isn't one
 		assertEquals(List.of("logger", "level"), assertThrows(FieldRefusal.class,
 				() -> levels.set("root", "OFF", admin)).fields().stream().map(FieldRefusal.Field::name).toList());
 		assertThrows(FieldRefusal.class, () -> levels.reset("root", admin));
+
+		// Debug and Trace on a name with no dot, which covers too much of the server (Phase 4's final review); the
+		// quieter levels are taken
+		for (String whole : List.of("org", "com", "software", "Test"))
+			for (String level : List.of("DEBUG", "trace"))
+				assertEquals(whole + " " + level, List.of(new FieldRefusal.Field("logger", FieldRefusal.INVALID,
+						"A name with no dot covers too much of the server for Debug or Trace. Name a narrower part, "
+								+ "such as com.logicaldoc.healdan.")),
+						assertThrows(FieldRefusal.class, () -> levels.set(whole, level, admin)).fields());
+		// A level that isn't one is said alone
+		assertEquals(List.of("level"), assertThrows(FieldRefusal.class, () -> levels.set("org", "loud", admin))
+				.fields().stream().map(FieldRefusal.Field::name).toList());
+		levels.set("org", "WARN", admin);
+		assertEquals(Level.WARN, level("org.example.Thing"));
+		levels.set("org", "INFO", admin);
+		levels.reset("org", admin);
 
 		// An inner class's name is one
 		levels.set("com.example.Outer$Inner", "debug", admin);
@@ -379,14 +404,18 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		settings().set("log.level.test.off", "OFF");
 		settings().set("log.level." + EMAIL, "DEBUG");
 		settings().set("log.level.test.shipped", "DEBUG");
+		settings().set("log.level.org", "TRACE");
 
 		try (LogCapture warnings = LogCapture.of(LogLevels.class)) {
 			levels.applyAll();
-			assertEquals(3, warnings.lines().size());
+			assertEquals(4, warnings.lines().size());
 			assertTrue(warnings.lines().toString(), warnings.lines().stream().allMatch(l -> l.startsWith("WARN ")));
 			assertTrue(warnings.lines().get(0), warnings.lines().stream()
 					.anyMatch(l -> l.contains(EMAIL) && l.contains("the mail server's password")));
+			assertTrue(warnings.lines().toString(), warnings.lines().stream()
+					.anyMatch(l -> l.contains("log.level.org") && l.contains("covers too much of the server")));
 		}
+		assertEquals(Level.INFO, level("org.example.Thing"));
 		assertEquals(Level.DEBUG, level("test.shipped"));
 		assertEquals(Level.INFO, level("test.off"));
 		assertEquals(Level.INFO, level(EMAIL));
@@ -398,6 +427,83 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		}
 		assertEquals(Level.DEBUG, level("test.shipped"));
 		assertEquals("OFF", settings().get("log.level.test.off"));
+	}
+
+	/**
+	 * Phase 4's final review: the row and its record commit before the levels are read again, so a failure to read
+	 * them then is a warn line, not an error to the caller, and the next change or start applies them
+	 */
+	@Test
+	public void testAFailedReloadAfterTheCommitKeepsTheChange() throws Exception {
+		levels.reloading = () -> {
+			throw new DataAccessResourceFailureException("The database didn't answer");
+		};
+		try (LogCapture warnings = LogCapture.of(LogLevels.class)) {
+			levels.set("test.shipped", "DEBUG", admin);
+			levels.set("test.fresh", "TRACE", admin);
+			assertTrue(levels.reset("test.fresh", admin));
+			assertEquals(3, warnings.lines().size());
+			assertTrue(warnings.lines().get(0), warnings.lines().get(0).contains("DataAccessResourceFailureException"));
+		} finally {
+			levels.reloading = () -> {
+			};
+		}
+		assertEquals("DEBUG", settings().get("log.level.test.shipped"));
+		assertNull(settings().get("log.level.test.fresh"));
+		assertEquals(3, events().size());
+
+		levels.applyAll();
+		assertEquals(Level.DEBUG, level("test.shipped"));
+		assertEquals(Level.INFO, level("test.fresh"));
+	}
+
+	/** Phase 4's final review: the bean's end takes its listener off the logging, so a reload no longer applies it */
+	@Test
+	public void testTheBeansEndTakesItsListenerOff() throws Exception {
+		levels.set("test.shipped", "DEBUG", admin);
+		assertEquals(Level.DEBUG, level("test.shipped"));
+		assertTrue(LogLevels.class.getDeclaredMethod("detach").isAnnotationPresent(PreDestroy.class));
+
+		levels.detach();
+		context.reconfigure();
+
+		assertEquals(Level.WARN, level("test.shipped"));
+	}
+
+	/**
+	 * Phase 4's final review: a reset while the logging configuration's file can't be read puts back the level the
+	 * logger had before Healdan changed it, not none
+	 */
+	@Test
+	public void testAResetWithTheFileUnreadableKeepsTheLevelTheLoggerHad() throws Exception {
+		Path file = Files.createTempFile("levels-log4j", ".xml");
+		Files.copy(Path.of(LogLevelsTest.class.getResource("/healdan/admin/logs/levels-log4j.xml").toURI()), file,
+				StandardCopyOption.REPLACE_EXISTING);
+		LoggerContext unread = new LoggerContext("LogLevelsTest-unread", null, file.toUri());
+		unread.start();
+		try {
+			levels.logging = () -> unread;
+			levels.set("test.shipped", "DEBUG", admin);
+			levels.set("test.shipped.Quiet", "TRACE", admin);
+			levels.set("test.alone", "DEBUG", admin);
+			levels.set("test.fresh", "DEBUG", admin);
+			Files.delete(file);
+
+			levels.reset("test.shipped", admin);
+			levels.reset("test.shipped.Quiet", admin);
+			levels.reset("test.alone", admin);
+			levels.reset("test.fresh", admin);
+
+			assertEquals(Level.WARN, unread.getLogger("test.shipped").getLevel());
+			assertEquals(Level.ERROR, unread.getLogger("test.shipped.Quiet").getLevel());
+			assertEquals(Level.INFO, unread.getLogger("test.alone").getLevel());
+			assertFalse(unread.getConfiguration().getLoggers().get("test.alone").isAdditive());
+			assertNull(unread.getConfiguration().getLoggers().get("test.fresh"));
+		} finally {
+			levels.detach();
+			unread.stop();
+			Files.deleteIfExists(file);
+		}
 	}
 
 	/** An error still reaches the Errors screen from a logger set to Error, its own configuration made or not */

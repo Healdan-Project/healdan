@@ -1328,6 +1328,8 @@ export function logLevelRoutes(start: A['LogLevel'][] = []): Routes & { items: (
         return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields: [{ field: 'logger', code: 'invalid', detail: 'Not a part.' }] })
       if (!['ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE'].includes(level))
         return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields: [{ field: 'level', code: 'invalid', detail: 'Nothing can be set quieter than Error.' }] })
+      if (!logger.includes('.') && (level === 'DEBUG' || level === 'TRACE'))
+        return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields: [{ field: 'logger', code: 'invalid', detail: 'Too wide.' }] })
       if (logger === LEVEL_SECRET_PART && (level === 'DEBUG' || level === 'TRACE')) return problem(409, 'refused', LEVEL_SECRET_SENTENCE)
       items = [...items.filter((one) => one.logger !== logger), { logger, level: level as A['LogLevelName'], shipped: 'INFO' }]
       return answer()

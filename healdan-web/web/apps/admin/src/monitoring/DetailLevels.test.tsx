@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
-import { LEVEL_SECRET_PART, LEVEL_SECRET_SENTENCE, logLevelRoutes, logRoutes, signinAtDebug, storageAtDebug, type Routes } from '../test/fakeApi'
+import { LEVEL_SECRET_PART, LEVEL_SECRET_SENTENCE, logLevelRoutes, logRoutes, problem, signinAtDebug, storageAtDebug, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { serverLogSearch } from '../views/ServerLogView'
 
@@ -66,6 +66,9 @@ describe("The Server Log's Detail Levels tab", () => {
     // Nothing quieter than Error is offered
     expect([...level.options].map((option) => option.textContent)).toEqual(['Error', 'Warning', 'Info', 'Debug', 'Trace'])
     expect(within(main()).getByText(/Debug and Trace write far more to the log/).textContent).toContain('A level lasts across restarts until it\'s reset')
+    // Not only secrets: what people search for and what documents say (Phase 4's final review)
+    expect(within(main()).getByText(/Debug and Trace write far more to the log/).textContent).toContain('the words people search for')
+    expect(within(main()).getByText(/Turn up one part of the server/).textContent).toBe('Turn up one part of the server while you chase a fault. The other parts keep their levels.')
     expect(within(main()).getByText(/Some parts can't be set to Debug or Trace/).textContent).toContain('passwords, session IDs or tickets')
     await expectNoAxeViolations(view.container)
   })
@@ -84,6 +87,23 @@ describe("The Server Log's Detail Levels tab", () => {
     expect(within(main()).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Log', 'Detail Levels'])
     // The focus goes to Add a Part…, as the row it was in has gone
     expect(document.activeElement).toBe(within(main()).getByRole('button', { name: 'Add a Part…' }))
+  })
+
+  it('keeps the focus on Reset when a reset fails, the row still there', async () => {
+    await openLevels({ ...logLevelRoutes([signinAtDebug]), 'DELETE /v1/admin/log/levels/*': () => problem(500, 'internal') })
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    const reset = within(table()).getByRole('button', { name: 'Reset com.logicaldoc.healdan.signin' })
+    await userEvent.click(reset)
+    expect(await within(main()).findByText(/Something went wrong/)).toBeTruthy()
+    expect(rows()).toEqual([['com.logicaldoc.healdan.signin', 'Debug', 'Info', 'Reset']])
+    await waitFor(() => expect(document.activeElement).toBe(within(table()).getByRole('button', { name: 'Reset com.logicaldoc.healdan.signin' })))
+  })
+
+  it('offers no Debug or Trace for a part whose name has no dot', async () => {
+    await openLevels(logLevelRoutes([{ logger: 'org', level: 'WARN', shipped: 'INFO' }]))
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    const level = within(table()).getByRole('combobox', { name: 'Level of org' }) as HTMLSelectElement
+    expect([...level.options].map((option) => option.textContent)).toEqual(['Error', 'Warning', 'Info'])
   })
 
   it("Add a Part… suggests Healdan's packages and adds one at the level chosen, Debug to begin with", async () => {
@@ -124,6 +144,14 @@ describe("The Server Log's Detail Levels tab", () => {
     expect(within(dialog).getByText('Use 245 characters at most.')).toBeTruthy()
     await userEvent.clear(name)
     await userEvent.type(name, 'com.example.Outer$Inner')
+    expect(add.getAttribute('disabled')).toBeNull()
+    // Debug and Trace on a name with no dot, which covers too much of the server; Info is taken
+    await userEvent.clear(name)
+    await userEvent.type(name, 'org')
+    expect(within(dialog).getByText('A name with no dot covers too much of the server for Debug or Trace. Name a narrower part, such as com.logicaldoc.healdan.')).toBeTruthy()
+    expect(add.getAttribute('disabled')).not.toBeNull()
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Level' }), 'INFO')
+    expect(within(dialog).queryByText(/A name with no dot/)).toBeNull()
     expect(add.getAttribute('disabled')).toBeNull()
   })
 

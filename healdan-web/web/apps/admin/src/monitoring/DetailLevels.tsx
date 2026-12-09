@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
 import { Button, SelectField, toast } from '@healdan/ui'
@@ -11,7 +11,7 @@ import { StaleNote } from '../people/StaleNote'
 import { t } from '../strings'
 import { adminEnUS } from '../strings/en-US'
 import { AddPartDialog } from './AddPartDialog'
-import { LEVELS, levelsKey, resetLevel, setLevel, useLogLevels } from './levelQueries'
+import { LEVELS, levelFits, levelsKey, resetLevel, setLevel, useLogLevels } from './levelQueries'
 import styles from './DetailLevels.module.css'
 
 type A = adminComponents['schemas']
@@ -37,6 +37,17 @@ export function DetailLevels() {
   const [busy, setBusy] = useState<string>()
   const [failure, setFailure] = useState<unknown>()
   const actions = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // Where the focus goes once a reset is answered: Add a Part… after one that took the row away, the row's own Reset
+  // after one that failed, as the row is still there
+  const focusAfter = useRef<{ reset: string } | 'add'>(undefined)
+  useEffect(() => {
+    const after = focusAfter.current
+    if (after === undefined || busy !== undefined) return
+    focusAfter.current = undefined
+    if (after === 'add') actions.current?.querySelector('button')?.focus()
+    else [...(list.current?.querySelectorAll<HTMLButtonElement>('button[data-reset]') ?? [])].find((one) => one.dataset.reset === after.reset)?.focus()
+  }, [busy])
   const page = asked.data
   if (page === undefined) return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.none}>{t('common.loading')}</p>
   // What the server offers, in its order, never quieter than Error
@@ -62,13 +73,15 @@ export function DetailLevels() {
     try {
       await resetLevel(api, queryClient, logger)
       toast(t('admin.levels.wasReset', { part: logger }))
+      // The row the focus was in has gone
+      focusAfter.current = 'add'
     } catch (error) {
       setFailure(error)
       if (error instanceof ApiError && error.status === 404) void queryClient.invalidateQueries({ queryKey: levelsKey })
+      // The row is still there, so the focus stays with it
+      focusAfter.current = { reset: logger }
     } finally {
       setBusy(undefined)
-      // The row the focus was in has gone
-      actions.current?.querySelector('button')?.focus()
     }
   }
 
@@ -89,7 +102,7 @@ export function DetailLevels() {
       {page.items.length === 0 ? (
         <p className={styles.none}>{t('admin.levels.none')}</p>
       ) : (
-        <div className={styles.tableBox}>
+        <div ref={list} className={styles.tableBox}>
           <table className={styles.table} aria-label={t('admin.levels.list')}>
             <thead>
               <tr>
@@ -113,13 +126,14 @@ export function DetailLevels() {
                           const chosen = levels.find((one) => one === next)
                           if (chosen !== undefined && chosen !== item.level) void change(item.logger, chosen)
                         }}
-                        options={levels.map((one) => ({ value: one, label: levelWords(one) }))}
+                        // No Debug or Trace on a name with no dot, which covers too much of the server
+                        options={levels.filter((one) => one === item.level || levelFits(item.logger, one)).map((one) => ({ value: one, label: levelWords(one) }))}
                       />
                     </fieldset>
                   </td>
                   <td className={item.shipped === null ? styles.muted : undefined}>{item.shipped === null ? t('admin.levels.shippedUnknown') : levelWords(item.shipped)}</td>
                   <td>
-                    <Button variant="quiet" aria-label={t('admin.levels.resetName', { part: item.logger })} isDisabled={busy === item.logger} onPress={() => void reset(item.logger)}>
+                    <Button variant="quiet" data-reset={item.logger} aria-label={t('admin.levels.resetName', { part: item.logger })} isDisabled={busy === item.logger} onPress={() => void reset(item.logger)}>
                       {t('admin.levels.reset')}
                     </Button>
                   </td>

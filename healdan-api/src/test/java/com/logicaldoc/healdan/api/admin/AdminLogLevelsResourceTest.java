@@ -149,6 +149,13 @@ public class AdminLogLevelsResourceTest extends ApiTestCase {
 		assertFields(off, "level:invalid");
 		assertEquals("Nothing can be set quieter than Error.", off.json().path("fields").get(0).path("detail")
 				.textValue());
+		// Debug and Trace on a name with no dot (Phase 4's final review); Info is taken
+		ApiResponse whole = put(LEVELS + "/org").webSession(web).json(new Body().with("level", "TRACE")).send();
+		assertFields(whole, "logger:invalid");
+		assertEquals("A name with no dot covers too much of the server for Debug or Trace. Name a narrower part, such "
+				+ "as com.logicaldoc.healdan.", whole.json().path("fields").get(0).path("detail").textValue());
+		assertFields(put(LEVELS + "/org").webSession(web).json(new Body().with("level", "debug")).send(),
+				"logger:invalid");
 		// A name that can't be a logger's has no level to reset
 		assertProblem(delete(LEVELS + "/1abc").webSession(web).send(), 404, "not-found", null);
 		// A level that would write a secret
@@ -160,6 +167,9 @@ public class AdminLogLevelsResourceTest extends ApiTestCase {
 
 		assertEquals(0, ok(get(LEVELS).webSession(web).send()).json().path("items").size());
 		assertEquals(List.of(), records());
+
+		ok(put(LEVELS + "/org").webSession(web).json(new Body().with("level", "INFO")).send());
+		ok(delete(LEVELS + "/org").webSession(web).send());
 	}
 
 	@Test

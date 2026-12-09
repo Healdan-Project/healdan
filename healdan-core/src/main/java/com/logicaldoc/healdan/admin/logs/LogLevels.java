@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.admin.logs;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,8 @@ import com.logicaldoc.healdan.util.Texts;
 import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
 
+import jakarta.annotation.PreDestroy;
+
 /**
  * Server Log &gt; Detail Levels (Admin app Stage 2 spec section 7.13): a logger's level changed while the server runs,
  * and kept across restarts. Each is an {@code hd_setting} row, {@code log.level.<logger>}, applied to the live
@@ -56,10 +59,13 @@ import com.logicaldoc.util.spring.Context;
  * package above one would make it more detailed than it allows and than it shipped as, Healdan gives the part the
  * level it shipped as, a level of its own, while the package's level stands for the rest.
  * <p>
- * Log4j replaces its configuration when something reloads it: no monitor is set in {@code log.xml}, but the Classic
- * Interface's log settings write the file and call {@code Configurator.initialize}, which reads it again into a new
- * configuration. A listener on the context puts every level back on the new one, from memory, with no database
- * read, so the levels survive it.
+ * Debug and Trace can't be set on a name with no dot, such as {@code org}: it covers too much of the server at once.
+ * <p>
+ * Log4j replaces its configuration when something reloads it. No monitor is set in {@code log.xml}; the Classic
+ * Interface's log settings write the file and call {@code Configurator.initialize}, which reloads a running context
+ * only while it has no configuration location of its own (as far as read, at the first call). Whatever reloads it, a
+ * listener on the context puts every level back on the new configuration, from memory, with no database read, so the
+ * levels survive it.
  */
 @Service
 public class LogLevels {
@@ -95,6 +101,10 @@ public class LogLevels {
 	/** The logging context the levels apply to: the server's own; tests set another */
 	volatile Supplier<LoggerContext> logging = LogLevels::serverContext;
 
+	/** Run as the rows are read again after a change; tests make it fail, as a database that stops answering */
+	volatile Runnable reloading = () -> {
+	};
+
 	/** One change at a time, and the fields below */
 	private final Object lock = new Object();
 
@@ -103,6 +113,21 @@ public class LogLevels {
 
 	/** Every logger given a level of Healdan's on the configuration applied to, pins included; guarded by lock */
 	private final Set<String> touched = new HashSet<>();
+
+	/**
+	 * What each logger touched had before Healdan's first change of it, for a reset while the configuration's file
+	 * can't be read; guarded by lock
+	 */
+	private final Map<String, Before> before = new HashMap<>();
+
+	/**
+	 * A logger as it was before Healdan changed it
+	 *
+	 * @param configured whether it had a configuration of its own
+	 * @param level that configuration's own level, null for none
+	 */
+	private record Before(boolean configured, Level level) {
+	}
 
 	/** The context the listener is on, or null; guarded by lock */
 	private LoggerContext attached;
@@ -160,7 +185,8 @@ public class LogLevels {
 	 * @param level one of {@link #LEVELS}, in any case
 	 * @param actor who sets it
 	 * @throws FieldRefusal for a name that isn't a package's or class's, the root logger, or a level outside
-	 *         {@link #LEVELS} ({@code logger}, {@code level}); nothing is changed
+	 *         {@link #LEVELS} ({@code logger}, {@code level}), or Debug or Trace on a name with no dot
+	 *         ({@code logger}); nothing is changed
 	 * @throws LevelRevealsSecrets for a level that would have the part write a secret; nothing is changed
 	 * @throws PersistenceException error at data layer
 	 */
@@ -169,6 +195,8 @@ public class LogLevels {
 		List<FieldRefusal.Field> refused = new ArrayList<>();
 		String name = checkName(logger, refused);
 		Level wantedLevel = checkLevel(level, refused);
+		if (refused.isEmpty())
+			checkReach(name, wantedLevel, refused);
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
 		SecretLoggers.Secret secret = SecretLoggers.refusing(name, wantedLevel);
@@ -224,8 +252,9 @@ public class LogLevels {
 
 	/**
 	 * Applies every level kept, at a real start ({@link LogLevelsStartup}), and keeps them on any configuration that
-	 * replaces this one. A row that no longer passes the checks (a name, a level, or a level that would have a part
-	 * write a secret, as the list of those can grow) is skipped with one warn line, its row kept.
+	 * replaces this one. A row that no longer passes the checks (a name, a level, Debug or Trace on a name with no
+	 * dot, or a level that would have a part write a secret, as the list of those can grow) is skipped with one warn
+	 * line, its row kept.
 	 */
 	public void applyAll() {
 		synchronized (lock) {
@@ -233,22 +262,26 @@ public class LogLevels {
 		}
 	}
 
-	/** Reads the rows and applies them; under the lock */
+	/**
+	 * Reads the rows and applies them; under the lock. After a change the rows have committed, so a failure here, as
+	 * a database that stops answering as they're read again, is a warn line, not the caller's: the rows are kept, and
+	 * the next change or start applies them.
+	 */
 	private void reload(boolean warn) {
-		Map<String, Level> rows = rows(warn);
-		wanted.clear();
-		wanted.putAll(rows);
-		LoggerContext context = logging.get();
-		if (context == null) {
-			if (warn)
-				log.warn("The logging isn't Log4j's own, so the detail levels can't be applied");
-			return;
-		}
-		attach(context);
 		try {
+			reloading.run();
+			Map<String, Level> rows = rows(warn);
+			wanted.clear();
+			wanted.putAll(rows);
+			LoggerContext context = logging.get();
+			if (context == null) {
+				if (warn)
+					log.warn("The logging isn't Log4j's own, so the detail levels can't be applied");
+				return;
+			}
+			attach(context);
 			apply(context, context.getConfiguration());
 		} catch (RuntimeException e) {
-			// The rows are kept: the next start, or the next change, applies them again
 			log.warn("The detail levels couldn't be applied to the logging: {}", Texts.causes(e));
 		}
 	}
@@ -265,6 +298,8 @@ public class LogLevels {
 			List<FieldRefusal.Field> refused = new ArrayList<>();
 			String name = checkName(logger, refused);
 			Level level = checkLevel(value, refused);
+			if (refused.isEmpty())
+				checkReach(name, level, refused);
 			String why = !refused.isEmpty() ? refused.get(0).message()
 					: !name.equals(logger) ? "its name has spaces around it"
 							: SecretLoggers.refusing(name, level) != null
@@ -287,6 +322,7 @@ public class LogLevels {
 		if (attached != null)
 			attached.removePropertyChangeListener(listener);
 		touched.clear();
+		before.clear();
 		attached = context;
 		context.addPropertyChangeListener(listener);
 	}
@@ -301,13 +337,15 @@ public class LogLevels {
 		}
 	}
 
-	/** Takes the listener off its context; for tests */
+	/** Takes the listener off its context, as the bean ends (a redeploy, the server's stop) and in tests */
+	@PreDestroy
 	void detach() {
 		synchronized (lock) {
 			if (attached != null)
 				attached.removePropertyChangeListener(listener);
 			attached = null;
 			touched.clear();
+			before.clear();
 		}
 	}
 
@@ -347,7 +385,7 @@ public class LogLevels {
 			return;
 		ShippedLevels shipped = ShippedLevels.of(config);
 		for (String name : touched)
-			restore(config, shipped, name);
+			restore(config, shipped, name, before.get(name));
 		touched.clear();
 		wanted.forEach((name, level) -> {
 			own(config, name, level);
@@ -366,9 +404,13 @@ public class LogLevels {
 		context.updateLoggers(config);
 	}
 
-	/** Gives the logger a level of its own, a configuration of its own first if it has none */
-	private static void own(Configuration config, String name, Level level) {
+	/**
+	 * Gives the logger a level of its own, a configuration of its own first if it has none; remembers what it had
+	 * before Healdan's first change of it
+	 */
+	private void own(Configuration config, String name, Level level) {
 		LoggerConfig own = config.getLoggers().get(name);
+		before.putIfAbsent(name, own == null ? new Before(false, null) : new Before(true, own.getLevel()));
 		if (own == null)
 			config.addLogger(name, new LoggerConfig(name, level, true));
 		else
@@ -377,14 +419,17 @@ public class LogLevels {
 
 	/**
 	 * Puts a logger back as the file gives it: its own level where the file names it, else without a configuration
-	 * of its own, or with no level of its own where something else gave it appenders or filters
+	 * of its own, or with no level of its own where something else gave it appenders or filters. Where the file
+	 * can't be read, the logger gets back what it had before Healdan's first change of it.
 	 */
-	private static void restore(Configuration config, ShippedLevels shipped, String name) {
+	private static void restore(Configuration config, ShippedLevels shipped, String name, Before was) {
 		LoggerConfig own = config.getLoggers().get(name);
 		if (own == null)
 			return;
 		if (shipped.names(name))
 			own.setLevel(shipped.own(name));
+		else if (!shipped.read() && was != null && was.configured())
+			own.setLevel(was.level());
 		else if (own.isAdditive() && own.getAppenders().isEmpty() && !own.hasFilter())
 			config.removeLogger(name);
 		else
@@ -407,6 +452,18 @@ public class LogLevels {
 		else
 			return name;
 		return null;
+	}
+
+	/**
+	 * Adds a refusal for Debug or Trace on a name with no dot ({@code org}, {@code com}), which covers too much of the
+	 * server at once: the log would fill and roll its older lines away within minutes, and it reaches every library
+	 * the server runs (Phase 4's final review). Error, Warning and Info are taken.
+	 */
+	private static void checkReach(String name, Level level, List<FieldRefusal.Field> refused) {
+		if (name.indexOf('.') < 0 && level.intLevel() > Level.INFO.intLevel())
+			refused.add(new FieldRefusal.Field("logger", FieldRefusal.INVALID,
+					"A name with no dot covers too much of the server for Debug or Trace. Name a narrower part, "
+							+ "such as com.logicaldoc.healdan."));
 	}
 
 	/** @return the level, or null with its refusal added */

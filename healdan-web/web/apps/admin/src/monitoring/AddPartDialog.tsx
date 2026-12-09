@@ -26,7 +26,8 @@ export interface AddPartDialogProps {
 /**
  * Add a Part… (Stage 2 spec 7.13): a logger's name, a package's or a class's, with Healdan's own packages offered under
  * the field, each filling it at a press, and its level, Debug to begin with. What the server wouldn't take as a name (the
- * root, more than 245 characters, or not names joined by dots) is said beside the field before Add; a `422` beside it in
+ * root, more than 245 characters, not names joined by dots, or a name with no dot at Debug or Trace) is said beside the
+ * field before Add; a `422` beside it in
  * the catalogue's words, and a `409` (a part that would write secrets at that level) in the server's sentence above the
  * buttons, what was typed kept. It holds while the change is on its way.
  */
@@ -36,7 +37,7 @@ export function AddPartDialog({ levels, suggestions, submit, onClose }: AddPartD
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<unknown>()
   const trimmed = name.trim()
-  const problem = partProblem(name)
+  const problem = partProblem(name, level)
   const served = fieldErrors(failure)
   const beside = problem !== undefined ? t(problem, { max: formatCount(MAX_PART) }) : served.get('logger')
   const levelBeside = served.get('level')

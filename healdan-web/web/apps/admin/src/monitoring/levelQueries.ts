@@ -47,11 +47,20 @@ export const MAX_PART = 245
 /** A part's name as the server takes one: Java identifiers joined by dots, `$` allowed, never the root */
 const PART = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/
 
-/** What's wrong with a part's name typed, as the server would say it, as a catalogue key; undefined for nothing typed or a name it takes */
-export function partProblem(name: string): 'admin.addPart.root' | 'admin.addPart.nameBad' | 'admin.addPart.tooLong' | undefined {
+/** Whether a part may be set to the level: never Debug or Trace on a name with no dot (`org`), which covers too much of the server */
+export function levelFits(name: string, level: A['LogLevelName']): boolean {
+  return name.trim().includes('.') || (level !== 'DEBUG' && level !== 'TRACE')
+}
+
+/**
+ * What's wrong with a part's name typed, at the level chosen, as the server would say it, as a catalogue key; undefined
+ * for nothing typed or a name it takes
+ */
+export function partProblem(name: string, level?: A['LogLevelName']): 'admin.addPart.root' | 'admin.addPart.nameBad' | 'admin.addPart.tooLong' | 'admin.addPart.narrower' | undefined {
   const trimmed = name.trim()
   if (trimmed === '') return undefined
   if (trimmed.toLowerCase() === 'root') return 'admin.addPart.root'
   if (trimmed.length > MAX_PART) return 'admin.addPart.tooLong'
-  return PART.test(trimmed) ? undefined : 'admin.addPart.nameBad'
+  if (!PART.test(trimmed)) return 'admin.addPart.nameBad'
+  return level !== undefined && !levelFits(trimmed, level) ? 'admin.addPart.narrower' : undefined
 }
