@@ -1,0 +1,232 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.about;
+
+import java.sql.DatabaseMetaData;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Properties;
+import java.util.TreeMap;
+import java.util.function.Supplier;
+
+import javax.sql.DataSource;
+
+import org.apache.commons.lang3.StringUtils;
+import org.java.plugin.registry.PluginDescriptor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.healdan.admin.about.AboutInfo.Database;
+import com.logicaldoc.healdan.admin.about.AboutInfo.Java;
+import com.logicaldoc.healdan.admin.about.AboutInfo.Licence;
+import com.logicaldoc.healdan.admin.about.AboutInfo.Memory;
+import com.logicaldoc.healdan.admin.about.AboutInfo.OperatingSystem;
+import com.logicaldoc.healdan.branding.HealdanSystemInfo;
+import com.logicaldoc.healdan.signin.SignInProvider;
+import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.healdan.util.Texts;
+import com.logicaldoc.healdan.web.PublicAddress;
+import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.plugin.PluginRegistry;
+import com.logicaldoc.util.spring.Context;
+
+/**
+ * Settings &gt; About (Admin app Stage 2 spec section 7.9): what Healdan and this server are, read at each call, and
+ * the same as a text report for a support request. Nothing is recorded: it only reads.
+ * <p>
+ * Review Focus 3: no secret is in either. The Environment tab lists what the Classic Interface's Environment tab lists
+ * (the environment variables, the Java system properties and the database driver's facts), each value through an
+ * {@link EnvironmentMask} that knows every secret the server holds, wherever it can be read without a request: the
+ * values the variables and properties name as secrets, the configuration's settings so named
+ * ({@code jdbc.password}, {@code smtp.password}, {@code smtp.clientSecret}, {@code proxy.password} and the rest), and
+ * each sign-in provider's client secret, opened. The other members are facts read on purpose (a version, a product's
+ * name, the public address, which can hold no user part), never a setting's value, and the report is made from the
+ * same {@link AboutInfo}, so it shows nothing the page doesn't.
+ */
+@Service
+public class AboutService {
+
+	/** What Healdan is a modified version of, which its credit names through any rebrand */
+	public static final String BASED_ON = "LogicalDOC Community Edition";
+
+	/** Healdan's licence */
+	public static final Licence LICENCE = new Licence("LGPL-3.0-only", "GNU Lesser General Public License v3.0",
+			"https://github.com/Healdan-Project/healdan/blob/master/LICENSE");
+
+	/** The setting LogicalDOC keeps its release in, which Healdan's version follows */
+	static final String RELEASE = "product.release";
+
+	private static final Logger log = LoggerFactory.getLogger(AboutService.class);
+
+	private final JdbcTemplate jdbc;
+
+	private final SignInProviders providers;
+
+	/** The environment variables: the process's; tests plant others */
+	volatile Supplier<Map<String, String>> environment = System::getenv;
+
+	@Autowired
+	public AboutService(DataSource dataSource, SignInProviders providers) {
+		this.jdbc = new JdbcTemplate(dataSource);
+		this.providers = providers;
+	}
+
+	public static AboutService get() {
+		return Context.get(AboutService.class);
+	}
+
+	/**
+	 * @return About as it is now, its environment masked
+	 */
+	public AboutInfo read() {
+		Map<String, String> variables = new TreeMap<>(environment.get());
+		Map<String, String> properties = new TreeMap<>();
+		Properties system = System.getProperties();
+		for (String name : system.stringPropertyNames())
+			properties.put(name, system.getProperty(name));
+		Map<String, String> facts = new TreeMap<>(DocumentDAO.get().getDatabaseMetadata());
+
+		EnvironmentMask mask = new EnvironmentMask(knownSecrets(variables, properties));
+		List<EnvironmentRow> rows = new ArrayList<>();
+		variables.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.SYSTEM, name,
+				mask.shown(name, value))));
+		properties.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.JAVA, name,
+				mask.shown(name, value))));
+		facts.forEach((name, value) -> rows.add(new EnvironmentRow(EnvironmentRow.DATABASE, name,
+				mask.shown(name, value))));
+
+		Runtime runtime = Runtime.getRuntime();
+		return new AboutInfo(release(), null, LICENCE, BASED_ON, HealdanSystemInfo.HELP,
+				PublicAddress.configured().map(PublicAddress.Address::base).orElse(null), database(),
+				new Java(Runtime.version().toString(), System.getProperty("java.vendor")),
+				new Memory(runtime.totalMemory() - runtime.freeMemory(), runtime.totalMemory(), runtime.maxMemory()),
+				new OperatingSystem(System.getProperty("os.name"), System.getProperty("os.version"),
+						System.getProperty("os.arch"), runtime.availableProcessors()),
+				ZoneId.systemDefault().getId(), parts(), List.copyOf(rows));
+	}
+
+	/**
+	 * Download as a Report: the page as text, for a support request, masked as the page is.
+	 *
+	 * @param about About as {@link #read()} gave it
+	 * @param made when the report is made
+	 * @return the report, a line for each fact, part and row; a value's line breaks written as {@code \n}
+	 */
+	public static String report(AboutInfo about, Instant made) {
+		StringBuilder text = new StringBuilder();
+		line(text, "Healdan");
+		line(text, "Version: " + StringUtils.defaultString(about.version(), "unknown"));
+		if (about.build() != null)
+			line(text, "Build: " + about.build());
+		line(text, "Licence: %s (%s)".formatted(about.licence().name(), about.licence().id()));
+		line(text, "Based on: " + about.basedOn());
+		line(text, "Docs: " + about.docs());
+		line(text, "");
+		line(text, "This Server");
+		line(text, "Public address: " + StringUtils.defaultString(about.publicAddress(), "not set"));
+		line(text, "Database: %s %s".formatted(about.database().product(), about.database().version()));
+		line(text, "Java: %s (%s)".formatted(about.java().version(), about.java().vendor()));
+		line(text, "Memory: %s used of %s, at most %s".formatted(mb(about.memory().usedBytes()),
+				mb(about.memory().totalBytes()), mb(about.memory().maxBytes())));
+		OperatingSystem system = about.system();
+		line(text, "System: %s %s (%s), %d processors".formatted(system.name(), system.version(),
+				system.architecture(), system.processors()));
+		line(text, "Time zone: " + about.timeZone());
+		line(text, "");
+		line(text, "Parts");
+		for (PartRow part : about.parts())
+			line(text, part.id() + " " + part.version());
+		line(text, "");
+		line(text, "Environment");
+		for (EnvironmentRow row : about.environment())
+			line(text, "%s %s=%s".formatted(row.scope(), row.name(), StringUtils.defaultString(row.value())));
+		line(text, "");
+		line(text, "Made " + made);
+		return text.toString();
+	}
+
+	/**
+	 * @return every secret the server holds that a value could repeat: the values a variable's or property's name
+	 *         gives as secrets, the configuration's secret settings, and the sign-in providers' client secrets
+	 */
+	private List<String> knownSecrets(Map<String, String> variables, Map<String, String> properties) {
+		List<String> secrets = new ArrayList<>();
+		variables.forEach((name, value) -> secret(secrets, name, value));
+		properties.forEach((name, value) -> secret(secrets, name, value));
+		ContextProperties config = Context.get().getConfig();
+		for (String name : config.stringPropertyNames())
+			// As LogicalDOC reads it, ${...} expanded, and as it's written
+			secret(secrets, name, config.getProperty(name));
+		try {
+			for (SignInProvider provider : providers.all())
+				secrets.add(providers.secret(provider.id()));
+		} catch (RuntimeException e) {
+			// Then the secrets aren't looked for, which only matters if one was typed somewhere else too
+			log.warn("About couldn't read the sign-in providers' client secrets to mask them: {}", Texts.causes(e));
+		}
+		secrets.removeIf(Objects::isNull);
+		return secrets;
+	}
+
+	private static void secret(List<String> secrets, String name, String value) {
+		if (EnvironmentMask.isSecretName(name) && value != null)
+			secrets.add(value);
+	}
+
+	private static String release() {
+		return StringUtils.trimToNull(Context.get().getConfig().getProperty(RELEASE));
+	}
+
+	private Database database() {
+		return jdbc.execute((ConnectionCallback<Database>) connection -> {
+			DatabaseMetaData meta = connection.getMetaData();
+			return new Database(meta.getDatabaseProductName(),
+					meta.getDatabaseMajorVersion() + "." + meta.getDatabaseMinorVersion());
+		});
+	}
+
+	/** @return each plugin the registry holds, by id */
+	private static List<PartRow> parts() {
+		List<PartRow> parts = new ArrayList<>();
+		for (PluginDescriptor plugin : PluginRegistry.getInstance().getPlugins())
+			parts.add(new PartRow(plugin.getId(), String.valueOf(plugin.getVersion())));
+		parts.sort(Comparator.comparing(PartRow::id));
+		return List.copyOf(parts);
+	}
+
+	private static String mb(long bytes) {
+		return String.format(Locale.ROOT, "%,d MB", bytes / (1024 * 1024));
+	}
+
+	/** Adds a line, its line breaks and other control characters written out so each row stays one line */
+	private static void line(StringBuilder text, String line) {
+		StringBuilder clean = new StringBuilder(line.length());
+		for (int i = 0; i < line.length(); i++) {
+			char c = line.charAt(i);
+			switch (c) {
+			case '\n' -> clean.append("\\n");
+			case '\r' -> clean.append("\\r");
+			case '\t' -> clean.append(' ');
+			default -> {
+				if (Character.isISOControl(c))
+					clean.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+				else
+					clean.append(c);
+			}
+			}
+		}
+		text.append(clean).append('\n');
+	}
+}

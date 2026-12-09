@@ -23,6 +23,8 @@ import com.logicaldoc.healdan.admin.settings.EmailSettings;
 import com.logicaldoc.healdan.admin.settings.EmailSettingsService;
 import com.logicaldoc.healdan.admin.settings.FirmSettings;
 import com.logicaldoc.healdan.admin.settings.FirmSettingsService;
+import com.logicaldoc.healdan.admin.settings.IndexingSettings;
+import com.logicaldoc.healdan.admin.settings.IndexingSettingsService;
 import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.admin.settings.TestEmailResult;
 import com.logicaldoc.healdan.api.ApiProblem;
@@ -32,6 +34,7 @@ import com.logicaldoc.healdan.api.admin.SettingsView.DocumentBody;
 import com.logicaldoc.healdan.api.admin.SettingsView.EmailBody;
 import com.logicaldoc.healdan.api.admin.SettingsView.FirmBody;
 import com.logicaldoc.healdan.api.admin.SettingsView.FirmView;
+import com.logicaldoc.healdan.api.admin.SettingsView.IndexingBody;
 import com.logicaldoc.healdan.api.admin.SettingsView.NextDocumentNumber;
 import com.logicaldoc.healdan.api.admin.SettingsView.RaiseBody;
 import com.logicaldoc.healdan.api.model.FieldError;
@@ -45,20 +48,21 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * {@code /v1/admin/settings}: the Settings pages Firm, Passwords and Sessions, Documents and Email (Admin app Stage 2
- * spec sections 6.2, 7.3 to 7.6 and 8.1), each read and saved through its service in {@code healdan-core}
+ * {@code /v1/admin/settings}: the Settings pages Firm, Passwords and Sessions, Documents, Email and Indexing (Admin app
+ * Stage 2 spec sections 6.2, 7.3 to 7.6, 7.8 and 8.1), each read and saved through its service in {@code healdan-core}
  * ({@link FirmSettingsService}, {@link AccessSettingsService}, {@link DocumentSettingsService},
- * {@link EmailSettingsService}), which checks every field before it writes any, writes and records the save through
- * {@link SettingsSave}, and keeps the Classic Interface's rules and words. The routes record nothing and open no
- * transaction: {@code SettingsSave} commits Healdan's rows before it writes {@code context.properties}, and joining a
- * transaction of the route's would let the file change while the rows roll back.
+ * {@link EmailSettingsService}, {@link IndexingSettingsService}), which checks every field before it writes any, writes
+ * and records the save through {@link SettingsSave}, and keeps the Classic Interface's rules and words. The routes
+ * record nothing and open no transaction: {@code SettingsSave} commits Healdan's rows before it writes
+ * {@code context.properties}, and joining a transaction of the route's would let the file change while the rows roll
+ * back.
  * <p>
  * The checks come in the contract's order: the body ({@code 400}: not the JSON object expected, a member the route
  * doesn't take, a wrong type, a null in a list), a number, a switch or a list missing ({@code 422 required}, each one
  * missing at once), then the service's checks ({@code 422 validation} naming every field refused at once, by the
  * member's name), then its rules ({@code 409 refused}). A save whose {@code context.properties} couldn't be written is
- * {@code 500 settings-not-saved}, with the service's sentence: nothing was changed, and nothing the administrator
- * typed is refused. Send Test Email while outgoing email isn't set up is {@code 409 email-not-set-up}.
+ * {@code 500 settings-not-saved}, with the service's sentence: nothing was changed, and nothing the administrator typed
+ * is refused. Send Test Email while outgoing email isn't set up is {@code 409 email-not-set-up}.
  * <p>
  * The mail server's password and Microsoft 365's client secret are write-only: no answer holds them, only whether each
  * is stored, no refusal quotes one, and {@link EmailBody#toString()} leaves them out.
@@ -296,6 +300,49 @@ public class AdminSettingsResource {
 			User actor = UserDAO.get().findById(caller.getId());
 			return EmailSettingsService.get().test(actor != null ? actor : caller);
 		});
+	}
+
+	// Indexing
+
+	/**
+	 * @return Settings &gt; Indexing as stored, each setting the file lacks as LogicalDOC applies it
+	 */
+	@GET
+	@Path("indexing")
+	public IndexingSettings indexing() {
+		return IndexingSettingsService.get().read();
+	}
+
+	/**
+	 * Saves Settings &gt; Indexing, all or none. Every member is needed, the patterns too: left out isn't taken as
+	 * none, which would index every file. {@code threadsNeedRestart} isn't taken: the page only shows it.
+	 *
+	 * @param body the page
+	 * @return the page, as saved
+	 */
+	@PUT
+	@Path("indexing")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public IndexingSettings saveIndexing(IndexingBody body) {
+		if (body == null)
+			throw ApiProblem.badRequest("Send the page as a JSON object.");
+		List<FieldError> fields = new ArrayList<>();
+		required(fields, "includes", body.includes(), "Give the files to index, or none for all.");
+		required(fields, "excludes", body.excludes(), "Give the files whose text is never read, or none.");
+		required(fields, "unreadable", body.unreadable(), "Choose what happens when a file's text can't be read.");
+		required(fields, "timeoutSeconds", body.timeoutSeconds(), "Give after how many seconds a file is given up.");
+		required(fields, "maxTextCharacters", body.maxTextCharacters(),
+				"Give how much of a file's text is kept, or 0 for all of it.");
+		required(fields, "threads", body.threads(), "Give how many files are read at once.");
+		refuse(fields);
+
+		User actor = caller();
+		run("Can't save the Indexing settings", () -> {
+			IndexingSettingsService.get().save(new IndexingSettings(body.includes(), body.excludes(),
+					body.unreadable(), body.timeoutSeconds(), body.maxTextCharacters(), body.threads(), false), actor);
+			return null;
+		});
+		return indexing();
 	}
 
 	/**

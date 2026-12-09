@@ -1,0 +1,253 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.about;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.After;
+import org.junit.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.branding.HealdanSystemInfo;
+import com.logicaldoc.healdan.signin.SignInProvider;
+import com.logicaldoc.healdan.signin.Preset;
+import com.logicaldoc.healdan.signin.SignInProviders;
+import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.spring.Context;
+
+/**
+ * Settings &gt; About (Admin app Stage 2 spec section 7.9): Healdan, this server, its parts and its environment, and
+ * the report made from them. Review Focus 3: no secret the server holds is in either, whether a name gives it as one,
+ * it stands inside another value, or it's only known as a secret elsewhere: a planted variable and property, the
+ * database's password, the mail server's password and a sign-in provider's client secret, each planted under names
+ * that don't look secret too.
+ */
+public class AboutServiceTest extends AbstractHealdanTestCase {
+
+	private static final String SMTP_PASSWORD = "Smtp-Pw-71c2-Planted";
+
+	private static final String CLIENT_SECRET = "Cs.9wPz-Planted-4kQ";
+
+	private static final String PROPERTY_SECRET = "Prop-Pw-3e8a";
+
+	private static final List<String> PROPERTIES = List.of("healdan.test.password", "healdan.test.note",
+			"healdan.test.options");
+
+	private final Map<String, String> savedConfig = new HashMap<>();
+
+	@After
+	public void putBack() throws IOException {
+		AboutTestHooks.reset();
+		for (String property : PROPERTIES)
+			System.clearProperty(property);
+		for (Map.Entry<String, String> saved : savedConfig.entrySet())
+			if (saved.getValue() == null)
+				config().remove(saved.getKey());
+			else
+				config().setProperty(saved.getKey(), saved.getValue());
+	}
+
+	@Test
+	public void testHealdanAndThisServer() {
+		AboutInfo about = AboutService.get().read();
+
+		assertEquals("LogicalDOC Community Edition", about.basedOn());
+		assertEquals(config().getProperty("product.release"), about.version());
+		assertNull(about.build());
+		assertEquals("LGPL-3.0-only", about.licence().id());
+		assertEquals(HealdanSystemInfo.HELP, about.docs());
+		assertEquals("PostgreSQL", about.database().product());
+		assertTrue(about.database().version(), about.database().version().matches("1[89]\\.\\d+"));
+		assertEquals(Runtime.version().toString(), about.java().version());
+		assertTrue(about.memory().maxBytes() > 0);
+		assertTrue(about.memory().usedBytes() <= about.memory().totalBytes());
+		assertTrue(about.system().processors() > 0);
+		assertEquals(System.getProperty("os.name"), about.system().name());
+		assertEquals(ZoneId.systemDefault().getId(), about.timeZone());
+	}
+
+	@Test
+	public void testThePublicAddress() {
+		saveConfig("server.url", "https://dms.firm.example/");
+		assertEquals("https://dms.firm.example", AboutService.get().read().publicAddress());
+
+		// LogicalDOC's placeholder is no address
+		config().setProperty("server.url", "http://server:port");
+		assertNull(AboutService.get().read().publicAddress());
+	}
+
+	@Test
+	public void testThePartsHaveTheRootVersion() throws IOException {
+		List<PartRow> parts = AboutService.get().read().parts();
+
+		assertTrue(parts.toString(), parts.contains(new PartRow("healdan-core", AboutTestHooks.rootVersion())));
+		assertTrue(parts.toString(), parts.stream().anyMatch(p -> p.id().equals("logicaldoc-core")));
+		List<String> ids = parts.stream().map(PartRow::id).toList();
+		assertEquals(ids.stream().sorted().toList(), ids);
+	}
+
+	@Test
+	public void testTheEnvironmentHasEachScope() {
+		AboutTestHooks.plantEnvironment(Map.of("HEALDAN_PLAIN", "visible-value", "PWD", "/opt/logicaldoc"));
+
+		List<EnvironmentRow> rows = AboutService.get().read().environment();
+
+		assertEquals("visible-value", value(rows, "system", "HEALDAN_PLAIN"));
+		// The shell's folder, which holds pwd in its name, isn't a secret
+		assertEquals("/opt/logicaldoc", value(rows, "system", "PWD"));
+		assertEquals(System.getProperty("java.version"), value(rows, "java", "java.version"));
+		assertEquals("PostgreSQL", value(rows, "database", "db.product.name"));
+		// By scope, then by name
+		List<String> scopes = rows.stream().map(EnvironmentRow::scope).distinct().toList();
+		assertEquals(List.of("system", "java", "database"), scopes);
+	}
+
+	/**
+	 * Review Focus 3: each secret planted is in neither the page nor the report, under a name that says it's a secret
+	 * or not, inside an option, an address or a JSON member, and each kind of secret the server holds: the database's
+	 * password, the mail server's password and a provider's client secret
+	 */
+	@Test
+	public void testNoSecretInThePageOrTheReport() throws Exception {
+		String jdbcPassword = config().getProperty("jdbc.password");
+		assertTrue("The test database's password is long enough to look for", jdbcPassword.length() >= 6);
+		saveConfig("default.smtp.password", SMTP_PASSWORD);
+		provider("entra", CLIENT_SECRET);
+
+		Map<String, String> planted = new HashMap<>();
+		planted.put("HEALDAN_TEST_SECRET", "hunter2");
+		planted.put("AWS_SECRET_ACCESS_KEY", "aws-secret-abc123");
+		planted.put("MYSQL_PWD", "mysql-pwd-xyz");
+		planted.put("JAVA_OPTS", "-Xmx1g -Dapp.credential=opt-cred-77 -Dhttps.proxyPassword='proxy pw 1'");
+		planted.put("HTTPS_PROXY", "http://bob:proxy-url-pw@proxy.example:3128");
+		planted.put("JDBC_URL", "jdbc:postgresql://db:5432/healdan?user=app&password=query-pw-55&ssl=true");
+		planted.put("APP_JSON", "{\"name\":\"x\",\"apiToken\":\"json-token-66\"}");
+		planted.put("CURL_HEADER", "Authorization: Bearer bearer-token-12345");
+		// Each known secret again, under names that don't look secret
+		planted.put("NOTE_ONE", "the database's is " + jdbcPassword);
+		planted.put("NOTE_TWO", "say hunter2 and " + PROPERTY_SECRET);
+		planted.put("NOTE_THREE", "provider:" + CLIENT_SECRET + ";");
+		AboutTestHooks.plantEnvironment(planted);
+		System.setProperty("healdan.test.password", PROPERTY_SECRET);
+		System.setProperty("healdan.test.note", "mail " + SMTP_PASSWORD);
+		System.setProperty("healdan.test.options", "-Dx=1 -Dsmtp.password=" + SMTP_PASSWORD);
+
+		AboutInfo about = AboutService.get().read();
+		String page = new ObjectMapper().writeValueAsString(about);
+		String report = AboutService.report(about, Instant.parse("2026-12-09T10:00:00Z"));
+
+		List<String> secrets = List.of("hunter2", "aws-secret-abc123", "mysql-pwd-xyz", "opt-cred-77", "proxy pw 1",
+				"proxy-url-pw", "query-pw-55", "json-token-66", "bearer-token-12345", jdbcPassword, SMTP_PASSWORD,
+				CLIENT_SECRET, PROPERTY_SECRET);
+		for (String secret : secrets) {
+			assertFalse(secret + " is on the page", page.contains(secret));
+			assertFalse(secret + " is in the report", report.contains(secret));
+		}
+
+		// What isn't secret still shows, and a secret's row says it's set
+		List<EnvironmentRow> rows = about.environment();
+		assertEquals(EnvironmentMask.MASK, value(rows, "system", "HEALDAN_TEST_SECRET"));
+		assertEquals(EnvironmentMask.MASK, value(rows, "java", "healdan.test.password"));
+		assertTrue(value(rows, "system", "JAVA_OPTS").startsWith("-Xmx1g -Dapp.credential=********"));
+		assertEquals("http://proxy.example:3128", value(rows, "system", "HTTPS_PROXY"));
+		assertEquals("jdbc:postgresql://db:5432/healdan?user=app&password=********&ssl=true",
+				value(rows, "system", "JDBC_URL"));
+		assertEquals("say ******** and ********", value(rows, "system", "NOTE_TWO"));
+		assertEquals("provider:********;", value(rows, "system", "NOTE_THREE"));
+		assertTrue(report, report.contains("system HEALDAN_TEST_SECRET=********"));
+	}
+
+	@Test
+	public void testTheReport() {
+		AboutTestHooks.plantEnvironment(Map.of("HEALDAN_TWO_LINES", "one\ntwo"));
+		AboutInfo about = AboutService.get().read();
+
+		String report = AboutService.report(about, Instant.parse("2026-12-09T10:00:00Z"));
+
+		assertTrue(report, report.startsWith("Healdan\nVersion: " + about.version() + "\n"));
+		assertFalse("No build row without a build", report.contains("Build:"));
+		assertTrue(report.contains("Based on: LogicalDOC Community Edition\n"));
+		assertTrue(report.contains("\nThis Server\n"));
+		assertTrue(report.contains("Time zone: " + about.timeZone() + "\n"));
+		assertTrue(report.contains("\nhealdan-core " + version(about, "healdan-core") + "\n"));
+		// A row is one line, whatever its value holds
+		assertTrue(report.contains("\nsystem HEALDAN_TWO_LINES=one\\ntwo\n"));
+		assertTrue(report.endsWith("Made 2026-12-09T10:00:00Z\n"));
+	}
+
+	@Test
+	public void testTheMask() {
+		EnvironmentMask mask = new EnvironmentMask(List.of("known-secret-1", "short1", "true", "abc"));
+
+		// By name, as the Classic tab does, and the names it misses
+		for (String name : List.of("DB_PASSWORD", "jdbc.password", "SMTP_PASSWD", "CLIENT_SECRET", "GITHUB_TOKEN",
+				"API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "MYSQL_PWD", "GPG_PASSPHRASE",
+				"X_AUTH_HEADER", "SESSION_COOKIE", "SALT", "SSH_PRIVATE", "healdan.secretKey", "Db_Credentials"))
+			assertEquals(name, EnvironmentMask.MASK, mask.shown(name, "value"));
+		for (String name : List.of("PATH", "JAVA_HOME", "PWD", "OLDPWD", "index.tokenfilter.stemmer", "LANG"))
+			assertEquals(name, "value", mask.shown(name, "value"));
+		// An empty secret still says it's empty
+		assertEquals("", mask.shown("DB_PASSWORD", ""));
+		assertNull(mask.shown("DB_PASSWORD", null));
+
+		// Inside a value
+		assertEquals("-Xmx1g -Dapp.token=******** -Dapp.secret=******** -Dfile.encoding=UTF-8",
+				mask.shown("CATALINA_OPTS", "-Xmx1g -Dapp.token=\"two words\" -Dapp.secret='more' -Dfile.encoding=UTF-8"));
+		assertEquals("run --password=******** --verbose", mask.shown("ARGS", "run --password=p4ss --verbose"));
+		assertEquals("https://proxy.example:3128/x", mask.shown("HTTPS_PROXY", "https://bob:pa:ss@proxy.example:3128/x"));
+		assertEquals("https://proxy.example", mask.shown("GIT_URL", "https://ghp_token123@proxy.example"));
+		assertEquals("{\"user\":\"u\",\"password\":\"********\"}",
+				mask.shown("SPRING_APPLICATION_JSON", "{\"user\":\"u\",\"password\":\"p\\\"w\"}"));
+		assertEquals("Authorization: Bearer ********", mask.shown("HEADER", "Authorization: Bearer abcdefgh.ijk"));
+		assertEquals("basic setup", mask.shown("MODE", "basic setup"));
+
+		// A known secret, anywhere, and a short one only standing alone
+		assertEquals("x********y", mask.shown("NOTE", "xknown-secret-1y"));
+		assertEquals("is ******** here, short10 not", mask.shown("NOTE", "is short1 here, short10 not"));
+		// A switch and one too short aren't looked for
+		assertEquals("true abc", mask.shown("NOTE", "true abc"));
+	}
+
+	private static void provider(String id, String secret) throws Exception {
+		SignInProvider p = SignInProvider.fromPreset(id, Preset.ENTRA);
+		SignInProviders.get().save(new SignInProvider(id, Preset.ENTRA, "Entra", false,
+				"https://login." + id + ".example/v2.0", "client-" + id, false, p.identityClaim(), p.usernameClaim(),
+				p.emailClaim(), p.groupsClaim(), p.linkByEmail()), secret);
+		assertEquals(secret, SignInProviders.get().secret(id));
+	}
+
+	private static String version(AboutInfo about, String id) {
+		return about.parts().stream().filter(p -> p.id().equals(id)).findFirst().orElseThrow().version();
+	}
+
+	private static String value(List<EnvironmentRow> rows, String scope, String name) {
+		List<EnvironmentRow> found = new ArrayList<>(
+				rows.stream().filter(r -> r.scope().equals(scope) && r.name().equals(name)).toList());
+		assertEquals(scope + " " + name, 1, found.size());
+		assertNotNull(found.get(0));
+		return found.get(0).value();
+	}
+
+	private void saveConfig(String name, String value) {
+		savedConfig.putIfAbsent(name, config().getProperty(name));
+		config().setProperty(name, value);
+	}
+
+	private static ContextProperties config() {
+		return Context.get().getConfig();
+	}
+}

@@ -13,6 +13,7 @@ import com.logicaldoc.healdan.admin.errors.ErrorDocument;
 import com.logicaldoc.healdan.admin.errors.ErrorGroup;
 import com.logicaldoc.healdan.admin.errors.ErrorPage;
 import com.logicaldoc.healdan.admin.logs.LogInfo;
+import com.logicaldoc.healdan.admin.logs.LogLevel;
 import com.logicaldoc.healdan.admin.logs.LogLine;
 import com.logicaldoc.healdan.admin.logs.LogLines;
 
@@ -100,6 +101,22 @@ final class MonitoringView {
 			return new LogLinesView(lines.lines().stream().map(LogLineView::of).toList(), lines.before().text(),
 					lines.after().text(), lines.atStart(), lines.atEnd(), lines.rolled());
 		}
+	}
+
+	/** {@code LogLevel}: a part whose level an administrator changed, and what it shipped as */
+	record LogLevelView(String logger, String level, String shipped) {
+
+		static LogLevelView of(LogLevel level) {
+			return new LogLevelView(level.logger(), level.level(), level.shipped());
+		}
+	}
+
+	/** {@code LogLevels}: Detail Levels' tab, the levels a part can have and the parts Add a Part... suggests */
+	record LogLevelList(List<LogLevelView> items, List<String> levels, List<String> suggestions) {
+	}
+
+	/** {@code LogLevelChange}: the level a part is set to */
+	record LevelBody(String level) {
 	}
 
 	private static Date date(Instant instant) {

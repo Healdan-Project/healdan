@@ -67,6 +67,8 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 
 	private static final String TEST_EMAIL = EMAIL + "/test";
 
+	private static final String INDEXING = SETTINGS + "/indexing";
+
 	private static final String PASSWORD = "Mail-Pw-6c1e-Secret";
 
 	private static final String CLIENT_SECRET = "Cs~4kQ.9wPz_Secret";
@@ -78,7 +80,9 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 			"default.password.enforcehistory", "default.gui.lostpassword.show", "default.session.timeout",
 			"default.password.checklogin", "default.smtp.protocol", "default.smtp.host", "default.smtp.port",
 			"default.smtp.connectionSecurity", "default.smtp.username", "default.smtp.password",
-			"default.smtp.sender", "default.smtp.clientId", "default.smtp.clientSecret", "default.smtp.clientTenant");
+			"default.smtp.sender", "default.smtp.clientId", "default.smtp.clientSecret", "default.smtp.clientTenant",
+			"default.index.includes", "default.index.excludes", "default.index.ignorecontenterror",
+			"default.index.skiponerror", "default.parser.timeout", "index.maxtext", "threadpool.IndexerTask.max");
 
 	private final Map<String, String> savedConfig = new HashMap<>();
 
@@ -483,6 +487,63 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		assertEquals(1, actions().size());
 	}
 
+	// Indexing
+
+	@Test
+	public void testIndexing() throws Exception {
+		config().setProperty("default.parser.timeout", "120");
+		JsonNode indexing = ok(get(INDEXING).webSession(web).send()).json();
+		assertEquals(120, indexing.path("timeoutSeconds").asInt());
+		assertFalse(indexing.path("threadsNeedRestart").booleanValue());
+
+		JsonNode saved = ok(put(INDEXING).webSession(web).json(indexing().with("includes", " *.pdf,,*.DOCX , *.pdf"))
+				.send()).json();
+
+		assertEquals("*.pdf, *.DOCX", saved.path("includes").textValue());
+		assertEquals("*.zip", saved.path("excludes").textValue());
+		assertEquals("skip", saved.path("unreadable").textValue());
+		assertEquals(300, saved.path("timeoutSeconds").asInt());
+		assertEquals(0, saved.path("maxTextCharacters").asInt());
+		assertEquals(4, saved.path("threads").asInt());
+		assertEquals("-1", config().getProperty("index.maxtext"));
+		assertEquals("4", config().getProperty("threadpool.IndexerTask.max"));
+		assertEquals("300", config().getProperty("default.parser.timeout"));
+		assertEquals(saved, ok(get(INDEXING).webSession(web).send()).json());
+		assertEquals(List.of("settings.changed"), actions());
+
+		// No patterns at all is every file
+		saved = ok(put(INDEXING).webSession(web).json(indexing().with("includes", "").with("maxTextCharacters", 5000))
+				.send()).json();
+		assertEquals("", saved.path("includes").textValue());
+		assertEquals("5000", config().getProperty("index.maxtext"));
+	}
+
+	@Test
+	public void testIndexingsChecksInOrder() throws Exception {
+		JsonNode before = ok(get(INDEXING).webSession(web).send()).json();
+
+		// The body: a member the page only shows, an unknown one, a wrong type
+		assertProblem(put(INDEXING).webSession(web).json(indexing().with("threadsNeedRestart", false)).send(), 400,
+				"bad-request", null);
+		assertProblem(put(INDEXING).webSession(web).json(indexing().with("colour", "red")).send(), 400, "bad-request",
+				null);
+		assertProblem(put(INDEXING).webSession(web).json(indexing().with("threads", "many")).send(), 400,
+				"bad-request", null);
+		// Every member missing, the patterns too, as left out isn't none
+		assertFields(put(INDEXING).webSession(web).json(new Body()).send(), "includes:required", "excludes:required",
+				"unreadable:required", "timeoutSeconds:required", "maxTextCharacters:required", "threads:required");
+		// Every field refused at once
+		ApiResponse refused = put(INDEXING).webSession(web).json(new Body().with("includes", "*.pdf\u0007")
+				.with("excludes", "${DB_PASSWORD}").with("unreadable", "ignore").with("timeoutSeconds", 9)
+				.with("maxTextCharacters", -1).with("threads", 9)).send();
+		assertFields(refused, "includes:invalid", "excludes:invalid", "unreadable:invalid",
+				"timeoutSeconds:out-of-range", "maxTextCharacters:out-of-range", "threads:out-of-range");
+		assertEquals("The files read at once must be between 1 and 8.", field(refused, "threads"));
+
+		assertEquals(before, ok(get(INDEXING).webSession(web).send()).json());
+		assertEquals(List.of(), actions());
+	}
+
 	// Who gets in
 
 	@Test
@@ -490,7 +551,7 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		MockHttpSession clerk = signInWeb(fx.user("clerk"));
 		String token = signInAdmin();
 		Map<String, String> before = new HashMap<>();
-		for (String route : List.of(FIRM, ACCESS, DOCUMENTS, EMAIL))
+		for (String route : List.of(FIRM, ACCESS, DOCUMENTS, EMAIL, INDEXING))
 			before.put(route, ok(get(route).webSession(web).send()).text());
 		long next = DocNumberCounter.get().peekNext();
 
@@ -563,7 +624,7 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		return List.of(get(FIRM), put(FIRM).json(firm("Case", "Cases", "PER_CLIENT", "", 30)),
 				post(RAISE).json(new Body().with("to", next + 10)), get(ACCESS), put(ACCESS).json(access(10, 20)),
 				get(DOCUMENTS), put(DOCUMENTS).json(documents(5)), get(EMAIL), put(EMAIL).json(smtp()),
-				post(TEST_EMAIL));
+				post(TEST_EMAIL), get(INDEXING), put(INDEXING).json(indexing()));
 	}
 
 	private static Body firm(String label, String plural, String numbering, String docClass, Object recentDays) {
@@ -582,6 +643,12 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		return new Body().with("largestFileMb", largestFileMb).with("refusedTypes", List.of("exe"))
 				.with("previewLargestMb", 0).with("copyMaxDocuments", 60).with("zipMaxDocuments", 500)
 				.with("zipMaxBytes", 3_000_000_000L).with("removedDays", 30);
+	}
+
+	/** Settings &gt; Indexing as a page sends it */
+	private static Body indexing() {
+		return new Body().with("includes", "*.pdf, *.docx").with("excludes", "*.zip").with("unreadable", "skip")
+				.with("timeoutSeconds", 300).with("maxTextCharacters", 0).with("threads", 4);
 	}
 
 	/** An SMTP server that's set up, without a password */
