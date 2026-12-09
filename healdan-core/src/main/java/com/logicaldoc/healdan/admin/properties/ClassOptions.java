@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import javax.sql.DataSource;
@@ -140,37 +141,63 @@ public class ClassOptions {
 	}
 
 	/**
-	 * @return the Classes in their order, each with how many Subclasses it has, how many documents hold it, and
-	 *         whether it's the Default Class
+	 * @return the Classes in their order, each with how many Subclasses it has, how many documents hold it, whether
+	 *         it's the Default Class and whether anything holds it: a statement for the counts and one for the holders,
+	 *         whatever the list's length
 	 * @throws PersistenceException if the lists can't be read
 	 */
 	public List<ClassRow> classes() throws PersistenceException {
 		long setId = setId();
 		List<AttributeOption> subclasses = options().findByAttribute(setId, SUBCLASS);
 		Map<String, Long> documents = rows.documentsByWord(CLASS, null);
+		Set<String> held = rows.heldWords(CLASS);
 		List<ClassRow> list = new ArrayList<>();
 		for (AttributeOption option : options().findByAttribute(setId, CLASS)) {
 			String name = option.getValue();
 			int count = (int) subclasses.stream().filter(s -> name.equals(s.getCategory())).count();
 			list.add(new ClassRow(name, option.getPosition(), count, documents.getOrDefault(name, 0L),
-					firm.isDefaultClass(name)));
+					firm.isDefaultClass(name), held.contains(name)));
 		}
 		return list;
 	}
 
 	/**
 	 * @param className a Class
-	 * @return its Subclasses in their order, each with how many documents hold it with the Class
+	 * @return its Subclasses in their order, each with how many documents hold it with the Class and whether anything
+	 *         holds it with the Class
 	 * @throws NotFound if there's no such Class
 	 * @throws PersistenceException if the lists can't be read
 	 */
 	public List<SubclassRow> subclasses(String className) throws PersistenceException {
 		long setId = setId();
-		classOption(setId, className);
-		Map<String, Long> documents = rows.documentsByWord(SUBCLASS, className);
-		return options().findByAttributeAndCategory(setId, SUBCLASS, className).stream()
-				.map(o -> new SubclassRow(o.getValue(), o.getPosition(), documents.getOrDefault(o.getValue(), 0L)))
+		String docClass = classOption(setId, className).getValue();
+		Map<String, Long> documents = rows.documentsByWord(SUBCLASS, docClass);
+		Set<List<String>> held = rows.heldPairs();
+		return options().findByAttributeAndCategory(setId, SUBCLASS, docClass).stream()
+				.map(o -> new SubclassRow(o.getValue(), o.getPosition(), documents.getOrDefault(o.getValue(), 0L),
+						held.contains(List.of(docClass, o.getValue()))))
 				.toList();
+	}
+
+	/**
+	 * Every Class's Subclasses, as {@link #subclasses} gives one Class's, read with a statement for the counts and one
+	 * for the holders, whatever the lists' length, for Settings &gt; Properties' page, which shows them all.
+	 *
+	 * @return each Class's Subclasses in their order, by the Class's name; a Class with none isn't in it
+	 * @throws PersistenceException if the lists can't be read
+	 */
+	public Map<String, List<SubclassRow>> subclassesByClass() throws PersistenceException {
+		Map<List<String>, Long> documents = rows.documentsByPair();
+		Set<List<String>> held = rows.heldPairs();
+		Map<String, List<SubclassRow>> byClass = new LinkedHashMap<>();
+		for (AttributeOption option : options().findByAttribute(setId(), SUBCLASS)) {
+			if (option.getCategory() == null)
+				continue;
+			List<String> pair = List.of(option.getCategory(), option.getValue());
+			byClass.computeIfAbsent(option.getCategory(), c -> new ArrayList<>()).add(new SubclassRow(
+					option.getValue(), option.getPosition(), documents.getOrDefault(pair, 0L), held.contains(pair)));
+		}
+		return byClass;
 	}
 
 	/**

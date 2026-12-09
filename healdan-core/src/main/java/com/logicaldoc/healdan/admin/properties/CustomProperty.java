@@ -14,9 +14,11 @@ import java.util.List;
  * @param choices a List's choices, in their order; empty for any other kind
  * @param documentsWithValue how many documents not in the Trash hold a value of it (shortcuts aside), set on the
  *        document or inherited from its folder
+ * @param held true if a document or folder holds a value of it, of any type, in the Trash or not, so it can't be
+ *        removed ({@link InUse})
  */
 public record CustomProperty(String name, String label, PropertyKind kind, List<String> choices,
-		long documentsWithValue) {
+		long documentsWithValue, boolean held) {
 
 	public CustomProperty {
 		choices = List.copyOf(choices);

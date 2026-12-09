@@ -11,6 +11,8 @@ package com.logicaldoc.healdan.admin.properties;
  * @param subclasses how many Subclasses it has
  * @param documents how many documents not in the Trash hold it (shortcuts aside)
  * @param isDefault true if it's the Default Class, which a document gets when nothing gives it one
+ * @param held true if anything holds it: a document or folder, in the Trash or not, or a search folder's rule, so it
+ *        can't be removed ({@link InUse})
  */
-public record ClassRow(String name, int position, int subclasses, long documents, boolean isDefault) {
+public record ClassRow(String name, int position, int subclasses, long documents, boolean isDefault, boolean held) {
 }

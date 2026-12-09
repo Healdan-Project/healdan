@@ -22,6 +22,7 @@ import com.logicaldoc.core.document.AbstractDocument;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.Version;
 import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.util.spring.Context;
@@ -72,6 +73,15 @@ public class CacheEvictor {
 	 */
 	public void evictDocuments(Collection<Long> ids) {
 		evict(Document.class, ids);
+	}
+
+	/**
+	 * Evicts templates and their collections (attributes, ACL).
+	 *
+	 * @param ids the template ids
+	 */
+	public void evictTemplates(Collection<Long> ids) {
+		evict(Template.class, ids);
 	}
 
 	/**

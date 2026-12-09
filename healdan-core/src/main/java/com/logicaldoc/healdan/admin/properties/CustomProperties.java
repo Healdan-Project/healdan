@@ -42,8 +42,11 @@ import com.logicaldoc.healdan.admin.AdminEvent.Change;
 import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.FieldRefusal.Field;
+import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.util.StorableText;
 import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
@@ -123,17 +126,24 @@ public class CustomProperties {
 
 	private final AdminEvents events;
 
+	private final SettingsSave settingsSave;
+
+	private final CacheEvictor evictor;
+
 	private final TransactionTemplate transactions;
 
 	private final JdbcTemplate jdbc;
 
 	@Autowired
 	public CustomProperties(ProfileSchema schema, ListWords words, WordRows rows, AdminEvents events,
-			PlatformTransactionManager transactionManager, DataSource dataSource) {
+			SettingsSave settingsSave, CacheEvictor evictor, PlatformTransactionManager transactionManager,
+			DataSource dataSource) {
 		this.schema = schema;
 		this.words = words;
 		this.rows = rows;
 		this.events = events;
+		this.settingsSave = settingsSave;
+		this.evictor = evictor;
 		this.transactions = new TransactionTemplate(transactionManager);
 		this.jdbc = new JdbcTemplate(dataSource);
 	}
@@ -146,24 +156,27 @@ public class CustomProperties {
 	}
 
 	/**
-	 * @return the custom properties in the profile's order, each with its choices and how many documents hold a value
-	 *         of it; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
+	 * @return the custom properties in the profile's order, each with its choices, how many documents hold a value
+	 *         of it and whether anything does, read with a statement for each whatever the list's length; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
 	 *         LogicalDOC's own editor makes, isn't among them
 	 * @throws PersistenceException if the choices can't be read
 	 */
 	public List<CustomProperty> list() throws PersistenceException {
 		List<Map.Entry<String, Attribute>> custom = custom(schema.template());
-		Map<String, Long> documents = rows.documentsWithValue(custom.stream().map(Map.Entry::getKey).toList());
+		List<String> names = custom.stream().map(Map.Entry::getKey).toList();
+		Map<String, Long> documents = rows.documentsWithValue(names);
+		Set<String> held = rows.valuesHeld(names);
 		List<CustomProperty> list = new ArrayList<>();
 		for (Map.Entry<String, Attribute> entry : custom)
-			list.add(view(entry.getKey(), entry.getValue(), documents.getOrDefault(entry.getKey(), 0L)));
+			list.add(view(entry.getKey(), entry.getValue(), documents.getOrDefault(entry.getKey(), 0L),
+					held.contains(entry.getKey())));
 		return list;
 	}
 
 	/**
 	 * @param name a custom property's internal name
-	 * @return a List's choices in their order, each with how many documents not in the Trash hold it; none for
-	 *         another kind
+	 * @return a List's choices in their order, each with how many documents not in the Trash hold it and whether
+	 *         anything holds it; none for another kind
 	 * @throws BuiltIn if it names a built-in property
 	 * @throws NotFound if there's no such custom property
 	 * @throws PersistenceException if the choices can't be read
@@ -173,9 +186,9 @@ public class CustomProperties {
 		if (PropertyKind.of(attribute) != PropertyKind.LIST)
 			return List.of();
 		Map<String, Long> documents = rows.documentsByWord(name, null);
-		return options(attribute, name).stream()
-				.map(o -> new ChoiceRow(o.getValue(), o.getPosition(), documents.getOrDefault(o.getValue(), 0L)))
-				.toList();
+		Set<String> held = rows.heldWords(name);
+		return options(attribute, name).stream().map(o -> new ChoiceRow(o.getValue(), o.getPosition(),
+				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()))).toList();
 	}
 
 	/**
@@ -259,7 +272,7 @@ public class CustomProperties {
 			record(ADDED, clean, changes, actor);
 			return null;
 		});
-		return new CustomProperty(name[0], clean, kind, list, 0);
+		return new CustomProperty(name[0], clean, kind, list, 0, false);
 	}
 
 	/**
@@ -320,7 +333,8 @@ public class CustomProperties {
 			return null;
 		});
 		Attribute attribute = find(schema.template(), name);
-		return view(name, attribute, rows.documentsWithValue(List.of(name)).getOrDefault(name, 0L));
+		return view(name, attribute, rows.documentsWithValue(List.of(name)).getOrDefault(name, 0L),
+				rows.valuesHeld(List.of(name)).contains(name));
 	}
 
 	/**
@@ -551,17 +565,28 @@ public class CustomProperties {
 				throw new NameTaken(CHOICES_FIELD, "The choice %s can't be used. Choose another.".formatted(choice));
 	}
 
-	/** Change of a list: one transaction, under the lists' lock, taken first */
+	/**
+	 * A change: under Settings' lock, which a Settings &gt; Firm save takes to store the matter's label in the same
+	 * template; one transaction, under the lists' lock, taken first; then the template's row, so a store of it that
+	 * another change began first (LogicalDOC's own editor) ends before the work reads it, and one that comes later waits
+	 * for this commit, as two stores of one read would lose the first's change (review finding M7). The template is
+	 * read afresh after the lock, never from the second-level cache.
+	 */
 	private void change(Transactions.Work<Void> work) throws PersistenceException {
-		Transactions.run(transactions, () -> {
+		settingsSave.alone(() -> Transactions.run(transactions, () -> {
 			if (!words.tryHoldForChange())
 				throw new Busy();
+			Long templateId = HealdanSettings.get().profileTemplateId();
+			if (templateId != null) {
+				jdbc.queryForList("select ld_id from ld_template where ld_id = ? for update", Long.class, templateId);
+				evictor.evictTemplates(List.of(templateId));
+			}
 			work.run();
 			Runnable seam = beforeCommit;
 			if (seam != null)
 				seam.run();
 			return null;
-		});
+		}));
 	}
 
 	private void record(String action, String label, Map<String, Change> changes, User actor) {
@@ -595,12 +620,13 @@ public class CustomProperties {
 				.toList();
 	}
 
-	private CustomProperty view(String name, Attribute attribute, long documents) throws PersistenceException {
+	private CustomProperty view(String name, Attribute attribute, long documents, boolean held)
+			throws PersistenceException {
 		PropertyKind kind = PropertyKind.of(attribute);
 		List<String> choices = kind == PropertyKind.LIST
 				? options(attribute, name).stream().map(AttributeOption::getValue).toList()
 				: List.of();
-		return new CustomProperty(name, label(name, attribute), kind, choices, documents);
+		return new CustomProperty(name, label(name, attribute), kind, choices, documents, held);
 	}
 
 	private static List<AttributeOption> options(Attribute attribute, String name) throws PersistenceException {
@@ -646,19 +672,28 @@ public class CustomProperties {
 		return unique(clean, refused) ? clean : List.of();
 	}
 
-	/** @return a List's edits with their new names trimmed and checked, refusals added */
-	private static List<ChoiceEdit> choiceEdits(PropertyKind kind, List<ChoiceEdit> edits, List<Field> refused)
-			throws HealdanRuleException {
+	/**
+	 * @return a List's edits with their new names trimmed and checked, refusals added: an edit that's no choice, and a
+	 *         choice two edits name as theirs, are refusals of the field, never a fault
+	 */
+	private static List<ChoiceEdit> choiceEdits(PropertyKind kind, List<ChoiceEdit> edits, List<Field> refused) {
 		if (kind != PropertyKind.LIST) {
 			if (!edits.isEmpty())
 				refused.add(new Field(CHOICES_FIELD, FieldRefusal.INVALID, "Only a List has choices."));
 			return List.of();
 		}
 		Set<String> froms = new HashSet<>();
-		for (ChoiceEdit edit : edits)
-			if (Objects.requireNonNull(edit, "choice").from() != null && !froms.add(edit.from()))
-				throw new HealdanRuleException(
-						"The choice %s is named twice. Reload the page and try again.".formatted(edit.from()));
+		for (ChoiceEdit edit : edits) {
+			if (edit == null) {
+				refused.add(new Field(CHOICES_FIELD, FieldRefusal.INVALID, "Each choice needs a name."));
+				return List.of();
+			}
+			if (edit.from() != null && !froms.add(edit.from())) {
+				refused.add(new Field(CHOICES_FIELD, FieldRefusal.INVALID,
+						"The choice %s is named twice. Reload the page and try again.".formatted(edit.from())));
+				return List.of();
+			}
+		}
 		List<String> names = choices(kind, edits.stream().map(ChoiceEdit::to).toList(), refused);
 		if (names.isEmpty())
 			return List.of();

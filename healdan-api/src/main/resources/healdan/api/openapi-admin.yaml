@@ -45,7 +45,9 @@ info:
       Healdan's secret key file is missing as an S3 secret is typed. The
       Sign-In routes have theirs, which the Sign-In tag describes, and the
       Settings routes theirs, `409 email-not-set-up` and
-      `500 settings-not-saved`, which the Settings tag describes.
+      `500 settings-not-saved`, which the Settings tag describes, and the
+      Properties routes theirs, `409 in-use`, `409 is-default`,
+      `409 built-in` and `409 busy`, which the Properties tag describes.
     - Every change is recorded in the administration record: when, who and
       from where, its area, its action (such as `matter.moved`), what it
       acted on, and the fields it changed with their old and new values. A
@@ -368,6 +370,61 @@ tags:
         the configuration file is recorded straight after it, and one that
         doesn't inside its transaction.
       - Two administrators saving one page: the later save wins.
+  - name: Properties
+    description: |
+      The Properties settings page (`AdminArea.SETTINGS`, Admin app Stage 2 spec
+      sections 7.7 and 8.1): the Class list, each Class's Subclasses, the
+      firm's custom properties and the profile's built-in properties, which
+      can't be changed here. Only members of `admin`, on the web session,
+      reach these routes: no session is `401 unauthenticated`, a device
+      token `403 web-session-only`, and anyone else `403 admins-only`.
+
+      - Each change is made at once, one at a time, and answers the whole
+        page as it is now (`PropertiesPage`). The lists are a firm's option
+        lists, short enough to answer whole.
+      - **A Class, a Subclass or a custom property is named in the query,**
+        never in the path: `class`, `subclass` and `name`, each
+        percent-encoded. A Class's name can hold anything a person types,
+        `/`, `%`, `;`, `?` and `#` among them, which a path segment can't
+        carry (Tomcat refuses an encoded slash, and a semicolon starts a
+        path parameter). A custom property is named by its internal name,
+        which never changes. A query parameter a route needs, missing, is
+        `400 bad-request`.
+      - The checks come in the general order: `400 bad-request` (the body,
+        a null in a list, a member the route doesn't take, such as a custom
+        property's `kind` on an edit), `404 not-found` (a Class, Subclass or
+        custom property no list has now: someone may have renamed or
+        removed it), `422 validation` (each field refused at once: a name
+        `required`, `too-long` or `invalid`; `name-taken` for a name
+        another word of the list has, compared trimmed and without case; a
+        custom property's `kind` `required` or `invalid`, and its `choices`
+        `required`, `invalid` or `name-taken`), then `409`.
+      - The codes of this area, beside `refused`: `409 in-use` for removing
+        a word, or a custom property, that something holds, with how many
+        of each hold it (`documents`, `folders` and `searchFolders` not in
+        the Trash, and `inTrash`, which the lists' counts leave out); `409
+        is-default` for removing the Default Class, which the Firm settings
+        page sets; `409 built-in` for a custom property's route naming one of
+        the profile's own; and `409 busy` when people filed throughout the
+        change's short wait for the lists, so nothing changed and the same
+        change can be tried again.
+      - Each list says, for each word, whether anything holds it (`held`):
+        a document or a folder, in the Trash or not, or, for a Class or a
+        Subclass, a search folder's rule. A word held can't be removed, so
+        the page offers Remove only where `held` is false; the counts it
+        shows are of documents not in the Trash.
+      - A rename gives every holder of the old word the new one, in one
+        transaction: documents and folders (in the Trash too, and workspace
+        templates' folders), search folders' rules, and the Default Class.
+        The documents are queued to be indexed again. Earlier versions keep
+        the word they were filed under.
+      - Each change is recorded in the Settings area: `class.added`,
+        `class.renamed`, `class.removed` and `class.reordered`;
+        `subclass.added`, `subclass.renamed`, `subclass.removed` and
+        `subclass.reordered`; `property.added`, `property.changed`,
+        `property.removed` and `property.reordered`. A rename records how
+        many documents, folders, search folders and items in the Trash
+        followed it. A change that changes nothing isn't recorded.
 paths:
   /v1/admin/dashboard:
     get:
@@ -6685,6 +6742,546 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/properties:
+    get:
+      operationId: adminProperties
+      summary: The Properties settings page
+      description: |
+        The page: the Class list with each Class's Subclasses, the custom
+        properties with their choices, and the built-in properties, each
+        list in its order, with how many documents hold each word or value
+        and whether anything holds it.
+      tags: [Properties]
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/classes:
+    post:
+      operationId: adminAddClass
+      summary: Add Class
+      description: |
+        Adds a Class at the end of the list.
+
+        - `422 validation` for `name` missing, blank, longer than 255
+          characters, holding a character Healdan can't keep, or
+          `name-taken`.
+        - `409 busy` while people file.
+
+        Recorded as `class.added`.
+      tags: [Properties]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminRenameClass
+      summary: Rename a Class
+      description: |
+        Renames the Class `class`, and every holder of its name with it, as
+        the Properties tag describes. A name that only changes case is a
+        rename; the same name changes nothing.
+
+        - `400 bad-request` without `class`.
+        - `404 not-found` when no Class has the name `class`.
+        - `422 validation` for `name`, as Add Class refuses it.
+        - `409 busy` while people file.
+
+        Recorded as `class.renamed`, with how many documents, folders,
+        search folders and items in the Trash followed it, and the Default
+        Class when it was the default.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminRemoveClass
+      summary: Remove a Class
+      description: |
+        Removes the Class `class`, with its Subclasses, when nothing holds
+        it.
+
+        - `400 bad-request` without `class`.
+        - `404 not-found` when no Class has the name.
+        - `409 is-default` for the Default Class; `409 in-use`, with its
+          holders, while anything holds it; `409 busy` while people file.
+
+        Recorded as `class.removed`, with its Subclasses.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/classes/order:
+    put:
+      operationId: adminOrderClasses
+      summary: Put the Classes in a new order
+      description: |
+        Every Class, once each, in the new order.
+
+        - `400 bad-request` for a null name.
+        - `422 validation` for `names` missing (`required`).
+        - `409 refused` when the names aren't the list as it is now, which
+          someone may have changed; `409 busy` while people file.
+
+        Recorded as `class.reordered`, with the order before and after.
+      tags: [Properties]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyOrder'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/subclasses:
+    post:
+      operationId: adminAddSubclass
+      summary: Add Subclass
+      description: |
+        Adds a Subclass at the end of the Class `class`'s list. A
+        Subclass's name can be in one Class only, as LogicalDOC keeps the
+        Subclasses in one list.
+
+        - `400 bad-request` without `class`.
+        - `404 not-found` when no Class has the name.
+        - `422 validation` for `name`, as Add Class refuses it, and
+          `name-taken` for a name any Class's Subclass has.
+        - `409 busy` while people file.
+
+        Recorded as `subclass.added`, with its Class.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminRenameSubclass
+      summary: Rename a Subclass
+      description: |
+        Renames the Subclass `subclass` of the Class `class`, and every
+        holder of the two together, as the Properties tag describes.
+
+        - `400 bad-request` without `class` or `subclass`.
+        - `404 not-found` when no Class has the name, or it has no such
+          Subclass.
+        - `422 validation` for `name`, as Add Subclass refuses it.
+        - `409 busy` while people file.
+
+        Recorded as `subclass.renamed`, with its Class and how many
+        documents, folders, search folders and items in the Trash followed
+        it.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+        - $ref: '#/components/parameters/PropertiesSubclass'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminRemoveSubclass
+      summary: Remove a Subclass
+      description: |
+        Removes the Subclass `subclass` of the Class `class` when nothing
+        holds the two together.
+
+        - `400 bad-request` without `class` or `subclass`.
+        - `404 not-found` when no Class has the name, or it has no such
+          Subclass.
+        - `409 in-use`, with its holders, while anything holds it;
+          `409 busy` while people file.
+
+        Recorded as `subclass.removed`, with its Class.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+        - $ref: '#/components/parameters/PropertiesSubclass'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/subclasses/order:
+    put:
+      operationId: adminOrderSubclasses
+      summary: Put a Class's Subclasses in a new order
+      description: |
+        Every Subclass of the Class `class`, once each, in the new order.
+
+        - `400 bad-request` without `class`, or for a null name.
+        - `404 not-found` when no Class has the name.
+        - `422 validation` for `names` missing (`required`).
+        - `409 refused` when the names aren't the list as it is now;
+          `409 busy` while people file.
+
+        Recorded as `subclass.reordered`, aimed at the Class.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyOrder'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/custom:
+    post:
+      operationId: adminAddCustomProperty
+      summary: Add Property
+      description: |
+        Adds a custom property after the others: optional, inherited from
+        folders, its internal name made once from its label (letters and
+        digits, lower case, accents taken off, a number after it when
+        another property has or had it). Its kind can't change afterwards.
+
+        - `400 bad-request` for a null choice.
+        - `422 validation`, every field at once: `label` missing, blank,
+          too long, holding a character Healdan can't keep, or
+          `name-taken` (another property's label, a built-in one's
+          included, compared trimmed and without case); `kind` `required`
+          or `invalid`; `choices` `required` for a List without one,
+          `invalid` for another kind with any, and a choice blank, too long
+          or `name-taken` (two alike).
+        - `409 busy` while people file.
+
+        Recorded as `property.added`, with its internal name, label, kind
+        and a List's choices.
+      tags: [Properties]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCustomProperty'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminEditCustomProperty
+      summary: Edit a custom property
+      description: |
+        Changes the label of the custom property `name` and, for a List,
+        its choices: `choices` is the whole list as the edit leaves it, in
+        its order; each `from` keeps, or renames to `to`, a choice the list
+        has, one with no `from` is new, and a choice no `from` names is
+        removed. A renamed choice carries every document and folder that
+        holds it, as a Class's rename does. Without `choices` the choices
+        stay as they are. The kind and the internal name never change.
+
+        - `400 bad-request` without `name`, for a null choice, or for a
+          member the route doesn't take, such as `kind`.
+        - `404 not-found` when no custom property has the internal name, or
+          a `from` names no choice of it now.
+        - `422 validation` for `label`, as Add Property refuses it, and for
+          `choices`: `required` for none, `invalid` for a choice named
+          twice as `from` or any for another kind, and `name-taken` for a
+          new name another choice has now, compared trimmed and without
+          case, or two alike (rename one at a time to swap two).
+        - `409 built-in` for one of the profile's own; `409 in-use`, with
+          its holders, for a choice removed that something holds;
+          `409 busy` while people file.
+
+        Recorded as `property.changed`, with the label and the choices
+        before and after, and for a rename how many documents, folders and
+        items in the Trash followed it.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomPropertyChange'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminRemoveCustomProperty
+      summary: Remove a custom property
+      description: |
+        Removes the custom property `name`, with its choices, when no
+        document or folder holds a value of it. Its internal name is never
+        made again.
+
+        - `400 bad-request` without `name`.
+        - `404 not-found` when no custom property has the internal name.
+        - `409 built-in` for one of the profile's own; `409 in-use`, with
+          its holders, while anything holds a value of it; `409 busy` while
+          people file.
+
+        Recorded as `property.removed`.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/custom/order:
+    put:
+      operationId: adminOrderCustomProperties
+      summary: Put the custom properties in a new order
+      description: |
+        Every custom property's internal name, once each, in the new order.
+        They stay after the built-in properties, which never move.
+
+        - `400 bad-request` for a null name.
+        - `422 validation` for `names` missing (`required`).
+        - `409 built-in` for a built-in property's name; `409 refused` when
+          the names aren't the list as it is now; `409 busy` while people
+          file.
+
+        Recorded as `property.reordered`, with the labels before and after.
+      tags: [Properties]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyOrder'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     cookieAuth:
@@ -6697,6 +7294,32 @@ components:
         token, sent as a Bearer `Authorization` header, is
         `403 web-session-only` here.
   parameters:
+    PropertiesClass:
+      name: class
+      in: query
+      required: true
+      description: |
+        The Class, as its name is now, percent-encoded. Never a path
+        segment, as a name can hold anything.
+      schema:
+        type: string
+        examples: [Correspondence]
+    PropertiesSubclass:
+      name: subclass
+      in: query
+      required: true
+      description: The Subclass of the Class, as its name is now, percent-encoded
+      schema:
+        type: string
+        examples: [Letter In]
+    PropertiesName:
+      name: name
+      in: query
+      required: true
+      description: The custom property's internal name, which never changes
+      schema:
+        type: string
+        examples: [counterparty]
     PageOffset:
       name: offset
       in: query
@@ -6970,6 +7593,12 @@ components:
         type: string
         examples: [entra]
   responses:
+    PropertiesProblem:
+      description: A refusal of the Properties settings page, `in-use` with its holders
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/PropertiesProblem'
     Problem:
       description: A refusal or an error
       content:
@@ -7002,7 +7631,7 @@ components:
           description: What clients switch on.
           examples: [web-session-only, admins-only, not-found, refused, validation, secret-key-missing,
             storage-unavailable, storage-unreachable, provider-linked, not-linked, email-not-set-up,
-            settings-not-saved]
+            settings-not-saved, in-use, is-default, built-in, busy]
         fields:
           type: array
           items:
@@ -11740,3 +12369,223 @@ components:
             `[hidden]`, or that the mail server didn't answer within 30
             seconds, or that the last test given up on is still waiting, so
             none was sent; null when it was sent
+    PropertiesProblem:
+      description: |
+        A problem of the Properties settings page: `in-use` adds what holds the word
+        or value, the Trash's share apart; `is-default`, `built-in`, `busy`
+        and `refused` add nothing.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - properties:
+            documents:
+              type: integer
+              format: int64
+              minimum: 0
+              description: For `in-use`, documents not in the Trash that hold it
+            folders:
+              type: integer
+              format: int64
+              minimum: 0
+              description: For `in-use`, folders not in the Trash that hold it
+            searchFolders:
+              type: integer
+              format: int64
+              minimum: 0
+              description: For `in-use`, search folders not in the Trash whose rule names it
+            inTrash:
+              type: integer
+              format: int64
+              minimum: 0
+              description: |
+                For `in-use`, documents, folders and search folders in the
+                Trash or among removed items that hold it, which a restore
+                would bring back
+      unevaluatedProperties: false
+    PropertiesPage:
+      type: object
+      description: The Properties settings page, its three tabs
+      additionalProperties: false
+      required: [classes, custom, builtIn]
+      properties:
+        classes:
+          type: array
+          description: The Class list, in its order
+          items:
+            $ref: '#/components/schemas/PropertyClass'
+        custom:
+          type: array
+          description: The custom properties, in their order
+          items:
+            $ref: '#/components/schemas/CustomProperty'
+        builtIn:
+          type: array
+          description: The profile's own properties, in its order, which can't be changed here
+          items:
+            $ref: '#/components/schemas/BuiltInProperty'
+    PropertyClass:
+      type: object
+      description: A Class, with its Subclasses
+      additionalProperties: false
+      required: [name, documents, isDefault, held, subclasses]
+      properties:
+        name:
+          type: string
+          description: The Class, as documents hold it
+        documents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many documents not in the Trash hold it
+        isDefault:
+          type: boolean
+          description: Whether it's the Default Class, which the Firm settings page sets
+        held:
+          type: boolean
+          description: |
+            Whether anything holds it: a document or folder, in the Trash or
+            not, or a search folder's rule. A Class held can't be removed
+        subclasses:
+          type: array
+          description: Its Subclasses, in their order
+          items:
+            $ref: '#/components/schemas/PropertyWord'
+    PropertyWord:
+      type: object
+      description: A Subclass, or a List's choice
+      additionalProperties: false
+      required: [name, documents, held]
+      properties:
+        name:
+          type: string
+          description: The word, as documents hold it
+        documents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many documents not in the Trash hold it (a Subclass with its Class)
+        held:
+          type: boolean
+          description: |
+            Whether anything holds it: a document or folder, in the Trash or
+            not, or for a Subclass a search folder's rule. A word held can't
+            be removed
+    CustomPropertyKind:
+      type: string
+      description: |
+        What a custom property holds: `TEXT`, `NUMBER` (it may have
+        decimals), `DATE`, `YES_NO`, `LIST` (one of its choices) or
+        `PERSON`
+      enum: [TEXT, NUMBER, DATE, YES_NO, LIST, PERSON]
+    CustomProperty:
+      type: object
+      description: A property the firm added
+      additionalProperties: false
+      required: [name, label, kind, documents, held, choices]
+      properties:
+        name:
+          type: string
+          description: Its internal name, made once from its first label, which never changes
+          examples: [counterparty]
+        label:
+          type: string
+          description: The name people see
+          examples: [Counterparty]
+        kind:
+          $ref: '#/components/schemas/CustomPropertyKind'
+        documents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many documents not in the Trash hold a value of it, set or inherited
+        held:
+          type: boolean
+          description: |
+            Whether a document or folder holds a value of it, in the Trash
+            or not. A property held can't be removed
+        choices:
+          type: array
+          description: A List's choices, in their order; empty for another kind
+          items:
+            $ref: '#/components/schemas/PropertyWord'
+    BuiltInProperty:
+      type: object
+      description: One of the profile's own properties
+      additionalProperties: false
+      required: [name, label, source]
+      properties:
+        name:
+          type: string
+          examples: [docclass]
+        label:
+          type: string
+          examples: [Class]
+        source:
+          type: string
+          description: |
+            Where its value comes from: `matter` (Client and Matter, from
+            the matter it's filed in), `class` and `subclass` (the lists),
+            `filer` (Author and Typist), `typed` (Comments), `legacy` (the
+            old document number) or `email` (the email fields)
+          enum: [matter, class, subclass, filer, typed, legacy, email]
+    PropertyName:
+      type: object
+      description: A Class's or a Subclass's name, new or renamed
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: Trimmed; at most 255 characters
+    PropertyOrder:
+      type: object
+      description: A list in a new order
+      additionalProperties: false
+      properties:
+        names:
+          type: array
+          description: |
+            Every word of the list, or every custom property's internal
+            name, once each, in the new order
+          items:
+            type: string
+    NewCustomProperty:
+      type: object
+      description: Add Property
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          description: The name people see, trimmed; at most 255 characters
+        kind:
+          type: string
+          description: A `CustomPropertyKind`
+        choices:
+          type: array
+          description: A List's choices, in their order, each trimmed
+          items:
+            type: string
+    CustomPropertyChange:
+      type: object
+      description: A custom property's Edit
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          description: The name people see, trimmed; send the one it has to keep it
+        choices:
+          type: array
+          description: |
+            A List's choices as the edit leaves them, in their order; left
+            out, they stay as they are
+          items:
+            $ref: '#/components/schemas/ChoiceChange'
+    ChoiceChange:
+      type: object
+      description: One choice of a List as an edit leaves it
+      additionalProperties: false
+      properties:
+        from:
+          type: [string, 'null']
+          description: The choice as it is now; null or left out for a new one
+        to:
+          type: string
+          description: Its name after the edit, trimmed

@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.api.admin;
+
+import java.util.List;
+
+import com.logicaldoc.healdan.admin.properties.BuiltInProperty;
+import com.logicaldoc.healdan.admin.properties.ChoiceRow;
+import com.logicaldoc.healdan.admin.properties.ClassRow;
+import com.logicaldoc.healdan.admin.properties.CustomProperty;
+import com.logicaldoc.healdan.admin.properties.SubclassRow;
+
+/**
+ * The Properties routes' bodies and answers, as {@code openapi-admin.yaml}'s Properties schemas give them. Every change
+ * answers the page as it is now ({@link PropertiesPage}). A body's members are each null when they weren't sent.
+ */
+public final class PropertiesView {
+
+	private PropertiesView() {
+	}
+
+	/**
+	 * {@code PropertiesPage}: Settings &gt; Properties' three tabs. The lists are a firm's option lists, which people
+	 * choose from as they file, so they're short (tens of words, a few hundred at most) and answered whole.
+	 *
+	 * @param classes the Class list in its order, each with its Subclasses
+	 * @param custom the custom properties in their order
+	 * @param builtIn the profile's own properties, which can't be changed here
+	 */
+	public record PropertiesPage(List<ClassView> classes, List<CustomView> custom, List<BuiltInView> builtIn) {
+	}
+
+	/**
+	 * {@code PropertyClass}: a Class
+	 *
+	 * @param name the Class, as documents hold it
+	 * @param documents how many documents not in the Trash hold it
+	 * @param isDefault whether it's the Default Class, which Settings &gt; Firm sets
+	 * @param held whether anything holds it, the Trash and search folders' rules included, so Remove isn't offered
+	 * @param subclasses its Subclasses, in their order
+	 */
+	public record ClassView(String name, long documents, boolean isDefault, boolean held,
+			List<WordView> subclasses) {
+
+		static ClassView of(ClassRow row, List<SubclassRow> subclasses) {
+			return new ClassView(row.name(), row.documents(), row.isDefault(), row.held(),
+					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList());
+		}
+	}
+
+	/**
+	 * {@code PropertyWord}: a Subclass or a List's choice
+	 *
+	 * @param name the word, as documents hold it
+	 * @param documents how many documents not in the Trash hold it
+	 * @param held whether anything holds it, the Trash included, so it can't be removed
+	 */
+	public record WordView(String name, long documents, boolean held) {
+
+		static WordView of(ChoiceRow row) {
+			return new WordView(row.name(), row.documents(), row.held());
+		}
+	}
+
+	/**
+	 * {@code CustomProperty}: a property the firm added
+	 *
+	 * @param name its internal name, which never changes, and which the routes name it by
+	 * @param label the name people see
+	 * @param kind what it holds, which never changes
+	 * @param documents how many documents not in the Trash hold a value of it
+	 * @param held whether anything holds a value of it, the Trash included, so Remove isn't offered
+	 * @param choices a List's choices in their order; empty for another kind
+	 */
+	public record CustomView(String name, String label, String kind, long documents, boolean held,
+			List<WordView> choices) {
+
+		static CustomView of(CustomProperty property, List<ChoiceRow> choices) {
+			return new CustomView(property.name(), property.label(), property.kind().name(),
+					property.documentsWithValue(), property.held(), choices.stream().map(WordView::of).toList());
+		}
+	}
+
+	/**
+	 * {@code BuiltInProperty}: one of the profile's own properties
+	 *
+	 * @param name its internal name
+	 * @param label the name people see
+	 * @param source where its value comes from: {@code matter}, {@code class}, {@code subclass}, {@code filer},
+	 *        {@code typed}, {@code legacy} or {@code email}
+	 */
+	public record BuiltInView(String name, String label, String source) {
+
+		static BuiltInView of(BuiltInProperty property) {
+			String key = property.source();
+			return new BuiltInView(property.name(), property.label(),
+					key == null ? null : key.substring(key.lastIndexOf('.') + 1));
+		}
+	}
+
+	/**
+	 * {@code PropertyName}: a Class's or a Subclass's name, new or renamed
+	 */
+	public record NameBody(String name) {
+	}
+
+	/**
+	 * {@code PropertyOrder}: a list's words, or custom properties' internal names, in a new order
+	 */
+	public record OrderBody(List<String> names) {
+	}
+
+	/**
+	 * {@code NewCustomProperty}: Add Property
+	 *
+	 * @param label the name people see
+	 * @param kind {@code TEXT}, {@code NUMBER}, {@code DATE}, {@code YES_NO}, {@code LIST} or {@code PERSON}
+	 * @param choices a List's choices, in their order
+	 */
+	public record NewPropertyBody(String label, String kind, List<String> choices) {
+	}
+
+	/**
+	 * {@code CustomPropertyChange}: a custom property's Edit
+	 *
+	 * @param label the name people see
+	 * @param choices a List's choices as the edit leaves them, in their order; null to leave them as they are
+	 */
+	public record PropertyChangeBody(String label, List<ChoiceChange> choices) {
+	}
+
+	/**
+	 * {@code ChoiceChange}: one choice of a List as an edit leaves it
+	 *
+	 * @param from the choice as it is now; null for a new one
+	 * @param to its name after the edit
+	 */
+	public record ChoiceChange(String from, String to) {
+	}
+}

@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentManager;
@@ -48,7 +50,9 @@ import com.logicaldoc.healdan.profile.ProfileView;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.util.CacheEvictor;
+import com.logicaldoc.healdan.setting.SettingRules;
 import com.logicaldoc.healdan.util.StorableText;
+import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -86,7 +90,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 		CustomProperty added = properties.add("  Review Date ", PropertyKind.DATE, null, admin);
 
-		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0), added);
+		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false), added);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("reviewdate");
 		assertNotNull(attribute);
 		assertEquals("Review Date", attribute.getLabel());
@@ -133,8 +137,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertNotNull(set.getAttribute(list.name()));
 		assertEquals(PRIVILEGE, AttributeOptionDAO.get().findByAttribute(set.getId(), list.name()).stream()
 				.map(AttributeOption::getValue).toList());
-		assertEquals(List.of(new ChoiceRow("None", 0, 0), new ChoiceRow("Legal Advice", 1, 0),
-				new ChoiceRow("Litigation", 2, 0)), properties.choices(list.name()));
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
+				new ChoiceRow("Litigation", 2, 0, false)), properties.choices(list.name()));
 	}
 
 	@Test
@@ -241,7 +245,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				ChoiceEdit.keep("None"), ChoiceEdit.add(" Common Interest "), ChoiceEdit.keep("Legal Advice")), admin);
 
 		assertEquals(new CustomProperty("privilege", "Privileged", PropertyKind.LIST,
-				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0), edited);
+				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false), edited);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("privilege");
 		assertEquals(Attribute.Type.STRING, attribute.getType());
 		assertEquals(Attribute.EDITOR_LISTBOX, attribute.getEditor());
@@ -264,6 +268,96 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertThrows(NotFound.class,
 				() -> properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("Gone")), admin));
 		assertFields(() -> properties.edit("privilege", "Privileged", List.of(), admin), "choices:required");
+	}
+
+	/**
+	 * Remove is offered only when nothing holds a value (spec section 7.7): each property and choice says whether
+	 * anything does, a folder or the Trash too, though its count is of live documents only, and the removal agrees
+	 */
+	@Test
+	public void testEachRowSaysWhetherAnythingHoldsAValueOrChoice() throws Exception {
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
+		properties.add("Memo", PropertyKind.TEXT, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		// Fee only in the Trash; Privilege's Litigation only on a folder
+		Document trashed = createWith(correspondence, "t.txt", Map.of(fee.name(), 12.5));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+		setFolderValue(fx.folder(documents, "Disputes"), "privilege", "Litigation");
+
+		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true),
+				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false),
+				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true)), properties.list());
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
+				new ChoiceRow("Litigation", 2, 0, true)), properties.choices("privilege"));
+		assertTrue(properties.edit("privilege", "Privilege", null, admin).held());
+
+		assertThrows(InUse.class, () -> properties.remove("fee", admin));
+		assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), admin));
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")),
+				admin);
+		properties.remove("memo", admin);
+	}
+
+	/**
+	 * Review finding M7: a property change racing another store of the profile's template, which a Settings &gt; Firm
+	 * save of the matter's label makes (here as LogicalDOC's own editor would, outside Settings' lock), waits for it
+	 * and then makes its change on the template as stored, never a fault, and neither change is lost
+	 */
+	@Test
+	public void testAChangeRacingAnotherStoreOfTheTemplateWaitsForIt() throws Exception {
+		CountDownLatch stored = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		TransactionTemplate transaction = new TransactionTemplate(Context.get(PlatformTransactionManager.class));
+		Future<?> other = pool.submit(() -> Transactions.run(transaction, () -> {
+			SettingRules.labelMatterAttribute("Case");
+			stored.countDown();
+			try {
+				assertTrue(release.await(30, TimeUnit.SECONDS));
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return null;
+		}));
+		assertTrue(stored.await(30, TimeUnit.SECONDS));
+
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		// The add reaches the template's row, which the other store holds until its commit
+		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+		while (rowLockWaits() == 0 && !added.isDone() && System.nanoTime() < until)
+			Thread.sleep(20);
+		assertEquals(1, rowLockWaits());
+		release.countDown();
+		other.get(30, TimeUnit.SECONDS);
+
+		assertEquals("fee", added.get(30, TimeUnit.SECONDS).name());
+		Template template = ProfileSchema.get().template();
+		assertNotNull(template.getAttribute("fee"));
+		assertEquals("Case", template.getAttribute(HealdanConstants.ATTR_MATTER).getLabel());
+		assertEquals(1, events().size());
+	}
+
+	/** @return how many of this test database's statements wait for a row's lock */
+	private long rowLockWaits() {
+		return jdbc.queryForObject("""
+				select count(*) from pg_stat_activity
+				 where datname = current_database() and wait_event_type = 'Lock' and wait_event in ('transactionid', 'tuple')
+				""", Long.class);
+	}
+
+	/** Review finding M3: an edit's choices that aren't choices are refused on the field, never a fault */
+	@Test
+	public void testAnEditsChoicesAreRefusedOnTheFieldNeverAFault() throws Exception {
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+
+		assertFields(() -> properties.edit("privilege", "Privilege",
+				java.util.Arrays.asList(ChoiceEdit.keep("None"), null), admin), "choices:invalid");
+		assertFields(() -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), admin), "choices:invalid");
+		assertFields(() -> properties.add("Status", PropertyKind.LIST, java.util.Arrays.asList("Open", null), admin),
+				"choices:required");
+		assertEquals(PRIVILEGE, find("privilege").choices());
+		assertEquals(1, events().size());
 	}
 
 	/** Review Focus 2: a renamed choice carries every holder, the Trash's and a workspace template's included */

@@ -106,11 +106,74 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		ClassRow docs = rows.get(0);
 		assertTrue(docs.isDefault());
 		assertEquals(liveDocuments("Docs"), docs.documents());
-		assertEquals(new ClassRow("Letters", 1, 2, 2, false), rows.get(1));
-		assertEquals(new ClassRow("Pleadings", 2, 1, 0, false), rows.get(2));
-		assertEquals(List.of(new SubclassRow("Sub1", 0, 1), new SubclassRow("Sub2", 1, 0)),
+		assertEquals(new ClassRow("Letters", 1, 2, 2, false, true), rows.get(1));
+		assertEquals(new ClassRow("Pleadings", 2, 1, 0, false, false), rows.get(2));
+		assertEquals(List.of(new SubclassRow("Sub1", 0, 1, true), new SubclassRow("Sub2", 1, 0, false)),
 				options.subclasses("Letters"));
 		assertThrows(NotFound.class, () -> options.subclasses("Nope"));
+	}
+
+	/**
+	 * Remove is offered only when nothing holds a word (spec section 7.7): each row says whether anything does, a
+	 * folder, the Trash or a search folder's rule too, though its count is of live documents only, and the removal
+	 * agrees with it
+	 */
+	@Test
+	public void testEachRowSaysWhetherAnythingHoldsItsWord() throws Exception {
+		option(CLASS, "Memos", null, 3);
+		option(CLASS, "Notes", null, 4);
+		option(SUBCLASS, "Briefs", "Pleadings", 1);
+		// Letters and its Sub2 only on a folder; Pleadings and Motions only in the Trash; Memos only in a rule
+		Folder lettersFolder = fx.folder(documents, "Lets");
+		setFolderValue(lettersFolder, CLASS, "Letters");
+		setFolderValue(lettersFolder, SUBCLASS, "Sub2");
+		Document trashed = createWith(correspondence, "t.txt", Map.of(CLASS, "Pleadings", SUBCLASS, "Motions"));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+		SearchFolderRuleDAO.get().save(new SearchFolderRule(search.getId(), 7, false, Kind.ALL, "Memos", null));
+
+		List<ClassRow> rows = options.classes();
+
+		assertEquals(List.of("Docs", "Letters", "Pleadings", "Memos", "Notes"),
+				rows.stream().map(ClassRow::name).toList());
+		assertTrue(rows.get(0).held());
+		assertEquals(new ClassRow("Letters", 1, 2, 0, false, true), rows.get(1));
+		assertEquals(new ClassRow("Pleadings", 2, 2, 0, false, true), rows.get(2));
+		assertEquals(new ClassRow("Memos", 3, 0, 0, false, true), rows.get(3));
+		assertEquals(new ClassRow("Notes", 4, 0, 0, false, false), rows.get(4));
+		List<SubclassRow> letters = List.of(new SubclassRow("Sub1", 0, 0, false), new SubclassRow("Sub2", 1, 0, true));
+		assertEquals(letters, options.subclasses("Letters"));
+		Map<String, List<SubclassRow>> all = options.subclassesByClass();
+		assertEquals(letters, all.get("Letters"));
+		assertEquals(List.of(new SubclassRow("Motions", 0, 0, true), new SubclassRow("Briefs", 1, 0, false)),
+				all.get("Pleadings"));
+		assertFalse(all.containsKey("Memos"));
+
+		// The removal agrees with each row
+		assertThrows(InUse.class, () -> options.removeClass("Memos", admin));
+		assertThrows(InUse.class, () -> options.removeClass("Letters", admin));
+		assertThrows(InUse.class, () -> options.removeSubclass("Letters", "Sub2", admin));
+		assertThrows(InUse.class, () -> options.removeSubclass("Pleadings", "Motions", admin));
+		options.removeClass("Notes", admin);
+		options.removeSubclass("Letters", "Sub1", admin);
+		options.removeSubclass("Pleadings", "Briefs", admin);
+	}
+
+	/** The page's lists count every Class's Subclasses in one go, as one Class's are counted */
+	@Test
+	public void testEveryClassesSubclassesAreCountedAtOnce() throws Exception {
+		createWith(correspondence, "a.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
+		createWith(correspondence, "b.txt", Map.of(CLASS, "Letters", SUBCLASS, "Sub1"));
+		createWith(correspondence, "c.txt", Map.of(CLASS, "Pleadings", SUBCLASS, "Motions"));
+		Document trashed = createWith(correspondence, "d.txt", Map.of(CLASS, "Pleadings", SUBCLASS, "Motions"));
+		documentDao.delete(trashed.getId(), documentHistory(admin));
+
+		Map<String, List<SubclassRow>> all = options.subclassesByClass();
+
+		assertEquals(List.of(new SubclassRow("Sub1", 0, 2, true), new SubclassRow("Sub2", 1, 0, false)),
+				all.get("Letters"));
+		assertEquals(List.of(new SubclassRow("Motions", 0, 1, true)), all.get("Pleadings"));
+		assertEquals(options.subclasses("Letters"), all.get("Letters"));
+		assertEquals(options.subclasses("Pleadings"), all.get("Pleadings"));
 	}
 
 	// Names

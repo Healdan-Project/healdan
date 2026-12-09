@@ -5,8 +5,10 @@ package com.logicaldoc.healdan.admin.properties;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -168,6 +170,106 @@ class WordRows {
 					counts.put(rs.getString(1), rs.getLong(2));
 				});
 		return counts;
+	}
+
+	/**
+	 * What a list's Remove needs to know of every word at once (spec section 7.7: Remove is offered only when nothing
+	 * holds a word), in one statement, as {@link #held} counts one word's holders.
+	 *
+	 * @param attribute a list's attribute but the Subclass's: the Class's or a custom List property's
+	 * @return the words anything holds: a document (shortcuts aside) or a folder, in the Trash or not, and for the Class
+	 *         a search folder's rule, its folder in the Trash or not
+	 */
+	Set<String> heldWords(String attribute) {
+		String rules = HealdanConstants.ATTR_DOCCLASS.equals(attribute) ? """
+				union
+				select s.hd_docclass from hd_searchfolder s join ld_folder f on f.ld_id = s.hd_folderid
+				 where s.hd_docclass is not null""" : "";
+		Set<String> words = new HashSet<>();
+		jdbc.query("""
+				select e.ld_stringvalue from ld_document_ext e join ld_document o on o.ld_id = e.ld_docid
+				 where e.ld_name = :attribute and o.ld_docref is null and e.ld_stringvalue is not null
+				union
+				select e.ld_stringvalue from ld_folder_ext e join ld_folder o on o.ld_id = e.ld_folderid
+				 where e.ld_name = :attribute and e.ld_stringvalue is not null
+				%s""".formatted(rules), params(attribute, null, null), rs -> {
+			words.add(rs.getString(1));
+		});
+		return words;
+	}
+
+	/**
+	 * {@link #heldWords} for the Subclass list, whose words are pairs, in one statement.
+	 *
+	 * @return each Class and Subclass that anything holds together, as a list of the two: a document (shortcuts aside)
+	 *         or a folder, in the Trash or not, or a search folder's rule
+	 */
+	Set<List<String>> heldPairs() {
+		Set<List<String>> pairs = new HashSet<>();
+		jdbc.query("""
+				select c.ld_stringvalue, e.ld_stringvalue from ld_document_ext e
+				  join ld_document_ext c on c.ld_docid = e.ld_docid and c.ld_name = :docClass
+				  join ld_document o on o.ld_id = e.ld_docid
+				 where e.ld_name = :attribute and o.ld_docref is null
+				   and e.ld_stringvalue is not null and c.ld_stringvalue is not null
+				union
+				select c.ld_stringvalue, e.ld_stringvalue from ld_folder_ext e
+				  join ld_folder_ext c on c.ld_folderid = e.ld_folderid and c.ld_name = :docClass
+				  join ld_folder o on o.ld_id = e.ld_folderid
+				 where e.ld_name = :attribute and e.ld_stringvalue is not null and c.ld_stringvalue is not null
+				union
+				select s.hd_docclass, s.hd_docsubclass from hd_searchfolder s join ld_folder f on f.ld_id = s.hd_folderid
+				 where s.hd_docclass is not null and s.hd_docsubclass is not null
+				""", pairParams(), rs -> {
+			pairs.add(List.of(rs.getString(1), rs.getString(2)));
+		});
+		return pairs;
+	}
+
+	/**
+	 * @return how many documents not in the Trash hold each Class and Subclass together, shortcuts aside, as a list of
+	 *         the two, in one statement
+	 */
+	Map<List<String>, Long> documentsByPair() {
+		Map<List<String>, Long> counts = new HashMap<>();
+		jdbc.query("""
+				select c.ld_stringvalue, e.ld_stringvalue, count(*) from ld_document_ext e
+				  join ld_document_ext c on c.ld_docid = e.ld_docid and c.ld_name = :docClass
+				  join ld_document o on o.ld_id = e.ld_docid
+				 where e.ld_name = :attribute and o.ld_deleted = 0 and o.ld_docref is null
+				   and e.ld_stringvalue is not null and c.ld_stringvalue is not null
+				 group by c.ld_stringvalue, e.ld_stringvalue
+				""", pairParams(), rs -> {
+			counts.put(List.of(rs.getString(1), rs.getString(2)), rs.getLong(3));
+		});
+		return counts;
+	}
+
+	/**
+	 * {@link #valueHeld} for every property at once, in one statement.
+	 *
+	 * @param attributes properties
+	 * @return those a document (shortcuts aside) or a folder holds a value of, of any type, in the Trash or not
+	 */
+	Set<String> valuesHeld(List<String> attributes) {
+		Set<String> held = new HashSet<>();
+		if (attributes.isEmpty())
+			return held;
+		jdbc.query("""
+				select e.ld_name from ld_document_ext e join ld_document o on o.ld_id = e.ld_docid
+				 where e.ld_name in (:attributes) and o.ld_docref is null and %s
+				union
+				select e.ld_name from ld_folder_ext e join ld_folder o on o.ld_id = e.ld_folderid
+				 where e.ld_name in (:attributes) and %s
+				""".formatted(A_VALUE, A_VALUE), new MapSqlParameterSource("attributes", attributes), rs -> {
+			held.add(rs.getString(1));
+		});
+		return held;
+	}
+
+	private static MapSqlParameterSource pairParams() {
+		return new MapSqlParameterSource("attribute", HealdanConstants.ATTR_DOCSUBCLASS).addValue("docClass",
+				HealdanConstants.ATTR_DOCCLASS);
 	}
 
 	/**
