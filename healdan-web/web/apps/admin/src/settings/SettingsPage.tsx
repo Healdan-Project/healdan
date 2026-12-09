@@ -62,8 +62,10 @@ function same(one: unknown, other: unknown): boolean {
 /**
  * A Settings page (spec 6.2): its heading, then its sections in a form with one Save and Discard, so Enter in a field saves
  * while Save is offered. Save is offered once something differs from what's stored and the page finds nothing wrong
- * (`check`), each problem beside its field; what a change will do is said above Save (`warnBeforeSave`). A `422` puts each
- * field's problem beside it, in the server's sentence, until that field changes; any other refusal, as a save that wrote
+ * (`check`), each problem beside its field; what a change will do is said above Save (`warnBeforeSave`), in a live
+ * region. A `422` puts each field's problem beside it, in the server's sentence, until that field changes, and the live
+ * region says the save was refused; a field the page draws no place for (one it never asks `error` of, as one switch of
+ * a group) has its sentence said above Save instead, as an alert. Any other refusal, as a save that wrote
  * nothing (`500 settings-not-saved`), is said above Save in the app's words, and what was typed stays. Leaving the page
  * over a change asks first, and the page is read again when the window comes back, a value not changed here showing what
  * was saved meanwhile. Nothing here is particular to one page.
@@ -122,11 +124,17 @@ function SettingsFormOf<T extends object>({ title, stored, save, check, warnBefo
   const fields = Object.keys(stored)
   // A refusal that names none of the page's fields is said above Save, in the rule's words or the catalogue's
   const general = refused !== undefined && ![...sentences.keys()].some((field) => fields.includes(field)) ? refused.failure : undefined
+  // Whether a field still holds what the refusal refused of it, so what it said of the field still stands
+  const standing = (field: string) => refused !== undefined && same(values[field as keyof T], refused.sent[field as keyof T])
+  // The fields the page draws a place for (each it asks `error` of while it draws), so a refusal of any other is said
+  // above Save instead, as one switch of Must Include
+  const placed = new Set<string>()
 
   function error(field: keyof T & string): string | undefined {
+    placed.add(field)
     const found = (problems as Partial<Record<string, string>>)[field]
     if (found !== undefined) return found
-    if (refused === undefined || !same(values[field], refused.sent[field])) return undefined
+    if (!standing(field)) return undefined
     return sentences.get(field)
   }
 
@@ -161,6 +169,12 @@ function SettingsFormOf<T extends object>({ title, stored, save, check, warnBefo
     }
   }
 
+  // Drawn first, so that `placed` holds every field the page has a place for
+  const drawn = children({ values, stored, change, error, dirty, saving })
+  const standingSentences = [...sentences].filter(([field]) => fields.includes(field) && standing(field))
+  const unplaced = standingSentences.filter(([field]) => !placed.has(field)).map(([, sentence]) => sentence)
+  const besideFields = standingSentences.some(([field]) => placed.has(field) && (problems as Partial<Record<string, string>>)[field] === undefined)
+
   return (
     <form
       noValidate
@@ -171,9 +185,16 @@ function SettingsFormOf<T extends object>({ title, stored, save, check, warnBefo
     >
       {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset disabled={saving} className={styles.hold}>
-        {children({ values, stored, change, error, dirty, saving })}
+        {drawn}
         <div className={styles.saveBar}>
-          <Problems problems={warnings} />
+          {/* A live region, there from the start, so a screen reader says a warning and a refused save as they come */}
+          <div role="status" className={styles.announced}>
+            <Problems problems={warnings} />
+            {besideFields && <p className={styles.said}>{t('admin.settings.fieldsRefused')}</p>}
+          </div>
+          {unplaced.map((sentence) => (
+            <Refusal key={sentence}>{sentence}</Refusal>
+          ))}
           <Refusal failure={general} />
           <div className={styles.buttons}>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={saving}>

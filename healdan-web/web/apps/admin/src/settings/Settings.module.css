@@ -206,6 +206,17 @@
   gap: var(--hd-space-3);
 }
 
+/* The save bar's live region: always there, so a screen reader hears what comes into it; empty, it takes no gap */
+.announced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+}
+
+.announced:empty {
+  margin-block-start: calc(-1 * var(--hd-space-3));
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;

@@ -25,6 +25,8 @@ const SECURITIES: readonly A['EmailSecurity'][] = ['none', 'starttls', 'tls', 's
 const HOST_MAX = 255
 /** The longest any other text of the page may be */
 const TEXT_MAX = 255
+/** A tenant, its ID or a domain, as the server takes it: it goes into the path of Microsoft's token address as it is */
+const TENANT = /^[A-Za-z0-9.-]+$/
 
 /**
  * Email's change as Save sends it: the page's own fields, trimmed, and a secret only where one was typed, as an empty
@@ -79,10 +81,12 @@ export function EmailSettingsView() {
           host: textProblem(values.host, HOST_MAX),
           port: wholeProblem(values.port, 1, 65535),
           username: textProblem(values.username, TEXT_MAX, !m365),
-          sender: textProblem(values.sender, TEXT_MAX, true),
+          sender: textProblem(values.sender, TEXT_MAX),
           clientId: m365 ? textProblem(values.clientId, TEXT_MAX) : undefined,
           clientSecret: m365 && !stored.hasClientSecret && values.clientSecret === '' ? t('admin.settings.required') : undefined,
-          clientTenant: m365 ? textProblem(values.clientTenant, TEXT_MAX) : undefined,
+          clientTenant: m365
+            ? (textProblem(values.clientTenant, TEXT_MAX) ?? (TENANT.test(values.clientTenant.trim()) ? undefined : t('admin.settings.email.tenantBad')))
+            : undefined,
         }
       }}
     >

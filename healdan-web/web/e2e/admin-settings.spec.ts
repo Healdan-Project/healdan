@@ -16,7 +16,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, devic
 // - Email: the page is only read, and Send Test Email is pressed only where outgoing email isn't set up, when the server
 //   refuses it before anything is sent.
 // Every value a test changes it puts back at its end through the admin API, as the page sends it, and afterAll puts every
-// page back again, so a test that fails midway leaves nothing changed for the specs after it or for a second run. One
+// page back again, so a test that fails midway leaves nothing changed for the specs after it or for a second run. A run
+// that's killed, rather than one that fails, puts nothing back, and leaves its changes on the stack. One
 // exception: the smoke stack stores Check a Provider Sign-In Again Every at 0 (SmokeSignInSeed, so test-signin.sh's
 // device tokens are checked at every request), below the 1 minute the page and the admin API take, and Passwords and
 // Sessions can't be saved until it's 1 or more. So once this spec has run, it's 1, the nearest to 0 a save can store.
@@ -206,16 +207,26 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
 })
 
 test.afterAll(async () => {
-  // Every page as it was, whatever the run got to: a test that put its own back leaves nothing to write here
+  // Every page as it was, whatever the run got to: a test that put its own back leaves nothing to write here. Each page
+  // is tried even when one before it fails, and the first failure is thrown once everything is closed
+  let failed: unknown
   if (admin && stored) {
-    for (const page of ['firm', 'access', 'documents'] as const) await putBack(page)
+    for (const page of ['firm', 'access', 'documents'] as const) {
+      try {
+        await putBack(page)
+      } catch (failure) {
+        failed ??= failure
+      }
+    }
   }
   await personContext?.close()
   await userContext?.close()
   await adminContext?.close()
-  if (!api) return
-  if (token) await api.delete('/api/v1/auth/tokens/current', authorized(token))
-  await api.dispose()
+  if (api) {
+    if (token) await api.delete('/api/v1/auth/tokens/current', authorized(token))
+    await api.dispose()
+  }
+  if (failed !== undefined) throw failed
 })
 
 test('Settings is a group in the left pane, with Firm, Passwords and Sessions, Email and Documents, each opening its page', async () => {

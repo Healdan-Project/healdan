@@ -4,6 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
+import { formatCount } from '@healdan/ui'
 import { wholeProblem } from '../settings/checks'
 import { saveSettings, useDocumentSettings } from '../settings/queries'
 import { SettingList, SettingNumber, SettingRow, SettingsSection } from '../settings/SettingRow'
@@ -13,6 +14,9 @@ import { t } from '../strings'
 type A = adminComponents['schemas']
 
 const MB = 1024 ** 2
+
+/** The most MB a ZIP's limit may be: its bytes stay a number the browser holds exactly, and a `long` on the server */
+const ZIP_MOST_MB = Math.floor(Number.MAX_SAFE_INTEGER / MB)
 
 /** A type a save refuses: one with a dot, a space or a comma in it */
 const BAD_TYPE = /[.\s,]/
@@ -38,7 +42,9 @@ export function DocumentSettingsView() {
         previewLargestMb: wholeProblem(values.previewLargestMb, 0),
         copyMaxDocuments: wholeProblem(values.copyMaxDocuments, 1),
         zipMaxDocuments: wholeProblem(values.zipMaxDocuments, 1),
-        zipMaxBytes: wholeProblem(values.zipMaxBytes, 1),
+        // In bytes, said in MB as the field is
+        zipMaxBytes:
+          values.zipMaxBytes > ZIP_MOST_MB * MB ? t('admin.settings.between', { min: formatCount(1), max: formatCount(ZIP_MOST_MB) }) : wholeProblem(values.zipMaxBytes, 1, undefined, ZIP_MOST_MB * MB),
         removedDays: wholeProblem(values.removedDays, 1, 365),
       })}
     >

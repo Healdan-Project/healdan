@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
-import { accessSettings, emailSettings, settingsRoutes, type Routes } from '../test/fakeApi'
+import { accessSettings, emailSettings, settingsFieldProblem, settingsRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 type A = adminComponents['schemas']
@@ -26,6 +26,13 @@ const described = (element: HTMLElement) =>
     .split(' ')
     .filter(Boolean)
     .map((id) => document.getElementById(id)?.textContent)
+    .join(' ')
+
+/** What the page's live regions say now */
+const statusText = () =>
+  within(main())
+    .getAllByRole('status')
+    .map((one) => one.textContent)
     .join(' ')
 
 const TIGHTENED = 'People whose password no longer meets these rules will be asked to choose a new one at their next sign-in.'
@@ -80,6 +87,8 @@ describe('Settings > Passwords and Sessions', () => {
     await userEvent.clear(field('Minimum Length'))
     await userEvent.type(field('Minimum Length'), '14')
     expect(main().textContent).toContain(TIGHTENED)
+    // In a live region, so a screen reader says it as it comes
+    expect(statusText()).toContain(TIGHTENED)
     await expectNoAxeViolations(view.container)
     // Lowering it isn't tightening
     await userEvent.clear(field('Minimum Length'))
@@ -92,6 +101,21 @@ describe('Settings > Passwords and Sessions', () => {
     expect(main().textContent).toContain(TIGHTENED)
     // It warns, and doesn't stop the save
     expect(isDisabled(button('Save'))).toBe(false)
+  })
+
+  it('says above Save what a 422 said of a field with no place of its own beside it, as one of Must Include', async () => {
+    const sentence = "A symbol can't be required while LogicalDOC's own rule counts none."
+    const { view } = await openAccess({ 'PUT /v1/admin/settings/access': settingsFieldProblem({ field: 'symbol', code: 'invalid', detail: sentence }) })
+    await userEvent.click(toggle('A Symbol'))
+    await userEvent.click(button('Save'))
+    expect((await within(main()).findByRole('alert')).textContent).toBe(sentence)
+    await expectNoAxeViolations(view.container)
+    // Once the switch changes, it's no longer what was refused
+    await userEvent.click(toggle('A Symbol'))
+    await userEvent.click(toggle('A Symbol'))
+    expect(within(main()).queryByText(sentence)).toBeTruthy()
+    await userEvent.click(toggle('A Symbol'))
+    expect(within(main()).queryByText(sentence)).toBeNull()
   })
 
   it("says Forgot Your Password? needs outgoing email, which isn't set up, with the way to Email", async () => {

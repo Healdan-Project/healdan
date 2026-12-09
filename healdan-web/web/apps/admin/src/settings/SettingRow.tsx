@@ -97,10 +97,17 @@ const controlProps = (control: SettingControl) => ({
   'aria-invalid': control.invalid ? true : undefined,
 })
 
-/** A number as typed: NaN for nothing, or for what isn't a number */
+/** A number as a person types one: digits, with at most one decimal point, and nothing else */
+const TYPED_NUMBER = /^(\d+(\.\d*)?|\.\d+)$/
+
+/**
+ * A number as typed: NaN for nothing, or for what isn't digits with at most one decimal point, so a sign, an exponent,
+ * hex and a thousands comma, which `Number` would read, are no number here. A decimal point is taken in any unit, so a
+ * fraction where the server's unit is whole is said to need a whole number, not to be no number.
+ */
 function parseNumber(text: string): number {
   const trimmed = text.trim()
-  return trimmed === '' ? NaN : Number(trimmed)
+  return TYPED_NUMBER.test(trimmed) ? Number(trimmed) : NaN
 }
 
 /** A number typed, in the server's unit: as typed where that's the field's unit, else to the nearest whole one */

@@ -77,6 +77,42 @@ describe('Settings > Documents', () => {
     await expectNoAxeViolations(view.container)
   })
 
+  it('takes digits only, with one decimal point, and no more than the server holds', async () => {
+    await openDocuments()
+    // A sign, an exponent, hex, a thousands comma: none is a number here
+    for (const typed of ['0x10', '1e3', '+5', '1,000', '1.2.3']) {
+      await userEvent.clear(field('Largest File'))
+      await userEvent.type(field('Largest File'), typed)
+      expect(described(field('Largest File'))).toContain('Enter 1 or more.')
+    }
+    await userEvent.clear(field('Largest Office File to Preview'))
+    await userEvent.type(field('Largest Office File to Preview'), '-0')
+    expect(described(field('Largest Office File to Preview'))).toContain('Enter 0 or more.')
+    // Past what the server's whole number holds, which it would refuse with no field named
+    await userEvent.clear(field('Largest File'))
+    await userEvent.type(field('Largest File'), '99999999999')
+    expect(described(field('Largest File'))).toContain('Enter a number from 1 to 2,147,483,647.')
+    await userEvent.clear(field('Copy To… Takes at Most'))
+    await userEvent.type(field('Copy To… Takes at Most'), '2147483648')
+    expect(described(field('Copy To… Takes at Most'))).toContain('Enter a number from 1 to 2,147,483,647.')
+    // The ZIP's MB, as many as its bytes stay exact
+    await userEvent.clear(field('A ZIP Holds at Most'))
+    await userEvent.type(field('A ZIP Holds at Most'), '8589934592')
+    expect(described(field('A ZIP Holds at Most'))).toContain('Enter a number from 1 to 8,589,934,591.')
+    expect(isDisabled(button('Save'))).toBe(true)
+    // A decimal point where the unit is the server's own says the number must be whole
+    await userEvent.clear(field('A ZIP Holds at Most'))
+    await userEvent.type(field('A ZIP Holds at Most'), '1.5')
+    expect(described(field('A ZIP Holds at Most'))).not.toContain('Enter')
+    await userEvent.clear(field('Largest File'))
+    await userEvent.type(field('Largest File'), '2147483647')
+    await userEvent.clear(field('Copy To… Takes at Most'))
+    await userEvent.type(field('Copy To… Takes at Most'), '60')
+    await userEvent.clear(field('Largest Office File to Preview'))
+    await userEvent.type(field('Largest Office File to Preview'), '0')
+    expect(isDisabled(button('Save'))).toBe(false)
+  })
+
   it('sends the whole page: the types as a list, the ZIP size in bytes', async () => {
     const sent: unknown[] = []
     await openDocuments({ 'PUT /v1/admin/settings/documents': ({ body }: Sent) => (sent.push(body), body) })

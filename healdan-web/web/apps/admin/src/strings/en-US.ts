@@ -1713,6 +1713,7 @@ export const adminEnUS = {
   'admin.settings.discard': 'Discard',
   'admin.settings.recorded': 'A change here is written to the Audit Trail, with who made it.',
   'admin.settings.saved': 'Saved the {page} settings.',
+  'admin.settings.fieldsRefused': "Nothing was saved. Put right what's said beside the fields.",
   'admin.settings.leaveName': 'the {page} Settings',
   // A number typed that isn't one, a whole one or in the range a save takes, said beside its field before Save
   'admin.settings.wholeNumber': 'Enter a whole number.',
@@ -1809,6 +1810,7 @@ export const adminEnUS = {
   'admin.settings.email.clientId': 'Client ID',
   'admin.settings.email.clientSecret': 'Client Secret',
   'admin.settings.email.clientTenant': 'Tenant',
+  'admin.settings.email.tenantBad': "Write the tenant's ID or its domain, such as contoso.onmicrosoft.com, with only letters, digits, dots and hyphens.",
   'admin.settings.email.secretSet': 'Set. Leave empty to keep it.',
   'admin.settings.email.secretNotSet': 'Not set.',
   'admin.settings.email.peopleSection': 'What People See',

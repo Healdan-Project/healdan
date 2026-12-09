@@ -55,7 +55,11 @@ export function FirmSettingsView() {
           matterLabelPlural: textProblem(values.matterLabelPlural, LABEL_MAX),
           numbering:
             values.numbering === 'SYSTEM_WIDE' && values.numberingClashes.length > 0 ? t('admin.settings.firm.clashes', { clashes: values.numberingClashes.join('; ') }) : undefined,
-          defaultClass: values.classOptions.includes(values.defaultClass.trim()) ? undefined : t('admin.settings.firm.defaultClassGone', { name: values.defaultClass }),
+          // With no Class options the server takes any Class, so neither is one refused here
+          defaultClass:
+            values.classOptions.length === 0 || values.classOptions.includes(values.defaultClass.trim())
+              ? undefined
+              : t('admin.settings.firm.defaultClassGone', { name: values.defaultClass }),
           recentDays: wholeProblem(values.recentDays, 1, RECENT_MAX),
         })}
       >

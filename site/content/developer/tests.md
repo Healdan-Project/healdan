@@ -1326,7 +1326,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     **Set Up** or **Not Set Up**, and only where it's not set up is **Send Test Email** pressed, which the server refuses
     before sending anything. Each test puts its page back through the admin API at its end, and `afterAll` puts every
     page back again, so a run that fails midway changes nothing for the specs after it, and it passes run after run on
-    one stack, in either browser. The one exception is Re-check, which a save can't put back to 0: once the spec has
+    one stack, in either browser. A run that's killed, rather than one that fails, puts nothing back, and leaves its
+    changes on the stack. The one exception is Re-check, which a save can't put back to 0: once the spec has
     run it's 1. Only `test-signin.sh`'s device tokens depend on 0, and it runs before step 9. **Raise…** isn't pressed,
     as the next document number can't go down again. The run's person stays on the stack, as the Admin app deletes no
     account, one per browser per run.
@@ -1421,7 +1422,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     scrolling at 480 pixels, each a named region and a Tab stop only while narrower than its table, reached by Tab and
     scrolled by the arrow keys), Stage 2's Sign-In (the list, each row 34 pixels high, **Add Provider**, cancelled, and
     the sign-in overlay's provider `Smoke SSO` on each of its four tabs) and Settings pages (Firm with **Raise…**
-    opened and cancelled, Passwords and Sessions with the smoke stack's stored Re-check of 0 said beside its field,
+    opened and cancelled, Passwords and Sessions with Re-check's problem said beside its field where the stack still
+    stores 0,
     Email, and Documents with a value it refuses said beside its field and the Leave question, cancelled, before
     **Discard**), each with a listener failing it on any request that writes, and last the signed-out screen. Phase
     4's dialogs are opened on a person and a group it makes in each theme, with names of its own run, so it changes

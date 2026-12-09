@@ -139,6 +139,27 @@ describe('Settings > Email', () => {
     expect(put.sent[0]).not.toHaveProperty('password')
   })
 
+  it('needs a From address before Save, as the server does', async () => {
+    await openEmail()
+    await userEvent.clear(field('From Address'))
+    expect(described(field('From Address'))).toContain('This needs a value.')
+    expect(isDisabled(button('Save'))).toBe(true)
+  })
+
+  it("takes a tenant of letters, digits, dots and hyphens only, as Microsoft's address carries it", async () => {
+    await openEmail()
+    await userEvent.selectOptions(select('Kind'), 'microsoft365')
+    await userEvent.type(field('Client ID'), 'app-1')
+    await userEvent.type(secret('Client Secret'), 's3cret')
+    await userEvent.type(field('Tenant'), 'contoso/../common')
+    expect(described(field('Tenant'))).toContain("Write the tenant's ID or its domain, such as contoso.onmicrosoft.com, with only letters, digits, dots and hyphens.")
+    expect(isDisabled(button('Save'))).toBe(true)
+    await userEvent.clear(field('Tenant'))
+    await userEvent.type(field('Tenant'), ' contoso.onmicrosoft.com ')
+    expect(described(field('Tenant'))).not.toContain('Write')
+    expect(isDisabled(button('Save'))).toBe(false)
+  })
+
   it('greys Send Test Email while a change is unsaved, and says why', async () => {
     await openEmail()
     expect(isDisabled(button('Send Test Email'))).toBe(false)

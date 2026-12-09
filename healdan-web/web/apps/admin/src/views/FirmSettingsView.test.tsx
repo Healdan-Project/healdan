@@ -74,6 +74,15 @@ describe('Settings > Firm', () => {
     expect(isDisabled(button('Save'))).toBe(false)
   })
 
+  it('takes any default Class where there are no Class options, as the server does', async () => {
+    await openFirm({ 'GET /v1/admin/settings/firm': { ...firmSettings, classOptions: [], defaultClass: 'Docs' } satisfies A['FirmSettings'] })
+    expect(select('Default Class').value).toBe('Docs')
+    expect(described(select('Default Class'))).not.toContain('no longer a Class')
+    await userEvent.clear(field('Recent Lists Look Back'))
+    await userEvent.type(field('Recent Lists Look Back'), '60')
+    expect(isDisabled(button('Save'))).toBe(false)
+  })
+
   it('says labels and days a save would refuse', async () => {
     await openFirm()
     await userEvent.clear(field('One of Them'))

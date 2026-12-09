@@ -24,9 +24,10 @@ Every Settings page works the same way.
 
 - **One Save for the page.** Change what you need, then **Save**, under the page. Healdan checks every field first,
   and saves them all or none. **Save** stays greyed out until something has changed, and while a field holds a value
-  Healdan would refuse, which the page says beside it, such as "Enter 1 or more.". A refusal from the server is said
-  beside its field the same way, and nothing on the page is saved. "Saved the Firm settings." and so on say a save
-  worked.
+  Healdan would refuse, which the page says beside it, such as "Enter 1 or more.". A number is digits, with a decimal
+  point where its unit allows a part of one. A refusal from the server is said beside its field the same way, above
+  **Save** for a setting with no place of its own beside it, and "Nothing was saved. Put right what's said beside the
+  fields." says nothing on the page was saved. "Saved the Firm settings." and so on say a save worked.
 - **Discard** shows while something has changed, and puts the page back as it's stored.
 - **Leaving asks first.** Opening another page with a change unsaved asks first: **Discard Changes** leaves without
   them, and **Cancel** stays on the page with them. Reloading the page or closing its tab makes the browser ask.

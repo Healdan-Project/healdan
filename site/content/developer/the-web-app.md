@@ -281,7 +281,9 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   message for the problem's code. A `422 validation` names its fields, which the form shows beside them, in the
   catalogue's words for each code (the shell's `fieldErrors`). The one exception is a Settings page's `422` and
   **Raise…**'s: each field's `detail` is a rule's sentence Healdan's settings services write to be shown beside it, as
-  the Classic Interface's tab shows them, so it's shown there, as text (`settings/checks.ts`' `fieldSentences`). Nothing
+  the Classic Interface's tab shows them, so it's shown there, as text (`settings/checks.ts`' `fieldSentences`); a
+  field the page draws no place for (one `SettingsPage` never asks `error` of while it draws) has its sentence above
+  **Save**, as an alert, and a live region says the save was refused. Nothing
   else the server says is shown, and an ordinary `Error`'s message never is. `forms/Refusal.tsx`
   draws one, as an alert, from a `failure` (`useRefusalFor`) or from a sentence the screen has itself, and nothing when
   there's none: every form, dialog and question draws its refusal with it. `forms/Problems.tsx` draws the problems a

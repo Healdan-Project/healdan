@@ -6,15 +6,22 @@ import { fieldErrors } from '@healdan/shell'
 import { formatCount } from '@healdan/ui'
 import { t } from '../strings'
 
+/** The most a whole number the server reads as an `int` holds; a page's number above it is a `400` with no field named */
+export const INT_MAX = 2_147_483_647
+
 /**
  * What's wrong with a number a save takes only whole, from `min` and up to `max` where there's one, in the page's words,
- * or undefined: nothing typed, or more or less than the range, says the range; a fraction says it must be whole.
+ * or undefined: nothing typed, or more or less than the range, says the range; a fraction says it must be whole. With no
+ * `max`, a number is still at most `ceiling` (the server's `int`, unless the field is another), said as the range only
+ * once it's above it.
  */
-export function wholeProblem(value: number, min: number, max?: number): string | undefined {
-  const range = max === undefined ? t('admin.settings.atLeast', { min: formatCount(min) }) : t('admin.settings.between', { min: formatCount(min), max: formatCount(max) })
-  if (!Number.isFinite(value)) return range
+export function wholeProblem(value: number, min: number, max?: number, ceiling = INT_MAX): string | undefined {
+  const atMost = max ?? ceiling
+  const range = t('admin.settings.between', { min: formatCount(min), max: formatCount(atMost) })
+  if (!Number.isFinite(value)) return max === undefined ? t('admin.settings.atLeast', { min: formatCount(min) }) : range
   if (!Number.isInteger(value)) return t('admin.settings.wholeNumber')
-  return value < min || (max !== undefined && value > max) ? range : undefined
+  if (value > atMost) return range
+  return value < min ? (max === undefined ? t('admin.settings.atLeast', { min: formatCount(min) }) : range) : undefined
 }
 
 /** What's wrong with text a save takes trimmed, needed unless `optional`, and at most `max` characters long, or undefined */

@@ -20,6 +20,13 @@ type Sent = { body?: unknown }
 const main = () => screen.getByRole('main')
 const field = (name: string) => within(main()).getByRole('textbox', { name }) as HTMLInputElement
 const button = (name: string) => within(main()).getByRole('button', { name })
+/** What the page's live regions say now, the stale note's among them */
+const statusText = () =>
+  within(main())
+    .getAllByRole('status')
+    .map((one) => one.textContent)
+    .join(' ')
+    .trim()
 const isDisabled = (element: HTMLElement) => element.getAttribute('disabled') !== null || element.closest('fieldset[disabled]') !== null
 
 async function openDocuments(routes: Routes = {}) {
@@ -103,13 +110,17 @@ describe('A Settings page', () => {
     expect(field('Largest File').getAttribute('aria-describedby')).toBeTruthy()
     expect(field('Largest File').value).toBe('250')
     expect(field('Removed Items Kept').value).toBe('90')
-    // Named beside their fields, so not again above Save
+    // Named beside their fields, so not again above Save; a live region says the save was refused, and where
     expect(within(main()).queryByRole('alert')).toBeNull()
+    expect(statusText()).toBe("Nothing was saved. Put right what's said beside the fields.")
     await expectNoAxeViolations(view.container)
     // A field changed since stops saying what was refused of it; the other still does
     await userEvent.type(field('Largest File'), '0')
     expect(within(main()).queryByText('The largest file must be at least 1 MB.')).toBeNull()
     expect(within(main()).getByText('Removed items are kept from 1 to 365 days.')).toBeTruthy()
+    // Once no field says what was refused, neither does the status
+    await userEvent.type(field('Removed Items Kept'), '0')
+    expect(statusText()).toBe('')
   })
 
   it("says a save that wrote nothing in the page's own words, and keeps what was typed", async () => {

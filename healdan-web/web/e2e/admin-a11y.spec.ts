@@ -826,7 +826,7 @@ for (const scheme of ['light', 'dark'] as const) {
     })
 
     // Stage 2's first Settings pages (Stage 2 spec 7.3 to 7.6), each opened from the left pane: Firm, with Raise… opened
-    // and cancelled; Passwords and Sessions, whose stored Re-check of 0 on the smoke stack shows its problem; Email; and
+    // and cancelled; Passwords and Sessions, whose Re-check shows its problem where the stack still stores 0; Email; and
     // Documents, with a problem typed and then discarded. It only reads: no request it makes may change anything
     test('the Settings pages, with a problem shown, the Leave question and Raise…', async () => {
       const settings = page.getByRole('navigation', { name: 'Navigation' }).getByRole('region', { name: 'Settings' })
