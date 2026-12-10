@@ -34,6 +34,7 @@ import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.trash.TrashMember;
+import com.logicaldoc.healdan.trash.TrashDestroyer;
 import com.logicaldoc.healdan.trash.TrashRemoval;
 import com.logicaldoc.healdan.trash.TrashState;
 import com.logicaldoc.healdan.trash.TrashStore;
@@ -98,7 +99,7 @@ public class DeletedTemplatesTest extends AbstractRulesTestCase {
 	}
 
 	@Test
-	public void testRemovedItemsAreListedWhileKept() throws Exception {
+	public void testRemovedItemsAreListedUntilDestroyed() throws Exception {
 		long item = delete(template);
 		TrashRemoval.get().removeItem(item, admin);
 
@@ -106,13 +107,28 @@ public class DeletedTemplatesTest extends AbstractRulesTestCase {
 		assertEquals(TrashState.REMOVED, removed.state());
 		assertNotNull(removed.removedAt());
 
-		// Past Removed Items Kept, it's the nightly job's to destroy
+		// Past Removed Items Kept it's still listed, as a removed Store is, until the nightly job destroys it
 		int days = HealdanSettings.get().trashRemovedDays();
 		jdbc.update("update hd_trash_member set hd_removedat = ? where hd_trashid = ?",
 				Timestamp.from(Instant.now().minus(days, ChronoUnit.DAYS).minusSeconds(60)), item);
+		assertEquals(List.of(item), service.list(admin).stream().map(DeletedTemplate::trashItemId).toList());
+
+		TrashDestroyer.get().runOnce(Instant.now());
 		assertEquals(List.of(), service.list(admin));
 		assertNull(service.restore(item, admin, null));
-		assertEquals(2, deleted(template));
+	}
+
+	@Test
+	public void testARemovedItemPastRemovedItemsKeptIsRestoredBeforeTheJobRuns() throws Exception {
+		long item = delete(template);
+		TrashRemoval.get().removeItem(item, admin);
+		int days = HealdanSettings.get().trashRemovedDays();
+		jdbc.update("update hd_trash_member set hd_removedat = ? where hd_trashid = ?",
+				Timestamp.from(Instant.now().minus(days, ChronoUnit.DAYS).minusSeconds(60)), item);
+
+		assertEquals(Long.valueOf(template.getId()), service.restore(item, admin, null));
+		assertEquals(0, reload(template).getDeleted());
+		assertEquals(0, deleted(letters));
 	}
 
 	@Test

@@ -79,15 +79,15 @@ public class OpenSessions {
 	}
 
 	/**
-	 * What the list sorts by, each a column's order, lowest first: the person by name, what they're signed in through
-	 * (the browser, then devices by name), when they signed in, when they were last active, and the address
+	 * What the list sorts by, each a column's value, lowest first: the person by name, what they're signed in through
+	 * (the browser, then devices by name), when they signed in, when they were last active, and the address. A missing
+	 * value comes last whichever the order, as on the other lists.
 	 */
-	private static final Map<String, Comparator<SessionRow>> SORTS = Map.of(PERSON,
-			text(row -> row.person().name()), "through",
-			Comparator.comparing((SessionRow row) -> row.through()).thenComparing(text(SessionRow::device)),
-			"signedIn", Comparator.comparing(SessionRow::signedIn, Comparator.nullsLast(Comparator.naturalOrder())),
-			"lastActive", Comparator.comparing(SessionRow::lastActive, Comparator.nullsLast(Comparator.naturalOrder())),
-			"address", text(SessionRow::address));
+	private static final Map<String, Function<SessionRow, ? extends Comparable<?>>> SORTS = Map.of(PERSON,
+			row -> folded(row.person().name()), "through",
+			// The browser first; a device of no name first among the devices
+			row -> row.through().ordinal() + ":" + Objects.toString(folded(row.device()), ""), "signedIn",
+			SessionRow::signedIn, "lastActive", SessionRow::lastActive, "address", row -> folded(row.address()));
 
 	/**
 	 * Refuses a sign-out of the session the administrator is using, which would sign them out of the Admin app
@@ -140,8 +140,8 @@ public class OpenSessions {
 	}
 
 	/**
-	 * The sessions open now, filtered, sorted and paged. Text sorts ignoring case; a missing value comes last when
-	 * ascending; ties go by when the session began, then by its key, whichever the order.
+	 * The sessions open now, filtered, sorted and paged. Text sorts ignoring case; a missing value comes last
+	 * whichever the order; ties go by when the session began, then by its key, whichever the order.
 	 *
 	 * @param userId only this person's; null for everyone's
 	 * @param through only the sessions signed in through this; null for any
@@ -156,9 +156,9 @@ public class OpenSessions {
 	 */
 	public Page<SessionRow> list(Long userId, Through through, String sort, boolean descending, int offset, int limit,
 			User reader, String readerSid) {
-		Comparator<SessionRow> column = SORTS.get(sort);
-		if (column == null)
+		if (!SORTS.containsKey(sort))
 			throw new IllegalArgumentException("No sort by " + sort);
+		Comparator<SessionRow> column = column(SORTS.get(sort), descending);
 		List<Session> open = open(reader.getTenantId());
 		Map<String, ApiToken> devices = ApiTokens.get().openedBy(open);
 		List<SessionRow> rows = new ArrayList<>();
@@ -177,8 +177,7 @@ public class OpenSessions {
 					session.getSid().equals(readerSid)));
 		}
 		List<SessionRow> kept = rows.stream()
-				.sorted((descending ? column.reversed() : column)
-						.thenComparing(SessionRow::signedIn, Comparator.nullsLast(Comparator.naturalOrder()))
+				.sorted(column.thenComparing(SessionRow::signedIn, Comparator.nullsLast(Comparator.naturalOrder()))
 						.thenComparing(SessionRow::key))
 				.toList();
 		int from = Math.min(Math.max(offset, 0), kept.size());
@@ -243,8 +242,16 @@ public class OpenSessions {
 		return date != null ? date.toInstant() : null;
 	}
 
-	private static Comparator<SessionRow> text(Function<SessionRow, String> value) {
-		return Comparator.comparing((SessionRow row) -> value.apply(row) == null ? null
-				: value.apply(row).strip().toLowerCase(Locale.ROOT), Comparator.nullsLast(Comparator.naturalOrder()));
+	/** A text as it sorts: trimmed, ignoring case; null for none */
+	private static String folded(String text) {
+		return text == null ? null : text.strip().toLowerCase(Locale.ROOT);
+	}
+
+	/** A column's order, the highest first when descending, a missing value last either way */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private static Comparator<SessionRow> column(Function<SessionRow, ? extends Comparable<?>> value,
+			boolean descending) {
+		Comparator<Comparable> order = descending ? Comparator.reverseOrder() : Comparator.naturalOrder();
+		return Comparator.comparing((SessionRow row) -> (Comparable) value.apply(row), Comparator.nullsLast(order));
 	}
 }

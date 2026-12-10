@@ -145,6 +145,16 @@ public class OpenSessionsTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testAMissingValueComesLastWhicheverTheOrder() throws Exception {
+		Session unknown = signIn(carol, null);
+
+		assertEquals(List.of(key(bossSession), key(carolSession), key(imacSession), key(phoneSession), key(unknown)),
+				keys(list(null, null, "address", false, 0, 50)));
+		assertEquals(List.of(key(phoneSession), key(imacSession), key(carolSession), key(bossSession), key(unknown)),
+				keys(list(null, null, "address", true, 0, 50)));
+	}
+
+	@Test
 	public void testSignOutABrowsersSession() throws Exception {
 		assertTrue(service.signOut(key(carolSession), boss, bossSession.getSid()));
 

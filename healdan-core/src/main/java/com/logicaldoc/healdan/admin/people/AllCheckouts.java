@@ -18,9 +18,10 @@ import com.logicaldoc.healdan.admin.Page;
 import com.logicaldoc.util.spring.Context;
 
 /**
- * Monitoring's Checked Out (Stage 2 spec section 7.10): everyone's check-outs, as a person's page lists theirs
- * ({@link PersonCheckouts}, whose query this widens to everyone), each with who has it checked out. It reads every
- * check-out once, then filters, sorts and pages in Java, as the Users list does.
+ * Monitoring's Checked Out (Stage 2 spec section 7.10): everyone's check-outs, of the reader's tenant, as a person's
+ * page lists theirs ({@link PersonCheckouts}, whose query this widens to everyone), each with who has it checked out.
+ * It reads every check-out once, a few statements each, then filters, sorts and pages in Java, as the Users list does:
+ * fine for hundreds; a firm holding thousands would want a page read in SQL.
  */
 @Service
 public class AllCheckouts {
@@ -57,6 +58,7 @@ public class AllCheckouts {
 	 * Everyone's check-outs, filtered, sorted and paged. A check-out whose time isn't recorded comes last whichever
 	 * the order when sorted by it; ties go by doc #, lowest first, whichever the order.
 	 *
+	 * @param tenantId the reader's tenant, whose documents alone it lists
 	 * @param filter which to keep
 	 * @param sort the column to sort by, one {@link #sorts} takes
 	 * @param descending true for the highest first
@@ -65,7 +67,8 @@ public class AllCheckouts {
 	 * @return the page
 	 * @throws IllegalArgumentException for a sort it doesn't take, which the caller refuses first
 	 */
-	public Page<CheckoutRow> list(CheckoutFilter filter, String sort, boolean descending, int offset, int limit) {
+	public Page<CheckoutRow> list(long tenantId, CheckoutFilter filter, String sort, boolean descending, int offset,
+			int limit) {
 		Objects.requireNonNull(filter, "filter");
 		Comparator<CheckoutRow> column = SORTS.get(sort);
 		if (column == null)
@@ -73,7 +76,7 @@ public class AllCheckouts {
 		Instant before = filter.olderThanDays() != null
 				? Instant.now().minus(filter.olderThanDays(), ChronoUnit.DAYS)
 				: null;
-		List<CheckoutRow> kept = PersonCheckouts.rows(filter.userId()).stream()
+		List<CheckoutRow> kept = PersonCheckouts.rows(filter.userId(), tenantId).stream()
 				.filter(row -> filter.matterId() == null || row.checkout().matter() != null
 						&& row.checkout().matter().id() == filter.matterId())
 				.filter(row -> before == null || row.checkout().since() != null

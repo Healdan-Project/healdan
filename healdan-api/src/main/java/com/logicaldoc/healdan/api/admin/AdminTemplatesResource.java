@@ -130,8 +130,7 @@ public class AdminTemplatesResource {
 	}
 
 	/**
-	 * @return the templates in the Trash, deleted or removed within Removed Items Kept, the most recently deleted
-	 *         first
+	 * @return the templates in the Trash, deleted or removed and not destroyed yet, the most recently deleted first
 	 */
 	@GET
 	@Path("deleted")

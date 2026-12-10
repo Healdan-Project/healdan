@@ -110,7 +110,7 @@ public class AllCheckoutsTest extends AbstractHealdanTestCase {
 		ApiToken laptop = ApiTokens.get().issue(carol, "Healdan Helper on MacBook", "mac-1", null, null, null).row();
 		DeviceHolds.get().record(DocumentDAO.get().findById(brief.getId()), laptop, "Word");
 
-		Page<CheckoutRow> page = service.list(new CheckoutFilter(null, null, null), AllCheckouts.SINCE, false, 0, 50);
+		Page<CheckoutRow> page = service.list(Tenant.DEFAULT_ID, new CheckoutFilter(null, null, null), AllCheckouts.SINCE, false, 0, 50);
 
 		// The oldest first, by default's column ascending
 		assertEquals(List.of(number(brief), number(notes), number(memo)), numbers(page));
@@ -168,18 +168,29 @@ public class AllCheckoutsTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(number(brief), number(memo), number(notes)), sorted("checkedOutTo", false));
 		assertEquals(List.of(number(notes), number(brief), number(memo)), sorted("checkedOutTo", true));
 
-		Page<CheckoutRow> page = service.list(new CheckoutFilter(null, null, null), "docNumber", false, 1, 1);
+		Page<CheckoutRow> page = service.list(Tenant.DEFAULT_ID, new CheckoutFilter(null, null, null), "docNumber", false, 1, 1);
 		assertEquals(List.of(number(notes)), numbers(page));
 		assertEquals(1, page.offset());
 		assertEquals(1, page.limit());
 		assertEquals(3, page.total());
-		assertEquals(List.of(), numbers(service.list(new CheckoutFilter(null, null, null), "docNumber", false, 9, 5)));
+		assertEquals(List.of(), numbers(service.list(Tenant.DEFAULT_ID, new CheckoutFilter(null, null, null), "docNumber", false, 9, 5)));
 
 		assertThrows(IllegalArgumentException.class,
-				() -> service.list(new CheckoutFilter(null, null, null), "matter", false, 0, 50));
+				() -> service.list(Tenant.DEFAULT_ID, new CheckoutFilter(null, null, null), "matter", false, 0, 50));
 		for (String sort : List.of("since", "docNumber", "title", "checkedOutTo"))
 			assertEquals(sort, true, AllCheckouts.sorts(sort));
 		assertEquals(false, AllCheckouts.sorts("Since"));
+	}
+
+	@Test
+	public void testOnlyTheReadersTenantsCheckOuts() throws Exception {
+		// Memo moved to another tenant: an administrator of the default one doesn't see it, nor one of that tenant ours
+		jdbc.update("update ld_document set ld_tenantid = 99 where ld_id = ?", memo.getId());
+		DocumentDAO.get().evict(memo.getId());
+
+		assertEquals(List.of(number(brief), number(notes)), list(null, null, null));
+		assertEquals(List.of(number(memo)),
+				numbers(service.list(99L, new CheckoutFilter(null, null, null), AllCheckouts.SINCE, false, 0, 50)));
 	}
 
 	@Test
@@ -191,11 +202,11 @@ public class AllCheckoutsTest extends AbstractHealdanTestCase {
 	}
 
 	private List<Long> list(Long userId, Long matterId, Integer olderThan) {
-		return numbers(service.list(new CheckoutFilter(userId, matterId, olderThan), AllCheckouts.SINCE, false, 0, 50));
+		return numbers(service.list(Tenant.DEFAULT_ID, new CheckoutFilter(userId, matterId, olderThan), AllCheckouts.SINCE, false, 0, 50));
 	}
 
 	private List<Long> sorted(String sort, boolean descending) {
-		return numbers(service.list(new CheckoutFilter(null, null, null), sort, descending, 0, 50));
+		return numbers(service.list(Tenant.DEFAULT_ID, new CheckoutFilter(null, null, null), sort, descending, 0, 50));
 	}
 
 	private static List<Long> numbers(Page<CheckoutRow> page) {

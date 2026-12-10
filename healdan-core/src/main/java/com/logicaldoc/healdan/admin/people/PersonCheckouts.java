@@ -43,7 +43,7 @@ final class PersonCheckouts {
 	 * @return their check-outs, the latest first, then by doc #, highest first
 	 */
 	static List<CheckedOut> of(long userId) {
-		List<CheckedOut> held = new ArrayList<>(rows(userId).stream().map(CheckoutRow::checkout).toList());
+		List<CheckedOut> held = new ArrayList<>(rows(userId, null).stream().map(CheckoutRow::checkout).toList());
 		held.sort(Comparator.comparing(CheckedOut::since, Comparator.nullsLast(Comparator.reverseOrder()))
 				.thenComparing(Comparator.comparingLong(CheckedOut::docNumber).reversed()));
 		return held;
@@ -51,13 +51,14 @@ final class PersonCheckouts {
 
 	/**
 	 * @param userId a person, or null for everyone
+	 * @param tenantId only the documents of this tenant; null for any, as a person's are their tenant's
 	 * @return the check-outs the API shows, each with its holder, in no order
 	 */
-	static List<CheckoutRow> rows(Long userId) {
+	static List<CheckoutRow> rows(Long userId, Long tenantId) {
 		try {
 			List<CheckoutRow> rows = new ArrayList<>();
 			Map<Long, PersonRef> holders = new HashMap<>();
-			for (Document doc : shown(userId)) {
+			for (Document doc : shown(userId, tenantId)) {
 				Matter matter = MatterLocator.get().locate(doc.getFolder().getId()).matter();
 				CheckedOut.Matter brief = null;
 				if (matter != null) {
@@ -84,21 +85,23 @@ final class PersonCheckouts {
 	 * @return how many documents {@link #of} lists
 	 */
 	static int count(long userId) {
-		return shown(userId).size();
+		return shown(userId, null).size();
 	}
 
 	/**
 	 * @param userId a person, or null for everyone
+	 * @param tenantId only the documents of this tenant; null for any
 	 * @return the documents checked out to the person, or to anyone, that the API shows: with a doc # and in a
 	 *         Store, no shortcut, none in the Trash
 	 */
-	private static List<Document> shown(Long userId) {
+	private static List<Document> shown(Long userId, Long tenantId) {
 		try {
 			List<Document> shown = new ArrayList<>();
 			for (Document partial : DocumentDAO.get().findByLockUserAndStatus(userId, DocumentStatus.CHECKEDOUT)) {
 				// The partial documents the DAO returns are only good for their ids
 				Document doc = DocumentDAO.get().findById(partial.getId());
-				if (doc != null && doc.getDeleted() == 0 && doc.getDocRef() == null && doc.getLockUserId() != null
+				if (doc != null && (tenantId == null || doc.getTenantId() == tenantId) && doc.getDeleted() == 0
+						&& doc.getDocRef() == null && doc.getLockUserId() != null
 						&& numbered(doc.getCustomId())
 						&& MatterLocator.get().locate(doc.getFolder().getId()).isUnderAStore())
 					shown.add(doc);

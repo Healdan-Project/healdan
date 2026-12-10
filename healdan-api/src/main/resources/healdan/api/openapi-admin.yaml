@@ -1949,9 +1949,9 @@ paths:
         Workspace Templates' Deleted tab (Stage 2 spec section 7.12): each
         template whose delete is in a Trash, whoever deleted it, as
         `DELETE /v1/admin/templates/{id}` makes one: `deleted`, in a Trash,
-        or removed from it, `removed`, within Removed Items Kept. One removed
-        longer ago is the nightly job's to destroy, and isn't listed. Most
-        recently deleted first. A short list, so not a page.
+        or removed from it, `removed`, until the nightly job destroys it
+        (`destroyAfter`), as `GET /v1/admin/stores/deleted` lists a removed
+        Store. Most recently deleted first. A short list, so not a page.
       tags: [Matters]
       responses:
         '200':
@@ -1981,8 +1981,7 @@ paths:
         `GET /v1/admin/templates/deleted` gives it. Takes no body.
 
         - `404 not-found` for an item that list doesn't give now: one that
-          isn't a template's, one restored or destroyed, or one removed
-          longer ago than Removed Items Kept.
+          isn't a template's, or one restored or destroyed.
         - `409 refused` when another folder in the Templates Store now has
           its name, compared without regard to case, in the sentence
           `POST /v1/admin/templates` refuses one with, so that one is renamed
@@ -5124,8 +5123,10 @@ paths:
         Monitoring's Signed In (Stage 2 spec section 7.11): the sessions open
         now on this server, of people (not system accounts), each with what
         it's signed in through: a `device`, when a device token opened it or
-        is bound to it, named as the token is, or else the `browser` (the
-        User app, the Admin app or the Classic Interface). A session is named
+        is bound to it, named as the token is, or else `browser`: any other
+        session, a web page's above all. A device idle past the session
+        timeout has no open session, so it isn't listed, though its token
+        still works. A session is named
         by its `key`, never by LogicalDOC's session id, which no answer
         holds. A page of `limit` from `offset`, with the total once the
         filters have applied, which apply together.

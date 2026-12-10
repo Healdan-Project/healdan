@@ -15,6 +15,7 @@ import com.logicaldoc.healdan.admin.people.CheckedOut;
 import com.logicaldoc.healdan.admin.people.CheckoutFilter;
 import com.logicaldoc.healdan.admin.people.CheckoutRow;
 import com.logicaldoc.healdan.api.ApiProblem;
+import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.Paging;
 import com.logicaldoc.healdan.api.admin.MatterView.PersonBrief;
 import com.logicaldoc.healdan.api.admin.PeopleView.MatterBrief;
@@ -78,8 +79,8 @@ public class AdminCheckoutsResource {
 			throw ApiProblem.badRequest("Give olderThan as a number of days from 0.");
 		Paging paging = Paging.of(offset, limit);
 
-		Page<CheckoutRow> page = AllCheckouts.get().list(new CheckoutFilter(user, matter, olderThan), column,
-				descending, paging.offset(), paging.limit());
+		Page<CheckoutRow> page = AllCheckouts.get().list(Caller.current().user().getTenantId(),
+				new CheckoutFilter(user, matter, olderThan), column, descending, paging.offset(), paging.limit());
 		return new com.logicaldoc.healdan.api.model.Page<>(page.items().stream().map(CheckoutView::of).toList(),
 				page.offset(), page.limit(), page.total());
 	}

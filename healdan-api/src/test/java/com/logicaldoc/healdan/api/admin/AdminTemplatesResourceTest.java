@@ -34,6 +34,7 @@ import com.logicaldoc.healdan.api.admin.AdminMattersResourceTest.Body;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.trash.TrashDestroyer;
 import com.logicaldoc.healdan.trash.TrashRemoval;
 
 /**
@@ -268,10 +269,12 @@ public class AdminTemplatesResourceTest extends ApiTestCase {
 				"not-found");
 		assertProblem(post(TEMPLATES + "/deleted/999999/restore").webSession(web).send(), 404, "not-found");
 
-		// Past Removed Items Kept, it's the nightly job's to destroy
+		// Past Removed Items Kept it's listed still, as a removed Store is, until the nightly job destroys it
 		jdbc().update("update hd_trash_member set hd_removedat = ? where hd_trashid = ?",
 				Timestamp.from(Instant.now().minus(HealdanSettings.get().trashRemovedDays() + 1, ChronoUnit.DAYS)),
 				item);
+		assertEquals(1, get(TEMPLATES + "/deleted").webSession(web).send().json().size());
+		TrashDestroyer.get().runOnce(Instant.now());
 		assertEquals(0, get(TEMPLATES + "/deleted").webSession(web).send().json().size());
 		assertProblem(post(TEMPLATES + "/deleted/" + item + "/restore").webSession(web).send(), 404, "not-found");
 		assertEquals(before, events().size());

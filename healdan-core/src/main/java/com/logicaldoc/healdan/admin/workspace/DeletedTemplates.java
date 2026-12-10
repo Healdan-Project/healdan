@@ -7,7 +7,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,8 +40,11 @@ import com.logicaldoc.util.spring.Context;
  * Templates Store as the place, as a deleted Store is restored under the root.
  * <p>
  * A deleted template is a Trash item whose delete took a folder directly in the Templates Store, as
- * {@code DELETE /v1/admin/templates/{id}} makes one: deleted, in a Trash, or removed from it within Removed Items Kept
- * ({@code trash.removedDays}); one removed longer ago is the nightly job's to destroy, and isn't listed or restored.
+ * {@code DELETE /v1/admin/templates/{id}} makes one: deleted, in a Trash, or removed from it and not destroyed yet, as
+ * a deleted Store is listed ({@code StoreService.deleted}). One removed for longer than Removed Items Kept
+ * ({@code trash.removedDays}) is listed and restored until the nightly job destroys it, as a Store's contents are; a
+ * restore and the job's destroy of one item are as a Store's are: each document the job has destroyed stays so, and
+ * the rest comes back.
  * Its name must be free in the Templates Store, ignoring case, as a new template's is ({@link TemplateAdmin#TAKEN});
  * the caller holds the Templates Store's lock meanwhile, as a create and a rename do. Administrators only.
  */
@@ -138,17 +140,16 @@ public class DeletedTemplates {
 
 	/**
 	 * @param itemId one item; null for all
-	 * @return the tenant's templates in the Trash, deleted or removed within Removed Items Kept, the most recently
+	 * @return the tenant's templates in the Trash, deleted or removed and not destroyed yet, the most recently
 	 *         deleted first
 	 */
 	private List<DeletedTemplate> find(long tenantId, Long itemId) {
 		Long store = settings.templatesStoreId();
 		if (store == null)
 			return List.of();
-		Instant kept = Instant.now().minus(settings.trashRemovedDays(), ChronoUnit.DAYS);
 		List<Object> args = new ArrayList<>(List.of(tenantId, store, TrashState.DELETED.code(),
-				PersistentObject.DELETED_CODE_DEFAULT, TrashState.REMOVED.code(), PersistentObject.DELETED_CODE_STRONG,
-				Timestamp.from(kept)));
+				PersistentObject.DELETED_CODE_DEFAULT, TrashState.REMOVED.code(),
+				PersistentObject.DELETED_CODE_STRONG));
 		if (itemId != null)
 			args.add(itemId);
 		return jdbc.query("""
@@ -161,7 +162,7 @@ public class DeletedTemplates {
 				  left join ld_user u on u.ld_id = t.hd_deletedby and u.ld_deleted = 0
 				 where t.hd_tenantid = ? and t.hd_kind = 'folder' and f.ld_parentid = ?
 				   and ((m.hd_state = ? and f.ld_deleted = ?)
-				        or (m.hd_state = ? and f.ld_deleted = ? and m.hd_removedat >= ?))"""
+				        or (m.hd_state = ? and f.ld_deleted = ?))"""
 				+ (itemId != null ? " and t.hd_id = ?" : "") + """
 
 				 order by t.hd_deletedat desc, t.hd_id desc""", this::row, args.toArray());
