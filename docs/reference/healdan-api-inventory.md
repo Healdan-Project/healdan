@@ -4,7 +4,7 @@
 - **Written:** 2026-10-23, for the [M2 design](../superpowers/specs/2026-10-23-m2-api-foundation-design.md) (§12), from the code at `808d5395b`.
 - **Kept current:** each milestone that adds endpoints updates its entries' tags and endpoints in the same pull request.
 - **After M6**, the User app's later phases add their endpoints to §0.3, each marked "built after M6", and their old calls move from `Later` to `M6`: a favourite's name and renaming folders (2026-11-14), and moving and deleting folders and the Trash (2026-11-17, the [folders and Trash spec](../superpowers/specs/2026-11-16-folders-and-trash-design.md) §6).
-- **The Admin app's Phase 1 built** its endpoints on 2026-11-19 (§0.5), in pull request `Admin app: the foundation and the Dashboard` ([Admin app spec](../superpowers/specs/2026-11-18-admin-app-design.md) §10). Its later phases add theirs to §0.5: Phase 2 built its clients', matters', workspaces', templates', Stores' and groups' on 2026-11-20, in pull request `Admin app: clients, matters and workspaces` (Healdan-Project/healdan#287), Phase 3 its Stores' and storage's on 2026-11-21, in pull request `Admin app: Stores and Backends` (Healdan-Project/healdan#294), Phase 4 its users' and groups' on 2026-11-21, in pull request `Admin app: Users and Groups` (Healdan-Project/healdan#298), Phase 5 its errors', logs', audit trail's and background jobs' on 2026-11-22, in pull request `Admin app: monitoring` (Healdan-Project/healdan#311), and Phase 6 its search index's and reindexes' on 2026-11-23, in pull request `Admin app: the Search Index and Reindex` (Healdan-Project/healdan#312). The owner accepted the first version on 2026-12-05. Of the corrections the spec's §10 names, Healdan's storage service (`HealdanStorageService`, the Classic Interface's Storage tab, `/frontend/healdanstorage`), which §1 doesn't list and §0's totals don't count, has each of its calls mapped in §0.5, as Phase 3 replaces it whole; the sign-in methods M4 added to `HealdanSettingsService`, which §0's totals don't count, are mapped in §0.5 too: Stage 2's Phase 1 built their endpoints on 2026-12-08, in pull request `Admin app: Sign-In` ([Admin app Stage 2 spec](../superpowers/specs/2026-12-08-admin-stage-2-design.md) §7.1, §7.2, §8.1), and the Classic Interface's Sign-In tab keeps them meanwhile. Stage 2's Phase 2 built the Settings pages Firm, Passwords and Sessions, Documents and Email (§0.5; Stage 2 spec §7.3 to §7.6, §8.1), whose old calls the Classic Interface keeps meanwhile. Its Phase 3 builds Properties (§0.5; Stage 2 spec §7.7, §8.1), whose old calls, the profile's in the Classic Interface's template and attribute set editors, the Classic Interface keeps meanwhile.
+- **The Admin app's Phase 1 built** its endpoints on 2026-11-19 (§0.5), in pull request `Admin app: the foundation and the Dashboard` ([Admin app spec](../superpowers/specs/2026-11-18-admin-app-design.md) §10). Its later phases add theirs to §0.5: Phase 2 built its clients', matters', workspaces', templates', Stores' and groups' on 2026-11-20, in pull request `Admin app: clients, matters and workspaces` (Healdan-Project/healdan#287), Phase 3 its Stores' and storage's on 2026-11-21, in pull request `Admin app: Stores and Backends` (Healdan-Project/healdan#294), Phase 4 its users' and groups' on 2026-11-21, in pull request `Admin app: Users and Groups` (Healdan-Project/healdan#298), Phase 5 its errors', logs', audit trail's and background jobs' on 2026-11-22, in pull request `Admin app: monitoring` (Healdan-Project/healdan#311), and Phase 6 its search index's and reindexes' on 2026-11-23, in pull request `Admin app: the Search Index and Reindex` (Healdan-Project/healdan#312). The owner accepted the first version on 2026-12-05. Of the corrections the spec's §10 names, Healdan's storage service (`HealdanStorageService`, the Classic Interface's Storage tab, `/frontend/healdanstorage`), which §1 doesn't list and §0's totals don't count, has each of its calls mapped in §0.5, as Phase 3 replaces it whole; the sign-in methods M4 added to `HealdanSettingsService`, which §0's totals don't count, are mapped in §0.5 too: Stage 2's Phase 1 built their endpoints on 2026-12-08, in pull request `Admin app: Sign-In` ([Admin app Stage 2 spec](../superpowers/specs/2026-12-08-admin-stage-2-design.md) §7.1, §7.2, §8.1), and the Classic Interface's Sign-In tab keeps them meanwhile. Stage 2's Phase 2 built the Settings pages Firm, Passwords and Sessions, Documents and Email (§0.5; Stage 2 spec §7.3 to §7.6, §8.1), whose old calls the Classic Interface keeps meanwhile. Its Phase 3 built Properties on 2026-12-09 (§0.5; Stage 2 spec §7.7, §8.1), whose old calls, the profile's in the Classic Interface's template and attribute set editors, the Classic Interface keeps meanwhile. Its Phase 4 built Indexing, About and Detail Levels on 2026-12-09 (§0.5; Stage 2 spec §7.8, §7.9, §7.13), and its Phase 5 Checked Out, Signed In and Deleted Templates on 2026-12-10 (§0.5; Stage 2 spec §7.10 to §7.12); Phase 6 removed LogicalDOC's REST service, WebDAV and CMIS and added no endpoint. Stage 2's six pull requests are Healdan-Project/healdan#370, #371, #372, #375, #378 and #379.
 - **M6 built** its endpoints on 2026-11-10 to 2026-11-12 (§0.3), and its design left the rest of the old calls it weighed to later phases of the User app (`Later`) or to none (M6 spec §4, §16).
 - **M3 built** its endpoints on 2026-10-24 (§0.2): the bookmarks, `FolderService.create` and `/thumbnail` moved from M6 to M3, and the rest of M3's additions have no old call behind them.
 - **M2 built** every `M2` endpoint named here on 2026-10-23 and 2026-10-24 (§0.1). Its `openapi.yaml` (`healdan-api/src/main/resources/healdan/api/openapi.yaml`) is the reference for what they do; this file only maps the old calls to them.
@@ -174,13 +174,13 @@ M6 built every endpoint in this table, for the User app ([M6 spec](../superpower
 | SetupService | 2 |  |  |  |  |  |  |  | 2 |
 | DropboxService | 6 |  |  |  |  |  |  |  | 6 |
 
-### 0.5 What the Admin app adds (Phases 1 to 6, and Stage 2's Sign-In and first Settings pages built, and Properties)
+### 0.5 What the Admin app adds (Phases 1 to 6, and Stage 2)
 
 Phase 1 built the first three endpoints in this table, for the Admin app's Dashboard and its find (Admin app spec §8.1, §10), Phase 2 those from `listClients` to `/data/groups.xml`, for its clients, its matters, their workspaces, the workspace templates, and the Stores and groups a first matter needs (§8.2 to §8.6, §14), Phase 3 those from `HealdanMatterService.listStores` with each Store's backend to `HealdanStorageService.saveSettings`, for the Stores and the storage backends (§8.6, §9.7), which do everything the Classic Interface's Storage tab does, through `HealdanStorageService`'s calls, Phase 4 those from `/data/users.xml` to `/data/users.xml?groupId=`, for the users and groups (§8.7), through LogicalDOC's user and group DAOs, none of `SecurityService`'s calls, which stay the Classic Interface's, Phase 5 those from `GET /admin/errors` to `SystemService.saveTask`'s schedule, for the errors, the server log, the audit trail and the background jobs (§8.8, §9.3 to §9.5), through Healdan's own services over LogicalDOC's history tables, its logging configuration and its task scheduling, none of `SystemService`'s calls, which stay the Classic Interface's, and Phase 6 the rest so far, for the Search Index and reindexing (§8.9, §9.6, §13), through Healdan's own services over LogicalDOC's `DocumentManager.index`, its document history and its Indexer task, none of `SearchEngineService`'s calls, which stay the Classic Interface's with the index's settings. The User app's administrators' **Reindex** calls two of them, the preview and the start. They're under `/api/v1/admin`, described in `openapi-admin.yaml`, not `openapi.yaml`, and answer administrators' web sessions only. The rows marked "(none: …)" have no old call behind them. Phase 5 also makes three of the User app's routes record a reading of the document in its history (`event.viewed`), with no change to their answers but a `HEAD` of `/message/body`, which now answers the headers alone: `GET /documents/{docNumber}/preview`, `GET /documents/{docNumber}/message/body` and `GET /documents/{docNumber}/message/parts/{id}?inline=true`, the last two as a view of the email. Those three are under `/api/v1`, in `openapi.yaml`.
 
 | Old call | Admin endpoint |
 |---|---|
-| `SystemService.getStatistics` | `GET /admin/dashboard/usage`, whose signed-in count is what Phase 1 replaces of the Sessions screen; its list, `/data/sessions.xml`, is Stage 2's (spec §11) |
+| `SystemService.getStatistics` | `GET /admin/dashboard/usage`, whose signed-in count is what Phase 1 replaces of the Sessions screen; its list, `/data/sessions.xml`, is `GET /admin/sessions` (Stage 2) |
 | (none: Needs Attention and Server Health are new) | `GET /admin/dashboard` |
 | (none: one find of clients, matters and people is new) | `GET /admin/find?q=` |
 | `HealdanSettingsService.listClients` | `GET /admin/clients`, with each client's matters and figures, and `GET /admin/clients/{id}` |
@@ -210,7 +210,7 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 | `FolderService.create` in the Templates Store | `POST /admin/templates`, empty or a copy of another (`copyOf`) |
 | `FolderService.rename` of a template | `PATCH /admin/templates/{id}` |
 | `FolderService.delete` of a template | `DELETE /admin/templates/{id}`, answering its Trash item |
-| `FolderService.restore` of a template, or of a template's folder | stays the Classic Interface's, its Trash and its Deleted folders report, until Stage 2 (spec §11), as `POST /trash/{id}/restore` restores into Stores only |
+| `FolderService.restore` of a template, or of a template's folder | `GET /admin/templates/deleted` and `POST /admin/templates/deleted/{trashItemId}/restore`, a template restored with its folders (Stage 2), as `POST /trash/{id}/restore` restores into Stores only |
 | (none: what New Matter would refuse in a template is new) | `GET /admin/templates/{id}/problems` |
 | `HealdanMatterService.listStores` | `GET /admin/stores`, beside M2's `GET /stores` |
 | `FolderService.create` of a workspace under the root | `POST /admin/stores`, with the groups that can see it |
@@ -240,7 +240,7 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 | `SecurityService.saveUser` of an account's names, email, language and time zone | `PATCH /admin/users/{id}` |
 | `SecurityService.changeStatus` | `POST /admin/users/{id}/disable`, `/enable`, Disable revoking the devices and closing the sessions |
 | `SecurityService.changePassword` by an administrator | `POST /admin/users/{id}/reset-password`, a temporary password only, emailed or answered once |
-| `SecurityService.kill`, of every session of one person | `POST /admin/users/{id}/sign-out`, every session and device token; one session's `kill` and the Sessions list stay Stage 2's (spec §11) |
+| `SecurityService.kill`, of every session of one person | `POST /admin/users/{id}/sign-out`, every session and device token; one session's `kill` and the Sessions list are `DELETE /admin/sessions/{key}` and `GET /admin/sessions` (Stage 2) |
 | `SecurityService.loadBlockedEntities`, `removeBlockedEntities`, for a username | `POST /admin/users/{id}/clear-block`, the username's count only; the users list's `status` says who's blocked |
 | `SecurityService.saveUser`'s groups, `addUserToGroup`, `removeFromGroup` | `PUT /admin/users/{id}/groups`, a person's whole set, and `PUT`, `DELETE /admin/groups/{id}/members/{userId}`, one at a time |
 | (none: an administrator's view of a person's device tokens is new) | `GET /admin/users/{id}/devices`, `DELETE /admin/users/{id}/devices/{tokenId}` |
@@ -253,7 +253,7 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 | `/data/users.xml?groupId=` | `GET /admin/groups/{id}/members`, paged, with `q` |
 | (none: the errors the server logged, grouped by fault, are new) | `GET /admin/errors`, by window, area, words and whether resolved, and `GET /admin/errors/{id}`, with its stack, the documents it names and its log |
 | (none: marking a fault resolved is new) | `POST /admin/errors/{id}/resolve`, `/reopen`, each recorded |
-| `/data/log.xml`'s appenders | `GET /admin/logs`, the logs written to files, the HTML copies left out; the loggers' levels stay the Classic Interface's |
+| `/data/log.xml`'s appenders | `GET /admin/logs`, the logs written to files, the HTML copies left out; the loggers' levels are `/admin/log/levels` (Stage 2) |
 | `/log?appender=`, to show one log | `GET /admin/logs/{name}/lines`, a log's current and rolled-over files read as one, by position, with a level and words, followed as it grows |
 | `/log?appender=`, to download one log | `GET /admin/logs/{name}/file`, the log's files as they are, zipped; `appender=all`, every log with the server's settings, stays the Classic Interface's (System Information) |
 | `SystemService.search`, `/data/userhistory.xml`, `/data/documenthistory.xml` and `/data/folderhistory.xml`, for an administrator | `GET /admin/audit`, one feed of the document, folder and account histories, the administration record and the storage record of recovery keys, newest first, by cursor, with the kind, a person, a matter, a doc #, days and words; a person's and a matter's Activity tabs are its `userId` and `matterId` |
@@ -262,7 +262,7 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 | `SystemService.startTask`, `stopTask` | `POST /admin/jobs/{name}/run`, `/stop`, Run Now for five of Healdan's jobs too |
 | `SystemService.enableTask`, `disableTask` | `POST /admin/jobs/{name}/enable`, `/disable` |
 | `SystemService.saveTask`'s schedule | `PUT /admin/jobs/{name}/schedule`, every so many seconds or a cron expression; a task's delay and maximum duration stay the Classic Interface's |
-| `SearchEngineService.getInfo`, `countEntries` | `GET /admin/search-index`: the counts of documents indexed, waiting and failed, the index's entries and its folder's size, its health and the Indexer; the index's settings stay the Classic Interface's |
+| `SearchEngineService.getInfo`, `countEntries` | `GET /admin/search-index`: the counts of documents indexed, waiting and failed, the index's entries and its folder's size, its health and the Indexer; the index's settings are `/admin/settings/indexing` (Stage 2) |
 | (none: no old call lists the documents that couldn't be indexed) | `GET /admin/search-index/failed`, each with its reason and when |
 | `/data/indexingqueue.xml` | `GET /admin/search-index/waiting`, those that couldn't be indexed left out |
 | `/data/documenthistory.xml`'s index events, the Classic Interface's Indexing History | `GET /admin/search-index/history`, by cursor, without the start of the document's text |
@@ -294,6 +294,11 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 | `AttributeSetService.getAttributeSet` and `/data/attributeoptions.xml` of the profile's set, the Class and Subclass lists; `TemplateService.getTemplate` of the profile | `GET /admin/properties`: the Classes with their Subclasses, the custom properties with their choices and the built-in properties, each word with its live documents and whether anything holds it (Stage 2) |
 | `AttributeSetService.saveOptions`, `deleteOptions` of the Class and Subclass lists | `POST`, `PUT`, `DELETE /admin/properties/classes` and `/admin/properties/subclasses`, the Class and Subclass named in the query (`class`, `subclass`), never the path; a rename carries every holder of the word; `PUT /admin/properties/classes/order` and `/admin/properties/subclasses/order` (Stage 2) |
 | `TemplateService.save` and `AttributeSetService.save`, `saveOptions` of the profile's own attributes | `POST`, `PUT`, `DELETE /admin/properties/custom` (the property named in the query's `name`) and `PUT /admin/properties/custom/order`: custom properties only, never a built-in one; LogicalDOC's sections, Required, validation and initialization aren't on them (Stage 2) |
+| `SearchEngineService.getInfo`'s and `save`'s file patterns, time limit, text kept and threads | `GET`, `PUT /admin/settings/indexing`, every key in `context.properties`, read again at each use (Stage 2) |
+| `SystemService.getPlugins`, `/data/environment.xml`, `InfoService.getInfo`'s version | `GET /admin/about`, the version, server, parts, environment with every secret masked and the open-source notices, and `GET /admin/about/report`, the same as text (Stage 2) |
+| `/data/log.xml`'s loggers, `SystemService.saveLogger`, `removeLogger` | `GET /admin/log/levels`, `PUT` and `DELETE /admin/log/levels/{logger}`, a level kept in `hd_setting` across restarts, one that would write a secret refused (Stage 2) |
+| `/data/lockeddocs.xml`, everyone's (Reports › Locked Documents) | `GET /admin/checkouts`, filtered by person, matter and age, paged and sorted on the server; released through `DELETE /documents/{docNumber}/checkout` (Stage 2) |
+| `/data/sessions.xml`, `SecurityService.kill` of one session | `GET /admin/sessions`, the sessions open now, in a browser or on a device, and `DELETE /admin/sessions/{key}`, a device's by revoking its sign-in (Stage 2) |
 
 ## 1. GWT-RPC services
 
@@ -334,7 +339,7 @@ Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`;
 | `getGroup`, `saveGroup`, `deleteGroup`, `removeFromGroup`, `addUserToGroup` | Group CRUD and membership. | Admin (`/admin/groups` and a person's `/admin/users/{id}/groups`, §0.5) |
 | `generatePassword`, `generatePassword2`, `validatePassword` | Generate/validate a password against policy. | Admin (a temporary password made on the server, in `/admin/users`' New User and Reset Password, §0.5) |
 | `loadSettings`, `saveSettings` | Security settings (password policy, lockout, SSO flags). | Admin |
-| `kill` | Terminate a session by sid. | Admin (every session of one person: `/admin/users/{id}/sign-out`, §0.5; one session, Stage 2) |
+| `kill` | Terminate a session by sid. | Admin (every session of one person: `/admin/users/{id}/sign-out`; one session: `DELETE /admin/sessions/{key}`, Stage 2; §0.5) |
 | `getMenu`, `getMenus`, `saveMenus`, `saveMenu`, `deleteMenu`, `saveACL` | Menu tree and menu ACLs (what admin screens a group may open). | Admin |
 | `loadBlockedEntities`, `removeBlockedEntities`, `syncGeolocationDB` | Blocked IPs/users, geolocation DB sync. | Admin (a username's block: `/admin/users/{id}/clear-block`, §0.5) |
 
@@ -701,11 +706,11 @@ Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`;
 - Interface: `gui/frontend/client/services/SearchEngineService.java`; RPC URL `/frontend/searchengine` (`@RemoteServiceRelativePath("searchengine")`)
 - Server impl: **SearchEngineServiceImpl**
 - Methods: 14 (Admin 14)
-- Lands in: `/admin/search-index` (Admin, built in the Admin app's Phase 6, §0.5, for the counts and the entries), `/admin/search-engine` (Admin, the index's settings)
+- Lands in: `/admin/search-index` (Admin, built in the Admin app's Phase 6, §0.5, for the counts and the entries), `/admin/settings/indexing` (Admin, the index's settings, built in Stage 2's Phase 4, §0.5)
 
 | Method(s) | Purpose | First needed by |
 |---|---|---|
-| `getInfo`, `countEntries`, `check`, `unlock`, `purge`, `rescheduleAll`, `save` | Lucene index admin: info, size, check, unlock, purge, reindex all, save config. | Admin (`getInfo` and `countEntries` in `/admin/search-index`, and a reindex of everything in `/admin/reindex`, §0.5) |
+| `getInfo`, `countEntries`, `check`, `unlock`, `purge`, `rescheduleAll`, `save` | Lucene index admin: info, size, check, unlock, purge, reindex all, save config. | Admin (`getInfo` and `countEntries` in `/admin/search-index`, a reindex of everything in `/admin/reindex`, and `save`'s patterns, time limit, text kept and threads in `/admin/settings/indexing`, Stage 2, §0.5) |
 | `setLanguageStatus`, `setAliases`, `reorderTokenFilters`, `saveTokenFilterSettings`, `setTokenFilterStatus` | Index language/analyzer/token-filter settings. | Admin |
 | `query`, `remove` | Query the raw index; remove entries. | Admin |
 
@@ -798,7 +803,7 @@ Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`;
 | `getStatistics` | Server statistics for the system screen. | Admin (`GET /admin/dashboard/usage`, §0.5) |
 | `loadTasks`, `getTaskByName`, `startTask`, `stopTask`, `enableTask`, `disableTask`, `saveTask`, `unscheduleJobs` | Scheduled tasks: list, run, stop, enable, schedule. | Admin (all but `unscheduleJobs` in `/admin/jobs`, §0.5; a task's delay and maximum duration stay the Classic Interface's) |
 | `setGUILanguageStatus`, `getPlugins`, `confirmUpdate`, `restart` | Language toggle, installed plugins, restart. | Admin |
-| `saveLogger`, `removeLogger` | Log4j logger levels. | Admin |
+| `saveLogger`, `removeLogger` | Log4j logger levels. | Admin (`PUT`, `DELETE /admin/log/levels/{logger}`, Stage 2, §0.5) |
 | `search` | Audit history search (users, events, dates, root folder). | Admin (`/admin/audit`, §0.5) |
 | `searchApiCalls` | API call log search. | Admin |
 
@@ -934,7 +939,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/data/templates.xml` | TemplatesDataServlet | type, templateId, withempty | Templates (Healdan: profiles) available for documents or folders. Healdan has one profile, so the API's form doesn't need it. | Admin | `/admin/profile` |
 | `/data/attributes.xml` | AttributesDataServlet | templateId, context, sections, extOnly | Attributes of a template (or all attribute-set attributes): name, type, mandatory, defaults, options-set. | M2 | `/folders/{id}/form`, `/documents/{docNumber}/properties` |
 | `/data/attributeoptions.xml` | AttributeOptionsDataServlet | setId, attribute, category, withempty | Option values for a dropdown/preset attribute. | M2 | the `options` of each form field |
-| `/data/lockeddocs.xml` | LockedDocsDataServlet | userId | Documents locked/checked out (by a user). "My checked-out documents". **Broken upstream:** its SQL is missing a comma (capability map §6). | M2 | `/me/checkouts` (built on `DocumentDAO.findByLockUserAndStatus` instead); a person's, for an administrator: `/admin/users/{id}/checkouts` (§0.5) |
+| `/data/lockeddocs.xml` | LockedDocsDataServlet | userId | Documents locked/checked out (by a user). "My checked-out documents". **Broken upstream:** its SQL is missing a comma (capability map §6). | M2 | `/me/checkouts` (built on `DocumentDAO.findByLockUserAndStatus` instead); a person's, for an administrator: `/admin/users/{id}/checkouts`, and everyone's, `/admin/checkouts` (Stage 2) (§0.5) |
 | `/data/versions.xml` | VersionsDataServlet | docId, archiveId | Version history of a document (or versions of an Import/Export archive). | M2 | `/documents/{docNumber}/versions` |
 | `/data/documenthistory.xml` | DocumentHistoryDataServlet | docId (plus max, locale) | Audit events for one document (author, event, version, date, comment). Possible source for "recent documents". | Later | `/documents/{docNumber}/history`; an administrator's: `/admin/audit?docNumber=` (§0.5) |
 | `/data/folderhistory.xml` | FolderHistoryDataServlet | id | Audit events for one folder. | Later | `/folders/{id}/history`; an administrator's, a matter's folders together: `/admin/audit?matterId=` (§0.5) |
@@ -964,7 +969,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/data/attributesets.xml` | AttributeSetsDataServlet | type, withempty | Attribute sets. | Admin | `/admin/attributes` |
 | `/data/stores.xml` | StoresDataServlet | types, parameters, empty | Configured file-storage backends (CE "Store"; unrelated to Healdan Store). | Admin | `/admin/storage` |
 | `/data/menus.xml` | MenusDataServlet | (none) | Menu tree (admin screens). | Admin | `/admin/security` |
-| `/data/sessions.xml (also /sessions/sessions.xml)` | SessionsDataServlet | node, status, kill, csv | Open sessions; can kill one or export CSV. | Admin | `/admin/sessions` |
+| `/data/sessions.xml (also /sessions/sessions.xml)` | SessionsDataServlet | node, status, kill, csv | Open sessions; can kill one or export CSV. | Admin | `/admin/sessions` (Stage 2, §0.5; no CSV) |
 | `/data/userhistory.xml` | UserHistoryDataServlet | id, event, comment | User audit events (logins etc.). | Admin | `/admin/audit` (`kind=sign-in`, `kind=user`, `userId`; §0.5) |
 | `/data/events.xml` | EventsDataServlet | folder, workflow, importfolder, user, ocr, webservice, ai, all | Audit event-type names for filters. | Admin | `/admin/audit`'s rows carry their own words (`what`), and its filter is the kind (§0.5) |
 | `/data/tasks.xml` | TasksDataServlet | (none) | Scheduled tasks and status. | Admin | `/admin/jobs` (§0.5) |
@@ -978,8 +983,8 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/data/charsets.xml` | CharsetsDataServlet | (none) | Available character sets (import). | Admin | `/admin/search-engine` |
 | `/data/sequences.xml` | SequencesDataServlet | prefix | Named sequences (counters). | Admin | `/admin/system` |
 | `/data/aspects.xml` | AspectsDataServlet | (none) | Run-level aspects (features on/off). | Admin | `/admin/system` |
-| `/data/environment.xml` | EnvironmentDataServlet | (none) | System/Java/DB environment values. | Admin | `/admin/system` |
-| `/data/log.xml` | LogDataServlet | loggers | Log4j loggers and appenders. | Admin | the appenders: `/admin/logs` (§0.5); the loggers, `/admin/system` |
+| `/data/environment.xml` | EnvironmentDataServlet | (none) | System/Java/DB environment values. | Admin | `/admin/about`, every secret masked (Stage 2, §0.5) |
+| `/data/log.xml` | LogDataServlet | loggers | Log4j loggers and appenders. | Admin | the appenders: `/admin/logs` (§0.5); the loggers, `/admin/log/levels` (Stage 2, §0.5) |
 | `/data/updatehistory.xml` | UpdateHistoryDataServlet | (none) | Installed updates and patches. | Admin | `/admin/system` |
 
 ## 3. Other servlets and endpoints

@@ -14,7 +14,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-08-admin-stage-2-design.md`](../specs/2026-12-08-admin-stage-2-design.md), with its [mockups](../specs/2026-12-08-admin-stage-2-mockups/README.md). Every task's implementer reads the sections its task names, and the first spec's §7.2 and §9. Where a mockup and the spec differ, the spec wins; the mockups' README lists three places they do.
 
-**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In`, and Phase 2 (Tasks 5 to 9) on 2026-12-08 too, in pull request `Admin app: Settings`. Phase 3 (Tasks 10 to 13) was built on 2026-12-09, in pull request `Admin app: Properties`, and Phase 4 (Tasks 14 to 16) on 2026-12-09 too, in pull request `Admin app: Indexing, About and Detail Levels`. Phase 5 (Tasks 17 and 18) was built on 2026-12-10, in pull request `Admin app: Checked Out, Signed In and Deleted Templates`, and Phase 6 (Tasks 19 to 21) on 2026-12-10 too, in pull request `Remove WebDAV, CMIS and LogicalDOC's REST service`. Their departures from this plan are in the [Decision Log](#decision-log).
+**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In` (Healdan-Project/healdan#370), and Phase 2 (Tasks 5 to 9) on 2026-12-08 too, in pull request `Admin app: Settings` (Healdan-Project/healdan#371). Phase 3 (Tasks 10 to 13) was built on 2026-12-09, in pull request `Admin app: Properties` (Healdan-Project/healdan#372), and Phase 4 (Tasks 14 to 16) on 2026-12-09 too, in pull request `Admin app: Indexing, About and Detail Levels` (Healdan-Project/healdan#375). Phase 5 (Tasks 17 and 18) was built on 2026-12-10, in pull request `Admin app: Checked Out, Signed In and Deleted Templates` (Healdan-Project/healdan#378), and Phase 6 (Tasks 19 to 21) on 2026-12-10 too, in pull request `Remove WebDAV, CMIS and LogicalDOC's REST service` (Healdan-Project/healdan#379). All six have merged, the last on 2026-12-10, and no task edited an upstream file. Their departures from this plan are in the [Decision Log](#decision-log). Task 22, the records, was written on 2026-12-10; the owner's walkthrough (spec §14.2) remains.
 
 ## Global Constraints
 
@@ -555,7 +555,7 @@ public final class FixedSettings {
 
 - [x] **Step 1: Write the docs.** The upgrade note leads with what stops working: WebDAV drives, CMIS clients, scripts against `/services/rest`, anonymous links, and notes on documents (Healdan-Project/healdan#345).
 - [x] **Step 2: Run the site's checks** (`site/CLAUDE.md`) and `python3 .github/scripts/check-logicaldoc-doc-links.py`.
-- [ ] **Step 3: PR F:** `Remove WebDAV, CMIS and LogicalDOC's REST service`.
+- [x] **Step 3: PR F:** `Remove WebDAV, CMIS and LogicalDOC's REST service` (Healdan-Project/healdan#379).
 
 ---
 
@@ -564,7 +564,7 @@ public final class FixedSettings {
 **Files:**
 - Modify: `docs/ROADMAP.md` (the Admin app row: Stage 2 built, with each pull request), the spec's and this plan's Status lines, `docs/reference/upstream-edits.md` only if a task had to edit an upstream file
 
-- [ ] **Step 1: Update them** as each phase merges, and after the last, tick Healdan-Project/healdan#343's list and say on the issue that the owner's walkthrough (spec §14.2) is what remains.
+- [x] **Step 1: Update them** as each phase merges, and after the last, tick Healdan-Project/healdan#343's list and say on the issue that the owner's walkthrough (spec §14.2) is what remains.
 - [ ] **Step 2: PR G:** `Admin app Stage 2: the records`.
 
 ## Carried From Phase 1's Reviews
@@ -717,8 +717,9 @@ were fixed before its pull request.
   prove rules on channels production no longer has, and need `webservice.enabled=true`; a test run killed between
   `apply()` and the restore leaves `webservice.enabled=false` in `target/test-classes` until `mvn clean`. Retire the
   REST- and SOAP-only assertions so the test config can match production.
-- An administrator can switch anonymous sign-in back on in the Classic Interface until the next restart; a tenant's
-  `anonymous.enabled` set only in `context-override.properties` is neither changed nor warned about.
+- An administrator can switch anonymous sign-in back on in the Classic Interface until the next restart. (A tenant's
+  `anonymous.enabled` set only in `context-override.properties` was neither changed nor warned about; #379's code
+  review settled it for a tenant in the database and the bare key, Decision 64.)
 - `ld_webservicecall` rows from before the removal never age out, as LogicalDOC cleans them only when a call is
   recorded.
 - Test passwords appear on `jq` and `curl` command lines in `api-session.sh` (test credentials, as before).
@@ -794,3 +795,4 @@ Entries are added as the build meets a choice the plan didn't make.
 61. **Phase 6, 2026-12-10.** LogicalDOC's `/services` servlet, CXF's bus and the service classes stay in the WAR, serving nothing: removing them needs an upstream edit.
 62. **Phase 6, 2026-12-10.** The Docker tests read some values from the database (document ids, the Default workspace's id, an email's Subject), and use the admin routes for the reindex and the matter move; a PNG's thumbnail comes from LogicalDOC's `/thumbnail` servlet.
 63. **Phase 6, 2026-12-10.** Notes: spec §9.4 says no route reads or writes them; in fact administrators still have the Classic Interface's Notes tab, and the manuals say so.
+64. **Phase 6, 2026-12-10.** #379's code review, fixed in the PR: `FixedSettings` also turns off the bare `anonymous.enabled`, which CE reads for a tenant with no key of its own, and looks for a database tenant's key and the bare one in `context-override.properties` too, which `stringPropertyNames()` doesn't see, so one set otherwise there is a warning naming it (Decision 59 so widened; `FixedSettingsTest` covers it and a failed write stopping the start). `test-storage.sh`'s shared-link check is back, its ticket written to `ld_ticket` through the db service, as no route of Healdan's makes one now (Task 19's Step 2 says so). `test-api.sh`'s anonymous-link check is a regression guard only, as the smoke stack never turns anonymous sign-in on. `GoneServicesFilter.printable` replaces C1 controls and U+2028 and U+2029 too.
