@@ -3,7 +3,13 @@
 - **Date:** 2026-12-08
 - **Status:** designed with the owner on 2026-12-08, question by question and through the mockups in
   [`2026-12-08-admin-stage-2-mockups/`](2026-12-08-admin-stage-2-mockups/README.md), from
-  Healdan-Project/healdan#343. The owner approved it the same day. Phase 1 was built on 2026-12-08.
+  Healdan-Project/healdan#343. The owner approved it the same day. Implementation plan:
+  [`docs/superpowers/plans/2026-12-08-admin-stage-2.md`](../plans/2026-12-08-admin-stage-2.md). All six phases were
+  built and merged between 2026-12-08 and 2026-12-10, with no upstream edit: Phase 1 in pull request
+  `Admin app: Sign-In` (Healdan-Project/healdan#370), Phase 2 in `Admin app: Settings` (#371), Phase 3 in
+  `Admin app: Properties` (#372), Phase 4 in `Admin app: Indexing, About and Detail Levels` (#375), Phase 5 in
+  `Admin app: Checked Out, Signed In and Deleted Templates` (#378) and Phase 6 in
+  `Remove WebDAV, CMIS and LogicalDOC's REST service` (#379). The owner's walkthrough (§14.2) remains.
 - **Follows:** the [Admin app design](2026-11-18-admin-app-design.md) ("the first spec" below), whose §11 left these
   screens in the Classic Interface for a design of their own, and the
   [user app gaps design](2026-12-06-user-app-gaps-design.md), whose block closed the Classic Interface to everyone but
