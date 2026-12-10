@@ -572,8 +572,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     asked at the top of `HibernateFolderDAO.restore`; `removeFromTrash`, called by the two RPC services' `deleteFromTrash`
     methods; and `emptyTrash`. Each has a default that keeps LogicalDOC's own SQL, so a build without `healdan-core`
     behaves as before. `HealdanTreeChecks.movedTrees` and the webapp's `HealdanRpcChecks.movedTrees` check Move on
-    every live folder and document of a moved tree, for the web services' and the Classic Interface's moves; WebDAV's and
-    CMIS's moves reach the same check through `RulesFolderListener`.
+    every live folder and document of a moved tree, for the Classic Interface's moves and, before they were removed,
+    the web services'; WebDAV's and CMIS's moves reached the same check through `RulesFolderListener`. No request
+    reaches the web services, WebDAV or CMIS now (see
+    [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only
+    as upstream code no route calls.
   - **The upstream files it edits** are small hooks into this code, each marked `// Healdan:`, each with its test in
     `UPSTREAM_TESTS`:
     - `HibernateFolderDAO.deleteTree` takes only live rows (`ld_deleted = 0`) in its document, delete-user and alias
@@ -582,9 +585,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - `DocumentServiceImpl.deleteFromTrash` and `emptyTrash`, and `FolderServiceImpl.deleteFromTrash`, ask a hook
       first (`HealdanTrashHooksTest`).
     - `FolderServiceImpl.move` calls `HealdanRpcChecks.movedTrees`, and the web services' `SoapFolderService.move`
-      `HealdanTreeChecks.movedTrees` (`RpcPermissionGapsTest`, `SoapPermissionGapsTest`).
+      `HealdanTreeChecks.movedTrees` (`RpcPermissionGapsTest`, `SoapPermissionGapsTest`); no request reaches the web
+      services now.
     - WebDAV's `ResourceServiceImpl.folderRenameOrMove` and `renameFolder`: a move that also renames moves through
-      `folderDAO.move`, so the folder-move rules see it, then renames (`ResourceServiceImplTest#testMoveFolder`).
+      `folderDAO.move`, so the folder-move rules see it, then renames (`ResourceServiceImplTest#testMoveFolder`); no
+      request reaches WebDAV now.
     - `DocumentManager.destroyDocument` has `where ld_id = ?` on its first lookup, which had none, so each destroy wrote
       another document's name into another folder's history, and its `ld_readingrequest` block is gone: LogicalDOC's schema
       has no such table, and the failed statement made a transaction around the destroy roll back
@@ -1332,9 +1337,11 @@ answers `404`, with no body and no `WWW-Authenticate` header, signed in or not, 
 no setting brings them back. It takes no edit to upstream's files: the pieces are in `healdan-core`'s `web` package.
 
 - **`GoneServicesFilter`** (`@WebFilter`, on `/*` for `REQUEST` and `FORWARD`) answers them before their servlets run.
-  An address counts by every spelling that could reach those servlets: the path as sent and the container's servlet
-  path, each decoded once, without `;` parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must
-  be one of the three or under one, so `/servicesX` passes. It logs nothing above debug.
+  An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the
+  container's servlet path, which Tomcat has decoded already and the filter doesn't decode again, each without `;`
+  parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the three or under one, so
+  `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
+  above debug, and its debug line names the normalised path, never the address sent, which can carry a session id.
 - **It runs first in the image.** A filter its annotation alone registers runs after every filter `web.xml` names,
   Spring Security's among them, which would answer a signed-out request `401` and ask for a password. So the image's
   build puts the filter's declaration and mapping first in the `web.xml` the image ships (`docker/tools`'

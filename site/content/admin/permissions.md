@@ -161,7 +161,7 @@ a folder instead. Administrators keep every permission whatever the rows say.
 
 A row with nothing ticked on a document doesn't keep anyone out. LogicalDOC reads it as no row, so its group keeps
 the folder's access, though LogicalDOC's folder list and search hide the document from them. Healdan
-refuses to save such a row, on the **Security** tab, in **Bulk Update** and through LogicalDOC's REST API, and the
+refuses to save such a row, on the **Security** tab and in **Bulk Update**, and the
 upgrade that brought this removed the ones already there (see
 [Upgrading](../../install/upgrading/#document-permissions-with-nothing-ticked)). To keep someone out of a document,
 move it to a folder they can't read.

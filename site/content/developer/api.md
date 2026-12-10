@@ -2567,11 +2567,12 @@ in or not and whatever `context.properties` says (see the Admin Guide's
 LogicalDOC's API keys are still made in the web page, under the person icon in the top bar, in **Security → API
 Keys**. A key starts `ld-`, never expires and survives a password change. `/api` doesn't take API keys, and the REST
 services, which did, are gone, but LogicalDOC's own sign-in form still takes one: posted to `j_spring_security_check`
-as its secret key (`j_secretkey` or `key`), it opens a web session, as a password does. So a key someone else has is
-still worth deleting. An account that signs in through a provider can't use an API key at all:
-linking it deletes the keys it had, and a key it makes afterwards in the web page is refused on every route.
+as its secret key (`j_secretkey` or `key`), it opens a web session, as a password does, and `/api` takes that session
+like any other. So a key is still an indirect way into `/api`, and one someone else has is worth deleting. An account
+that signs in through a provider can't use an API key at all: linking it deletes the keys it had, and a key it makes
+afterwards in the web page is refused on every route.
 
 **A device token isn't an API key.** It works only under `/api`. LogicalDOC's own addresses refuse it however it's
-sent: as `X-API-KEY`, as the secret key of LogicalDOC's sign-in form, or as the password or key of a Basic sign-in. So a lost token can't be turned into an API key,
-which would outlast it. Still, guard a token as you would the password: until it's revoked, it signs in to the API as
-you.
+sent: as `X-API-KEY`, as the secret key of LogicalDOC's sign-in form, or as the password or key of a Basic sign-in. So
+a lost token can't be turned into an API key, which would outlast it. Still, guard a token as you would the password:
+until it's revoked, it signs in to the API as you.
