@@ -694,9 +694,10 @@ were fixed before its pull request.
 - LogicalDOC's own folder restore (the Classic Interface's Trash) marks the members before it writes the folder rows,
   so it can deadlock with the nightly job's folder step: PostgreSQL detects it and aborts one side, and nothing is lost
   (the job's item waits for the next night; the restore rolls back whole).
-- The nightly job reads the aliases of another item that point into a folder it destroys without locking them, and
-  deletes them with no state check: a restore of such an alias in that moment would lose it. Lock them before
-  `keptBecause`, and keep the folder if any of them is live.
+- From #378's code review (2026-12-10), whose nine findings were all fixed in the PR (Decision 57): no test covers the
+  new locks (a shortcut's in `claimAlong`, a folder's aliases before `keptBecause`, a document's row before its member
+  in `claimMember`), the Deleted tab's folder count without an alias, the 30-day mark between 30 and 31 days, or
+  Release's wait for who's releasing.
 
 ## Decision Log
 
@@ -758,3 +759,4 @@ Entries are added as the build meets a choice the plan didn't make.
 54. **Phase 5, 2026-12-10.** Release tries every chosen check-out, keeps only the refused ones in its question with each reason, and says a `404` as no longer checked out rather than a refusal; a document checked in meanwhile counts as released, as the route answers `200`.
 55. **Phase 5, 2026-12-10.** Signed In is at `/admin/signed-in` and asks before Sign Out; the browser spec signs out only a session of its own, found by the key its sign-in adds.
 56. **Phase 5, 2026-12-10.** A restore and the nightly job take turns on an item's folders: the job's folder step locks the rows (`for update`, the item's own folder first, then by id, only those still removed) before it reads them, and `TrashRestore.restore` and `DeletedTemplates.restore` lock the top row first, so a restore that commits first leaves the item whole for that night (the job skips it), and one that waits finds what the job left: the item destroyed (`NOT_IN_TRASH`, or `404` for a template, whose own folder the job always destroys), or, where the job keeps the item's own folder (a Store, a matter's own folder, one a folder takes its security from), that folder still removed, which the restore brings back without what the job destroyed. Before, a restore that committed between the job's read and its delete was destroyed anyway, which Decision 53 had made reachable for a template's own folder (the re-review of the fix wave).
+57. **Phase 5, 2026-12-10.** #378's code review, fixed in the PR: the nightly job locks a shortcut's row before it claims it (`claimAlong`) and a folder's aliases, live or not, before it judges the folder, so it never destroys one that a restore of another item has brought back (the alias item carried above is so closed), and a document's row before its member (`claimMember`), the order `TrashRestore` takes them, so a restore of a document and the job wait for each other rather than deadlock. Decision 56's "leaves the item whole" holds for its folders only: a document the job destroyed earlier in the run stays destroyed, as the manual already said, and the notes now say so too. Checked Out reads the checked-out documents with Healdan's own query, as CE's `findByLockUserAndStatus` answers none when its read fails. The Deleted tab counts a template's folders and search folders without aliases, as the Templates tab does, not `hd_folders`. A check-out is marked once older than 30 days of 24 hours, as Older Than counts; Release asks who's releasing before it releases one's own held on a computer; `admin-checked-out.spec.ts` no longer compares webuser's other sessions, one of which may time out meanwhile.
