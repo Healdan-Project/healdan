@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { formatDateTime } from '@healdan/ui'
 import { expectNoAxeViolations } from '../test/axe'
-import { checkoutList, checkoutRoutes, checkoutRows, jamieRow, peopleRoutes, priyaRow, problem, type Routes } from '../test/fakeApi'
+import { checkoutList, checkoutRoutes, jamieRow, peopleRoutes, priyaRow, problem, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 const main = () => screen.getByRole('main')
@@ -34,10 +34,11 @@ async function selectRows(title: string, more = 0) {
 
 describe('Checked Out', () => {
   it("lists everyone's check-outs, oldest first, with who has each and what holds it, and marks one over 30 days old", async () => {
-    const { api, view } = await openCheckedOut()
+    const { api, view, fake } = await openCheckedOut()
     expect(within(main()).getByRole('heading', { level: 1, name: 'Checked Out' })).toBeTruthy()
     expect(within(table()).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Doc #', 'Title', 'Matter', 'Checked Out To', 'Held By', 'Since', 'Actions'])
-    const [jamie, tom, priya, own] = checkoutRows()
+    // The rows the fake served, not new ones: their times are worked out from the clock, which may have moved on a minute
+    const [jamie, tom, priya, own] = fake.rows()
     expect(rows().map(cellsOf)).toEqual([
       ['# 10098', 'Heads of Terms.docx', '1003.1 – Series A Investment', 'Jamie Clarke', 'Healdan Helper on MacBook, in Word', `${formatDateTime(jamie!.since!)}, 41 days ago`, 'Release…'],
       ['# 10391', 'Costs Schedule.xlsx', '1002.2 – Employment Tribunal', 'Tom Reeve', 'The browser', formatDateTime(tom!.since!), 'Release…'],

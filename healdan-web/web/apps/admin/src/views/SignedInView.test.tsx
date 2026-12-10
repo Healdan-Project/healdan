@@ -27,10 +27,11 @@ async function openSignedIn(path = '/signed-in', over: Routes = {}) {
 
 describe('Signed In', () => {
   it('lists the sessions open now, by person, with what each is signed in through, when, how lately and from where', async () => {
-    const { api, view } = await openSignedIn()
+    const { api, view, fake } = await openSignedIn()
     expect(within(main()).getByRole('heading', { level: 1, name: 'Signed In' })).toBeTruthy()
     expect(within(table()).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Person', 'Through', 'Signed In', 'Last Active', 'From', 'Actions'])
-    const [own, browser, imac, priya, tom] = sessionRows()
+    // The rows the fake served, not new ones: their times are worked out from the clock, which may have moved on a minute
+    const [own, browser, imac, priya, tom] = fake.rows()
     expect(keys()).toEqual(['k-own', 'k-helen-browser', 'k-helen-imac', 'k-priya', 'k-tom'])
     expect(rows().map(cellsOf)).toEqual([
       ['Alex Morgan You', 'The browser', formatDateTime(own!.signedIn!), formatDateTime(own!.lastActive!), '203.0.113.14', ''],
