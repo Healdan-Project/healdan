@@ -369,6 +369,17 @@ when it's kept. **Restore** puts it back in the Templates Store with its folders
 Templates Store as the target, as a deleted Store restores. A name now taken is handled as a Store's restore handles
 one. After Removed Items Kept the nightly job destroys it, as now.
 
+> **Correction (2026-12-10, Phase 5's build).** What the build settled, beside these words: Signed In is at
+> `/admin/signed-in`, as `sessions` is a segment §6.3 forbids, and Sign Out asks first, as every dangerous action does.
+> A session is named by an opaque key, an HMAC of LogicalDOC's session id under a key made at each start, so the routes
+> are `DELETE /v1/admin/sessions/{key}` and a key from before a restart is `404`; "the administrator's own session" is
+> the one they're using now, and another of their account's is signed out like anyone's (`409 own-session` for the
+> current one). "The browser" is any session no device token opened, and a device idle past the session time-out has
+> no open session, so it isn't listed. Checked Out lists the reader's tenant's check-outs, sorted and paged in Java, and
+> Release tries every chosen row, keeping only the refused ones in its question. Deleted templates restore through
+> `POST /v1/admin/templates/deleted/{trashItemId}/restore`, and a removed template is listed and restorable until the
+> nightly job destroys it, as a removed Store is, not only within Removed Items Kept.
+
 ### 7.13 Server Log › Detail Levels
 
 A second tab on Server Log. It lists only the parts of the server whose level differs from what shipped, each with
