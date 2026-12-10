@@ -8,6 +8,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,6 +21,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import com.logicaldoc.core.parser.Parser;
@@ -33,6 +36,7 @@ import com.logicaldoc.healdan.parser.WordParser;
 import com.logicaldoc.healdan.preview.PreviewWorker;
 import com.logicaldoc.healdan.seed.SeedRunner;
 import com.logicaldoc.healdan.signin.AdminSignInAlert;
+import com.logicaldoc.healdan.support.ConfigSnapshot;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -78,6 +82,19 @@ public class HealdanStartupParsersTest extends AbstractHealdanTestCase {
 	private static HealdanStartup startup(PreviewWorker worker) {
 		return new HealdanStartup(Context.get(HealdanMigrator.class), Context.get(SeedRunner.class), worker,
 				Context.get(EmailIndexWorker.class), Context.get(AdminSignInAlert.class), Context.get(ErrorCapture.class));
+	}
+
+	/** context.properties before the test: a real start fixes FixedSettings' keys in it, which later tests read */
+	private ConfigSnapshot config;
+
+	@Before
+	public void takeConfig() {
+		config = ConfigSnapshot.take();
+	}
+
+	@After
+	public void putConfigBack() throws IOException {
+		config.restore();
 	}
 
 	/** A real start, as Spring makes it */

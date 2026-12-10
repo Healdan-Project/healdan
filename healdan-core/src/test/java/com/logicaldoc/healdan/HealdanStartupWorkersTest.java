@@ -6,12 +6,15 @@ package com.logicaldoc.healdan;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -25,6 +28,7 @@ import com.logicaldoc.healdan.preview.PreviewWorker;
 import com.logicaldoc.healdan.seed.SeedRunner;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.AdminSignInAlert;
+import com.logicaldoc.healdan.support.ConfigSnapshot;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
 
@@ -85,6 +89,19 @@ public class HealdanStartupWorkersTest extends AbstractHealdanTestCase {
 			events.add("later bean made");
 			LoggerFactory.getLogger(LATER).error("A later bean failed");
 		}
+	}
+
+	/** context.properties before the test: a real start fixes FixedSettings' keys in it, which later tests read */
+	private ConfigSnapshot config;
+
+	@Before
+	public void takeConfig() {
+		config = ConfigSnapshot.take();
+	}
+
+	@After
+	public void putConfigBack() throws IOException {
+		config.restore();
 	}
 
 	/** Starts Healdan in a Spring context that makes a bean after it */

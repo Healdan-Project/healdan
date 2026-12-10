@@ -1,0 +1,153 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.web;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.annotation.WebFilter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * Answers every address under WebDAV ({@code /webdav}), CMIS ({@code /service/cmis}) and LogicalDOC's web services
+ * ({@code /services}) {@code 404}, with no body, signed in or not, whatever {@code context.properties} says (Admin app
+ * Stage 2 spec section 9.1). Their servlets never run, and there's no setting to bring them back. {@link RestRemover}
+ * and {@link SoapRemover} take CE's REST and SOAP servers away too, so CXF has nothing to serve if this ever let one
+ * through.
+ * <p>
+ * It runs before every other filter in the image, as the image's build puts it first in {@code web.xml}
+ * ({@code docker/tools}' {@code GoneServicesWebXml}, checked by {@code WarGoneServicesTest}). Spring Security, one of
+ * {@code web.xml}'s filters, would otherwise answer a signed-out request {@code 401} and ask for a password. Outside
+ * the image, its annotation registers it after {@code web.xml}'s filters: still {@code 404} to anyone Spring Security
+ * lets through.
+ * <p>
+ * An address counts by every spelling that could reach those servlets, and nothing else: the path as sent and the
+ * container's own, each decoded once, without {@code ;} parameters, its {@code //} collapsed, its {@code .} and
+ * {@code ..} resolved and in lower case, must be one of {@link #GONE} or under one. So {@code /servicesX} and
+ * {@code /webdavx} pass. Nothing is logged above debug: whoever probes them learns nothing and fills no log.
+ */
+@WebFilter(urlPatterns = "/*", dispatcherTypes = { DispatcherType.REQUEST,
+		DispatcherType.FORWARD }, asyncSupported = true)
+public class GoneServicesFilter implements Filter {
+
+	/** The addresses that are gone, each with everything under it */
+	static final List<String> GONE = List.of("/webdav", "/service/cmis", "/services");
+
+	private static final Logger log = LoggerFactory.getLogger(GoneServicesFilter.class);
+
+	@Override
+	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+			throws IOException, ServletException {
+		if (request instanceof HttpServletRequest http && response instanceof HttpServletResponse reply
+				&& refused(http)) {
+			log.debug("Answered 404 to {} {}: the service is gone", http.getMethod(), http.getRequestURI());
+			reply.setStatus(HttpServletResponse.SC_NOT_FOUND);
+			return;
+		}
+		chain.doFilter(request, response);
+	}
+
+	/**
+	 * @return whether the address as sent or as the container maps it is gone
+	 */
+	private static boolean refused(HttpServletRequest request) {
+		String uri = request.getRequestURI();
+		String context = request.getContextPath();
+		if (uri != null && context != null && !context.isEmpty() && uri.startsWith(context))
+			uri = uri.substring(context.length());
+		String servletPath = request.getServletPath();
+		String pathInfo = request.getPathInfo();
+		String mapped = (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
+		return gone(uri) || gone(mapped);
+	}
+
+	/**
+	 * @param pathWithinContext a path in the application, from its first {@code /}, as sent or as mapped; anything
+	 *        after a {@code ?} or {@code #} is left out
+	 * @return whether it is one of {@link #GONE}, or under one, once normalised
+	 */
+	static boolean gone(String pathWithinContext) {
+		if (pathWithinContext == null || pathWithinContext.isEmpty())
+			return false;
+		String path = normalised(pathWithinContext);
+		for (String gone : GONE)
+			if (path.equals(gone) || path.startsWith(gone + "/"))
+				return true;
+		return false;
+	}
+
+	/**
+	 * @return the path decoded once, its {@code ;} parameters dropped, its empty and {@code .} segments left out and
+	 *         its {@code ..} resolved (never above the root), in lower case, from a {@code /}; a trailing {@code /}
+	 *         kept
+	 */
+	static String normalised(String path) {
+		int end = path.length();
+		for (char stop : new char[] { '?', '#' }) {
+			int at = path.indexOf(stop);
+			if (at >= 0 && at < end)
+				end = at;
+		}
+		String decoded = decoded(path.substring(0, end));
+
+		Deque<String> segments = new ArrayDeque<>();
+		String[] parts = decoded.split("/", -1);
+		for (String part : parts) {
+			int parameters = part.indexOf(';');
+			String segment = parameters < 0 ? part : part.substring(0, parameters);
+			if (segment.isEmpty() || segment.equals("."))
+				continue;
+			if (segment.equals("..")) {
+				segments.pollLast();
+				continue;
+			}
+			segments.addLast(segment);
+		}
+		StringBuilder normalised = new StringBuilder();
+		for (String segment : segments)
+			normalised.append('/').append(segment);
+		if (normalised.isEmpty() || decoded.endsWith("/"))
+			normalised.append('/');
+		return normalised.toString().toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * @return the path with each {@code %XX} decoded once, as UTF-8; a {@code %} not followed by two hex digits stays
+	 *         as it is, and a {@code +} is a plus, as in a path
+	 */
+	private static String decoded(String path) {
+		if (path.indexOf('%') < 0)
+			return path;
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream(path.length());
+		byte[] raw = path.getBytes(StandardCharsets.UTF_8);
+		for (int i = 0; i < raw.length; i++) {
+			if (raw[i] == '%' && i + 2 < raw.length) {
+				int high = Character.digit(raw[i + 1], 16);
+				int low = Character.digit(raw[i + 2], 16);
+				if (high >= 0 && low >= 0) {
+					bytes.write(high * 16 + low);
+					i += 2;
+					continue;
+				}
+			}
+			bytes.write(raw[i]);
+		}
+		return bytes.toString(StandardCharsets.UTF_8);
+	}
+}

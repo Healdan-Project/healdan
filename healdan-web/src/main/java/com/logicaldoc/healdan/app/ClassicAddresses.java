@@ -28,13 +28,13 @@ public final class ClassicAddresses {
 
 	/**
 	 * What stays open to everyone, the gate never sees it: sign-in, the API and the apps, the old links, the downloads
-	 * LogicalDOC's emails link to, shared links and the viewer's page they include, the web services, WebDAV and CMIS,
-	 * the mobile apps' status pages, the start and error pages. Read only by the tests
+	 * LogicalDOC's emails link to, shared links and the viewer's page they include, the mobile apps' status pages, the
+	 * start and error pages. The web services, WebDAV and CMIS are gone (healdan-core's GoneServicesFilter). Read only
+	 * by the tests
 	 */
 	static final List<String> OPEN = List.of("/signin/*", "/login.jsp", "/j_spring_security_check", "/api/*",
 			"/app/*", "/admin/*", "/display", "/display/*", "/download", "/download/*", "/download-ticket",
-			"/prev/preview.jsp", "/services/*", "/webdav/*", "/service/cmis/*", "/android/*", "/ios/*",
-			"/androidstatus.jsp", "/index.jsp", "/error.jsp");
+			"/prev/preview.jsp", "/android/*", "/ios/*", "/androidstatus.jsp", "/index.jsp", "/error.jsp");
 
 	/** The Classic Interface's viewer, which a shared link's ticket opens to anyone */
 	static final String VIEWER = "/prev/index.jsp";

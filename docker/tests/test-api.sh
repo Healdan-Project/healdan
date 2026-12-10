@@ -2,7 +2,9 @@
 # SPDX-FileCopyrightText: 2026 The Healdan Project
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# First checks that LogicalDOC's SOAP services answer 404 (SOAP removal spec §5). Then
+# First checks that LogicalDOC's SOAP services answer 404 (SOAP removal spec §5), and that WebDAV, CMIS and
+# LogicalDOC's REST service answer 404 too, by every spelling, with no WWW-Authenticate header, signed out, signed in
+# and with a device token (Admin app Stage 2 spec §9.1; step 19 for the token). Then
 # the Office add-in's flow against the JSON API in the real Docker image (M2 spec §14.1): sign in, find a matter,
 # file a document, check it out, save twice, read it back, then M3's additions (search within a folder, creating a
 # folder, favorites, doc ID stamping, a second device, save preconditions, the #<n> v<m> lookup) and M5's (inspecting
@@ -161,6 +163,43 @@ check "setup: SOAP's WSDL answers 404" test "$(http_code "$BASE/services/Auth?ws
 check "setup: SOAP's storeUser answers 404" test "$(http_code -H 'Content-Type: text/xml; charset=utf-8' \
   -H 'SOAPAction: ""' -d "$soap_user" "$BASE/services/Security")" = 404
 
+# WebDAV, CMIS and LogicalDOC's REST service are gone: healdan-core's GoneServicesFilter, which the image's web.xml
+# maps before every other filter, answers 404 before Spring Security could ask a signed-out caller for a password.
+GONE_PATHS=(/webdav/ /service/cmis/atom /services/rest/auth/login)
+# gone <what> <path> [curl args...]: the path, as sent (--path-as-is), answers 404 with no WWW-Authenticate header.
+gone() {
+  local what=$1 path=$2 headers code
+  shift 2
+  headers=$(curl -s -o /dev/null -D - --max-time 30 --path-as-is "$@" "$BASE$path" | tr -d '\r') || true
+  code=$(head -n 1 <<<"$headers" | awk '{print $2}')
+  [ "$code" = 404 ] || { echo "  $what $path: HTTP ${code:-none}, expected 404"; return 1; }
+  if grep -qi '^www-authenticate:' <<<"$headers"; then echo "  $what $path: asks for a sign-in"; return 1; fi
+}
+# gone_all <what> [curl args...]: each of GONE_PATHS is gone.
+gone_all() {
+  local what=$1 path rc=0
+  shift
+  for path in "${GONE_PATHS[@]}"; do gone "$what" "$path" "$@" || rc=1; done
+  return $rc
+}
+# The spellings a container might map to the servlets: case, a path parameter, a .. segment, a doubled slash, an
+# escaped letter, and WebDAV's own method.
+gone_spellings() {
+  local path rc=0
+  for path in /webdav /WebDAV/x '/webdav;x=1' /app/../webdav/x //webdav/x /%77ebdav/x /services '/services/Auth?wsdl' \
+      /service/cmis /services/rest/document/getDocument; do
+    gone "signed out" "$path" || rc=1
+  done
+  gone "PROPFIND" /webdav/ -X PROPFIND -H 'Depth: 1' || rc=1
+  return $rc
+}
+check "setup: WebDAV, CMIS and REST answer 404 signed out" gone_all "signed out"
+check "setup: they answer 404 by every spelling" gone_spellings
+check "setup: they answer 404 to a Basic sign-in" gone_all "Basic" -u admin:admin
+check "setup: they answer 404 on the admin's web session" gone_all "web session" -b "$ADMIN_JAR" \
+  -H 'Sec-Fetch-Site: same-origin'
+check "setup: they answer 404 to the admin's ldoc-sid" gone_all "ldoc-sid" -H "Cookie: ldoc-sid=$admin_sid"
+
 # Each step is a function, so that `check` reports it as one line. They run in the current shell and share state.
 JSON=(-H 'Content-Type: application/json')
 folder_id=
@@ -178,6 +217,8 @@ step2() {
 step3() { req -H "Cookie: ldoc-sid=$admin_sid" "$BASE/api/v1/me"; expect 401 "GET /me with a cookie and no token"; }
 # CXF's own /rest servers must not show up under /api.
 step4() { req "$BASE/api/rest/system/getInfo"; expect 404 "GET /api/rest/system/getInfo"; }
+# The services are gone to a device token too.
+step19() { gone_all "device token" -H "Authorization: Bearer $TOKEN"; }
 step5() {
   req "${JSON[@]}" -d "$(jq -n --arg u "$USER_NAME" --arg p "$USER_PW" '{username: $u, password: $p, name: "smoke", device: {id: "ci-1"}}')" \
     "$BASE/api/v1/auth/tokens"
@@ -396,6 +437,7 @@ check "3. a session cookie without a token is 401" step3
 check "4. CXF's /rest services are not under /api" step4
 check "5. sign-in gives a token that passes CE's filters" step5
 [ -n "$TOKEN" ] || { echo "no token: the rest of the flow can't run"; finish; }
+check "19. WebDAV, CMIS and REST answer 404 to a device token" step19
 check "6. search finds the Smoke Matter" step6
 check "7. the matter's workspace can't be filed into, its Documents folder can" step7
 check "8. the Documents form requires a Class" step8

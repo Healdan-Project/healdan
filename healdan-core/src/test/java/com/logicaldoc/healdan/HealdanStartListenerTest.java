@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +25,7 @@ import com.logicaldoc.healdan.preview.PreviewWorker;
 import com.logicaldoc.healdan.seed.SeedRunner;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.AdminSignInAlert;
+import com.logicaldoc.healdan.support.ConfigSnapshot;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.spring.Context;
 
@@ -52,6 +55,19 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 		synchronized List<String> calls() {
 			return List.copyOf(calls);
 		}
+	}
+
+	/** context.properties before the test: a real start fixes FixedSettings' keys in it, which later tests read */
+	private ConfigSnapshot config;
+
+	@Before
+	public void takeConfig() {
+		config = ConfigSnapshot.take();
+	}
+
+	@After
+	public void putConfigBack() throws IOException {
+		config.restore();
 	}
 
 	/** A real start, as Spring makes it */

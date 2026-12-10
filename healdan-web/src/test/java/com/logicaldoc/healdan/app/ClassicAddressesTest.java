@@ -45,9 +45,18 @@ import jakarta.servlet.annotation.WebFilter;
  */
 public class ClassicAddressesTest {
 
-	/** Refused to everyone before the gate: the image's <code>/setup*</code>, and the GWT sign-in's retired routes */
+	/**
+	 * Refused to everyone before the gate: the image's <code>/setup*</code>, the GWT sign-in's retired routes, and
+	 * WebDAV, CMIS and LogicalDOC's web services, which healdan-core's <code>GoneServicesFilter</code> answers 404
+	 */
 	static final List<String> ALREADY_REFUSED = List.of("/setup.jsp", "/setup/*", "/pswrecovery", "/login/login",
-			"/login/security", "/login/info");
+			"/login/security", "/login/info", "/services/*", "/webdav/*", "/service/cmis/*");
+
+	/**
+	 * Filters mapped to every path, which serve no address of their own: <code>GoneServicesFilter</code> answers
+	 * <code>ALREADY_REFUSED</code>'s last three and passes everything else on
+	 */
+	private static final Set<String> EVERY_PATH_FILTERS = Set.of("GoneServicesFilter.java");
 
 	/** Where LogicalDOC defines <code>addServlet</code> and <code>addServletMapping</code>, whose calls pass variables */
 	private static final Set<String> PLUGIN_API = Set.of("LogicalDOCPlugin.java", "WebConfigurator.java");
@@ -156,7 +165,8 @@ public class ClassicAddressesTest {
 		for (Path source : javaSources("healdan-")) {
 			String text = Files.readString(source, StandardCharsets.UTF_8);
 			for (String pattern : annotated(text, source))
-				add(found, pattern, "annotation " + ROOT.relativize(source));
+				if (!("/*".equals(pattern) && EVERY_PATH_FILTERS.contains(source.getFileName().toString())))
+					add(found, pattern, "annotation " + ROOT.relativize(source));
 		}
 		return found;
 	}
