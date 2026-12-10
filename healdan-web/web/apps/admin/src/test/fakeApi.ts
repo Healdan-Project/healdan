@@ -1299,9 +1299,9 @@ export function logLevelsOf(items: A['LogLevel'][]): A['LogLevels'] {
 }
 
 /** Healdan's sign-in at Debug, shipped at Info, as the mockup draws it */
-export const signinAtDebug: A['LogLevel'] = { logger: 'com.logicaldoc.healdan.signin', level: 'DEBUG', shipped: 'INFO' }
+export const signinAtDebug: A['LogLevel'] = { logger: 'com.logicaldoc.healdan.signin', level: 'DEBUG', shipped: 'INFO', skipped: null }
 /** Healdan's storage at Debug, shipped at Info */
-export const storageAtDebug: A['LogLevel'] = { logger: 'com.logicaldoc.healdan.storage', level: 'DEBUG', shipped: 'INFO' }
+export const storageAtDebug: A['LogLevel'] = { logger: 'com.logicaldoc.healdan.storage', level: 'DEBUG', shipped: 'INFO', skipped: null }
 
 /** The part that would write the mail server's password to the log beyond Info, which the server refuses more detail of */
 export const LEVEL_SECRET_PART = 'com.logicaldoc.core.communication.EMailSender'
@@ -1331,7 +1331,7 @@ export function logLevelRoutes(start: A['LogLevel'][] = []): Routes & { items: (
       if (!logger.includes('.') && (level === 'DEBUG' || level === 'TRACE'))
         return new ApiError(422, 'validation', 'Some details need fixing.', { status: 422, code: 'validation', detail: 'Some details need fixing.', fields: [{ field: 'logger', code: 'invalid', detail: 'Too wide.' }] })
       if (logger === LEVEL_SECRET_PART && (level === 'DEBUG' || level === 'TRACE')) return problem(409, 'refused', LEVEL_SECRET_SENTENCE)
-      items = [...items.filter((one) => one.logger !== logger), { logger, level: level as A['LogLevelName'], shipped: 'INFO' }]
+      items = [...items.filter((one) => one.logger !== logger), { logger, level: level as A['LogLevelName'], shipped: 'INFO', skipped: null }]
       return answer()
     },
     'DELETE /v1/admin/log/levels/*': ({ params }: Q) => {

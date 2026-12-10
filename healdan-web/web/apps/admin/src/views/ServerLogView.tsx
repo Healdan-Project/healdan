@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useNavigate } from '@tanstack/react-router'
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ErrorPanel, useApi } from '@healdan/shell'
 import { Button, Icon, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
 import { routes } from '../addresses'
@@ -58,7 +58,8 @@ export function serverLogSearch(search: Record<string, unknown>): ServerLogSearc
  * Pause (P5-R21). Show Earlier, or the box scrolled to its top, reads back. Download is the log's files, zipped, through a
  * hidden frame once the logs have been asked for (useDownload). The route hands in the address's parameters as `search`.
  * A second tab, Detail Levels (Stage 2 spec 7.13), its count of the parts changed in its name, lists the parts of the
- * server whose level was changed; while it's open, the log is read no more, and its buttons go.
+ * server whose level was changed; while it's open, the log is read no more (a follow is paused, and taken up again on
+ * the return, the lines and the reader's place kept), and its buttons go.
  */
 export function ServerLogView({ search }: { search: ServerLogSearch }) {
   const navigate = useNavigate({ from: routes.serverLog })
@@ -71,8 +72,20 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
   const shown = list === undefined ? undefined : search.log === undefined ? list[0] : list.find((one) => one.name === search.log)
   const unknown = list !== undefined && search.log !== undefined && shown === undefined
   const onLevels = search.tab === 'levels'
-  // The log is read only while its tab is open
-  const lines = useLogLines(onLevels ? undefined : shown?.name, level, search.q)
+  const lines = useLogLines(shown?.name, level, search.q)
+  // The log is read only while its tab is open: a follow is paused while Detail Levels is, and taken up on the return,
+  // the lines read and the reader's place kept (the Log tab stays mounted)
+  const { following, pause, follow } = lines
+  const pausedForLevels = useRef(false)
+  useEffect(() => {
+    if (onLevels && following) {
+      pausedForLevels.current = true
+      pause()
+    } else if (!onLevels && pausedForLevels.current) {
+      pausedForLevels.current = false
+      follow()
+    }
+  }, [onLevels, following, pause, follow])
   const changed = useLogLevels().data?.items.length ?? 0
   const filtered = level !== 'all' || search.q !== undefined
 
@@ -121,6 +134,7 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
           {
             id: 'log',
             label: t('admin.serverLog.tab.log'),
+            keepMounted: true,
             content: (
               <>
                 <div role="group" aria-label={t('admin.serverLog.filters')} className={styles.toolbar}>

@@ -125,8 +125,11 @@ public final class EnvironmentMask {
 	public EnvironmentMask(Collection<String> knownSecrets) {
 		Set<String> secrets = new LinkedHashSet<>();
 		for (String secret : knownSecrets)
-			if (isKnowable(secret))
+			if (isKnowable(secret)) {
 				secrets.add(secret);
+				// As it's typed elsewhere too: a value's padding (a file's trailing space or newline) isn't the secret's
+				secrets.add(secret.strip());
+			}
 		known = secrets.stream().sorted(Comparator.comparingInt(String::length).reversed())
 				.map(EnvironmentMask::pattern).toList();
 	}
@@ -167,13 +170,22 @@ public final class EnvironmentMask {
 		if (isSecretName(name))
 			return MASK;
 
-		String shown = PRIVATE_KEY.matcher(value).replaceAll(Matcher.quoteReplacement(MASK));
+		// The known secrets first, while each stands whole: the layers below can cut one in two (a value with & in an
+		// assignment, a URL user part with @ and /), and its remainder would no longer match; and again last
+		String shown = known(value);
+		shown = PRIVATE_KEY.matcher(shown).replaceAll(Matcher.quoteReplacement(MASK));
 		shown = SECRET_ASSIGNMENT.matcher(shown).replaceAll("$1" + Matcher.quoteReplacement(MASK));
 		shown = SECRET_OPTION.matcher(shown).replaceAll("$1" + Matcher.quoteReplacement(MASK));
 		shown = SECRET_MEMBER.matcher(shown).replaceAll("$1\"" + Matcher.quoteReplacement(MASK) + "\"");
 		shown = HTTP_CREDENTIAL.matcher(shown).replaceAll("$1$2" + Matcher.quoteReplacement(MASK));
 		shown = JWT.matcher(shown).replaceAll(Matcher.quoteReplacement(MASK));
 		shown = UrlCredentials.cut(shown);
+		return known(shown);
+	}
+
+	/** @return the text with every known secret in it masked, the longest first */
+	private String known(String text) {
+		String shown = text;
 		for (Pattern secret : known)
 			shown = secret.matcher(shown).replaceAll(Matcher.quoteReplacement(MASK));
 		return shown;

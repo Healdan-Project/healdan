@@ -397,7 +397,10 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		assertEquals(Level.INFO, level("com.logicaldoc.web.UploadServlet"));
 	}
 
-	/** A row a later release no longer takes is skipped at start, with one warn line, and listed nowhere */
+	/**
+	 * A row a later release no longer takes is skipped at start, with one warn line; one with a part's name and a level
+	 * is listed with why, so Reset can remove it, and one with neither is listed nowhere
+	 */
 	@Test
 	public void testAStaleRowIsSkippedAtStart() throws Exception {
 		settings().set("log.level.not a name", "DEBUG");
@@ -419,7 +422,11 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		assertEquals(Level.DEBUG, level("test.shipped"));
 		assertEquals(Level.INFO, level("test.off"));
 		assertEquals(Level.INFO, level(EMAIL));
-		assertEquals(List.of(new LogLevel("test.shipped", "DEBUG", "WARN")), levels.changed());
+		List<LogLevel> listed = levels.changed();
+		assertEquals(List.of(EMAIL, "org", "test.shipped"), listed.stream().map(LogLevel::logger).toList());
+		assertTrue(listed.get(0).skipped(), listed.get(0).skipped().contains("the mail server's password"));
+		assertTrue(listed.get(1).skipped(), listed.get(1).skipped().contains("covers too much of the server"));
+		assertEquals(new LogLevel("test.shipped", "DEBUG", "WARN"), listed.get(2));
 		// The rows stay; a reload puts back what was applied, with no warn again
 		try (LogCapture warnings = LogCapture.of(LogLevels.class)) {
 			context.reconfigure();
@@ -427,6 +434,11 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		}
 		assertEquals(Level.DEBUG, level("test.shipped"));
 		assertEquals("OFF", settings().get("log.level.test.off"));
+
+		// A listed one is reset as any other, its row gone
+		assertTrue(levels.reset(EMAIL, admin));
+		assertNull(settings().get("log.level." + EMAIL));
+		assertEquals(Level.INFO, level(EMAIL));
 	}
 
 	/**
@@ -455,6 +467,26 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		levels.applyAll();
 		assertEquals(Level.DEBUG, level("test.shipped"));
 		assertEquals(Level.INFO, level("test.fresh"));
+	}
+
+	/** A level set again as stored records nothing, but is applied again, so a second try mends a failed apply */
+	@Test
+	public void testSettingTheStoredLevelAgainAppliesIt() throws Exception {
+		levels.reloading = () -> {
+			throw new DataAccessResourceFailureException("The database didn't answer");
+		};
+		try {
+			levels.set("test.shipped", "DEBUG", admin);
+		} finally {
+			levels.reloading = () -> {
+			};
+		}
+		assertEquals(Level.WARN, level("test.shipped"));
+
+		levels.set("test.shipped", "DEBUG", admin);
+
+		assertEquals(Level.DEBUG, level("test.shipped"));
+		assertEquals(1, events().size());
 	}
 
 	/** Phase 4's final review: the bean's end takes its listener off the logging, so a reload no longer applies it */

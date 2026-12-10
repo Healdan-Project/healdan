@@ -247,6 +247,43 @@ public class AboutServiceTest extends AbstractHealdanTestCase {
 		assertEquals("mail ******** end", value(rows, "system", "NOTE_MAIL"));
 	}
 
+	/**
+	 * The code review of #375: a known secret is masked whole before the other layers can cut it (an & in an
+	 * assignment's value), and as typed elsewhere without the padding its setting holds
+	 */
+	@Test
+	public void testAKnownSecretIsMaskedWhole() {
+		EnvironmentMask mask = new EnvironmentMask(List.of("ab&cd1234567", "padded-secret-9 \n"));
+
+		assertEquals("?user=u&password=********", mask.shown("NOTE", "?user=u&password=ab&cd1234567"));
+		assertEquals("value ******** here", mask.shown("NOTE", "value padded-secret-9 here"));
+	}
+
+	/** The code review of #375: a secret set only in context-override.properties is looked for too */
+	@Test
+	public void testAnOverrideOnlySecretIsLookedFor() throws Exception {
+		java.lang.reflect.Field field = ContextProperties.class.getDeclaredField("overrideProperties");
+		field.setAccessible(true);
+		java.util.Properties overrides = (java.util.Properties) field.get(config());
+		overrides.setProperty("default.acme.password", "override-only-pw-42");
+		try {
+			AboutTestHooks.plantEnvironment(Map.of("NOTE_OVERRIDE", "mail override-only-pw-42"));
+			assertEquals("mail ********", value(AboutService.get().read().environment(), "system", "NOTE_OVERRIDE"));
+		} finally {
+			overrides.remove("default.acme.password");
+		}
+	}
+
+	/** The code review of #375: a format character outside the BMP, a tag character, is written out too */
+	@Test
+	public void testATagCharacterIsWrittenOut() {
+		String tag = new String(Character.toChars(0xE0041));
+		assertEquals("a\\udb40\\udc41b", AboutService.visible("a" + tag + "b"));
+		AboutTestHooks.plantEnvironment(Map.of("HEALDAN_TAGGED", "a" + tag + "b"));
+		String report = AboutService.report(AboutService.get().read(), Instant.EPOCH);
+		assertTrue(report, report.contains("\nsystem HEALDAN_TAGGED=a\\udb40\\udc41b\n"));
+	}
+
 	/** Fix round 1: a provider whose secret can't be read doesn't keep the others' from being looked for */
 	@Test
 	public void testEachProvidersSecretIsLookedFor() throws Exception {

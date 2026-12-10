@@ -49,6 +49,8 @@ export function DetailLevels() {
     else [...(list.current?.querySelectorAll<HTMLButtonElement>('button[data-reset]') ?? [])].find((one) => one.dataset.reset === after.reset)?.focus()
   }, [busy])
   const page = asked.data
+  // While any change is on its way every row holds, so no two answers, each the whole tab, can arrive out of order
+  const holding = busy !== undefined
   if (page === undefined) return asked.isError ? <ErrorPanel error={asked.error} onRetry={() => void asked.refetch()} /> : <p className={styles.none}>{t('common.loading')}</p>
   // What the server offers, in its order, never quieter than Error
   const levels = page.levels.filter((one) => LEVELS.includes(one))
@@ -91,6 +93,7 @@ export function DetailLevels() {
       <p className={styles.about}>{t('admin.levels.about')}</p>
       <div ref={actions} className={styles.actions}>
         <Button
+          isDisabled={holding}
           onPress={() => {
             setFailure(undefined)
             setAdding(true)
@@ -115,9 +118,13 @@ export function DetailLevels() {
             <tbody>
               {page.items.map((item) => (
                 <tr key={item.logger}>
-                  <td className={styles.part}>{item.logger}</td>
+                  <td className={styles.part}>
+                    {item.logger}
+                    {/* A level kept from before that the checks now refuse: skipped at each start, said in the server's sentence */}
+                    {item.skipped !== null && <span className={styles.skipped}>{t('admin.levels.skipped', { why: item.skipped })}</span>}
+                  </td>
                   <td>
-                    <fieldset disabled={busy === item.logger} className={styles.hold}>
+                    <fieldset disabled={holding} className={styles.hold}>
                       <SelectField
                         label={t('admin.levels.levelOf', { part: item.logger })}
                         labelHidden
@@ -133,7 +140,7 @@ export function DetailLevels() {
                   </td>
                   <td className={item.shipped === null ? styles.muted : undefined}>{item.shipped === null ? t('admin.levels.shippedUnknown') : levelWords(item.shipped)}</td>
                   <td>
-                    <Button variant="quiet" data-reset={item.logger} aria-label={t('admin.levels.resetName', { part: item.logger })} isDisabled={busy === item.logger} onPress={() => void reset(item.logger)}>
+                    <Button variant="quiet" data-reset={item.logger} aria-label={t('admin.levels.resetName', { part: item.logger })} isDisabled={holding} onPress={() => void reset(item.logger)}>
                       {t('admin.levels.reset')}
                     </Button>
                   </td>
@@ -151,8 +158,10 @@ export function DetailLevels() {
           levels={levels}
           suggestions={page.suggestions}
           submit={async (logger, level) => {
+            // Sent all the same, as the server applies it again, but said as no change: nothing is recorded
+            const had = page.items.some((item) => item.logger === logger && item.level === level && item.skipped === null)
             await setLevel(api, queryClient, logger, level)
-            toast(t('admin.levels.changed', { part: logger, level: levelWords(level) }))
+            toast(had ? t('admin.levels.already', { part: logger, level: levelWords(level) }) : t('admin.levels.changed', { part: logger, level: levelWords(level) }))
           }}
           onClose={() => setAdding(false)}
         />

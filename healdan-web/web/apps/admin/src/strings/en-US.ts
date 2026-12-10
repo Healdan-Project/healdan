@@ -1229,6 +1229,8 @@ export const adminEnUS = {
   'admin.levels.level.OFF': 'Off',
   'admin.levels.shippedUnknown': 'Not known',
   'admin.levels.changed': '{part} is now at {level}.',
+  'admin.levels.already': '{part} was already at {level}.',
+  'admin.levels.skipped': 'Not in effect: {why} Reset removes it.',
   'admin.levels.wasReset': '{part} is back at the level it shipped with.',
   'admin.levels.caution':
     "Debug and Trace write far more to the log, and can slow the server, so reset each part when you're done. Some parts then write the words people search for and parts of documents' text, which stay in the log, its backups and any log you send for help. A level lasts across restarts until it's reset, and the Classic Interface's log settings don't change it. Nothing can be set quieter than Error, so the Errors screen keeps working.",

@@ -12,7 +12,8 @@ It doesn't show the container's own output, such as the start-up tool's messages
 It has two tabs: **Log**, the log's lines, which it opens on, and **Detail Levels**, where a part of the server is
 made to log more while you chase a fault (see [Detail Levels](#detail-levels)). The tab that's open is in the page's
 address, as `/admin/server-log?tab=levels`. While **Detail Levels** is open, the log isn't read, and **Pause**,
-**Follow** and **Download** aren't shown.
+**Follow** and **Download** aren't shown. Back on **Log**, the lines you'd read are still there, at the place you left,
+and a log you were following is followed again.
 
 ## Choosing a Log
 
@@ -124,7 +125,7 @@ ships, most parts write at Info.
 
 The **Detail Levels** tab lists only the parts whose level was changed here, by name, each with its level, **Shipped
 As**, the level it had before, which **Reset** puts back, and **Reset**. "Not known" there means Healdan couldn't read
-the server's logging settings. With none changed, it says "Every part of the server is at the level it shipped with."
+the server's logging settings or its logging file. With none changed, it says "Every part of the server is at the level it shipped with."
 The tab's name counts the parts changed, as **Detail Levels (2 Changed)**, so one left on is seen whichever tab is
 open.
 
@@ -133,10 +134,13 @@ open.
   dots, at most 245 characters; an inner class's `$` is taken. A name with no dot, such as `org` or `com`, covers too
   much of the server for **Debug** or **Trace**, which the dialog says before **Add**: name a narrower part, such as
   `org.apache.solr`. Such a name can still be set to **Error**, **Warning** or **Info**. **Add** sets it, and the part
-  joins the list. Adding a part that's listed already changes its level.
+  joins the list. Adding a part that's listed already changes its level; at the level it has, it says the part was
+  already at it, and nothing is recorded.
 - **The level** beside a part changes it as soon as you choose another, and says so, as
   "com.logicaldoc.healdan.signin is now at Trace."
 - **Reset** puts the part back at the level it shipped with, and it leaves the list.
+
+While a change is on its way, every part's level, **Reset** and **Add a Part…** wait for it.
 
 A change applies at once, to every line written from then on, and lasts across restarts until it's reset. Nothing can
 be set quieter than Error, so the [Errors](../errors/) screen always hears of a part's errors, and the server as a
@@ -167,7 +171,8 @@ server's password to the server's log or output.", and nothing changes.
 
 A package above one of them, such as `com.logicaldoc.core` at Debug, can be set: the part inside it then stays at the
 level it shipped with, while the rest of the package follows. A part that a later Healdan adds to this list, set here
-before, is left as it shipped at the next start. The list is what Healdan's makers found by reading the server's code
+before, is left as it shipped at the next start, and the list shows it with "Not in effect" and the reason under its
+name until you reset it or choose a level it takes. The list is what Healdan's makers found by reading the server's code
 and its libraries: it isn't a proof that no other part writes a secret at Debug, so reset each part when you're done.
 
 ### What Healdan Records

@@ -103,11 +103,11 @@ final class MonitoringView {
 		}
 	}
 
-	/** {@code LogLevel}: a part whose level an administrator changed, and what it shipped as */
-	record LogLevelView(String logger, String level, String shipped) {
+	/** {@code LogLevel}: a part whose level an administrator changed, what it shipped as, and why it isn't applied */
+	record LogLevelView(String logger, String level, String shipped, String skipped) {
 
 		static LogLevelView of(LogLevel level) {
-			return new LogLevelView(level.logger(), level.level(), level.shipped());
+			return new LogLevelView(level.logger(), level.level(), level.shipped(), level.skipped());
 		}
 	}
 

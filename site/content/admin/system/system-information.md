@@ -52,8 +52,9 @@ About and its report show `********` in place of anything that looks secret:
   way, a private key's PEM block, an HTTP `Bearer` or `Basic` credential, and a JSON Web Token;
 - the user name and password in an address, such as a proxy's;
 - and every secret the server holds, wherever it stands, under any name: the database's password, the mail server's
-  password and client secret, the proxy's password, each sign-in provider's client secret, and LogicalDOC's other
-  secrets in `context.properties`.
+  password and client secret, the proxy's password, each sign-in provider's client secret, each storage backend's S3
+  secret, and LogicalDOC's other secrets in `context.properties` and `context-override.properties`, each also without
+  any spaces around it.
 
 It can mask a harmless value that looks like a secret too, such as a path to a key store, whose name has *key* in it.
 A short secret the server holds, of 6 to 11 characters, is masked wherever it stands as a word of its own: a database
@@ -61,8 +62,8 @@ password that's a common word, such as the database's own name, masks that word 
 database a longer password.
 
 {{< callout type="warning" >}}
-A secret the server doesn't hold, under a name without those words, still shows in plain text, and so does a storage
-backend's S3 secret written into a variable under another name. Read the report before you send it.
+A secret the server doesn't hold, under a name without those words, still shows in plain text. Read the report before
+you send it.
 {{< /callout >}}
 
 ## In the Classic Interface

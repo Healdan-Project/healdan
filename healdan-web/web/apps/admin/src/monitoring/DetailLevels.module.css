@@ -55,6 +55,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Why a kept level isn't applied, under the part's name */
+.skipped {
+  display: block;
+  margin-top: var(--hd-space-1);
+  font-family: var(--hd-font);
+  color: var(--hd-text-secondary);
+}
+
 .muted {
   color: var(--hd-text-secondary);
 }

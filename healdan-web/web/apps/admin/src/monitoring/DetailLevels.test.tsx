@@ -55,7 +55,7 @@ describe("The Server Log's Detail Levels tab", () => {
   })
 
   it('lists only the parts changed, each with its level, what it shipped as and Reset, under the caution', async () => {
-    const { view } = await openLevels(logLevelRoutes([storageAtDebug, signinAtDebug, { logger: 'org.apache', level: 'WARN', shipped: null }]))
+    const { view } = await openLevels(logLevelRoutes([storageAtDebug, signinAtDebug, { logger: 'org.apache', level: 'WARN', shipped: null, skipped: null }]))
     await waitFor(() => expect(rows()).toHaveLength(3))
     expect(rows()).toEqual([
       ['com.logicaldoc.healdan.signin', 'Debug', 'Info', 'Reset'],
@@ -100,7 +100,7 @@ describe("The Server Log's Detail Levels tab", () => {
   })
 
   it('offers no Debug or Trace for a part whose name has no dot', async () => {
-    await openLevels(logLevelRoutes([{ logger: 'org', level: 'WARN', shipped: 'INFO' }]))
+    await openLevels(logLevelRoutes([{ logger: 'org', level: 'WARN', shipped: 'INFO', skipped: null }]))
     await waitFor(() => expect(rows()).toHaveLength(1))
     const level = within(table()).getByRole('combobox', { name: 'Level of org' }) as HTMLSelectElement
     expect([...level.options].map((option) => option.textContent)).toEqual(['Error', 'Warning', 'Info'])
@@ -121,7 +121,7 @@ describe("The Server Log's Detail Levels tab", () => {
     expect((within(dialog).getByRole('textbox', { name: /Part of the Server/ }) as HTMLInputElement).value).toBe('com.logicaldoc.healdan.signin')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a Part' })).toBeNull())
-    expect(levels.items()).toEqual([{ logger: 'com.logicaldoc.healdan.signin', level: 'DEBUG', shipped: 'INFO' }])
+    expect(levels.items()).toEqual([{ logger: 'com.logicaldoc.healdan.signin', level: 'DEBUG', shipped: 'INFO', skipped: null }])
     await waitFor(() => expect(rows()).toEqual([['com.logicaldoc.healdan.signin', 'Debug', 'Info', 'Reset']]))
     expect(within(main()).getByRole('tab', { name: 'Detail Levels (1 Changed)' })).toBeTruthy()
   })
@@ -167,12 +167,52 @@ describe("The Server Log's Detail Levels tab", () => {
   })
 
   it("says the server's sentence beside the list when a row's level is refused", async () => {
-    await openLevels(logLevelRoutes([{ logger: LEVEL_SECRET_PART, level: 'INFO', shipped: 'INFO' }]))
+    await openLevels(logLevelRoutes([{ logger: LEVEL_SECRET_PART, level: 'INFO', shipped: 'INFO', skipped: null }]))
     await waitFor(() => expect(rows()).toHaveLength(1))
     await userEvent.selectOptions(within(table()).getByRole('combobox', { name: `Level of ${LEVEL_SECRET_PART}` }), 'DEBUG')
     expect(await within(main()).findByText(LEVEL_SECRET_SENTENCE)).toBeTruthy()
     // The row shows the level the server holds
     expect(rows()).toEqual([[LEVEL_SECRET_PART, 'Info', 'Info', 'Reset']])
+  })
+
+  it('holds every row and Add a Part… while a change is on its way, so no two answers can cross', async () => {
+    const levels = logLevelRoutes([signinAtDebug, storageAtDebug])
+    let answer!: () => void
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    const put = levels['PUT /v1/admin/log/levels/*'] as (request: { params: string[]; body?: unknown }) => unknown
+    await openLevels({ ...levels, 'PUT /v1/admin/log/levels/*': async (request: { params: string[]; body?: unknown }) => held.then(() => put(request)) })
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    await userEvent.selectOptions(within(table()).getByRole('combobox', { name: 'Level of com.logicaldoc.healdan.signin' }), 'TRACE')
+    await waitFor(() => expect(within(table()).getByRole('combobox', { name: 'Level of com.logicaldoc.healdan.storage' }).matches(':disabled')).toBe(true))
+    expect((within(table()).getByRole('button', { name: 'Reset com.logicaldoc.healdan.storage' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(main()).getByRole('button', { name: 'Add a Part…' }) as HTMLButtonElement).disabled).toBe(true)
+    answer()
+    await waitFor(() => expect(within(table()).getByRole('combobox', { name: 'Level of com.logicaldoc.healdan.storage' }).matches(':disabled')).toBe(false))
+    expect(levels.items().find((one) => one.logger === 'com.logicaldoc.healdan.signin')?.level).toBe('TRACE')
+  })
+
+  it("lists a kept level the server now skips with the server's reason, and Reset removes it", async () => {
+    const skipped = { logger: LEVEL_SECRET_PART, level: 'DEBUG' as const, shipped: 'INFO', skipped: LEVEL_SECRET_SENTENCE }
+    const levels = logLevelRoutes([skipped])
+    await openLevels(levels)
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(rows()[0]?.[0]).toBe(`${LEVEL_SECRET_PART}Not in effect: ${LEVEL_SECRET_SENTENCE} Reset removes it.`)
+    await userEvent.click(within(table()).getByRole('button', { name: `Reset ${LEVEL_SECRET_PART}` }))
+    await waitFor(() => expect(levels.items()).toEqual([]))
+  })
+
+  it('says a part added at the level it already has was already there, as the server changes nothing', async () => {
+    const levels = logLevelRoutes([signinAtDebug])
+    await openLevels(levels)
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add a Part…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add a Part' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Part of the Server/ }), 'com.logicaldoc.healdan.signin')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText('com.logicaldoc.healdan.signin was already at Debug.')).toBeTruthy()
+    expect(screen.queryByText('com.logicaldoc.healdan.signin is now at Debug.')).toBeNull()
   })
 
   it('reads the tab from the address, leaving out anything else', () => {

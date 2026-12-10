@@ -6980,16 +6980,19 @@ paths:
         three dotted parts) are masked, every URL's user part is taken out
         (`scheme://user:secret@host` reads `scheme://host`), and every
         secret the server holds (the values masked by their names, the
-        configuration's secret settings, such as the database's and the
-        mail server's passwords, and each sign-in provider's client secret)
-        is masked wherever it stands. What none of these recognise still
+        configuration's secret settings, the override file's included,
+        such as the database's and the mail server's passwords, each
+        sign-in provider's client secret and each storage backend's S3
+        secret, each as stored and without spaces around it) is masked
+        wherever it stands, first and again last. What none of these recognise still
         shows: a secret under a name without those words that the server
         doesn't hold as one.
 
         A character in an environment row that would reorder, hide or
         break the page around it (a format character, such as a
-        right-to-left override, or a line or paragraph separator) is
-        written out as `\uXXXX`. `no-store`, as the report is.
+        right-to-left override or a tag character, or a line or paragraph
+        separator) is written out as `\uXXXX`, one outside the BMP as its
+        two surrogates. `no-store`, as the report is.
       tags: [Settings]
       responses:
         '200':
@@ -11011,7 +11014,7 @@ components:
       type: object
       description: A part whose detail level an administrator changed
       additionalProperties: false
-      required: [logger, level, shipped]
+      required: [logger, level, shipped, skipped]
       properties:
         logger:
           type: string
@@ -11026,8 +11029,18 @@ components:
             the nearest package's above it, else the root's, which **Reset**
             returns it to: usually one of `levels`, but the file can name
             another, such as `OFF` or `FATAL`; null when the server's
-            logging can't be read
+            logging, or its configuration's file, can't be read
           examples: [INFO]
+        skipped:
+          type: [string, 'null']
+          description: |
+            Why the level isn't applied, a sentence for the page; null when
+            it is. A level kept from before that the checks now refuse
+            (`DEBUG` or `TRACE` on a name with no dot, or a level that would
+            have the part write a secret, as the parts held can grow) is
+            skipped at each start and listed with this, so **Reset** can
+            remove it.
+          examples: [null]
     LogLevelName:
       type: string
       description: A level a part can be set to, quietest first; nothing quieter than Error

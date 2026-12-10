@@ -164,16 +164,21 @@ public class LogLevels {
 	}
 
 	/**
-	 * @return each part whose level an administrator changed, by name, with what it shipped as; a row that no longer
-	 *         passes the checks, which {@link #applyAll()} skipped, is left out
+	 * @return each part whose level an administrator changed, by name, with what it shipped as (null when the logging
+	 *         configuration's file can't be read); a row that no longer passes the checks but names a part and a level
+	 *         (Debug on a name with no dot, or a level that would have a part write a secret, as the list of those can
+	 *         grow), which {@link #applyAll()} skips, is listed with why, so it can be reset; one with a name or a level
+	 *         that isn't one is left out
 	 */
 	public List<LogLevel> changed() {
-		Map<String, Level> rows = rows(false);
+		List<Row> rows = read();
 		LoggerContext context = logging.get();
 		ShippedLevels shipped = context != null ? ShippedLevels.of(context.getConfiguration()) : null;
 		List<LogLevel> levels = new ArrayList<>();
-		rows.forEach((logger, level) -> levels.add(new LogLevel(logger, level.name(),
-				shipped != null ? shipped.level(logger).name() : null)));
+		for (Row row : rows)
+			if (row.skipped() == null || row.listed())
+				levels.add(new LogLevel(row.logger(), row.level().name(),
+						shipped != null && shipped.read() ? shipped.level(row.logger()).name() : null, row.skipped()));
 		return levels;
 	}
 
@@ -205,8 +210,11 @@ public class LogLevels {
 
 		synchronized (lock) {
 			String before = settings.get(PREFIX + name);
-			if (wantedLevel.name().equals(before))
+			if (wantedLevel.name().equals(before)) {
+				// Nothing to record, but applied again: an apply that failed after the row committed is tried anew
+				reload(false);
 				return;
+			}
 			AdminEvent event = new AdminEvent(AdminArea.MONITORING, CHANGED, TARGET_KIND, null, name,
 					Map.of("level", new Change(before, wantedLevel.name())));
 			Transactions.run(transactions, () -> {
@@ -287,30 +295,51 @@ public class LogLevels {
 	}
 
 	/**
-	 * @param warn whether to log a row skipped
-	 * @return the rows that pass the checks, by logger
+	 * A level row as read
+	 *
+	 * @param logger its logger's name, as the row has it
+	 * @param level its level, null for one that isn't one
+	 * @param skipped why it isn't applied, null if it is
+	 * @param listed whether the tab lists it: applied, or skipped with a name and a level it can show and reset
 	 */
-	private Map<String, Level> rows(boolean warn) {
-		Map<String, Level> rows = new TreeMap<>();
+	private record Row(String logger, Level level, String skipped, boolean listed) {
+	}
+
+	/** @return every level row, each with why it isn't applied, by name */
+	private List<Row> read() {
+		List<Row> rows = new ArrayList<>();
 		for (String key : settings.names(PREFIX)) {
 			String logger = key.substring(PREFIX.length());
 			String value = settings.get(key);
 			List<FieldRefusal.Field> refused = new ArrayList<>();
 			String name = checkName(logger, refused);
 			Level level = checkLevel(value, refused);
+			// A name and a level the tab can show and reset, whatever the checks below say
+			boolean listed = refused.isEmpty() && name.equals(logger);
 			if (refused.isEmpty())
 				checkReach(name, level, refused);
+			SecretLoggers.Secret secret = refused.isEmpty() ? SecretLoggers.refusing(name, level) : null;
 			String why = !refused.isEmpty() ? refused.get(0).message()
 					: !name.equals(logger) ? "its name has spaces around it"
-							: SecretLoggers.refusing(name, level) != null
-									? new LevelRevealsSecrets(name, SecretLoggers.refusing(name, level)).getMessage()
-									: null;
-			if (why != null) {
+							: secret != null ? new LevelRevealsSecrets(name, secret).getMessage() : null;
+			rows.add(new Row(logger, level, why, listed));
+		}
+		return rows;
+	}
+
+	/**
+	 * @param warn whether to log a row skipped
+	 * @return the rows that pass the checks, by logger
+	 */
+	private Map<String, Level> rows(boolean warn) {
+		Map<String, Level> rows = new TreeMap<>();
+		for (Row row : read()) {
+			if (row.skipped() != null) {
 				if (warn)
-					log.warn("The detail level kept for {} was skipped: {}", key, why);
+					log.warn("The detail level kept for {}{} was skipped: {}", PREFIX, row.logger(), row.skipped());
 				continue;
 			}
-			rows.put(name, level);
+			rows.put(row.logger(), row.level());
 		}
 		return rows;
 	}
@@ -393,7 +422,8 @@ public class LogLevels {
 		});
 		for (SecretLoggers.Secret secret : SecretLoggers.ALL) {
 			Level now = config.getLoggerConfig(secret.logger()).getLevel();
-			Level was = shipped.level(secret.logger());
+			// What it shipped as; where the file can't be read, the most it allows, not the root's Error
+			Level was = shipped.read() ? shipped.level(secret.logger()) : secret.most();
 			// More detailed than it allows and than it shipped as: back to what it shipped as
 			Level most = was.intLevel() > secret.most().intLevel() ? was : secret.most();
 			if (now.intLevel() > most.intLevel()) {

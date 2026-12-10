@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.admin.about;
 
+import java.lang.reflect.Field;
 import java.sql.DatabaseMetaData;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -13,7 +14,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -28,12 +31,14 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.healdan.admin.about.AboutInfo.Database;
 import com.logicaldoc.healdan.admin.about.AboutInfo.Java;
 import com.logicaldoc.healdan.admin.about.AboutInfo.Licence;
 import com.logicaldoc.healdan.admin.about.AboutInfo.Memory;
 import com.logicaldoc.healdan.admin.about.AboutInfo.OperatingSystem;
+import com.logicaldoc.healdan.admin.storage.StorageAdministration;
 import com.logicaldoc.healdan.branding.HealdanSystemInfo;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
@@ -196,7 +201,11 @@ public class AboutService {
 		variables.forEach((name, value) -> secret(secrets, name, value));
 		properties.forEach((name, value) -> secret(secrets, name, value));
 		ContextProperties config = Context.get().getConfig();
-		for (String name : config.stringPropertyNames())
+		// context.properties' own keys and context-override.properties', which ContextProperties keeps apart: a
+		// secret set only in the override file is one the server holds too
+		Set<String> names = new TreeSet<>(config.stringPropertyNames());
+		names.addAll(overrideNames(config));
+		for (String name : names)
 			if (EnvironmentMask.isSecretSetting(name)) {
 				// As it's written, and as LogicalDOC reads it: a _b64_ value (one with a line break) decoded, ${...}
 				// expanded
@@ -224,8 +233,30 @@ public class AboutService {
 				log.warn("About couldn't read the client secret of the sign-in provider {} to mask it: {}",
 						provider.id(), Texts.causes(e));
 			}
+		// The storage backends' S3 secrets, through healdan-storage's port, when it's there
+		for (StorageAdministration storage : StorageAdministration.ports())
+			try {
+				secrets.addAll(storage.secrets());
+			} catch (PersistenceException | RuntimeException e) {
+				log.warn("About couldn't read the storage backends' secrets to mask them: {}", Texts.causes(e));
+			}
 		secrets.removeIf(Objects::isNull);
 		return secrets;
+	}
+
+	/**
+	 * @return the keys context-override.properties sets, which {@link ContextProperties} keeps in a field of its own
+	 *         that no method lists; none if it can't be read
+	 */
+	private static Set<String> overrideNames(ContextProperties config) {
+		try {
+			Field field = ContextProperties.class.getDeclaredField("overrideProperties");
+			field.setAccessible(true);
+			return field.get(config) instanceof Properties overrides ? overrides.stringPropertyNames() : Set.of();
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			log.warn("About couldn't read context-override.properties' settings to mask them: {}", Texts.causes(e));
+			return Set.of();
+		}
 	}
 
 	private static void secret(List<String> secrets, String name, String value) {
@@ -242,19 +273,28 @@ public class AboutService {
 		if (text == null)
 			return null;
 		StringBuilder shown = null;
-		for (int i = 0; i < text.length(); i++) {
-			char c = text.charAt(i);
+		// By code point, so a format character outside the BMP (the tag characters, U+E0001 to U+E007F) is found too
+		for (int i = 0; i < text.length();) {
+			int c = text.codePointAt(i);
+			int next = i + Character.charCount(c);
 			if (isInvisible(c)) {
 				if (shown == null)
 					shown = new StringBuilder(text.length() + 8).append(text, 0, i);
-				shown.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+				writeOut(shown, c);
 			} else if (shown != null)
-				shown.append(c);
+				shown.append(text, i, next);
+			i = next;
 		}
 		return shown != null ? shown.toString() : text;
 	}
 
-	private static boolean isInvisible(char c) {
+	/** Writes the code point out as a backslash, {@code u} and four hex digits; one outside the BMP as its surrogates */
+	private static void writeOut(StringBuilder text, int c) {
+		for (char half : Character.toChars(c))
+			text.append(String.format(Locale.ROOT, "\\u%04x", (int) half));
+	}
+
+	private static boolean isInvisible(int c) {
 		int type = Character.getType(c);
 		return type == Character.FORMAT || type == Character.LINE_SEPARATOR
 				|| type == Character.PARAGRAPH_SEPARATOR;
@@ -291,19 +331,21 @@ public class AboutService {
 	 */
 	private static void line(StringBuilder text, String line) {
 		StringBuilder clean = new StringBuilder(line.length());
-		for (int i = 0; i < line.length(); i++) {
-			char c = line.charAt(i);
+		for (int i = 0; i < line.length();) {
+			int c = line.codePointAt(i);
+			int next = i + Character.charCount(c);
 			switch (c) {
 			case '\n' -> clean.append("\\n");
 			case '\r' -> clean.append("\\r");
 			case '\t' -> clean.append(' ');
 			default -> {
 				if (Character.isISOControl(c) || isInvisible(c))
-					clean.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+					writeOut(clean, c);
 				else
-					clean.append(c);
+					clean.append(line, i, next);
 			}
 			}
+			i = next;
 		}
 		text.append(clean).append('\n');
 	}

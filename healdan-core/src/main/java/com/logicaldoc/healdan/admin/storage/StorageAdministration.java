@@ -54,6 +54,17 @@ public interface StorageAdministration {
 	StorageOverview overview() throws PersistenceException;
 
 	/**
+	 * The S3 backends' secrets, opened, for Settings &gt; About to mask wherever else they stand (Admin app Stage 2
+	 * spec section 7.9): never shown, logged or recorded. A secret that doesn't open is left out.
+	 *
+	 * @return each S3 backend's secret
+	 * @throws PersistenceException error at data layer
+	 */
+	default List<String> secrets() throws PersistenceException {
+		return List.of();
+	}
+
+	/**
 	 * @param id a backend
 	 * @return what its edit form shows; empty if it doesn't exist, or while storage backends are off
 	 * @throws PersistenceException error at data layer
