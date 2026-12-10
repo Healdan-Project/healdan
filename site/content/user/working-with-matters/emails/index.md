@@ -90,7 +90,7 @@ When an email is filed, Healdan fills in its properties from the message:
 A matter holds each message once. Healdan tells one message from another by its Message-ID.
 
 - **Filing it again into the same matter is refused,** in any of its folders and however the message arrives:
-  uploaded in the browser, saved over WebDAV, sent through the API, copied, moved in from another matter, or restored
+  uploaded in the browser, sent through the API, copied, moved in from another matter, or restored
   from the trash, with a folder or on its own. The refusal names the copy the matter holds, for example "This message
   is already in 998.1 as #12345."
 - **Folders count the same way.** Copying a folder with its documents within the matter it's in is refused when it

@@ -6,6 +6,7 @@
 - **9.3.2.** Rechecked on 2026-10-26 against the 9.3.2 sync ([#80](https://github.com/Healdan-Project/healdan/pull/80), upstream `cfebaee9d`), which changed nothing this map records: the release number, Java 25 source, two stream leaks closed in `MailUtil` and `EMailSender`, a copiable anonymous URL and wider password fields.
 - **LogicalDOC's servers.** Updated on 2026-10-29: §6's rows after `StatsCollector`'s cover every call CE made to LogicalDOC, and the check that keeps new ones out.
 - **Permission gaps.** Updated on 2026-11-03: §6's rows for the settings RPCs, API keys, SOAP's root guard, folder ACL equality, the Environment tab, CMIS and the Healdan profile's attribute set are **Fixed**, and §6 adds what fixing them found.
+- **WebDAV, CMIS and REST removed.** Updated on 2026-12-10, when the Admin app's Stage 2 removed them ([spec](../superpowers/specs/2026-12-08-admin-stage-2-design.md) §9): §4.1 and §4.2 still describe CE's code, which ships, but every address under `/webdav`, `/service/cmis` and `/services` answers `404` in Healdan, and nothing reaches it.
 - **The sign-in page.** Updated on 2026-12-06, when Healdan's own sign-in page was built: §5.4 records that `login.jsp` is replaced, and which of CE's sign-in routes answer `404` now.
 - **Security RPCs.** Updated on 2026-11-03: §6's last rows record `SecurityServiceImpl`'s menu, user settings, blocked sign-in, geolocation, device and avatar RPCs, and `getUser`, all **Fixed**.
 - **Storage backends.** Updated on 2026-11-09, when "S3, and a storage backend per Store" was built: §3.2 records Healdan's `HealdanStorage` in place of `FSStore`, and CE's Stores screen, which a Healdan seed hides. The [plan](../superpowers/plans/2026-11-03-s3-storage-backends.md) has the rulings and follow-ups.
@@ -256,7 +257,7 @@ The document and folder details panels show only with menu `1685` (`Menu.DETAILS
 
 ### 4.1 REST
 
-- **Healdan's own API.** M2 added a JSON API at `/api/v1` (`healdan-api`), with device tokens that work only there, for Healdan's new clients. It's described by `healdan-api/src/main/resources/healdan/api/openapi.yaml`; see the [M2 spec](../superpowers/specs/2026-10-23-m2-api-foundation-design.md) and the docs site's Developer Guide, API page. Everything below is CE's REST, which stays as it is.
+- **Healdan's own API.** M2 added a JSON API at `/api/v1` (`healdan-api`), with device tokens that work only there, for Healdan's new clients. It's described by `healdan-api/src/main/resources/healdan/api/openapi.yaml`; see the [M2 spec](../superpowers/specs/2026-10-23-m2-api-foundation-design.md) and the docs site's Developer Guide, API page. Everything below is CE's REST. **Healdan removed it on 2026-12-10** (Admin app Stage 2 spec §9.1): `healdan-core`'s `RestRemover` removes its `jaxrs:server` definitions before any is made, and `GoneServicesFilter` answers every address under `/services` `404`, so none of what follows is reachable. The code and the `/services` servlet still ship.
 - **Where it lives.**
   - Interfaces: `logicaldoc-webservice/.../rest/*.java`.
   - Implementations: `rest/endpoint/Rest*Service`, each extending its `Soap*Service`.
@@ -298,6 +299,8 @@ The document and folder details panels show only with menu `1685` (`Menu.DETAILS
 - **Reusable as they are:** `/download`, `/convertpdf`, `/thumbnail`, `/display`, `/download-attachment` and `/upload` all accept `sid` through `SessionFilter`.
 
 ### 4.2 WebDAV and CMIS
+
+**Healdan removed both on 2026-12-10** (Admin app Stage 2 spec §9.1): `healdan-core`'s `GoneServicesFilter` answers every address under `/webdav` and `/service/cmis` `404` before their servlets run, and `FixedSettings` sets `webdav.enabled` and `cmis.enabled` false at each start. What follows is CE's code, which still ships.
 
 - **WebDAV** (`logicaldoc-webdav`, Jackrabbit, `/webdav/*`).
   - Basic auth.

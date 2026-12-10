@@ -45,7 +45,7 @@ The list can also show **First Name**, **Last Name** and **Email**: tick them wi
 [Columns](../the-admin-app/#columns)).
 
 **Last Sign-In counts a device's sign-ins too.** It's when a session was last opened for the person, however they
-signed in: the sign-in page, a sign-in provider, WebDAV or an API key, or a device such as Healdan Helper, which opens
+signed in: the sign-in page, a sign-in provider or an API key, or a device such as Healdan Helper, which opens
 a new session whenever its last one has timed out. So someone whose helper is in steady use has a recent Last Sign-In
 even if they haven't typed their password for weeks. **Never** is an account nobody has signed in to yet, such as one
 New User has just made.
@@ -288,7 +288,7 @@ Sign-In page's [Unlinking](../sign-in/#unlinking).
 
 **Sign Out Everywhere** signs the person out of everything at once, after asking, "Sign Ann Lee Out Everywhere?":
 every device signed in as them is signed out, and every session they opened is closed, however it was opened: the web
-page's, the Classic Interface's, WebDAV's, an API key's or a device's, and one they opened in another account's name,
+page's, the Classic Interface's, an API key's or a device's, and one they opened in another account's name,
 as an [allowed impersonator](../../user/getting-started/your-profile-and-password/#allowed-impersonators). Each app and
 device is signed out at its next request. Healdan then says what it did, as "Signed Ann Lee out: 2 sessions closed, 1
 device signed out", or "Ann Lee was signed in nowhere".

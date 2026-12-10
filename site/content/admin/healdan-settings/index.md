@@ -40,7 +40,7 @@ Interface's **Document metadata → Templates**: see Properties for why.
 
 A device that signs in through the API, such as Healdan Helper on a Mac, keeps a token instead of the password. (The
 Office add-ins and the LibreOffice extension hold no token: they work through the helper.) The token works only in the
-API: LogicalDOC's web services refuse it. A person's own **Signed-in Devices**, in their menu in the User app, lists
+API: LogicalDOC's own addresses refuse it. A person's own **Signed-in Devices**, in their menu in the User app, lists
 their sign-ins and revokes each one. An administrator sees the same list on the person's page in the Admin app, under
 **Users**, and revokes any of them with **Revoke**: see [Devices](../users-and-groups/#devices). How long a device's
 sign-in lasts, unused and at most, is set on [Passwords and Sessions](../settings/passwords-and-sessions/#sessions-and-devices).
@@ -71,8 +71,7 @@ refused for it: use **Sign Out Everywhere**. Its API keys never sign in, so ther
 
 ## The Sign-In Throttle
 
-Healdan limits wrong passwords on every way into it: the web page, the API, WebDAV, CMIS and LogicalDOC's web
-services.
+Healdan limits wrong passwords on every way into it: the web page and the API.
 
 - **Five wrong passwords in a row for one username** block that username for 15 minutes, wherever the attempts
   come from.

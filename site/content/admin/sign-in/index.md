@@ -205,15 +205,13 @@ Sign-In](../users-and-groups/#adding-someone-before-their-first-provider-sign-in
 Linking an account, or making one, turns it into a provider account:
 
 - **It has no password.** Healdan removes it, and refuses to store one by any route: Change Password, **Lost your
-  password?**, the user editor, the Admin app's **Reset Password** and LogicalDOC's web services. So no password
-  signs it in: not the sign-in page's form, WebDAV, CMIS or the web services. See
-  [Known Limitations](../../install/known-limitations/).
+  password?**, the user editor and the Admin app's **Reset Password**. So no password signs it in: not the sign-in
+  page's form, nor a program's sign-in to the API. See [Known Limitations](../../install/known-limitations/).
 - **Its LogicalDOC API keys are deleted,** as a key would let it in without the provider. A key made afterwards,
   under the person icon's **Security → API Keys**, never signs in.
-- **Its open sessions are closed,** in the web page, WebDAV, CMIS and the web services, however they were opened:
-  with its password, with its keys, or by another account's key impersonating it. So are those its person opened in
-  another account's name, as an allowed impersonator. Only the sign-in through the provider that linked it stays
-  signed in.
+- **Its open sessions are closed,** however they were opened: with its password, with its keys, or by another
+  account's key impersonating it. So are those its person opened in another account's name, as an allowed
+  impersonator. Only the sign-in through the provider that linked it stays signed in.
 - **Its Healdan Helpers signed in with the old password are signed out,** and ask the person to sign in again,
   through the provider.
 - **Everything else stays:** its user id, and with it its documents, check-outs, history, My Matters, favourites

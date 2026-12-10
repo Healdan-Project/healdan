@@ -74,7 +74,7 @@ Healdan's version and the installation ID.
 | Tab | What it shows |
 |---|---|
 | General | how much disk space each part of the repository takes, how many documents and pages are indexed, waiting or in the Trash, and how many folders there are. The [Statistics Collector](../scheduled-tasks/) counts them every 12 hours: **Last update** says when, and a new install shows nothing until it has first run |
-| Sessions | everyone signed in to the web page or the web services, with when they signed in. The Admin app's [Signed In](../../monitoring/signed-in/) lists them too |
+| Sessions | everyone signed in, in a browser or on a device, with when they signed in. The Admin app's [Signed In](../../monitoring/signed-in/) lists them too |
 | Plugins | the parts Healdan is built from, with their versions, as About's **Parts** tab lists them |
 | Run level | which of LogicalDOC's features run, such as saving history and running tasks. Leave it on **Default** |
 | Log | the server's log, `dms.log`, with **Download the logs**, and the level each part of the server logs at |

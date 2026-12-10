@@ -9,6 +9,13 @@ describe features or settings it doesn't have yet.
 {{< /callout >}}
 
 {{< callout type="warning" >}}
+**Since December 2026, WebDAV drives, CMIS clients, scripts written for LogicalDOC's REST web services and links that
+signed in anonymously stop working,** and only administrators can read or write notes on documents. See
+[WebDAV, CMIS and LogicalDOC's Web Services, Gone](#webdav-cmis-and-logicaldocs-web-services-gone) before you
+upgrade.
+{{< /callout >}}
+
+{{< callout type="warning" >}}
 **An install still on MariaDB** moves its data to PostgreSQL before it upgrades: see
 [Moving from MariaDB to PostgreSQL](../moving-from-mariadb/), whose first section says how to tell. Upgrading as
 below without moving stops as the app starts, and changes nothing.
@@ -40,7 +47,7 @@ major version of PostgreSQL is another matter: see
 
 - **Your data stays.** The volumes are kept.
 - **New default settings are added** to your `context.properties` when the app starts. Values you already have
-  aren't changed, apart from four kinds:
+  aren't changed, apart from five kinds:
   - the release number and copyright years (`product.release` and `product.year`), which the new image updates;
   - a setting still holding an older image's default that the new image replaces. If you changed it yourself, your
     value stays. So far that's `cachecontrol`, which tells browsers how long to keep Healdan's files;
@@ -52,7 +59,10 @@ major version of PostgreSQL is another matter: see
     the file holds, so changing it yourself does nothing. Until November 2026 it was LogicalDOC's. The first start
     after the upgrade that changes it moves nothing: the files stay in the repository volume, where Healdan's
     storage reads them. Healdan sets three more on every start the same way: `jdbc.driver`, `jdbc.dbms` and
-    `hibernate.dialect`, which name PostgreSQL.
+    `hibernate.dialect`, which name PostgreSQL;
+  - the switches for WebDAV, CMIS, LogicalDOC's web services, anonymous sign-in and geolocation, which Healdan turns
+    off on every start, and the events LogicalDOC's history records, which it sets to all. See
+    [Settings Healdan Sets at Every Start](../../admin/system/webdav-cmis-and-web-services/#settings-healdan-sets-at-every-start).
 - **Browsers load the new interface** the next time they open Healdan. A tab left open during the upgrade keeps the
   old one until it's reloaded.
 - **The User app arrives,** Healdan's browser app at `/app/`. Signing in lands there from now on, by password or
@@ -76,6 +86,28 @@ major version of PostgreSQL is another matter: see
 - **LogicalDOC's tables aren't.** A change to them is made by hand, before the new version's first start: see
   [Changes to LogicalDOC's Tables](#changes-to-logicaldocs-tables). If one is missing, the app stops as it starts,
   and its log names the tables and columns the database lacks.
+
+## WebDAV, CMIS and LogicalDOC's Web Services, Gone
+
+Since December 2026, Healdan has no WebDAV, no CMIS and none of LogicalDOC's web services, with no setting to bring
+them back. From the first start after the upgrade:
+
+- **WebDAV drives stop working.** A drive mapped or mounted from `/webdav` finds nothing there. People edit documents
+  in Word, Excel, PowerPoint and LibreOffice through the [Healdan Helper](../office-integration/), and browse and
+  upload in the User app.
+- **CMIS clients stop working,** at `/service/cmis`.
+- **Scripts and programs written for LogicalDOC's REST web services stop working,** under `/services/rest`, however
+  they signed in: a password, a LogicalDOC API key or a session. Write them again for Healdan's
+  [API](../../developer/api/).
+- **Links that signed in anonymously go to the sign-in page.** Healdan turns LogicalDOC's anonymous sign-in off at every
+  start. Shared links still work.
+- **Notes on documents are for administrators only.** They're read and written only in the Classic Interface, which
+  only administrators can open: the REST web services were the last way anyone else had.
+
+Every address under `/webdav`, `/service/cmis` and `/services` answers `404`, signed in or not, without asking for a
+password. Tell the people who use them before you upgrade. Nothing changes in the database, so there's nothing to do
+by hand. [WebDAV, CMIS and Web Services](../../admin/system/webdav-cmis-and-web-services/) says what to use instead,
+and which of LogicalDOC's settings Healdan sets at every start.
 
 ## The Build Needs AVX2, Since the User App
 
@@ -404,11 +436,12 @@ Since December 2026, once the User app copies, zips, restores versions and chang
 - **What only the Classic Interface did is gone for them:** a document's history, notes, sharing, their profile and
   messages, search folders, locking, and tags. The User Guide's
   [The Classic Interface](../../user/the-classic-interface/#what-isnt-in-the-app) lists them for your people.
-- **Everything else stays:** the User app, Healdan Helper and the Office add-ins, WebDAV, CMIS, LogicalDOC's web
-  services, shared links, and the links in notification emails.
+- **Everything else stays:** the User app, Healdan Helper and the Office add-ins, shared links, and the links in
+  notification emails. WebDAV, CMIS and LogicalDOC's web services stayed too, until they went later in December 2026:
+  see [WebDAV, CMIS and LogicalDOC's Web Services, Gone](#webdav-cmis-and-logicaldocs-web-services-gone).
 
 It changes something only for people outside `admin` who used the Classic Interface: those in LogicalDOC's own
 groups (`author`, `guest`, `poweruser` and `publisher`), `poweruser`'s Administration screens included, and
-LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin app found it empty already, as their
+LogicalDOC's anonymous sign-in, if it was turned on, which Healdan now turns off at every start. People made in the Admin app found it empty already, as their
 groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
 nothing to do by hand.
