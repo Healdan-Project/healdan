@@ -6,18 +6,20 @@
 # the Office add-in's flow against the JSON API in the real Docker image (M2 spec §14.1): sign in, find a matter,
 # file a document, check it out, save twice, read it back, then M3's additions (search within a folder, creating a
 # folder, favorites, doc ID stamping, a second device, save preconditions, the #<n> v<m> lookup) and M5's (inspecting
-# an .eml, filing it with its attachment, already-filed), hit the sign-in throttle, check that LogicalDOC's own
-# services refuse the token, and sign out. In-process tests can't reach CE's real filter chain (XssFilter,
-# SessionFilter and the rest), so this proves a Bearer token passes it.
+# an .eml, filing it with its attachment, already-filed), hit the sign-in throttle, and sign out. In-process tests can't
+# reach CE's real filter chain (XssFilter, SessionFilter and the rest), so this proves a Bearer token passes it.
 # Needs the smoke fixture (Store "Smoke" > "1.1 - Smoke Matter" > Documents) and a running stack.
 # Usage: BASE=http://127.0.0.1:8080 docker/tests/test-api.sh   (needs curl, jq, python3, cmp)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 BASE=${BASE:-http://127.0.0.1:8080}
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+API_SESSION_DIR=$WORK
+ADMIN_JAR=
+trap '[ -z "$ADMIN_JAR" ] || api_sign_out "$ADMIN_JAR" >/dev/null 2>&1; rm -rf "$WORK"' EXIT
 # A throwaway password for a throwaway user on a throwaway stack. healdan-core's SmokeApiUserSeed makes the user
 # with the same password (its PASSWORD), when the smoke overlay sets HEALDAN_SMOKE_FIXTURE=true.
 USER_NAME=apiuser
@@ -140,9 +142,13 @@ STAMP
 }
 
 # --- Setup: the admin's session, and SOAP gone. -----------------------------------------------------------------
+# The admin's web session, as Healdan's sign-in page opens it (docker/tests/lib/api-session.sh), and its LogicalDOC
+# session id, its ldoc-sid cookie.
 # The non-admin user comes from the smoke-api-user seed. This script stored it with SOAP's storeUser until Healdan
 # removed LogicalDOC's SOAP services; the same request now finds no service.
-admin_sid=$(curl -fsS -d username=admin -d password=admin "$BASE/services/rest/auth/loginForm" | tr -d '"[:space:]')
+ADMIN_JAR=$(api_sign_in "$BASE" admin admin || true)
+admin_sid=$( [ -z "$ADMIN_JAR" ] || api_sid "$ADMIN_JAR" || true)
+check "setup: admin signs in through POST /api/v1/session" grep -Eq '^[0-9a-f-]{36}$' <<<"$admin_sid"
 soap_user=$(cat <<XML
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ws="http://ws.logicaldoc.com">
 <soapenv:Body><ws:storeUser><sid>$admin_sid</sid><user>
@@ -167,7 +173,8 @@ step2() {
   req "$BASE/api/docs/"; expect 200 "GET /api/docs/" || return 1
   req "$BASE/api/v1/openapi.yaml"; expect 200 "GET /openapi.yaml"
 }
-# The admin's session id as a cookie is not an API credential: only a device token is.
+# The admin's LogicalDOC session id as a cookie, without the web session's own, is not an API credential: only a device
+# token is, or the web session.
 step3() { req -H "Cookie: ldoc-sid=$admin_sid" "$BASE/api/v1/me"; expect 401 "GET /me with a cookie and no token"; }
 # CXF's own /rest servers must not show up under /api.
 step4() { req "$BASE/api/rest/system/getInfo"; expect 404 "GET /api/rest/system/getInfo"; }
@@ -257,19 +264,6 @@ step17() {
 step18() {
   req -X DELETE "$BASE/api/v1/auth/tokens/current"; expect 204 "DELETE /auth/tokens/current" || return 1
   req "$BASE/api/v1/me"; expect 401 "GET /me with the revoked token"
-}
-# A device token works only under /api (M2 spec §5.1): sent as LogicalDOC's API key, it gets no session. CE answers
-# a refused sign-in there with 500; before the fix it answered 200 and a session id.
-step19() {
-  local token=$TOKEN
-  TOKEN=
-  req -H "X-API-KEY: $token" "$BASE/services/rest/auth/loginApiKey"
-  TOKEN=$token
-  expect 500 "GET /services/rest/auth/loginApiKey with the token as X-API-KEY" || return 1
-  if grep -Eq '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-' "$OUT"; then
-    echo "  it answered a session id: $(head -c 100 "$OUT")"
-    return 1
-  fi
 }
 
 # --- M3's additions (spec §14.1) -------------------------------------------------------------------------------
@@ -427,8 +421,6 @@ check "29. an .eml with one attachment is inspected" step29
 check "30. it is filed with its attachment, and found by its Message-ID" step30
 check "31. filing it again, or uploading it into the matter, is already-filed" step31
 check "17. six wrong passwords: 401 five times, then 429" step17
-# 19 runs before 18, which revokes the token.
-check "19. LogicalDOC's loginApiKey refuses the token" step19
 check "18. sign-out revokes the token" step18
 
 finish

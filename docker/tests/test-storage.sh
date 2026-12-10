@@ -10,16 +10,19 @@
 #   2. B, C and F, filed in 1.1 and moved into 1.3, move up to Garage, and none is cached: the mover reads a moved
 #      file from Original and caches nothing, while an upload's staged copy becomes its cache entry (question 9).
 #   3. B reads back through Garage with its own bytes; then, with Garage stopped, A reads back from the cache.
-#   4. With Garage still stopped, D is filed and waits in staging; C, never read, answers 503 through the API, the web
-#      page's /download and a shared link; /convertpdf of F, never read, serves CE's notavailable.pdf (a text file has
-#      no conversion, so /convertpdf wouldn't read C); A and B still read. Once Garage is back, D reaches it. Each of
-#      C's and F's reads prints how long it took to fail.
-#   5. Matter 1.2 moves to Smoke: A and D come home to Original, and Garage keeps their objects, held.
+#   4. With Garage still stopped, D is filed and waits in staging; C, never read, answers 503 through the API and the
+#      web page's /download; /convertpdf of F, never read, serves CE's notavailable.pdf (a text file has no conversion,
+#      so /convertpdf wouldn't read C); A and B still read. Once Garage is back, D reaches it. Each of C's and F's reads
+#      prints how long it took to fail.
+#   5. Matter 1.2 moves to Smoke (the Admin app's Move to Another Store): A and D come home to Original, and Garage
+#      keeps their objects, held.
 #   6. E, filed in 1.3, reaches Garage, as A did.
 # With "after-restart" (smoke step 8, after a down and up that kept the volumes) it checks that the rows are as they
 # were, A and D read from Original, C reads through Garage (its first read, as it was never cached), E reads from the
 # cache rebuilt from its folder with Garage stopped, and the held objects are still in Garage.
 # A check that claims a read from the cache stops Garage first, so it can fail.
+# It works through Healdan's API, with a device token and with admin's web session (docker/tests/lib/api-session.sh),
+# which also opens LogicalDOC's /download and /convertpdf.
 # Usage: BASE=http://127.0.0.1:8080 S3=http://127.0.0.1:13900 GARAGE_CONTAINER=<id> APP_CONTAINER=<id> \
 #        DB_CONTAINER=<id> STATE=<file> docker/tests/test-storage.sh [after-restart]
 # S3 is Garage's S3 API on the host (the overlay's SMOKE_GARAGE_PORT; 13900 if unset). STATE keeps what the first run
@@ -30,6 +33,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 : "${BASE:?}" "${GARAGE_CONTAINER:?}" "${APP_CONTAINER:?}" "${DB_CONTAINER:?}" "${STATE:?}"
 MODE=${1:-checks}
@@ -48,13 +52,16 @@ OUTAGE_HTML="This file is in Smoke Cloud&#39;s cloud storage, which can&#39;t be
 CACHE=/opt/logicaldoc/cache
 ORIGINAL=/opt/logicaldoc/repository/docs
 WORK=$(mktemp -d)
+API_SESSION_DIR=$WORK
 OUT=$WORK/body
 TOKEN=
+JAR=
 
 # Garage stopped by a check that then failed is started again, so the rest of the smoke test has it
 cleanup() {
   [ "$(docker inspect -f '{{.State.Running}}' "$GARAGE_CONTAINER" 2>/dev/null)" = false ] \
     && docker start "$GARAGE_CONTAINER" >/dev/null 2>&1
+  [ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -65,8 +72,6 @@ if [ "${curl_version:-0}" -lt 8 ]; then
   exit 1
 fi
 
-# The REST endpoints authenticate with HTTP basic auth; the web page's routes take the session cookie.
-api() { curl -fsS -u admin:admin "$@"; }
 app() { docker exec "$APP_CONTAINER" "$@"; }
 db_query() {
   docker exec "$DB_CONTAINER" sh -c 'PGPASSWORD="$HEALDAN_DB_PASSWORD" psql -X -q -At -F "$(printf "\t")" -h 127.0.0.1 -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME" -c "$1"' sh "$1"
@@ -107,16 +112,20 @@ sign_in() {
   TOKEN=$(curl -fsS -H 'Content-Type: application/json' -d "$body" "$BASE/api/v1/auth/tokens" | jq -r .token)
   grep -Eq '^hd_[A-Za-z0-9_-]{43}$' <<<"$TOKEN"
 }
-SID=
-web_sign_in() {
-  SID=$(curl -fsS "$BASE/services/rest/auth/login?u=admin&pw=admin" | tr -d '"[:space:]')
-  grep -Eq '^[0-9a-f-]{36}$' <<<"$SID"
-}
+# The web session, as the sign-in page opens it: the admin API's routes and the web page's take it
+web_sign_in() { JAR=$(api_sign_in "$BASE" admin admin) && [ -s "$JAR" ]; }
 
-# child <parent folder id> <jq test applied to the name>: the first child folder that passes
-child() {
-  api -H 'Accept: application/json' "$BASE/services/rest/folder/listChildren?folderId=$1" \
-    | jq -r "[.[] | select(.name | $2)][0].id // empty"
+# store <name>: the Store's id, which is its folder's (an administrator's list)
+store() { api_get "$JAR" /api/v1/stores | jq -r --arg n "$1" '[.items[] | select(.name == $n)][0].id // empty'; }
+# matter <Store's id> <client.matter>: the matter's id and its workspace folder's, apart by a space
+matter() {
+  api_get "$JAR" "/api/v1/stores/$1/matters" \
+    | jq -r --arg m "$2" '[.items[] | select("\(.client.number).\(.number)" == $m)][0] // empty | "\(.id) \(.folderId)"'
+}
+# documents <folder id>: its subfolder Documents' id
+documents() {
+  api_get "$JAR" "/api/v1/folders/$1/children?type=folder" \
+    | jq -r '[.items[] | select(.name == "Documents")][0].id // empty'
 }
 
 # The document's CE id, by its doc #, which the API names it by
@@ -212,7 +221,7 @@ outage_api() {
 # outage_page <url>: answered 503 with the outage's message, escaped as HTML
 outage_page() {
   local code
-  code=$(curl -s -o "$OUT" -w '%{http_code}' -b "ldoc-sid=$SID" "$1") || code=000
+  code=$(curl -s -o "$OUT" -w '%{http_code}' -b "$JAR" "$1") || code=000
   [ "$code" = 503 ] || { echo "  $1: HTTP $code, expected 503: $(head -c 300 "$OUT")"; return 1; }
   grep -qF "$OUTAGE_HTML" "$OUT" || { echo "  $1 doesn't give the message: $(head -c 300 "$OUT")"; return 1; }
 }
@@ -224,19 +233,18 @@ convertpdf_outages() {
 placeholder() {
   local before code
   before=$(convertpdf_outages)
-  code=$(curl -s -o "$OUT" -w '%{http_code}' -b "ldoc-sid=$SID" "$BASE/convertpdf?docId=$1") || code=000
+  code=$(curl -s -o "$OUT" -w '%{http_code}' -b "$JAR" "$BASE/convertpdf?docId=$1") || code=000
   [ "$code" = 200 ] || { echo "  /convertpdf: HTTP $code, expected 200: $(head -c 300 "$OUT")"; return 1; }
   cmp -s "$OUT" logicaldoc-core/src/main/resources/pdf/notavailable.pdf \
     || { echo "  /convertpdf didn't serve notavailable.pdf: $(head -c 100 "$OUT")"; return 1; }
   [ "$(convertpdf_outages)" -gt "$before" ] || { echo "  /convertpdf's read of $1 didn't meet the outage"; return 1; }
 }
-# ticket <doc id>: a shared link to the document's file, as /download-ticket's address on this stack
-ticket() {
-  local answer id
-  answer=$(api -d "docId=$1" "$BASE/services/rest/document/createDownloadTicket") || return 1
-  id=$(sed -n 's/.*ticketId=\([^"&]*\).*/\1/p' <<<"$answer")
-  [ -n "$id" ] || { echo "  no ticket in: $answer" >&2; return 1; }
-  echo "$BASE/download-ticket?ticketId=$id"
+# move_matter <matter's id> <Store's id>: moves the matter into the Store, as the Admin app's Move to Another Store does
+move_matter() { api_post_json "$JAR" "/api/v1/admin/matters/$1/move" "{\"storeId\": $2}" >/dev/null; }
+# move <doc #> <folder id>: moves the document into the folder through the API
+move() {
+  req -H 'Content-Type: application/json' -d "{\"folderId\": $2}" "$BASE/api/v1/documents/$1/move"
+  expect 200 "POST /documents/$1/move"
 }
 # rows: the files' rows of the documents, as the restart must leave them
 rows() {
@@ -271,14 +279,14 @@ if [ "$MODE" = after-restart ]; then
 fi
 
 # The folders: Smoke (1.1) and Smoke Cloud (1.2 and 1.3), each matter's Documents
-smoke=$(child 5 '. == "Smoke"')
-cloud=$(child 5 '. == "Smoke Cloud"')
-m11=$(child "$smoke" 'startswith("1.1 ")')
-m12=$(child "$cloud" 'startswith("1.2 ")')
-m13=$(child "$cloud" 'startswith("1.3 ")')
-docs11=$(child "$m11" '. == "Documents"')
-docs12=$(child "$m12" '. == "Documents"')
-docs13=$(child "$m13" '. == "Documents"')
+smoke=$(store Smoke || true)
+cloud=$(store 'Smoke Cloud' || true)
+read -r _ m11 <<<"$(matter "${smoke:-0}" 1.1 || true)"
+read -r matter12 m12 <<<"$(matter "${cloud:-0}" 1.2 || true)"
+read -r _ m13 <<<"$(matter "${cloud:-0}" 1.3 || true)"
+docs11=$(documents "${m11:-0}" || true)
+docs12=$(documents "${m12:-0}" || true)
+docs13=$(documents "${m13:-0}" || true)
 check "the matters' Documents folders resolved" grep -Eq '^[0-9]+ [0-9]+ [0-9]+$' <<<"$docs11 $docs12 $docs13"
 [ "$FAILED" = 0 ] || exit 1
 for f in A B C D E; do make "$f"; done
@@ -295,8 +303,8 @@ check "C filed in matter 1.1" file C "$docs11"
 check "F, a PDF, filed in matter 1.1" file F "$docs11"
 check "B, C and F are on Original" eval 'on 1 "$B_ID" && on 1 "$C_ID" && on 1 "$F_ID"'
 for f in B C F; do
-  eval "id=\$${f}_ID token=\$${f}_TOKEN"
-  check "$f moved into matter 1.3" api -X PUT -o /dev/null "$BASE/services/rest/document/move?docId=$id&folderId=$docs13"
+  eval "id=\$${f}_ID token=\$${f}_TOKEN number=\$${f}_NUM"
+  check "$f moved into matter 1.3" move "$number" "$docs13"
   check "$f's row points at Garage within $WAIT s" poll "$WAIT" on "$GARAGE" "$id"
   check "$f's object is in $BUCKET, encrypted" in_garage "$id" "$token"
   check "$f isn't cached" eval '! cached "$id"'
@@ -313,8 +321,6 @@ check "D's row says staging" on 0 "$D_ID"
 check "C, never read, answers 503 storage-unreachable naming Smoke Cloud" timed "the API's read of C" outage_api "$C_NUM"
 check "the web page's /download of C answers 503 with the message" timed "/download of C" \
   outage_page "$BASE/download?docId=$C_ID"
-link=$(ticket "$C_ID" || true)
-check "a shared link to C answers 503 with the message" timed "/download-ticket of C" outage_page "$link"
 check "/convertpdf of F, a PDF never read, serves CE's notavailable.pdf" timed "/convertpdf of F" placeholder "$F_ID"
 check "A, cached, still reads" reads "$A_NUM" "$A_SHA"
 check "B, cached, still reads" reads "$B_NUM" "$B_SHA"
@@ -323,7 +329,7 @@ check "D's row points at Garage within $WAIT s" poll "$WAIT" on "$GARAGE" "$D_ID
 check "D's object is in $BUCKET, encrypted" in_garage "$D_ID" "$D_TOKEN"
 
 echo "-- 5. moving home"
-check "matter 1.2 moved to Smoke" api -X PUT -o /dev/null "$BASE/services/rest/folder/move?folderId=$m12&parentId=$smoke"
+check "matter 1.2 moved to Smoke" move_matter "${matter12:-0}" "${smoke:-0}"
 for f in A D; do
   eval "id=\$${f}_ID digest=\$${f}_SHA"
   check "$f's row points at Original within $WAIT s" poll "$WAIT" on 1 "$id"

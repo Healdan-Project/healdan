@@ -10,30 +10,33 @@
 # - a conversion fetches no linked content and runs no macro (a probe listener in the app container must stay silent);
 # - a broken file fails cleanly, leaving no LibreOffice process;
 # - tini, PID 1, reaps orphaned processes.
-# Usage: BASE=http://127.0.0.1:8080 FOLDER_ID=<id> DOC_PATH=<the folder's percent-encoded path> SID=<session id>
-#        APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-previews.sh   (needs curl, jq, python3 and docker)
+# It files through Healdan's API and reads the previews from LogicalDOC's servlets, on admin's web session.
+# Usage: BASE=http://127.0.0.1:8080 FOLDER_ID=<id> APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-previews.sh
+#        (needs curl, jq, python3 and docker)
 # docker/smoke-test.sh runs it as step 5b.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
-: "${BASE:?}" "${FOLDER_ID:?}" "${DOC_PATH:?}" "${SID:?}" "${APP_CONTAINER:?}" "${DB_CONTAINER:?}"
+: "${BASE:?}" "${FOLDER_ID:?}" "${APP_CONTAINER:?}" "${DB_CONTAINER:?}"
 TIMEOUT=${PREVIEW_TIMEOUT:-120}
 STARTED=$SECONDS
 PROBE_PORT=18999
 MARKER=/tmp/healdan-macro-ran
 WORK=$(mktemp -d)
+API_SESSION_DIR=$WORK
+JAR=
 
 cleanup() {
   docker exec "$APP_CONTAINER" sh -c \
     'kill "$(cat /tmp/probe.pid 2>/dev/null)" 2>/dev/null; rm -rf /tmp/probe /tmp/probe.log /tmp/probe.pid' \
     >/dev/null 2>&1 || true
+  [ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 
-# The REST endpoints authenticate with HTTP basic auth; /convertpdf takes the session cookie.
-api() { curl -fsS -u admin:admin "$@"; }
 app() { docker exec "$APP_CONTAINER" "$@"; }
 db_query() {
   docker exec "$DB_CONTAINER" sh -c 'PGPASSWORD="$HEALDAN_DB_PASSWORD" psql -X -q -At -F "$(printf "\t")" -h 127.0.0.1 -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME" -c "$1"' sh "$1"
@@ -212,6 +215,12 @@ PY
 
 echo "target: $BASE, folder $FOLDER_ID, timeout ${TIMEOUT}s"
 
+# Admin's web session (docker/tests/lib/api-session.sh), which files through the API and opens /convertpdf and
+# /thumbnail
+JAR=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in through POST /api/v1/session" test -n "$JAR"
+[ "$FAILED" = 0 ] || exit 1
+
 # The probe: a web server as uid 1000, LibreOffice's user, on the loopback interface LibreOffice would fetch from.
 # Its log must show a request it was sent on purpose, or "no request logged" would prove nothing.
 probe_ready() { # [path]: the request to send, healdan-probe-ready by default
@@ -233,11 +242,15 @@ app rm -f "$MARKER"
 check "probe listening and logging requests" probe_ready
 [ "$FAILED" = 0 ] || exit 1
 
-# upload <fixture> <name>: prints the new document id.
+# upload <fixture> <name>: files it through the API, and prints the new document's LogicalDOC id, by its doc #, which
+# the database, /convertpdf and /thumbnail name it by
 upload() {
-  api -H 'Accept: application/json' -F "folderId=$FOLDER_ID" -F "filename=$2" -F "filedata=@$WORK/$1" \
-    "$BASE/services/rest/document/upload"
+  local number
+  number=$(api_upload "$JAR" "$FOLDER_ID" "$WORK/$1" "$2") || return 1
+  db_query "select ld_id from ld_document where ld_customid = '$number' and ld_deleted = 0"
 }
+# number <id>: the document's doc #, which the API names it by
+number() { db_query "select ld_customid from ld_document where ld_id = $1"; }
 # The worker takes the newest jobs first, so the readable files go last and are converted first.
 NAMED='Board minutes – é.docx'
 bad_id=$(upload bad.docx bad.docx || true)
@@ -355,11 +368,11 @@ soffice_gone() {
 check "bad.docx's conversion failed (at least 1 attempt)" failed_once
 check "no soffice process left once it failed" soffice_gone
 
-# pdf_text <id> <file>: fetches the document's preview PDF the way the viewer does, with the session cookie (the
-# server ignores a sid parameter unless security.acceptsid is on), once, and prints its text, extracted inside the app
-# container (Poppler is there).
+# pdf_text <id> <file>: fetches the document's preview PDF the way the Classic Interface's viewer does, with the web
+# session's cookies (the server ignores a sid parameter unless security.acceptsid is on), once, and prints its text,
+# extracted inside the app container (Poppler is there).
 pdf_text() {
-  [ -s "$WORK/$2" ] || curl -fsS -b "ldoc-sid=$SID" -o "$WORK/$2" "$BASE/convertpdf?docId=$1" || return 1
+  [ -s "$WORK/$2" ] || curl -fsS -b "$JAR" -o "$WORK/$2" "$BASE/convertpdf?docId=$1" || return 1
   docker exec -i "$APP_CONTAINER" sh -c \
     'f=$(mktemp) && cat > "$f" && pdftotext "$f" - ; rc=$?; rm -f "$f"; exit $rc' < "$WORK/$2"
 }
@@ -386,15 +399,14 @@ PY
 }
 check "markup.docx's PDF carries the comment as a note" comment_note
 
-# Thumbnails: by path, as the smoke test asks for the PNG's and the PDF's.
+# Thumbnails: the thumbnail through the API, which serves only one already made, as the worker made it with the PDF;
+# the tile, which the API doesn't serve, from LogicalDOC's /thumbnail servlet, as the Classic Interface asks for it.
 for fixture in "preview.docx $docx_id" "preview.odg $odg_id"; do
   read -r label id <<<"$fixture"
-  name=$(api -H 'Accept: application/json' "$BASE/services/rest/document/getDocument?docId=$id" \
-    | jq -r '.fileName | @uri' || true)
-  for type in thumb tile; do
-    api -o "$WORK/$id-$type.png" "$BASE/services/rest/document/thumbnail/$type$DOC_PATH/$name" || true
-    check "$label's $type is a PNG" is_png "$WORK/$id-$type.png"
-  done
+  api_curl "$JAR" GET "/api/v1/documents/$(number "$id")/thumbnail" -f -o "$WORK/$id-thumb.png" || true
+  check "$label's thumb is a PNG" is_png "$WORK/$id-thumb.png"
+  curl -fsS -b "$JAR" -o "$WORK/$id-tile.png" "$BASE/thumbnail?docId=$id&suffix=tile.png" || true
+  check "$label's tile is a PNG" is_png "$WORK/$id-tile.png"
 done
 
 # Hardening (spec §5.3). LibreOffice opened the three files: their PDFs hold their text.

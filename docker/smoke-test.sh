@@ -23,6 +23,7 @@ RESULTS=${SMOKE_RESULTS:-}
 case $RESULTS in '' | /*) ;; *) RESULTS=$PWD/$RESULTS ;; esac
 cd "$(dirname "$0")/.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 # The Compose project, which names the stack's containers, volumes and network. CI keeps the default.
 PROJECT=${SMOKE_PROJECT:-logicaldoc-smoke}
@@ -95,6 +96,8 @@ build_ca_usable || refused=1
 
 WORK=$(mktemp -d)
 ENV_FILE=$WORK/smoke.env
+# The web sessions' cookie jars (docker/tests/lib/api-session.sh) go in WORK, which cleanup removes
+API_SESSION_DIR=$WORK
 # Awkward on purpose: exercises .env quoting, context.properties escaping and the JDBC login.
 PW='sm0ke,p=a\ss $x #1 é:! '
 
@@ -369,9 +372,6 @@ pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(o
 out.joinpath("smoke.pdf").write_bytes(bytes(pdf))
 PY
 
-login() { curl -fsS "$BASE/services/rest/auth/login?u=admin&pw=admin" | tr -d '"[:space:]'; }
-# The REST endpoints authenticate with HTTP basic auth (they answer 401 to a sid query parameter).
-api() { curl -fsS -u admin:admin "$@"; }
 # Not grep -q: it exits at the first match and, under pipefail, the SIGPIPE'd compose logs fails the check.
 app_logs_have() { compose logs app 2>&1 | grep -- "$1" >/dev/null; }
 # dms_log_count <fixed text>: how many lines of dms.log hold it, with the files it rolled over into at 5 MB (dms.log.1
@@ -485,35 +485,35 @@ echo "== 2b. forwarded addresses (docker/tests/test-proxies.sh)"
 check "Tomcat believes forwarded addresses only from the Docker networks" env BASE="$BASE" \
   APP_CONTAINER="$(compose ps -q app)" DB_CONTAINER="$(compose ps -q db)" bash docker/tests/test-proxies.sh
 
-echo "== 3. REST login, default workspace and the Smoke Matter"
-sid=$(login)
-check "REST login returns a session id" grep -Eq '^[0-9a-f-]{36}$' <<<"$sid"
-ws_id=$(api -H 'Accept: application/json' "$BASE/services/rest/folder/getDefaultWorkspace" | jq -r .id)
-# getPathString answers like "///Default"; squeeze the slashes.
-ws_path=$(api "$BASE/services/rest/folder/getPathString?folderId=$ws_id" | tr -d '"' | tr -s /)
-check "default workspace resolved" test -n "$ws_id" -a -n "$ws_path"
-# Healdan files documents only inside a matter: Smoke Store > "1.1 - Smoke Matter" > Documents (see SmokeFixtureSeed).
-child_id() { # <parent folder id> <jq test applied to the name>
-  api -H 'Accept: application/json' "$BASE/services/rest/folder/listChildren?folderId=$1" \
-    | jq -r "[.[] | select(.name | $2)][0].id // empty"
-}
-store_id=$(child_id 5 '. == "Smoke"')
-matter_id=$(child_id "$store_id" 'startswith("1.1 ")')
-doc_folder=$(child_id "$matter_id" '. == "Documents"')
+echo "== 3. admin's web session, LogicalDOC's Default workspace and the Smoke Matter"
+# Signed in as Healdan's sign-in page signs in (POST /api/v1/session), the session in a cookie jar that steps 3 to 7
+# share, through Healdan's API and LogicalDOC's own servlets (docker/tests/lib/api-session.sh)
+jar=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in through POST /api/v1/session" test -n "$jar"
+# The Default workspace, which the API never shows: its id from the database
+ws_id=$(db_query "select ld_id from ld_folder where ld_parentid = 5 and ld_id <> 5 and ld_name = 'Default' and ld_deleted = 0")
+check "default workspace resolved" grep -Eq '^[0-9]+$' <<<"$ws_id"
+# Healdan files documents only inside a matter: Smoke Store > "1.1 - Smoke Matter" > Documents (see SmokeFixtureSeed),
+# found through the API: the Stores (an administrator's list), the Store's matters, and the matter's folders
+store_id=$(api_get "$jar" /api/v1/stores | jq -r '[.items[] | select(.name == "Smoke")][0].id // empty' || true)
+matter_id=$(api_get "$jar" "/api/v1/stores/${store_id:-0}/matters" \
+  | jq -r '[.items[] | select(.display | startswith("1.1 "))][0].folderId // empty' || true)
+doc_folder=$(api_get "$jar" "/api/v1/folders/${matter_id:-0}/children?type=folder" \
+  | jq -r '[.items[] | select(.name == "Documents")][0].id // empty' || true)
 check "Smoke Matter's Documents folder resolved" grep -Eq '^[0-9]+$' <<<"$doc_folder"
 [ "$FAILED" = 0 ] || exit 1
-# The matter's folder name has spaces and an en dash, so the path is percent-encoded segment by segment.
-doc_path=$(api "$BASE/services/rest/folder/getPathString?folderId=$doc_folder" | tr -d '"' | tr -s / \
-  | jq -Rr 'split("/") | map(@uri) | join("/")')
 
 echo "== 4. upload a PDF and a PNG into the matter; thumbnails are generated"
+# Filed through POST /api/v1/documents. The thumbnails are LogicalDOC's /thumbnail servlet's, which makes a missing
+# one as it's asked, through the programs allowed-commands.txt lists: Healdan's background worker makes Office files'
+# alone. It names a document by LogicalDOC's id, from the database.
 doc_ids=""
 for f in smoke.pdf smoke.png; do
-  doc_id=$(api -H 'Accept: application/json' -F "folderId=$doc_folder" -F "filename=$f" \
-    -F "filedata=@$WORK/$f" "$BASE/services/rest/document/upload")
-  check "$f uploaded" grep -Eq '^[0-9]+$' <<<"$doc_id"
-  doc_ids="$doc_ids $doc_id"
-  api -o "$WORK/$f.thumb" "$BASE/services/rest/document/thumbnail/thumb$doc_path/$f" || true
+  doc_number=$(api_upload "$jar" "$doc_folder" "$WORK/$f" || true)
+  check "$f uploaded" grep -Eq '^[0-9]+$' <<<"$doc_number"
+  doc_ids="$doc_ids $doc_number"
+  doc_id=$(db_query "select ld_id from ld_document where ld_customid = '${doc_number:-0}' and ld_deleted = 0" || true)
+  curl -fsS -b "$jar" -o "$WORK/$f.thumb" "$BASE/thumbnail?docId=${doc_id:-0}" || true
 done
 check "PNG thumbnail generated (ImageMagick via allowed-commands.txt)" is_png "$WORK/smoke.png.thumb"
 # A PNG has no parser of its own, so its pages were counted, and its text is read, through its PDF conversion: a normal
@@ -545,37 +545,32 @@ storage_seeds="'seed.storage-settings', 'seed.storage-record-original', 'seed.st
 check "the storage seeds recorded, so HealdanStorage is CE's store" test \
   "$(db_query "select count(*) from hd_setting where name in ($storage_seeds)")" = 3
 check "Original's marker in its folder" compose exec -T app test -s /opt/logicaldoc/repository/docs/.healdan-backend
-# doc_ids is "<pdf id> <png id>", uploaded in that order: doc #s 1 and 2
+# doc_ids is "<pdf's doc #> <png's doc #>", uploaded in that order: doc #s 1 and 2, in the database too
 n=1
-for id in $doc_ids; do
-  custom=$(api -H 'Accept: application/json' "$BASE/services/rest/document/getDocument?docId=$id" | jq -r .customId)
-  check "document $id has doc # $n" test "$custom" = "$n"
+for number in $doc_ids; do
+  check "the document filed as doc # $number is doc # $n" test "$number" = "$n"
+  check "... and the database has it as doc # $n" \
+    test "$(db_query "select count(*) from ld_document where ld_customid = '$n' and ld_deleted = 0")" = 1
   n=$((n + 1))
 done
-# The filing rule: no document at the top of a matter's workspace or in the Default workspace. REST answers a
-# refusal with a bare, empty HTTP 500 (the message never reaches the body), and a bare non-2xx would also pass for
-# a 401 or an unrelated 500. So the check needs the answer to be non-2xx AND the rule's own message to be logged
-# in dms.log once more than before the upload.
-refused_with() { # <folder id> <message>
-  local before after code tries=0
-  before=$(dms_log_count "$2")
-  code=$(curl -s -o /dev/null -w '%{http_code}' -u admin:admin -H 'Accept: application/json' -F "folderId=$1" \
-    -F "filename=smoke.png" -F "filedata=@$WORK/smoke.png" "$BASE/services/rest/document/upload")
-  [ "$code" -ge 300 ] || { echo "answered HTTP $code, not an error"; return 1; }
-  while :; do
-    after=$(dms_log_count "$2")
-    [ "$after" -gt "$before" ] && return 0
-    tries=$((tries + 1))
-    [ "$tries" -lt 10 ] || break
-    sleep 1
-  done
-  echo "HTTP $code, but dms.log has no new '$2'"
+# The filing rule: no document at the top of a matter's workspace or in a Store. The API answers 409 filing-rule with
+# the rule's own words (healdan-core's FilingRules).
+refused_with() { # <folder id> <status> <code> <message>
+  local code
+  code=$(api_curl "$jar" POST /api/v1/documents -o "$WORK/refused.json" -w '%{http_code}' \
+    -F "document={\"folderId\": $1};type=application/json" -F "file=@$WORK/smoke.png;filename=smoke.png") || code=000
+  [ "$code" = "$2" ] && [ "$(jq -r '.code // empty' "$WORK/refused.json" 2>/dev/null)" = "$3" ] \
+    && [ "$(jq -r '.detail // empty' "$WORK/refused.json")" = "$4" ] && return 0
+  echo "  HTTP $code: $(head -c 300 "$WORK/refused.json")"
   return 1
 }
-check "upload to the matter's top level is refused by the filing rule" refused_with "$matter_id" \
+check "upload to the matter's top level is refused by the filing rule" refused_with "$matter_id" 409 filing-rule \
   "Documents can't be saved at the top level of a matter. Choose one of its folders."
-check "upload to the Default workspace is refused by the filing rule" refused_with "$ws_id" \
+check "upload to the Store is refused by the filing rule" refused_with "$store_id" 409 filing-rule \
   "Documents must be filed in a folder inside a matter."
+# LogicalDOC's Default workspace, which the API doesn't show, is a folder it doesn't know
+check "upload to the Default workspace is 404, as the API doesn't show it" refused_with "$ws_id" 404 not-found \
+  "No folder #$ws_id"
 # Text beyond the Basic Multilingual Plane, such as an emoji, is kept as typed: PostgreSQL's UTF-8 database stores it,
 # where MariaDB's utf8 tables couldn't (PostgreSQL spec section 7.5). What it can't store is NUL, which is refused.
 EMOJI=$'\xf0\x9f\x8e\x89' # U+1F389, four bytes in UTF-8
@@ -584,14 +579,14 @@ EMOJI=$'\xf0\x9f\x8e\x89' # U+1F389, four bytes in UTF-8
 printf '%s\r\n' 'From: =?UTF-8?B?QW5uIPCfjok=?= <ann@example.com>' 'To: bob@example.com' \
   'Subject: =?UTF-8?B?UmU6IPCfjokgU2FsZQ==?=' 'Date: Tue, 14 Oct 2025 09:29:00 +0200' 'MIME-Version: 1.0' \
   'Content-Type: text/plain; charset=UTF-8' '' 'Party.' > "$WORK/emoji.eml"
-email_id=$(api -H 'Accept: application/json' -F "folderId=$doc_folder" -F "filename=emoji.eml" \
-  -F "filedata=@$WORK/emoji.eml" "$BASE/services/rest/document/upload" || true)
-check "email with an emoji in its headers uploaded" grep -Eq '^[0-9]+$' <<<"$email_id"
-email_json=$(api -H 'Accept: application/json' "$BASE/services/rest/document/getDocument?docId=$email_id" || true)
+email_number=$(api_upload "$jar" "$doc_folder" "$WORK/emoji.eml" || true)
+check "email with an emoji in its headers uploaded" grep -Eq '^[0-9]+$' <<<"$email_number"
+email_id=$(db_query "select ld_id from ld_document where ld_customid = '${email_number:-0}' and ld_deleted = 0" || true)
 check "email named after its subject, with its emoji" \
-  test "$(jq -r '.fileName // empty' <<<"$email_json")" = "Re_ $EMOJI Sale.eml"
+  test "$(api_get "$jar" "/api/v1/documents/${email_number:-0}" | jq -r '.name // empty' || true)" = "Re_ $EMOJI Sale.eml"
+# The Subject property, which the API doesn't give, as the database keeps it
 check "email's subject field stored with its emoji" \
-  test "$(jq -r '[.attributes[]? | select(.name == "emailsubject") | .stringValue][0] // empty' <<<"$email_json")" \
+  test "$(db_query "select ld_stringvalue from ld_document_ext where ld_docid = ${email_id:-0} and ld_name = 'emailsubject'")" \
   = "Re: $EMOJI Sale"
 check "email's file name in the database has its emoji" \
   test "$(db_query "select ld_filename from ld_document where ld_id = ${email_id:-0}")" = "Re_ $EMOJI Sale.eml"
@@ -640,13 +635,13 @@ rpc_types() {
       }'
 }
 # rpc <servlet under frontend/> <policy> <the string table from the service on, | between> <the payload>: a GWT-RPC
-# call as the Classic Interface sends it, signed in as admin with step 3's session (the sid header). It prints the
+# call as the Classic Interface sends it, signed in as admin with step 3's session (its cookie jar). It prints the
 # answer, which starts //OK, or //EX for an exception. Strings 1 and 2 are the module's address and the policy.
 rpc() {
   local strings="$BASE/frontend/|$2|$3" count
   count=$(($(printf '%s' "$strings" | tr -cd '|' | wc -c) + 1))
-  curl -sS -X POST "$BASE/frontend/$1" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' -H 'X-GWT-Permutation: 0' \
-    -H "sid: $sid" --data-binary "7|0|$count|$strings|$4|"
+  curl -sS -b "$jar" -X POST "$BASE/frontend/$1" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' \
+    -H 'X-GWT-Permutation: 0' --data-binary "7|0|$count|$strings|$4|"
 }
 
 # A matter named with the emoji, through the New Matter dialog's call, HealdanMatterService.create(GUIMatter): matter
@@ -673,8 +668,8 @@ check "matter $client_number.$MATTER_NUMBER, '$MATTER_NAME', created through the
 new_matter=$(db_query "select ld_id from hd_matter where hd_clientid = ${client_id:-0} and hd_number = ${MATTER_NUMBER:-0}")
 new_matter_json=$(bearer "$BASE/api/v1/matters/${new_matter:-0}" || true)
 check "the API reads its name back with the emoji" test "$(jq -r '.name // empty' <<<"$new_matter_json")" = "$MATTER_NAME"
-check "and its workspace's name" test "$(api -H 'Accept: application/json' \
-  "$BASE/services/rest/folder/getFolder?folderId=$(jq -r '.folderId // 0' <<<"$new_matter_json")" | jq -r '.name // empty' \
+check "and its workspace's name" test "$(bearer \
+  "$BASE/api/v1/folders/$(jq -r '.folderId // 0' <<<"$new_matter_json")" | jq -r '.name // empty' \
   || true)" = "$client_number.$MATTER_NUMBER "$'\xe2\x80\x93'" $MATTER_NAME"
 
 # A document filed through the JSON API under a name with the emoji
@@ -739,8 +734,8 @@ check "full-text tokens found in the .docx and the .eml" env BASE="$BASE" FOLDER
 echo "== 5b. Office previews (M1.5 spec §11.1)"
 # Uploads Office files and a Draw drawing into the Smoke Matter and checks their PDFs, thumbnails and the
 # conversion's hardening; its output carries its own PASS/FAIL lines
-check "Office and drawing previews, markup and hardening" env BASE="$BASE" FOLDER_ID="$doc_folder" DOC_PATH="$doc_path" \
-  SID="$sid" APP_CONTAINER="$(compose ps -q app)" DB_CONTAINER="$(compose ps -q db)" bash docker/tests/test-previews.sh
+check "Office and drawing previews, markup and hardening" env BASE="$BASE" FOLDER_ID="$doc_folder" \
+  APP_CONTAINER="$(compose ps -q app)" DB_CONTAINER="$(compose ps -q db)" bash docker/tests/test-previews.sh
 
 echo "== 5c. the add-in flow through the JSON API (M2 spec §14.1)"
 # Signs in as a new non-admin user and files, checks out and saves a .docx in the Smoke Matter through /api/v1 with a
@@ -844,7 +839,11 @@ check "app healthy again" wait_healthy "$(compose ps -q app)" 900
 # The repository volume kept it, and the new container's Tomcat adds to it, so it covers the whole run
 access_log_kept() { [ -n "$access_first" ] && [ "$(access_log_first)" = "$access_first" ]; }
 check "the access log still begins with the first start's first request" access_log_kept
-names=$(api -H 'Accept: application/json' "$BASE/services/rest/document/list?folderId=$doc_folder" | jq -r '.[].fileName')
+# Step 3's session ended with the first container: a new one, through the API
+jar=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in again" test -n "$jar"
+names=$(api_get "$jar" "/api/v1/folders/$doc_folder/children?limit=200" \
+  | jq -r '.items[] | select(.type == "document") | .name' || true)
 check "smoke.pdf still listed" grep -qx smoke.pdf <<<"$names"
 check "smoke.png still listed" grep -qx smoke.png <<<"$names"
 check "no re-initialization" app_logs_have 'schema present, skipping'
@@ -855,7 +854,7 @@ check "security.csp's non-breaking space made plain" \
 check "the sign-in loggers added to the old log.xml" test "$(compose exec -T app \
   grep -cE 'com\.logicaldoc\.core\.security\.(SessionManager|Session|authentication\.AuthenticationChain)" level="info"' \
   /opt/logicaldoc/conf/log.xml)" = 3
-# A normal event is info: the REST calls above signed in under the new log.xml, and the first container stopped
+# A normal event is info: the sign-in above was under the new log.xml, and the first container stopped
 normal_events='Shutting down the application|Application stopped|Closing the indexer|Driver .* unregistered'
 normal_events+='|Created new session|Killed session|Session .* expired|Added authenticator|Authentication chain initialized'
 # smoke.png, uploaded in step 4, has no parser of its own (step 4 checks its line is info)

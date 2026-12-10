@@ -16,6 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 PROJECT=${MOVE_PROJECT:-healdan-move}
 IMAGE=${LOGICALDOC_IMAGE:-logicaldoc-community:local}
@@ -65,6 +66,8 @@ done
 . "$FIXTURE/expected.env"
 
 WORK=$(mktemp -d)
+# The web session's cookie jar (docker/tests/lib/api-session.sh) goes in WORK
+API_SESSION_DIR=$WORK
 ENV_FILE=$WORK/move.env
 # Not the fixture's password: the start-up tool puts the environment's into the conf volume at every start.
 printf 'DB_PASSWORD=move-test-pw\nLOGICALDOC_IMAGE=%s\nLOGICALDOC_PORT=%s\n' "$IMAGE" "$PORT" > "$ENV_FILE"
@@ -514,8 +517,10 @@ check "doc # $LOCAL_DOC_NUMBER's file reads back from the encrypted local backen
   is "$LOCAL_DOC_SHA256" "$(content_sha "$LOCAL_DOC_NUMBER" || true)"
 check "provider smoke is listed, so its sealed client secret opens with the conf volume's key" \
   is '["smoke"]' "$(curl -fsS "$BASE/api/v1/server" | jq -c '[.providers[].id]' || true)"
-sid=$(curl -fsS "$BASE/services/rest/auth/login?u=admin&pw=admin" | tr -d '"[:space:]' || true)
-curl -fsS -H "sid: $sid" "$BASE/data/documenthistory.xml?docId=$DOC_ID" > "$WORK/history.xml" || true
+# The fixture's admin, on the web session, as the Classic Interface reads a document's history
+jar=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in through POST /api/v1/session" test -n "$jar"
+curl -fsS -b "${jar:-/dev/null}" "$BASE/data/documenthistory.xml?docId=$DOC_ID" > "$WORK/history.xml" || true
 check "the app reads doc # $DOC_NUMBER's history dates to the millisecond" sh -c 'for d in "$@"; do
     grep -F "<date>$d</date>" "'"$WORK/history.xml"'" >/dev/null || exit 1; done' sh \
   2026-11-19T10:15:30.069Z 2026-11-19T10:15:31.760Z 2026-11-19T10:15:32.000Z
