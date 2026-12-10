@@ -735,8 +735,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     sorts and pages in Java, as a firm has hundreds of people. A person's Last Sign-In is when LogicalDOC last opened a
     session for them: `Session` writes `ld_lastlogin` and an `event.user.login` history row for every new session, a
     device token's included once its bound session has timed out, and an account with no such row, and no
-    `ld_lastlogin` later than when it was made (LogicalDOC's `history.events` can leave the row out), has never signed
-    in.
+    `ld_lastlogin` later than when it was made, has never signed in. LogicalDOC's `history.events` could leave the row
+    out before Healdan set it to `all` at every start (`FixedSettings`), and still can for a session opened while an
+    administrator had changed it, until the next restart.
   - **Each change runs a transaction of its own,** a `TransactionTemplate` rather than `@Transactional`, and refuses to
     run inside a caller's (`IllegalStateException`), so a guarded change commits before it lets go of its lock, and what
     follows a commit follows a real one: closing sessions, emailing a temporary password and `recordAfter`. Each refuses
@@ -1338,7 +1339,9 @@ no setting brings them back. It takes no edit to upstream's files: the pieces ar
   Spring Security's among them, which would answer a signed-out request `401` and ask for a password. So the image's
   build puts the filter's declaration and mapping first in the `web.xml` the image ships (`docker/tools`'
   `GoneServicesWebXml`, run by `build.sh` after the plugins' installs and checked by `WarGoneServicesTest`). Outside
-  the image it runs after Spring Security, so a signed-out request there gets `401`.
+  the image it runs after Spring Security, so a signed-out request to WebDAV, CMIS or REST there (`/webdav/**`,
+  `/service/cmis/**` and `/services/rest/**` but `/services/rest/auth/**`) gets `401`, and only a request Spring
+  Security lets through gets `404`.
 - **`SoapRemover` and `RestRemover`** remove upstream's SOAP and REST server definitions (`jaxws:endpoint`,
   `jaxws:server` and `jaxrs:server`) by type, never by id, before Spring makes any, so CXF's Spring bus has no server
   at all (`SoapRemoverTest`, `RestRemoverTest`). The bus, upstream's `/services` servlet and the services' classes stay

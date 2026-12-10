@@ -43,7 +43,7 @@ Throughout, **(owner)** marks something the owner decided or described. **(call)
 1. **The doc # is the handle.** People say "can you revise doc #23456222?" in email, and the number is stamped in the document's footer. Typing `#23456222` and pressing Enter returns search results containing just that document, ready to act on. (owner)
 2. **Common lookups need no search-building.** If finding a document by number, or a matter by client or matter, takes convoluted search criteria, Healdan has failed, even if the feature technically works. This is the anti-goal. (owner)
 3. **The matter is the unit of organisation.** Properties, permissions and folder structure start at the matter workspace and flow down. (owner)
-4. **The server enforces every rule, whichever way a request comes in.** That covers the web UI, the API, WebDAV, CMIS and the add-ins. LogicalDOC gates features only in its GWT UI; Healdan doesn't rely on UI gating for anything that matters. (call)
+4. **The server enforces every rule, whichever way a request comes in.** That covers the web UI, the API and the add-ins (and WebDAV and CMIS until Healdan removed them on 2026-12-10). LogicalDOC gates features only in its GWT UI; Healdan doesn't rely on UI gating for anything that matters. (call)
 5. **Stay mergeable with upstream.** (CLAUDE.md, owner's standing direction)
    - New work goes in new plugin modules.
    - Keep edits to upstream files to a minimum, and list them in each milestone spec.
@@ -278,7 +278,7 @@ M2 comes before M3 because the add-ins need an API (call). M4 can be pulled earl
 - **Add-in requirements.**
   - CORS, because Office web add-ins call the API from a browser context.
   - Token authentication, so add-ins never store a password.
-- **Leave the old interfaces alone.** The existing SOAP, REST, WebDAV and CMIS interfaces stay as they are. (changed on 2026-11-03: Healdan removed LogicalDOC's SOAP services (owner), in the [SOAP removal spec](superpowers/specs/2026-11-03-soap-removal-design.md); REST, WebDAV and CMIS stay.)
+- **Leave the old interfaces alone.** The existing SOAP, REST, WebDAV and CMIS interfaces stay as they are. (changed on 2026-11-03: Healdan removed LogicalDOC's SOAP services (owner), in the [SOAP removal spec](superpowers/specs/2026-11-03-soap-removal-design.md); REST, WebDAV and CMIS stay. Changed again on 2026-12-10: Healdan removed LogicalDOC's REST service, WebDAV and CMIS (owner), in the Admin app's Stage 2 ([spec](superpowers/specs/2026-12-08-admin-stage-2-design.md) §9), and every address under `/services`, `/webdav` and `/service/cmis` answers `404`.)
 
 **Non-goals.** Removing or reshaping the existing `/services/rest` API.
 
@@ -662,11 +662,10 @@ During the build, the owner also decided that a linked account can't use Logical
 - **Two kinds of wall:**
   - exclusive: "these people can't enter";
   - inclusive: "only these people may enter".
-- **Enforced on every route in:**
+- **Enforced on every route in** (WebDAV and CMIS were on this list until Healdan removed them on 2026-12-10):
   - search results;
   - previews and thumbnails;
   - downloads;
-  - WebDAV and CMIS;
   - the API and the add-ins.
 
 **Facts from the recon.** CE's permissions can only grant access, never deny it, and admins skip all checks. Walls therefore need changes to core permission evaluation and to search filtering. The details are in the capability map. Expect edits to upstream files, and design them to be as small as possible.

@@ -442,6 +442,6 @@ Since December 2026, once the User app copies, zips, restores versions and chang
 
 It changes something only for people outside `admin` who used the Classic Interface: those in LogicalDOC's own
 groups (`author`, `guest`, `poweruser` and `publisher`), `poweruser`'s Administration screens included, and
-LogicalDOC's anonymous sign-in, if it was turned on, which Healdan now turns off at every start. People made in the Admin app found it empty already, as their
+LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin app found it empty already, as their
 groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
 nothing to do by hand.

@@ -232,11 +232,12 @@ weight: 13
 
 - **Some administration is still in the Classic Interface.** The Admin app at `/admin/` has the screens
   [The Admin App](../../admin/the-admin-app/) lists. A document's permissions are set in the User app (its **Access**
-  tab) or the Classic Interface, not the Admin app. **Start In**, making read-only accounts, deleting accounts, giving
-  groups the Classic Interface's menus, LogicalDOC's reports, and the settings that
+  tab) or the Classic Interface, not the Admin app. **Start In**, making read-only accounts, deleting accounts,
+  setting a password of your choosing for someone, giving groups the Classic Interface's menus, LogicalDOC's reports,
+  and the settings that
   [Which Classic Screens They Replace](../../admin/settings/#which-classic-screens-they-replace) leaves there, are in
-  the Classic Interface, which the Admin app's left pane and its links open. A Store's **Who
-  Can See It** adds groups, not people: to let one person see a Store, add a group they're in. See
+  the Classic Interface, which the Admin app's left pane and its links open. A Store's **Who Can See It** adds groups,
+  not people: to let one person see a Store, add a group they're in. See
   [Users and Groups](../../admin/users-and-groups/) and [Monitoring](../../admin/monitoring/).
 - **For the `admin` group only.** A group given Administration screens through the Classic Interface's menus doesn't
   get the Admin app, and, as the Classic Interface is for administrators only, can't use those screens there either.

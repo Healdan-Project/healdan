@@ -2551,10 +2551,10 @@ describes it, and its tests fail when it calls a route or reads a field the desc
 - **A stack to try it on.** A throwaway stack with the smoke overlay has a matter to file into: see
   [Running a Development Stack](../development-stack/#a-matter-to-upload-into). Open `/api/docs/` on it.
 - **A worked example.** `docker/tests/test-api.sh` runs a client's whole flow with `curl`: sign in, find a
-  matter, file a `.docx`, check it out, save twice, download two of its versions, and sign out. It first checks
-  that WebDAV, CMIS and LogicalDOC's web services answer `404`, signed out, signed in and to the token. It also
-  covers M3's additions: searching inside a folder, creating a folder, favorites, a stamped `.docx`, a second device,
-  moving a check-out, `ifVersion` and `saveId`, and the `#1234 v2.1` lookup. The smoke test runs it.
+  matter, file a `.docx`, check it out, save twice, download two of its versions, and sign out. It checks that
+  WebDAV, CMIS and LogicalDOC's web services answer `404`, signed out and signed in first, and to the token later.
+  It also covers M3's additions: searching inside a folder, creating a folder, favorites, a stamped `.docx`, a second
+  device, moving a check-out, `ifVersion` and `saveId`, and the `#1234 v2.1` lookup. The smoke test runs it.
 
 ## LogicalDOC's Web Services and API Keys
 
@@ -2566,11 +2566,12 @@ in or not and whatever `context.properties` says (see the Admin Guide's
 
 LogicalDOC's API keys are still made in the web page, under the person icon in the top bar, in **Security → API
 Keys**. A key starts `ld-`, never expires and survives a password change. `/api` doesn't take API keys, and the REST
-services, which did, are gone, but LogicalDOC's own sign-in form (`j_spring_security_check`) still takes one, so a key
-someone else has is still worth deleting. An account that signs in through a provider can't use an API key at all:
+services, which did, are gone, but LogicalDOC's own sign-in form still takes one: posted to `j_spring_security_check`
+as its secret key (`j_secretkey` or `key`), it opens a web session, as a password does. So a key someone else has is
+still worth deleting. An account that signs in through a provider can't use an API key at all:
 linking it deletes the keys it had, and a key it makes afterwards in the web page is refused on every route.
 
 **A device token isn't an API key.** It works only under `/api`. LogicalDOC's own addresses refuse it however it's
-sent: as `X-API-KEY`, or as the password or key of a Basic sign-in. So a lost token can't be turned into an API key,
+sent: as `X-API-KEY`, as the secret key of LogicalDOC's sign-in form, or as the password or key of a Basic sign-in. So a lost token can't be turned into an API key,
 which would outlast it. Still, guard a token as you would the password: until it's revoked, it signs in to the API as
 you.
