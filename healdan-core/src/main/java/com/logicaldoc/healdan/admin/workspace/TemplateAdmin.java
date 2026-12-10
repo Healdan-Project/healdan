@@ -358,7 +358,7 @@ public class TemplateAdmin {
 	 * @return the Templates Store
 	 * @throws HealdanRuleException if there's none
 	 */
-	private Folder templatesStore() throws PersistenceException {
+	Folder templatesStore() throws PersistenceException {
 		Long id = settings.templatesStoreId();
 		Folder templates = id != null ? FolderDAO.get().findById(id) : null;
 		if (templates == null || templates.getDeleted() != 0)
@@ -370,13 +370,13 @@ public class TemplateAdmin {
 	 * Refuses a name another live folder in the Templates Store has, ignoring case, whatever it is: LogicalDOC would
 	 * give a folder named as another a name of its own making
 	 */
-	private void refuseTaken(Folder templates, long exceptId, String name) throws HealdanRuleException {
+	void refuseTaken(Folder templates, long exceptId, String name) throws HealdanRuleException {
 		for (FolderRow row : rows.children(templates.getId()))
 			if (row.id() != exceptId && name.equalsIgnoreCase(row.name()))
 				throw new HealdanRuleException(TAKEN.formatted(name));
 	}
 
-	private void requireAdmin(User actor) throws PersistenceException {
+	void requireAdmin(User actor) throws PersistenceException {
 		if (actor == null || !filingRules.isAdmin(actor))
 			throw new HealdanRuleException(WorkspaceAdmin.ONLY_ADMINS);
 	}

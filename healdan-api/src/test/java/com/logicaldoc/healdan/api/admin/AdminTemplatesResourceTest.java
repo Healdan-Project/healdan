@@ -6,8 +6,12 @@ package com.logicaldoc.healdan.api.admin;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.Before;
@@ -28,7 +32,9 @@ import com.logicaldoc.healdan.api.ApiResponse;
 import com.logicaldoc.healdan.api.ApiTestCase;
 import com.logicaldoc.healdan.api.admin.AdminMattersResourceTest.Body;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.trash.TrashRemoval;
 
 /**
  * The workspace templates' routes (Admin app spec section 8.5), every answer checked against
@@ -196,6 +202,82 @@ public class AdminTemplatesResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testDeletedAndRestore() throws Exception {
+		assertEquals(0, get(TEMPLATES + "/deleted").webSession(web).send().json().size());
+		ApiResponse deleted = delete(TEMPLATES + "/" + standard.getId()).webSession(web).send();
+		assertEquals(deleted.toString(), 200, deleted.status());
+		long item = deleted.json().path("trashItemId").asLong();
+
+		ApiResponse list = get(TEMPLATES + "/deleted").webSession(web).send();
+
+		assertEquals(list.toString(), 200, list.status());
+		assertEquals(1, list.json().size());
+		JsonNode one = list.json().get(0);
+		assertEquals(item, one.path("trashItemId").asLong());
+		assertEquals(standard.getId(), one.path("id").asLong());
+		assertEquals("Standard", one.path("name").textValue());
+		assertEquals("deleted", one.path("state").textValue());
+		assertEquals(2, one.path("folders").asLong());
+		assertEquals(boss.getId(), one.path("deletedBy").path("id").asLong());
+		assertEquals("boss", one.path("deletedBy").path("username").textValue());
+		assertTrue(one.path("deletedAt").isTextual());
+		assertTrue(one.path("removedAt").isNull());
+		assertTrue(one.path("destroyAfter").isNull());
+
+		ApiResponse restored = post(TEMPLATES + "/deleted/" + item + "/restore").webSession(web).remote("10.1.2.3")
+				.send();
+
+		assertEquals(restored.toString(), 200, restored.status());
+		assertEquals(standard.getId(), restored.json().path("id").asLong());
+		assertEquals("Standard", restored.json().path("name").textValue());
+		assertEquals(2, restored.json().path("folders").asLong());
+		assertEquals(List.of("Standard", "Store " + store.getId()), names(get(TEMPLATES).webSession(web).send().json()));
+		// With its folders and their permissions
+		assertEquals(Map.of(lawyers.getId(), Set.of(Permission.READ)), AclMath.effective(privileged.getId()));
+		assertEquals(0, get(TEMPLATES + "/deleted").webSession(web).send().json().size());
+		List<String> events = events();
+		assertEquals("10.1.2.3 MATTERS template.restored template %d Standard null".formatted(standard.getId()),
+				events.get(events.size() - 1));
+		// Restored, it's no longer one to restore
+		assertProblem(post(TEMPLATES + "/deleted/" + item + "/restore").webSession(web).send(), 404, "not-found");
+	}
+
+	@Test
+	public void testRemovedAndRestoreRefusals() throws Exception {
+		long item = delete(TEMPLATES + "/" + standard.getId()).webSession(web).send().json().path("trashItemId")
+				.asLong();
+		TrashRemoval.get().removeItem(item, boss);
+		JsonNode removed = get(TEMPLATES + "/deleted").webSession(web).send().json().get(0);
+		assertEquals("removed", removed.path("state").textValue());
+		assertTrue(removed.path("removedAt").isTextual());
+		assertTrue(removed.path("destroyAfter").isTextual());
+
+		// A name another template has now
+		ApiResponse made = post(TEMPLATES).webSession(web).json(new Body().with("name", "STANDARD")).send();
+		assertEquals(made.toString(), 201, made.status());
+		int before = events().size();
+		assertProblem(post(TEMPLATES + "/deleted/" + item + "/restore").webSession(web).send(), 409, "refused",
+				"Another template is called Standard.");
+		assertEquals(before, events().size());
+
+		// A Trash item that isn't a template's, and one that isn't anything
+		Folder inside = fx.folder(FolderDAO.get().findById(made.json().path("id").asLong()), "Inside");
+		long folderItem = delete("/api/v1/admin/folders/" + inside.getId()).webSession(web).send().json()
+				.path("trashItemId").asLong();
+		assertProblem(post(TEMPLATES + "/deleted/" + folderItem + "/restore").webSession(web).send(), 404,
+				"not-found");
+		assertProblem(post(TEMPLATES + "/deleted/999999/restore").webSession(web).send(), 404, "not-found");
+
+		// Past Removed Items Kept, it's the nightly job's to destroy
+		jdbc().update("update hd_trash_member set hd_removedat = ? where hd_trashid = ?",
+				Timestamp.from(Instant.now().minus(HealdanSettings.get().trashRemovedDays() + 1, ChronoUnit.DAYS)),
+				item);
+		assertEquals(0, get(TEMPLATES + "/deleted").webSession(web).send().json().size());
+		assertProblem(post(TEMPLATES + "/deleted/" + item + "/restore").webSession(web).send(), 404, "not-found");
+		assertEquals(before, events().size());
+	}
+
+	@Test
 	public void testProblems() throws Exception {
 		Folder deeper = fx.folder(FolderDAO.get().findById(privileged.getId()), "Deeper");
 		setAcl(deeper, ace(lawyers, Permission.READ, Permission.WRITE));
@@ -235,9 +317,13 @@ public class AdminTemplatesResourceTest extends ApiTestCase {
 		String one = TEMPLATES + "/" + standard.getId();
 
 		for (ApiCall call : List.of(get(TEMPLATES), post(TEMPLATES).json(new Body().with("name", "A")), get(one),
-				patch(one).json(new Body().with("name", "B")), delete(one), get(one + "/problems")))
+				patch(one).json(new Body().with("name", "B")), delete(one), get(one + "/problems"),
+				get(TEMPLATES + "/deleted"), post(TEMPLATES + "/deleted/1/restore")))
 			assertProblem(call.webSession(session).send(), 403, "admins-only");
-		assertProblem(get(TEMPLATES).token(signInAdmin()).send(), 403, "web-session-only");
+		String token = signInAdmin();
+		assertProblem(get(TEMPLATES).token(token).send(), 403, "web-session-only");
+		assertProblem(get(TEMPLATES + "/deleted").token(token).send(), 403, "web-session-only");
+		assertProblem(post(TEMPLATES + "/deleted/1/restore").token(token).send(), 403, "web-session-only");
 
 		assertEquals("Standard", FolderDAO.get().findById(standard.getId()).getName());
 		assertEquals(List.of(), events());

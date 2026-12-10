@@ -145,6 +145,7 @@ public final class AuditWords {
 		words("template.created", "Created a workspace template");
 		words("template.renamed", "Renamed a workspace template");
 		words("template.deleted", "Deleted a workspace template");
+		words("template.restored", "Restored a workspace template");
 		// Stores
 		words("store.created", "Created a Store");
 		words("store.access-changed", "Changed who can see a Store");
@@ -208,6 +209,8 @@ public final class AuditWords {
 		words("job.enabled", "Enabled a job");
 		words("job.disabled", "Disabled a job");
 		words("job.schedule-changed", "Changed a job's schedule");
+		// Signed In: the target is the person, and a device's sign-out revokes its device token
+		words("session.signed-out", "Signed a session out");
 		// The Server Log's Detail Levels: the target's name is the logger's
 		words("log-level.changed", "Changed a part's detail level");
 		words("log-level.reset", "Reset a part's detail level");

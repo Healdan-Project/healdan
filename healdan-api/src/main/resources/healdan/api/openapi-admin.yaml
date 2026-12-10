@@ -47,7 +47,9 @@ info:
       Settings routes theirs, `409 email-not-set-up` and
       `500 settings-not-saved`, which the Settings tag describes, and the
       Properties routes theirs, `409 in-use`, `409 is-default`,
-      `409 built-in` and `409 busy`, which the Properties tag describes.
+      `409 built-in` and `409 busy`, which the Properties tag describes,
+      and Sign Out of one session its own, `409 own-session`, which the
+      Monitoring tag describes.
     - Every change is recorded in the administration record: when, who and
       from where, its area, its action (such as `matter.moved`), what it
       acted on, and the fields it changed with their old and new values. A
@@ -205,9 +207,10 @@ tags:
   - name: Monitoring
     description: |
       The Monitoring area (`AdminArea.MONITORING`): the errors the server
-      logged, its log files and their detail levels, the Audit Trail and the
-      background jobs (Admin app spec sections 8.8 and 9.3 to 9.5, and
-      Stage 2 spec section 7.13). Only members of `admin`, on the
+      logged, its log files and their detail levels, the Audit Trail, the
+      background jobs, the check-outs and the sessions open now (Admin app
+      spec sections 8.8 and 9.3 to 9.5, and Stage 2 spec sections 7.10,
+      7.11 and 7.13). Only members of `admin`, on the
       web session, reach these routes: no session is `401 unauthenticated`,
       a device token `403 web-session-only`, and anyone else
       `403 admins-only`.
@@ -234,6 +237,10 @@ tags:
         log's download and the Audit Trail's export included.
       - A part's detail level is recorded inside its transaction, aimed at
         the part (`logger`) by its logger's name.
+      - Checked Out and Signed In (Stage 2 spec sections 7.10 and 7.11) list
+        what's checked out and who's signed in now. Signing a session out
+        is recorded straight after it, aimed at the person (`user`); the
+        caller's own session is `409 own-session`.
   - name: Search Index
     description: |
       The Search Index area (`AdminArea.SEARCH_INDEX`): the index's counts
@@ -1934,6 +1941,83 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/templates/deleted:
+    get:
+      operationId: adminListDeletedTemplates
+      summary: The workspace templates in the Trash
+      description: |
+        Workspace Templates' Deleted tab (Stage 2 spec section 7.12): each
+        template whose delete is in a Trash, whoever deleted it, as
+        `DELETE /v1/admin/templates/{id}` makes one: `deleted`, in a Trash,
+        or removed from it, `removed`, within Removed Items Kept. One removed
+        longer ago is the nightly job's to destroy, and isn't listed. Most
+        recently deleted first. A short list, so not a page.
+      tags: [Matters]
+      responses:
+        '200':
+          description: The templates in the Trash
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeletedTemplate'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/templates/deleted/{trashItemId}/restore:
+    post:
+      operationId: adminRestoreTemplate
+      summary: Restore a workspace template from the Trash
+      description: |
+        Restores the template back into the Templates Store, with the folders
+        and search folders its delete took and their permissions, through the
+        Trash's restore, whether its item is `deleted` or `removed`, and
+        answers the template, as the list gives it (Stage 2 spec section
+        7.12). `trashItemId` is its Trash item, as
+        `GET /v1/admin/templates/deleted` gives it. Takes no body.
+
+        - `404 not-found` for an item that list doesn't give now: one that
+          isn't a template's, one restored or destroyed, or one removed
+          longer ago than Removed Items Kept.
+        - `409 refused` when another folder in the Templates Store now has
+          its name, compared without regard to case, in the sentence
+          `POST /v1/admin/templates` refuses one with, so that one is renamed
+          first, as a Store's restore refuses a name taken; and for what
+          Healdan's rules refuse. Of two creates, renames or restores giving
+          one name at the same moment, the second is refused.
+
+        Recorded as `template.restored`, inside the restore's transaction.
+      tags: [Matters]
+      parameters:
+        - name: trashItemId
+          in: path
+          required: true
+          description: The deleted template's Trash item
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        '200':
+          description: The template, back
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateInfo'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/templates/{id}:
     get:
       operationId: adminGetTemplate
@@ -2015,7 +2099,9 @@ paths:
         the caller's Trash, through LogicalDOC's folder delete, and answers
         the Trash item the delete made, as a folder's delete does (Admin app
         spec section 8.5). The User app's Trash lists the item, but doesn't
-        restore it, as it restores into a Store only (`409 place-gone`).
+        restore it, as it restores into a Store only (`409 place-gone`):
+        `GET /v1/admin/templates/deleted` lists it, and
+        `POST /v1/admin/templates/deleted/{trashItemId}/restore` restores it.
         Matters already made from it are unchanged; their `template` is null
         from then on. New Matter no longer offers it.
 
@@ -4948,6 +5034,194 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
         '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/checkouts:
+    get:
+      operationId: adminListCheckouts
+      summary: Everyone's check-outs
+      description: |
+        Monitoring's Checked Out (Stage 2 spec section 7.10): every document
+        checked out now, as `GET /v1/admin/users/{id}/checkouts` lists a
+        person's, each with who has it checked out. Documents only locked
+        aren't listed, nor those in the Trash. A page of `limit` from
+        `offset`, with the total once the filters have applied, which all
+        apply together.
+
+        - `user` keeps those checked out to that person; `matter` those of
+          documents in that matter. An id that names nobody, or no matter,
+          keeps none.
+        - `olderThan` keeps those checked out more than that many days ago,
+          24 hours each; one whose `since` is null isn't kept.
+        - `sort` is `since` (the default), `docNumber`, `title` or
+          `checkedOutTo` (the person's `name`). `order` is `asc` (the
+          default, so the oldest check-out first) or `desc`. Text ignores
+          case. A null `since` comes last whichever the order. Ties go by
+          doc #, lowest first.
+
+        An administrator releases one with the public API's
+        `DELETE /v1/documents/{docNumber}/checkout`, as on a person's page.
+
+        A `sort` or `order` that isn't one of these, a negative `user`,
+        `matter` or `olderThan`, a negative `offset` or a `limit` outside 1
+        to 200 is `400 bad-request`.
+      tags: [Monitoring]
+      parameters:
+        - name: user
+          in: query
+          required: false
+          description: Only those checked out to this person, by their user id
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: matter
+          in: query
+          required: false
+          description: Only those of documents in this matter, by the matter's id
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: olderThan
+          in: query
+          required: false
+          description: Only those checked out more than this many days ago
+          schema:
+            type: integer
+            minimum: 0
+        - name: sort
+          in: query
+          required: false
+          description: The column to sort by; `since` by default
+          schema:
+            type: string
+            enum: [since, docNumber, title, checkedOutTo]
+        - $ref: '#/components/parameters/SortOrder'
+        - $ref: '#/components/parameters/PageOffset'
+        - $ref: '#/components/parameters/PageLimit'
+      responses:
+        '200':
+          description: A page of check-outs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sessions:
+    get:
+      operationId: adminListSessions
+      summary: The sessions open now
+      description: |
+        Monitoring's Signed In (Stage 2 spec section 7.11): the sessions open
+        now on this server, of people (not system accounts), each with what
+        it's signed in through: a `device`, when a device token opened it or
+        is bound to it, named as the token is, or else the `browser` (the
+        User app, the Admin app or the Classic Interface). A session is named
+        by its `key`, never by LogicalDOC's session id, which no answer
+        holds. A page of `limit` from `offset`, with the total once the
+        filters have applied, which apply together.
+
+        - `user` keeps that person's sessions; an id that names nobody keeps
+          none. `through` keeps those signed in through the `browser` or a
+          `device`.
+        - `sort` is `person` (the default: the person's `name`), `through`
+          (the browser, then devices by name), `signedIn`, `lastActive` or
+          `address`. `order` is `asc` (the default) or `desc`. Text ignores
+          case. Ties go by `signedIn`, then by `key`.
+
+        A `sort`, `order` or `through` that isn't one of these, a negative
+        `user` or `offset`, or a `limit` outside 1 to 200 is
+        `400 bad-request`.
+      tags: [Monitoring]
+      parameters:
+        - name: user
+          in: query
+          required: false
+          description: Only this person's sessions, by their user id
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: through
+          in: query
+          required: false
+          description: Only those signed in through this
+          schema:
+            type: string
+            enum: [browser, device]
+        - name: sort
+          in: query
+          required: false
+          description: The column to sort by; `person` by default
+          schema:
+            type: string
+            enum: [person, through, signedIn, lastActive, address]
+        - $ref: '#/components/parameters/SortOrder'
+        - $ref: '#/components/parameters/PageOffset'
+        - $ref: '#/components/parameters/PageLimit'
+      responses:
+        '200':
+          description: A page of sessions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/sessions/{key}:
+    delete:
+      operationId: adminSignOutSession
+      summary: Sign one session out
+      description: |
+        Sign Out (Stage 2 spec section 7.11): ends the one session. A
+        browser's session closes, so that browser's next call is
+        `401 unauthenticated`. A device's token is revoked, as Revoke on the
+        person's page does, closing every session it opened, so the device's
+        next call is `401` and it has to sign in again. Sign Out Everywhere
+        stays `POST /v1/admin/users/{id}/sign-out`.
+
+        - `404 not-found` for a key that names no session open now, as after
+          the session ended, or the server restarted.
+        - `409 own-session` for the session the caller is using: the Admin
+          app shows that row with no Sign Out. Another session of the
+          caller's own is signed out like anyone's.
+
+        Recorded as `session.signed-out`, after the sign-out, aimed at the
+        person, with what it was signed in through and, for a device, the
+        device's name; never the session's id or a token.
+      tags: [Monitoring]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: The session's key, as `GET /v1/admin/sessions` gives it
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Signed out
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
@@ -7951,7 +8225,7 @@ components:
           description: What clients switch on.
           examples: [web-session-only, admins-only, not-found, refused, validation, secret-key-missing,
             storage-unavailable, storage-unreachable, provider-linked, not-linked, email-not-set-up,
-            settings-not-saved, in-use, is-default, built-in, busy]
+            settings-not-saved, in-use, is-default, built-in, busy, own-session]
         fields:
           type: array
           items:
@@ -9560,6 +9834,58 @@ components:
             The night the server destroys what's in it for good, once it has
             been removed for the days the administrators set, never the Store
             itself; null unless `removed`
+    DeletedTemplate:
+      type: object
+      description: A workspace template in the Trash
+      additionalProperties: false
+      required: [trashItemId, id, name, state, folders, deletedAt, deletedBy, removedAt, destroyAfter]
+      properties:
+        trashItemId:
+          type: integer
+          format: int64
+          description: |
+            The Trash item its delete made, which
+            `POST /v1/admin/templates/deleted/{trashItemId}/restore` takes
+        id:
+          type: integer
+          format: int64
+          description: The template's id, which is its folder's
+        name:
+          type: string
+          description: Its name, as it was deleted
+        state:
+          type: string
+          description: |
+            `deleted`, in a Trash, kept until someone removes it; `removed`,
+            taken out of the Trash, and destroyed for good after
+            `destroyAfter`
+          enum: [deleted, removed]
+        folders:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many folders it held when it was deleted
+        deletedAt:
+          type: string
+          format: date-time
+        deletedBy:
+          description: |
+            Who deleted it; null when the server's data doesn't say, or that
+            person's account has been deleted
+          oneOf:
+            - $ref: '#/components/schemas/PersonBrief'
+            - type: 'null'
+        removedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When it was removed from the Trash; null unless `removed`
+        destroyAfter:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            The night the server destroys it for good, once it has been
+            removed for the days the administrators set (Removed Items Kept);
+            null unless `removed`
     StoreBackendChange:
       type: object
       description: The storage backend a Store keeps its files on from then on
@@ -10674,6 +11000,103 @@ components:
         name:
           type: string
           description: Its own name, without its number
+    CheckoutRow:
+      type: object
+      description: A check-out, as Monitoring's Checked Out lists it
+      additionalProperties: false
+      required: [docNumber, fileVersion, title, matter, checkedOutTo, since, device, deviceId, app]
+      properties:
+        docNumber:
+          type: integer
+          format: int64
+          description: As in `UserCheckout`
+        fileVersion:
+          type: string
+          description: As in `UserCheckout`
+        title:
+          type: string
+          description: As in `UserCheckout`
+        matter:
+          description: As in `UserCheckout`
+          oneOf:
+            - $ref: '#/components/schemas/MatterBrief'
+            - type: 'null'
+        checkedOutTo:
+          $ref: '#/components/schemas/PersonBrief'
+        since:
+          type: [string, 'null']
+          format: date-time
+          description: As in `UserCheckout`
+        device:
+          type: [string, 'null']
+          description: As in `UserCheckout`
+        deviceId:
+          type: [string, 'null']
+          description: As in `UserCheckout`
+        app:
+          type: [string, 'null']
+          description: As in `UserCheckout`
+    CheckoutList:
+      description: A page of check-outs
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/CheckoutRow'
+      unevaluatedProperties: false
+    SessionRow:
+      type: object
+      description: A session open now. Never LogicalDOC's session id, nor a token
+      additionalProperties: false
+      required: [key, person, through, device, signedIn, lastActive, address, own]
+      properties:
+        key:
+          type: string
+          description: |
+            The session's own key, which `DELETE /v1/admin/sessions/{key}`
+            takes: opaque, not LogicalDOC's session id, from which the id
+            can't be worked out. It lasts while the session and the server
+            do
+        person:
+          $ref: '#/components/schemas/PersonBrief'
+        through:
+          type: string
+          description: |
+            `device`, when a device token opened the session or is bound to
+            it; else `browser`
+          enum: [browser, device]
+        device:
+          type: [string, 'null']
+          description: |
+            For a `device`, the name its token was given; null for the
+            `browser`
+          examples: [Healdan Helper on MacBook]
+        signedIn:
+          type: [string, 'null']
+          format: date-time
+          description: When the session began
+        lastActive:
+          type: [string, 'null']
+          format: date-time
+          description: When it was last used
+        address:
+          type: [string, 'null']
+          description: The address it signed in from; null when that isn't known
+        own:
+          type: boolean
+          description: Whether it's the session the caller is using, which Sign Out refuses
+    SessionList:
+      description: A page of sessions
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SessionRow'
+      unevaluatedProperties: false
     UserCheckout:
       type: object
       description: A document a person has checked out

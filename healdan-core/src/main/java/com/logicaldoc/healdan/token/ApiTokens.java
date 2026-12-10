@@ -447,6 +447,43 @@ public class ApiTokens {
 		}
 	}
 
+	/**
+	 * The device tokens behind sessions: for each session the API opened for a token ({@link #openSession}), or that
+	 * a token is bound to, as its sign-in's is, that token, revoked ones left out. Signed In tells a device's session
+	 * from the browser's by it.
+	 *
+	 * @param sessions sessions, possibly none
+	 * @return each session's token, by the session's id; a session no live token opened or is bound to has none
+	 */
+	public Map<String, ApiToken> openedBy(Collection<Session> sessions) {
+		Map<String, ApiToken> found = new HashMap<>();
+		if (sessions.isEmpty())
+			return found;
+		List<ApiToken> live;
+		try {
+			// Every token not revoked, in one query, as a person has a device or two
+			live = dao.findAll();
+		} catch (PersistenceException e) {
+			throw new IllegalStateException("Can't list device tokens", e);
+		}
+		Map<Long, ApiToken> byId = new HashMap<>();
+		Map<String, ApiToken> bySid = new HashMap<>();
+		for (ApiToken token : live) {
+			byId.put(token.getId(), token);
+			if (token.getSid() != null)
+				bySid.put(token.getSid(), token);
+		}
+		for (Session session : sessions) {
+			Object id = session.getDictionary().get(SESSION_TOKEN);
+			ApiToken token = id instanceof Long tokenId ? byId.get(tokenId) : null;
+			if (token == null)
+				token = bySid.get(session.getSid());
+			if (token != null)
+				found.put(session.getSid(), token);
+		}
+		return found;
+	}
+
 	private int update(String expression, Map<String, Object> parameters) {
 		try {
 			return dao.bulkUpdate(expression, parameters);

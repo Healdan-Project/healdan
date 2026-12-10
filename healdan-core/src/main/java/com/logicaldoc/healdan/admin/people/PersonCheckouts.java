@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.admin.people;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +17,9 @@ import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentHistoryDAO;
 import com.logicaldoc.core.document.DocumentStatus;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.healdan.admin.PersonRef;
 import com.logicaldoc.healdan.matter.Client;
 import com.logicaldoc.healdan.matter.ClientDAO;
 import com.logicaldoc.healdan.matter.Matter;
@@ -24,9 +28,10 @@ import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.token.DeviceHolds;
 
 /**
- * The documents a person has checked out, as the User app's Checked Out to Me reads them for its reader, but every
- * one of them, as an administrator reads every document: documents with a doc # in a Store, no shortcut, locks left
- * out.
+ * The documents a person has checked out, or everyone has, as the User app's Checked Out to Me reads them for its
+ * reader, but every one of them, as an administrator reads every document: documents with a doc # in a Store, no
+ * shortcut, none in the Trash, locks left out. A person's page reads one person's ({@link #of}); Monitoring's Checked
+ * Out everyone's ({@link #rows}, through {@link AllCheckouts}).
  */
 final class PersonCheckouts {
 
@@ -38,8 +43,20 @@ final class PersonCheckouts {
 	 * @return their check-outs, the latest first, then by doc #, highest first
 	 */
 	static List<CheckedOut> of(long userId) {
+		List<CheckedOut> held = new ArrayList<>(rows(userId).stream().map(CheckoutRow::checkout).toList());
+		held.sort(Comparator.comparing(CheckedOut::since, Comparator.nullsLast(Comparator.reverseOrder()))
+				.thenComparing(Comparator.comparingLong(CheckedOut::docNumber).reversed()));
+		return held;
+	}
+
+	/**
+	 * @param userId a person, or null for everyone
+	 * @return the check-outs the API shows, each with its holder, in no order
+	 */
+	static List<CheckoutRow> rows(Long userId) {
 		try {
-			List<CheckedOut> held = new ArrayList<>();
+			List<CheckoutRow> rows = new ArrayList<>();
+			Map<Long, PersonRef> holders = new HashMap<>();
 			for (Document doc : shown(userId)) {
 				Matter matter = MatterLocator.get().locate(doc.getFolder().getId()).matter();
 				CheckedOut.Matter brief = null;
@@ -49,16 +66,16 @@ final class PersonCheckouts {
 							MatterDisplay.number(client.getNumber(), matter.getNumber()), matter.getName());
 				}
 				DeviceHolds.Held device = DeviceHolds.get().held(doc).orElse(null);
-				held.add(new CheckedOut(Long.parseLong(doc.getCustomId()), doc.getFileVersion(), doc.getFileName(),
-						brief, since(doc), device != null ? device.name() : null,
+				CheckedOut held = new CheckedOut(Long.parseLong(doc.getCustomId()), doc.getFileVersion(),
+						doc.getFileName(), brief, since(doc), device != null ? device.name() : null,
 						device != null ? device.row().getDevice() : null,
-						device != null ? device.row().getApp() : null));
+						device != null ? device.row().getApp() : null);
+				rows.add(new CheckoutRow(held, holder(doc.getLockUserId(), holders)));
 			}
-			held.sort(Comparator.comparing(CheckedOut::since, Comparator.nullsLast(Comparator.reverseOrder()))
-					.thenComparing(Comparator.comparingLong(CheckedOut::docNumber).reversed()));
-			return held;
+			return rows;
 		} catch (PersistenceException e) {
-			throw new IllegalStateException("Can't list the check-outs of user " + userId, e);
+			throw new IllegalStateException("Can't list the check-outs" + (userId != null ? " of user " + userId : ""),
+					e);
 		}
 	}
 
@@ -71,22 +88,39 @@ final class PersonCheckouts {
 	}
 
 	/**
-	 * @return the documents checked out to the person that the API shows: with a doc # and in a Store, no shortcut
+	 * @param userId a person, or null for everyone
+	 * @return the documents checked out to the person, or to anyone, that the API shows: with a doc # and in a
+	 *         Store, no shortcut, none in the Trash
 	 */
-	private static List<Document> shown(long userId) {
+	private static List<Document> shown(Long userId) {
 		try {
 			List<Document> shown = new ArrayList<>();
 			for (Document partial : DocumentDAO.get().findByLockUserAndStatus(userId, DocumentStatus.CHECKEDOUT)) {
 				// The partial documents the DAO returns are only good for their ids
 				Document doc = DocumentDAO.get().findById(partial.getId());
-				if (doc != null && doc.getDeleted() == 0 && doc.getDocRef() == null && numbered(doc.getCustomId())
+				if (doc != null && doc.getDeleted() == 0 && doc.getDocRef() == null && doc.getLockUserId() != null
+						&& numbered(doc.getCustomId())
 						&& MatterLocator.get().locate(doc.getFolder().getId()).isUnderAStore())
 					shown.add(doc);
 			}
 			return shown;
 		} catch (PersistenceException e) {
-			throw new IllegalStateException("Can't read the check-outs of user " + userId, e);
+			throw new IllegalStateException(
+					"Can't read the check-outs" + (userId != null ? " of user " + userId : ""), e);
 		}
+	}
+
+	/** Who holds a check-out, each person read once a list */
+	private static PersonRef holder(long userId, Map<Long, PersonRef> holders) throws PersistenceException {
+		PersonRef known = holders.get(userId);
+		if (known != null)
+			return known;
+		User user = UserDAO.get().findById(userId);
+		// An account that's gone is named by its id, as nothing else names it
+		PersonRef holder = user != null ? PersonRef.of(user)
+				: new PersonRef(userId, String.valueOf(userId), String.valueOf(userId));
+		holders.put(userId, holder);
+		return holder;
 	}
 
 	/** Whether a doc # is one the API shows: digits, at most 18 */
