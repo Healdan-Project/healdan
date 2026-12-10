@@ -4,9 +4,9 @@ weight: 6
 ---
 
 **Signed In**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/signed-in`,
-lists the sessions open now on this server, by person: each browser signed in to the User app, the Admin app or the
-Classic Interface, and each device signed in, such as the Healdan Helper on someone's computer or an Office add-in.
-**Sign Out** ends one of them. System accounts' sessions aren't listed.
+lists the sessions open now on this server, by person: each device's, such as the Healdan Helper on someone's computer
+or an Office add-in, and every other session, a browser's above all, which the list calls **The browser**. **Sign Out**
+ends one of them. System accounts' sessions aren't listed.
 
 ## The List
 
@@ -24,6 +24,10 @@ list comes 100 rows at a time, the next as you scroll to its end, and the count 
 "7 Sessions", is how many there are in all.
 
 A person can have several rows: one for each browser they're signed in on, and one for each device session.
+
+A device that hasn't been used for longer than the session time-out has no session open, so it isn't listed, though
+its sign-in still works and opens a new session at its next call. To sign such a device out, use **Revoke** on the
+person's page (see [Devices](../../users-and-groups/#devices)).
 
 ## Filters
 

@@ -1719,7 +1719,8 @@ through the routes above, and its name is checked as a folder's is (`FolderName`
   the restore takes; `id`, the template's; `name`; `state`, `deleted` or `removed`; `folders`, as many as it held when
   it was deleted; `deletedAt`; `deletedBy` (`{ "id", "username", "name" }`, or null where the server's data doesn't
   say or the account has gone); and `removedAt` and `destroyAfter`, the night the nightly job destroys it, both null
-  unless it's `removed`. One removed for longer than Removed Items Kept isn't listed.
+  unless it's `removed`. One removed for longer than Removed Items Kept is listed, and restored, until the nightly job
+  destroys it, as a removed Store is.
 - **`POST /v1/admin/templates/deleted/{trashItemId}/restore`** takes no body, puts the template back in the Templates
   Store with what its delete took, and answers the template as `GET /v1/admin/templates/{id}` does. A Trash item the
   list doesn't give now (not a template's, already restored or destroyed, or unknown) is `404`; a name a folder in the
@@ -2415,7 +2416,7 @@ changes nothing, and anything that only reads, a log's download and the export i
   at the job by its name. The Dashboard's jobs, and so the Admin app's left pane, follow each of them at their next
   read, and so do a run of one of Healdan's jobs that ends otherwise than the one before and a task's run that Run Now
   started; a task's scheduled run shows within the Dashboard's minute or two.
-- **`GET /v1/admin/checkouts`** is a page of everyone's check-outs (`CheckoutList`), each as
+- **`GET /v1/admin/checkouts`** is a page of everyone's check-outs, of the caller's tenant (`CheckoutList`), each as
   `GET /v1/admin/users/{id}/checkouts` lists a person's, with `checkedOutTo` (`{ "id", "username", "name" }`), who has
   it checked out. Documents only locked aren't listed, nor those in the Trash. `user` keeps one person's; `matter` the
   documents in one matter; and `olderThan`, in days of 24 hours, those checked out longer ago than that, never one whose
@@ -2425,13 +2426,14 @@ changes nothing, and anything that only reads, a log's download and the export i
   negative `user`, `matter` or `olderThan`, is `400`. The Admin app releases one with the public
   `DELETE /v1/documents/{n}/checkout`, as on a person's page.
 - **`GET /v1/admin/sessions`** is a page of the sessions open now on this server (`SessionList`), of people, not system
-  accounts: each with its `key`, `person`, `through` (`browser`, or `device` when a device token opened it or is bound
-  to it), `device` (that token's name, null for the browser), `signedIn`, `lastActive`, `address` (null where it isn't
-  known) and `own`, true for the session the caller is using. A `key` is opaque, never LogicalDOC's session id, from
-  which the id can't be worked out, and lasts while the session and the server do: a restart gives every session a new
-  one. `user` keeps one person's, and `through` one kind. `sort` is `person` (the default, by name), `through` (the
-  browser, then devices by name), `signedIn`, `lastActive` or `address`, with `order` as above; ties go by `signedIn`,
-  then `key`. A `sort`, `order` or `through` that isn't one of these, or a negative `user`, is `400`.
+  accounts: each with its `key`, `person`, `through` (`device` when a device token opened it or is bound to it, and
+  `browser` for any other, a web page's above all), `device` (that token's name, null for the browser), `signedIn`,
+  `lastActive`, `address` (null where it isn't known) and `own`, true for the session the caller is using. A device
+  idle past the session time-out has no open session, so it isn't listed, though its token still works. A `key` is
+  opaque, never LogicalDOC's session id, from which the id can't be worked out, and lasts while the session and the
+  server do: a restart gives every session a new one. `user` keeps one person's, and `through` one kind. `sort` is
+  `person` (the default, by name), `through` (the browser, then devices by name), `signedIn`, `lastActive` or
+  `address`, with `order` as above; a missing value comes last either way, and ties go by `signedIn`, then `key`. A `sort`, `order` or `through` that isn't one of these, or a negative `user`, is `400`.
 - **`DELETE /v1/admin/sessions/{key}`** signs that one session out and answers `204`: a browser's session ends, so the
   browser's next call is `401`, and a device's token is revoked, as Revoke on a person's page does, which ends every
   session it opened. A key that names no session open now, as after the session ended or the server restarted, is

@@ -114,7 +114,9 @@ now has its name, in any case, Healdan refuses, saying "Another template is call
 first, then restore. Healdan records each restore.
 
 Once a template has been removed from the Trash for the days [Removed Items Kept](../the-trash-and-removed-items/#the-nightly-job)
-says, the nightly job destroys it, and it leaves the tab.
+says, the nightly job destroys it that night, and it leaves the tab. Until the job has run it's still listed, and can be
+restored, as a removed Store can. If it's restored or destroyed while the tab is open, **Restore** says it's no longer
+in the Trash, and the tab reads the list again.
 
 ### What New Matter Would Refuse
 

@@ -31,7 +31,8 @@ from Word, so an old date means nothing has been saved for that long.
 
 - **Person:** type part of a name or username, and choose the person. Anyone the Users list lists is offered, those
   who have left too.
-- **Matter:** type part of a matter's number, its name or its client's name, and choose the matter.
+- **Matter:** type part of a matter's number, its name or its client's name, and choose the matter. The field takes
+  your install's word for matters, as the column does.
 - **Older Than:** **7 Days**, **30 Days** or **90 Days** keeps the check-outs older than that; **Any Age** keeps them
   all.
 
@@ -50,9 +51,11 @@ with the document's title.
 To release several at once, choose their rows (click one, then Shift-click or Ctrl-click, ⌘-click on a Mac, to add
 others, or use the arrow keys with Shift), and click **Release Chosen…** above the list. The question names each
 document, who has it and the computer that holds it, and says that what each holder hasn't saved to Healdan is lost.
-They're released one after the other. If Healdan refuses one, as when someone checked it in a moment before, the
-question stays with the ones not yet released and says why, and **Release** tries them again; those already released
-are said in a toast.
+They're released one after the other, every one of them. Those released are said in a toast, and so is one whose
+document has gone since the list was read, as "Letter to Counterparty.docx is no longer checked out". One Healdan
+refuses stays in the question with the reason under it, as when your own check-out has moved to another of your
+computers since the list was read, and **Release** tries those again, only those. A document checked in meanwhile
+counts as released, as there's nothing left to release. Sorting the list or changing a filter lets the chosen rows go.
 
 The release is recorded in the document's history, as a release from a person's page is. Your own check-out, held on
 one of your computers, is released the same way, as the User app releases one held elsewhere.

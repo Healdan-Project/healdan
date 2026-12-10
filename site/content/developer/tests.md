@@ -1477,7 +1477,10 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     stores 0,
     Email, Documents with a value it refuses said beside its field and the Leave question, cancelled, before
     **Discard**, Properties on each of its three tabs, with **Add Class** opened and cancelled, Indexing with a value
-    it refuses said beside its field, then discarded, and About on each of its three tabs), each with a listener failing it on any request that writes, and last the signed-out screen. Phase
+    it refuses said beside its field, then discarded, and About on each of its three tabs), and Checked Out, Signed In
+    and Workspace Templates' **Deleted** tab, each with its question (**Release…**, **Sign Out**, **Restore**) opened
+    and cancelled where the stack has a row to ask it on, each with a listener failing it on any request that writes,
+    and last the signed-out screen. Phase
     4's dialogs are opened on a person and a group it makes in each theme, with names of its own run, so it changes
     nothing global.
     A check that follows the press of a button that goes pending (**Create User**, **Reset Password**, **Create Group**)
