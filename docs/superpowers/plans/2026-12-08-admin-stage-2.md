@@ -14,7 +14,7 @@
 
 **Spec:** [`docs/superpowers/specs/2026-12-08-admin-stage-2-design.md`](../specs/2026-12-08-admin-stage-2-design.md), with its [mockups](../specs/2026-12-08-admin-stage-2-mockups/README.md). Every task's implementer reads the sections its task names, and the first spec's §7.2 and §9. Where a mockup and the spec differ, the spec wins; the mockups' README lists three places they do.
 
-**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In`, and Phase 2 (Tasks 5 to 9) on 2026-12-08 too, in pull request `Admin app: Settings`. Phase 3 (Tasks 10 to 13) was built on 2026-12-09, in pull request `Admin app: Properties`, and Phase 4 (Tasks 14 to 16) on 2026-12-09 too, in pull request `Admin app: Indexing, About and Detail Levels`. Their departures from this plan are in the [Decision Log](#decision-log).
+**Status:** written on 2026-12-08, after the spec's approval, and approved by the owner the same day for subagent-driven building. Phase 1 (Tasks 1 to 4) was built the same day, in pull request `Admin app: Sign-In`, and Phase 2 (Tasks 5 to 9) on 2026-12-08 too, in pull request `Admin app: Settings`. Phase 3 (Tasks 10 to 13) was built on 2026-12-09, in pull request `Admin app: Properties`, and Phase 4 (Tasks 14 to 16) on 2026-12-09 too, in pull request `Admin app: Indexing, About and Detail Levels`. Phase 5 (Tasks 17 and 18) was built on 2026-12-10, in pull request `Admin app: Checked Out, Signed In and Deleted Templates`, and Phase 6 (Tasks 19 to 21) on 2026-12-10 too, in pull request `Remove WebDAV, CMIS and LogicalDOC's REST service`. Their departures from this plan are in the [Decision Log](#decision-log).
 
 ## Global Constraints
 
@@ -506,10 +506,10 @@ public record CheckoutFilter(Long userId, Long matterId, Integer olderThanDays) 
 **Interfaces:**
 - Produces, in `api-session.sh`, sourced by each script: `api_sign_in <base> <user> <password>` (a web session through Healdan's sign-in route, its cookie jar's path on stdout), `api_get`, `api_post_json`, `api_upload <jar> <folderId> <file>` (the doc # on stdout), `api_search <jar> <text>` (doc #s, one a line).
 
-- [ ] **Step 1: List every call:** `grep -rn 'services/rest' docker WEB/e2e` and write each one's replacement route from `healdan-api`'s `openapi.yaml` in the commit message's body. `docker/tests/move-fixture/make.sh` stays as it is (spec §9.2).
-- [ ] **Step 2: Replace them,** script by script. `test-storage.sh`'s download-ticket check is deleted. `test-api.sh`'s two checks that REST refuses a device token are deleted here and return in Task 20 as checks that REST is gone. Where a script made a folder or set its access through REST, it uses the admin API or `HealdanFixtures`' equivalent route.
-- [ ] **Step 3: Run each script** against a built image, one at a time (`docker/tests/CLAUDE.md` says how), and `grep -rn 'services/rest' docker WEB/e2e` finds only `move-fixture/make.sh`.
-- [ ] **Step 4: Commit**: `Docker tests: use Healdan's API, not LogicalDOC's REST`
+- [x] **Step 1: List every call:** `grep -rn 'services/rest' docker WEB/e2e` and write each one's replacement route from `healdan-api`'s `openapi.yaml` in the commit message's body. `docker/tests/move-fixture/make.sh` stays as it is (spec §9.2).
+- [x] **Step 2: Replace them,** script by script. `test-storage.sh`'s download-ticket check is deleted. `test-api.sh`'s two checks that REST refuses a device token are deleted here and return in Task 20 as checks that REST is gone. Where a script made a folder or set its access through REST, it uses the admin API or `HealdanFixtures`' equivalent route.
+- [x] **Step 3: Run each script** against a built image, one at a time (`docker/tests/CLAUDE.md` says how), and `grep -rn 'services/rest' docker WEB/e2e` finds only `move-fixture/make.sh`.
+- [x] **Step 4: Commit**: `Docker tests: use Healdan's API, not LogicalDOC's REST`
 
 ### Task 20: WebDAV, CMIS and REST are gone, and the fixed settings
 
@@ -536,16 +536,16 @@ public final class FixedSettings {
 }
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `RestRemoverTest`: after the context starts, no bean of a `REST_TYPES` type exists but those of `ApiServlet`'s own bus, and `ApiServlet` still answers `/v1/server`. Check how `healdan-api` builds its server before writing the exclusion; if it uses no Spring bean of that type, there is none.
   - **Review Focus 5,** in `GoneServicesFilterTest`, each answering `404` signed in and signed out, with no `WWW-Authenticate` header: `/webdav`, `/webdav/`, `/webdav/x/y`, `/WebDAV/x`, `/webdav;x=1`, `/service/cmis/atom`, `/services`, `/services/rest/auth/login`, `/services/Auth?wsdl`, `/app/../webdav/x`, `//webdav/x`, `/%77ebdav/x`. Each passing through untouched: `/servicesX`, `/service/other`, `/webdavx`, `/api/v1/server`, `/api/signin/authentik/callback`, `/app/`, `/admin/`, `/signin/`, `/download-ticket`.
   - The filter runs before every other filter (its order in the image's rebuilt `web.xml`; read `docker/CLAUDE.md` for how filters are ordered there) so a signed-out request gets `404`, not `401`.
   - `FixedSettingsTest`: each key set otherwise is put right and named in the result; a second `apply()` changes nothing and logs nothing; an `?anonymous=` link reaches the sign-in page.
   - `WarGoneServicesTest`: the WAR's `web.xml`, as the image rebuilds it, maps `GoneServicesFilter` first.
   - `test-api.sh`: `/webdav/`, `/service/cmis/atom` and `/services/rest/auth/login` answer `404` with and without a session, and with a device token.
-- [ ] **Step 2: Run them to see them fail. Step 3: Implement.** `gone` normalises the path (decode once, drop `;` parameters, collapse `//`, resolve `..`, lower-case) before comparing. **Step 4: Run them to see them pass.**
-- [ ] **Step 5: Run the Docker tests,** one script at a time, and `docker/smoke-test.sh`.
-- [ ] **Step 6: Commit**: `WebDAV, CMIS and LogicalDOC's REST service are removed`
+- [x] **Step 2: Run them to see them fail. Step 3: Implement.** `gone` normalises the path (decode once, drop `;` parameters, collapse `//`, resolve `..`, lower-case) before comparing. **Step 4: Run them to see them pass.**
+- [x] **Step 5: Run the Docker tests,** one script at a time, and `docker/smoke-test.sh`.
+- [x] **Step 6: Commit**: `WebDAV, CMIS and LogicalDOC's REST service are removed`
 
 ### Task 21: Phase 6's docs, and PR F
 
@@ -553,8 +553,8 @@ public final class FixedSettings {
 - Modify: `SITE/admin/system/webdav-cmis-and-web-services.md` (they're gone, since which version, and what to use), `SITE/install/known-limitations.md`, the Install manual's upgrade notes, `SITE/developer/{how-healdan-extends-logicaldoc.md,tests.md,api.md}`, the root `CLAUDE.md` (REST and notes; the hosts check's note on SOAP, CMIS and WebDAV namespaces stays), `healdan-core/CLAUDE.md`, `docker/CLAUDE.md`, `docs/reference/logicaldoc-ce-capability-map.md`
 - Modify: `AD/strings/en-US.ts`: any string left that sends an administrator to the Classic Interface for something Stage 2 covers (`grep -n 'Classic Interface' AD/strings/en-US.ts`; Background Jobs' and the Classic Interface entry's own stay)
 
-- [ ] **Step 1: Write the docs.** The upgrade note leads with what stops working: WebDAV drives, CMIS clients, scripts against `/services/rest`, anonymous links, and notes on documents (Healdan-Project/healdan#345).
-- [ ] **Step 2: Run the site's checks** (`site/CLAUDE.md`) and `python3 .github/scripts/check-logicaldoc-doc-links.py`.
+- [x] **Step 1: Write the docs.** The upgrade note leads with what stops working: WebDAV drives, CMIS clients, scripts against `/services/rest`, anonymous links, and notes on documents (Healdan-Project/healdan#345).
+- [x] **Step 2: Run the site's checks** (`site/CLAUDE.md`) and `python3 .github/scripts/check-logicaldoc-doc-links.py`.
 - [ ] **Step 3: PR F:** `Remove WebDAV, CMIS and LogicalDOC's REST service`.
 
 ---
@@ -699,6 +699,34 @@ were fixed before its pull request.
   in `claimMember`), the Deleted tab's folder count without an alias, the 30-day mark between 30 and 31 days, or
   Release's wait for who's releasing.
 
+## Carried From Phase 6's Reviews
+
+Findings Phase 6's reviews judged safe to merge without; the reviews' Important findings and the listed Minor ones
+were fixed before its pull request.
+
+- **For the owner: LogicalDOC's API keys outlive REST.** An `ld-` key posted to `/j_spring_security_check`
+  (`j_secretkey` or `key`) opens a web session the API takes. Nothing of Healdan's uses a key, a key never expires
+  and survives a password change, and non-admins can no longer reach the screen that deletes theirs. Provider
+  accounts' keys are refused already (`HealdanThrottle.refuseProviderKey`). A follow-up could refuse every key the
+  same way, or delete them at start.
+- The API's thumbnail route serves only a thumbnail that exists, and the worker makes them for Office files only, so
+  a fresh PDF or picture likely shows a placeholder in the User app until LogicalDOC's `/thumbnail` servlet is asked.
+- The image no longer proves LogicalDOC's own save path refuses a filing-rule break (REST was the way in); Java tests
+  cover the listener.
+- `ChannelHarness`, `ChannelFilingTest`, `ChannelTreePermissionsTest`, `ProviderApiKeysTest` and `LogicalDocRoutesTest`
+  prove rules on channels production no longer has, and need `webservice.enabled=true`; a test run killed between
+  `apply()` and the restore leaves `webservice.enabled=false` in `target/test-classes` until `mvn clean`. Retire the
+  REST- and SOAP-only assertions so the test config can match production.
+- An administrator can switch anonymous sign-in back on in the Classic Interface until the next restart; a tenant's
+  `anonymous.enabled` set only in `context-override.properties` is neither changed nor warned about.
+- `ld_webservicecall` rows from before the removal never age out, as LogicalDOC cleans them only when a call is
+  recorded.
+- Test passwords appear on `jq` and `curl` command lines in `api-session.sh` (test credentials, as before).
+- For the owner's server-warnings list: `WARN UploadServlet -- Empty SID, cannot identify the upload folder to clear`,
+  about ten a run, from LogicalDOC's session-destroy listener.
+- Not covered by any test: Tomcat taking the `web.xml` entry and the `@WebFilter` as one filter is proven only by
+  `test-api.sh`'s signed-out `404`s.
+
 ## Decision Log
 
 Entries are added as the build meets a choice the plan didn't make.
@@ -760,3 +788,9 @@ Entries are added as the build meets a choice the plan didn't make.
 55. **Phase 5, 2026-12-10.** Signed In is at `/admin/signed-in` and asks before Sign Out; the browser spec signs out only a session of its own, found by the key its sign-in adds.
 56. **Phase 5, 2026-12-10.** A restore and the nightly job take turns on an item's folders: the job's folder step locks the rows (`for update`, the item's own folder first, then by id, only those still removed) before it reads them, and `TrashRestore.restore` and `DeletedTemplates.restore` lock the top row first, so a restore that commits first leaves the item whole for that night (the job skips it), and one that waits finds what the job left: the item destroyed (`NOT_IN_TRASH`, or `404` for a template, whose own folder the job always destroys), or, where the job keeps the item's own folder (a Store, a matter's own folder, one a folder takes its security from), that folder still removed, which the restore brings back without what the job destroyed. Before, a restore that committed between the job's read and its delete was destroyed anyway, which Decision 53 had made reachable for a template's own folder (the re-review of the fix wave).
 57. **Phase 5, 2026-12-10.** #378's code review, fixed in the PR: the nightly job locks a shortcut's row before it claims it (`claimAlong`) and a folder's aliases, live or not, before it judges the folder, so it never destroys one that a restore of another item has brought back (the alias item carried above is so closed), and a document's row before its member (`claimMember`), the order `TrashRestore` takes them, so a restore of a document and the job wait for each other rather than deadlock. Decision 56's "leaves the item whole" holds for its folders only: a document the job destroyed earlier in the run stays destroyed, as the manual already said, and the notes now say so too. Checked Out reads the checked-out documents with Healdan's own query, as CE's `findByLockUserAndStatus` answers none when its read fails. The Deleted tab counts a template's folders and search folders without aliases, as the Templates tab does, not `hd_folders`. A check-out is marked once older than 30 days of 24 hours, as Older Than counts; Release asks who's releasing before it releases one's own held on a computer; `admin-checked-out.spec.ts` no longer compares webuser's other sessions, one of which may time out meanwhile.
+58. **Phase 6, 2026-12-10.** `GoneServicesFilter` can't be put first by its annotation, so `docker/tools`' `GoneServicesWebXml` writes it first in the image's `web.xml` at build; outside the image it runs after Spring Security, which answers a signed-out request to WebDAV, CMIS or REST `401`.
+59. **Phase 6, 2026-12-10.** `FixedSettings` also turns off every other tenant's `anonymous.enabled`, warns on a key `context-override.properties` sets otherwise, stops the start on a failed write, and runs only at a real start; the three real-start tests restore the shared test config (`ConfigSnapshot`).
+60. **Phase 6, 2026-12-10.** `RestRemovedTest` lives in `healdan-api`, beside the `ApiServlet` it checks; `ClassicAddresses` moved the three services from `OPEN` to `ALREADY_REFUSED`.
+61. **Phase 6, 2026-12-10.** LogicalDOC's `/services` servlet, CXF's bus and the service classes stay in the WAR, serving nothing: removing them needs an upstream edit.
+62. **Phase 6, 2026-12-10.** The Docker tests read some values from the database (document ids, the Default workspace's id, an email's Subject), and use the admin routes for the reindex and the matter move; a PNG's thumbnail comes from LogicalDOC's `/thumbnail` servlet.
+63. **Phase 6, 2026-12-10.** Notes: spec §9.4 says no route reads or writes them; in fact administrators still have the Classic Interface's Notes tab, and the manuals say so.
