@@ -157,6 +157,17 @@ describe("Workspace Templates' Deleted tab", () => {
     await waitFor(() => expect(api.callsTo('GET /v1/admin/templates').length).toBeGreaterThan(templatesBefore))
   })
 
+  it('closes the question with a toast when the template was restored or destroyed meanwhile, and reads the list again', async () => {
+    const { api } = await openDeleted([deletedTemplateOf()], { 'POST /v1/admin/templates/deleted/*/restore': problem(404, 'not-found') })
+    await userEvent.click(await within(await deletedGrid()).findByRole('button', { name: 'Restore Litigation (old)' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Restore Litigation (old)?' })
+    const reads = api.callsTo('GET /v1/admin/templates/deleted').length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+    expect(await screen.findByText('Litigation (old) is no longer in the Trash')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Restore Litigation (old)?' })).toBeNull())
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/templates/deleted').length).toBeGreaterThan(reads))
+  })
+
   it("says in the question, in the rule's words, why a name now taken isn't restored", async () => {
     await openDeleted([deletedTemplateOf()], { 'POST /v1/admin/templates/deleted/*/restore': problem(409, 'refused', 'Another template is called Litigation (old).') })
     await userEvent.click(await within(await deletedGrid()).findByRole('button', { name: 'Restore Litigation (old)' }))

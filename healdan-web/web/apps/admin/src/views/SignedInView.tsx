@@ -3,12 +3,13 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
 import { Button, SelectField, Table, toast, type TableSort } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
+import { useFocusWhenGone } from '../focus'
 import type { SortOrder } from '../lists/usePagedList'
 import { useChosen } from '../lists/useChosen'
 import { useListWidths } from '../lists/useListColumns'
@@ -47,7 +48,7 @@ export function signedInSearch(search: Record<string, unknown>): SignedInSearch 
  * before a restart, whose key the server no longer knows (`404`), is said in a toast and the list is read again, the
  * question closed; anything else, the refusal of the session the administrator is using among it, stays in the question.
  */
-function SignOutQuestion({ session, onClose }: { session: A['SessionRow']; onClose: () => void }) {
+function SignOutQuestion({ session, onDone, onClose }: { session: A['SessionRow']; onDone: () => void; onClose: () => void }) {
   const api = useApi()
   const queryClient = useQueryClient()
   const name = session.person.name
@@ -63,6 +64,7 @@ function SignOutQuestion({ session, onClose }: { session: A['SessionRow']; onClo
       toast(t('admin.signedIn.gone', { name }))
     } finally {
       sessionsChanged(queryClient, session.person.id)
+      onDone()
     }
   }
 
@@ -89,7 +91,10 @@ function SignOutQuestion({ session, onClose }: { session: A['SessionRow']; onClo
 export function SignedInView({ search }: { search: SignedInSearch }) {
   const navigate = useNavigate({ from: routes.signedIn })
   const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
   const [signingOut, setSigningOut] = useState<A['SessionRow']>()
+  // The session the last Sign Out was for, until the list is read without it
+  const [signedOut, setSignedOut] = useState<string>()
   const onSignOut = useCallback((session: A['SessionRow']) => setSigningOut(session), [])
   const columns = useMemo(() => sessionColumns(onSignOut), [onSignOut])
   const widths = useListWidths('sessions', columns)
@@ -106,6 +111,14 @@ export function SignedInView({ search }: { search: SignedInSearch }) {
   }
 
   const rows = useMemo(() => listing.items.map(sessionRowOf), [listing.items])
+  // Once the session signed out has gone from the list, the focus its Sign Out had goes to the heading
+  useFocusWhenGone(signingOut === undefined && signedOut !== undefined && listing.total !== undefined && !listing.items.some((session) => session.key === signedOut), heading)
+  // Clear Filters goes once nothing is filtered, so the focus it had goes to the Person box
+  const personInput = useRef<HTMLInputElement | null>(null)
+  const personBox = useCallback((element: HTMLDivElement | null) => {
+    personInput.current = element?.querySelector('input') ?? null
+  }, [])
+  useFocusWhenGone(!filtered, personInput)
   const shown: TableSort = { column: search.sort ?? 'person', direction: search.order === 'desc' ? 'descending' : 'ascending' }
   const kept = listing.total !== undefined
 
@@ -119,14 +132,14 @@ export function SignedInView({ search }: { search: SignedInSearch }) {
   return (
     <div className={styles.view}>
       <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
+        <h1 id={headingId} ref={heading} tabIndex={-1} className={styles.title}>
           {t('admin.signedIn.title')}
         </h1>
         {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.signedIn.count', listing.total)}</span>}
       </div>
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div role="group" aria-label={t('admin.signedIn.filters')} className={styles.filters}>
-        <div className={styles.filter}>
+        <div ref={personBox} className={styles.filter}>
           <PersonPicker
             label={t('admin.signedIn.person')}
             accounts="users"
@@ -176,7 +189,7 @@ export function SignedInView({ search }: { search: SignedInSearch }) {
         />
       )}
       <p className={people.note}>{t('admin.signedIn.note')}</p>
-      {signingOut !== undefined && <SignOutQuestion session={signingOut} onClose={() => setSigningOut(undefined)} />}
+      {signingOut !== undefined && <SignOutQuestion session={signingOut} onDone={() => setSignedOut(signingOut.key)} onClose={() => setSigningOut(undefined)} />}
     </div>
   )
 }

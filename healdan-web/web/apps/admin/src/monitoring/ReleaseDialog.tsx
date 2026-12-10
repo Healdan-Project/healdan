@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useState } from 'react'
-import { apiPath, type adminComponents } from '@healdan/api'
+import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { useApi, useMe } from '@healdan/shell'
 import { toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
+import { Refusal } from '../forms/Refusal'
 import { plural, t } from '../strings'
 import styles from '../people/People.module.css'
 
@@ -28,43 +29,63 @@ export function releasableOf(row: A['CheckoutRow']): Releasable {
 export interface ReleaseDialogProps {
   /** One check-out or several, in the order they're released */
   checkouts: readonly Releasable[]
-  /** A press of Release is over, with what it released, maybe nothing: the lists that show them are read again */
-  onDone: (released: Releasable[]) => void
-  /** The dialog closes: Cancel, Esc, a click outside, or once all are released */
+  /**
+   * A press of Release is over, with what left the list: those it released and those no longer checked out (maybe
+   * none). The lists that show them are read again.
+   */
+  onDone: (gone: Releasable[]) => void
+  /** The dialog closes: Cancel, Esc, a click outside, or once none is left */
   onClose: () => void
+}
+
+/** What a check-out's line says: its title, its holder, and the computer that holds it */
+function itemLine(each: Releasable): string {
+  return each.device !== null
+    ? t('admin.release.manyItemOn', { title: each.title, name: each.holder.name, device: each.device })
+    : t('admin.release.manyItem', { title: each.title, name: each.holder.name })
 }
 
 /**
  * Release's question (spec 8.7, Stage 2 spec 7.10), a person's page's and Checked Out's: for one check-out, its title and
  * what's lost, naming the computer that holds it; for several, each by title, holder and computer, then what's lost. Each
  * goes through the public API's `DELETE /v1/documents/{n}/checkout`, as an administrator may, one after another; the
- * administrator's own, held on a computer, with that computer's id, as its holder must. A refusal stops the run: what it
- * released is said in a toast and leaves the question, which keeps the rest and says why, so Release again tries them.
+ * administrator's own, held on a computer, with that computer's id, as its holder must. Every one is tried: what was
+ * released is said in a toast, and so is one no longer there to release (a `404`: its document deleted, or no longer
+ * one the reader sees), and both leave the question; one refused stays in it with the refusal under it, so Release
+ * tries only those again. The question closes once none is left.
  */
 export function ReleaseDialog({ checkouts, onDone, onClose }: ReleaseDialogProps) {
   const api = useApi()
   const me = useMe().data?.id
   const [left, setLeft] = useState<readonly Releasable[]>(checkouts)
+  // Why each one left was refused, by doc #, from the last press
+  const [refused, setRefused] = useState<ReadonlyMap<number, unknown>>(new Map())
 
-  async function release() {
+  async function release(): Promise<void | 'keep'> {
     const released: Releasable[] = []
-    try {
-      for (const one of left) {
-        // One's own, held on a computer, is released only by naming that computer (`elsewhere`), as the route asks of its
-        // holder; anyone else's an administrator releases as it is
-        const elsewhere = one.holder.id === me && one.deviceId !== null ? { elsewhere: one.deviceId } : undefined
+    const gone: Releasable[] = []
+    const failed = new Map<number, unknown>()
+    for (const one of left) {
+      // One's own, held on a computer, is released only by naming that computer (`elsewhere`), as the route asks of its
+      // holder; anyone else's an administrator releases as it is
+      const elsewhere = one.holder.id === me && one.deviceId !== null ? { elsewhere: one.deviceId } : undefined
+      try {
         await api.send('DELETE', apiPath`/v1/documents/${one.docNumber}/checkout`, undefined, elsewhere)
         released.push(one)
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 404) gone.push(one)
+        else failed.set(one.docNumber, failure)
       }
-    } catch (failure) {
-      setLeft(left.filter((one) => !released.includes(one)))
-      throw failure
-    } finally {
-      if (released.length === 1) toast(t('admin.userCheckouts.released', { title: released[0]!.title }))
-      else if (released.length > 1) toast(plural('admin.release.manyDone', released.length))
-      // Refused or not, the lists may have changed: another administrator released one first
-      onDone(released)
     }
+    if (released.length === 1) toast(t('admin.userCheckouts.released', { title: released[0]!.title }))
+    else if (released.length > 1) toast(plural('admin.release.manyDone', released.length))
+    for (const one of gone) toast(t('admin.release.gone', { title: one.title }))
+    // Whatever happened, the lists may have changed: another administrator released one first
+    onDone([...released, ...gone])
+    if (failed.size === 0) return
+    setLeft(left.filter((one) => failed.has(one.docNumber)))
+    setRefused(failed)
+    return 'keep'
   }
 
   const one = left.length === 1 ? left[0] : undefined
@@ -76,17 +97,19 @@ export function ReleaseDialog({ checkouts, onDone, onClose }: ReleaseDialogProps
       onClose={onClose}
     >
       {one !== undefined ? (
-        <p className={styles.line}>
-          {one.device !== null ? t('admin.userCheckouts.releaseOn', { name: one.holder.name, computer: one.device }) : t('admin.userCheckouts.releaseLine', { name: one.holder.name })}
-        </p>
+        <>
+          <p className={styles.line}>
+            {one.device !== null ? t('admin.userCheckouts.releaseOn', { name: one.holder.name, computer: one.device }) : t('admin.userCheckouts.releaseLine', { name: one.holder.name })}
+          </p>
+          <Refusal failure={refused.get(one.docNumber)} />
+        </>
       ) : (
         <>
           <ul aria-label={t('admin.release.manyList')} className={styles.line}>
             {left.map((each) => (
               <li key={each.docNumber}>
-                {each.device !== null
-                  ? t('admin.release.manyItemOn', { title: each.title, name: each.holder.name, device: each.device })
-                  : t('admin.release.manyItem', { title: each.title, name: each.holder.name })}
+                {itemLine(each)}
+                <Refusal failure={refused.get(each.docNumber)} />
               </li>
             ))}
           </ul>

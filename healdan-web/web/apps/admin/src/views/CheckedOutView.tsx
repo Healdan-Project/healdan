@@ -3,11 +3,12 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
 import { Button, SelectField, Table, type TableSort } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
+import { useFocusWhenGone } from '../focus'
 import type { SortOrder } from '../lists/usePagedList'
 import { useChosen } from '../lists/useChosen'
 import { useListWidths } from '../lists/useListColumns'
@@ -59,7 +60,10 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
   const navigate = useNavigate({ from: routes.checkedOut })
   const queryClient = useQueryClient()
   const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
   const [releasing, setReleasing] = useState<Releasable[]>()
+  // The doc #s the last release took off the list, until the list is read without them
+  const [released, setReleased] = useState<ReadonlySet<number>>(new Set())
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const onRelease = useCallback((checkout: A['CheckoutRow']) => setReleasing([releasableOf(checkout)]), [])
   const columns = useMemo(() => checkoutColumns(onRelease), [onRelease])
@@ -75,12 +79,27 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
   const person = chosenPerson !== undefined ? chosenPerson : search.user === undefined ? null : namedPerson
   const matter = chosenMatter !== undefined ? chosenMatter : search.matter === undefined ? null : namedMatter
 
-  /** The address with `change` made, kept in place of the one before: an order or a filter isn't a step of its own */
+  /**
+   * The address with `change` made, kept in place of the one before: an order or a filter isn't a step of its own. The
+   * rows chosen are let go, as another list is coming.
+   */
   function change(next: Partial<CheckedOutSearch>) {
+    setChosen(new Set())
     void navigate({ to: routes.checkedOut, search: (prev) => ({ ...prev, ...next }), replace: true })
   }
 
   const rows = useMemo(() => listing.items.map(checkoutRowOf), [listing.items])
+  // Once the rows released have gone from the list, the focus their Release had goes to the heading
+  useFocusWhenGone(
+    releasing === undefined && released.size > 0 && listing.total !== undefined && !listing.items.some((checkout) => released.has(checkout.docNumber)),
+    heading,
+  )
+  // Clear Filters goes once nothing is filtered, so the focus it had goes to the Person box
+  const personInput = useRef<HTMLInputElement | null>(null)
+  const personBox = useCallback((element: HTMLDivElement | null) => {
+    personInput.current = element?.querySelector('input') ?? null
+  }, [])
+  useFocusWhenGone(!filtered, personInput)
   // Only rows still listed stay chosen
   const chosenRows = listing.items.filter((checkout) => chosen.has(String(checkout.docNumber)))
   const shown: TableSort = { column: search.sort ?? 'since', direction: search.order === 'desc' ? 'descending' : 'ascending' }
@@ -96,7 +115,7 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
   return (
     <div className={styles.view}>
       <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
+        <h1 id={headingId} ref={heading} tabIndex={-1} className={styles.title}>
           {t('admin.checkedOut.title')}
         </h1>
         {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.checkedOut.count', listing.total)}</span>}
@@ -108,7 +127,7 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
       </div>
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div role="group" aria-label={t('admin.checkedOut.filters')} className={styles.filters}>
-        <div className={styles.filter}>
+        <div ref={personBox} className={styles.filter}>
           {/* Over the Users list, so whoever matches is offered, those who have left too */}
           <PersonPicker
             label={t('admin.checkedOut.person')}
@@ -173,12 +192,13 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
       {releasing !== undefined && (
         <ReleaseDialog
           checkouts={releasing}
-          onDone={(released) => {
-            const gone = new Set(released.map((one) => String(one.docNumber)))
-            setChosen((before) => new Set([...before].filter((key) => !gone.has(key))))
+          onDone={(gone) => {
+            const keys = new Set(gone.map((one) => String(one.docNumber)))
+            setChosen((before) => new Set([...before].filter((key) => !keys.has(key))))
+            setReleased(new Set(gone.map((one) => one.docNumber)))
             checkoutsChanged(
               queryClient,
-              released.map((one) => one.holder.id),
+              gone.map((one) => one.holder.id),
             )
           }}
           onClose={() => setReleasing(undefined)}

@@ -2098,6 +2098,8 @@ export const adminEnUS = {
   'admin.release.manyItemOn': '{title}, checked out to {name} on {device}',
   'admin.release.manyList': 'The Check-Outs',
   'admin.release.manyLine': "Each check-out ends. What its holder hasn't saved to Healdan is lost, and a computer that held one can't save to it again.",
+  // A check-out whose document has gone since the list was read (deleted, or no longer one the administrator sees)
+  'admin.release.gone': '{title} is no longer checked out',
 
   // Monitoring: Signed In (Stage 2 spec 7.11): the sessions open now, each signed out on its own
   'admin.nav.signedIn': 'Signed In',
@@ -2163,6 +2165,8 @@ export const adminEnUS = {
   'admin.restoreTemplate.with': '{name} comes back in Workspace Templates with its {folders}.',
   'admin.restoreTemplate.confirm': 'Restore',
   'admin.restoreTemplate.done': 'Restored {name}',
+  // A template restored, or destroyed, since the list was read
+  'admin.restoreTemplate.gone': '{name} is no longer in the Trash',
 
   // The problems only the admin API answers, which the shared catalogue doesn't hold
   'problems.storage-unavailable': "This server doesn't have Healdan's storage module.",

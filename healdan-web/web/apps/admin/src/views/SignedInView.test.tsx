@@ -105,6 +105,14 @@ describe('Signed In', () => {
     expect(queries(api).length).toBeGreaterThan(1)
   })
 
+  it('gives the focus to the heading once the session signed out has gone from the list', async () => {
+    await openSignedIn()
+    await userEvent.click(within(rowOf('k-tom')).getByRole('button', { name: /Sign Out Tom Reeve/ }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: /Sign Tom Reeve Out/ })).getByRole('button', { name: 'Sign Out' }))
+    await waitFor(() => expect(keys()).not.toContain('k-tom'))
+    await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('heading', { level: 1, name: 'Signed In' })))
+  })
+
   it("says a device's sign-out signs the device out, as Revoke does", async () => {
     await openSignedIn()
     await userEvent.click(within(rowOf('k-helen-imac')).getByRole('button', { name: 'Sign Out Helen Ashcombe on Healdan Helper on iMac' }))

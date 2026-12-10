@@ -184,6 +184,51 @@ describe('Checked Out', () => {
     expect(api.callsTo('DELETE /v1/documents/10391/checkout')).toHaveLength(2)
   })
 
+  it('tries every chosen row, keeps only the refused ones in the question with each reason, and drops one gone with a toast', async () => {
+    const { api } = await openCheckedOut('/checked-out', {
+      'DELETE /v1/documents/10098/checkout': problem(409, 'refused', 'Held on another computer now.'),
+      'DELETE /v1/documents/10391/checkout': problem(404, 'not-found'),
+    })
+    await selectRows('Heads of Terms.docx', 2)
+    await userEvent.click(within(main()).getByRole('button', { name: 'Release Chosen…' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Release 3 Check-Outs?' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Release' }))
+    // The one after the refusal is released all the same, and the one gone is said, not refused
+    expect(await screen.findByText('Released Witness Statement.docx')).toBeTruthy()
+    expect(await screen.findByText('Costs Schedule.xlsx is no longer checked out')).toBeTruthy()
+    const left = await screen.findByRole('alertdialog', { name: 'Release Heads of Terms.docx?' })
+    expect(within(left).getByRole('alert').textContent).toBe('Held on another computer now.')
+    // A second press tries only the one refused
+    await userEvent.click(within(left).getByRole('button', { name: 'Release' }))
+    await waitFor(() => expect(api.callsTo('DELETE /v1/documents/10098/checkout')).toHaveLength(2))
+    expect(api.callsTo('DELETE /v1/documents/10391/checkout')).toHaveLength(1)
+    expect(api.callsTo('DELETE /v1/documents/10412/checkout')).toHaveLength(1)
+    await userEvent.click(within(left).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(titles()).toEqual(['Heads of Terms.docx', 'Costs Schedule.xlsx', 'Letter to Counterparty.docx']))
+  })
+
+  it('gives the focus to the heading once the row released has gone, and to the Person box once Clear Filters has', async () => {
+    await openCheckedOut('/checked-out?olderThan=7')
+    const heading = within(main()).getByRole('heading', { level: 1, name: 'Checked Out' })
+    await userEvent.click(within(rowOf('Heads of Terms.docx')).getByRole('button', { name: 'Release Heads of Terms.docx' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Release Heads of Terms.docx?' })).getByRole('button', { name: 'Release' }))
+    await waitFor(() => expect(within(main()).getByText('No check-out matches these filters.')).toBeTruthy())
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+
+    await userEvent.click(within(main()).getByRole('button', { name: 'Clear Filters' }))
+    await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('combobox', { name: 'Person' })))
+  })
+
+  it('lets the chosen rows go when the order or a filter changes, as another list comes', async () => {
+    await openCheckedOut()
+    const releaseChosen = () => within(main()).getByRole('button', { name: 'Release Chosen…' })
+    await selectRows('Heads of Terms.docx', 1)
+    await waitFor(() => expect(releaseChosen().hasAttribute('disabled')).toBe(false))
+    await userEvent.click(within(table()).getByRole('columnheader', { name: /Title/ }))
+    await waitFor(() => expect(releaseChosen().hasAttribute('disabled')).toBe(true))
+    expect(rows().filter((row) => row.getAttribute('aria-selected') === 'true')).toEqual([])
+  })
+
   it('says nothing is checked out, and keeps its rows while a new read fails', async () => {
     let failing = false
     const { view } = await openCheckedOut('/checked-out', {

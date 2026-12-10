@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
-import { apiPath, type adminComponents } from '@healdan/api'
+import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, numberKey, sortByKeys, textKey, timeKey, useApi, type SortKeys } from '@healdan/shell'
 import { Button, formatCount, formatDate, formatDateTime, Table, toast, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
@@ -68,7 +68,8 @@ function deletedColumns(onRestore: (template: A['DeletedTemplate']) => void): Ta
  * from it and not destroyed yet, with its folders, who deleted it, when, and until when it's kept; the most recently
  * deleted first, sorted by any column in the browser, as the list is short. Restore asks first, then puts it back in the
  * Templates Store with its folders (`POST /v1/admin/templates/deleted/{trashItemId}/restore`); a refusal, as for a name
- * another template now has, is said in the question in the rule's words, and both tabs are read again either way. Once
+ * another template now has, is said in the question in the rule's words, one restored or destroyed meanwhile (`404`)
+ * closes the question with a toast that says so, and both tabs are read again either way. Once
  * the template restored has gone from the list, the focus its Restore had goes to the tab's heading.
  */
 export function DeletedTemplates({ deleted }: { deleted: ReturnType<typeof useDeletedTemplates> }) {
@@ -92,6 +93,11 @@ export function DeletedTemplates({ deleted }: { deleted: ReturnType<typeof useDe
     try {
       await api.send<A['TemplateInfo']>('POST', apiPath`/v1/admin/templates/deleted/${template.trashItemId}/restore`)
       toast(t('admin.restoreTemplate.done', { name: template.name }))
+      setRestored(template.trashItemId)
+    } catch (failure) {
+      // Restored or destroyed since the list was read: no refusal to show, so the question closes and the list follows
+      if (!(failure instanceof ApiError && failure.status === 404)) throw failure
+      toast(t('admin.restoreTemplate.gone', { name: template.name }))
       setRestored(template.trashItemId)
     } finally {
       // Refused or not, both tabs may have changed: another administrator restored it, or the nightly job destroyed it
