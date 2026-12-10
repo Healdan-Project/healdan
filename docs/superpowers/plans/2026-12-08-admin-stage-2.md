@@ -507,7 +507,7 @@ public record CheckoutFilter(Long userId, Long matterId, Integer olderThanDays) 
 - Produces, in `api-session.sh`, sourced by each script: `api_sign_in <base> <user> <password>` (a web session through Healdan's sign-in route, its cookie jar's path on stdout), `api_get`, `api_post_json`, `api_upload <jar> <folderId> <file>` (the doc # on stdout), `api_search <jar> <text>` (doc #s, one a line).
 
 - [x] **Step 1: List every call:** `grep -rn 'services/rest' docker WEB/e2e` and write each one's replacement route from `healdan-api`'s `openapi.yaml` in the commit message's body. `docker/tests/move-fixture/make.sh` stays as it is (spec §9.2).
-- [x] **Step 2: Replace them,** script by script. `test-storage.sh`'s download-ticket check is deleted. `test-api.sh`'s two checks that REST refuses a device token are deleted here and return in Task 20 as checks that REST is gone. Where a script made a folder or set its access through REST, it uses the admin API or `HealdanFixtures`' equivalent route.
+- [x] **Step 2: Replace them,** script by script. `test-storage.sh`'s download-ticket check is deleted (restored at the PR's review, its ticket written to `ld_ticket` through the db service). `test-api.sh`'s two checks that REST refuses a device token are deleted here and return in Task 20 as checks that REST is gone. Where a script made a folder or set its access through REST, it uses the admin API or `HealdanFixtures`' equivalent route.
 - [x] **Step 3: Run each script** against a built image, one at a time (`docker/tests/CLAUDE.md` says how), and `grep -rn 'services/rest' docker WEB/e2e` finds only `move-fixture/make.sh`.
 - [x] **Step 4: Commit**: `Docker tests: use Healdan's API, not LogicalDOC's REST`
 

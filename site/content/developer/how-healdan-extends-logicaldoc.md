@@ -1342,7 +1342,7 @@ no setting brings them back. It takes no edit to upstream's files: the pieces ar
   parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the three or under one, so
   `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
   above debug, and its debug line names the normalised path, never the address sent, which can carry a session id,
-  with each control character as `?`, so a decoded `%0a` can't forge a line.
+  with each control character and Unicode line separator as `?`, so a decoded `%0a` or `%C2%85` can't forge a line.
 - **It runs first in the image.** A filter its annotation alone registers runs after every filter `web.xml` names,
   Spring Security's among them, which would answer a signed-out request `401` and ask for a password. So the image's
   build puts the filter's declaration and mapping first in the `web.xml` the image ships (`docker/tools`'
@@ -1357,8 +1357,9 @@ no setting brings them back. It takes no edit to upstream's files: the pieces ar
   built in code, which neither touches (`RestRemovedTest`).
 - **`FixedSettings`** sets LogicalDOC's switches at every real start, from `HealdanStartup.prepare()`, after the seeds
   and before the workers, LogicalDOC's scheduler and any request: `webservice.enabled`, `webdav.enabled`,
-  `cmis.enabled`, `default.anonymous.enabled` (and any other tenant's `anonymous.enabled`) and
-  `security.geolocation.enabled` false, and `default.history.events` `all`. It writes `context.properties` once,
+  `cmis.enabled`, `default.anonymous.enabled` (and any other tenant's `anonymous.enabled`, and a bare
+  `anonymous.enabled`, found in `context-override.properties` too) and `security.geolocation.enabled` false, and
+  `default.history.events` `all`. It writes `context.properties` once,
   through LogicalDOC's shared `ContextProperties`, only when one of them changes, and logs one info line naming them. A
   key `context-override.properties` sets otherwise is a warning, as Healdan can't change that file, and a failed write
   stops the start (`FixedSettingsTest`). The switches don't decide whether the services answer, as the filter does

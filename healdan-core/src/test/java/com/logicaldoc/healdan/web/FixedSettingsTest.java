@@ -7,8 +7,10 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -16,12 +18,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.sql.DataSource;
+
 import org.apache.logging.log4j.Level;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -30,6 +35,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.logicaldoc.core.security.spring.AnonymousLoginFilter;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.HealdanStartupException;
 import com.logicaldoc.healdan.support.ConfigSnapshot;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.config.ContextProperties;
@@ -156,6 +162,45 @@ public class FixedSettingsTest extends AbstractHealdanTestCase {
 			assertTrue(warnings.get(0), warnings.get(0).contains("cmis.enabled"));
 			assertTrue(warnings.get(0), warnings.get(0).contains("context-override.properties"));
 		}
+	}
+
+	/**
+	 * A tenant's switch set only in context-override.properties, which stringPropertyNames() doesn't see, and the bare
+	 * anonymous.enabled CE falls back to, go off in the file too, and the override is named
+	 */
+	@Test
+	public void testAnOverriddenTenantAndTheBareSwitchAreFixed() throws Exception {
+		// A second tenant, as CE's own test data has it
+		new JdbcTemplate(Context.get(DataSource.class)).update("insert into ld_tenant (ld_id, ld_lastmodified, ld_deleted,"
+				+ " ld_tenantid, ld_name, ld_displayname, ld_type, ld_enabled, ld_recordversion)"
+				+ " values (2, current_timestamp, 0, 2, 'tenant2', 'Tenant 2', 0, 1, 1)");
+		File file = file("anonymous.enabled=true\n");
+		Files.writeString(new File(folder, "context-override.properties").toPath(), "tenant2.anonymous.enabled=true\n",
+				ISO_8859_1);
+		ContextProperties config = new ContextProperties(file);
+
+		try (LogCapture log = LogCapture.of(FixedSettings.class, Level.DEBUG)) {
+			List<String> changed = FixedSettings.apply(config);
+
+			assertTrue(changed.toString(), changed.contains("anonymous.enabled"));
+			assertTrue(changed.toString(), changed.contains("tenant2.anonymous.enabled"));
+			List<String> warnings = log.lines().stream().filter(l -> l.startsWith("WARN ")).toList();
+			assertEquals(log.lines().toString(), 1, warnings.size());
+			assertTrue(warnings.get(0), warnings.get(0).contains("tenant2.anonymous.enabled"));
+		}
+		ContextProperties written = new ContextProperties(file);
+		assertEquals("false", written.get("anonymous.enabled"));
+		assertEquals("false", written.get("tenant2.anonymous.enabled"));
+	}
+
+	/** A file that can't be written stops the start, rather than leaving the services' and anonymous switches on */
+	@Test
+	public void testAFailedWriteStopsTheStart() throws Exception {
+		ContextProperties unwritable = new ContextProperties(
+				new ByteArrayInputStream("webdav.enabled=true\n".getBytes(ISO_8859_1)));
+
+		HealdanStartupException e = assertThrows(HealdanStartupException.class, () -> FixedSettings.apply(unwritable));
+		assertTrue(e.getMessage(), e.getMessage().contains("context.properties"));
 	}
 
 	/**

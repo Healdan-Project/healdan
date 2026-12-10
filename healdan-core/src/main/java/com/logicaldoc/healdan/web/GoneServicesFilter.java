@@ -71,14 +71,15 @@ public class GoneServicesFilter implements Filter {
 	}
 
 	/**
-	 * @return the path with each control character (below U+0020, and U+007F) as a {@code ?}, so a decoded
-	 *         {@code %0a} can't start a line of its own in the log
+	 * @return the path with each control character (C0, U+007F and C1, such as NEL) and each Unicode line or paragraph
+	 *         separator (U+2028, U+2029) as a {@code ?}, so a decoded {@code %0a} or {@code %C2%85} can't start a line
+	 *         of its own in the log
 	 */
 	static String printable(String path) {
 		StringBuilder printable = new StringBuilder(path.length());
 		for (int i = 0; i < path.length(); i++) {
 			char c = path.charAt(i);
-			printable.append(c < 0x20 || c == 0x7f ? '?' : c);
+			printable.append(Character.isISOControl(c) || c == '\u2028' || c == '\u2029' ? '?' : c);
 		}
 		return printable.toString();
 	}

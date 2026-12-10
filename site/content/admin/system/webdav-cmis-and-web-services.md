@@ -48,7 +48,7 @@ Healdan sets these of LogicalDOC's settings at every start, whatever `context.pr
 | Setting | Healdan sets it to | So that |
 |---|---|---|
 | `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | the **Protocols** screen says what's true |
-| `default.anonymous.enabled`, and any other tenant's `anonymous.enabled` | `false` | nobody signs in anonymously. An old link that signed in anonymously goes to the sign-in page |
+| `default.anonymous.enabled`, any other tenant's `anonymous.enabled`, and a bare `anonymous.enabled` | `false` | nobody signs in anonymously. An old link that signed in anonymously goes to the sign-in page |
 | `security.geolocation.enabled` | `false` | LogicalDOC doesn't look up where a sign-in came from |
 | `default.history.events` | `all` | LogicalDOC's history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it. The Classic Interface's **Administration → Settings → Auditing** can still narrow it, until the next start puts it back, and the Audit Trail misses what isn't recorded meanwhile |
 

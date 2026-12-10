@@ -15,7 +15,9 @@ import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.Tenant;
+import com.logicaldoc.core.security.TenantDAO;
 import com.logicaldoc.healdan.HealdanStartupException;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.spring.Context;
@@ -29,8 +31,10 @@ import com.logicaldoc.util.spring.Context;
  * A key set otherwise, or missing, is set and the file written once, through CE's {@link ContextProperties}, the bean
  * every reader shares, so the file stays ISO-8859-1 with CE's own escapes. One info line names what changed; a start
  * with nothing to change writes and logs nothing. Another tenant's {@code <tenant>.anonymous.enabled} goes off too: CE's
- * anonymous sign-in takes a tenant from the link. A key {@code context-override.properties} sets otherwise, which CE
- * reads over this file, can't be changed here: it's a warning, naming the key and that file.
+ * anonymous sign-in takes a tenant from the link. So does the bare {@code anonymous.enabled}, which CE reads for a
+ * tenant with no key of its own. The database's tenants' keys and the bare one are looked for in
+ * {@code context-override.properties} too, which {@code stringPropertyNames()} doesn't read. A key {@code context-override.properties} sets otherwise,
+ * which CE reads over this file, can't be changed here: it's a warning, naming the key and that file.
  * <p>
  * The services' own switches don't decide whether they answer: {@link GoneServicesFilter} answers them {@code 404}
  * whatever these hold. Turning them off keeps the Classic Interface's settings, and CE's code that reads them, telling
@@ -55,6 +59,9 @@ public final class FixedSettings {
 	/** The end of any tenant's anonymous sign-in switch */
 	private static final String ANONYMOUS_ENABLED = ".anonymous.enabled";
 
+	/** The switch CE reads for a tenant that has none of its own ({@code getTenantProperty}'s fallback) */
+	private static final String BARE_ANONYMOUS_ENABLED = "anonymous.enabled";
+
 	private static final Logger log = LoggerFactory.getLogger(FixedSettings.class);
 
 	private FixedSettings() {
@@ -77,14 +84,23 @@ public final class FixedSettings {
 	 *
 	 * @return the keys it changed
 	 *
-	 * @throws HealdanStartupException if the file can't be written
+	 * @throws HealdanStartupException if the file can't be written, or the tenants can't be read
 	 */
 	static List<String> apply(ContextProperties config) {
 		synchronized (config) {
 			Map<String, String> wanted = new LinkedHashMap<>(VALUES);
-			for (String key : new TreeSet<>(config.stringPropertyNames()))
+			TreeSet<String> anonymous = new TreeSet<>();
+			for (String key : config.stringPropertyNames())
 				if (key.endsWith(ANONYMOUS_ENABLED))
-					wanted.putIfAbsent(key, "false");
+					anonymous.add(key);
+			// Those set only in context-override.properties, which stringPropertyNames() doesn't see
+			for (String tenant : tenants())
+				if (config.getProperty(tenant + ANONYMOUS_ENABLED) != null)
+					anonymous.add(tenant + ANONYMOUS_ENABLED);
+			if (config.getProperty(BARE_ANONYMOUS_ENABLED) != null)
+				anonymous.add(BARE_ANONYMOUS_ENABLED);
+			for (String key : anonymous)
+				wanted.putIfAbsent(key, "false");
 
 			List<String> changed = new ArrayList<>();
 			for (Map.Entry<String, String> entry : wanted.entrySet()) {
@@ -113,6 +129,16 @@ public final class FixedSettings {
 				log.warn("context-override.properties sets {} otherwise, which Healdan can't change: remove {} there",
 						String.join(", ", overridden), overridden.size() == 1 ? "it" : "them");
 			return changed;
+		}
+	}
+
+	/** @return the names of the tenants in the database */
+	private static Iterable<String> tenants() {
+		try {
+			return TenantDAO.get().findAllNames();
+		} catch (PersistenceException e) {
+			throw new HealdanStartupException("Healdan couldn't read the tenants to fix their anonymous sign-in: "
+					+ e.getMessage(), e);
 		}
 	}
 

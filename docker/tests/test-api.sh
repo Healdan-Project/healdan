@@ -207,7 +207,10 @@ check "setup: they answer 404 to the admin's ldoc-sid" gone_all "ldoc-sid" -H "C
 # FixedSettings), so CE's security sends the link to sign in like any other, and LogicalDOC's page sends it on to
 # Healdan's. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
 # no one signed in. (CE's anonymous sign-in would keep its session in the HTTP session, not in an ldoc-sid cookie, so
-# the jar's cookies alone couldn't tell.)
+# the jar's cookies alone couldn't tell.) A regression guard only: the smoke stack never turns anonymous sign-in on
+# (CE's default is off, with no anonymous user), so this passes without FixedSettings too. What proves FixedSettings
+# turns it off is healdan-core's FixedSettingsTest and HealdanStartListenerTest, and the smoke test's step 5, which
+# finds the conf volume's switches set by the first start.
 anonymous_link() {
   local jar=$WORK/anonymous.jar url code
   : >"$jar"

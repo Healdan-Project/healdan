@@ -10,10 +10,10 @@
 #   2. B, C and F, filed in 1.1 and moved into 1.3, move up to Garage, and none is cached: the mover reads a moved
 #      file from Original and caches nothing, while an upload's staged copy becomes its cache entry (question 9).
 #   3. B reads back through Garage with its own bytes; then, with Garage stopped, A reads back from the cache.
-#   4. With Garage still stopped, D is filed and waits in staging; C, never read, answers 503 through the API and the
-#      web page's /download; /convertpdf of F, never read, serves CE's notavailable.pdf (a text file has no conversion,
-#      so /convertpdf wouldn't read C); A and B still read. Once Garage is back, D reaches it. Each of C's and F's reads
-#      prints how long it took to fail.
+#   4. With Garage still stopped, D is filed and waits in staging; C, never read, answers 503 through the API, the
+#      web page's /download and a shared link; /convertpdf of F, never read, serves CE's notavailable.pdf (a text file
+#      has no conversion, so /convertpdf wouldn't read C); A and B still read. Once Garage is back, D reaches it. Each
+#      of C's and F's reads prints how long it took to fail.
 #   5. Matter 1.2 moves to Smoke (the Admin app's Move to Another Store): A and D come home to Original, and Garage
 #      keeps their objects, held.
 #   6. E, filed in 1.3, reaches Garage, as A did.
@@ -240,6 +240,19 @@ placeholder() {
     || { echo "  /convertpdf didn't serve notavailable.pdf: $(head -c 100 "$OUT")"; return 1; }
   [ "$(convertpdf_outages)" -gt "$before" ] || { echo "  /convertpdf's read of $1 didn't meet the outage"; return 1; }
 }
+# ticket <doc id>: a shared link to the document's file, as /download-ticket's address on this stack. No route of
+# Healdan's makes one (LogicalDOC's REST service, which did, is gone, and the Classic Interface's dialog is admin-only
+# GWT), so the row is admin's download ticket as CE stores one, written through the db service, with an id far above
+# CE's own so that none of its next ones meets it.
+ticket() {
+  local id
+  id=smoke-$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+  db_query "insert into ld_ticket (ld_id, ld_lastmodified, ld_recordversion, ld_deleted, ld_tenantid, ld_ticketid,
+      ld_docid, ld_userid, ld_type, ld_creation, ld_count, ld_enabled, ld_views)
+    values ((select coalesce(max(ld_id), 0) + 1000000 from ld_ticket), now(), 1, 0, 1, '$id', $1,
+      (select ld_id from ld_user where ld_username = 'admin'), 0, now(), 0, 1, 0)" >/dev/null || return 1
+  echo "$BASE/download-ticket?ticketId=$id"
+}
 # move_matter <matter's id> <Store's id>: moves the matter into the Store, as the Admin app's Move to Another Store does
 move_matter() { api_post_json "$JAR" "/api/v1/admin/matters/$1/move" "{\"storeId\": $2}" >/dev/null; }
 # move <doc #> <folder id>: moves the document into the folder through the API
@@ -322,6 +335,8 @@ check "D's row says staging" on 0 "$D_ID"
 check "C, never read, answers 503 storage-unreachable naming Smoke Cloud" timed "the API's read of C" outage_api "$C_NUM"
 check "the web page's /download of C answers 503 with the message" timed "/download of C" \
   outage_page "$BASE/download?docId=$C_ID"
+link=$(ticket "$C_ID" || true)
+check "a shared link to C answers 503 with the message" timed "/download-ticket of C" outage_page "$link"
 check "/convertpdf of F, a PDF never read, serves CE's notavailable.pdf" timed "/convertpdf of F" placeholder "$F_ID"
 check "A, cached, still reads" reads "$A_NUM" "$A_SHA"
 check "B, cached, still reads" reads "$B_NUM" "$B_SHA"

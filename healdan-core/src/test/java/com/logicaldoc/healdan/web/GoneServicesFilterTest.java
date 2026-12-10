@@ -154,6 +154,8 @@ public class GoneServicesFilterTest {
 		}
 		assertEquals("/webdav/a?b?c?d", GoneServicesFilter.printable("/webdav/a\u0000b\u001fc\u007fd"));
 		assertEquals("/webdav/\u00e9 x", GoneServicesFilter.printable("/webdav/\u00e9 x"));
+		// C1's NEL and CSI, and Unicode's line and paragraph separators, which some log readers break lines at
+		assertEquals("/webdav/a?b?c?d?e", GoneServicesFilter.printable("/webdav/a\u0085b\u009bc\u2028d\u2029e"));
 	}
 
 	@Test
