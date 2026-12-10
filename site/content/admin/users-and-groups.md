@@ -159,7 +159,8 @@ person signs it in again whenever they're ready. Their other devices stay signed
   listed: the Classic Interface's **Locked documents** report has those (see [Reports](../system/reports/)).
   **Release**, beside one, asks first, saying that what they haven't saved to Healdan is lost, and that the computer
   holding it can't save to it again, then ends the check-out, as the person's own **Release** in the User app does.
-  The release is recorded in the document's history.
+  The release is recorded in the document's history. Everyone's check-outs are on
+  [Checked Out](../monitoring/checked-out/), under **Monitoring**, which releases them the same way.
 - **The matters they own:** how many live matters they own, not deleted or in the Trash, as "Owner of 3 matters",
   which opens the [Matters list](../clients-and-matters/#the-matters-list) with them as its **Owner** filter, or
   "They own no matters."
@@ -299,6 +300,9 @@ a LogicalDOC API key they made still signs in, until it's deleted (see
 
 Signing yourself out this way is allowed: the question says it signs you out here too, and the Admin app then shows
 that you're signed out.
+
+To end one session alone, a browser's or a device's, use **Sign Out** on its row of
+[Signed In](../monitoring/signed-in/), under **Monitoring**.
 
 ## Clear Sign-In Block
 

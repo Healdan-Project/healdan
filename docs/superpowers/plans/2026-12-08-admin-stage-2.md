@@ -472,13 +472,13 @@ public record CheckoutFilter(Long userId, Long matterId, Integer olderThanDays) 
 ```
 - Routes: `GET /v1/admin/checkouts?user=&matter=&olderThan=&sort=&offset=&limit=`; `GET /sessions`, `DELETE /sessions/{key}`; `GET /templates/deleted`, `POST /templates/deleted/{id}/restore`. `SessionRow.key` is an opaque id the server maps to the session, never CE's session id itself.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - Check-outs: only checked-out documents, not ones locked without a check-out, and none in the Trash; each row's holder; the three filters; sort by since; paging.
   - Sessions: an open browser session and a device's both list, a closed one doesn't; `signOut` on a browser session closes it and that session's next API call is `401`; on a device's it revokes the token, and the device's next call is `401`; the actor's own is refused with `409 refused`, code `own-session`; a key that maps to nothing is `404`. `GET /sessions` never returns CE's session id.
-  - Deleted templates: a template deleted through `DELETE /templates/{id}` lists with its folder count, who and when; `restore` puts it back in the Templates Store with its folders and their access; a name now taken follows `StoreService.restore`'s handling; an item past Removed Items Kept isn't listed; a Trash item that isn't a template is `404`.
+  - Deleted templates: a template deleted through `DELETE /templates/{id}` lists with its folder count, who and when; `restore` puts it back in the Templates Store with its folders and their access; a name now taken follows `StoreService.restore`'s handling; an item past Removed Items Kept isn't listed (changed: listed until the nightly job destroys it, Decision 53); a Trash item that isn't a template is `404`.
   - `403`s for each route; check-outs and sessions are `MONITORING`, templates `MATTERS`. Each sign-out and restore is recorded.
-- [ ] **Step 2: Run them to see them fail. Step 3: Implement. Step 4: Run them to see them pass.**
-- [ ] **Step 5: Commit**: `Admin app: check-outs, sessions and deleted templates`
+- [x] **Step 2: Run them to see them fail. Step 3: Implement. Step 4: Run them to see them pass.**
+- [x] **Step 5: Commit**: `Admin app: check-outs, sessions and deleted templates`
 
 ### Task 18: The three screens, browser tests, docs, and PR E
 
@@ -488,10 +488,10 @@ public record CheckoutFilter(Long userId, Long matterId, Integer olderThanDays) 
 - Create: `SITE/admin/monitoring/{checked-out.md,signed-in.md}`
 - Modify: `SITE/admin/system/reports/index.md`, `SITE/admin/workspace-templates/index.md`, `SITE/admin/the-admin-app/index.md`, `SITE/developer/api.md`
 
-- [ ] **Step 1: Write the failing tests**, to spec §7.10 to §7.12 and `03-the-rest.html`: Checked Out's columns, an age over 30 days marked, the person and matter filters as searches, Release on one row and on several asking first in the person page's words and calling `DELETE /v1/documents/{n}/checkout`; Signed In's columns, no button on the administrator's own row, Sign Out refreshing the list; the Deleted tab's Restore and its note; the lists use the app's column and sort components; axe.
-- [ ] **Step 2: Run them to see them fail. Step 3: Implement. Step 4: Run them to see them pass.**
-- [ ] **Step 5: Write `admin-checked-out.spec.ts`**: `webuser` checks a document out in the User app; `admin` sees it on Checked Out, releases it, and it's free in the User app; `admin` signs `webuser`'s browser session out from Signed In and that page lands on the sign-in page; `admin` deletes a template of the run's own and restores it from Deleted.
-- [ ] **Step 6: Docs, smoke test and PR E:** `Admin app: Checked Out, Signed In and Deleted Templates`.
+- [x] **Step 1: Write the failing tests**, to spec §7.10 to §7.12 and `03-the-rest.html`: Checked Out's columns, an age over 30 days marked, the person and matter filters as searches, Release on one row and on several asking first in the person page's words and calling `DELETE /v1/documents/{n}/checkout`; Signed In's columns, no button on the administrator's own row, Sign Out refreshing the list; the Deleted tab's Restore and its note; the lists use the app's column and sort components; axe.
+- [x] **Step 2: Run them to see them fail. Step 3: Implement. Step 4: Run them to see them pass.**
+- [x] **Step 5: Write `admin-checked-out.spec.ts`**: `webuser` checks a document out in the User app; `admin` sees it on Checked Out, releases it, and it's free in the User app; `admin` signs `webuser`'s browser session out from Signed In and that page lands on the sign-in page; `admin` deletes a template of the run's own and restores it from Deleted.
+- [x] **Step 6: Docs and the local browser run** (CI's smoke test and PR E follow): `Admin app: Checked Out, Signed In and Deleted Templates`.
 
 ---
 
@@ -663,6 +663,41 @@ Findings Phase 4's reviews judged safe to merge without; the whole-branch review
 - A report download isn't recorded in the Audit Trail (nor is a log download).
 - The table CSS is repeated between `About.module.css` and `DetailLevels.module.css`; `adminApi` is copied into four e2e specs.
 - `admin-a11y.spec.ts`'s Search Index test needs a live document left by earlier smoke steps.
+- `Tabs`' `fill` makes the Detail Levels table scroll in a box of its own (untested).
+- A level's record keeps the part's effective level before the change, not the one set on it explicitly.
+- The mask's 80-character cap on an assignment's name fails open for a very long one.
+- The manual's Add a Part example names `org.apache.solr`, where the page suggests `com.logicaldoc.healdan`.
+- Two loggers were declined for `SecretLoggers`: `org.hibernate.orm.cache` (values at Trace only, the class name only)
+  and `EventEndpoint` (counter ids); `EntityPrinter` logs through `org.hibernate.orm.core`, held at Info.
+- A document indexed, then excluded by name, then given a new version may keep its old index entry (unverified).
+- From #375's review: a direct link to Detail Levels reads the log once before it pauses; the storage-secrets hook and
+  the unreadable-log-file fallback have no test; the override file's reflection depends on CE's private field name (a
+  test covers it). #372's review's two (a removed property's name kept taken through `hd_admin_event`, and three fixes
+  with no test) are under Phase 3's above.
+
+## Carried From Phase 5's Reviews
+
+Findings Phase 5's reviews judged safe to merge without; the reviews' Important findings and the listed Minor ones
+were fixed before its pull request.
+
+- The Signed In and Checked Out routes repeat their `sort` and `through` names in their `400` messages.
+- Signed In shows the person's name as it was when the session began (CE's session keeps its user).
+- A Release from a row read before another release frees whatever hold the document has by then, as a person's page
+  always has.
+- `DeletedTemplates.restore`'s backstop compares the restored folder's name with the Trash item's: the Trash records
+  the folder's `ld_name` as it is (`TrashRecorder`), never cut or cleaned, so the check stands; it fails only if a
+  folder in the Trash were renamed.
+- Not checked on a stack: an Office add-in's or the LibreOffice extension's device session (only a token made through
+  the API), and the on-screen stale-key and age checks in WebKit (Chromium only).
+- For the owner's server-warnings list: `UploadServlet`'s "Empty SID, cannot identify the upload folder to clear" at
+  each restart, as Tomcat ends HTTP sessions that hold no LogicalDOC session.
+- LogicalDOC's own folder restore (the Classic Interface's Trash) marks the members before it writes the folder rows,
+  so it can deadlock with the nightly job's folder step: PostgreSQL detects it and aborts one side, and nothing is lost
+  (the job's item waits for the next night; the restore rolls back whole).
+- From #378's code review (2026-12-10), whose nine findings were all fixed in the PR (Decision 57): no test covers the
+  new locks (a shortcut's in `claimAlong`, a folder's aliases before `keptBecause`, a document's row before its member
+  in `claimMember`), the Deleted tab's folder count without an alias, the 30-day mark between 30 and 31 days, or
+  Release's wait for who's releasing.
 
 ## Decision Log
 
@@ -714,3 +749,14 @@ Entries are added as the build meets a choice the plan didn't make.
 44. **Phase 4, 2026-12-09.** About's licence label is **License**, as the app's labels are US English; the manual quotes it so.
 45. **Phase 4, 2026-12-09.** Detail Levels has no row for the rest of the server: the API sets no root level, and the tab says the other parts keep their levels.
 46. **Phase 4, 2026-12-09.** Indexing's and About's manual stay in the Admin Guide's `system/` pages (Search and Indexing, System Information), which `settings/_index.md` links to, not new `settings/` pages.
+47. **Phase 5, 2026-12-10.** A session is named by an opaque key, an HMAC-SHA256 of LogicalDOC's session id under a key made at each start and never stored: no table, nothing to clean up, and a key from before a restart is `404`.
+48. **Phase 5, 2026-12-10.** "The administrator's own session", which has no Sign Out, is the session they're using now (`409 own-session`); another session of their account is signed out like anyone's.
+49. **Phase 5, 2026-12-10.** Checked Out and Signed In both take `sort` and `order`, as the Users list does, a missing value last whichever the order (the final fix wave, for sessions).
+50. **Phase 5, 2026-12-10.** A deleted template is a `DeletedTemplate` record (its state, `removedAt` and `destroyAfter`), not a `TrashItemRow`, as the tab says until when it's kept.
+51. **Phase 5, 2026-12-10.** A Sign Out is recorded with `recordAfter`, as ending a session and revoking a token aren't one transaction; a template's restore is recorded inside its transaction.
+52. **Phase 5, 2026-12-10.** Checked Out reads every check-out of the reader's tenant, a few statements each, then filters, sorts and pages in Java, as the Users list does; a SQL page is the change if a firm holds thousands.
+53. **Phase 5, 2026-12-10.** A removed template is listed, and restorable, until the nightly job destroys it, as a removed Store is (`StoreService.deleted`), rather than cut at Removed Items Kept while the job runs a night later; a restore racing the job goes through the same `TrashRestore` a Store's does (the final fix wave's item 10).
+54. **Phase 5, 2026-12-10.** Release tries every chosen check-out, keeps only the refused ones in its question with each reason, and says a `404` as no longer checked out rather than a refusal; a document checked in meanwhile counts as released, as the route answers `200`.
+55. **Phase 5, 2026-12-10.** Signed In is at `/admin/signed-in` and asks before Sign Out; the browser spec signs out only a session of its own, found by the key its sign-in adds.
+56. **Phase 5, 2026-12-10.** A restore and the nightly job take turns on an item's folders: the job's folder step locks the rows (`for update`, the item's own folder first, then by id, only those still removed) before it reads them, and `TrashRestore.restore` and `DeletedTemplates.restore` lock the top row first, so a restore that commits first leaves the item whole for that night (the job skips it), and one that waits finds what the job left: the item destroyed (`NOT_IN_TRASH`, or `404` for a template, whose own folder the job always destroys), or, where the job keeps the item's own folder (a Store, a matter's own folder, one a folder takes its security from), that folder still removed, which the restore brings back without what the job destroyed. Before, a restore that committed between the job's read and its delete was destroyed anyway, which Decision 53 had made reachable for a template's own folder (the re-review of the fix wave).
+57. **Phase 5, 2026-12-10.** #378's code review, fixed in the PR: the nightly job locks a shortcut's row before it claims it (`claimAlong`) and a folder's aliases, live or not, before it judges the folder, so it never destroys one that a restore of another item has brought back (the alias item carried above is so closed), and a document's row before its member (`claimMember`), the order `TrashRestore` takes them, so a restore of a document and the job wait for each other rather than deadlock. Decision 56's "leaves the item whole" holds for its folders only: a document the job destroyed earlier in the run stays destroyed, as the manual already said, and the notes now say so too. Checked Out reads the checked-out documents with Healdan's own query, as CE's `findByLockUserAndStatus` answers none when its read fails. The Deleted tab counts a template's folders and search folders without aliases, as the Templates tab does, not `hd_folders`. A check-out is marked once older than 30 days of 24 hours, as Older Than counts; Release asks who's releasing before it releases one's own held on a computer; `admin-checked-out.spec.ts` no longer compares webuser's other sessions, one of which may time out meanwhile.

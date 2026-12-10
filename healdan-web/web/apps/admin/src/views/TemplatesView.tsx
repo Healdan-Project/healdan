@@ -5,12 +5,13 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, Icon, Table, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
-import { templateHref } from '../addresses'
+import { Button, formatCount, Icon, Table, Tabs, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
+import { routes, templateHref } from '../addresses'
+import { DeletedTemplates } from '../templates/DeletedTemplates'
 import { TemplateDialog } from '../templates/TemplateDialog'
 import { useListSort, useListWidths } from '../lists/useListColumns'
 import { t } from '../strings'
-import { useTemplates } from '../workspace/queries'
+import { useDeletedTemplates, useTemplates } from '../workspace/queries'
 import styles from '../clients/Clients.module.css'
 
 type A = adminComponents['schemas']
@@ -29,9 +30,14 @@ const KEYS: SortKeys<TemplateRow> = {
 /** The list's own order, the server's */
 const BY_NAME: TableSort = { column: 'name', direction: 'ascending' }
 
-/** The address's parameters the list reads: its order */
-export function templatesSearch(search: Record<string, unknown>): AddressSort {
-  return sortSearch(search, Object.keys(KEYS))
+/** What Workspace Templates' address holds: the list's order, and the tab open, when it isn't Templates */
+export interface TemplatesSearch extends AddressSort {
+  tab?: 'deleted'
+}
+
+/** The address's parameters the screen reads: the list's order, and Deleted (Stage 2 spec 7.12); anything else is left out */
+export function templatesSearch(search: Record<string, unknown>): TemplatesSearch {
+  return { ...sortSearch(search, Object.keys(KEYS)), ...(search.tab === 'deleted' ? { tab: 'deleted' as const } : {}) }
 }
 
 /** The list's columns, built when it first draws, so the firm's own word for a matter heads the last */
@@ -59,12 +65,15 @@ function templateColumns(): TableColumn<TemplateRow>[] {
 /**
  * Workspace Templates, at /admin/templates (spec 8.5): each template with its folders and the matters made from it, a
  * short list by name, sorted by any column, the order in the address. New Template makes one, empty or a copy, and opens its page; a row opens
- * its page. A fresh install's empty list says a template is needed before the first matter.
+ * its page. A fresh install's empty list says a template is needed before the first matter. A second tab, Deleted
+ * (`?tab=deleted`, Stage 2 spec 7.12), lists the templates in the Trash, each with Restore; each tab is named with its
+ * count, so both lists are read whichever is open.
  */
-export function TemplatesView({ search }: { search: AddressSort }) {
+export function TemplatesView({ search }: { search: TemplatesSearch }) {
   const navigate = useNavigate()
   const headingId = useId()
   const templates = useTemplates()
+  const deleted = useDeletedTemplates()
   const [making, setMaking] = useState(false)
   const columns = useMemo(() => templateColumns(), [])
   const widths = useListWidths('templates', columns)
@@ -94,24 +103,38 @@ export function TemplatesView({ search }: { search: AddressSort }) {
           </Button>
         </div>
       </div>
-      {templates.isError ? (
-        <ErrorPanel error={templates.error} onRetry={() => void templates.refetch()} />
-      ) : (
-        <Table
-          aria-labelledby={headingId}
-          columns={columns}
-          {...widths}
-          sort={sort}
-          onSort={onSort}
-          rows={rows}
-          selectionMode="none"
-          onOpen={(key) => {
-            const id = idFrom(key)
-            if (id !== undefined) void navigate({ href: templateHref(id) })
-          }}
-          empty={empty}
-        />
-      )}
+      <Tabs
+        label={t('admin.templates.tabs')}
+        fill
+        selected={search.tab ?? 'templates'}
+        // A tab isn't a step of its own; the list's order stays in the address
+        onSelect={(next) => void navigate({ to: routes.templates, search: (prev) => ({ ...prev, tab: next === 'deleted' ? 'deleted' : undefined }), replace: true })}
+        tabs={[
+          {
+            id: 'templates',
+            label: templates.data === undefined ? t('admin.templates.tab.templatesUncounted') : t('admin.templates.tab.templates', { count: templates.data.length }),
+            content: templates.isError ? (
+              <ErrorPanel error={templates.error} onRetry={() => void templates.refetch()} />
+            ) : (
+              <Table
+                aria-labelledby={headingId}
+                columns={columns}
+                {...widths}
+                sort={sort}
+                onSort={onSort}
+                rows={rows}
+                selectionMode="none"
+                onOpen={(key) => {
+                  const id = idFrom(key)
+                  if (id !== undefined) void navigate({ href: templateHref(id) })
+                }}
+                empty={empty}
+              />
+            ),
+          },
+          { id: 'deleted', label: deleted.data === undefined ? t('admin.templates.tab.deletedUncounted') : t('admin.templates.tab.deleted', { count: deleted.data.length }), content: <DeletedTemplates deleted={deleted} /> },
+        ]}
+      />
       {making && <TemplateDialog onSaved={(made) => void navigate({ href: templateHref(made.id) })} onClose={() => setMaking(false)} />}
     </div>
   )

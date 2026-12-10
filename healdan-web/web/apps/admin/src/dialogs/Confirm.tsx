@@ -14,8 +14,11 @@ export interface ConfirmProps {
   confirm: string
   /** What the question says of what it affects, which a screen reader reads after the title */
   children: ReactNode
-  /** Does it; a refusal it throws stays in the dialog, in the rule's words (P2-R12) */
-  run: () => Promise<void>
+  /**
+   * Does it; a refusal it throws stays in the dialog, in the rule's words (P2-R12). `'keep'` keeps the question open
+   * with no refusal of its own, for a run that says in the question itself what it couldn't do (Release's, item by item)
+   */
+  run: () => Promise<void | 'keep'>
   /** The dialog closes: Cancel, Esc, a click outside, or once done. The caller stops drawing it. */
   onClose: () => void
 }
@@ -34,8 +37,7 @@ export function Confirm({ title, confirm, children, run, onClose }: ConfirmProps
     setBusy(true)
     setFailure(undefined)
     try {
-      await run()
-      onClose()
+      if ((await run()) !== 'keep') onClose()
     } catch (error) {
       setFailure(error)
     } finally {

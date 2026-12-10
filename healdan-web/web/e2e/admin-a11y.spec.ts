@@ -18,7 +18,8 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // provider's page on each of its four tabs) and its first Settings pages (Stage 2 spec 7.3 to 7.6: Firm with Raise…,
 // Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question), Properties (7.7: its
 // three tabs, and Add Class), Indexing with a problem beside a field (7.8), About on each of its three tabs (7.9) and the
-// Server Log's Detail Levels tab with Add a Part… open (7.13), in the light theme
+// Server Log's Detail Levels tab with Add a Part… open (7.13), and Checked Out, Signed In and Workspace Templates' Deleted
+// tab (7.10 to 7.12) with a question each, cancelled, where the stack has a row to ask it on, in the light theme
 // and in the dark one, which Playwright's `colorScheme` switches as the system's setting would, and in a tablet-wide window
 // with the left pane opened over the main area, where the Stores, Backends, Errors, Audit Trail and Search Index lists are
 // checked too. A real browser draws the page, so this is where the screens' colour contrast is checked: the
@@ -33,7 +34,7 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // 5's and Phase 6's at matter 1.1, and Sign-In's at the sign-in overlay's provider, Smoke SSO, all of which they only
 // read; Add Provider is cancelled with nothing sent. The Settings pages are only read too: Raise… is cancelled,
 // Documents' change is discarded after the Leave question is cancelled, Properties' Add Class is cancelled, Indexing's
-// change is discarded, and Add a Part… is cancelled.
+// change is discarded, and Add a Part… is cancelled. Checked Out's, Signed In's and the Deleted tab's questions are cancelled.
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`the Dashboard in the ${scheme} theme`, () => {
@@ -939,6 +940,73 @@ for (const scheme of ['light', 'dark'] as const) {
         page.off('request', writes)
       }
       expect(changes, 'the Settings pages, only read').toEqual([])
+    })
+
+    // Stage 2's Checked Out, Signed In and Workspace Templates' Deleted tab (Stage 2 spec 7.10 to 7.12), opened from the left
+    // pane. They only read: a question there is opened on a row the stack has, when it has one, and cancelled
+    test("Checked Out, Signed In and Workspace Templates' Deleted tab, with their questions cancelled", async () => {
+      const pane = page.getByRole('navigation', { name: 'Navigation' })
+      const monitoring = pane.getByRole('region', { name: 'Monitoring' })
+      const list = (name: string) => main().getByRole('grid', { name })
+      /** The rows of a list, without its headings */
+      const rows = (name: string) => list(name).getByRole('row').filter({ has: page.getByRole('rowheader') })
+      const changes: string[] = []
+      const writes = (request: Request) => {
+        if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) changes.push(`${request.method()} ${new URL(request.url()).pathname}`)
+      }
+      page.on('request', writes)
+      /** The list scrolled sideways to its right edge, where a row's button is */
+      const toRightEdge = (name: string) =>
+        list(name).evaluate((grid) => {
+          grid.scrollLeft = grid.scrollWidth
+        })
+      /** Opens a question from the button, checks it, and cancels it */
+      const question = async (button: Locator, name: RegExp, what: string) => {
+        await button.click()
+        const dialog = page.getByRole('alertdialog', { name })
+        await expect(dialog).toBeVisible()
+        await check(what)
+        await dialog.getByRole('button', { name: 'Cancel' }).click()
+        await expect(dialog).toBeHidden()
+      }
+      try {
+        await monitoring.getByRole('link', { name: 'Checked Out', exact: true }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Checked Out' })).toBeVisible()
+        await expect(list('Checked Out')).toBeVisible()
+        await expect(main().getByText('Loading…')).toHaveCount(0)
+        await check('Checked Out')
+        // Rows found by their buttons: with none, the list draws its empty sentence as a row of its own. Scrolled to its right
+        // edge first, as the Table draws only the cells in view
+        await toRightEdge('Checked Out')
+        const release = rows('Checked Out').getByRole('button', { name: /^Release / })
+        if ((await release.count()) > 0) await question(release.first(), /^Release .*\?$/, "Checked Out's Release question")
+
+        await monitoring.getByRole('link', { name: 'Signed In', exact: true }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Signed In' })).toBeVisible()
+        // This page's own session at least
+        await expect(rows('Signed In').first()).toBeVisible()
+        await check('Signed In')
+        await toRightEdge('Signed In')
+        const signOut = rows('Signed In').getByRole('button', { name: /^Sign Out / })
+        if ((await signOut.count()) > 0) await question(signOut.first(), /^Sign .* Out of .*\?$/, "Signed In's Sign Out question")
+
+        await pane.getByRole('link', { name: 'Workspace Templates' }).click()
+        await main().getByRole('tab', { name: /^Deleted/ }).click()
+        await expect(page).toHaveURL(/\/admin\/templates\?tab=deleted$/)
+        await expect(main().getByRole('heading', { level: 2, name: 'Deleted Templates' })).toBeVisible()
+        await expect(main().getByText('Loading…')).toHaveCount(0)
+        await check("Workspace Templates' Deleted tab")
+        await toRightEdge('Deleted Templates')
+        const restore = rows('Deleted Templates').getByRole('button', { name: /^Restore / })
+        if ((await restore.count()) > 0) await question(restore.first(), /^Restore .*\?$/, "Deleted Templates' Restore question")
+
+        // Back where the next test starts
+        await pane.getByRole('link', { name: 'Dashboard' }).click()
+        await expect(main().getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+      } finally {
+        page.off('request', writes)
+      }
+      expect(changes, 'Checked Out, Signed In and the Deleted tab, only read').toEqual([])
     })
 
     test('a tablet-wide window, with the left pane opened over the main area', async () => {

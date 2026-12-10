@@ -67,7 +67,7 @@ export const NAV: readonly NavGroup[] = [
   // Search Index, in Phase 6: documents that couldn't be indexed need attention
   { group: 'admin.nav.search', items: [{ label: 'admin.nav.searchIndex', route: routes.searchIndex, icon: 'search', count: ['index-failed'] }] },
   // Errors, Server Log, Audit Trail and Background Jobs, in Phase 5: errors nobody has resolved, and jobs that failed or
-  // are overdue, need attention (P5-R20)
+  // are overdue, need attention (P5-R20). Checked Out and Signed In, in Stage 2's Phase 5
   {
     group: 'admin.nav.monitoring',
     items: [
@@ -75,6 +75,8 @@ export const NAV: readonly NavGroup[] = [
       { label: 'admin.nav.serverLog', route: routes.serverLog, icon: 'document' },
       { label: 'admin.nav.audit', route: routes.audit, icon: 'history' },
       { label: 'admin.nav.jobs', route: routes.jobs, icon: 'clockPlay', count: ['job-failed', 'job-overdue'] },
+      { label: 'admin.nav.checkedOut', route: routes.checkedOut, icon: 'pencil' },
+      { label: 'admin.nav.signedIn', route: routes.signedIn, icon: 'userCheck' },
     ],
   },
   // Firm, Passwords and Sessions, Email and Documents, in Stage 2's Phase 2 (Stage 2 spec 6.1), Properties, in its Phase 3,

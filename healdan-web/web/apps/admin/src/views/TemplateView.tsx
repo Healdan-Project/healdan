@@ -59,7 +59,8 @@ function Template({ template }: { template: A['TemplateInfo'] }) {
   const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null)
 
   async function remove() {
-    // Its Trash item isn't offered back: the Trash restores into a Store only, and answers a template 409 place-gone
+    // The User app's Trash won't restore it (it restores into a Store only, and answers a template 409 place-gone), but
+    // Workspace Templates' Deleted tab does, whose list is read again with the templates' key below
     await api.send<A['DeletedFolder']>('DELETE', apiPath`/v1/admin/templates/${template.id}`)
     toast(t('admin.deleteTemplate.done', { name: template.name }))
     // Off its page first, so nothing asks for it again; a change left in its workspace went with it, so without asking
@@ -128,7 +129,7 @@ function Template({ template }: { template: A['TemplateInfo'] }) {
         <Confirm title={t('admin.deleteTemplate.title', { name: template.name })} confirm={t('admin.deleteTemplate.confirm')} run={remove} onClose={() => setDialog(null)}>
           {template.folders > 0 && <p className={page.line}>{t('admin.deleteTemplate.holds', { folders: plural('folders', template.folders) })}</p>}
           <p className={page.line}>{t('admin.deleteTemplate.unchanged')}</p>
-          {/* Its Trash item is listed, but the Trash's Restore offers no folder of the Templates Store */}
+          {/* The Trash's Restore offers no folder of the Templates Store, but the list's Deleted tab restores it there */}
           <p className={page.line}>{t('admin.deleteTemplate.trash')}</p>
         </Confirm>
       )}

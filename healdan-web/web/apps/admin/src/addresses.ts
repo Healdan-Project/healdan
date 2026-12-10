@@ -30,6 +30,9 @@ export const routes = {
   serverLog: '/server-log',
   audit: '/audit',
   jobs: '/jobs',
+  // Everyone's check-outs, and the sessions open now (Stage 2 spec 7.10, 7.11): not /sessions, a segment no address may use
+  checkedOut: '/checked-out',
+  signedIn: '/signed-in',
   searchIndex: '/search-index',
   signIn: '/sign-in',
   // A provider's id, which an administrator chooses, is never a path segment: it goes in the query (providerHref)

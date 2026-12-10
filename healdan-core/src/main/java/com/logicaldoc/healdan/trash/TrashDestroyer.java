@@ -52,7 +52,17 @@ import com.logicaldoc.util.spring.Context;
  * written first, so that nothing but the commit follows the store's hold of
  * its files (Ruling 25): a later failure never leaves another document's file
  * held while its rows come back. Then the item's folders go in one
- * transaction with their members' state. A document that fails is logged and
+ * transaction with their members' state, their rows locked first, the item's
+ * own folder before the rest, as a restore locks it: a restore that commits
+ * first takes the item's folders out of this night's run (its documents the
+ * job destroyed before then stay destroyed), and one that comes after waits
+ * for the job and finds what it left: nothing, where the job destroyed the
+ * item's own folder, or the folder still removed, where the job keeps it (a
+ * Store, a matter's own folder, one a folder takes its security from), which
+ * the restore then brings back without what the job destroyed. A document's
+ * row, a shortcut's and an alias's are locked before they're judged too, a
+ * document's before its member, as a restore takes them, so the job never
+ * destroys one a restore has brought back. A document that fails is logged and
  * left, with the rest of the item, for the next night; the documents already
  * destroyed stay so, and the other items go on, whatever it failed with but a
  * {@link VirtualMachineError}: an Error such as a class missing from a
@@ -307,8 +317,10 @@ public class TrashDestroyer {
 	 * @return 1, or -1 to leave it
 	 */
 	private int claimMember(long item, TrashMember member, Instant now) {
-		if (count("select count(*) from ld_document where ld_id = ? and ld_deleted = ?", member.objectId(),
-				PersistentObject.DELETED_CODE_STRONG) == 0)
+		// Its row locked before its member, as a restore locks them (TrashRestore.restore): of the two, the second
+		// waits for the first, and a document restored meanwhile is no longer at 2
+		if (jdbc.queryForList("select ld_id from ld_document where ld_id = ? and ld_deleted = ? for update", Long.class,
+				member.objectId(), PersistentObject.DELETED_CODE_STRONG).isEmpty())
 			return -1;
 		int changed = store.change(item, List.of(member), TrashState.REMOVED, TrashState.DESTROYED, null, null, now);
 		return changed > 0 ? changed : -1;
@@ -321,8 +333,10 @@ public class TrashDestroyer {
 	 * @return how many members it marked destroyed, -1 to leave it
 	 */
 	private int claimAlong(long shortcutId, long docId, Instant now) {
-		if (count("select count(*) from ld_document where ld_id = ? and ld_docref = ? and ld_deleted <> 0",
-				shortcutId, docId) == 0)
+		// Its row locked first, so a restore of the item that holds it is waited for, and one that made it live
+		// leaves it out
+		if (jdbc.queryForList("select ld_id from ld_document where ld_id = ? and ld_docref = ? and ld_deleted <> 0"
+				+ " for update", Long.class, shortcutId, docId).isEmpty())
 			return -1;
 		return store.destroyedAlong(new TrashMember('D', shortcutId), now);
 	}
@@ -381,10 +395,23 @@ public class TrashDestroyer {
 	 */
 	private int destroyFolders(long item, List<TrashMember> members, Instant cutoff, Instant now) {
 		List<TrashMember> done = new ArrayList<>();
+		List<Long> folderIds = new ArrayList<>(TrashMember.ids(members, 'F'));
+		if (folderIds.isEmpty())
+			return 0;
+		// Locked before anything of them is read, and held to the commit, so a restore can't change them between the
+		// checks and the deletes: the item's own folder first, as a restore locks it first (TrashRestore.restore), then
+		// the rest by id. A restore that committed meanwhile is waited for, and the rows it made live again drop out
+		// of the read, which takes only those still at 2.
+		// Only while it's still in the Trash: a restore in progress is waited for, and once it has made the folder live
+		// the row isn't taken, and the reads below find the item restored
+		store.item(item).filter(top -> TrashRecorder.FOLDER.equals(top.kind()))
+				.ifPresent(top -> jdbc.queryForList("select ld_id from ld_folder where ld_id = ? and ld_deleted <> 0"
+						+ " for update", Long.class, top.objectId()));
+		folderIds.sort(Comparator.naturalOrder());
 		Map<Long, FolderRow> removed = new HashMap<>();
-		for (List<Long> chunk : CollectionUtil.partition(TrashMember.ids(members, 'F'), TrashStore.CHUNK))
-			named.query(
-					"select ld_id, ld_parentid, ld_foldref from ld_folder where ld_deleted = :removed and ld_id in (:ids)",
+		for (List<Long> chunk : CollectionUtil.partition(folderIds, TrashStore.CHUNK))
+			named.query("select ld_id, ld_parentid, ld_foldref from ld_folder where ld_deleted = :removed"
+					+ " and ld_id in (:ids) order by ld_id for update",
 					new MapSqlParameterSource("removed", PersistentObject.DELETED_CODE_STRONG).addValue("ids", chunk),
 					rs -> {
 						long id = rs.getLong(1);
@@ -392,6 +419,12 @@ public class TrashDestroyer {
 						long folderRef = rs.getLong(3);
 						removed.put(id, new FolderRow(id, parentId, rs.wasNull() ? null : folderRef));
 					});
+		// A restore of the item since its members were read: none of it goes this night, so nothing of what came back
+		// (its rules, values, folders below) is touched
+		if (restoredMeanwhile(item, folderIds)) {
+			log.debug("Left the folders of Trash item {} removed: it was restored during the run", item);
+			return 0;
+		}
 		List<FolderRow> order = new ArrayList<>();
 		for (long id : TrashMember.ids(members, 'F'))
 			if (removed.containsKey(id))
@@ -411,6 +444,11 @@ public class TrashDestroyer {
 		int along = 0;
 		try {
 			for (FolderRow folder : order) {
+				// Its aliases' rows locked before they're judged, live or not, so a restore of another item that
+				// brings one back is waited for: the alias it made live then keeps the folder, and the job never
+				// deletes it
+				jdbc.queryForList("select a.ld_id from ld_folder a where a.ld_foldref = ? and a.ld_id <> ?"
+						+ " order by a.ld_id for update", Long.class, folder.id(), folder.id());
 				String kept = keptBecause(folder.id(), takers, destroyed);
 				if (kept != null) {
 					log.debug("Left F {} of Trash item {} removed: {}", folder.id(), item, kept);
@@ -436,6 +474,24 @@ public class TrashDestroyer {
 		if (!done.isEmpty())
 			store.change(item, done, TrashState.REMOVED, TrashState.DESTROYED, null, null, now);
 		return done.size() + along;
+	}
+
+	/**
+	 * @param folderIds the item's folders the run read as removed
+	 * @return whether a restore has since brought back any of them, as its
+	 *         member says, read once their rows are locked
+	 */
+	private boolean restoredMeanwhile(long item, List<Long> folderIds) {
+		for (List<Long> chunk : CollectionUtil.partition(folderIds, TrashStore.CHUNK)) {
+			Long restored = named.queryForObject("select count(*) from hd_trash_member where hd_trashid = :item"
+					+ " and hd_objecttype = 'F' and hd_state = :restored and hd_objectid in (:ids)",
+					new MapSqlParameterSource("item", item).addValue("restored", TrashState.RESTORED.code())
+							.addValue("ids", chunk),
+					Long.class);
+			if (restored != null && restored > 0)
+				return true;
+		}
+		return false;
 	}
 
 	/**

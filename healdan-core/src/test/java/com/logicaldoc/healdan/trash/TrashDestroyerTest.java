@@ -40,6 +40,7 @@ import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.menu.Menu;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.navigation.Favorites;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
@@ -669,6 +670,128 @@ public class TrashDestroyerTest extends AbstractRulesTestCase {
 			assertEquals(1, rowDeleted(document(docs.get(i))));
 			assertEquals(TrashState.REMOVED, trash.state(items.get(i)));
 		}
+	}
+
+	@Test
+	public void testARestoreThatCommitsDuringTheRunKeepsTheItemWhole() throws Exception {
+		Folder letters = fx.folder(correspondence, "Letters");
+		Folder inner = fx.folder(letters, "Inner");
+		Document letter = upload(inner, "letter.txt", alice);
+		awaitAsyncWork();
+		ownRule(letters);
+		folderDao.deleteTree(letters.getId(), folderHistory(alice));
+		long item = holding(folder(letters));
+		remove(item, Duration.ofDays(31));
+		// Once the run has chosen the item, a restore of it commits before the run reaches its folders
+		Throwable[] restoreFailed = { null };
+		destroyer.beforeDestroy = member -> {
+			if (!member.equals(document(letter)))
+				return;
+			Thread restore = new Thread(() -> {
+				try {
+					TrashRestore.get().restore(item, null, admin, null);
+				} catch (Throwable e) {
+					restoreFailed[0] = e;
+				}
+			});
+			restore.start();
+			try {
+				restore.join(60_000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+
+		assertEquals(0, destroyer.runOnce(now));
+
+		assertNull(restoreFailed[0]);
+		assertEquals(TrashState.RESTORED, trash.state(item));
+		for (TrashMember member : List.of(folder(letters), folder(inner), document(letter)))
+			assertEquals(member.toString(), 0, rowDeleted(member));
+		assertEquals(1, count("select count(*) from ld_folder_acl where ld_folderid = ?", letters.getId()));
+	}
+
+	@Test
+	public void testARestoreDuringTheFolderStepWaitsAndFindsTheItemDestroyed() throws Exception {
+		Folder letters = fx.folder(correspondence, "Letters");
+		Folder inner = fx.folder(letters, "Inner");
+		ownRule(letters);
+		folderDao.deleteTree(letters.getId(), folderHistory(alice));
+		long item = holding(folder(letters));
+		remove(item, Duration.ofDays(31));
+		// While the run holds the item's folders, a restore of it starts, and waits for the run
+		Throwable[] restoreFailed = { null };
+		boolean[] restoredFirst = { false };
+		Thread[] restore = { null };
+		destroyer.beforeDestroy = member -> {
+			if (restore[0] != null)
+				return;
+			restore[0] = new Thread(() -> {
+				try {
+					TrashRestore.get().restore(item, null, admin, null);
+				} catch (Throwable e) {
+					restoreFailed[0] = e;
+				}
+			});
+			restore[0].start();
+			try {
+				restore[0].join(3_000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			restoredFirst[0] = !restore[0].isAlive();
+		};
+
+		assertEquals(2, destroyer.runOnce(now));
+		restore[0].join(60_000);
+
+		assertFalse("the restore went ahead while the run held the folders", restoredFirst[0]);
+		assertTrue(String.valueOf(restoreFailed[0]), restoreFailed[0] instanceof HealdanRuleException);
+		assertEquals(TrashRestore.NOT_IN_TRASH, restoreFailed[0].getMessage());
+		assertDestroyed(item, folder(letters), Duration.ofDays(31));
+		assertDestroyed(item, folder(inner), Duration.ofDays(31));
+		assertEquals(0, count("select count(*) from ld_folder_acl where ld_folderid = ?", letters.getId()));
+	}
+
+	@Test
+	public void testAPartOfTheItemRestoredDuringTheRunKeepsItsFoldersThatNight() throws Exception {
+		Folder letters = fx.folder(correspondence, "Letters");
+		Folder inner = fx.folder(letters, "Inner");
+		Document letter = upload(letters, "letter.txt", alice);
+		awaitAsyncWork();
+		ownRule(letters);
+		folderDao.deleteTree(letters.getId(), folderHistory(alice));
+		long item = holding(folder(letters));
+		remove(item, Duration.ofDays(31));
+		// Before the run reaches the item's folders, Inner alone is restored, through LogicalDOC's own restore, out to
+		// Correspondence, so nothing is left in Letters once its document is destroyed
+		Throwable[] restoreFailed = { null };
+		destroyer.beforeDestroy = member -> {
+			if (!member.equals(document(letter)))
+				return;
+			try {
+				folderDao.restore(inner.getId(), correspondence.getId(), folderHistory(admin));
+			} catch (Throwable e) {
+				restoreFailed[0] = e;
+			}
+		};
+
+		// The document alone goes: no folder of the item that night
+		assertEquals(1, destroyer.runOnce(now));
+
+		assertNull(restoreFailed[0]);
+		assertEquals(0, rowDeleted(folder(inner)));
+		assertEquals(TrashState.RESTORED, trash.member(item, folder(inner)).orElseThrow().state());
+		assertEquals(2, rowDeleted(folder(letters)));
+		assertEquals(TrashState.REMOVED, trash.member(item, folder(letters)).orElseThrow().state());
+		assertEquals(1, count("select count(*) from ld_folder_acl where ld_folderid = ?", letters.getId()));
+		assertDestroyed(item, document(letter), Duration.ofDays(31));
+	}
+
+	/** Gives the folder an access rule of its own, for the group lawyers */
+	private void ownRule(Folder folder) {
+		jdbc.update("insert into ld_folder_acl (ld_folderid, ld_groupid, " + String.join(", ", ACL_COLUMNS)
+				+ ") values (?, ?" + ", 1".repeat(ACL_COLUMNS.size()) + ")", folder.getId(), lawyers.getId());
 	}
 
 	/** Removes the item now, then moves the removal of the members it took back by the given time */

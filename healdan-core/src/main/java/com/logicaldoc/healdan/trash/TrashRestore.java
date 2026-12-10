@@ -206,8 +206,11 @@ public class TrashRestore {
 		TrashItemRow item = store.item(trashId).orElseThrow(() -> new HealdanRuleException(NOT_IN_TRASH));
 		boolean folder = TrashRecorder.FOLDER.equals(item.kind());
 		TrashMember top = new TrashMember(folder ? 'F' : 'D', item.objectId());
+		// Its row locked first, as the nightly job locks an item's own folder first, and a document's row before its
+		// member (TrashDestroyer): of a restore and the job's destroy of one item, the second waits for the first and
+		// finds what it left
+		Integer row = locked(top);
 		TrashState state = store.member(trashId, top).map(TrashMemberRow::state).orElse(null);
-		Integer row = deleted(top);
 		if (row == null || row != code(state)) {
 			log.debug("Trash item {} isn't in the Trash: its top is {} with its row at {}", trashId, state, row);
 			throw new HealdanRuleException(NOT_IN_TRASH);
@@ -435,6 +438,16 @@ public class TrashRestore {
 			named.update("update ld_document set ld_indexed = :toIndex where ld_indexed = :indexed and ld_id in (:ids)",
 					new MapSqlParameterSource("toIndex", IndexingStatus.TO_INDEX.ordinal())
 							.addValue("indexed", IndexingStatus.INDEXED.ordinal()).addValue("ids", chunk));
+	}
+
+	/**
+	 * @return the row's deletion code, its row locked to the transaction's
+	 *         end; null if there is no row
+	 */
+	private Integer locked(TrashMember member) {
+		List<Integer> found = jdbc.queryForList("select ld_deleted from %s where ld_id = ? for update"
+				.formatted(member.type() == 'F' ? "ld_folder" : "ld_document"), Integer.class, member.objectId());
+		return found.isEmpty() ? null : found.get(0);
 	}
 
 	/**

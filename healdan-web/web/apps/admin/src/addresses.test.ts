@@ -66,6 +66,8 @@ describe('The Admin app\'s addresses', () => {
         '/admin/server-log',
         '/admin/audit',
         '/admin/jobs',
+        '/admin/checked-out',
+        '/admin/signed-in',
         '/admin/search-index',
         '/admin/sign-in',
         '/admin/sign-in/provider',
@@ -81,9 +83,9 @@ describe('The Admin app\'s addresses', () => {
     expect(routes.dashboard).toBe('/')
   })
 
-  it("routes Monitoring's four screens", () => {
+  it("routes Monitoring's six screens, Signed In at signed-in, as sessions is a segment no address may use", () => {
     const router = createAdminRouter(createMemoryHistory({ initialEntries: ['/admin/'] }))
-    expect(Object.keys(router.routesByPath)).toEqual(expect.arrayContaining(['/errors', '/server-log', '/audit', '/jobs']))
+    expect(Object.keys(router.routesByPath)).toEqual(expect.arrayContaining(['/errors', '/server-log', '/audit', '/jobs', '/checked-out', '/signed-in']))
   })
 })
 

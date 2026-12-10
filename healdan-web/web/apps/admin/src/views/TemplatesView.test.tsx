@@ -6,7 +6,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { adminComponents } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
-import { deletedFolder, folderAccess, litigationAccess, problem, templateInfos, templateTrees, workspaceRoutes, type Routes } from '../test/fakeApi'
+import { formatDate, formatDateTime } from '@healdan/ui'
+import { deletedFolder, deletedTemplateOf, deletedTemplateRoutes, folderAccess, litigationAccess, problem, sam, templateInfos, templateTrees, workspaceRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { permissionsOf } from '../workspace/levels'
 
@@ -93,6 +94,86 @@ describe('Workspace Templates', () => {
     expect(within(dialog).getByText('A copy takes its folders, their permissions and values, and its search folders with their rules.')).toBeTruthy()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create Template' }))
     await waitFor(() => expect(api.callsTo('POST /v1/admin/templates').map((call) => call.body)).toEqual([{ name: 'litigation (Arbitration)', copyOf: 202 }]))
+  })
+})
+
+describe("Workspace Templates' Deleted tab", () => {
+  const tabs = () => within(main()).getByRole('tablist', { name: 'Workspace Templates' })
+  const deletedGrid = () => within(main()).findByRole('grid', { name: 'Deleted Templates' })
+
+  async function openDeleted(items = [deletedTemplateOf()], routes: Routes = {}) {
+    const fake = deletedTemplateRoutes(items)
+    const rendered = await renderApp('/templates?tab=deleted', { ...workspaceRoutes(), ...fake, ...routes })
+    await within(main()).findByRole('tab', { name: 'Deleted (' + items.length + ')', selected: true })
+    return { ...rendered, fake }
+  }
+
+  it('is a second tab, named with its count, each deleted template with its folders, who deleted it, when, and until when it is kept', async () => {
+    const removed = deletedTemplateOf({ trashItemId: 952, id: 210, name: 'Probate', folders: 3, state: 'removed', deletedBy: null, deletedAt: '2026-11-20T09:00:00Z', removedAt: '2026-11-25T09:00:00Z', destroyAfter: '2027-01-01T02:00:00Z' })
+    const { view } = await openDeleted([deletedTemplateOf(), removed])
+    expect(within(tabs()).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Templates (3)', 'Deleted (2)'])
+    const grid = await deletedGrid()
+    expect(within(grid).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Template', 'Folders', 'Deleted By', 'Deleted', 'Kept Until', 'Actions'])
+    await within(grid).findByRole('row', { name: /Probate/ })
+    expect(within(grid).getAllByRole('row').slice(1).map(cellsOf)).toEqual([
+      ['Litigation (old)', '14', sam.name, formatDateTime('2026-12-02T10:00:00Z'), "While it's in the Trash", 'Restore'],
+      ['Probate', '3', 'Not Known', formatDateTime('2026-11-20T09:00:00Z'), formatDate('2027-01-01T02:00:00Z'), 'Restore'],
+    ])
+    expect(within(main()).getByText('Restore puts a template back in Workspace Templates with its folders. Once it has been removed from the Trash for the days Removed Items Kept says, the nightly job destroys it.')).toBeTruthy()
+    // The templates' own list isn't drawn meanwhile
+    expect(within(main()).queryByRole('grid', { name: 'Workspace Templates' })).toBeNull()
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('opens from the Templates tab, the tab in the address, and back', async () => {
+    const { router } = await renderApp('/templates', { ...workspaceRoutes(), ...deletedTemplateRoutes() })
+    await grid()
+    await userEvent.click(await within(main()).findByRole('tab', { name: 'Deleted (1)' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'deleted' }))
+    expect(await deletedGrid()).toBeTruthy()
+    await userEvent.click(within(main()).getByRole('tab', { name: 'Templates (3)' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(await grid()).toBeTruthy()
+  })
+
+  it('says when no template is in the Trash', async () => {
+    await openDeleted([])
+    expect(await within(main()).findByText('No template is in the Trash.')).toBeTruthy()
+  })
+
+  it('asks before Restore, puts the template back, and reads both tabs again', async () => {
+    const { api, view } = await openDeleted()
+    const grid = await deletedGrid()
+    await userEvent.click(await within(grid).findByRole('button', { name: 'Restore Litigation (old)' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Restore Litigation (old)?' })
+    expect(within(dialog).getByText('Litigation (old) comes back in Workspace Templates with its 14 folders.')).toBeTruthy()
+    await expectNoAxeViolations(view.container)
+    const templatesBefore = api.callsTo('GET /v1/admin/templates').length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+    expect(await screen.findByText('Restored Litigation (old)')).toBeTruthy()
+    expect(api.callsTo('POST /v1/admin/templates/deleted/*/restore').map((call) => call.path)).toEqual(['/v1/admin/templates/deleted/951/restore'])
+    expect(await within(main()).findByText('No template is in the Trash.')).toBeTruthy()
+    expect(within(main()).getByRole('tab', { name: 'Deleted (0)' })).toBeTruthy()
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/templates').length).toBeGreaterThan(templatesBefore))
+  })
+
+  it('closes the question with a toast when the template was restored or destroyed meanwhile, and reads the list again', async () => {
+    const { api } = await openDeleted([deletedTemplateOf()], { 'POST /v1/admin/templates/deleted/*/restore': problem(404, 'not-found') })
+    await userEvent.click(await within(await deletedGrid()).findByRole('button', { name: 'Restore Litigation (old)' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Restore Litigation (old)?' })
+    const reads = api.callsTo('GET /v1/admin/templates/deleted').length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+    expect(await screen.findByText('Litigation (old) is no longer in the Trash')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Restore Litigation (old)?' })).toBeNull())
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/templates/deleted').length).toBeGreaterThan(reads))
+  })
+
+  it("says in the question, in the rule's words, why a name now taken isn't restored", async () => {
+    await openDeleted([deletedTemplateOf()], { 'POST /v1/admin/templates/deleted/*/restore': problem(409, 'refused', 'Another template is called Litigation (old).') })
+    await userEvent.click(await within(await deletedGrid()).findByRole('button', { name: 'Restore Litigation (old)' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Restore Litigation (old)?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+    expect(await within(dialog).findByText('Another template is called Litigation (old).')).toBeTruthy()
   })
 })
 
@@ -184,7 +265,7 @@ describe("A template's page", () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Disputes' })).toBeTruthy()
   })
 
-  it("asks before a delete, saying matters made from it are unchanged and the Trash can't put it back, then goes to the list, with no Undo", async () => {
+  it("asks before a delete, saying matters made from it are unchanged and the Deleted tab can put it back, then goes to the list, with no Undo", async () => {
     const { api, router } = await openTemplate({ 'DELETE /v1/admin/templates/202': deletedFolder({ trashItemId: 907, folders: 5 }) })
     // A change left in its workspace goes with it, so the list opens without asking about it
     await userEvent.selectOptions(await within(main()).findByRole('combobox', { name: 'Access for Everyone' }), 'read-only')
@@ -192,7 +273,8 @@ describe("A template's page", () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Move the Template Litigation to the Trash?' })
     expect(within(dialog).getByText('Its 5 folders go with it.')).toBeTruthy()
     expect(within(dialog).getByText("Matters already made from it are unchanged, and New Matter won't offer it any more.")).toBeTruthy()
-    expect(within(dialog).getByText("Healdan's Trash will list it but can't put it back in the Templates Store; the Classic Interface's Trash can.")).toBeTruthy()
+    expect(within(dialog).getByText("You can put it back, with its folders, from the Deleted tab of Workspace Templates.")).toBeTruthy()
+    expect(dialog.textContent).not.toContain('Classic Interface')
     await expectNoAxeViolations(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/templates'))
@@ -220,7 +302,8 @@ describe("A template's page", () => {
     fireEvent.keyDown(within(tree).getByRole('row', { name: /^Correspondence/ }), { key: 'Delete' })
     const dialog = await screen.findByRole('alertdialog', { name: 'Move Correspondence to the Trash?' })
     expect(within(dialog).getByText('Matters already made from this template keep their own copy of it.')).toBeTruthy()
-    expect(within(dialog).getByText("Healdan's Trash will list it but can't put it back in the template; the Classic Interface's Trash can.")).toBeTruthy()
+    expect(within(dialog).getByText("Healdan's Trash will list it, but can't put it back in the template.")).toBeTruthy()
+    expect(dialog.textContent).not.toContain('Classic Interface')
     expect(within(dialog).queryByText(/restore/)).toBeNull()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }))
     await waitFor(() => expect(api.callsTo('DELETE /v1/admin/folders/2021')).toHaveLength(1))

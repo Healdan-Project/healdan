@@ -66,8 +66,9 @@ with it. Every document that comes back is queued for indexing, so search finds 
   [Removing a Backend](../storage-backends/removing-a-backend/).
 - **A workspace template, or a folder deleted from one,** is listed like any other item, but the API restores only
   into Stores, so its restore is `409 place-gone`, and the folders the User app then offers are matters and their
-  folders, never the Templates Store or a template. An administrator restores them in the Classic Interface, below:
-  see [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template).
+  folders, never the Templates Store or a template. An administrator restores a template from Workspace Templates'
+  [Deleted tab](../workspace-templates/#deleted-templates) in the Admin app, and a template's folder in the Classic
+  Interface, below: see [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template).
 
 ### In the Classic Interface
 
@@ -111,6 +112,11 @@ and Healdan's own.
 
 - **Each document is destroyed in a transaction of its own.** A document that fails waits for the next night, with the
   rest of its item, and the other items go on. The item's record shows which of its members were destroyed.
+- **A restore while the job runs** never loses what it brings back. If the restore comes first, the job leaves the
+  item's folders as they are that night. If the job has already taken them, the restore waits for it, then says the
+  item is no longer in the Trash; but where the job keeps the item's own folder, as it keeps a matter's own folder and
+  a Store (see [What It Never Destroys](#what-it-never-destroys)), the restore brings that folder back with what the job
+  left in it. A document the job destroyed before the restore stays destroyed.
 - **Storage keeps a destroyed document's files** for the holding period: see
   [Held Deletes and the Holding Period](../storage-backends/held-deletes/).
 - **The job logs how many it destroyed** at info level, and never the names of what it destroyed.

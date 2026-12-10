@@ -36,7 +36,7 @@ async function renderPane(nav: readonly NavGroup[], routes: Routes = {}) {
 }
 
 describe('The left pane', () => {
-  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail and Background Jobs under Monitoring, Firm, Passwords and Sessions, Email, Documents, Properties, Indexing and About under Settings, and the Classic Interface at its foot', async () => {
+  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail, Background Jobs, Checked Out and Signed In under Monitoring, Firm, Passwords and Sessions, Email, Documents, Properties, Indexing and About under Settings, and the Classic Interface at its foot', async () => {
     // Nothing needs attention, so no entry has a count
     const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const links = within(pane()).getAllByRole('link')
@@ -55,6 +55,8 @@ describe('The left pane', () => {
       ['Server Log', '/admin/server-log'],
       ['Audit Trail', '/admin/audit'],
       ['Background Jobs', '/admin/jobs'],
+      ['Checked Out', '/admin/checked-out'],
+      ['Signed In', '/admin/signed-in'],
       ['Firm', '/admin/settings/firm'],
       ['Passwords and Sessions', '/admin/settings/access'],
       ['Email', '/admin/settings/email'],
@@ -113,11 +115,13 @@ describe('The left pane', () => {
   })
 
   it("names the Monitoring screens where the Dashboard's rows link to them", () => {
-    expect(['/admin/errors', '/admin/server-log', '/admin/audit', '/admin/jobs'].map((path) => screenAt(path))).toEqual([
+    expect(['/admin/errors', '/admin/server-log', '/admin/audit', '/admin/jobs', '/admin/checked-out', '/admin/signed-in'].map((path) => screenAt(path))).toEqual([
       'Errors',
       'Server Log',
       'Audit Trail',
       'Background Jobs',
+      'Checked Out',
+      'Signed In',
     ])
   })
 

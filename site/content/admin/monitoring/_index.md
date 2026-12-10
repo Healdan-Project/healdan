@@ -4,7 +4,8 @@ weight: 12
 ---
 
 The Monitoring screens show what the server is doing and what has been done in Healdan: the errors the server has
-logged, its log files, the Audit Trail of who did what, and the background jobs. They're in
+logged, its log files, the Audit Trail of who did what, the background jobs, the documents checked out and the
+sessions open now. They're in
 [the Admin app](../the-admin-app/), under **Monitoring** in its left pane, and only administrators see them:
 
 - **[Errors](errors/),** at `/admin/errors`: the errors the server has logged, one row for each kind of fault, kept
@@ -16,6 +17,10 @@ logged, its log files, the Audit Trail of who did what, and the background jobs.
   [what counts as looking at a document](audit-trail/#what-counts-as-looking-at-a-document).
 - **[Background Jobs](background-jobs/),** at `/admin/jobs`: Healdan's background jobs and LogicalDOC's scheduled
   tasks, with when each last ran and how it went, and what each allows you to do.
+- **[Checked Out](checked-out/),** at `/admin/checked-out`: everyone's check-outs, with who has each and what holds
+  it, and **Release…**.
+- **[Signed In](signed-in/),** at `/admin/signed-in`: the sessions open now, in a browser or on a device, and
+  **Sign Out** for one of them.
 
 ## Counts in the Left Pane
 
@@ -57,7 +62,9 @@ Healdan records, in the [Audit Trail](audit-trail/), with who did it, when and f
 
 - **a fault** marked resolved, or marked unresolved again, named by its message;
 - **a job** asked to run now or to stop, enabled, disabled, or given a new schedule, with the schedule before and
-  after.
+  after;
+- **a session** signed out from Signed In, aimed at its person, with what they were signed in through. A check-out
+  released from Checked Out is in the document's history, as one released from a person's page is.
 
 A change that changes nothing, such as enabling a task that's enabled already, isn't recorded, and nothing that only
 reads is: opening these screens, downloading a log and exporting the Audit Trail are recorded nowhere.
@@ -73,6 +80,10 @@ The Classic Interface's screens for these stay for now:
 - **[Scheduled Tasks](../system/scheduled-tasks/),** where a task's initial delay and maximum duration are set, and
   its progress shows while it runs. Background Jobs runs, stops, enables, disables and schedules the tasks too.
 - **The Last Changes report,** under [Reports](../system/reports/). The Audit Trail lists its rows, and more.
+- **The Locked documents report,** under [Reports](../system/reports/), for documents locked without a check-out,
+  which Checked Out doesn't list. Its check-outs are on Checked Out.
+- **The Sessions tab** of [System Information](../system/system-information/), which lists the server's sessions with
+  LogicalDOC's own words. Signed In lists the same sessions, and tells a browser from a device.
 
 ## In This Section
 
@@ -81,3 +92,5 @@ The Classic Interface's screens for these stay for now:
   each part of the server logs at.
 - [Audit Trail](audit-trail/): who did what, what counts as looking at a document, and **Export CSV**.
 - [Background Jobs](background-jobs/): every job, and what each allows.
+- [Checked Out](checked-out/): everyone's check-outs, the filters, and releasing one or several.
+- [Signed In](signed-in/): the sessions open now, and signing one out.

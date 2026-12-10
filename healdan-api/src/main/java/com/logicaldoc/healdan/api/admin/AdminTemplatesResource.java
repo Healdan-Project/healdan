@@ -3,7 +3,9 @@
 
 package com.logicaldoc.healdan.api.admin;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -14,6 +16,9 @@ import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminEvent;
 import com.logicaldoc.healdan.admin.AdminEvents;
+import com.logicaldoc.healdan.admin.PersonRef;
+import com.logicaldoc.healdan.admin.workspace.DeletedTemplates;
+import com.logicaldoc.healdan.admin.workspace.DeletedTemplates.DeletedTemplate;
 import com.logicaldoc.healdan.admin.workspace.TemplateAdmin;
 import com.logicaldoc.healdan.admin.workspace.TemplateInfo;
 import com.logicaldoc.healdan.admin.workspace.TemplateProblem;
@@ -21,10 +26,12 @@ import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.FolderRenames;
 import com.logicaldoc.healdan.api.admin.AdminFoldersResource.NameBody;
+import com.logicaldoc.healdan.api.admin.MatterView.PersonBrief;
 import com.logicaldoc.healdan.api.admin.WorkspaceView.DeletedFolder;
 import com.logicaldoc.healdan.api.model.FieldError;
 import com.logicaldoc.healdan.api.model.TrashItem;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.trash.TrashStartup;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -42,7 +49,8 @@ import jakarta.ws.rs.core.UriInfo;
 
 /**
  * {@code /v1/admin/templates}: the workspace templates (Admin app spec section 8.5), their list, New Template (empty
- * or a copy of another), rename, delete, and what New Matter would refuse in a matter made from one. A template's
+ * or a copy of another), rename, delete, what New Matter would refuse in a matter made from one, and the deleted
+ * templates and their restore (Stage 2 spec section 7.12, {@link DeletedTemplates}). A template's
  * folders are its workspace's, changed through {@link AdminFoldersResource}. Creating and renaming are
  * {@link TemplateAdmin}'s, recorded inside their transactions, holding the Templates Store's lock meanwhile, so two
  * can't give one name twice; a delete goes to the caller's Trash through the public folder routes' changes, and is
@@ -101,6 +109,55 @@ public class AdminTemplatesResource {
 				.toString();
 		return Response.status(Response.Status.CREATED).header(HttpHeaders.LOCATION, location).entity(existing(id))
 				.build();
+	}
+
+	/**
+	 * {@code DeletedTemplate}: a template in the Trash, with until when it's kept.
+	 */
+	public record DeletedTemplateView(long trashItemId, long id, String name, String state, long folders,
+			Date deletedAt, PersonBrief deletedBy, Date removedAt, Date destroyAfter) {
+
+		static DeletedTemplateView of(DeletedTemplate template, int days) {
+			PersonRef by = template.deletedBy();
+			return new DeletedTemplateView(template.trashItemId(), template.id(), template.name(),
+					template.state().code(), template.folders(), ListOrder.date(template.deletedAt()),
+					by != null ? new PersonBrief(by.id(), by.username(), by.name()) : null,
+					ListOrder.date(template.removedAt()),
+					template.removedAt() != null ? Date.from(
+							TrashStartup.destroyAfter(template.removedAt(), days, ZoneId.systemDefault()).toInstant())
+							: null);
+		}
+	}
+
+	/**
+	 * @return the templates in the Trash, deleted or removed and not destroyed yet, the most recently deleted first
+	 */
+	@GET
+	@Path("deleted")
+	public List<DeletedTemplateView> deleted() {
+		int days = HealdanSettings.get().trashRemovedDays();
+		return DeletedTemplates.get().list(Caller.current().user()).stream()
+				.map(template -> DeletedTemplateView.of(template, days)).toList();
+	}
+
+	/**
+	 * Restores a deleted template into the Templates Store, with its folders, holding the Templates Store's lock, as
+	 * a create and a rename do; the service records it in its transaction. Checks, in order: an item that isn't one
+	 * the deleted list gives now ({@code 404}); then a name another folder in the Templates Store has, and Healdan's
+	 * rules ({@code 409 refused}).
+	 *
+	 * @param trashItemId the deleted template's Trash item
+	 * @return the template, as the list gives it
+	 */
+	@POST
+	@Path("deleted/{trashItemId: [0-9]+}/restore")
+	public TemplateInfo restore(@PathParam("trashItemId") long trashItemId) {
+		Caller caller = Caller.current();
+		Long id = withTemplatesLock("Can't restore Trash item #" + trashItemId,
+				() -> DeletedTemplates.get().restore(trashItemId, caller.user(), caller.session()));
+		if (id == null)
+			throw ApiProblem.notFound("There's no deleted template in Trash item %d.".formatted(trashItemId));
+		return existing(id);
 	}
 
 	/**

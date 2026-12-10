@@ -12,7 +12,9 @@ as the template's page says.
 
 ## The Templates List
 
-**Workspace Templates**, at `/admin/templates`, lists the templates by name:
+**Workspace Templates**, at `/admin/templates`, has two tabs: **Templates**, the templates by name, and **Deleted**,
+the templates in the Trash (see [Deleted Templates](#deleted-templates)), each named with its count, as in
+"Templates (3)". The **Templates** tab lists:
 
 | Column | What it shows |
 |---|---|
@@ -68,27 +70,53 @@ Templates**.
   **Rename** saves the new one. Changing only the case of its own name works. Matters already made from it are
   unchanged, and the Matters list shows the template's new name.
 - **Delete** asks first, as in "Move the Template Litigation to the Trash?" It says the template's folders go with it,
-  that matters already made from it are unchanged and New Matter won't offer it any more, and "Healdan's Trash will
-  list it but can't put it back in the Templates Store; the Classic Interface's Trash can." **Move to Trash** moves it,
-  with its folders and search folders, to your Trash, and the list opens. The matters made from it then show no template in the Matters list.
+  that matters already made from it are unchanged and New Matter won't offer it any more, and "You can put it back,
+  with its folders, from the Deleted tab of Workspace Templates." **Move to Trash** moves it, with its folders and
+  search folders, to your Trash, and the list opens. The matters made from it then show no template in the Matters
+  list.
 
 Healdan records each rename, with the name before and after, and each delete.
 
 A deleted template is in the Trash like anything else deleted, and so is a folder deleted from a template, but the User
 app's Trash can't put either back. Its **Restore** can't go back where it was, as it restores only into Stores, and asks
 for another folder, but it offers only matters and their folders, never the Templates Store or a template. So their
-deletes have no **Undo**. An administrator restores them in the Classic Interface, whose Trash restores into the folder
-chosen:
+deletes have no **Undo**. A deleted template comes back from the [Deleted tab](#deleted-templates).
 
-- **A template you deleted:** open the Templates Store in the Documents screen's folder tree, then right-click the
-  template in the left pane's **Trash** section and choose **Restore**, which restores into the folder open in the
-  tree. For a folder deleted from a template, open the template it was in.
-- **Anyone's:** under **Administration → Reports**, **Deleted folders** lists everyone's; right-click the template, or
-  the template's folder, choose **Restore**, then the Templates Store, or the template, in the folder tree it shows, and
-  its **Restore**.
+A folder deleted from a template is restored in the Classic Interface, whose Trash restores into the folder chosen:
+
+- **A folder you deleted:** open the template it was in in the Documents screen's folder tree, then right-click the
+  folder in the left pane's **Trash** section and choose **Restore**, which restores into the folder open in the tree.
+- **Anyone's:** under **Administration → Reports**, **Deleted folders** lists everyone's; right-click the folder, choose
+  **Restore**, then the template in the folder tree it shows, and its **Restore**.
 
 It comes back with what the delete took, and leaves the User app's Trash too. See
 [The Trash and Removed Items](../the-trash-and-removed-items/#in-the-classic-interface).
+
+## Deleted Templates
+
+The **Deleted** tab, at `/admin/templates?tab=deleted`, lists the templates in the Trash, everyone's, deleted or
+removed from the Trash and not destroyed yet, the most recently deleted first:
+
+| Column | What it shows |
+|---|---|
+| Template | its name |
+| Folders | how many folders and search folders it holds, counted as on the Templates tab |
+| Deleted By | who deleted it, or **Not Known** where Healdan doesn't know, as when their account has been deleted |
+| Deleted | when |
+| Kept Until | "While it's in the Trash", until someone removes it from the Trash; once removed, the day the nightly job destroys it for good |
+
+Click a column's heading to sort by it. With none, the tab says "No template is in the Trash."
+
+**Restore**, at the end of a row, asks first, as in "Restore Litigation (old)?", saying it comes back in Workspace
+Templates with its folders, and **Restore** puts it back in the Templates Store with everything its delete took. Healdan
+says "Restored" with its name, and the template is back on the **Templates** tab and in New Matter. If another template
+now has its name, in any case, Healdan refuses, saying "Another template is called Litigation (old).": rename that one
+first, then restore. Healdan records each restore.
+
+Once a template has been removed from the Trash for the days [Removed Items Kept](../the-trash-and-removed-items/#the-nightly-job)
+says, the nightly job destroys it that night, and it leaves the tab. Until the job has run it's still listed, and can be
+restored, as a removed Store can. If it's restored or destroyed while the tab is open, **Restore** says it's no longer
+in the Trash, and the tab reads the list again.
 
 ### What New Matter Would Refuse
 

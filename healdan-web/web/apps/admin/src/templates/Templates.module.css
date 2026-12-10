@@ -1,0 +1,18 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Workspace Templates' Deleted tab: its heading and note, then the list, which takes what the tab's panel leaves and
+   scrolls inside, as the Templates tab's does */
+.deleted {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+  min-height: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--hd-font-size-title);
+  font-weight: var(--hd-weight-bold);
+}
