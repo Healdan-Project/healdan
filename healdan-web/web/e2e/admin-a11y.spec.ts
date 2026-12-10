@@ -955,6 +955,11 @@ for (const scheme of ['light', 'dark'] as const) {
         if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) changes.push(`${request.method()} ${new URL(request.url()).pathname}`)
       }
       page.on('request', writes)
+      /** The list scrolled sideways to its right edge, where a row's button is */
+      const toRightEdge = (name: string) =>
+        list(name).evaluate((grid) => {
+          grid.scrollLeft = grid.scrollWidth
+        })
       /** Opens a question from the button, checks it, and cancels it */
       const question = async (button: Locator, name: RegExp, what: string) => {
         await button.click()
@@ -970,13 +975,18 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(list('Checked Out')).toBeVisible()
         await expect(main().getByText('Loading…')).toHaveCount(0)
         await check('Checked Out')
-        if ((await rows('Checked Out').count()) > 0) await question(rows('Checked Out').first().getByRole('button', { name: /^Release / }), /^Release .*\?$/, "Checked Out's Release question")
+        // Rows found by their buttons: with none, the list draws its empty sentence as a row of its own. Scrolled to its right
+        // edge first, as the Table draws only the cells in view
+        await toRightEdge('Checked Out')
+        const release = rows('Checked Out').getByRole('button', { name: /^Release / })
+        if ((await release.count()) > 0) await question(release.first(), /^Release .*\?$/, "Checked Out's Release question")
 
         await monitoring.getByRole('link', { name: 'Signed In', exact: true }).click()
         await expect(main().getByRole('heading', { level: 1, name: 'Signed In' })).toBeVisible()
         // This page's own session at least
         await expect(rows('Signed In').first()).toBeVisible()
         await check('Signed In')
+        await toRightEdge('Signed In')
         const signOut = rows('Signed In').getByRole('button', { name: /^Sign Out / })
         if ((await signOut.count()) > 0) await question(signOut.first(), /^Sign .* Out of .*\?$/, "Signed In's Sign Out question")
 
@@ -986,7 +996,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(main().getByRole('heading', { level: 2, name: 'Deleted Templates' })).toBeVisible()
         await expect(main().getByText('Loading…')).toHaveCount(0)
         await check("Workspace Templates' Deleted tab")
-        if ((await rows('Deleted Templates').count()) > 0) await question(rows('Deleted Templates').first().getByRole('button', { name: /^Restore / }), /^Restore .*\?$/, "Deleted Templates' Restore question")
+        await toRightEdge('Deleted Templates')
+        const restore = rows('Deleted Templates').getByRole('button', { name: /^Restore / })
+        if ((await restore.count()) > 0) await question(restore.first(), /^Restore .*\?$/, "Deleted Templates' Restore question")
 
         // Back where the next test starts
         await pane.getByRole('link', { name: 'Dashboard' }).click()
