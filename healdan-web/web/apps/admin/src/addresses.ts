@@ -41,6 +41,9 @@ export const routes = {
   settingsDocuments: '/settings/documents',
   // Its tab in the query (propertiesSearch); a Class's name never in the address
   settingsProperties: '/settings/properties',
+  // Indexing (spec 7.8), and About (7.9), its tab in the query (aboutSearch)
+  settingsIndexing: '/settings/indexing',
+  settingsAbout: '/settings/about',
 } as const
 
 /**
@@ -102,6 +105,19 @@ export interface PropertiesSearch {
 /** The address's parameters Settings > Properties reads; any other, or a tab that isn't one, is left out */
 export function propertiesSearch(search: Record<string, unknown>): PropertiesSearch {
   return search.tab === 'custom' || search.tab === 'built-in' ? { tab: search.tab } : {}
+}
+
+/** Settings > About's tabs (spec 7.9): Parts, the one it opens on, Environment and Open-Source Notices */
+export type AboutTab = 'parts' | 'environment' | 'notices'
+
+/** What Settings > About's address holds: the tab open, when it isn't Parts */
+export interface AboutSearch {
+  tab?: Exclude<AboutTab, 'parts'>
+}
+
+/** The address's parameters Settings > About reads; any other, or a tab that isn't one, is left out */
+export function aboutSearch(search: Record<string, unknown>): AboutSearch {
+  return search.tab === 'environment' || search.tab === 'notices' ? { tab: search.tab } : {}
 }
 
 /** A client's page, with ADMIN_BASE: the client's id, as one segment */

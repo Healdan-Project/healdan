@@ -2116,7 +2116,7 @@ The routes:
 ### Settings
 
 The Settings area's routes, for the Admin app's [Settings](../../admin/settings/) pages Firm, Passwords and
-Sessions, Documents and Email.
+Sessions, Documents, Email and Indexing, and About, which only reads.
 Every rule and sentence is the one the Classic Interface's Healdan
 Settings and LogicalDOC's own settings give, through the same classes, so the two can't disagree while both exist.
 Each page has a `GET`, which answers the page as stored, and a `PUT`, its Save, which takes the whole page and answers
@@ -2137,7 +2137,7 @@ it as saved.
   `hasPassword` and `hasClientSecret`; a `PUT` that leaves one out, or sends it null or empty, keeps the one stored;
   and no problem quotes one.
 - **Each Save is recorded** as one `settings.changed`, aimed at the page by its name (`Firm`, `Passwords and
-  Sessions`, `Documents` or `Email`), with each field changed, before and after, and a secret only as changed;
+  Sessions`, `Documents`, `Email` or `Indexing`), with each field changed, before and after, and a secret only as changed;
   **Raise...** as `settings.next-document-number-raised`. A Save that changes nothing isn't recorded, nor is a test
   email. Two administrators saving one page: the later Save wins.
 
@@ -2174,6 +2174,31 @@ The routes:
   interrupted, which ends one blocked on the mail server's connection, and only the server's log hears how it ended.
   While a sending given up on still runs, another test sends nothing and answers that the last one is still waiting.
   Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
+- **`GET`, `PUT /v1/admin/settings/indexing`** is Indexing (`IndexingSettings`): `includes` and `excludes`, the
+  patterns of the file names whose text is read and never read, each list joined by `, ` (empty `includes` for every
+  file; LogicalDOC's Indexer sets a file `excludes` names to Skip at its next run, and a reindex or Try Again that
+  reaches it first indexes it by its properties alone, its text never read), `unreadable` (`retry`,
+  `skip` or `properties`: what happens to a document whose text can't be read), `timeoutSeconds` (10 to 86,400; 0
+  when LogicalDOC is set to wait without limit, which a Save refuses), `maxTextCharacters` (characters, not bytes;
+  0 for all of it), `threads` (1 to 8: the reindex reads that many at once, LogicalDOC's Indexer at most 5; read as
+  stored outside that, as LogicalDOC's own screen can write any number, which a Save refuses) and
+  `threadsNeedRestart`, whether a change of `threads` waits for a restart, false now, which the `PUT`
+  (`IndexingSettingsChange`) doesn't take. The `PUT` needs every other member, the patterns too: left out isn't taken
+  as none, which would read every file's text. A pattern with a control character, or one the configuration file
+  can't keep, is `422 invalid`. Nothing needs a restart.
+- **`GET /v1/admin/about`** is About (`About`): `version` (as the Dashboard's Server tile gives it, or null), `build`
+  (the commit the image was built from, which Healdan's image records in `HEALDAN_REVISION` from its `REVISION`
+  build argument; null for an image built with none, as a local build is), `licence` (`id`, `name`, `url`),
+  `basedOn`, `docs`, `publicAddress` (or null), `database` (`product`, `version`), `java` (`version`, `vendor`),
+  `memory` (`usedBytes`, `totalBytes`, `maxBytes`), `system` (`name`, `version`, `architecture`, `processors`),
+  `timeZone`, `parts` (each `id` and `version`, by id) and `environment` (each `scope`, `system`, `java` or
+  `database`, `name` and `value`, by scope then name). A value that looks secret is `********`, and so is every
+  secret the server holds wherever it stands in a value; the Admin Guide's
+  [Secrets](../../admin/system/system-information/#secrets) lists what's masked and what isn't. It's `no-store`, as
+  the report is, and records nothing.
+- **`GET /v1/admin/about/report`** is the same, as a plain text file to save (`text/plain; charset=UTF-8`, an
+  attachment named `healdan-about-<UTC yyyyMMdd-HHmmss>.txt`, `no-store`), one line a fact, part and environment row,
+  a value's line breaks written `\n`, masked as the page is. It records nothing.
 
 ### Properties
 
@@ -2239,8 +2264,9 @@ The routes:
 
 ### Monitoring
 
-The Monitoring area's routes, for the Errors, Server Log, Audit Trail and Background Jobs screens. None takes a body
-but a schedule's, and none answers a problem beyond those above. A fault's message and stack, each log line and a
+The Monitoring area's routes, for the Errors, Server Log (with its Detail Levels), Audit Trail and Background Jobs
+screens. None takes a body
+but a schedule's and a detail level's, and none answers a problem beyond those above but a detail level's, below. A fault's message and stack, each log line and a
 job's error are answered as the server logged them, but for the user name and password of each URL written plainly in
 them, which are cut: `https://user:secret@host` reads `https://host`, and so does a URL that follows another's host
 directly, as in a list of hosts joined by commas. What isn't recognised stays as it was logged: a password that itself
@@ -2291,6 +2317,24 @@ changes nothing, and anything that only reads, a log's download and the export i
 - **`GET /v1/admin/logs/{name}/file`** is the log's files as they are, zipped, each under its own name, as an
   attachment named after the log's file and the time, in UTC, such as `dms-20261122-104107.zip`. It's `no-store`, as
   the files hold what the server logged, and a `HEAD` answers the headers and reads no file.
+- **`GET /v1/admin/log/levels`** is the Server Log's Detail Levels (`LogLevels`): `items`, each part whose level was
+  changed, by name (`logger`, `level`, and `shipped`, the level the logging file gives it, which a reset returns it
+  to, usually one of `levels` but possibly `OFF` or `FATAL`, null when the logging can't be read); `levels`, those a
+  part can be set to, `ERROR`, `WARN`, `INFO`, `DEBUG` and `TRACE`, nothing quieter than Error; and `suggestions`,
+  Healdan's own packages.
+- **`PUT /v1/admin/log/levels/{logger}`** with `{ "level" }`, in any case, sets a part's level, applied at once and kept
+  across restarts, and answers the tab as it is then. `{logger}` is one path segment, a package's or class's name
+  (Java names joined by dots, `$` taken), percent-encoded: a segment with matrix parameters is `400`. A name that
+  isn't one, `root` in any case, or one over 245 characters is `422` on `logger` (`invalid`, `too-long`), with a
+  `level` missing (`required`) or quieter than Error or unknown (`invalid`) named at the same time. With both taken,
+  `DEBUG` or `TRACE` on a name with no dot, such as `org`, which covers too much of the server, is `422` `invalid` on
+  `logger`; `ERROR`, `WARN` and `INFO` are taken there. A level that
+  would have the part write a secret (a password, a session id or a ticket) is `409 refused`, its `detail` naming the
+  part and the most detailed level it takes; a package above such a part can be set, and the part stays at its
+  shipped level. Recorded as `log-level.changed`, aimed at the part (`logger`) by its name, with its level before and
+  after; the same level again records nothing.
+- **`DELETE /v1/admin/log/levels/{logger}`** puts a part back at its shipped level and answers the tab: `404` for a
+  part with no level set, or a name that can't be one. Recorded as `log-level.reset`.
 - **`GET /v1/admin/audit`** is a page of the Audit Trail (`AuditPage`: `items`, `nextCursor` and `readBackTo`), newest
   first, from LogicalDOC's history of documents, folders and accounts, the administration record, and the record of
   storage backends' recovery keys shown and entered, a showing through the Admin app being one row, the administration

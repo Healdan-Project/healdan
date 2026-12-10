@@ -279,6 +279,13 @@ describe("The Server Log's lines", () => {
     expect(last.getAttribute('data-continues')).toBe('true')
   })
 
+  it("puts the box in tabs that fill the page's height, so it scrolls on its own, not the page", async () => {
+    const { view } = await renderApp('/server-log', logRoutes())
+    await screen.findByRole('region', { name: 'Lines of Main Log' })
+    expect(screen.getByRole('tabpanel', { name: 'Log' }).hasAttribute('data-fill')).toBe(true)
+    expect(view.container.querySelector('[data-fill]')?.contains(box())).toBe(true)
+  })
+
   it('wraps long lines inside the box, without breaking the page', () => {
     const rule = (name: string) => new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`).exec(monitoringCss)?.[1] ?? ''
     expect(rule('message')).toMatch(/white-space:\s*pre-wrap/)
@@ -385,6 +392,26 @@ describe('Following', () => {
     await wait(FOLLOW_MS)
     await settle()
     expect(follows(api)).toHaveLength(2)
+  })
+
+  it('reads nothing while Detail Levels is open, and keeps the lines read for the return, following again', async () => {
+    const { api, router } = await openLog()
+    const before = shown()
+    expect(before.length).toBeGreaterThan(0)
+    const first = reads(api).filter((query) => query?.after === undefined && query?.before === undefined).length
+    act(() => void router.navigate({ to: '/server-log', search: { tab: 'levels' } }))
+    await settle()
+    const followed = follows(api).length
+    await wait(FOLLOW_MS * 5)
+    expect(follows(api)).toHaveLength(followed)
+    act(() => void router.navigate({ to: '/server-log', search: {} }))
+    await settle()
+    // The same lines, with no first read again, and the follow taken up
+    expect(shown().slice(0, before.length)).toEqual(before)
+    expect(reads(api).filter((query) => query?.after === undefined && query?.before === undefined)).toHaveLength(first)
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+    await wait(FOLLOW_MS)
+    expect(follows(api).length).toBeGreaterThan(followed)
   })
 
   it('stops when the page is left, dropping the request on its way', async () => {

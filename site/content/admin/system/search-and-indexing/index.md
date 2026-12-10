@@ -6,8 +6,9 @@ weight: 3
 Full-text search reads from an index of the words in every document. **Search Index**, under **Search** in
 [the Admin app](../../the-admin-app/)'s left pane, at `/admin/search-index`, shows how the index is doing: how many
 documents are indexed, how many wait and how many couldn't be indexed, with those that couldn't and why, the
-documents whose text couldn't be read, and the reindexes, which it starts, follows and cancels. The index's settings stay in the Classic Interface, under
-**Administration → Settings → Search and Indexing** (see [In the Classic Interface](#in-the-classic-interface)).
+documents whose text couldn't be read, and the reindexes, which it starts, follows and cancels. **Indexing**, under
+**Settings** in the same pane, at `/admin/settings/indexing`, holds the index's settings: which files' text is read,
+what happens when it can't be, and how hard the Indexer works (see [Indexing Settings](#indexing-settings)).
 
 ## How a Document Gets Indexed
 
@@ -107,14 +108,14 @@ Each document that couldn't be indexed, the latest error first: its **Doc #**, i
 matter, the **Reason** and **When** it was last tried.
 
 - **Try Again** indexes the document now, while you wait, as the Indexer would, so a large or slow file takes a while.
-  It follows the patterns (see [The Settings](#the-settings)) as they are now: a file they have indexed by its
+  It follows the patterns (see [Indexing Settings](#indexing-settings)) as they are now: a file they have indexed by its
   properties only is indexed so, its text never read, and one they leave out altogether isn't indexed but set to Skip,
   with the reason "The server's settings leave this kind of file out of the index, so it's set to Skip." The row and a
   message say how it went. Indexed, it leaves the list. If it couldn't be indexed again, it stays, with the new reason,
-  and the Indexer goes on trying it, unless **On error, mark unindexable** is on, which sets it to Skip, so it leaves
+  and the Indexer goes on trying it, unless **When a File's Text Can't Be Read** is **Set It to Skip**, which sets it to Skip, so it leaves
   the list; but if the Indexer indexed it in the moment Try Again was trying, it's indexed. When the
   [storage backend](../../storage-backends/) that keeps its file can't be reached just then, Healdan says so, naming the
-  Store, and changes nothing, even with **Ignore content error** on, and so it does while the index itself can't be
+  Store, and changes nothing, even with **Index It by Its Properties Alone** chosen, and so it does while the index itself can't be
   written: "The search index can't be written just now. Try again later." Either way the document stays as it was,
   with no row on the **History** tab, and nothing is recorded. For the storage, LogicalDOC's reader still logs two errors, which
   [Errors](../../monitoring/errors/) counts under two faults, made the first time and seen again after (see
@@ -143,7 +144,7 @@ them, so there's no **Skip**.
   what could be read, with the new reason. If the index couldn't take it for another reason, the row says so and the
   document stays as it was, on the list. When the file's storage can't be reached, or the index can't be written,
   Healdan says so, as **Try Again** on Couldn't Be Indexed does, and changes nothing. **Try Again** follows the
-  patterns (see [The Settings](#the-settings)) as they are now: a kind of file they now index by its properties alone is indexed so, its
+  patterns (see [Indexing Settings](#indexing-settings)) as they are now: a kind of file they now index by its properties alone is indexed so, its
   file not read, and leaves the list; one they now leave out of the index is refused, "The server's settings now leave
   this kind of file out of the index, so its text isn't read again.", and nothing changes.
 - **A row goes by itself** when the document is indexed with its text read, by a reindex or the Indexer, whichever
@@ -216,12 +217,13 @@ picks the row the arrow keys are on, and never starts the reindex.
 - **It always reaches its end.** The documents it tries are fixed as it's started, and each is tried in the order
   they were filed in. A document deleted, in the Trash or destroyed by its turn, or set to Skip, archived or being
   changed at that moment, is skipped. A document moved or given a new version since is indexed as it is then.
-- **It follows the patterns** (see [The Settings](#the-settings)) as they are at each document's turn, as LogicalDOC
+- **It follows the patterns** (see [Indexing Settings](#indexing-settings)) as they are at each document's turn, as LogicalDOC
   does when a document is saved: a file they have indexed by its properties only, such as an `.iso` to begin with, is
   indexed so, its text never read, and one they leave out altogether is skipped and set to Skip, keeping any entry it
-  had.
+  had. LogicalDOC's Indexer sets a file the exclude patterns name to Skip at its next run, so a reindex finds such a
+  file only before then, or one indexed before its name was added to them.
 - **A document whose file's storage can't be reached** at its turn is skipped too, keeping its entry and staying as it
-  was, with no row on the **History** tab, even with **Ignore content error** on: a reindex once the
+  was, with no row on the **History** tab, even with **Index It by Its Properties Alone** chosen: a reindex once the
   [storage backend](../../storage-backends/) is back covers it. LogicalDOC's reader still logs two errors for each such document: one naming its file, as "Cannot parse
   document Witness Statement.pdf (…)", and one with the outage's sentence, which names the Store.
   [Errors](../../monitoring/errors/) groups faults by their message with its numbers and quoted names left aside, so
@@ -229,8 +231,8 @@ picks the row the arrow keys are on, and never starts the reindex.
   naming its file. The left pane's Errors count and the Dashboard's unresolved errors rise by about as many as there
   were such documents, and each fault is marked resolved on its own.
 - **A document it couldn't index** joins **Couldn't Be Indexed**, keeping the entry it had, and the Indexer goes on
-  trying it at each run, by its file or by its properties as it was tried, unless **On error, mark unindexable** is
-  on, which sets it to Skip, as **Try Again** does. A document whose save met another's at that moment, as when the
+  trying it at each run, by its file or by its properties as it was tried, unless **When a File's Text Can't Be Read** is
+  **Set It to Skip**, which sets it to Skip, as **Try Again** does. A document whose save met another's at that moment, as when the
   Indexer took it too, is tried once more at the end of its stretch before it counts as one it couldn't index. One
   that **Try Again** or the Indexer indexed after the reindex tried it counts as indexed, and keeps that index.
 - **When the index can't be written,** so that a document in a stretch fails because of it and the index doesn't
@@ -295,33 +297,76 @@ Healdan records, in the [Audit Trail](../../monitoring/audit-trail/), with who d
 - **Try Again on Text Couldn't Be Read,** as "Tried to read a document's text again", named the same way, with whether
   its text was read, still couldn't be, or the document couldn't be indexed.
 
+A save of [Indexing](#indexing-settings) is "Changed settings", aimed at **Indexing**, with each field changed, its old
+and new value, such as `timeoutSeconds: 120 → 300`, as every Settings page's save is (see
+[How a Settings Page Works](../../settings/#how-a-settings-page-works)).
+
 **Run Indexer Now** is recorded as Background Jobs' **Run Now** is: "Asked a job to run". A reindex of a matter, or of
 a folder in it, is on the matter's **Activity** tab too. A change that changes nothing isn't recorded, and nor is
 anything that only reads, such as the count the Reindex dialog shows. **Try Again** that finds the file's storage
 can't be reached records nothing, and adds no row to the **History** tab.
 
-## In the Classic Interface
+## Indexing Settings
 
-The Classic Interface's **Administration → Settings → Search and Indexing** keeps the index's settings, and its own
-buttons and tabs still work beside the Admin app's Search Index.
+**Indexing**, under **Settings** in the Admin app's left pane, at `/admin/settings/indexing`, holds the index's
+settings. Save, Discard, the Audit Trail's row and what happens when two administrators save are as every Settings page
+has them: see [How a Settings Page Works](../../settings/#how-a-settings-page-works). A change applies with no restart,
+from the Indexer's next run and the next document a reindex takes.
 
-![The Search and Indexing tab: the entries count and status, the index's folder, the include and exclude patterns, the sorting, threads, batch and timeouts, and the Save, Unlock, Purge, Reschedule all for indexing, Drop index and Check buttons](search-and-indexing.png)
+A change applies to what's indexed from now on: documents indexed already keep their entries until they're indexed
+again. The page says so, and links to **Reindex on Search Index**, which opens [Reindex](#reindex) on **Everything**;
+choose less there if the change concerns only some documents.
 
-### The Settings
+### Which Files Are Indexed
 
 | Setting | What it does |
 |---|---|
-| Include patterns, Exclude patterns | which files have their text indexed, by name, such as `*.iso`. `*.exe`, `*.bin` and `*.iso` are left out to begin with |
-| Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are indexed by their properties only, without their text; the rest aren't indexed at all. A reindex and **Try Again** follow both pairs too |
-| On error, mark unindexable | gives up on a file that couldn't be indexed, instead of trying again at each run |
-| Ignore content error | indexes a file without its text when LogicalDOC can't read the text, instead of trying again at each run. A file Healdan's readers can't read is indexed without its text whatever this says, and listed on **Text Couldn't Be Read** |
-| Sorting | which documents the Indexer takes first, such as the most recent. **none** to begin with |
-| Threads | how many documents are indexed at once. 2 to begin with |
-| Batch | how many documents one run of the Indexer takes. 500 to begin with |
-| Parsing Timeout | how long reading one file's text may take, in seconds. 120 to begin with |
-| Max Text | the most characters of a document's text that are kept in the index. 0 means all |
+| **Index the Text of Files Named** | the files whose text is read, by patterns of their names separated by commas, such as `*.pdf, *.docx`: `*` stands for any characters and `?` for one, and case doesn't matter. Empty means every file, as to begin with |
+| **But Never the Text of Files Named** | patterns as above, which win over the first: the text of a file they name is never read. LogicalDOC's Indexer sets such a file to Skip at its next run, so a search doesn't find it at all, not even by its name. A reindex or **Try Again** that reaches it before the Indexer does, and a reindex of one indexed before its name was added here, index it by its properties alone, its name, its Class and the rest, as the properties-only patterns have it (see [What Isn't on the Indexing Page](#what-isnt-on-the-indexing-page)). `*.exe, *.bin, *.iso` to begin with |
+| **When a File's Text Can't Be Read** | what happens to a document whose file's text can't be read, one of the three choices below |
 
-Click **Save** after changing them.
+The choices for a file whose text can't be read:
+
+- **Try It Again at Each Indexer Run**, as to begin with: the document waits, listed on
+  [Couldn't Be Indexed](#couldnt-be-indexed), and the Indexer tries it again at each run, until it's indexed or set to
+  Skip.
+- **Set It to Skip:** the document is set not to be indexed, so the Indexer stops trying it, and it leaves Couldn't Be
+  Indexed. It stays so until someone marks it indexable again (see [Indexing Again](#indexing-again)). A document the
+  index itself couldn't take is set to Skip too.
+- **Index It by Its Properties Alone:** the document is indexed by its properties, without its text, so a search finds
+  it by its name, Class and the rest. LogicalDOC's Indexer indexes a file whose storage it can't reach the same way
+  under this choice; a reindex and **Try Again** don't, and leave such a document as it was.
+
+The choice is for the files LogicalDOC's readers read. A PDF, Word, Excel, PowerPoint or email file that Healdan's own
+readers can't read is indexed with what they could read, whatever it says, and listed on Text Couldn't Be Read (see
+[When a File's Text Can't Be Read](#when-a-files-text-cant-be-read)).
+
+### How Hard the Indexer Works
+
+| Setting | What it does |
+|---|---|
+| **Give Up on One File After** | how many seconds the text of one file is read for before the reader gives up, from 10 to 86,400. The text read by then is kept. 120 to begin with. Where LogicalDOC was set to wait without limit, the page shows 0 and says so, and **Save** waits for 10 or more |
+| **Text Kept from One File** | the most of one file's text the index keeps, in characters, not bytes or megabytes. The rest is left out, so a search doesn't find the words past it. 0 means all of it, as to begin with |
+| **Files Read at Once** | how many files are read at once, from 1 to 8. 2 to begin with. A reindex reads that many at once. LogicalDOC's Indexer splits each run into that many parts, but reads 5 at once at most, whatever the number, so 6 to 8 speed up only a reindex. More is faster, and takes more memory |
+
+## In the Classic Interface
+
+The Classic Interface's **Administration → Settings → Search and Indexing** changes the same settings while
+administrators can still open it, and whichever saves later wins; the Indexing page shows the other's change once it
+reads its settings again. Its own buttons and tabs still work beside the Admin app's Search Index.
+
+![The Search and Indexing tab: the entries count and status, the index's folder, the include and exclude patterns, the sorting, threads, batch and timeouts, and the Save, Unlock, Purge, Reschedule all for indexing, Drop index and Check buttons](search-and-indexing.png)
+
+### What Isn't on the Indexing Page
+
+These settings of the Classic tab aren't in the Admin app, and keep the values they have:
+
+| Setting | What it does |
+|---|---|
+| Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
+| Sorting | which documents the Indexer takes first, such as the most recent. **none** to begin with |
+| Batch | how many documents one run of the Indexer takes. 500 to begin with |
+| Filters, Languages, Parsers' aliases | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to (see [The Other Tabs](#the-other-tabs)) |
 
 ### Indexing Again
 

@@ -4,13 +4,14 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createRootRoute, createRoute, createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router'
 import { ErrorPanel, parseSearch, stringifySearch } from '@healdan/shell'
-import { ADMIN_BASE, propertiesSearch, routes, searchIndexSearch } from './addresses'
+import { aboutSearch, ADMIN_BASE, propertiesSearch, routes, searchIndexSearch } from './addresses'
 import { Frame } from './frame/Frame'
 import { AuditView, auditSearch } from './views/AuditView'
 import { BackendsView, backendsSearch } from './views/BackendsView'
 import { BackendView } from './views/BackendView'
 import { ClientView, clientSearch } from './views/ClientView'
 import { ClientsView, clientsSearch } from './views/ClientsView'
+import { AboutView } from './views/AboutView'
 import { AccessSettingsView } from './views/AccessSettingsView'
 import { DashboardView } from './views/DashboardView'
 import { DocumentSettingsView } from './views/DocumentSettingsView'
@@ -19,6 +20,7 @@ import { ErrorsView, errorsSearch } from './views/ErrorsView'
 import { FirmSettingsView } from './views/FirmSettingsView'
 import { GroupsView, groupsSearch } from './views/GroupsView'
 import { GroupView } from './views/GroupView'
+import { IndexingSettingsView } from './views/IndexingSettingsView'
 import { JobsView } from './views/JobsView'
 import { MattersView, mattersSearch } from './views/MattersView'
 import { MatterView, matterSearch } from './views/MatterView'
@@ -250,6 +252,19 @@ const settingsPropertiesRoute = createRoute({
   },
 })
 
+// Settings > Indexing (spec 7.8), a Settings page with nothing in its query; Settings > About (spec 7.9), read-only, its
+// tab in the query
+const settingsIndexingRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsIndexing, component: IndexingSettingsView })
+
+const settingsAboutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.settingsAbout,
+  validateSearch: aboutSearch,
+  component: function AboutRoute() {
+    return <AboutView search={settingsAboutRoute.useSearch()} />
+  },
+})
+
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
   clientsRoute,
@@ -278,6 +293,8 @@ const routeTree = rootRoute.addChildren([
   settingsEmailRoute,
   settingsDocumentsRoute,
   settingsPropertiesRoute,
+  settingsIndexingRoute,
+  settingsAboutRoute,
 ])
 
 /**

@@ -187,6 +187,18 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	}
 
 	@Override
+	public List<String> secrets() throws PersistenceException {
+		List<String> secrets = new ArrayList<>();
+		for (StorageBackend row : backends.findAll())
+			if (StorageBackend.S3.equals(row.getKind()) && row.getSecret() != null) {
+				String secret = box.open(row.getSecret());
+				if (secret != null)
+					secrets.add(secret);
+			}
+		return secrets;
+	}
+
+	@Override
 	public Optional<BackendDetail> backend(long id) throws PersistenceException {
 		GUIStorageOverview gui = admin.overview();
 		// As the overview: nothing to show while CE keeps its files in its own store

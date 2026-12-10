@@ -847,8 +847,8 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
     refusal under the file's name. Chromium and Firefox send the headers. Without the attribute a link's navigation
     carries them in every browser, but a refusal's page would then take the app's place, so the navigation is a hidden
     frame's (`Sec-Fetch-Dest: iframe`), which `AppServlet`'s and `AdminAppServlet`'s policies allow
-    (`frame-src 'self'`). The Admin app's two downloads, the Server Log's **Download** and the Audit Trail's **Export
-    CSV**, are buttons that go through `download.ts`' `useDownload` (see Monitoring, under [Forms, Lists and
+    (`frame-src 'self'`). The Admin app's three downloads, the Server Log's **Download**, the Audit Trail's **Export
+    CSV** and About's **Download as a Report**, are buttons that go through `download.ts`' `useDownload` (see Monitoring, under [Forms, Lists and
     Refusals](#forms-lists-and-refusals)).
   - **A frame is a download's own,** so two started together don't stop each other. It's removed after an hour
     (`FRAME_KEPT`): a download that has begun doesn't need it, in Chromium, WebKit or Firefox, but taking it away

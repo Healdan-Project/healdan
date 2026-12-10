@@ -9,7 +9,8 @@ logged, its log files, the Audit Trail of who did what, and the background jobs.
 
 - **[Errors](errors/),** at `/admin/errors`: the errors the server has logged, one row for each kind of fault, kept
   until you resolve it.
-- **[Server Log](server-log/),** at `/admin/server-log`: the server's log files, followed live as they're written.
+- **[Server Log](server-log/),** at `/admin/server-log`: the server's log files, followed live as they're written,
+  and on its **Detail Levels** tab the parts of the server set to log more, or less, than they shipped.
 - **[Audit Trail](audit-trail/),** at `/admin/audit`: sign-ins, what was done to documents, folders and accounts, and
   every change made through the Admin app, newest first. It says
   [what counts as looking at a document](audit-trail/#what-counts-as-looking-at-a-document).
@@ -67,7 +68,8 @@ The Classic Interface's screens for these stay for now:
 
 - **The Log tab** of [System Information](../system/system-information/), with **Download the logs**, which zips the
   logs with the server's settings for whoever helps you with a problem. The Server Log shows the same log, and the
-  tasks' logs.
+  tasks' logs. A level it sets for a part of the server doesn't change one set on the Server Log's **Detail
+  Levels** tab.
 - **[Scheduled Tasks](../system/scheduled-tasks/),** where a task's initial delay and maximum duration are set, and
   its progress shows while it runs. Background Jobs runs, stops, enables, disables and schedules the tasks too.
 - **The Last Changes report,** under [Reports](../system/reports/). The Audit Trail lists its rows, and more.
@@ -75,6 +77,7 @@ The Classic Interface's screens for these stay for now:
 ## In This Section
 
 - [Errors](errors/): faults grouped by kind, resolving them, and how long they're kept.
-- [Server Log](server-log/): the main log and the tasks' logs, live, and **Download**.
+- [Server Log](server-log/): the main log and the tasks' logs, live, **Download**, and **Detail Levels**, the level
+  each part of the server logs at.
 - [Audit Trail](audit-trail/): who did what, what counts as looking at a document, and **Export CSV**.
 - [Background Jobs](background-jobs/): every job, and what each allows.

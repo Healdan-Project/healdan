@@ -9,11 +9,11 @@ import com.logicaldoc.healdan.admin.settings.FirmSettings;
 
 /**
  * The Settings routes' bodies and answers, as {@code openapi-admin.yaml}'s Settings schemas give them. Passwords and
- * Sessions, Documents and Email answer {@code healdan-core}'s own records ({@code AccessSettings},
- * {@code DocumentSettings}, {@code EmailSettings}, {@code TestEmailResult}), whose members are the contract's; Firm
- * adds what its menu and its warning need. A body's members are each null when they weren't sent, so a route can say
- * which are missing. The mail server's password and Microsoft 365's client secret are in no answer, and in no
- * {@code toString()} of {@link EmailBody}, the one body that carries them.
+ * Sessions, Documents, Email and Indexing answer {@code healdan-core}'s own records ({@code AccessSettings},
+ * {@code DocumentSettings}, {@code EmailSettings}, {@code TestEmailResult}, {@code IndexingSettings}), whose members
+ * are the contract's; Firm adds what its menu and its warning need. A body's members are each null when they weren't
+ * sent, so a route can say which are missing. The mail server's password and Microsoft 365's client secret are in no
+ * answer, and in no {@code toString()} of {@link EmailBody}, the one body that carries them.
  */
 public final class SettingsView {
 
@@ -66,6 +66,14 @@ public final class SettingsView {
 	 */
 	public record DocumentBody(Integer largestFileMb, List<String> refusedTypes, Integer previewLargestMb,
 			Integer copyMaxDocuments, Integer zipMaxDocuments, Long zipMaxBytes, Integer removedDays) {
+	}
+
+	/**
+	 * {@code IndexingSettingsChange}: Indexing's Save, without {@code threadsNeedRestart}, which the page only shows.
+	 * Every member is needed: the patterns left out aren't none.
+	 */
+	public record IndexingBody(String includes, String excludes, String unreadable, Integer timeoutSeconds,
+			Integer maxTextCharacters, Integer threads) {
 	}
 
 	/**

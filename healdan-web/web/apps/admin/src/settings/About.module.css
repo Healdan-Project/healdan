@@ -1,0 +1,118 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Settings > About (Stage 2 spec 7.9): two cards side by side, Healdan and this server, each a list of facts, a term
+   beside what it says; then the tabs, each a plain table or the notices' text. The page scrolls as a whole. */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--hd-space-4);
+  max-width: 960px;
+  margin-bottom: var(--hd-space-5);
+}
+
+.card {
+  padding: var(--hd-space-3) var(--hd-space-4);
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+}
+
+.cardTitle {
+  margin: 0 0 var(--hd-space-2);
+  color: var(--hd-section-text);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--hd-space-2) var(--hd-space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--hd-text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--hd-accent-text);
+}
+
+.link:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  border-radius: var(--hd-radius-small);
+}
+
+.about {
+  max-width: 760px;
+  margin: var(--hd-space-3) 0;
+  color: var(--hd-text-secondary);
+}
+
+/* A tab's table scrolls sideways in a narrow window, never the page */
+.tableBox {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  max-width: 960px;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
+  border-bottom: 1px solid var(--hd-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table thead th {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
+.table td {
+  overflow-wrap: anywhere;
+}
+
+/* A setting's name and value as the server holds them */
+.code {
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-size: var(--hd-font-size-small);
+}
+
+/* The notices: their own lines kept, in a box of their own that scrolls, a Tab stop */
+.notices {
+  box-sizing: border-box;
+  max-width: 960px;
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--hd-space-3);
+  overflow: auto;
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+  color: var(--hd-text);
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-size: var(--hd-font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notices:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}

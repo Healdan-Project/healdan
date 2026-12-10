@@ -1353,6 +1353,22 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     through `GET /v1/admin/properties`, and every document in the run's folder, not just the one whose doc # the
     filing said, has its words taken off and is deleted and removed from the Trash before the Class is removed. It
     passes run after run on one stack, in either browser.
+  - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
+    §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
+    version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,
+    and **Download as a Report** saves `healdan-about-<time>.txt`, through `downloadBy`, the server's answer `200`
+    `text/plain`. On the Server Log's **Detail Levels** tab, **Add a Part…** first says that `org`, a name with no dot,
+    can't be set to Debug, with **Add** greyed out, then sets `com.logicaldoc.healdan.signin`, picked from **Healdan's
+    Parts**, to Debug: the row and the tab's count are there, the count one more than before unless a killed run left
+    the part set (as **Detail Levels (1 Changed)** on a stack with none), and still after a reload, and **Reset** takes
+    them away. On **Indexing**, a time limit of 5 is said beside
+    **Give Up on One File After** before **Save**; the stored limit plus 30 seconds is saved, kept after a reload, and
+    recorded in the Audit Trail as `timeoutSeconds: <before> → <after>`. It reads first what it counts on (the parts
+    changed before it and the stored settings), so the counts it expects hold whatever an earlier run left, and puts
+    back each global change at the test's end and again in `afterAll`, each tried on its own, also after a failure
+    midway: the sign-in part reset, or set back to the level it found, and Indexing's settings written back whole. A
+    stack whose time limit is stored at 0, which no save takes back, skips the Indexing test. It passes run after run
+    on one stack, in either browser.
   - `admin-storage.spec.ts` walks Phase 3's Storage screens (Admin app spec §8.6). As `admin`, with names of its own
     run, it finds `Smoke Garage` reachable on the Backends list, with its page and the storage settings and their
     limits, which it only reads: none of its requests there writes, and a value outside a setting's limits is said
@@ -1425,7 +1441,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     the Groups list and a group's page, with **New User** and the temporary password it shows, **Reset Password**'s
     question and the password it shows, **Disable**'s question, cancelled, **New Group**, and **Add Member** with its
     list of people open, cancelled), Phase 5's (Errors and the first fault's details, when there is one, the Server
-    Log following and paused, the Audit Trail with its **Refresh** and **Export CSV**, a row's details and its
+    Log following and paused, its **Detail Levels** tab and **Add a Part…**, cancelled, the Audit Trail with its **Refresh** and **Export CSV**, a row's details and its
     **Person** and **Matter** lists open, Background Jobs with Tags Processor's **Schedule…** and **Disable**
     question, each cancelled with the focus back on its button, and the **Activity** tabs of matter 1.1, also with a
     **To Date** before its **From Date**, and of the person it made in the theme, with a listener failing it on any
@@ -1447,7 +1463,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opened and cancelled, Passwords and Sessions with Re-check's problem said beside its field where the stack still
     stores 0,
     Email, Documents with a value it refuses said beside its field and the Leave question, cancelled, before
-    **Discard**, and Properties on each of its three tabs, with **Add Class** opened and cancelled), each with a listener failing it on any request that writes, and last the signed-out screen. Phase
+    **Discard**, Properties on each of its three tabs, with **Add Class** opened and cancelled, Indexing with a value
+    it refuses said beside its field, then discarded, and About on each of its three tabs), each with a listener failing it on any request that writes, and last the signed-out screen. Phase
     4's dialogs are opened on a person and a group it makes in each theme, with names of its own run, so it changes
     nothing global.
     A check that follows the press of a button that goes pending (**Create User**, **Reset Password**, **Create Group**)

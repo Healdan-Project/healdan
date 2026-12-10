@@ -205,8 +205,9 @@ tags:
   - name: Monitoring
     description: |
       The Monitoring area (`AdminArea.MONITORING`): the errors the server
-      logged, its log files, the Audit Trail and the background jobs (Admin
-      app spec sections 8.8 and 9.3 to 9.5). Only members of `admin`, on the
+      logged, its log files and their detail levels, the Audit Trail and the
+      background jobs (Admin app spec sections 8.8 and 9.3 to 9.5, and
+      Stage 2 spec section 7.13). Only members of `admin`, on the
       web session, reach these routes: no session is `401 unauthenticated`,
       a device token `403 web-session-only`, and anyone else
       `403 admins-only`.
@@ -231,6 +232,8 @@ tags:
         a job's runs and schedule aren't kept in the database. A change
         that changes nothing isn't recorded, and nothing that reads is: a
         log's download and the Audit Trail's export included.
+      - A part's detail level is recorded inside its transaction, aimed at
+        the part (`logger`) by its logger's name.
   - name: Search Index
     description: |
       The Search Index area (`AdminArea.SEARCH_INDEX`): the index's counts
@@ -321,8 +324,8 @@ tags:
   - name: Settings
     description: |
       The Settings area (`AdminArea.SETTINGS`): the pages Firm, Passwords
-      and Sessions, Documents and Email (Admin app Stage 2 spec sections
-      6.2, 7.3 to 7.6 and 8.1). Only members of `admin`, on the web
+      and Sessions, Documents, Email and Indexing, and About (Admin app
+      Stage 2 spec sections 6.2, 7.3 to 7.6, 7.8, 7.9 and 8.1). Only members of `admin`, on the web
       session, reach these routes: no session is `401 unauthenticated`, a
       device token `403 web-session-only`, and anyone else
       `403 admins-only`.
@@ -363,13 +366,16 @@ tags:
         one replaced by `[hidden]`.
       - Each save is recorded as one `settings.changed` in the Settings
         area, aimed at the page by its name (`Firm`, `Passwords and
-        Sessions`, `Documents`, `Email`), with each field changed, before
+        Sessions`, `Documents`, `Email`, `Indexing`), with each field changed, before
         and after; a secret only as changed. **Raise...** is recorded as
         `settings.next-document-number-raised`. A save that changes
         nothing isn't recorded, nor is Send Test Email. A save that writes
         the configuration file is recorded straight after it, and one that
         doesn't inside its transaction.
       - Two administrators saving one page: the later save wins.
+      - About only reads, and isn't recorded. Neither it nor its report
+        holds a secret: `GET /v1/admin/about` says how its environment is
+        masked.
   - name: Properties
     description: |
       The Properties settings page (`AdminArea.SETTINGS`, Admin app Stage 2 spec
@@ -4828,6 +4834,123 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/log/levels:
+    get:
+      operationId: adminListLogLevels
+      summary: Detail Levels
+      description: |
+        The Server Log's **Detail Levels** tab (Admin app Stage 2 spec
+        section 7.13): only the parts of the server whose level an
+        administrator changed, by name, each with its level and what it
+        shipped as; the levels a part can be set to; and the parts
+        **Add a Part...** suggests, Healdan's own packages. A level is kept
+        in Healdan's own table and applied to the running server at once
+        and at each start, never by editing the logging configuration's
+        file. A short list, so not a page.
+      tags: [Monitoring]
+      responses:
+        '200':
+          description: The tab
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogLevels'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/log/levels/{logger}:
+    put:
+      operationId: adminSetLogLevel
+      summary: Set a part's detail level
+      description: |
+        Sets the part's level, kept across restarts and applied at once,
+        and answers the tab. A package's level reaches the parts under it
+        that have none of their own. Setting the level it has changes
+        nothing and records nothing.
+
+        - `400 bad-request` for a body that isn't the JSON object expected,
+          a member it doesn't take, or a `logger` segment with a `;`.
+        - `422 validation`, both at once: `logger` blank, `root` in any
+          case, or not a Java package's or class's name, identifiers joined
+          by dots (`invalid`), or over 245 characters (`too-long`); `level`
+          left out (`required`) or not one of `levels`, in any case
+          (`invalid`: `OFF` and `FATAL` say nothing can be set quieter than
+          Error). Then, with both taken, `logger` `invalid` for `DEBUG` or
+          `TRACE` on a name with no dot, such as `org`, which covers too
+          much of the server; `ERROR`, `WARN` and `INFO` are taken there.
+        - `409 refused` for a level more detailed than a part of the server
+          can be set to without writing a secret to the log or the server's
+          output, such as the mail sender beyond Info, which would write the
+          mail server's password; `detail` names the part and the most it
+          can be set to. A package above such a part can be set: the part
+          then keeps the level it shipped with.
+
+        Recorded as `log-level.changed` in the Monitoring area, aimed at
+        the part (`logger`) by its name, with its level before and after.
+      tags: [Monitoring]
+      parameters:
+        - $ref: '#/components/parameters/LoggerName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogLevelChange'
+      responses:
+        '200':
+          description: The tab, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogLevels'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminResetLogLevel
+      summary: Reset a part's detail level
+      description: |
+        **Reset**: returns the part to the level the logging configuration
+        gives it and forgets the level set, and answers the tab.
+
+        - `400 bad-request` for a `logger` segment with a `;`.
+        - `404 not-found` for a part with no level set, a name that can't
+          be a logger's included, as it names nothing.
+
+        Recorded as `log-level.reset` in the Monitoring area, aimed at the
+        part (`logger`) by its name, with its level before.
+      tags: [Monitoring]
+      parameters:
+        - $ref: '#/components/parameters/LoggerName'
+      responses:
+        '200':
+          description: The tab, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogLevels'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/audit:
     get:
       operationId: adminListAudit
@@ -6746,6 +6869,188 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/settings/indexing:
+    get:
+      operationId: adminGetIndexingSettings
+      summary: Settings > Indexing
+      description: |
+        Settings > Indexing (Admin app Stage 2 spec section 7.8) as stored,
+        each setting LogicalDOC's configuration file lacks as LogicalDOC
+        applies it: which files' text is read, what happens when it can't
+        be, and how hard the indexer works. Every setting is read again at
+        each use, so a save applies from the next file indexed, with no
+        restart; documents already indexed keep their entries until they're
+        reindexed.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexingSettings'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveIndexingSettings
+      summary: Save Settings > Indexing
+      description: |
+        Saves the page, all or none, and answers it as saved. Each pattern
+        list is split at its commas, each pattern trimmed, a blank one
+        dropped and each kept once; a list that reads as the one stored
+        keeps its stored text.
+
+        - `400 bad-request` for a member the page doesn't take, such as
+          `threadsNeedRestart`, or one of the wrong type.
+        - `422 validation` for each member missing (`required`): the
+          patterns too, as left out isn't taken as none, which would read
+          every file's text; then for every field refused at once:
+          `includes` or `excludes` holding a pattern with a control
+          character or one the configuration file can't keep (`invalid`);
+          `unreadable` not one of the choices (`invalid`);
+          `timeoutSeconds` outside 10 to 86,400, `maxTextCharacters` under
+          0 and `threads` outside 1 to 8 (`out-of-range`).
+        - `409 refused` when a changed setting is one the server's override
+          file sets, which LogicalDOC would go on reading.
+        - `500 settings-not-saved` when the configuration file couldn't be
+          written: nothing was saved.
+
+        Recorded as `settings.changed`, aimed at `Indexing`, straight after
+        the file is written.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexingSettingsChange'
+      responses:
+        '200':
+          description: The page, as saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexingSettings'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/about:
+    get:
+      operationId: adminGetAbout
+      summary: Settings > About
+      description: |
+        Settings > About (Admin app Stage 2 spec section 7.9), read at the
+        request: Healdan (its version, its build where the image records
+        one, its licence, the credit to what it's based on and its docs),
+        this server (its public address, database, Java, memory, system and
+        time zone), each part (plugin) and its version, and the environment
+        as the Classic Interface's Environment tab lists it: each
+        environment variable (`system`), Java system property (`java`) and
+        fact the database's driver gives (`database`), by scope then name.
+        Read-only, and not recorded.
+
+        No secret is in it. An environment value is `********` whole where
+        its name holds `pass` (so `password`, `passwd` and `passphrase`
+        too), `pw` (so `pwd`, but the shell's `PWD` and `OLDPWD`),
+        `secret`, `token` (but the index's `tokenfilter` settings),
+        `credential`, `key`, `auth`, `private`, `cookie`, `salt`, `jwt`,
+        `signature`, `webhook`, `seed` or `phrase`, or `sig`, `sas`,
+        `pat` or `otp` as a whole part of the name (so `GH_PAT`, but not
+        `PATH`), in any case; empty stays empty, so a secret that isn't
+        set says so. In any other value, a private key's PEM block, an assignment
+        so named (`-Dapp.password=…`, `--token=…`, `?password=…`), an
+        option so named and the value after it (`--password p4ss`,
+        `-storepass changeit`), a JSON member so named, an HTTP `Bearer`
+        or `Basic` credential and a JSON Web Token by its shape (`eyJ…` in
+        three dotted parts) are masked, every URL's user part is taken out
+        (`scheme://user:secret@host` reads `scheme://host`), and every
+        secret the server holds (the values masked by their names, the
+        configuration's secret settings, the override file's included,
+        such as the database's and the mail server's passwords, each
+        sign-in provider's client secret and each storage backend's S3
+        secret, each as stored and without spaces around it) is masked
+        wherever it stands, first and again last. What none of these recognise still
+        shows: a secret under a name without those words that the server
+        doesn't hold as one.
+
+        A character in an environment row that would reorder, hide or
+        break the page around it (a format character, such as a
+        right-to-left override or a tag character, or a line or paragraph
+        separator) is written out as `\uXXXX`, one outside the BMP as its
+        two surrogates. `no-store`, as the report is.
+      tags: [Settings]
+      responses:
+        '200':
+          description: About
+          headers:
+            Cache-Control:
+              description: '`no-store`'
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/About'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/about/report:
+    get:
+      operationId: adminDownloadAboutReport
+      summary: Download About as a report
+      description: |
+        **Download as a Report**: About as plain text, for a support
+        request, masked as `GET /v1/admin/about` is: Healdan, this server,
+        each part on a line of its own, then each environment row as
+        `scope name=value`, a value's line breaks written as `\n` and its
+        other control characters and what the page writes out as
+        `\uXXXX`, and when it was made. An attachment named for when it
+        was made, in UTC, such as `healdan-about-20261209-104107.txt`,
+        `no-store`. Not recorded.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The report
+          headers:
+            Content-Disposition:
+              description: '`attachment`, with the report''s file name'
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              description: '`no-store`'
+              required: true
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/properties:
     get:
       operationId: adminProperties
@@ -7467,6 +7772,17 @@ components:
         type: string
         pattern: '^[^/\\]*[^/\\.][^/\\]*$'
         examples: [DMS, IndexerTask]
+    LoggerName:
+      name: logger
+      in: path
+      required: true
+      description: |
+        The part's logger's name, a Java package's or class's, such as
+        `com.logicaldoc.healdan.signin`, or an inner class's with its `$`,
+        as one path segment: it holds no `/` or `;`
+      schema:
+        type: string
+        examples: [com.logicaldoc.healdan.signin]
     JobName:
       name: name
       in: path
@@ -10694,6 +11010,72 @@ components:
         fileName:
           type: [string, 'null']
           description: Its file name; null when no document has that id now
+    LogLevel:
+      type: object
+      description: A part whose detail level an administrator changed
+      additionalProperties: false
+      required: [logger, level, shipped, skipped]
+      properties:
+        logger:
+          type: string
+          description: Its logger's name, a Java package's or class's
+          examples: [com.logicaldoc.healdan.signin]
+        level:
+          $ref: '#/components/schemas/LogLevelName'
+        shipped:
+          type: [string, 'null']
+          description: |
+            The level the logging configuration's file gives it, its own or
+            the nearest package's above it, else the root's, which **Reset**
+            returns it to: usually one of `levels`, but the file can name
+            another, such as `OFF` or `FATAL`; null when the server's
+            logging, or its configuration's file, can't be read
+          examples: [INFO]
+        skipped:
+          type: [string, 'null']
+          description: |
+            Why the level isn't applied, a sentence for the page; null when
+            it is. A level kept from before that the checks now refuse
+            (`DEBUG` or `TRACE` on a name with no dot, or a level that would
+            have the part write a secret, as the parts held can grow) is
+            skipped at each start and listed with this, so **Reset** can
+            remove it.
+          examples: [null]
+    LogLevelName:
+      type: string
+      description: A level a part can be set to, quietest first; nothing quieter than Error
+      enum: [ERROR, WARN, INFO, DEBUG, TRACE]
+    LogLevels:
+      type: object
+      description: The Server Log's Detail Levels tab
+      additionalProperties: false
+      required: [items, levels, suggestions]
+      properties:
+        items:
+          type: array
+          description: Each part whose level was changed, by name
+          items:
+            $ref: '#/components/schemas/LogLevel'
+        levels:
+          type: array
+          description: The levels a part can be set to, quietest first
+          items:
+            $ref: '#/components/schemas/LogLevelName'
+        suggestions:
+          type: array
+          description: The parts **Add a Part...** suggests, Healdan's own packages
+          items:
+            type: string
+    LogLevelChange:
+      type: object
+      description: The level a part is set to
+      additionalProperties: false
+      required: [level]
+      properties:
+        level:
+          type: string
+          description: One of the levels, in any case
+          examples: [DEBUG]
     LogInfo:
       type: object
       description: One of the server's logs
@@ -12353,6 +12735,265 @@ components:
           description: |
             Needed for Microsoft 365: its ID or its domain, only letters,
             digits, dots and hyphens. For SMTP it isn't checked
+    IndexingSettings:
+      type: object
+      description: |
+        Settings > Indexing, as stored. Each setting is LogicalDOC's, in
+        its configuration file, and read again at each use.
+      additionalProperties: false
+      required: [includes, excludes, unreadable, timeoutSeconds, maxTextCharacters, threads, threadsNeedRestart]
+      properties:
+        includes:
+          type: string
+          description: |
+            The files whose text is read, as patterns of their names
+            (`*.pdf`; `*` and `?` as wildcards, case ignored), joined by
+            `, `; empty for every file
+          examples: ['*.pdf, *.docx']
+        excludes:
+          type: string
+          description: |
+            The files whose text is never read, as patterns, joined by `, `;
+            they win over `includes`. LogicalDOC's save marks such a file
+            to be indexed by its properties alone, but LogicalDOC's Indexer
+            reads only these two lists, so at its next run it sets the
+            document to Skip, not indexed at all, which every reindex
+            leaves alone. A reindex that reaches it first, a reindex of one
+            indexed before its name was excluded, and Try Again follow the
+            properties-only patterns too, which the page doesn't show
+            (empty, as shipped, takes every file), and index it by its
+            properties alone, its text never read
+          examples: ['*.zip, *.iso']
+        unreadable:
+          $ref: '#/components/schemas/IndexingUnreadable'
+        timeoutSeconds:
+          type: integer
+          description: |
+            Seconds, how long the text of one file is read before
+            LogicalDOC gives up, keeping what it read so far; a save takes
+            10 to 86,400. 0 when LogicalDOC is set to wait without limit,
+            which a save refuses
+        maxTextCharacters:
+          type: integer
+          minimum: 0
+          description: |
+            Characters (not bytes), the most of one file's text the index
+            keeps, the rest left out; 0 for all of it
+        threads:
+          type: integer
+          description: |
+            How many files are read at once, 1 to 8: the reindex reads that
+            many, while LogicalDOC's Indexer splits each run into that many
+            parts but reads 5 at once at most, whatever the number. As
+            stored, even outside 1 to 8, which LogicalDOC's own screen can
+            write and a save refuses
+        threadsNeedRestart:
+          type: boolean
+          description: |
+            Whether a change of `threads` waits for a restart: false, as
+            both read it at each run. The page only shows it, and a save
+            doesn't take it
+    IndexingUnreadable:
+      type: string
+      description: |
+        What happens to a document whose file's text can't be read:
+        `retry`, it waits, listed as failed on the Search Index, and
+        LogicalDOC's Indexer tries it again at each run; `skip`, it's set
+        to Skip and never indexed; `properties`, it's indexed by its
+        properties, without its text
+      enum: [retry, skip, properties]
+    IndexingSettingsChange:
+      type: object
+      description: |
+        Indexing's Save: every member of the page but
+        `threadsNeedRestart`, each needed, as left out isn't none
+      additionalProperties: false
+      required: [includes, excludes, unreadable, timeoutSeconds, maxTextCharacters, threads]
+      properties:
+        includes:
+          type: string
+          description: The files whose text is read, as patterns joined by commas; empty for every file
+        excludes:
+          type: string
+          description: The files whose text is never read, as patterns joined by commas; empty for none
+        unreadable:
+          $ref: '#/components/schemas/IndexingUnreadable'
+        timeoutSeconds:
+          type: integer
+          description: Seconds, 10 to 86,400
+        maxTextCharacters:
+          type: integer
+          description: Characters, 0 or more; 0 for all of it
+        threads:
+          type: integer
+          description: 1 to 8
+    About:
+      type: object
+      description: |
+        Settings > About: Healdan, this server, its parts and its
+        environment, read at the request, with no secret in it
+      additionalProperties: false
+      required: [version, build, licence, basedOn, docs, publicAddress, database, java, memory, system, timeZone,
+        parts, environment]
+      properties:
+        version:
+          type: [string, 'null']
+          description: |
+            Healdan's version, as the Dashboard's Server tile gives it; null
+            when the server's configuration has none
+          examples: [9.3.2]
+        build:
+          type: [string, 'null']
+          description: |
+            The commit the server was built from, as Healdan's image records
+            it in the variable `HEALDAN_REVISION` (CI's build passes the
+            commit); null where there's none, as for a local build, whose
+            image records `unknown`, and then the page leaves the row out
+        licence:
+          $ref: '#/components/schemas/AboutLicence'
+        basedOn:
+          type: string
+          description: What Healdan is a modified version of, credited through any rebrand
+          examples: [LogicalDOC Community Edition]
+        docs:
+          type: string
+          format: uri
+          description: Healdan's docs site
+          examples: ['https://docs.healdan.com']
+        publicAddress:
+          type: [string, 'null']
+          description: |
+            The server's public address, as set, with no slash at its end;
+            null when none is set that Healdan can use
+          examples: ['https://dms.firm.example']
+        database:
+          $ref: '#/components/schemas/AboutDatabase'
+        java:
+          $ref: '#/components/schemas/AboutJava'
+        memory:
+          $ref: '#/components/schemas/AboutMemory'
+        system:
+          $ref: '#/components/schemas/AboutSystem'
+        timeZone:
+          type: string
+          description: The server's time zone
+          examples: [Europe/London]
+        parts:
+          type: array
+          description: Each part (plugin) the server runs, by id
+          items:
+            $ref: '#/components/schemas/AboutPart'
+        environment:
+          type: array
+          description: Each environment row, by scope (`system`, `java`, `database`), then name
+          items:
+            $ref: '#/components/schemas/AboutEnvironmentRow'
+    AboutLicence:
+      type: object
+      description: Healdan's licence
+      additionalProperties: false
+      required: [id, name, url]
+      properties:
+        id:
+          type: string
+          description: Its SPDX identifier
+          examples: [LGPL-3.0-only]
+        name:
+          type: string
+          examples: [GNU Lesser General Public License v3.0]
+        url:
+          type: string
+          format: uri
+          description: Where its text is
+    AboutDatabase:
+      type: object
+      description: The database
+      additionalProperties: false
+      required: [product, version]
+      properties:
+        product:
+          type: string
+          examples: [PostgreSQL]
+        version:
+          type: string
+          description: Its major and minor version
+          examples: ['18.1']
+    AboutJava:
+      type: object
+      description: The Java runtime
+      additionalProperties: false
+      required: [version, vendor]
+      properties:
+        version:
+          type: string
+          examples: [25.0.1+8-LTS]
+        vendor:
+          type: [string, 'null']
+          examples: [Eclipse Adoptium]
+    AboutMemory:
+      type: object
+      description: The Java runtime's heap
+      additionalProperties: false
+      required: [usedBytes, totalBytes, maxBytes]
+      properties:
+        usedBytes:
+          type: integer
+          format: int64
+          description: Bytes in use
+        totalBytes:
+          type: integer
+          format: int64
+          description: Bytes the runtime holds now
+        maxBytes:
+          type: integer
+          format: int64
+          description: The most bytes it will take
+    AboutSystem:
+      type: object
+      description: The operating system and the processors
+      additionalProperties: false
+      required: [name, version, architecture, processors]
+      properties:
+        name:
+          type: [string, 'null']
+          examples: [Linux]
+        version:
+          type: [string, 'null']
+        architecture:
+          type: [string, 'null']
+          examples: [amd64]
+        processors:
+          type: integer
+          description: The processors the runtime can use
+    AboutPart:
+      type: object
+      description: A part (plugin) the server runs
+      additionalProperties: false
+      required: [id, version]
+      properties:
+        id:
+          type: string
+          examples: [healdan-core]
+        version:
+          type: string
+          examples: [9.3.2]
+    AboutEnvironmentRow:
+      type: object
+      description: One row of About's Environment tab, its value masked as `GET /v1/admin/about` says
+      additionalProperties: false
+      required: [scope, name, value]
+      properties:
+        scope:
+          type: string
+          description: |
+            `system` for an environment variable, `java` for a Java system
+            property, `database` for a fact the database's driver gives
+          enum: [system, java, database]
+        name:
+          type: string
+        value:
+          type: [string, 'null']
+          description: What About shows of the value, `********` for a secret; empty for an empty value
     TestEmail:
       type: object
       description: What became of **Send Test Email**

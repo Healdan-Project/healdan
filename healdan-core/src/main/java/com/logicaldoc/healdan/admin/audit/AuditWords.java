@@ -208,6 +208,9 @@ public final class AuditWords {
 		words("job.enabled", "Enabled a job");
 		words("job.disabled", "Disabled a job");
 		words("job.schedule-changed", "Changed a job's schedule");
+		// The Server Log's Detail Levels: the target's name is the logger's
+		words("log-level.changed", "Changed a part's detail level");
+		words("log-level.reset", "Reset a part's detail level");
 		// The Search Index
 		words("reindex.started", "Started a reindex");
 		words("reindex.cancelled", "Cancelled a reindex");

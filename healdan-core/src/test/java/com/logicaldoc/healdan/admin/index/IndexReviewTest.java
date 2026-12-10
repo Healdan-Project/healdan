@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -42,6 +43,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.settings.IndexingSettings;
+import com.logicaldoc.healdan.admin.settings.IndexingSettingsService;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.util.StorageUnreachableException;
 import com.logicaldoc.healdan.matter.Matter;
@@ -409,6 +412,43 @@ public class IndexReviewTest extends AbstractHealdanTestCase {
 			assertEquals(IndexingStatus.SKIP.ordinal(), indexed(left));
 			assertNull(SearchEngine.get().getHit(left.getId()));
 			assertNull(IndexCounts.get().failure(left.getId(), Tenant.DEFAULT_ID));
+		}
+	}
+
+	// A pattern saved on Settings > Indexing applies to the next Try Again, with no restart (Admin app Stage 2 spec
+	// section 7.8): IndexRules reads the key at each call. With the metadata patterns empty, as shipped, a file the
+	// excludes name is still indexed by its properties, its text never read, as CE's own save does
+	@Test
+	public void testTryAgainFollowsAPatternSavedOnTheIndexingPage() throws Exception {
+		Document left = failed("saved-notes.txt");
+		ContextProperties config = Context.get().getConfig();
+		// Every key the page writes, so the next test reads the file as it was
+		List<String> keys = List.of("default.index.includes", "default.index.excludes",
+				"default.index.ignorecontenterror", "default.index.skiponerror", "default.parser.timeout",
+				"index.maxtext", "threadpool.IndexerTask.max");
+		Map<String, String> before = new HashMap<>();
+		for (String key : keys)
+			before.put(key, config.getProperty(key));
+		try {
+			IndexingSettingsService indexing = IndexingSettingsService.get();
+			IndexingSettings now = indexing.read();
+			indexing.save(new IndexingSettings(now.includes(), "*.exe, saved-*.txt", now.unreadable(), 60,
+					now.maxTextCharacters(), now.threads(), false), fx.admin());
+
+			IndexReview.Tried tried = review.retry(left.getId(), boss, null);
+
+			assertTrue(tried.indexed());
+			assertEquals(IndexingStatus.INDEXED.ordinal(), indexed(left));
+			assertNotNull(SearchEngine.get().getHit(left.getId()));
+			String content = hit(left);
+			assertTrue(content, content == null || !content.contains("kestrel"));
+		} finally {
+			for (String key : keys)
+				if (before.get(key) == null)
+					config.remove(key);
+				else
+					config.setProperty(key, before.get(key));
+			config.write();
 		}
 	}
 
