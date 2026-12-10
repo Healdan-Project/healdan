@@ -54,11 +54,15 @@ import com.logicaldoc.util.spring.Context;
  * held while its rows come back. Then the item's folders go in one
  * transaction with their members' state, their rows locked first, the item's
  * own folder before the rest, as a restore locks it: a restore that commits
- * first takes the item out of this night's run, and one that comes after waits
+ * first takes the item's folders out of this night's run (its documents the
+ * job destroyed before then stay destroyed), and one that comes after waits
  * for the job and finds what it left: nothing, where the job destroyed the
  * item's own folder, or the folder still removed, where the job keeps it (a
  * Store, a matter's own folder, one a folder takes its security from), which
- * the restore then brings back without what the job destroyed. A document that fails is logged and
+ * the restore then brings back without what the job destroyed. A document's
+ * row, a shortcut's and an alias's are locked before they're judged too, a
+ * document's before its member, as a restore takes them, so the job never
+ * destroys one a restore has brought back. A document that fails is logged and
  * left, with the rest of the item, for the next night; the documents already
  * destroyed stay so, and the other items go on, whatever it failed with but a
  * {@link VirtualMachineError}: an Error such as a class missing from a
@@ -313,8 +317,10 @@ public class TrashDestroyer {
 	 * @return 1, or -1 to leave it
 	 */
 	private int claimMember(long item, TrashMember member, Instant now) {
-		if (count("select count(*) from ld_document where ld_id = ? and ld_deleted = ?", member.objectId(),
-				PersistentObject.DELETED_CODE_STRONG) == 0)
+		// Its row locked before its member, as a restore locks them (TrashRestore.restore): of the two, the second
+		// waits for the first, and a document restored meanwhile is no longer at 2
+		if (jdbc.queryForList("select ld_id from ld_document where ld_id = ? and ld_deleted = ? for update", Long.class,
+				member.objectId(), PersistentObject.DELETED_CODE_STRONG).isEmpty())
 			return -1;
 		int changed = store.change(item, List.of(member), TrashState.REMOVED, TrashState.DESTROYED, null, null, now);
 		return changed > 0 ? changed : -1;
@@ -327,8 +333,10 @@ public class TrashDestroyer {
 	 * @return how many members it marked destroyed, -1 to leave it
 	 */
 	private int claimAlong(long shortcutId, long docId, Instant now) {
-		if (count("select count(*) from ld_document where ld_id = ? and ld_docref = ? and ld_deleted <> 0",
-				shortcutId, docId) == 0)
+		// Its row locked first, so a restore of the item that holds it is waited for, and one that made it live
+		// leaves it out
+		if (jdbc.queryForList("select ld_id from ld_document where ld_id = ? and ld_docref = ? and ld_deleted <> 0"
+				+ " for update", Long.class, shortcutId, docId).isEmpty())
 			return -1;
 		return store.destroyedAlong(new TrashMember('D', shortcutId), now);
 	}
@@ -436,6 +444,11 @@ public class TrashDestroyer {
 		int along = 0;
 		try {
 			for (FolderRow folder : order) {
+				// Its aliases' rows locked before they're judged, live or not, so a restore of another item that
+				// brings one back is waited for: the alias it made live then keeps the folder, and the job never
+				// deletes it
+				jdbc.queryForList("select a.ld_id from ld_folder a where a.ld_foldref = ? and a.ld_id <> ?"
+						+ " order by a.ld_id for update", Long.class, folder.id(), folder.id());
 				String kept = keptBecause(folder.id(), takers, destroyed);
 				if (kept != null) {
 					log.debug("Left F {} of Trash item {} removed: {}", folder.id(), item, kept);

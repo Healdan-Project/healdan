@@ -10,6 +10,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.sql.DataSource;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -26,6 +30,7 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDisplay;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.token.DeviceHolds;
+import com.logicaldoc.util.spring.Context;
 
 /**
  * The documents a person has checked out, or everyone has, as the User app's Checked Out to Me reads them for its
@@ -97,9 +102,16 @@ final class PersonCheckouts {
 	private static List<Document> shown(Long userId, Long tenantId) {
 		try {
 			List<Document> shown = new ArrayList<>();
-			for (Document partial : DocumentDAO.get().findByLockUserAndStatus(userId, DocumentStatus.CHECKEDOUT)) {
-				// The partial documents the DAO returns are only good for their ids
-				Document doc = DocumentDAO.get().findById(partial.getId());
+			// Read here rather than through CE's findByLockUserAndStatus, which logs a failure and answers none: a
+			// failed read fails the request, never passing for nothing checked out
+			JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+			List<Long> ids = userId != null
+					? jdbc.queryForList("select ld_id from ld_document where ld_deleted = 0 and ld_status = ?"
+							+ " and ld_lockuserid = ?", Long.class, DocumentStatus.CHECKEDOUT.ordinal(), userId)
+					: jdbc.queryForList("select ld_id from ld_document where ld_deleted = 0 and ld_status = ?",
+							Long.class, DocumentStatus.CHECKEDOUT.ordinal());
+			for (long id : ids) {
+				Document doc = DocumentDAO.get().findById(id);
 				if (doc != null && (tenantId == null || doc.getTenantId() == tenantId) && doc.getDeleted() == 0
 						&& doc.getDocRef() == null && doc.getLockUserId() != null
 						&& numbered(doc.getCustomId())

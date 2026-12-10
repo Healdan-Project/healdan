@@ -56,7 +56,7 @@ function itemLine(each: Releasable): string {
  */
 export function ReleaseDialog({ checkouts, onDone, onClose }: ReleaseDialogProps) {
   const api = useApi()
-  const me = useMe().data?.id
+  const asked = useMe()
   const [left, setLeft] = useState<readonly Releasable[]>(checkouts)
   // Why each one left was refused, by doc #, from the last press
   const [refused, setRefused] = useState<ReadonlyMap<number, unknown>>(new Map())
@@ -67,6 +67,8 @@ export function ReleaseDialog({ checkouts, onDone, onClose }: ReleaseDialogProps
     const released: Releasable[] = []
     const gone: Releasable[] = []
     const failed = new Map<number, unknown>()
+    // Who's releasing, asked for now if it hasn't come yet, as one's own on a computer needs it (`elsewhere`)
+    const me = asked.data?.id ?? (await asked.refetch()).data?.id
     for (const one of left) {
       // One's own, held on a computer, is released only by naming that computer (`elsewhere`), as the route asks of its
       // holder; anyone else's an administrator releases as it is

@@ -36,11 +36,17 @@ export function daysSince(iso: string, now = Date.now()): number {
   return Math.floor((now - Date.parse(iso)) / DAY_MS)
 }
 
+/** Whether a check-out is marked: older than OLD_DAYS of 24 hours at `now`, as the server's Older Than counts */
+export function isOld(iso: string, now = Date.now()): boolean {
+  return now - Date.parse(iso) > OLD_DAYS * DAY_MS
+}
+
 /** Since: when it was checked out, and, past OLD_DAYS, how long ago, marked in words and the attention dot */
 function Since({ since }: { since: string | null }) {
   if (since === null) return null
+  // The words say the whole days
   const days = daysSince(since)
-  if (days <= OLD_DAYS) return <span className={styles.cellText}>{formatDateTime(since)}</span>
+  if (!isOld(since)) return <span className={styles.cellText}>{formatDateTime(since)}</span>
   return <StatusDot status="attention">{t('admin.checkedOut.old', { when: formatDateTime(since), days })}</StatusDot>
 }
 

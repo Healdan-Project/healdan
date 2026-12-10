@@ -9865,7 +9865,9 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: How many folders it held when it was deleted
+          description: |
+            How many folders and search folders in it come back with it,
+            aliases left out, as `TemplateInfo`'s `folders` counts them
         deletedAt:
           type: string
           format: date-time

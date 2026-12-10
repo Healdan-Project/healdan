@@ -44,8 +44,8 @@ import com.logicaldoc.util.spring.Context;
  * a deleted Store is listed ({@code StoreService.deleted}). One removed for longer than Removed Items Kept
  * ({@code trash.removedDays}) is listed and restored until the nightly job destroys it, as a Store's contents are. A
  * restore and the job's destroy of one template take turns on its folder's row, which each locks first: a restore that
- * commits first takes the template out of that night's run whole, and one that comes after the job has destroyed it
- * finds nothing to restore.
+ * commits first takes the template's folders out of that night's run (a document in it that the job destroyed before
+ * then stays destroyed), and one that comes after the job has destroyed it finds nothing to restore.
  * Its name must be free in the Templates Store, ignoring case, as a new template's is ({@link TemplateAdmin#TAKEN});
  * the caller holds the Templates Store's lock meanwhile, as a create and a rename do. Administrators only.
  */
@@ -62,7 +62,8 @@ public class DeletedTemplates {
 	 * @param id the template, its folder's id
 	 * @param name its name, as it was deleted
 	 * @param state {@link TrashState#DELETED}, in a Trash, or {@link TrashState#REMOVED}, removed from it
-	 * @param folders how many folders it held when it was deleted
+	 * @param folders how many folders and search folders below it come back with it, aliases left out, as the
+	 *        Templates tab counts a template's ({@link TemplateInfo#folders})
 	 * @param deletedAt when it was deleted
 	 * @param deletedBy who deleted it; null when that isn't recorded, or their account is deleted
 	 * @param removedAt when it was removed from the Trash; null unless removed
@@ -155,14 +156,19 @@ public class DeletedTemplates {
 		Long store = settings.templatesStoreId();
 		if (store == null)
 			return List.of();
-		List<Object> args = new ArrayList<>(List.of(tenantId, store, TrashState.DELETED.code(),
-				PersistentObject.DELETED_CODE_DEFAULT, TrashState.REMOVED.code(),
-				PersistentObject.DELETED_CODE_STRONG));
+		// The folder count's states and alias type first, then the list's filters
+		List<Object> args = new ArrayList<>(List.of(TrashState.DELETED.code(), TrashState.REMOVED.code(),
+				Folder.TYPE_ALIAS, tenantId, store, TrashState.DELETED.code(), PersistentObject.DELETED_CODE_DEFAULT,
+				TrashState.REMOVED.code(), PersistentObject.DELETED_CODE_STRONG));
 		if (itemId != null)
 			args.add(itemId);
 		return jdbc.query("""
-				select t.hd_id, t.hd_objectid, t.hd_name, m.hd_state, t.hd_folders, t.hd_deletedat, m.hd_removedat,
-				       u.ld_id, u.ld_username, u.ld_firstname, u.ld_name
+				select t.hd_id, t.hd_objectid, t.hd_name, m.hd_state,
+				       (select count(*) from hd_trash_member b join ld_folder bf on bf.ld_id = b.hd_objectid
+				         where b.hd_trashid = t.hd_id and b.hd_objecttype = 'F' and b.hd_objectid <> t.hd_objectid
+				           and b.hd_state in (?, ?) and bf.ld_foldref is null
+				           and bf.ld_type <> ?),
+				       t.hd_deletedat, m.hd_removedat, u.ld_id, u.ld_username, u.ld_firstname, u.ld_name
 				  from hd_trash t
 				  join hd_trash_member m on m.hd_trashid = t.hd_id and m.hd_objecttype = 'F'
 				   and m.hd_objectid = t.hd_objectid

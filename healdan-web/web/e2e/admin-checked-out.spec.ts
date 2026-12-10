@@ -213,10 +213,10 @@ test("Signed In's Sign Out ends one browser session of webuser's, whose page the
     await toast(admin, `Signed ${webuser.name} out of the browser`)
     await expect(row).toHaveCount(0)
 
-    // Only that session went
+    // Only that session went: the spec's first webuser page is still signed in, below. Another of webuser's sessions,
+    // an earlier spec's or run's, may reach its time-out meanwhile, so the list isn't compared whole
     const after = new Set(await webuserBrowserSessions())
     expect(after.has(key), 'the session signed out').toBe(false)
-    expect([...before].filter((one) => !after.has(one)), 'the other browser sessions of webuser').toEqual([])
 
     // Its page, loaded again, goes to sign in; the spec's first webuser page is still signed in
     await page.reload()

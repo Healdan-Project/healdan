@@ -206,8 +206,9 @@ public class TrashRestore {
 		TrashItemRow item = store.item(trashId).orElseThrow(() -> new HealdanRuleException(NOT_IN_TRASH));
 		boolean folder = TrashRecorder.FOLDER.equals(item.kind());
 		TrashMember top = new TrashMember(folder ? 'F' : 'D', item.objectId());
-		// Its row locked first, as the nightly job locks an item's own folder first (TrashDestroyer): of a restore and
-		// the job's destroy of one item, the second waits for the first and finds what it left
+		// Its row locked first, as the nightly job locks an item's own folder first, and a document's row before its
+		// member (TrashDestroyer): of a restore and the job's destroy of one item, the second waits for the first and
+		// finds what it left
 		Integer row = locked(top);
 		TrashState state = store.member(trashId, top).map(TrashMemberRow::state).orElse(null);
 		if (row == null || row != code(state)) {

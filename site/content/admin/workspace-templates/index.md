@@ -100,7 +100,7 @@ removed from the Trash and not destroyed yet, the most recently deleted first:
 | Column | What it shows |
 |---|---|
 | Template | its name |
-| Folders | how many folders it held when it was deleted |
+| Folders | how many folders and search folders it holds, counted as on the Templates tab |
 | Deleted By | who deleted it, or **Not Known** where Healdan doesn't know, as when their account has been deleted |
 | Deleted | when |
 | Kept Until | "While it's in the Trash", until someone removes it from the Trash; once removed, the day the nightly job destroys it for good |
