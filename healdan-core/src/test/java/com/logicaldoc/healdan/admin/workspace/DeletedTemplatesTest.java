@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.admin.workspace;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
@@ -38,6 +39,7 @@ import com.logicaldoc.healdan.trash.TrashDestroyer;
 import com.logicaldoc.healdan.trash.TrashRemoval;
 import com.logicaldoc.healdan.trash.TrashState;
 import com.logicaldoc.healdan.trash.TrashStore;
+import com.logicaldoc.healdan.trash.TrashTestHooks;
 
 /**
  * Workspace Templates' Deleted tab (Stage 2 spec section 7.12): the templates in the Trash, with their folder count,
@@ -116,6 +118,67 @@ public class DeletedTemplatesTest extends AbstractRulesTestCase {
 		TrashDestroyer.get().runOnce(Instant.now());
 		assertEquals(List.of(), service.list(admin));
 		assertNull(service.restore(item, admin, null));
+	}
+
+	@Test
+	public void testARestoreDuringTheNightlyJobWaitsAndFindsNothingToRestore() throws Exception {
+		long item = delete(template);
+		TrashRemoval.get().removeItem(item, admin);
+		int days = HealdanSettings.get().trashRemovedDays();
+		jdbc.update("update hd_trash_member set hd_removedat = ? where hd_trashid = ?",
+				Timestamp.from(Instant.now().minus(days, ChronoUnit.DAYS).minusSeconds(60)), item);
+		// While the job holds the template's folders, a restore of it starts, and waits for the job
+		Object[] answer = { "not answered" };
+		boolean[] restoredFirst = { false };
+		Thread[] restore = { null };
+		TrashTestHooks.beforeDestroy(member -> {
+			if (restore[0] != null)
+				return;
+			restore[0] = new Thread(() -> {
+				try {
+					answer[0] = service.restore(item, admin, null);
+				} catch (Throwable e) {
+					answer[0] = e;
+				}
+			});
+			restore[0].start();
+			try {
+				restore[0].join(3_000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			restoredFirst[0] = !restore[0].isAlive();
+		});
+		try {
+			TrashDestroyer.get().runOnce(Instant.now());
+			restore[0].join(60_000);
+		} finally {
+			TrashTestHooks.reset();
+		}
+
+		assertFalse("the restore went ahead while the job held the folders", restoredFirst[0]);
+		// Nothing to restore: the route's 404
+		assertNull(String.valueOf(answer[0]), answer[0]);
+		assertEquals(0, jdbc.queryForObject("select count(*) from ld_folder where ld_id = ?", Integer.class,
+				template.getId()).intValue());
+		assertEquals(List.of(), service.list(admin));
+	}
+
+	@Test
+	public void testATemplateRestoredBeforeTheJobRunsIsLeftWhole() throws Exception {
+		long item = delete(template);
+		TrashRemoval.get().removeItem(item, admin);
+		int days = HealdanSettings.get().trashRemovedDays();
+		jdbc.update("update hd_trash_member set hd_removedat = ? where hd_trashid = ?",
+				Timestamp.from(Instant.now().minus(days, ChronoUnit.DAYS).minusSeconds(60)), item);
+		Map<Long, Set<Permission>> privilegedAcl = AclMath.effective(privileged.getId());
+		assertEquals(Long.valueOf(template.getId()), service.restore(item, admin, null));
+
+		assertEquals(0, TrashDestroyer.get().runOnce(Instant.now()));
+		assertEquals(0, reload(template).getDeleted());
+		assertEquals(0, deleted(letters));
+		assertEquals(0, deleted(privileged));
+		assertEquals(privilegedAcl, AclMath.effective(privileged.getId()));
 	}
 
 	@Test

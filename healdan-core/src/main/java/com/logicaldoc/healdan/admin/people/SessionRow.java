@@ -27,7 +27,7 @@ public record SessionRow(String key, PersonRef person, Through through, String d
 
 	/** What a session is signed in through */
 	public enum Through {
-		/** The web page: the User app, the Admin app or the Classic Interface */
+		/** Any session no device token opened or is bound to: a web page's above all */
 		BROWSER,
 		/** A device token: the Healdan Helper, an add-in or another program */
 		DEVICE;

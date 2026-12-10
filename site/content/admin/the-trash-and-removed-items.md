@@ -112,6 +112,9 @@ and Healdan's own.
 
 - **Each document is destroyed in a transaction of its own.** A document that fails waits for the next night, with the
   rest of its item, and the other items go on. The item's record shows which of its members were destroyed.
+- **A restore while the job runs** never loses what it brings back. If the restore comes first, the job leaves the
+  item's folders as they are that night; if the job has already taken them, the restore waits for it, then says the
+  item is no longer in the Trash. A document the job destroyed before the restore stays destroyed.
 - **Storage keeps a destroyed document's files** for the holding period: see
   [Held Deletes and the Holding Period](../storage-backends/held-deletes/).
 - **The job logs how many it destroyed** at info level, and never the names of what it destroyed.

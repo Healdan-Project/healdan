@@ -52,7 +52,10 @@ import com.logicaldoc.util.spring.Context;
  * written first, so that nothing but the commit follows the store's hold of
  * its files (Ruling 25): a later failure never leaves another document's file
  * held while its rows come back. Then the item's folders go in one
- * transaction with their members' state. A document that fails is logged and
+ * transaction with their members' state, their rows locked first, the item's
+ * own folder before the rest, as a restore locks it: a restore that commits
+ * first takes the item out of this night's run, and one that comes after waits
+ * and finds it destroyed. A document that fails is logged and
  * left, with the rest of the item, for the next night; the documents already
  * destroyed stay so, and the other items go on, whatever it failed with but a
  * {@link VirtualMachineError}: an Error such as a class missing from a
@@ -381,10 +384,20 @@ public class TrashDestroyer {
 	 */
 	private int destroyFolders(long item, List<TrashMember> members, Instant cutoff, Instant now) {
 		List<TrashMember> done = new ArrayList<>();
+		List<Long> folderIds = new ArrayList<>(TrashMember.ids(members, 'F'));
+		if (folderIds.isEmpty())
+			return 0;
+		// Locked before anything of them is read, and held to the commit, so a restore can't change them between the
+		// checks and the deletes: the item's own folder first, as a restore locks it first (TrashRestore.restore), then
+		// the rest by id. A restore that committed meanwhile is waited for, and the rows it made live again drop out
+		// of the read, which takes only those still at 2.
+		store.item(item).filter(top -> TrashRecorder.FOLDER.equals(top.kind())).ifPresent(top -> jdbc
+				.queryForList("select ld_id from ld_folder where ld_id = ? for update", Long.class, top.objectId()));
+		folderIds.sort(Comparator.naturalOrder());
 		Map<Long, FolderRow> removed = new HashMap<>();
-		for (List<Long> chunk : CollectionUtil.partition(TrashMember.ids(members, 'F'), TrashStore.CHUNK))
-			named.query(
-					"select ld_id, ld_parentid, ld_foldref from ld_folder where ld_deleted = :removed and ld_id in (:ids)",
+		for (List<Long> chunk : CollectionUtil.partition(folderIds, TrashStore.CHUNK))
+			named.query("select ld_id, ld_parentid, ld_foldref from ld_folder where ld_deleted = :removed"
+					+ " and ld_id in (:ids) order by ld_id for update",
 					new MapSqlParameterSource("removed", PersistentObject.DELETED_CODE_STRONG).addValue("ids", chunk),
 					rs -> {
 						long id = rs.getLong(1);
@@ -392,6 +405,12 @@ public class TrashDestroyer {
 						long folderRef = rs.getLong(3);
 						removed.put(id, new FolderRow(id, parentId, rs.wasNull() ? null : folderRef));
 					});
+		// A restore of the item since its members were read: none of it goes this night, so nothing of what came back
+		// (its rules, values, folders below) is touched
+		if (restoredMeanwhile(item, folderIds)) {
+			log.debug("Left the folders of Trash item {} removed: it was restored during the run", item);
+			return 0;
+		}
 		List<FolderRow> order = new ArrayList<>();
 		for (long id : TrashMember.ids(members, 'F'))
 			if (removed.containsKey(id))
@@ -436,6 +455,24 @@ public class TrashDestroyer {
 		if (!done.isEmpty())
 			store.change(item, done, TrashState.REMOVED, TrashState.DESTROYED, null, null, now);
 		return done.size() + along;
+	}
+
+	/**
+	 * @param folderIds the item's folders the run read as removed
+	 * @return whether a restore has since brought back any of them, as its
+	 *         member says, read once their rows are locked
+	 */
+	private boolean restoredMeanwhile(long item, List<Long> folderIds) {
+		for (List<Long> chunk : CollectionUtil.partition(folderIds, TrashStore.CHUNK)) {
+			Long restored = named.queryForObject("select count(*) from hd_trash_member where hd_trashid = :item"
+					+ " and hd_objecttype = 'F' and hd_state = :restored and hd_objectid in (:ids)",
+					new MapSqlParameterSource("item", item).addValue("restored", TrashState.RESTORED.code())
+							.addValue("ids", chunk),
+					Long.class);
+			if (restored != null && restored > 0)
+				return true;
+		}
+		return false;
 	}
 
 	/**

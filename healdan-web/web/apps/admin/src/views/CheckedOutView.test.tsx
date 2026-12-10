@@ -185,8 +185,13 @@ describe('Checked Out', () => {
   })
 
   it('tries every chosen row, keeps only the refused ones in the question with each reason, and drops one gone with a toast', async () => {
+    // Its answer held back while `gate.held` is set, then refused
+    const gate: { held?: Promise<void> } = {}
     const { api } = await openCheckedOut('/checked-out', {
-      'DELETE /v1/documents/10098/checkout': problem(409, 'refused', 'Held on another computer now.'),
+      'DELETE /v1/documents/10098/checkout': async () => {
+        await gate.held
+        throw problem(409, 'refused', 'Held on another computer now.')
+      },
       'DELETE /v1/documents/10391/checkout': problem(404, 'not-found'),
     })
     await selectRows('Heads of Terms.docx', 2)
@@ -198,8 +203,13 @@ describe('Checked Out', () => {
     expect(await screen.findByText('Costs Schedule.xlsx is no longer checked out')).toBeTruthy()
     const left = await screen.findByRole('alertdialog', { name: 'Release Heads of Terms.docx?' })
     expect(within(left).getByRole('alert').textContent).toBe('Held on another computer now.')
-    // A second press tries only the one refused
+    // A second press tries only the one refused, the reason gone while it does
+    const answered: { resolve?: () => void } = {}
+    gate.held = new Promise<void>((resolve) => (answered.resolve = resolve))
     await userEvent.click(within(left).getByRole('button', { name: 'Release' }))
+    await waitFor(() => expect(within(left).queryByRole('alert')).toBeNull())
+    answered.resolve?.()
+    expect(await within(left).findByRole('alert')).toBeTruthy()
     await waitFor(() => expect(api.callsTo('DELETE /v1/documents/10098/checkout')).toHaveLength(2))
     expect(api.callsTo('DELETE /v1/documents/10391/checkout')).toHaveLength(1)
     expect(api.callsTo('DELETE /v1/documents/10412/checkout')).toHaveLength(1)

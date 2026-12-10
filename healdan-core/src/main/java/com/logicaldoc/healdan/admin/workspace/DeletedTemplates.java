@@ -42,9 +42,10 @@ import com.logicaldoc.util.spring.Context;
  * A deleted template is a Trash item whose delete took a folder directly in the Templates Store, as
  * {@code DELETE /v1/admin/templates/{id}} makes one: deleted, in a Trash, or removed from it and not destroyed yet, as
  * a deleted Store is listed ({@code StoreService.deleted}). One removed for longer than Removed Items Kept
- * ({@code trash.removedDays}) is listed and restored until the nightly job destroys it, as a Store's contents are; a
- * restore and the job's destroy of one item are as a Store's are: each document the job has destroyed stays so, and
- * the rest comes back.
+ * ({@code trash.removedDays}) is listed and restored until the nightly job destroys it, as a Store's contents are. A
+ * restore and the job's destroy of one template take turns on its folder's row, which each locks first: a restore that
+ * commits first takes the template out of that night's run whole, and one that comes after the job has destroyed it
+ * finds nothing to restore.
  * Its name must be free in the Templates Store, ignoring case, as a new template's is ({@link TemplateAdmin#TAKEN});
  * the caller holds the Templates Store's lock meanwhile, as a create and a rename do. Administrators only.
  */
@@ -119,6 +120,13 @@ public class DeletedTemplates {
 	public Long restore(long trashItemId, User actor, Session session) throws PersistenceException {
 		TemplateAdmin templates = TemplateAdmin.get();
 		templates.requireAdmin(actor);
+		// Its folder's row locked first, as the Trash's restore and the nightly job lock it (TrashRestore,
+		// TrashDestroyer): one the job has destroyed meanwhile is no longer here to restore, which the route answers
+		// 404, and the job, if it comes second, waits and finds it live
+		List<Long> folder = jdbc.queryForList("select f.ld_id from ld_folder f join hd_trash t on t.hd_objectid = f.ld_id"
+				+ " where t.hd_id = ? and t.hd_kind = 'folder' for update of f", Long.class, trashItemId);
+		if (folder.isEmpty())
+			return null;
 		List<DeletedTemplate> found = find(actor.getTenantId(), trashItemId);
 		if (found.isEmpty())
 			return null;

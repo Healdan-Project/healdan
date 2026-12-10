@@ -62,6 +62,8 @@ export function ReleaseDialog({ checkouts, onDone, onClose }: ReleaseDialogProps
   const [refused, setRefused] = useState<ReadonlyMap<number, unknown>>(new Map())
 
   async function release(): Promise<void | 'keep'> {
+    // The last press's reasons go while this one runs, so none sits under a row it may now release
+    setRefused(new Map())
     const released: Releasable[] = []
     const gone: Releasable[] = []
     const failed = new Map<number, unknown>()
