@@ -859,7 +859,15 @@ check "smoke.pdf still listed" grep -qx smoke.pdf <<<"$names"
 check "smoke.png still listed" grep -qx smoke.png <<<"$names"
 check "no re-initialization" app_logs_have 'schema present, skipping'
 check "LogicalDOC's tables have what the scripts create" app_logs_have "LogicalDOC's tables have every table and column"
-check "the restart found none of the settings Healdan fixes to set" test "$(dms_log_count "$FIXED_LINE")" = 1
+# Nothing the restarted app said after the first container's shutdown line sets them again. Counted from that line,
+# the files in time order as the sign-in check below reads them, and not as a total since step 5, as the first start's
+# line can roll out of dms.log and its five rolled files by now. "1 0": the shutdown line found, then no such line.
+fixed_since_restart() {
+  compose exec -T app sh -c 'cd /opt/logicaldoc/repository/logs && cat $(ls -tr dms.log dms.log.[0-9]* 2>/dev/null) \
+    | awk -v fixed="$1" "/Shutting down the application/ { seen = 1; n = 0; next } \
+      index(\$0, fixed) { n++ } END { print seen + 0, n + 0 }"' sh "$FIXED_LINE"
+}
+check "the restart found none of the settings Healdan fixes to set" test "$(fixed_since_restart)" = "1 0"
 check "the old cachecontrol replaced" app_logs_have "replaced an earlier image's default with this image's: cachecontrol"
 check "security.csp's non-breaking space made plain" \
   app_logs_have "replaced non-breaking spaces with plain ones in: security\.csp"

@@ -1341,7 +1341,8 @@ no setting brings them back. It takes no edit to upstream's files: the pieces ar
   container's servlet path, which Tomcat has decoded already and the filter doesn't decode again, each without `;`
   parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the three or under one, so
   `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
-  above debug, and its debug line names the normalised path, never the address sent, which can carry a session id.
+  above debug, and its debug line names the normalised path, never the address sent, which can carry a session id,
+  with each control character as `?`, so a decoded `%0a` can't forge a line.
 - **It runs first in the image.** A filter its annotation alone registers runs after every filter `web.xml` names,
   Spring Security's among them, which would answer a signed-out request `401` and ask for a password. So the image's
   build puts the filter's declaration and mapping first in the `web.xml` the image ships (`docker/tools`'

@@ -43,7 +43,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * resolved and in lower case, must be one of {@link #GONE} or under one. So {@code /servicesX} and {@code /webdavx}
  * pass, and so does {@code /%2577ebdav/x}, which the container decodes to {@code /%77ebdav/x}, a path no service
  * has. Nothing is logged above debug, and that line gives the path as normalised, never the address sent, which can
- * carry a session id: whoever probes them learns nothing and fills no log.
+ * carry a session id, with any control character as a {@code ?}, so a decoded {@code %0a} forges no line: whoever
+ * probes them learns nothing and fills no log.
  */
 @WebFilter(urlPatterns = "/*", dispatcherTypes = { DispatcherType.REQUEST,
 		DispatcherType.FORWARD }, asyncSupported = true)
@@ -60,12 +61,26 @@ public class GoneServicesFilter implements Filter {
 		if (request instanceof HttpServletRequest http && response instanceof HttpServletResponse reply) {
 			String refused = refused(http);
 			if (refused != null) {
-				log.debug("Answered 404 to {} {}: the service is gone", http.getMethod(), refused);
+				if (log.isDebugEnabled())
+					log.debug("Answered 404 to {} {}: the service is gone", http.getMethod(), printable(refused));
 				reply.setStatus(HttpServletResponse.SC_NOT_FOUND);
 				return;
 			}
 		}
 		chain.doFilter(request, response);
+	}
+
+	/**
+	 * @return the path with each control character (below U+0020, and U+007F) as a {@code ?}, so a decoded
+	 *         {@code %0a} can't start a line of its own in the log
+	 */
+	static String printable(String path) {
+		StringBuilder printable = new StringBuilder(path.length());
+		for (int i = 0; i < path.length(); i++) {
+			char c = path.charAt(i);
+			printable.append(c < 0x20 || c == 0x7f ? '?' : c);
+		}
+		return printable.toString();
 	}
 
 	/**

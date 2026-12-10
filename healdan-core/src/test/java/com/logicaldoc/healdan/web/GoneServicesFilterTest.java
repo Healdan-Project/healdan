@@ -143,6 +143,19 @@ public class GoneServicesFilterTest {
 		}
 	}
 
+	/** A control character decoded from the address can't start a line of its own in the log */
+	@Test
+	public void testTheDebugLineHasNoControlCharacter() throws Exception {
+		try (LogCapture log = LogCapture.of(GoneServicesFilter.class, Level.DEBUG)) {
+			assertGone("%0a", request("/webdav/x%0a2026.12.10%2012:00:00,000%20ERROR%20forged%09%7f%0d"));
+
+			assertEquals(List.of("DEBUG Answered 404 to GET /webdav/x?2026.12.10 12:00:00,000 error forged???: the service"
+					+ " is gone"), log.lines());
+		}
+		assertEquals("/webdav/a?b?c?d", GoneServicesFilter.printable("/webdav/a\u0000b\u001fc\u007fd"));
+		assertEquals("/webdav/\u00e9 x", GoneServicesFilter.printable("/webdav/\u00e9 x"));
+	}
+
 	@Test
 	public void testGone() {
 		assertTrue(GoneServicesFilter.gone("/webdav"));

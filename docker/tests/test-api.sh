@@ -205,9 +205,11 @@ check "setup: they answer 404 to the admin's ldoc-sid" gone_all "ldoc-sid" -H "C
 
 # An old anonymous link signs no one in: Healdan turns CE's anonymous sign-in off at every start (healdan-core's
 # FixedSettings), so CE's security sends the link to sign in like any other, and LogicalDOC's page sends it on to
-# Healdan's. Followed to its end with a cookie jar of its own, which must get no ldoc-sid.
+# Healdan's. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
+# no one signed in. (CE's anonymous sign-in would keep its session in the HTTP session, not in an ldoc-sid cookie, so
+# the jar's cookies alone couldn't tell.)
 anonymous_link() {
-  local jar=$WORK/anonymous.jar url
+  local jar=$WORK/anonymous.jar url code
   : >"$jar"
   url=$(curl -s -L --max-redirs 10 --max-time 30 -c "$jar" -b "$jar" -o /dev/null -w '%{url_effective}' \
     "$BASE/frontend.jsp?anonymous=login") || true
@@ -215,7 +217,9 @@ anonymous_link() {
     "$BASE/signin/"*) ;;
     *) echo "  it ended at ${url:-nothing}, not $BASE/signin/"; return 1 ;;
   esac
-  if grep -q 'ldoc-sid' "$jar"; then echo "  it set an ldoc-sid cookie"; return 1; fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -b "$jar" -H 'Sec-Fetch-Site: same-origin' \
+    -H 'X-Healdan-Client: web' "$BASE/api/v1/me") || code=000
+  [ "$code" = 401 ] || { echo "  GET /api/v1/me with its cookies: HTTP $code, expected 401"; return 1; }
 }
 check "setup: /frontend.jsp?anonymous=login signed out ends at /signin/ with no session" anonymous_link
 
@@ -312,13 +316,23 @@ step16() {
   cmp "$OUT" "$WORK/api-first.docx" || { echo "  version 1.0 is not the first upload"; return 1; }
 }
 # A device token is no LogicalDOC API key (healdan-core's HealdanTokenAuthenticator refuses a key in Healdan's form
-# outside the API). CE's form sign-in, with the token as its key and no password, opens no session: a cookie jar of
-# its own gets no ldoc-sid.
+# outside the API). CE's form sign-in, with the token as its key and no password, opens no session: CE answers with
+# its redirect to the failure address the form names (j_failureurl), not the success one (j_successurl), and a cookie
+# jar of its own gets no ldoc-sid.
 step32() {
-  local jar=$WORK/key.jar
+  local jar=$WORK/key.jar answer code location
   : >"$jar"
-  curl -s -o /dev/null --max-time 30 -c "$jar" -b "$jar" --data-urlencode "j_username=$USER_NAME" \
-    --data-urlencode 'j_password=' --data-urlencode "j_secretkey=$TOKEN" "$BASE/j_spring_security_check" || true
+  answer=$(curl -s -o /dev/null --max-time 30 -c "$jar" -b "$jar" -w '%{http_code} %{redirect_url}' \
+    --data-urlencode "j_username=$USER_NAME" --data-urlencode 'j_password=' --data-urlencode "j_secretkey=$TOKEN" \
+    --data-urlencode 'j_failureurl=smoke-key-refused' --data-urlencode 'j_successurl=smoke-key-accepted' \
+    "$BASE/j_spring_security_check") || answer=000
+  code=${answer%% *}
+  location=${answer#* }
+  case "$code $location" in
+    "302 "*/smoke-key-refused) ;;
+    *) echo "  the form sign-in with the token as its key: HTTP $code to '$location', expected 302 to the failure"
+      return 1 ;;
+  esac
   if grep -q 'ldoc-sid' "$jar"; then echo "  the form sign-in with the token as its key set ldoc-sid"; return 1; fi
 }
 # Nor does the token as an X-API-KEY header, with no session, open CE's /download of a real document: CE finds a
@@ -331,6 +345,8 @@ step33() {
     "$(jq -n --argjson n "$doc" '{kind: "documents", docNumbers: [$n]}')" | jq -r '.documents[0].document.id // empty') \
     || true
   grep -Eq '^[0-9]+$' <<<"$id" || { echo "  no LogicalDOC id for doc # $doc"; return 1; }
+  # $OUT still holds step 16's .docx: an answer with no body must not leave it there
+  : >"$OUT"
   code=$(curl -s -o "$OUT" -w '%{http_code}' --max-time 30 -H "X-API-KEY: $TOKEN" "$BASE/download?docId=$id") \
     || code=000
   echo "  /download with the token as X-API-KEY: HTTP $code"
