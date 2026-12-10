@@ -9,6 +9,7 @@ import { Frame } from './frame/Frame'
 import { AuditView, auditSearch } from './views/AuditView'
 import { BackendsView, backendsSearch } from './views/BackendsView'
 import { BackendView } from './views/BackendView'
+import { CheckedOutView, checkedOutSearch } from './views/CheckedOutView'
 import { ClientView, clientSearch } from './views/ClientView'
 import { ClientsView, clientsSearch } from './views/ClientsView'
 import { AboutView } from './views/AboutView'
@@ -28,6 +29,7 @@ import { SearchIndexView } from './views/SearchIndexView'
 import { PropertiesView } from './views/PropertiesView'
 import { ProviderView, providerSearch } from './views/ProviderView'
 import { ServerLogView, serverLogSearch } from './views/ServerLogView'
+import { SignedInView, signedInSearch } from './views/SignedInView'
 import { SignInView } from './views/SignInView'
 import { StoresView, storesSearch } from './views/StoresView'
 import { StoreView, storeSearch } from './views/StoreView'
@@ -73,8 +75,9 @@ const mattersRoute = createRoute({
   },
 })
 
-// /matters/$id: a matter's page, its tab in the address (MatterView); /templates, every workspace template, and
-// /templates/$id, a template's page, each saying itself when the id names nothing
+// /matters/$id: a matter's page, its tab in the address (MatterView); /templates, every workspace template, its order and
+// tab (Deleted, Stage 2 spec 7.12) in the address, and /templates/$id, a template's page, each saying itself when the id
+// names nothing
 const matterRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: routes.matter,
@@ -211,6 +214,26 @@ const auditRoute = createRoute({
 
 const jobsRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.jobs, component: JobsView })
 
+// /checked-out: everyone's check-outs, their filters and order in the address (CheckedOutView); /signed-in, the sessions
+// open now, theirs too (SignedInView). Stage 2 spec 7.10 and 7.11
+const checkedOutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.checkedOut,
+  validateSearch: checkedOutSearch,
+  component: function CheckedOutRoute() {
+    return <CheckedOutView search={checkedOutRoute.useSearch()} />
+  },
+})
+
+const signedInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.signedIn,
+  validateSearch: signedInSearch,
+  component: function SignedInRoute() {
+    return <SignedInView search={signedInRoute.useSearch()} />
+  },
+})
+
 // /search-index: the index's counts, the reindexes running and its tabs, the tab in the address, and the Reindex dialog's
 // choice and what it's chosen on (SearchIndexView, P6-R18)
 const searchIndexRoute = createRoute({
@@ -285,6 +308,8 @@ const routeTree = rootRoute.addChildren([
   serverLogRoute,
   auditRoute,
   jobsRoute,
+  checkedOutRoute,
+  signedInRoute,
   searchIndexRoute,
   signInRoute,
   providerRoute,

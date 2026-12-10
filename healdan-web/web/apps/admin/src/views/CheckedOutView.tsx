@@ -1,0 +1,189 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { useCallback, useId, useMemo, useState } from 'react'
+import type { adminComponents } from '@healdan/api'
+import { ErrorPanel } from '@healdan/shell'
+import { Button, SelectField, Table, type TableSort } from '@healdan/ui'
+import { routes, searchId } from '../addresses'
+import type { SortOrder } from '../lists/usePagedList'
+import { useChosen } from '../lists/useChosen'
+import { useListWidths } from '../lists/useListColumns'
+import { checkoutColumns, checkoutRowOf } from '../monitoring/checkoutColumns'
+import { checkoutsChanged, isCheckoutSort, olderThanDays, useCheckoutList, type CheckoutSort } from '../monitoring/checkoutsAndSessions'
+import { releasableOf, ReleaseDialog, type Releasable } from '../monitoring/ReleaseDialog'
+import { StaleNote } from '../people/StaleNote'
+import { MatterPicker } from '../pickers/MatterPicker'
+import { useMatterNamed, usePersonNamed } from '../pickers/named'
+import { PersonPicker } from '../pickers/PersonPicker'
+import { plural, t } from '../strings'
+import styles from '../matters/Matters.module.css'
+
+type A = adminComponents['schemas']
+
+/** What Checked Out's address holds: the person and the matter it filters by, by id, how old, in days, and its order */
+export interface CheckedOutSearch {
+  user?: number
+  matter?: number
+  olderThan?: number
+  sort?: CheckoutSort
+  order?: SortOrder
+}
+
+/**
+ * The address's parameters Checked Out reads; anything else, or anything that isn't what it should be (an age Older Than
+ * doesn't offer among them), is left out. The ids may come as numbers, as the router validated them before.
+ */
+export function checkedOutSearch(search: Record<string, unknown>): CheckedOutSearch {
+  const olderThan = searchId(search.olderThan)
+  return {
+    user: searchId(search.user),
+    matter: searchId(search.matter),
+    olderThan: olderThanDays.some((days) => days === olderThan) ? olderThan : undefined,
+    sort: isCheckoutSort(search.sort) ? search.sort : undefined,
+    order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
+  }
+}
+
+/**
+ * Monitoring's Checked Out, at /admin/checked-out (Stage 2 spec 7.10, 03-the-rest.html): everyone's check-outs, oldest
+ * first until another column is sorted by, on the server, 100 at a time, each with who has it checked out and what holds
+ * it, one over 30 days old marked; filtered by a person and a matter, each a search, and by Older Than, the filters and
+ * order in the address. Release… on a row, or Release Chosen… on the rows chosen, asks first in the words a person's
+ * page uses and releases each as that page does (`monitoring/ReleaseDialog`). While a new read fails, the rows it had
+ * stay, with a note.
+ */
+export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
+  const navigate = useNavigate({ from: routes.checkedOut })
+  const queryClient = useQueryClient()
+  const headingId = useId()
+  const [releasing, setReleasing] = useState<Releasable[]>()
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const onRelease = useCallback((checkout: A['CheckoutRow']) => setReleasing([releasableOf(checkout)]), [])
+  const columns = useMemo(() => checkoutColumns(onRelease), [onRelease])
+  const widths = useListWidths('checkouts', columns)
+  const listing = useCheckoutList({ user: search.user, matter: search.matter, olderThan: search.olderThan, sort: search.sort, order: search.order })
+  const filtered = search.user !== undefined || search.matter !== undefined || search.olderThan !== undefined
+
+  // The person and the matter the address names, by name: as picked here, else as the server names them by id
+  const [chosenPerson, choosePerson] = useChosen<A['PersonBrief']>(search.user)
+  const [chosenMatter, chooseMatter] = useChosen<A['MatterBrief']>(search.matter)
+  const namedPerson = usePersonNamed(search.user, chosenPerson === undefined)
+  const namedMatter = useMatterNamed(search.matter, chosenMatter === undefined)
+  const person = chosenPerson !== undefined ? chosenPerson : search.user === undefined ? null : namedPerson
+  const matter = chosenMatter !== undefined ? chosenMatter : search.matter === undefined ? null : namedMatter
+
+  /** The address with `change` made, kept in place of the one before: an order or a filter isn't a step of its own */
+  function change(next: Partial<CheckedOutSearch>) {
+    void navigate({ to: routes.checkedOut, search: (prev) => ({ ...prev, ...next }), replace: true })
+  }
+
+  const rows = useMemo(() => listing.items.map(checkoutRowOf), [listing.items])
+  // Only rows still listed stay chosen
+  const chosenRows = listing.items.filter((checkout) => chosen.has(String(checkout.docNumber)))
+  const shown: TableSort = { column: search.sort ?? 'since', direction: search.order === 'desc' ? 'descending' : 'ascending' }
+  const kept = listing.total !== undefined
+
+  function sortBy(next: TableSort) {
+    if (!isCheckoutSort(next.column)) return
+    change({ sort: next.column, order: next.direction === 'descending' ? 'desc' : 'asc' })
+  }
+
+  const empty = listing.isPending ? t('common.loading') : <p className={styles.empty}>{t(filtered ? 'admin.checkedOut.noneMatch' : 'admin.checkedOut.none')}</p>
+
+  return (
+    <div className={styles.view}>
+      <div className={styles.head}>
+        <h1 id={headingId} className={styles.title}>
+          {t('admin.checkedOut.title')}
+        </h1>
+        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.checkedOut.count', listing.total)}</span>}
+        <div className={styles.actions}>
+          <Button isDisabled={chosenRows.length === 0} onPress={() => setReleasing(chosenRows.map(releasableOf))}>
+            {t('admin.checkedOut.releaseChosen')}
+          </Button>
+        </div>
+      </div>
+      <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
+      <div role="group" aria-label={t('admin.checkedOut.filters')} className={styles.filters}>
+        <div className={styles.filter}>
+          {/* Over the Users list, so whoever matches is offered, those who have left too */}
+          <PersonPicker
+            label={t('admin.checkedOut.person')}
+            accounts="users"
+            value={person}
+            onChange={(next) => {
+              choosePerson(next)
+              change({ user: next?.id })
+            }}
+          />
+        </div>
+        <div className={styles.filter}>
+          <MatterPicker
+            value={matter}
+            onChange={(next) => {
+              chooseMatter(next)
+              change({ matter: next?.id })
+            }}
+          />
+        </div>
+        <div className={styles.filter}>
+          <SelectField
+            label={t('admin.checkedOut.olderThan')}
+            value={search.olderThan === undefined ? '' : String(search.olderThan)}
+            onChange={(value) => change({ olderThan: searchId(value) })}
+            options={olderThanDays.map((days) => ({ value: String(days), label: t('admin.checkedOut.days', { n: days }) }))}
+            empty={t('admin.checkedOut.anyAge')}
+          />
+        </div>
+        {filtered && (
+          <Button
+            onPress={() => {
+              choosePerson(null)
+              chooseMatter(null)
+              change({ user: undefined, matter: undefined, olderThan: undefined })
+            }}
+          >
+            {t('admin.checkedOut.clear')}
+          </Button>
+        )}
+      </div>
+      {listing.isError && !kept ? (
+        <ErrorPanel error={listing.error} onRetry={listing.refetch} />
+      ) : (
+        <Table
+          aria-labelledby={headingId}
+          columns={columns}
+          {...widths}
+          rows={rows}
+          selectionMode="multiple"
+          selection={chosen}
+          onSelectionChange={setChosen}
+          sort={shown}
+          onSort={sortBy}
+          loadMore={listing.loadMore}
+          isLoadingMore={listing.isLoadingMore}
+          total={listing.total}
+          empty={empty}
+          busy={listing.isStale}
+        />
+      )}
+      {releasing !== undefined && (
+        <ReleaseDialog
+          checkouts={releasing}
+          onDone={(released) => {
+            const gone = new Set(released.map((one) => String(one.docNumber)))
+            setChosen((before) => new Set([...before].filter((key) => !gone.has(key))))
+            checkoutsChanged(
+              queryClient,
+              released.map((one) => one.holder.id),
+            )
+          }}
+          onClose={() => setReleasing(undefined)}
+        />
+      )}
+    </div>
+  )
+}

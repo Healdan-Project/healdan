@@ -424,7 +424,7 @@ export const adminEnUS = {
   'admin.deleteFolder.holds': 'It holds {what}, which go with it.',
   'admin.deleteFolder.matter': 'An administrator can restore it from the Trash in Healdan.',
   'admin.deleteFolder.template': '{matters} already made from this template keep their own copy of it.',
-  'admin.deleteFolder.templateTrash': "Healdan's Trash will list it but can't put it back in the template; the Classic Interface's Trash can.",
+  'admin.deleteFolder.templateTrash': "Healdan's Trash will list it, but can't put it back in the template.",
   'admin.deleteFolder.confirm': 'Move to Trash',
   'admin.deleteFolder.done': 'Moved {name} to the Trash',
   'admin.deleteFolder.undoRefused': "Couldn't restore {name}: {reason}",
@@ -462,7 +462,7 @@ export const adminEnUS = {
   'admin.deleteTemplate.title': 'Move the Template {name} to the Trash?',
   'admin.deleteTemplate.holds': 'Its {folders} go with it.',
   'admin.deleteTemplate.unchanged': "{matters} already made from it are unchanged, and New {matter} won't offer it any more.",
-  'admin.deleteTemplate.trash': "Healdan's Trash will list it but can't put it back in the Templates Store; the Classic Interface's Trash can.",
+  'admin.deleteTemplate.trash': 'You can put it back, with its folders, from the Deleted tab of Workspace Templates.',
   'admin.deleteTemplate.confirm': 'Move to Trash',
   'admin.deleteTemplate.done': 'Moved the template {name} to the Trash',
 
@@ -2065,6 +2065,105 @@ export const adminEnUS = {
   'admin.about.noticesOpen': 'Open in a New Tab',
   'admin.about.noticesText': 'Open-Source Notices',
 
+  // Monitoring: Checked Out (Stage 2 spec 7.10): everyone's check-outs, each released as a person's page releases one
+  'admin.nav.checkedOut': 'Checked Out',
+  'admin.checkedOut.title': 'Checked Out',
+  'admin.checkedOut.filters': 'Filters',
+  'admin.checkedOut.person': 'Person',
+  'admin.checkedOut.olderThan': 'Older Than',
+  'admin.checkedOut.anyAge': 'Any Age',
+  'admin.checkedOut.days': '{n} Days',
+  'admin.checkedOut.clear': 'Clear Filters',
+  'admin.checkedOut.releaseChosen': 'Release Chosen…',
+  'admin.checkedOut.column.docNumber': 'Doc #',
+  'admin.checkedOut.column.title': 'Title',
+  'admin.checkedOut.column.matter': '{matter}',
+  'admin.checkedOut.column.checkedOutTo': 'Checked Out To',
+  'admin.checkedOut.column.heldBy': 'Held By',
+  'admin.checkedOut.column.since': 'Since',
+  'admin.checkedOut.column.actions': 'Actions',
+  'admin.checkedOut.docNumber': '# {n}',
+  // What holds a check-out: the computer, named as its token is, with the app it named; or the browser, for one from a web page
+  'admin.checkedOut.heldOn': '{device}, in {app}',
+  'admin.checkedOut.browser': 'The browser',
+  // A check-out older than 30 days, marked
+  'admin.checkedOut.old': '{when}, {days} days ago',
+  'admin.checkedOut.release': 'Release…',
+  'admin.checkedOut.releaseName': 'Release {title}',
+  'admin.checkedOut.none': 'Nothing is checked out.',
+  'admin.checkedOut.noneMatch': 'No check-out matches these filters.',
+
+  // Releasing check-outs, on Checked Out and a person's page: one in the person's page's words, several named each
+  'admin.release.manyItem': '{title}, checked out to {name}',
+  'admin.release.manyItemOn': '{title}, checked out to {name} on {device}',
+  'admin.release.manyList': 'The Check-Outs',
+  'admin.release.manyLine': "Each check-out ends. What its holder hasn't saved to Healdan is lost, and a computer that held one can't save to it again.",
+
+  // Monitoring: Signed In (Stage 2 spec 7.11): the sessions open now, each signed out on its own
+  'admin.nav.signedIn': 'Signed In',
+  'admin.signedIn.title': 'Signed In',
+  'admin.signedIn.filters': 'Filters',
+  'admin.signedIn.person': 'Person',
+  'admin.signedIn.through': 'Through',
+  'admin.signedIn.throughAny': 'Browser or Device',
+  'admin.signedIn.throughBrowser': 'The Browser',
+  'admin.signedIn.throughDevice': 'A Device',
+  'admin.signedIn.clear': 'Clear Filters',
+  'admin.signedIn.column.person': 'Person',
+  'admin.signedIn.column.through': 'Through',
+  'admin.signedIn.column.signedIn': 'Signed In',
+  'admin.signedIn.column.lastActive': 'Last Active',
+  'admin.signedIn.column.address': 'From',
+  'admin.signedIn.column.actions': 'Actions',
+  // The administrator's own session, which has no Sign Out
+  'admin.signedIn.you': 'You',
+  'admin.signedIn.browser': 'The browser',
+  // A device session whose token has no name
+  'admin.signedIn.aDevice': 'A device',
+  'admin.signedIn.notKnown': 'Not Known',
+  'admin.signedIn.note': "Sign Out ends that one session. To end all of a person's sessions and sign out their devices, use Sign Out Everywhere on their page.",
+  'admin.signedIn.signOut': 'Sign Out',
+  'admin.signedIn.signOutBrowser': 'Sign Out {name} in the Browser',
+  'admin.signedIn.signOutDevice': 'Sign Out {name} on {device}',
+  'admin.signedIn.titleBrowser': 'Sign {name} Out of the Browser?',
+  'admin.signedIn.titleDevice': 'Sign {name} Out of {device}?',
+  'admin.signedIn.lineBrowser': "That browser goes to the sign-in page at its next request. {name}'s other sessions stay open.",
+  'admin.signedIn.lineDevice': "{device} is signed out at its next request, and signs in again to go on, as Revoke on {name}'s page does. {name}'s other sessions stay open.",
+  'admin.signedIn.confirm': 'Sign Out',
+  'admin.signedIn.doneBrowser': 'Signed {name} out of the browser',
+  'admin.signedIn.doneDevice': 'Signed {name} out of {device}',
+  // A session that ended meanwhile, or before a restart: the list is read again
+  'admin.signedIn.gone': "That session of {name}'s is no longer open.",
+  'admin.signedIn.none': 'No session is open.',
+  'admin.signedIn.noneMatch': 'No session matches these filters.',
+
+  // Workspace Templates' Deleted tab (Stage 2 spec 7.12): the templates in the Trash, each put back with Restore
+  'admin.templates.tabs': 'Workspace Templates',
+  'admin.templates.tab.templates': 'Templates ({count})',
+  'admin.templates.tab.deleted': 'Deleted ({count})',
+  // Each tab's name before its list has come
+  'admin.templates.tab.templatesUncounted': 'Templates',
+  'admin.templates.tab.deletedUncounted': 'Deleted',
+  'admin.deletedTemplates.title': 'Deleted Templates',
+  'admin.deletedTemplates.about': 'Restore puts a template back in Workspace Templates with its folders. Once it has been removed from the Trash for the days Removed Items Kept says, the nightly job destroys it.',
+  'admin.deletedTemplates.none': 'No template is in the Trash.',
+  'admin.deletedTemplates.column.name': 'Template',
+  'admin.deletedTemplates.column.folders': 'Folders',
+  'admin.deletedTemplates.column.deletedBy': 'Deleted By',
+  'admin.deletedTemplates.column.deletedAt': 'Deleted',
+  'admin.deletedTemplates.column.keptUntil': 'Kept Until',
+  'admin.deletedTemplates.column.actions': 'Actions',
+  'admin.deletedTemplates.byUnknown': 'Not Known',
+  // Kept Until: in the Trash, until someone removes it; removed, until the night the server destroys it
+  'admin.deletedTemplates.inTrash': "While it's in the Trash",
+  'admin.deletedTemplates.removedUndated': 'Removed from the Trash',
+  'admin.deletedTemplates.restore': 'Restore',
+  'admin.deletedTemplates.restoreName': 'Restore {name}',
+  'admin.restoreTemplate.title': 'Restore {name}?',
+  'admin.restoreTemplate.with': '{name} comes back in Workspace Templates with its {folders}.',
+  'admin.restoreTemplate.confirm': 'Restore',
+  'admin.restoreTemplate.done': 'Restored {name}',
+
   // The problems only the admin API answers, which the shared catalogue doesn't hold
   'problems.storage-unavailable': "This server doesn't have Healdan's storage module.",
   'problems.secret-key-missing': "Healdan's secret key file is missing.",
@@ -2080,6 +2179,8 @@ export const adminEnUS = {
   'problems.is-default': "The Default Class can't be removed. Choose another Default Class on Firm Settings first.",
   'problems.built-in': "A built-in property can't be changed here.",
   'problems.busy': 'People are filing just now, so nothing was changed. Try again in a moment.',
+  // Signed In's (spec 7.11): Sign Out of the session the administrator is using
+  'problems.own-session': "This is the session you're using now. Sign out from your person menu instead.",
 } as const satisfies Record<`admin.${string}` | `problems.${string}`, string>
 
 export const adminPlurals = {
@@ -2224,6 +2325,12 @@ export const adminPlurals = {
   'admin.searchIndex.outcome.failed': { one: "{n} couldn't be indexed", other: "{n} couldn't be indexed" },
   'admin.searchIndex.outcome.skipped': { one: '{n} skipped', other: '{n} skipped' },
   'admin.searchIndex.outcome.unreachable': { one: "{n} on storage that couldn't be reached", other: "{n} on storage that couldn't be reached" },
+
+  // Monitoring: Checked Out and Signed In, their plurals: the counts beside the titles, and what a release did
+  'admin.checkedOut.count': { one: '{n} Document', other: '{n} Documents' },
+  'admin.signedIn.count': { one: '{n} Session', other: '{n} Sessions' },
+  'admin.release.manyTitle': { one: 'Release {n} Check-Out?', other: 'Release {n} Check-Outs?' },
+  'admin.release.manyDone': { one: 'Released {n} document', other: 'Released {n} documents' },
 
   // Settings > About, its plurals: the processors the server's Java can use
   'admin.about.processors': { one: '{n} processor', other: '{n} processors' },

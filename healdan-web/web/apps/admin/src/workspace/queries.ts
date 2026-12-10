@@ -18,6 +18,8 @@ export const workspaceKeys = {
   templates: adminKey('/v1/admin/templates'),
   template: (id: number) => [...adminKey('/v1/admin/templates'), id] as const,
   problems: (id: number) => [...adminKey('/v1/admin/templates'), id, 'problems'] as const,
+  /** The templates in the Trash, under the templates' key, so whatever reads the templates again reads them too */
+  deletedTemplates: [...adminKey('/v1/admin/templates'), 'deleted'] as const,
   /** Every workspace's tree */
   workspaces: ['admin', 'workspaces'] as const,
   tree: (folderId: number) => ['admin', 'workspaces', folderId, 'tree'] as const,
@@ -46,6 +48,11 @@ export function useMatter(id: number, enabled = true) {
 /** Every workspace template, by name: a short list, as Stores are (spec 7.2), for its screens and New Matter's menu */
 export function useTemplates() {
   return useRead<A['TemplateInfo'][]>(workspaceKeys.templates, '/v1/admin/templates')
+}
+
+/** The workspace templates in the Trash (Stage 2 spec 7.12): a short list, the most recently deleted first */
+export function useDeletedTemplates() {
+  return useRead<A['DeletedTemplate'][]>(workspaceKeys.deletedTemplates, '/v1/admin/templates/deleted')
 }
 
 export function useTemplate(id: number) {

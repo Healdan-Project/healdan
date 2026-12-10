@@ -9,8 +9,9 @@ import { POLL_MS, type AdminAnswer } from '../queries'
 /**
  * The lists that come a page at a time: clients and matters, each with when their figures were worked out, people, groups,
  * a group's members, whose route names the group by its `{id}`, the faults the server logged, and the Search Index's
- * documents that couldn't be indexed, those whose text couldn't be read, those waiting, and the reindexes, and the people
- * linked to a sign-in provider, whose route names the provider by its `{id}`, a word
+ * documents that couldn't be indexed, those whose text couldn't be read, those waiting, and the reindexes, the people
+ * linked to a sign-in provider, whose route names the provider by its `{id}`, a word, and everyone's check-outs and the
+ * sessions open now
  */
 export type PagedPath =
   | '/v1/admin/clients'
@@ -24,6 +25,8 @@ export type PagedPath =
   | '/v1/admin/search-index/waiting'
   | '/v1/admin/reindex'
   | '/v1/admin/sign-in/providers/{id}/linked'
+  | '/v1/admin/checkouts'
+  | '/v1/admin/sessions'
 
 /** Which way a list's server sorts it */
 export type SortOrder = 'asc' | 'desc'
@@ -123,16 +126,23 @@ export function usePagedList<P extends PagedPath>(
   }
 }
 
-/** A row's key: its id, or, for a row that names a document (the Search Index's), the document's, or a person's (Linked People's) */
-type Keyed = { id: number } | { document: { id: number } } | { userId: number }
+/**
+ * A row's key: its id, or, for a row that names a document (the Search Index's), the document's, or a person's (Linked
+ * People's), or a check-out's doc #, or a session's own key
+ */
+type Keyed = { id: number } | { document: { id: number } } | { userId: number } | { docNumber: number } | { key: string }
 
-function keyOf(row: Keyed): number {
-  return 'id' in row ? row.id : 'userId' in row ? row.userId : row.document.id
+function keyOf(row: Keyed): number | string {
+  if ('id' in row) return row.id
+  if ('userId' in row) return row.userId
+  if ('docNumber' in row) return row.docNumber
+  if ('key' in row) return row.key
+  return row.document.id
 }
 
 /** The rows, each once: offset pages shift when rows come or go between them, so a page can repeat the last one's end */
 function distinct<T extends Keyed>(rows: T[]): T[] {
-  const seen = new Set<number>()
+  const seen = new Set<number | string>()
   return rows.filter((row) => {
     if (seen.has(keyOf(row))) return false
     seen.add(keyOf(row))

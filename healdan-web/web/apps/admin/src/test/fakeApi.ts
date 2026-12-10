@@ -733,6 +733,9 @@ export function workspaceRoutes(): Routes {
     'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => workspaceGroups(query?.q),
     'GET /v1/admin/templates': templateInfos,
     'GET /v1/admin/templates/*': ({ params }: { params: string[] }) => templateInfos.find((one) => one.id === Number(params[0])) ?? notFound(),
+    // After the template's route, which it matches too: of two routes that match, the later wins. Nothing in the Trash;
+    // deletedTemplateRoutes(), spread after these, has some
+    'GET /v1/admin/templates/deleted': [],
     'GET /v1/admin/templates/*/problems': ({ params }: { params: string[] }) => (Number(params[0]) === 202 ? litigationProblems : []),
     'GET /v1/folders/*/contents': { folders: 8, documents: 412 } satisfies S['TrashContents'],
   }
@@ -2395,6 +2398,202 @@ export const aboutInfo: A['About'] = {
 /** About's route; the report is downloaded through a frame, as a file */
 export function aboutRoutes(): Routes {
   return { 'GET /v1/admin/about': aboutInfo }
+}
+
+// Monitoring: Checked Out and Signed In (Stage 2): everyone's check-outs and the sessions open now, each list over rows of
+// its own that a release or a sign-out changes, so the list read after one follows it. Their times are set back from the
+// moment the fixture is made, so a check-out's age stays what the test says whatever day it runs. Every name here starts
+// checkout or session.
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** A moment `ms` before now, as the server writes one */
+export function agoIso(ms: number): string {
+  return new Date(Date.now() - ms).toISOString()
+}
+
+/** A check-out as Checked Out lists it: Witness Statement, in 1001.1, Priya's on her ThinkPad in LibreOffice, unless `over` says otherwise */
+export function checkoutRow(over: Partial<A['CheckoutRow']> = {}): A['CheckoutRow'] {
+  return {
+    docNumber: 10412,
+    fileVersion: '1.3',
+    title: 'Witness Statement.docx',
+    matter: { id: 11, number: '1001.1', name: 'Charter Dispute' },
+    checkedOutTo: { id: priyaRow.id, username: priyaRow.username, name: priyaRow.name },
+    since: agoIso(2 * HOUR),
+    device: 'Healdan Helper on ThinkPad',
+    deviceId: 'linux-9e0b',
+    app: 'LibreOffice',
+    ...over,
+  }
+}
+
+/**
+ * Everyone's check-outs, oldest first as the server sends them: Jamie's for 41 days, Tom's in the browser for 3, Priya's
+ * for 2 hours, and the administrator's own, on a computer, for half an hour
+ */
+export function checkoutRows(): A['CheckoutRow'][] {
+  return [
+    checkoutRow({
+      docNumber: 10098,
+      fileVersion: '2.0',
+      title: 'Heads of Terms.docx',
+      matter: { id: 31, number: '1003.1', name: 'Series A Investment' },
+      checkedOutTo: { id: jamieRow.id, username: jamieRow.username, name: jamieRow.name },
+      since: agoIso(41 * DAY),
+      device: 'Healdan Helper on MacBook',
+      deviceId: 'mac-7f3a',
+      app: 'Word',
+    }),
+    checkoutRow({
+      docNumber: 10391,
+      fileVersion: '1.0',
+      title: 'Costs Schedule.xlsx',
+      matter: { id: 22, number: '1002.2', name: 'Employment Tribunal' },
+      checkedOutTo: { id: tom.id, username: tom.username, name: tom.name },
+      since: agoIso(3 * DAY),
+      device: null,
+      deviceId: null,
+      app: null,
+    }),
+    checkoutRow(),
+    checkoutRow({
+      docNumber: 10405,
+      fileVersion: '1.1',
+      title: 'Letter to Counterparty.docx',
+      matter: null,
+      checkedOutTo: { id: me.id, username: me.username, name: me.name },
+      since: agoIso(HOUR / 2),
+      device: 'Healdan Helper on Surface',
+      deviceId: 'win-5a1d',
+      app: 'Word',
+    }),
+  ]
+}
+
+/** GET /v1/admin/checkouts: the rows `user`, `matter` and `olderThan` keep, in the order `sort` and `order` ask, a page from `offset` */
+export function checkoutList(query: Record<string, unknown> = {}, rows: A['CheckoutRow'][] = checkoutRows()): A['CheckoutList'] {
+  const olderThan = query.olderThan === undefined ? undefined : Number(query.olderThan)
+  const kept = rows.filter(
+    (row) =>
+      (query.user === undefined || row.checkedOutTo.id === Number(query.user)) &&
+      (query.matter === undefined || row.matter?.id === Number(query.matter)) &&
+      (olderThan === undefined || (row.since !== null && Date.parse(row.since) < Date.now() - olderThan * DAY)),
+  )
+  const sort = String(query.sort ?? 'since')
+  const key = (row: A['CheckoutRow']): string | null =>
+    sort === 'docNumber' ? String(row.docNumber).padStart(9, '0') : sort === 'title' ? row.title.toLowerCase() : sort === 'checkedOutTo' ? row.checkedOutTo.name.toLowerCase() : row.since
+  const ordered = sortedBy(kept, key, query.order === 'desc')
+  const offset = Number(query.offset ?? 0)
+  const limit = Number(query.limit ?? 100)
+  return { items: ordered.slice(offset, offset + limit), offset, limit, total: ordered.length }
+}
+
+/** Checked Out's routes, to spread over the defaults: the list, and the public release, which takes a row off it */
+export function checkoutRoutes(start: A['CheckoutRow'][] = checkoutRows()): Routes & { rows: () => A['CheckoutRow'][] } {
+  let rows = [...start]
+  return {
+    rows: () => rows,
+    'GET /v1/admin/checkouts': ({ query }: { query?: Record<string, unknown> }) => checkoutList(query, rows),
+    'DELETE /v1/documents/*/checkout': ({ params }: { params: string[] }) => {
+      const docNumber = Number(params[0])
+      rows = rows.filter((row) => row.docNumber !== docNumber)
+      return { docNumber }
+    },
+    'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query),
+  }
+}
+
+/** A session open now: Helen's in the browser, unless `over` says otherwise */
+export function sessionRow(over: Partial<A['SessionRow']> = {}): A['SessionRow'] {
+  return {
+    key: 'k-helen-browser',
+    person: helen,
+    through: 'browser',
+    device: null,
+    signedIn: agoIso(2 * HOUR),
+    lastActive: agoIso(5 * 60_000),
+    address: '203.0.113.14',
+    own: false,
+    ...over,
+  }
+}
+
+/** The sessions open now, by person as the server sends them: Helen's two, Priya's helper, Tom's Outlook, and the administrator's own */
+export function sessionRows(): A['SessionRow'][] {
+  return [
+    sessionRow({ person: { id: me.id, username: me.username, name: me.name }, key: 'k-own', signedIn: agoIso(3 * HOUR), lastActive: agoIso(0), own: true }),
+    sessionRow(),
+    sessionRow({ key: 'k-helen-imac', through: 'device', device: 'Healdan Helper on iMac', signedIn: agoIso(8 * DAY), lastActive: agoIso(6 * 60_000) }),
+    sessionRow({ key: 'k-priya', person: { id: priyaRow.id, username: priyaRow.username, name: priyaRow.name }, through: 'device', device: 'Healdan Helper on MacBook Pro', signedIn: agoIso(10 * DAY), address: '198.51.100.7' }),
+    sessionRow({ key: 'k-tom', person: tom, through: 'device', device: 'Outlook on Surface', signedIn: agoIso(9 * DAY), lastActive: null, address: null }),
+  ]
+}
+
+/** GET /v1/admin/sessions: the rows `user` and `through` keep, in the order `sort` and `order` ask, a page from `offset` */
+export function sessionList(query: Record<string, unknown> = {}, rows: A['SessionRow'][] = sessionRows()): A['SessionList'] {
+  const kept = rows.filter((row) => (query.user === undefined || row.person.id === Number(query.user)) && (query.through === undefined || row.through === query.through))
+  const sort = String(query.sort ?? 'person')
+  const key = (row: A['SessionRow']): string | null =>
+    sort === 'through' ? (row.device ?? '').toLowerCase() : sort === 'signedIn' ? row.signedIn : sort === 'lastActive' ? row.lastActive : sort === 'address' ? row.address : row.person.name.toLowerCase()
+  const ordered = sortedBy(kept, key, query.order === 'desc')
+  const offset = Number(query.offset ?? 0)
+  const limit = Number(query.limit ?? 100)
+  return { items: ordered.slice(offset, offset + limit), offset, limit, total: ordered.length }
+}
+
+/** Signed In's routes, to spread over the defaults: the list, and Sign Out, which ends a session (`404` for one gone, `409 own-session` for the caller's) */
+export function sessionRoutes(start: A['SessionRow'][] = sessionRows()): Routes & { rows: () => A['SessionRow'][] } {
+  let rows = [...start]
+  return {
+    rows: () => rows,
+    'GET /v1/admin/sessions': ({ query }: { query?: Record<string, unknown> }) => sessionList(query, rows),
+    'DELETE /v1/admin/sessions/*': ({ params }: { params: string[] }) => {
+      const row = rows.find((one) => one.key === params[0])
+      if (row === undefined) return notFound()
+      if (row.own) return problem(409, 'own-session', "This is the session you're using now. Sign out from your person menu instead.")
+      rows = rows.filter((one) => one !== row)
+      return undefined
+    },
+    'GET /v1/admin/users': ({ query }: { query?: Record<string, unknown> }) => userList(query),
+  }
+}
+
+// Workspace Templates: Deleted (Stage 2): the templates in the Trash, and Restore, which puts one back
+
+/** A template in the Trash: Litigation (old), deleted by Sam with its 14 folders, unless `over` says otherwise */
+export function deletedTemplateOf(over: Partial<A['DeletedTemplate']> = {}): A['DeletedTemplate'] {
+  return {
+    trashItemId: 951,
+    id: 209,
+    name: 'Litigation (old)',
+    state: 'deleted',
+    folders: 14,
+    deletedAt: '2026-12-02T10:00:00Z',
+    deletedBy: sam,
+    removedAt: null,
+    destroyAfter: null,
+    ...over,
+  }
+}
+
+/**
+ * The Deleted tab's routes, to spread over the others: the list, and Restore, which takes the item off it and answers the
+ * template, or refuses a name now taken (`409 refused`) or an item gone (`404`)
+ */
+export function deletedTemplateRoutes(start: A['DeletedTemplate'][] = [deletedTemplateOf()]): Routes & { items: () => A['DeletedTemplate'][] } {
+  let items = [...start]
+  return {
+    items: () => items,
+    'GET /v1/admin/templates/deleted': () => items,
+    'POST /v1/admin/templates/deleted/*/restore': ({ params }: { params: string[] }) => {
+      const item = items.find((one) => one.trashItemId === Number(params[0]))
+      if (item === undefined) return notFound()
+      items = items.filter((one) => one !== item)
+      return { id: item.id, name: item.name, folders: item.folders, matters: 0 } satisfies A['TemplateInfo']
+    },
+  }
 }
 
 export interface Call {

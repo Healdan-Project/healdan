@@ -9,11 +9,10 @@ import { useFocusWhenGone } from '../focus'
 import { useChosen } from '../lists/useChosen'
 import { useWords } from '../lists/useWords'
 import { MatterPicker } from '../pickers/MatterPicker'
+import { useMatterNamed, usePersonNamed } from '../pickers/named'
 import { PersonPicker } from '../pickers/PersonPicker'
-import { useUser } from '../people/queries'
 import { t } from '../strings'
 import type { AuditSearch } from '../views/AuditView'
-import { useMatter } from '../workspace/queries'
 import { auditKinds, inKindOrder, kindLabel } from './text'
 import styles from './Audit.module.css'
 
@@ -73,27 +72,6 @@ export function DaysFilter({ from, to, onChange }: DaysFilterProps) {
 function docNumberIn(words: string): number | undefined {
   const number = /^#?\s*(\d+)$/.exec(words)?.[1]
   return number === undefined ? undefined : idFrom(number)
-}
-
-/**
- * The person the address names by id, by name, for the Person box after a reload: asked under their page's key while
- * nothing was picked here (`ask`), and "Person 7" when the server can't name them, as for an account that has gone, so the
- * box never looks empty while the filter holds
- */
-function usePersonNamed(id: number | undefined, ask: boolean): A['PersonBrief'] | null {
-  const asked = useUser(id ?? -1, ask && id !== undefined)
-  if (id === undefined) return null
-  if (asked.data?.id === id) return { id, username: asked.data.username, name: asked.data.name }
-  return asked.isError ? { id, username: '', name: t('admin.audit.personById', { id }) } : null
-}
-
-/** The matter the address names by id, by number and name, for the Matter box, as usePersonNamed names a person */
-function useMatterNamed(id: number | undefined, ask: boolean): A['MatterBrief'] | null {
-  const asked = useMatter(id ?? -1, ask && id !== undefined)
-  if (id === undefined) return null
-  if (asked.data?.id === id) return { id, number: asked.data.number, name: asked.data.name }
-  // Known by its id alone: no number, so the box shows the name alone
-  return asked.isError ? { id, number: '', name: t('admin.audit.matterById', { id }) } : null
 }
 
 export interface AuditFiltersProps {
