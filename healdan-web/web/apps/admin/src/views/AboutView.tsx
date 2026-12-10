@@ -97,8 +97,8 @@ function EnvironmentTable({ rows }: { rows: A['AboutEnvironmentRow'][] }) {
           <tbody>
             {rows.map((row) => (
               <tr key={`${row.scope} ${row.name}`}>
-                <td>{t(`admin.about.scope.${row.scope}`)}</td>
-                <td className={styles.code}>{row.name}</td>
+                <td className={styles.keep}>{t(`admin.about.scope.${row.scope}`)}</td>
+                <td className={`${styles.code} ${styles.keep}`}>{row.name}</td>
                 <td className={styles.code}>{row.value ?? ''}</td>
               </tr>
             ))}

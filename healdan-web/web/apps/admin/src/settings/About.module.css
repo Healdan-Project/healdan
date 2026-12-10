@@ -89,6 +89,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A column of short words, kept on one line: overflow-wrap: anywhere would let the table squeeze it to a letter's width
+   whenever another column holds long text, as the Environment tab's values do (#376) */
+.table td.keep {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
 /* A setting's name and value as the server holds them */
 .code {
   font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
