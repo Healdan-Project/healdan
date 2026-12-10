@@ -691,6 +691,12 @@ were fixed before its pull request.
   the API), and the on-screen stale-key and age checks in WebKit (Chromium only).
 - For the owner's server-warnings list: `UploadServlet`'s "Empty SID, cannot identify the upload folder to clear" at
   each restart, as Tomcat ends HTTP sessions that hold no LogicalDOC session.
+- LogicalDOC's own folder restore (the Classic Interface's Trash) marks the members before it writes the folder rows,
+  so it can deadlock with the nightly job's folder step: PostgreSQL detects it and aborts one side, and nothing is lost
+  (the job's item waits for the next night; the restore rolls back whole).
+- The nightly job reads the aliases of another item that point into a folder it destroys without locking them, and
+  deletes them with no state check: a restore of such an alias in that moment would lose it. Lock them before
+  `keptBecause`, and keep the folder if any of them is live.
 
 ## Decision Log
 
@@ -751,4 +757,4 @@ Entries are added as the build meets a choice the plan didn't make.
 53. **Phase 5, 2026-12-10.** A removed template is listed, and restorable, until the nightly job destroys it, as a removed Store is (`StoreService.deleted`), rather than cut at Removed Items Kept while the job runs a night later; a restore racing the job goes through the same `TrashRestore` a Store's does (the final fix wave's item 10).
 54. **Phase 5, 2026-12-10.** Release tries every chosen check-out, keeps only the refused ones in its question with each reason, and says a `404` as no longer checked out rather than a refusal; a document checked in meanwhile counts as released, as the route answers `200`.
 55. **Phase 5, 2026-12-10.** Signed In is at `/admin/signed-in` and asks before Sign Out; the browser spec signs out only a session of its own, found by the key its sign-in adds.
-56. **Phase 5, 2026-12-10.** A restore and the nightly job take turns on an item's folders: the job's folder step locks the rows (`for update`, the item's own folder first, then by id, only those still removed) before it reads them, and `TrashRestore.restore` and `DeletedTemplates.restore` lock the top row first, so a restore that commits first leaves the item whole for that night (the job skips it), and one that waits finds it destroyed (`NOT_IN_TRASH`, or `404` for a template). Before, a restore that committed between the job's read and its delete was destroyed anyway, which Decision 53 had made reachable for a template's own folder (the re-review of the fix wave).
+56. **Phase 5, 2026-12-10.** A restore and the nightly job take turns on an item's folders: the job's folder step locks the rows (`for update`, the item's own folder first, then by id, only those still removed) before it reads them, and `TrashRestore.restore` and `DeletedTemplates.restore` lock the top row first, so a restore that commits first leaves the item whole for that night (the job skips it), and one that waits finds what the job left: the item destroyed (`NOT_IN_TRASH`, or `404` for a template, whose own folder the job always destroys), or, where the job keeps the item's own folder (a Store, a matter's own folder, one a folder takes its security from), that folder still removed, which the restore brings back without what the job destroyed. Before, a restore that committed between the job's read and its delete was destroyed anyway, which Decision 53 had made reachable for a template's own folder (the re-review of the fix wave).

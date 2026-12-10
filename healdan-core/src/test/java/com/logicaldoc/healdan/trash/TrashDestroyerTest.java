@@ -753,6 +753,41 @@ public class TrashDestroyerTest extends AbstractRulesTestCase {
 		assertEquals(0, count("select count(*) from ld_folder_acl where ld_folderid = ?", letters.getId()));
 	}
 
+	@Test
+	public void testAPartOfTheItemRestoredDuringTheRunKeepsItsFoldersThatNight() throws Exception {
+		Folder letters = fx.folder(correspondence, "Letters");
+		Folder inner = fx.folder(letters, "Inner");
+		Document letter = upload(letters, "letter.txt", alice);
+		awaitAsyncWork();
+		ownRule(letters);
+		folderDao.deleteTree(letters.getId(), folderHistory(alice));
+		long item = holding(folder(letters));
+		remove(item, Duration.ofDays(31));
+		// Before the run reaches the item's folders, Inner alone is restored, through LogicalDOC's own restore, out to
+		// Correspondence, so nothing is left in Letters once its document is destroyed
+		Throwable[] restoreFailed = { null };
+		destroyer.beforeDestroy = member -> {
+			if (!member.equals(document(letter)))
+				return;
+			try {
+				folderDao.restore(inner.getId(), correspondence.getId(), folderHistory(admin));
+			} catch (Throwable e) {
+				restoreFailed[0] = e;
+			}
+		};
+
+		// The document alone goes: no folder of the item that night
+		assertEquals(1, destroyer.runOnce(now));
+
+		assertNull(restoreFailed[0]);
+		assertEquals(0, rowDeleted(folder(inner)));
+		assertEquals(TrashState.RESTORED, trash.member(item, folder(inner)).orElseThrow().state());
+		assertEquals(2, rowDeleted(folder(letters)));
+		assertEquals(TrashState.REMOVED, trash.member(item, folder(letters)).orElseThrow().state());
+		assertEquals(1, count("select count(*) from ld_folder_acl where ld_folderid = ?", letters.getId()));
+		assertDestroyed(item, document(letter), Duration.ofDays(31));
+	}
+
 	/** Gives the folder an access rule of its own, for the group lawyers */
 	private void ownRule(Folder folder) {
 		jdbc.update("insert into ld_folder_acl (ld_folderid, ld_groupid, " + String.join(", ", ACL_COLUMNS)

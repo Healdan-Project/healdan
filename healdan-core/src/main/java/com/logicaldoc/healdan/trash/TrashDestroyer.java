@@ -55,7 +55,10 @@ import com.logicaldoc.util.spring.Context;
  * transaction with their members' state, their rows locked first, the item's
  * own folder before the rest, as a restore locks it: a restore that commits
  * first takes the item out of this night's run, and one that comes after waits
- * and finds it destroyed. A document that fails is logged and
+ * for the job and finds what it left: nothing, where the job destroyed the
+ * item's own folder, or the folder still removed, where the job keeps it (a
+ * Store, a matter's own folder, one a folder takes its security from), which
+ * the restore then brings back without what the job destroyed. A document that fails is logged and
  * left, with the rest of the item, for the next night; the documents already
  * destroyed stay so, and the other items go on, whatever it failed with but a
  * {@link VirtualMachineError}: an Error such as a class missing from a
@@ -391,8 +394,11 @@ public class TrashDestroyer {
 		// checks and the deletes: the item's own folder first, as a restore locks it first (TrashRestore.restore), then
 		// the rest by id. A restore that committed meanwhile is waited for, and the rows it made live again drop out
 		// of the read, which takes only those still at 2.
-		store.item(item).filter(top -> TrashRecorder.FOLDER.equals(top.kind())).ifPresent(top -> jdbc
-				.queryForList("select ld_id from ld_folder where ld_id = ? for update", Long.class, top.objectId()));
+		// Only while it's still in the Trash: a restore in progress is waited for, and once it has made the folder live
+		// the row isn't taken, and the reads below find the item restored
+		store.item(item).filter(top -> TrashRecorder.FOLDER.equals(top.kind()))
+				.ifPresent(top -> jdbc.queryForList("select ld_id from ld_folder where ld_id = ? and ld_deleted <> 0"
+						+ " for update", Long.class, top.objectId()));
 		folderIds.sort(Comparator.naturalOrder());
 		Map<Long, FolderRow> removed = new HashMap<>();
 		for (List<Long> chunk : CollectionUtil.partition(folderIds, TrashStore.CHUNK))
