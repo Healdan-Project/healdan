@@ -61,7 +61,8 @@ JAR=
 cleanup() {
   [ "$(docker inspect -f '{{.State.Running}}' "$GARAGE_CONTAINER" 2>/dev/null)" = false ] \
     && docker start "$GARAGE_CONTAINER" >/dev/null 2>&1
-  [ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1
+  # A sign-out that fails neither skips the rm nor, under set -e, turns the run's status into 1
+  [ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT

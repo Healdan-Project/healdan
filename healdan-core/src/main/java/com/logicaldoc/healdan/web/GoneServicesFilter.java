@@ -37,10 +37,13 @@ import jakarta.servlet.http.HttpServletResponse;
  * the image, its annotation registers it after {@code web.xml}'s filters: still {@code 404} to anyone Spring Security
  * lets through.
  * <p>
- * An address counts by every spelling that could reach those servlets, and nothing else: the path as sent and the
- * container's own, each decoded once, without {@code ;} parameters, its {@code //} collapsed, its {@code .} and
- * {@code ..} resolved and in lower case, must be one of {@link #GONE} or under one. So {@code /servicesX} and
- * {@code /webdavx} pass. Nothing is logged above debug: whoever probes them learns nothing and fills no log.
+ * An address counts by every spelling that could reach those servlets, and nothing else: the path as sent, decoded
+ * once, and the container's own (servlet path and path info), which the container has decoded once already and which
+ * isn't decoded again, each without {@code ;} parameters, its {@code //} collapsed, its {@code .} and {@code ..}
+ * resolved and in lower case, must be one of {@link #GONE} or under one. So {@code /servicesX} and {@code /webdavx}
+ * pass, and so does {@code /%2577ebdav/x}, which the container decodes to {@code /%77ebdav/x}, a path no service
+ * has. Nothing is logged above debug, and that line gives the path as normalised, never the address sent, which can
+ * carry a session id: whoever probes them learns nothing and fills no log.
  */
 @WebFilter(urlPatterns = "/*", dispatcherTypes = { DispatcherType.REQUEST,
 		DispatcherType.FORWARD }, asyncSupported = true)
@@ -54,57 +57,88 @@ public class GoneServicesFilter implements Filter {
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
 			throws IOException, ServletException {
-		if (request instanceof HttpServletRequest http && response instanceof HttpServletResponse reply
-				&& refused(http)) {
-			log.debug("Answered 404 to {} {}: the service is gone", http.getMethod(), http.getRequestURI());
-			reply.setStatus(HttpServletResponse.SC_NOT_FOUND);
-			return;
+		if (request instanceof HttpServletRequest http && response instanceof HttpServletResponse reply) {
+			String refused = refused(http);
+			if (refused != null) {
+				log.debug("Answered 404 to {} {}: the service is gone", http.getMethod(), refused);
+				reply.setStatus(HttpServletResponse.SC_NOT_FOUND);
+				return;
+			}
 		}
 		chain.doFilter(request, response);
 	}
 
 	/**
-	 * @return whether the address as sent or as the container maps it is gone
+	 * @return the address as sent or as the container maps it, normalised, when it is gone; {@code null} when neither
+	 *         is
 	 */
-	private static boolean refused(HttpServletRequest request) {
+	private static String refused(HttpServletRequest request) {
 		String uri = request.getRequestURI();
 		String context = request.getContextPath();
 		if (uri != null && context != null && !context.isEmpty() && uri.startsWith(context))
 			uri = uri.substring(context.length());
+		if (uri != null && !uri.isEmpty()) {
+			String sent = normalised(uri);
+			if (under(sent))
+				return sent;
+		}
+
 		String servletPath = request.getServletPath();
 		String pathInfo = request.getPathInfo();
 		String mapped = (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
-		return gone(uri) || gone(mapped);
+		if (!mapped.isEmpty()) {
+			String normalised = normalised(mapped, false);
+			if (under(normalised))
+				return normalised;
+		}
+		return null;
 	}
 
 	/**
-	 * @param pathWithinContext a path in the application, from its first {@code /}, as sent or as mapped; anything
-	 *        after a {@code ?} or {@code #} is left out
+	 * @param pathWithinContext a path in the application, from its first {@code /}, as sent; anything after a
+	 *        {@code ?} or {@code #} is left out
 	 * @return whether it is one of {@link #GONE}, or under one, once normalised
 	 */
 	static boolean gone(String pathWithinContext) {
-		if (pathWithinContext == null || pathWithinContext.isEmpty())
-			return false;
-		String path = normalised(pathWithinContext);
+		return pathWithinContext != null && !pathWithinContext.isEmpty() && under(normalised(pathWithinContext));
+	}
+
+	/**
+	 * @param normalised a path as {@link #normalised(String, boolean)} gives it
+	 * @return whether it is one of {@link #GONE}, or under one
+	 */
+	private static boolean under(String normalised) {
 		for (String gone : GONE)
-			if (path.equals(gone) || path.startsWith(gone + "/"))
+			if (normalised.equals(gone) || normalised.startsWith(gone + "/"))
 				return true;
 		return false;
 	}
 
 	/**
-	 * @return the path decoded once, its {@code ;} parameters dropped, its empty and {@code .} segments left out and
-	 *         its {@code ..} resolved (never above the root), in lower case, from a {@code /}; a trailing {@code /}
-	 *         kept
+	 * @return the path as sent, normalised: {@link #normalised(String, boolean)} with {@code sent}
 	 */
 	static String normalised(String path) {
-		int end = path.length();
-		for (char stop : new char[] { '?', '#' }) {
-			int at = path.indexOf(stop);
-			if (at >= 0 && at < end)
-				end = at;
+		return normalised(path, true);
+	}
+
+	/**
+	 * @param path a path in the application, from its first {@code /}
+	 * @param sent whether it is the address as sent, which is cut at a {@code ?} or {@code #} and decoded once; the
+	 *        container's own path has no query and is decoded already, so it is neither cut nor decoded again
+	 * @return the path, its {@code ;} parameters dropped, its empty and {@code .} segments left out and its {@code ..}
+	 *         resolved (never above the root), in lower case, from a {@code /}; a trailing {@code /} kept
+	 */
+	static String normalised(String path, boolean sent) {
+		String decoded = path;
+		if (sent) {
+			int end = path.length();
+			for (char stop : new char[] { '?', '#' }) {
+				int at = path.indexOf(stop);
+				if (at >= 0 && at < end)
+					end = at;
+			}
+			decoded = decoded(path.substring(0, end));
 		}
-		String decoded = decoded(path.substring(0, end));
 
 		Deque<String> segments = new ArrayDeque<>();
 		String[] parts = decoded.split("/", -1);

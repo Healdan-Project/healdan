@@ -32,7 +32,8 @@ cleanup() {
   docker exec "$APP_CONTAINER" sh -c \
     'kill "$(cat /tmp/probe.pid 2>/dev/null)" 2>/dev/null; rm -rf /tmp/probe /tmp/probe.log /tmp/probe.pid' \
     >/dev/null 2>&1 || true
-  [ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1
+  # A sign-out that fails neither skips the rm nor, under set -e, turns the run's status into 1
+  [ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT

@@ -13,11 +13,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 
+import org.apache.logging.log4j.Level;
 import org.junit.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+
+import com.logicaldoc.healdan.support.LogCapture;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.annotation.WebFilter;
@@ -42,6 +46,13 @@ public class GoneServicesFilterTest {
 			"/api/signin/authentik/callback", "/app/", "/admin/", "/signin/", "/download-ticket", "/",
 			"/app/webdav", "/api/v1/services", "/service", "/service/cmisx", "/webdav/../app/", "/%2577ebdav/x",
 			"/thumbnail", "/convertpdf", "/download", "/data/x.xml", "/frontend/x");
+
+	/**
+	 * The servlet path Tomcat gives a row of {@link #KEPT} whose address it decodes into something else, under its
+	 * default servlet ({@code /}), which takes the whole path: the container decodes once, and the filter must not
+	 * decode that again
+	 */
+	private static final Map<String, String> CONTAINER_PATHS = Map.of("/%2577ebdav/x", "/%77ebdav/x");
 
 	@Test
 	public void testTheServicesAre404SignedOut() throws Exception {
@@ -74,6 +85,8 @@ public class GoneServicesFilterTest {
 	public void testEverythingElsePasses() throws Exception {
 		for (String path : KEPT) {
 			MockHttpServletRequest request = request(path);
+			if (CONTAINER_PATHS.containsKey(path))
+				request.setServletPath(CONTAINER_PATHS.get(path));
 			MockHttpServletResponse response = new MockHttpServletResponse();
 			MockFilterChain chain = new MockFilterChain();
 
@@ -102,13 +115,32 @@ public class GoneServicesFilterTest {
 		assertGone("forward", request);
 	}
 
-	/** The container's own path, decoded and normalised, counts as much as the address sent */
+	/** The container's own path, normalised, counts as much as the address sent */
 	@Test
 	public void testTheServletPathCounts() throws Exception {
 		MockHttpServletRequest request = request("/whatever");
 		request.setServletPath("/webdav");
 		request.setPathInfo("/x");
 		assertGone("servlet path", request);
+	}
+
+	/** The container has decoded its own path already: decoding it again would refuse a path no service has */
+	@Test
+	public void testTheServletPathIsNotDecodedAgain() {
+		assertEquals("/%77ebdav/x", GoneServicesFilter.normalised("/%77ebdav/x", false));
+		assertEquals("/webdav/x", GoneServicesFilter.normalised("/%77ebdav/x", true));
+		assertEquals("/webdav/x", GoneServicesFilter.normalised("//a/../WebDAV;x=1/./x", false));
+		assertEquals("/webdav?x", GoneServicesFilter.normalised("/webdav?x", false));
+	}
+
+	/** The debug line names the path as normalised, never the address sent, which can carry a session id */
+	@Test
+	public void testTheDebugLineHasNoSessionId() throws Exception {
+		try (LogCapture log = LogCapture.of(GoneServicesFilter.class, Level.DEBUG)) {
+			assertGone("jsessionid", request("/WebDAV;jsessionid=0123456789ABCDEF/x"));
+
+			assertEquals(List.of("DEBUG Answered 404 to GET /webdav/x: the service is gone"), log.lines());
+		}
 	}
 
 	@Test

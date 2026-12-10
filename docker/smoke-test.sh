@@ -525,7 +525,7 @@ check "Poppler renders the PDF inside the container" compose exec -T app sh -c \
   < "$WORK/smoke.pdf"
 check "PDF thumbnail generated (Poppler via allowed-commands.txt)" is_png "$WORK/smoke.pdf.thumb"
 
-echo "== 5. Healdan schema, seeds, doc #s, the filing rule, the text Healdan keeps and a user's edit"
+echo "== 5. Healdan schema, seeds, the settings it fixes, doc #s, the filing rule, the text Healdan keeps and a user's edit"
 check "hd_schema_history has version 1, successful" test \
   "$(db_query "select count(*) from hd_schema_history where version = '1' and success")" = 1
 # The start-up tool gives the app's role this lock_timeout in its database, which each of its connections takes
@@ -545,6 +545,17 @@ storage_seeds="'seed.storage-settings', 'seed.storage-record-original', 'seed.st
 check "the storage seeds recorded, so HealdanStorage is CE's store" test \
   "$(db_query "select count(*) from hd_setting where name in ($storage_seeds)")" = 3
 check "Original's marker in its folder" compose exec -T app test -s /opt/logicaldoc/repository/docs/.healdan-backend
+# The settings Healdan fixes at every start (healdan-core's FixedSettings, Admin app Stage 2 spec section 9.3): the
+# plugins' installs switch the web services on again, so the first start sets them, says so once in dms.log and writes
+# the conf volume's context.properties (ISO-8859-1, so grep -a; a CR at a line's end dropped first). Step 8's restart
+# then finds nothing to change, and says nothing.
+FIXED_LINE='Set the settings Healdan fixes:'
+conf_has() { # <key=value>: the conf volume's context.properties has that line, exactly
+  [ "$(compose exec -T app sh -c "tr -d '\\r' < /opt/logicaldoc/conf/context.properties | grep -acxF -- \"\$1\"" \
+    sh "$1")" = 1 ]
+}
+check "dms.log has the settings Healdan fixes, set once at the first start" test "$(dms_log_count "$FIXED_LINE")" = 1
+check "... and the conf volume holds webservice.enabled=false" conf_has webservice.enabled=false
 # doc_ids is "<pdf's doc #> <png's doc #>", uploaded in that order: doc #s 1 and 2, in the database too
 n=1
 for number in $doc_ids; do
@@ -848,6 +859,7 @@ check "smoke.pdf still listed" grep -qx smoke.pdf <<<"$names"
 check "smoke.png still listed" grep -qx smoke.png <<<"$names"
 check "no re-initialization" app_logs_have 'schema present, skipping'
 check "LogicalDOC's tables have what the scripts create" app_logs_have "LogicalDOC's tables have every table and column"
+check "the restart found none of the settings Healdan fixes to set" test "$(dms_log_count "$FIXED_LINE")" = 1
 check "the old cachecontrol replaced" app_logs_have "replaced an earlier image's default with this image's: cachecontrol"
 check "security.csp's non-breaking space made plain" \
   app_logs_have "replaced non-breaking spaces with plain ones in: security\.csp"

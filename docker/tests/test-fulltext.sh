@@ -22,7 +22,8 @@ RUN=$$
 WORK=$(mktemp -d)
 API_SESSION_DIR=$WORK
 JAR=
-trap '[ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1; rm -rf "$WORK"' EXIT
+# A sign-out that fails (a stack already gone) neither skips the rm nor, under set -e, turns the run's status into 1
+trap '[ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 
 python3 - "$WORK" "$DOCX_TOKEN" "$EML_TOKEN" <<'PY'
 import pathlib, sys, zipfile
@@ -75,9 +76,17 @@ found() {
     state=$(reindex_state || echo '? ? ? ?')
     case $state in done* | cancelled*) ended=$((ended + 1)) ;; *) ended=0 ;; esac
     if [ "$SECONDS" -ge "$deadline" ] || [ "$ended" -ge 2 ]; then
+      local skipped=${state##* }
       case $state in
-        done*) echo "  doc # $number: the reindex ended (state, done, failed, skipped: $state) but a search for" \
-          "'$token' finds nothing: no text was extracted" ;;
+        # Skipped: not tried at its turn (no longer live, set to Skip, archived, busy, or its storage unreachable),
+        # so the miss says nothing about extraction
+        done*) if [ "$skipped" != 0 ] && [ "$skipped" != '?' ]; then
+            echo "  doc # $number: the reindex ended (state, done, failed, skipped: $state) having skipped $skipped," \
+              "and a search for '$token' finds nothing: the document may not have been read at all"
+          else
+            echo "  doc # $number: the reindex ended (state, done, failed, skipped: $state) but a search for" \
+              "'$token' finds nothing: no text was extracted"
+          fi ;;
         *) echo "  doc # $number: the reindex is '$state' after ${TIMEOUT}s; the result says nothing about extraction" ;;
       esac
       return 1

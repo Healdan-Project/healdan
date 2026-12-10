@@ -27,11 +27,12 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.AdminSignInAlert;
 import com.logicaldoc.healdan.support.ConfigSnapshot;
 import com.logicaldoc.healdan.support.LogCapture;
+import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.spring.Context;
 
 /**
  * {@link HealdanStartup} tells each {@link HealdanStartListener} at a real start, after the seeds, and never from
- * {@code run()}, which every test's {@code setUp} calls (call 5).
+ * {@code run()}, which every test's {@code setUp} calls (call 5). A real start fixes the settings Healdan keeps too.
  */
 public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 
@@ -151,6 +152,22 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 		assertEquals(1, calls.size());
 		assertNotNull("the seeds ran before the listener", HealdanSettings.get().get(SEED_MARKER));
 		assertEquals("the seeds ran before the listener", HealdanSettings.get().get(SEED_MARKER), calls.get(0));
+	}
+
+	/**
+	 * A real start fixes the settings Healdan keeps ({@code FixedSettings}, Admin app Stage 2 spec section 9.3), in
+	 * the shared config every reader has: the test's config holds the web services on, as the channel tests need, and
+	 * {@link #putConfigBack()} puts it back
+	 */
+	@Test
+	public void testARealStartFixesTheSettings() {
+		ContextProperties config = Context.get().getConfig();
+		assertEquals("the test's config before the start", "true", config.getProperty("webservice.enabled"));
+
+		start(Context.get(HealdanStartup.class));
+
+		assertEquals("false", config.getProperty("webservice.enabled"));
+		assertEquals("false", config.getProperty("default.anonymous.enabled"));
 	}
 
 	@Test
