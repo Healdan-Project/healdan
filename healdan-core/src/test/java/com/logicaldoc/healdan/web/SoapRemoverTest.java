@@ -26,28 +26,19 @@ import jakarta.xml.ws.Endpoint;
 
 public class SoapRemoverTest extends AbstractHealdanTestCase {
 
-	/** CE's REST servers in the same file, which stay */
-	private static final List<String> REST_SERVERS = List.of("restAuth", "restDocument", "restFolder", "restSearch",
-			"restTag", "restBookmark", "restSystem", "restDocumentMetadata", "commentservice");
-
 	/**
 	 * The real context, which loads the web services' XML: no SOAP endpoint is
-	 * built, CXF serves nothing with a SOAP binding, at any address, and CE's
-	 * REST servers are all there
+	 * built, and CXF serves nothing with a SOAP binding, at any address. CE's
+	 * REST servers are gone too, RestRemover's work (RestRemoverTest)
 	 */
 	@Test
 	public void testTheContextHasNoSoapServices() {
 		assertEquals(0, Context.get().getBeansOfType(Endpoint.class).size());
 
-		for (String id : REST_SERVERS)
-			assertTrue(id, Context.get().containsBean(id));
-
 		List<Server> servers = Context.get(Bus.class).getExtension(ServerRegistry.class).getServers();
 		List<String> soap = servers.stream().filter(server -> server.getEndpoint().getBinding() instanceof SoapBinding)
 				.map(SoapRemoverTest::address).toList();
 		assertTrue(soap.toString(), soap.isEmpty());
-		List<String> addresses = servers.stream().map(SoapRemoverTest::address).toList();
-		assertTrue(addresses.toString(), addresses.contains("/rest/auth"));
 	}
 
 	private static String address(Server server) {

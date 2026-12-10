@@ -23,9 +23,9 @@ what it never does, and how it all meets a backup.
 | **Removed** | administrators only | administrators only |
 | **Destroyed** | nobody. Healdan keeps its record | nobody |
 
-These rules hold on every route into Healdan: the Classic Interface, the web services, WebDAV, CMIS and Healdan's
-[API](../../developer/api/). Removed items are administrators' only everywhere. A person with Delete on a folder that
-was removed from the Trash can't restore it, even through a route that once let them.
+These rules hold on every route into Healdan: the Classic Interface and Healdan's [API](../../developer/api/).
+Removed items are administrators' only everywhere. A person with Delete on a folder that was removed from the Trash
+can't restore it, even through a route that once let them.
 
 ## What an Item Is
 

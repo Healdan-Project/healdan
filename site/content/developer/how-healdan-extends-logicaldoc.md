@@ -10,9 +10,10 @@ merges upstream's fixes, so its own work stays out of upstream's files wherever 
 ## LogicalDOC's Modules
 
 - `logicaldoc-util` is at the bottom, and `logicaldoc-core` builds on it.
-- The feature modules build on core: `logicaldoc-webservice` (REST through CXF; Healdan's `SoapRemover` removes its
-  SOAP endpoints), `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-dropbox`, `logicaldoc-android` and
-  `logicaldoc-ios`.
+- The feature modules build on core: `logicaldoc-webservice` (REST and SOAP through CXF), `logicaldoc-webdav`,
+  `logicaldoc-cmis`, `logicaldoc-dropbox`, `logicaldoc-android` and `logicaldoc-ios`. The web services, WebDAV and
+  CMIS are still built and shipped, but serve nothing in Healdan: see
+  [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed).
 - `logicaldoc-webapp` is the WAR that bundles everything. `logicaldoc-gui` is the GWT client, and depends only on
   util. `logicaldoc-i18n` holds the message bundles.
 
@@ -149,9 +150,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     hooks in upstream's GUI classes.
   - Its servlets register with `@WebServlet`. Its RPC paths are `/frontend/healdan*` and its data paths
     `/data/healdan*`.
-  - Its listeners enforce Healdan's rules on every route into the server: the web UI, Healdan's API, LogicalDOC's
-    web services, WebDAV and CMIS. Required properties are the exception: on the server, only Healdan's API
-    checks them when a document is filed.
+  - Its listeners enforce Healdan's rules on every route into the server: the Classic Interface, Healdan's API and
+    whatever else stores through LogicalDOC's DAOs. Required properties are the exception: on the server, only
+    Healdan's API checks them when a document is filed.
   - Two more keep favourites' names in step with their items, on the same routes: when a document or folder is
     renamed, `FavoriteNamesDocumentListener` and `FavoriteNamesFolderListener`, the last of Healdan's listeners, give
     the new name to each bookmark on it whose title is still the old one, once the store's transaction has committed,
@@ -164,7 +165,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
   `com.logicaldoc.healdan.api`, where `healdan-core`'s Spring scan finds it.
   - `ApiServlet` serves `/api/*`, and registers with `@WebServlet`. It runs CXF's JAX-RS on a CXF bus of its own,
-    so LogicalDOC's services under `/services/` don't show up under `/api` too.
+    built in code, so nothing on CXF's Spring bus, where LogicalDOC's services were, shows up under `/api` too.
   - Spring Security leaves `/api/**` alone (`security="none"`). The API signs each request in from its device
     token, or from the browser's web session on Healdan's own pages (see the API's
     [Two Ways In](../api/#two-ways-in)), and from nothing else.
@@ -571,8 +572,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     asked at the top of `HibernateFolderDAO.restore`; `removeFromTrash`, called by the two RPC services' `deleteFromTrash`
     methods; and `emptyTrash`. Each has a default that keeps LogicalDOC's own SQL, so a build without `healdan-core`
     behaves as before. `HealdanTreeChecks.movedTrees` and the webapp's `HealdanRpcChecks.movedTrees` check Move on
-    every live folder and document of a moved tree, for the web services' and the Classic Interface's moves; WebDAV's and
-    CMIS's moves reach the same check through `RulesFolderListener`.
+    every live folder and document of a moved tree, for the Classic Interface's moves and, before they were removed,
+    the web services'; WebDAV's and CMIS's moves reached the same check through `RulesFolderListener`. No request
+    reaches the web services, WebDAV or CMIS now (see
+    [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only
+    as upstream code no route calls.
   - **The upstream files it edits** are small hooks into this code, each marked `// Healdan:`, each with its test in
     `UPSTREAM_TESTS`:
     - `HibernateFolderDAO.deleteTree` takes only live rows (`ld_deleted = 0`) in its document, delete-user and alias
@@ -581,9 +585,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - `DocumentServiceImpl.deleteFromTrash` and `emptyTrash`, and `FolderServiceImpl.deleteFromTrash`, ask a hook
       first (`HealdanTrashHooksTest`).
     - `FolderServiceImpl.move` calls `HealdanRpcChecks.movedTrees`, and the web services' `SoapFolderService.move`
-      `HealdanTreeChecks.movedTrees` (`RpcPermissionGapsTest`, `SoapPermissionGapsTest`).
+      `HealdanTreeChecks.movedTrees` (`RpcPermissionGapsTest`, `SoapPermissionGapsTest`); no request reaches the web
+      services now.
     - WebDAV's `ResourceServiceImpl.folderRenameOrMove` and `renameFolder`: a move that also renames moves through
-      `folderDAO.move`, so the folder-move rules see it, then renames (`ResourceServiceImplTest#testMoveFolder`).
+      `folderDAO.move`, so the folder-move rules see it, then renames (`ResourceServiceImplTest#testMoveFolder`); no
+      request reaches WebDAV now.
     - `DocumentManager.destroyDocument` has `where ld_id = ?` on its first lookup, which had none, so each destroy wrote
       another document's name into another folder's history, and its `ld_readingrequest` block is gone: LogicalDOC's schema
       has no such table, and the failed statement made a transaction around the destroy roll back
@@ -734,8 +740,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     sorts and pages in Java, as a firm has hundreds of people. A person's Last Sign-In is when LogicalDOC last opened a
     session for them: `Session` writes `ld_lastlogin` and an `event.user.login` history row for every new session, a
     device token's included once its bound session has timed out, and an account with no such row, and no
-    `ld_lastlogin` later than when it was made (LogicalDOC's `history.events` can leave the row out), has never signed
-    in.
+    `ld_lastlogin` later than when it was made, has never signed in. LogicalDOC's `history.events` could leave the row
+    out before Healdan set it to `all` at every start (`FixedSettings`), and still can for a session opened while an
+    administrator had changed it, until the next restart.
   - **Each change runs a transaction of its own,** a `TransactionTemplate` rather than `@Transactional`, and refuses to
     run inside a caller's (`IllegalStateException`), so a guarded change commits before it lets go of its lock, and what
     follows a commit follows a real one: closing sessions, emailing a temporary password and `recordAfter`. Each refuses
@@ -763,7 +770,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     commit runs under one.
   - **Signing a person out** is `PersonSessions` (`admin.people`): `closeAll(userId, username)` closes every open
     LogicalDOC session of the account on this server, however it was opened (the web page's, the Classic Interface's,
-    WebDAV's, CMIS's, the web services', an API key's or a device token's), and every one the person opened as another
+    an API key's or a device token's), and every one the person opened as another
     account, whose `impersonator` is their stored username, each by its id with `SessionManager.kill`, never through the
     request that asks, and each on its own, so one that fails leaves the others closed all the same. It holds the
     session manager's lock, which LogicalDOC holds while it signs someone in, so a sign-in that read the account before
@@ -1268,7 +1275,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   (`DocumentManagerTest#testRenameWhoseWriteFailsKeepsNoVersion` and `#testRenameRecordsTheNameStored`, in
   `UPSTREAM_TESTS`, and `DocumentChangesTest`'s renames and moves past a background write). A write lost in its
   flush, which rolls back unseen, still keeps its record: the API waits for it and drops it before it asks again,
-  but the Classic Interface, WebDAV and the REST web service keep it, which is still open.
+  but the Classic Interface keeps it, which is still open.
 - **An attachment's link is read back.** LogicalDOC's link DAO stores a link and then, in the same transaction,
   reads each of its two documents, counts its links and writes the count to it. Another thread's write of either
   document between that read and that write, as the Indexer's of an attachment it has just indexed, makes the
@@ -1322,3 +1329,41 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     password form. With some, it adds a button for each above the form, folds the form behind a link, and shows the
     message for a refusal that sent the person back to the page. `MobileLoginPanel` runs the same method, so the
     mobile page gets them too.
+
+## WebDAV, CMIS and the Web Services, Removed
+
+Healdan serves none of LogicalDOC's other ways in. Every address under `/webdav`, `/service/cmis` and `/services`
+answers `404`, with no body and no `WWW-Authenticate` header, signed in or not, whatever `context.properties` says, and
+no setting brings them back. It takes no edit to upstream's files: the pieces are in `healdan-core`'s `web` package.
+
+- **`GoneServicesFilter`** (`@WebFilter`, on `/*` for `REQUEST` and `FORWARD`) answers them before their servlets run.
+  An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the
+  container's servlet path, which Tomcat has decoded already and the filter doesn't decode again, each without `;`
+  parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the three or under one, so
+  `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
+  above debug, and its debug line names the normalised path, never the address sent, which can carry a session id,
+  with each control character and Unicode line separator as `?`, so a decoded `%0a` or `%C2%85` can't forge a line.
+- **It runs first in the image.** A filter its annotation alone registers runs after every filter `web.xml` names,
+  Spring Security's among them, which would answer a signed-out request `401` and ask for a password. So the image's
+  build puts the filter's declaration and mapping first in the `web.xml` the image ships (`docker/tools`'
+  `GoneServicesWebXml`, run by `build.sh` after the plugins' installs and checked by `WarGoneServicesTest`). Outside
+  the image it runs after Spring Security, so a signed-out request to WebDAV, CMIS or REST there (`/webdav/**`,
+  `/service/cmis/**` and `/services/rest/**` but `/services/rest/auth/**`) gets `401`, and only a request Spring
+  Security lets through gets `404`.
+- **`SoapRemover` and `RestRemover`** remove upstream's SOAP and REST server definitions (`jaxws:endpoint`,
+  `jaxws:server` and `jaxrs:server`) by type, never by id, before Spring makes any, so CXF's Spring bus has no server
+  at all (`SoapRemoverTest`, `RestRemoverTest`). The bus, upstream's `/services` servlet and the services' classes stay
+  in the WAR, serving nothing, as removing them would take an upstream edit. Healdan's API runs on a bus of its own,
+  built in code, which neither touches (`RestRemovedTest`).
+- **`FixedSettings`** sets LogicalDOC's switches at every real start, from `HealdanStartup.prepare()`, after the seeds
+  and before the workers, LogicalDOC's scheduler and any request: `webservice.enabled`, `webdav.enabled`,
+  `cmis.enabled`, `default.anonymous.enabled` (and any other tenant's `anonymous.enabled`, and a bare
+  `anonymous.enabled`, found in `context-override.properties` too) and `security.geolocation.enabled` false, and
+  `default.history.events` `all`. It writes `context.properties` once,
+  through LogicalDOC's shared `ContextProperties`, only when one of them changes, and logs one info line naming them. A
+  key `context-override.properties` sets otherwise is a warning, as Healdan can't change that file, and a failed write
+  stops the start (`FixedSettingsTest`). The switches don't decide whether the services answer, as the filter does
+  that; turning them off keeps the Classic Interface's Protocols screen, and upstream's code that reads them, telling
+  the truth.
+- **`test-api.sh`** checks the three answer `404` in the image, by several spellings, signed out and signed in: see
+  [Tests](../tests/#docker-tests).

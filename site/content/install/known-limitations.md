@@ -3,6 +3,15 @@ title: Known Limitations
 weight: 13
 ---
 
+- **No WebDAV, CMIS or LogicalDOC's web services.** Since December 2026, every address under `/webdav`,
+  `/service/cmis` and `/services` answers `404`, with no setting to bring them back. So WebDAV drives, CMIS clients
+  and scripts written for LogicalDOC's REST web services stop working. Documents are edited through the
+  [Healdan Helper](../office-integration/), and programs use Healdan's [API](../../developer/api/). See
+  [WebDAV, CMIS and Web Services](../../admin/system/webdav-cmis-and-web-services/).
+- **No anonymous sign-in.** Healdan turns LogicalDOC's anonymous sign-in off at every start, so a link that signed in
+  anonymously goes to the sign-in page. Shared links still work.
+- **Notes are for administrators only.** A note on a document is read and written only in the Classic Interface,
+  which only administrators can open. LogicalDOC's REST web services were the last way anyone else had.
 - **LogicalDOC's database schema is never migrated.** Healdan upgrades its own tables on every start, but not
   LogicalDOC's. If a new version changes LogicalDOC's tables, that SQL has to be run on an existing database by
   hand, after a backup and before the new version's first start. Upgrading's
@@ -37,8 +46,8 @@ weight: 13
 - **Microsoft Entra ID is experimental.** Signing in through Entra ID hasn't been tried against a real Entra tenant
   yet, only through Authentik and a stand-in provider. See [Microsoft Entra ID](../sign-in/entra-id/).
 - **Provider accounts have no password.** An account that signs in through a provider, such as Microsoft Entra ID,
-  has no Healdan password, so it can't sign in where Healdan asks for one: WebDAV, CMIS, and LogicalDOC's REST web
-  services. Unlinking the account from its provider gives it a password again.
+  has no Healdan password, so a script or program that signs in to the [API](../../developer/api/) with a password
+  can't use it. Unlinking the account from its provider gives it a password again.
 - **LogicalDOC's screens don't say why a provider account is refused.** A provider account has no password and
   allows no one to impersonate it. In the Classic Interface, **Change password** is greyed out for one, under the
   person icon's **Security** and in an administrator's users list, though a list loaded before the account was
@@ -221,17 +230,15 @@ weight: 13
 
 ## The Admin App
 
-- **The Dashboard, clients, matters, templates, Stores, storage backends, users and groups, monitoring and the search
-  index so far.** The Admin app at `/admin/` has its Dashboard, the clients and matters with a page for each, each
-  matter's workspace, the workspace templates, the Stores with a page for each, the storage backends, the users and
-  groups with a page for each, the errors, the server's log, the Audit Trail and the background jobs, and the Search
-  Index with reindexing. A document's permissions are set in the User app (its **Access** tab) or the Classic
-  Interface, not the Admin app. Healdan Settings and the search index's settings are in the Classic Interface, which
-  the Admin app's left pane and its links open, and so are the Security settings, making
-  read-only accounts, deleting accounts and unlinking one from its sign-in provider. A Store's **Who Can See It** adds
-  groups, not people: to let one person see a Store, add a group they're in. See
-  [The Admin App](../../admin/the-admin-app/), [Users and Groups](../../admin/users-and-groups/),
-  [Monitoring](../../admin/monitoring/) and [Search and Indexing](../../admin/system/search-and-indexing/).
+- **Some administration is still in the Classic Interface.** The Admin app at `/admin/` has the screens
+  [The Admin App](../../admin/the-admin-app/) lists. A document's permissions are set in the User app (its **Access**
+  tab) or the Classic Interface, not the Admin app. **Start In**, making read-only accounts, deleting accounts,
+  setting a password of your choosing for someone, giving groups the Classic Interface's menus, LogicalDOC's reports,
+  and the settings that
+  [Which Classic Screens They Replace](../../admin/settings/#which-classic-screens-they-replace) leaves there, are in
+  the Classic Interface, which the Admin app's left pane and its links open. A Store's **Who Can See It** adds groups,
+  not people: to let one person see a Store, add a group they're in. See
+  [Users and Groups](../../admin/users-and-groups/) and [Monitoring](../../admin/monitoring/).
 - **For the `admin` group only.** A group given Administration screens through the Classic Interface's menus doesn't
   get the Admin app, and, as the Classic Interface is for administrators only, can't use those screens there either.
   Only members of `admin` administer Healdan.

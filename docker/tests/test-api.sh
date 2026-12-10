@@ -2,22 +2,29 @@
 # SPDX-FileCopyrightText: 2026 The Healdan Project
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# First checks that LogicalDOC's SOAP services answer 404 (SOAP removal spec §5). Then
+# First checks that LogicalDOC's SOAP services answer 404 (SOAP removal spec §5), and that WebDAV, CMIS and
+# LogicalDOC's REST service answer 404 too, by every spelling, with no WWW-Authenticate header, signed out, signed in
+# and with a device token (Admin app Stage 2 spec §9.1; step 19 for the token), and that an old anonymous link signs
+# no one in (§9.3). Then
 # the Office add-in's flow against the JSON API in the real Docker image (M2 spec §14.1): sign in, find a matter,
 # file a document, check it out, save twice, read it back, then M3's additions (search within a folder, creating a
 # folder, favorites, doc ID stamping, a second device, save preconditions, the #<n> v<m> lookup) and M5's (inspecting
-# an .eml, filing it with its attachment, already-filed), hit the sign-in throttle, check that LogicalDOC's own
-# services refuse the token, and sign out. In-process tests can't reach CE's real filter chain (XssFilter,
-# SessionFilter and the rest), so this proves a Bearer token passes it.
+# an .eml, filing it with its attachment, already-filed), check that a device token is no LogicalDOC key (steps 32 and
+# 33), hit the sign-in throttle, and sign out. In-process tests can't
+# reach CE's real filter chain (XssFilter, SessionFilter and the rest), so this proves a Bearer token passes it.
 # Needs the smoke fixture (Store "Smoke" > "1.1 - Smoke Matter" > Documents) and a running stack.
 # Usage: BASE=http://127.0.0.1:8080 docker/tests/test-api.sh   (needs curl, jq, python3, cmp)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 BASE=${BASE:-http://127.0.0.1:8080}
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+API_SESSION_DIR=$WORK
+ADMIN_JAR=
+# A sign-out that fails (a stack already gone) neither skips the rm nor, under set -e, turns the run's status into 1
+trap '[ -z "$ADMIN_JAR" ] || api_sign_out "$ADMIN_JAR" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 # A throwaway password for a throwaway user on a throwaway stack. healdan-core's SmokeApiUserSeed makes the user
 # with the same password (its PASSWORD), when the smoke overlay sets HEALDAN_SMOKE_FIXTURE=true.
 USER_NAME=apiuser
@@ -140,9 +147,13 @@ STAMP
 }
 
 # --- Setup: the admin's session, and SOAP gone. -----------------------------------------------------------------
+# The admin's web session, as Healdan's sign-in page opens it (docker/tests/lib/api-session.sh), and its LogicalDOC
+# session id, its ldoc-sid cookie.
 # The non-admin user comes from the smoke-api-user seed. This script stored it with SOAP's storeUser until Healdan
 # removed LogicalDOC's SOAP services; the same request now finds no service.
-admin_sid=$(curl -fsS -d username=admin -d password=admin "$BASE/services/rest/auth/loginForm" | tr -d '"[:space:]')
+ADMIN_JAR=$(api_sign_in "$BASE" admin admin || true)
+admin_sid=$( [ -z "$ADMIN_JAR" ] || api_sid "$ADMIN_JAR" || true)
+check "setup: admin signs in through POST /api/v1/session" grep -Eq '^[0-9a-f-]{36}$' <<<"$admin_sid"
 soap_user=$(cat <<XML
 <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ws="http://ws.logicaldoc.com">
 <soapenv:Body><ws:storeUser><sid>$admin_sid</sid><user>
@@ -154,6 +165,66 @@ XML
 check "setup: SOAP's WSDL answers 404" test "$(http_code "$BASE/services/Auth?wsdl")" = 404
 check "setup: SOAP's storeUser answers 404" test "$(http_code -H 'Content-Type: text/xml; charset=utf-8' \
   -H 'SOAPAction: ""' -d "$soap_user" "$BASE/services/Security")" = 404
+
+# WebDAV, CMIS and LogicalDOC's REST service are gone: healdan-core's GoneServicesFilter, which the image's web.xml
+# maps before every other filter, answers 404 before Spring Security could ask a signed-out caller for a password.
+GONE_PATHS=(/webdav/ /service/cmis/atom /services/rest/auth/login)
+# gone <what> <path> [curl args...]: the path, as sent (--path-as-is), answers 404 with no WWW-Authenticate header.
+gone() {
+  local what=$1 path=$2 headers code
+  shift 2
+  headers=$(curl -s -o /dev/null -D - --max-time 30 --path-as-is "$@" "$BASE$path" | tr -d '\r') || true
+  code=$(head -n 1 <<<"$headers" | awk '{print $2}')
+  [ "$code" = 404 ] || { echo "  $what $path: HTTP ${code:-none}, expected 404"; return 1; }
+  if grep -qi '^www-authenticate:' <<<"$headers"; then echo "  $what $path: asks for a sign-in"; return 1; fi
+}
+# gone_all <what> [curl args...]: each of GONE_PATHS is gone.
+gone_all() {
+  local what=$1 path rc=0
+  shift
+  for path in "${GONE_PATHS[@]}"; do gone "$what" "$path" "$@" || rc=1; done
+  return $rc
+}
+# The spellings a container might map to the servlets: case, a path parameter, a .. segment, a doubled slash, an
+# escaped letter, and WebDAV's own method.
+gone_spellings() {
+  local path rc=0
+  for path in /webdav /WebDAV/x '/webdav;x=1' /app/../webdav/x //webdav/x /%77ebdav/x /services '/services/Auth?wsdl' \
+      /service/cmis /services/rest/document/getDocument; do
+    gone "signed out" "$path" || rc=1
+  done
+  gone "PROPFIND" /webdav/ -X PROPFIND -H 'Depth: 1' || rc=1
+  return $rc
+}
+check "setup: WebDAV, CMIS and REST answer 404 signed out" gone_all "signed out"
+check "setup: they answer 404 by every spelling" gone_spellings
+check "setup: they answer 404 to a Basic sign-in" gone_all "Basic" -u admin:admin
+check "setup: they answer 404 on the admin's web session" gone_all "web session" -b "$ADMIN_JAR" \
+  -H 'Sec-Fetch-Site: same-origin'
+check "setup: they answer 404 to the admin's ldoc-sid" gone_all "ldoc-sid" -H "Cookie: ldoc-sid=$admin_sid"
+
+# An old anonymous link signs no one in: Healdan turns CE's anonymous sign-in off at every start (healdan-core's
+# FixedSettings), so CE's security sends the link to sign in like any other, and LogicalDOC's page sends it on to
+# Healdan's. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
+# no one signed in. (CE's anonymous sign-in would keep its session in the HTTP session, not in an ldoc-sid cookie, so
+# the jar's cookies alone couldn't tell.) A regression guard only: the smoke stack never turns anonymous sign-in on
+# (CE's default is off, with no anonymous user), so this passes without FixedSettings too. What proves FixedSettings
+# turns it off is healdan-core's FixedSettingsTest and HealdanStartListenerTest, and the smoke test's step 5, which
+# finds the conf volume's switches set by the first start.
+anonymous_link() {
+  local jar=$WORK/anonymous.jar url code
+  : >"$jar"
+  url=$(curl -s -L --max-redirs 10 --max-time 30 -c "$jar" -b "$jar" -o /dev/null -w '%{url_effective}' \
+    "$BASE/frontend.jsp?anonymous=login") || true
+  case $url in
+    "$BASE/signin/"*) ;;
+    *) echo "  it ended at ${url:-nothing}, not $BASE/signin/"; return 1 ;;
+  esac
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -b "$jar" -H 'Sec-Fetch-Site: same-origin' \
+    -H 'X-Healdan-Client: web' "$BASE/api/v1/me") || code=000
+  [ "$code" = 401 ] || { echo "  GET /api/v1/me with its cookies: HTTP $code, expected 401"; return 1; }
+}
+check "setup: /frontend.jsp?anonymous=login signed out ends at /signin/ with no session" anonymous_link
 
 # Each step is a function, so that `check` reports it as one line. They run in the current shell and share state.
 JSON=(-H 'Content-Type: application/json')
@@ -167,10 +238,13 @@ step2() {
   req "$BASE/api/docs/"; expect 200 "GET /api/docs/" || return 1
   req "$BASE/api/v1/openapi.yaml"; expect 200 "GET /openapi.yaml"
 }
-# The admin's session id as a cookie is not an API credential: only a device token is.
+# The admin's LogicalDOC session id as a cookie, without the web session's own, is not an API credential: only a device
+# token is, or the web session.
 step3() { req -H "Cookie: ldoc-sid=$admin_sid" "$BASE/api/v1/me"; expect 401 "GET /me with a cookie and no token"; }
 # CXF's own /rest servers must not show up under /api.
 step4() { req "$BASE/api/rest/system/getInfo"; expect 404 "GET /api/rest/system/getInfo"; }
+# The services are gone to a device token too.
+step19() { gone_all "device token" -H "Authorization: Bearer $TOKEN"; }
 step5() {
   req "${JSON[@]}" -d "$(jq -n --arg u "$USER_NAME" --arg p "$USER_PW" '{username: $u, password: $p, name: "smoke", device: {id: "ci-1"}}')" \
     "$BASE/api/v1/auth/tokens"
@@ -244,6 +318,44 @@ step16() {
   req "$BASE/api/v1/documents/$doc/content?version=1.0"; expect 200 "GET /content?version=1.0" || return 1
   cmp "$OUT" "$WORK/api-first.docx" || { echo "  version 1.0 is not the first upload"; return 1; }
 }
+# A device token is no LogicalDOC API key (healdan-core's HealdanTokenAuthenticator refuses a key in Healdan's form
+# outside the API). CE's form sign-in, with the token as its key and no password, opens no session: CE answers with
+# its redirect to the failure address the form names (j_failureurl), not the success one (j_successurl), and a cookie
+# jar of its own gets no ldoc-sid.
+step32() {
+  local jar=$WORK/key.jar answer code location
+  : >"$jar"
+  answer=$(curl -s -o /dev/null --max-time 30 -c "$jar" -b "$jar" -w '%{http_code} %{redirect_url}' \
+    --data-urlencode "j_username=$USER_NAME" --data-urlencode 'j_password=' --data-urlencode "j_secretkey=$TOKEN" \
+    --data-urlencode 'j_failureurl=smoke-key-refused' --data-urlencode 'j_successurl=smoke-key-accepted' \
+    "$BASE/j_spring_security_check") || answer=000
+  code=${answer%% *}
+  location=${answer#* }
+  case "$code $location" in
+    "302 "*/smoke-key-refused) ;;
+    *) echo "  the form sign-in with the token as its key: HTTP $code to '$location', expected 302 to the failure"
+      return 1 ;;
+  esac
+  if grep -q 'ldoc-sid' "$jar"; then echo "  the form sign-in with the token as its key set ldoc-sid"; return 1; fi
+}
+# Nor does the token as an X-API-KEY header, with no session, open CE's /download of a real document: CE finds a
+# session for that header only among those its own keys opened. CE then reads the download with no user, which ends in
+# a 500, not a 401 or 403, so the check is that the answer isn't 200 and carries no file (a .docx starts PK). The
+# document's LogicalDOC id comes from the Admin API's reindex preview, which changes nothing.
+step33() {
+  local id code
+  id=$(api_post_json "$ADMIN_JAR" /api/v1/admin/reindex/preview \
+    "$(jq -n --argjson n "$doc" '{kind: "documents", docNumbers: [$n]}')" | jq -r '.documents[0].document.id // empty') \
+    || true
+  grep -Eq '^[0-9]+$' <<<"$id" || { echo "  no LogicalDOC id for doc # $doc"; return 1; }
+  # $OUT still holds step 16's .docx: an answer with no body must not leave it there
+  : >"$OUT"
+  code=$(curl -s -o "$OUT" -w '%{http_code}' --max-time 30 -H "X-API-KEY: $TOKEN" "$BASE/download?docId=$id") \
+    || code=000
+  echo "  /download with the token as X-API-KEY: HTTP $code"
+  [ "$code" != 200 ] || { echo "  it answered 200"; return 1; }
+  if [ "$(head -c 2 "$OUT")" = PK ]; then echo "  it sent the file"; return 1; fi
+}
 # Five wrong passwords block the username (the sixth is 429); an unknown name is counted like a real one.
 step17() {
   local i
@@ -257,19 +369,6 @@ step17() {
 step18() {
   req -X DELETE "$BASE/api/v1/auth/tokens/current"; expect 204 "DELETE /auth/tokens/current" || return 1
   req "$BASE/api/v1/me"; expect 401 "GET /me with the revoked token"
-}
-# A device token works only under /api (M2 spec §5.1): sent as LogicalDOC's API key, it gets no session. CE answers
-# a refused sign-in there with 500; before the fix it answered 200 and a session id.
-step19() {
-  local token=$TOKEN
-  TOKEN=
-  req -H "X-API-KEY: $token" "$BASE/services/rest/auth/loginApiKey"
-  TOKEN=$token
-  expect 500 "GET /services/rest/auth/loginApiKey with the token as X-API-KEY" || return 1
-  if grep -Eq '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-' "$OUT"; then
-    echo "  it answered a session id: $(head -c 100 "$OUT")"
-    return 1
-  fi
 }
 
 # --- M3's additions (spec §14.1) -------------------------------------------------------------------------------
@@ -402,6 +501,7 @@ check "3. a session cookie without a token is 401" step3
 check "4. CXF's /rest services are not under /api" step4
 check "5. sign-in gives a token that passes CE's filters" step5
 [ -n "$TOKEN" ] || { echo "no token: the rest of the flow can't run"; finish; }
+check "19. WebDAV, CMIS and REST answer 404 to a device token" step19
 check "6. search finds the Smoke Matter" step6
 check "7. the matter's workspace can't be filed into, its Documents folder can" step7
 check "8. the Documents form requires a Class" step8
@@ -413,6 +513,8 @@ check "13. a snapshot save keeps it checked out as 1.1" step13
 check "14. Save as new version checks it in as 2.0" step14
 check "15. Recent Documents lists the document" step15
 check "16. content and content?version=1.0 return the right files" step16
+check "32. the token as CE's form sign-in's key opens no session" step32
+check "33. the token as X-API-KEY doesn't open CE's /download" step33
 # M3's additions run before the throttle step and the sign-outs, on the first token.
 check "20. search finds Documents inside the matter's workspace" step20
 check "21. POST /folders creates a folder in Documents" step21
@@ -427,8 +529,6 @@ check "29. an .eml with one attachment is inspected" step29
 check "30. it is filed with its attachment, and found by its Message-ID" step30
 check "31. filing it again, or uploading it into the matter, is already-filed" step31
 check "17. six wrong passwords: 401 five times, then 429" step17
-# 19 runs before 18, which revokes the token.
-check "19. LogicalDOC's loginApiKey refuses the token" step19
 check "18. sign-out revokes the token" step18
 
 finish

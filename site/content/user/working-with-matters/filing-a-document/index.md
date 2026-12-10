@@ -12,7 +12,7 @@ Every document belongs to a matter. Healdan accepts a document only in a folder 
 - not in a search folder, whose contents come from a rule.
 
 So open a folder such as the matter's Documents folder first. The same rule applies however a document arrives:
-dropped in the app, uploaded in the browser, saved over WebDAV, sent through the API, copied, moved or restored from the trash.
+dropped in the app, uploaded in the browser, sent through the API, copied, moved or restored from the trash.
 
 ## Dropping Files on a Folder
 

@@ -120,8 +120,10 @@ your account is disabled or expired, say, or your password has to be changed, no
 
 ## API Keys
 
-**Account → Security → API Keys** makes keys that let a program use LogicalDOC's web services as you. Healdan's own
-programs don't need them: the [Healdan Helper](../../office/installing-the-helper/) signs in with your password, or
+**Account → Security → API Keys** makes keys that let a program sign in as you. The programs that used them worked
+with LogicalDOC's web services, which are gone (see the Admin Guide's
+[WebDAV, CMIS and Web Services](../../../admin/system/webdav-cmis-and-web-services/)), and Healdan's own programs
+don't need keys: the [Healdan Helper](../../office/installing-the-helper/) signs in with your password, or
 through your provider, once and keeps a sign-in of its own. Make a key only if your administrator asks you to. If
 you sign in through a provider, a key never signs in.
 

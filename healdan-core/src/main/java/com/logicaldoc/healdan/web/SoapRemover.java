@@ -29,8 +29,10 @@ import org.springframework.util.ClassUtils;
  * which catches one made some other way.
  * <p>
  * CE's REST servers are CXF {@code JAXRSServerFactoryBean}s, neither of the
- * two, and stay, as do the {@code Soap*Service} classes they extend. There's
- * no setting: SOAP never comes back.
+ * two: {@link RestRemover} removes them. The {@code Soap*Service} classes
+ * stay, serving nothing, and {@link GoneServicesFilter} answers anything
+ * under {@code /services} 404 before CXF sees it. There's no setting: SOAP
+ * never comes back.
  */
 @Component
 public class SoapRemover implements BeanDefinitionRegistryPostProcessor, BeanClassLoaderAware {

@@ -158,8 +158,7 @@ nor does deleting the matter or the template, whose changes go with it.
 
 ## Where Documents and Folders Can Go
 
-Healdan enforces these for everyone, admins included, however the change arrives: the browser, WebDAV, CMIS or the
-API.
+Healdan enforces these for everyone, admins included, however the change arrives: the browser or the API.
 
 - **Documents go only inside a matter's folders.** Not at a Store's top level, not at a workspace's top level, not
   in the Default workspace or the Templates Store, and not in a search folder.

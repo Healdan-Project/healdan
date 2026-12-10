@@ -7,7 +7,7 @@ Guidance for provider sign-in, email, the Trash and the Admin app's records, all
 The detail of each part is in a `CLAUDE.md` beside its code, which Claude Code loads only when it works on files there (paths below are from `healdan-core/` unless they name another module). Working on the routes or screens on top of one from `healdan-api` or `healdan-web`, open the one that applies:
 
 - `src/main/java/com/logicaldoc/healdan/signin/CLAUDE.md`: reset links (`PasswordResets`), provider calls (`ProviderClient`) and the helper's re-check.
-- `src/main/java/com/logicaldoc/healdan/web/CLAUDE.md`: the retired GWT login routes and `LoginLandingFilter`.
+- `src/main/java/com/logicaldoc/healdan/web/CLAUDE.md`: the retired GWT login routes, `LoginLandingFilter`, WebDAV, CMIS and LogicalDOC's web services gone (`GoneServicesFilter`, `SoapRemover`, `RestRemover`) and the settings fixed at start (`FixedSettings`).
 - `src/main/java/com/logicaldoc/healdan/email/CLAUDE.md`: the Message-ID, `EmailIndexWorker`, the once-per-matter rule and its concurrency limits, `EmailFiling`.
 - `src/main/java/com/logicaldoc/healdan/trash/CLAUDE.md`: the tree rules, recording, restore, removal and the destroyer.
 - `src/main/java/com/logicaldoc/healdan/parser/CLAUDE.md`: text that couldn't be read (`TextReads`, `UnreadableTexts`).

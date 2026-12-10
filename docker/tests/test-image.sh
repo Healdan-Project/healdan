@@ -10,6 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 IMAGE=${TEST_IMAGE:-logicaldoc-community:test}
 NET=${TEST_IMAGE_PREFIX:-ldtest-image}
@@ -21,13 +22,15 @@ CACHE=$NET-cache
 NAS=$NET-nas
 FRESH=$NET-fresh
 PW='image test pw'
+# The web session's cookie jar (docker/tests/lib/api-session.sh), removed at the end
+API_SESSION_DIR=$(mktemp -d)
 
 cleanup() {
   docker rm -fv "$APP" "$DB" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   docker volume rm -f "$CONF" "$REPO" "$CACHE" "$NAS" "$FRESH-conf" "$FRESH-repo" "$FRESH-cache" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+trap 'cleanup; rm -rf "$API_SESSION_DIR"' EXIT
 cleanup
 
 docker_build -t "$IMAGE" .
@@ -120,11 +123,12 @@ check "gs is not an allowed command" lacks '^gs$' "$(docker exec "$APP" cat /opt
 
 echo "== Admin > Restart: the app runs restart.sh (allowed-commands.txt) and the restart policy brings it back"
 before=$(docker inspect -f '{{.RestartCount}}' "$APP")
-sid=$(curl -fsS "$base/services/rest/auth/login?u=admin&pw=admin" | tr -d '"[:space:]')
-# The GWT-RPC request the Restart button sends (SystemService.restart, no arguments), with the REST session id
-# in the sid header. Tomcat may be shutting down as it answers, hence || true.
-reply=$(curl -sS -X POST "$base/frontend/system" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' \
-  -H 'X-GWT-Permutation: 0' -H "sid: $sid" \
+jar=$(api_sign_in "$base" admin admin || true)
+check "admin signs in through POST /api/v1/session" test -n "$jar"
+# The GWT-RPC request the Restart button sends (SystemService.restart, no arguments), on the web session (its cookie
+# jar). Tomcat may be shutting down as it answers, hence || true.
+reply=$(curl -sS -b "${jar:-/dev/null}" -X POST "$base/frontend/system" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' \
+  -H 'X-GWT-Permutation: 0' \
   --data-binary "7|0|4|$base/frontend/|0|com.logicaldoc.gui.frontend.client.services.SystemService|restart|1|2|3|4|0|" \
   2>&1 || true)
 check "restart call succeeds" grep -q '^//OK' <<<"$reply"

@@ -7,7 +7,8 @@
 # POI's that no plugin zip ships. WarStorageTest builds the S3 client and Tink's streaming AEAD on them the same way.
 # WarHibernateTest checks the WAR's classes and libraries hold one hibernate.properties, Healdan's, which binds
 # booleans as integers.
-# It also writes the WAR's web.xml with the plugins' installs' edits, which the image ships.
+# It also writes the WAR's web.xml with the plugins' installs' edits, which the image ships, with healdan-core's
+# GoneServicesFilter mapped before every other filter (GoneServicesWebXml; WarGoneServicesTest checks it).
 # Usage: build.sh <WEB-INF/lib dir> <default context.properties> <output jar> <output web.xml>
 set -euo pipefail
 
@@ -55,8 +56,11 @@ run_plugins first "$defaults" "$work" "$lib/../web.xml"
 run_plugins again
 
 # The image ships web.xml with the installs' edits, so a container made afresh from it, whose plugins the repository
-# volume's markers say are installed, has them too.
+# volume's markers say are installed, has them too. GoneServicesFilter goes first, so WebDAV, CMIS and the web services
+# answer 404 before Spring Security could answer a signed-out request 401.
+java -cp "$work/classes" GoneServicesWebXml "$work/webapp/WEB-INF/web.xml"
 cp "$work/webapp/WEB-INF/web.xml" "$web_xml"
+run_test WarGoneServicesTest "$web_xml"
 
 jar cf "$jar" -C "$work/classes" .
 echo "built $jar and $web_xml"

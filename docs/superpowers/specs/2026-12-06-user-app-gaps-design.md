@@ -499,6 +499,8 @@ LogicalDOC's notification emails, which check Download themselves); `/download-t
 pages (`android/`, `ios/`, `androidstatus.jsp`); `/index.jsp`; `/error.jsp` (the WAR's error page); and static files. `/setup*` is already refused to
 everyone by the image.
 
+*Note, 2026-12-10:* the Admin app's Stage 2 removed WebDAV, CMIS and LogicalDOC's web services ([spec](2026-12-08-admin-stage-2-design.md) §9). `/services/*`, `/webdav/*` and `/service/cmis/*` no longer stay open: `healdan-core`'s `GoneServicesFilter` answers them `404` for everyone, and `ClassicAddresses` lists them as `ALREADY_REFUSED`.
+
 The two lists are meant to cover every address the WAR can serve. `ClassicAddressesTest` checks that against them:
 `web.xml`'s servlet mappings, every JSP the WAR serves (`logicaldoc-gui/war` and each `logicaldoc-*` module's
 webapp), the `addServlet` and `addServletMapping` calls of LogicalDOC's plugins, `@ServerEndpoint` values, the

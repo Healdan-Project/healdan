@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call, deviceToken, fileDocument, matterFolders, openThePasswordForm, signIn } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, fileDocument, matterFolders, openThePasswordForm, signIn } from './helpers'
 
 // Healdan's own sign-in page, /signin/ (sign-in page spec 13.1), on the smoke stack: a sign-in landing in the app and at a
 // link's address (a link into the app, a doc # link and the Classic Interface's old one), a wrong password, the forced
@@ -29,6 +29,26 @@ async function personMenu(page: Page) {
   await page.getByRole('banner').getByRole('button', { name: /web/i }).click()
 }
 
+/**
+ * The Classic Interface's id of the document with the doc #, which its old links name it by. No public route gives it,
+ * so the admin's page reads it from the Admin API's reindex preview, which names each document by both and changes
+ * nothing, as admin-monitoring.spec.ts does.
+ */
+async function documentId(docNumber: number): Promise<number> {
+  const preview = await admin.evaluate(async (n) => {
+    const response = await fetch('/api/v1/admin/reindex/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Healdan-Client': 'web' },
+      body: JSON.stringify({ kind: 'documents', docNumbers: [n] }),
+    })
+    return { status: response.status, body: (await response.json()) as { documents: { document: { id: number } | null }[] | null } }
+  }, docNumber)
+  expect(preview.status, `the reindex preview of doc # ${docNumber}`).toBe(200)
+  const id = preview.body.documents?.[0]?.document?.id ?? 0
+  expect(id, `the id of doc # ${docNumber}`).toBeGreaterThan(0)
+  return id
+}
+
 /** A person for this run only, with a temporary password it hasn't changed, made by the admin's page as it makes one */
 async function newPerson(testInfo: { project: { name: string } }): Promise<{ username: string; temporary: string }> {
   const username = `e2e${testInfo.project.name.slice(0, 1)}${RUN}${(people++).toString(36)}`
@@ -51,19 +71,13 @@ test.beforeAll(async ({ playwright, browser }, testInfo) => {
   api = await apiContext(playwright.request, testInfo.project.use.baseURL)
   token = await deviceToken(api, RUN)
   linked = await fileDocument(api, token, (await matterFolders(api, token)).documents, NAME, 'text/plain', Buffer.from(`signed in ${RUN}`))
-  // The Classic Interface's old links name the document by its id, which only CE's own service gives for a doc #
-  const basic = `Basic ${Buffer.from(`${ADMIN_USERNAME}:${ADMIN_PASSWORD}`).toString('base64')}`
-  const classic = await call<{ id: number }>(
-    api.get(`/services/rest/document/getDocumentByCustomId?customId=${linked}`, { headers: { Authorization: basic, Accept: 'application/json' } }),
-    "the document's id",
-  )
-  linkedId = classic.id
-  expect(linkedId, "the document's id").toBeGreaterThan(0)
   adminContext = await browser.newContext(testInfo.project.use)
   admin = await adminContext.newPage()
   await admin.goto('/signin/')
   await signIn(admin, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD })
   await expect(admin).not.toHaveURL(/\/signin\//)
+  // The Classic Interface's old links name the document by its id
+  linkedId = await documentId(linked)
 })
 
 test.afterAll(async () => {

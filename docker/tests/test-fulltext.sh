@@ -3,24 +3,27 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Full-text check for Office and email files (M1 spec §9). Uploads a .docx and an .eml, each holding a nonsense
-# token, asks the server to index them and searches for the tokens. CE doesn't extract text from these formats, so
-# on a stack without Healdan's parsers both checks FAIL; they pass once the Healdan parsers are in.
-# Usage: BASE=http://127.0.0.1:8080 [FOLDER_ID=<id>] docker/tests/test-fulltext.sh   (needs curl, jq, python3)
+# token, into a folder inside a matter, asks the server to index them (a reindex of the two) and searches for the
+# tokens, all through Healdan's API on admin's web session. CE doesn't extract text from these formats, so on a stack
+# without Healdan's parsers both checks FAIL; they pass once the Healdan parsers are in.
+# Usage: BASE=http://127.0.0.1:8080 FOLDER_ID=<id> docker/tests/test-fulltext.sh   (needs curl, jq, python3)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
+. docker/tests/lib/api-session.sh
 
 BASE=${BASE:-http://127.0.0.1:8080}
+: "${FOLDER_ID:?a folder inside a matter, as the filing rule refuses any other}"
 TIMEOUT=${FULLTEXT_TIMEOUT:-600}
 INTERVAL=15
 DOCX_TOKEN=zqxhealdandocx
 EML_TOKEN=zqxhealdaneml
 RUN=$$
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
-
-# The REST endpoints authenticate with HTTP basic auth.
-api() { curl -fsS -u admin:admin "$@"; }
+API_SESSION_DIR=$WORK
+JAR=
+# A sign-out that fails (a stack already gone) neither skips the rm nor, under set -e, turns the run's status into 1
+trap '[ -z "$JAR" ] || api_sign_out "$JAR" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 
 python3 - "$WORK" "$DOCX_TOKEN" "$EML_TOKEN" <<'PY'
 import pathlib, sys, zipfile
@@ -49,44 +52,42 @@ with zipfile.ZipFile(out / "fulltext.docx", "w", zipfile.ZIP_DEFLATED) as z:
     "Content-Type: text/plain; charset=UTF-8\r\n\r\nHealdan full-text fixture %s\r\n" % eml_token)
 PY
 
-if [ -z "${FOLDER_ID:-}" ]; then
-  FOLDER_ID=$(api -H 'Accept: application/json' "$BASE/services/rest/folder/getDefaultWorkspace" | jq -r .id)
-fi
 echo "target: $BASE, folder $FOLDER_ID"
 
-# upload <file> <name>: prints the new document id.
-upload() {
-  api -H 'Accept: application/json' -F "folderId=$FOLDER_ID" -F "filename=$2" -F "filedata=@$WORK/$1" \
-    "$BASE/services/rest/document/upload"
+# The admin's web session, for the filing, the reindex (an admin route) and the searches
+JAR=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in through POST /api/v1/session" test -n "$JAR"
+[ "$FAILED" = 0 ] || exit 1
+
+# reindex_state: the reindex's state and its counts, as "<state> <done> <failed> <skipped>"
+REINDEX=
+reindex_state() {
+  api_get "$JAR" "/api/v1/admin/reindex/$REINDEX" | jq -r '"\(.state) \(.done) \(.failed) \(.skipped)"'
 }
 
-# indexed_state <id>: prints the document's indexed flag (0 to index, 1 indexed, 2 skipped).
-indexed_state() {
-  api -H 'Accept: application/json' "$BASE/services/rest/document/getDocument?docId=$1" | jq -r .indexed
-}
-
-# hit_ids <token>: prints the ids of the documents a full-text search for the token finds. The REST JSON renders a
-# single hit as an object and several as an array, and no hit as no "hits" at all.
-hit_ids() {
-  api -H 'Content-Type: application/json' -H 'Accept: application/json' \
-    -d "{\"expression\":\"$1\",\"type\":0,\"maxHits\":50,\"expressionLanguage\":\"en\"}" \
-    "$BASE/services/rest/search/find" | jq -r '.hits // empty | if type == "array" then .[] else . end | .id'
-}
-
-# found <token> <doc id>: polls the search until the token finds the document or the timeout ends.
-# Reports "indexed but token not found" separately from "not indexed", so a miss is unambiguous. The reindex call is
-# synchronous, so a document that is flagged indexed and still unfound after one more poll is a real miss: stop early.
+# found <token> <doc #>: polls the search (scope all, documents and emails) until the token finds the document or the
+# timeout ends. Reports "reindexed but token not found" separately from "not indexed yet", so a miss is unambiguous: a
+# document whose reindex has ended and that one more poll still doesn't find is a real miss, so it stops early.
 found() {
-  local token=$1 id=$2 deadline=$((SECONDS + TIMEOUT)) state hits seen_indexed=0
+  local token=$1 number=$2 deadline=$((SECONDS + TIMEOUT)) state hits ended=0
   while :; do
-    hits=$(hit_ids "$token")
-    if grep -qx "$id" <<<"$hits"; then return 0; fi
-    state=$(indexed_state "$id")
-    [ "$state" = 1 ] && seen_indexed=$((seen_indexed + 1)) || seen_indexed=0
-    if [ "$SECONDS" -ge "$deadline" ] || [ "$seen_indexed" -ge 2 ]; then
+    hits=$(api_search "$JAR" "$token" || true)
+    if grep -qx "$number" <<<"$hits"; then return 0; fi
+    state=$(reindex_state || echo '? ? ? ?')
+    case $state in done* | cancelled*) ended=$((ended + 1)) ;; *) ended=0 ;; esac
+    if [ "$SECONDS" -ge "$deadline" ] || [ "$ended" -ge 2 ]; then
+      local skipped=${state##* }
       case $state in
-        1) echo "  doc $id: indexed (flag 1) but a search for '$token' finds nothing: no text was extracted" ;;
-        *) echo "  doc $id: still not indexed (flag $state) after ${TIMEOUT}s; the result says nothing about extraction" ;;
+        # Skipped: not tried at its turn (no longer live, set to Skip, archived, busy, or its storage unreachable),
+        # so the miss says nothing about extraction
+        done*) if [ "$skipped" != 0 ] && [ "$skipped" != '?' ]; then
+            echo "  doc # $number: the reindex ended (state, done, failed, skipped: $state) having skipped $skipped," \
+              "and a search for '$token' finds nothing: the document may not have been read at all"
+          else
+            echo "  doc # $number: the reindex ended (state, done, failed, skipped: $state) but a search for" \
+              "'$token' finds nothing: no text was extracted"
+          fi ;;
+        *) echo "  doc # $number: the reindex is '$state' after ${TIMEOUT}s; the result says nothing about extraction" ;;
       esac
       return 1
     fi
@@ -94,18 +95,20 @@ found() {
   done
 }
 
-docx_id=$(upload fulltext.docx "fulltext-$RUN.docx")
-eml_id=$(upload fulltext.eml "fulltext-$RUN.eml")
-check ".docx uploaded" grep -Eq '^[0-9]+$' <<<"$docx_id"
-check ".eml uploaded" grep -Eq '^[0-9]+$' <<<"$eml_id"
+docx_number=$(api_upload "$JAR" "$FOLDER_ID" "$WORK/fulltext.docx" "fulltext-$RUN.docx" || true)
+eml_number=$(api_upload "$JAR" "$FOLDER_ID" "$WORK/fulltext.eml" "fulltext-$RUN.eml" || true)
+check ".docx uploaded" grep -Eq '^[0-9]+$' <<<"$docx_number"
+check ".eml uploaded" grep -Eq '^[0-9]+$' <<<"$eml_number"
 [ "$FAILED" = 0 ] || exit 1
 
-# Ask for indexing now rather than waiting for the scheduled task (the form field is really named doc1).
-for id in "$docx_id" "$eml_id"; do
-  api -d "doc1=$id" "$BASE/services/rest/document/reindex" >/dev/null
-done
+# Ask for indexing now rather than waiting for the scheduled task: a reindex of the two, which runs on the server
+REINDEX=$(api_post_json "$JAR" /api/v1/admin/reindex \
+  "$(jq -n --argjson a "$docx_number" --argjson b "$eml_number" '{kind: "documents", docNumbers: [$a, $b]}')" \
+  | jq -r '.id // empty' || true)
+check "a reindex of the two started" grep -Eq '^[0-9]+$' <<<"$REINDEX"
+[ "$FAILED" = 0 ] || exit 1
 
-check "$DOCX_TOKEN found" found "$DOCX_TOKEN" "$docx_id"
-check "$EML_TOKEN found" found "$EML_TOKEN" "$eml_id"
+check "$DOCX_TOKEN found" found "$DOCX_TOKEN" "$docx_number"
+check "$EML_TOKEN found" found "$EML_TOKEN" "$eml_number"
 
 finish

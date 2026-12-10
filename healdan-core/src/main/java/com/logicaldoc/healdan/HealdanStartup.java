@@ -19,6 +19,7 @@ import com.logicaldoc.healdan.email.EmailIndexWorker;
 import com.logicaldoc.healdan.preview.PreviewWorker;
 import com.logicaldoc.healdan.seed.SeedRunner;
 import com.logicaldoc.healdan.signin.AdminSignInAlert;
+import com.logicaldoc.healdan.web.FixedSettings;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.annotation.PostConstruct;
@@ -79,14 +80,16 @@ public class HealdanStartup implements SmartInitializingSingleton {
 	}
 
 	/**
-	 * Migrates and seeds, then attaches the error capture and fills the parsers, on the starting thread while
-	 * Spring makes its beans. A seed's store can have CE finish it on a pool thread, as a new template's does
+	 * Migrates and seeds, then fixes the settings Healdan keeps ({@link FixedSettings}), attaches the error capture
+	 * and fills the parsers, on the starting thread while Spring makes its beans, before the workers, CE's scheduler
+	 * and any request. A seed's store can have CE finish it on a pool thread, as a new template's does
 	 * ({@code HibernateTemplateDAO.storeAclAsync}): such a thread may ask only for beans already made.
 	 */
 	@PostConstruct
 	void prepare() {
 		prepared = run();
 		if (prepared) {
+			FixedSettings.apply();
 			captureErrors();
 			fillParsers();
 		}
@@ -113,8 +116,9 @@ public class HealdanStartup implements SmartInitializingSingleton {
 	 */
 	/*
 	 * Only when the migrations and seeds ran. Tests build the context before the
-	 * schema exists, so for them run() returns false, no thread starts and the
-	 * parsers fill on first use, as in CE.
+	 * schema exists, so for them run() returns false, no thread starts, the
+	 * parsers fill on first use, as in CE, and the settings stay as the test's
+	 * context.properties has them (the channel tests drive CE's web services).
 	 */
 	@Override
 	public void afterSingletonsInstantiated() {

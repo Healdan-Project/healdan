@@ -24,7 +24,7 @@ Workspace Templates' [Deleted tab](../../workspace-templates/#deleted-templates)
 | Deleted documents | documents in the Trash, and who deleted them. Filter it by who deleted them and by folder | right-click one to **Restore** it, or **Permanently Delete** it |
 | Deleted folders | folders in the Trash, and who deleted them | right-click one to restore it |
 | Tickets | the download links people have made to share documents, with how often each was used | right-click one to disable it, set a password on it, or open its document |
-| API Calls | the web service calls recorded, when recording is on. See [Recording Calls](../webdav-cmis-and-web-services/#recording-calls) | print it |
+| API Calls | the calls to LogicalDOC's web services recorded before they went. Nothing is recorded now, and the calls recorded before stay in the report, as nothing ages them out any more: see [WebDAV, CMIS and Web Services](../webdav-cmis-and-web-services/) | print it |
 
 A restored document or folder has to go back into a matter's folder, as it does from the Trash.
 

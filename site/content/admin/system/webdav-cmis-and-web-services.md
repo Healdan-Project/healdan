@@ -3,75 +3,59 @@ title: WebDAV, CMIS and Web Services
 weight: 5
 ---
 
-Besides the web page and Healdan's own [API](../../../developer/api/), LogicalDOC has three other ways in: WebDAV,
-CMIS, and its REST web services. They're set under **Administration → Settings → Protocols**, one tab each. All
-three are on to begin with.
+Since December 2026, Healdan has no WebDAV, no CMIS and none of LogicalDOC's web services. LogicalDOC's SOAP services
+went first, in November 2026, and its REST web services, WebDAV and CMIS followed. The apps and Healdan's own
+[API](../../../developer/api/) are the ways in now.
 
-Healdan doesn't offer LogicalDOC's SOAP web services. A SOAP call, or a request for a service's WSDL such as
-`https://healdan.example/services/Auth?wsdl`, finds no service: it answers `404 Not Found`, or `302` while the web
-services are turned off.
+## What Their Addresses Answer
 
-## Their Addresses
+For a server at `https://healdan.example`, every address under these answers `404 Not Found`, with nothing in it:
 
-For a server at `https://healdan.example`:
+| What it was | Its address, and everything under it |
+|---|---|
+| WebDAV | `https://healdan.example/webdav` |
+| CMIS 1.0, AtomPub binding | `https://healdan.example/service/cmis` |
+| LogicalDOC's REST and SOAP web services | `https://healdan.example/services` |
 
-| Protocol | Address | Signs in with |
+It's the same signed in or signed out, with a password, a LogicalDOC API key or a device token, and however the
+address is spelt. None of them asks for a password, so a WebDAV drive or a CMIS client that tries to connect is told
+the address isn't there, not that its password is wrong. No setting brings them back, whatever `context.properties`
+says.
+
+## What to Use Instead
+
+| What you did with them | Use |
+|---|---|
+| Opened and saved documents in Word, Excel, PowerPoint or LibreOffice from a WebDAV drive | the [Healdan Helper](../../../user/office/), which checks a document out, opens it in its app and files each save |
+| Browsed, uploaded and downloaded from a WebDAV drive or a CMIS client | the User app, at `/app/`, which takes files dropped on a folder |
+| Ran a script or a program against `/services/rest` | Healdan's [API](../../../developer/api/), under `/api/v1`. It speaks Healdan's words, not LogicalDOC's, so a script written for the REST web services is written again for it |
+| Saved scans from a scanner over WebDAV | nothing in Healdan takes its place: save the scans on a computer, then file them in the User app |
+
+Notes on documents have no way in but the Classic Interface now, so only administrators read or write them. The REST
+web services were the last way anyone else had.
+
+## In the Classic Interface
+
+**Administration → Settings → Protocols** is still there while administrators can open the Classic Interface, with
+**Enabled** cleared on each of its tabs. Ticking one does nothing: the addresses answer `404` whatever it says, and
+Healdan clears it again at the next start. The **API Calls** report, under **Administration → Reports**, lists only the
+calls recorded before the web services went.
+
+## Settings Healdan Sets at Every Start
+
+Healdan sets these of LogicalDOC's settings at every start, whatever `context.properties` holds:
+
+| Setting | Healdan sets it to | So that |
 |---|---|---|
-| WebDAV | `https://healdan.example/webdav/store` | a username and password |
-| CMIS 1.0, AtomPub binding | `https://healdan.example/service/cmis` | a username and password |
-| REST web services | `https://healdan.example/services/rest` | a username and password, or a LogicalDOC API key |
+| `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | the **Protocols** screen says what's true |
+| `default.anonymous.enabled`, any other tenant's `anonymous.enabled`, and a bare `anonymous.enabled` | `false` | nobody signs in anonymously. An old link that signed in anonymously goes to the sign-in page |
+| `security.geolocation.enabled` | `false` | LogicalDOC doesn't look up where a sign-in came from |
+| `default.history.events` | `all` | LogicalDOC's history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it. The Classic Interface's **Administration → Settings → Auditing** can still narrow it, until the next start puts it back, and the Audit Trail misses what isn't recorded meanwhile |
 
-Each tab shows its address as your server has it.
+A start that changes any of them logs one line, beginning `Set the settings Healdan fixes:`, that names them. A start
+with nothing to change logs nothing. A setting that `context-override.properties` sets otherwise is logged as a
+warning, naming it, as Healdan can't change that file: remove it there. If Healdan can't write `context.properties`,
+the app stops as it starts.
 
-## Turning One Off
-
-Clear the tab's **Enabled** and click **Save**. If nobody at your firm uses a protocol, turn it off: it's one less
-way in. The change takes effect at once, though the screen says the application has to be restarted.
-
-## The Other Settings
-
-| Tab | Setting | What it does |
-|---|---|---|
-| Web Service | Enable Basic Authentication | lets each web service call sign in with a username and password. On to begin with |
-| Web Service | Record calls, Record calls payload | keeps a record of each call, and of what it sent. Off to begin with. See [Recording Calls](#recording-calls) |
-| Web Service | Time to live | how many days a recorded call is kept. 90 to begin with |
-| CMIS | Changelog | lets CMIS clients ask what has changed since they last looked. On to begin with |
-| CMIS | Max items | the most items one CMIS answer lists. 200 to begin with |
-| WebDAV | Depth | how many folder levels one WebDAV listing goes down. 1 to begin with |
-| WebDAV | Use cache | keeps folder sizes in memory, for WebDAV listings. On to begin with |
-
-## Recording Calls
-
-To see the web service calls in the **API Calls** tab and the [API Calls report](../reports/), two switches must
-be on:
-
-1. **Record calls**, on the **Web Service** tab;
-2. **Save API calls** for the **Default** run level, on the **Run level** tab of **Administration → System →
-   General**. It's off to begin with.
-
-Calls to Healdan's own API aren't recorded there.
-
-## Healdan's Rules Apply on Every Route
-
-Whichever way a change comes in, Healdan checks it as it checks the web page's:
-
-- **Documents go only inside a matter's folders,** and only admins change a workspace's top-level folders. See
-  [Top-Level Folders](../../top-level-folders/).
-- **Permissions are checked on everything a request touches,** not only the folder it names: deleting or copying a
-  folder needs the permission on each document and folder inside it.
-- **The sign-in throttle** counts wrong passwords on WebDAV, CMIS and the web services as it does on the sign-in
-  page. See [the sign-in throttle](../../healdan-settings/#the-sign-in-throttle).
-
-## Device Tokens Work Only in the API
-
-The Healdan Helper signs in to Healdan's own API, under `/api`, and keeps a device token instead of the password.
-WebDAV, CMIS and the web services refuse a device token. The other way round, once a device has signed in, the API
-takes nothing but its device token: not a LogicalDOC API key, a password on each request, or the web page's
-session. A LogicalDOC API key, which each person makes under **Account** in the top bar, **Security → API Keys**,
-works only in the REST web services.
-
-## WebDAV and Office Apps
-
-LogicalDOC's WebDAV can't lock a file the way Word, LibreOffice and macOS's Finder expect. Expect them to open
-documents read-only, or to fail to save. To edit documents in LibreOffice, Word, Excel or PowerPoint on a Mac, use the
-[Healdan Helper](../../../user/office/).
+Anonymous sign-in switched back on in the Classic Interface, on the **Anonymous** tab of **Administration → Access
+Control → Security**, lasts only until the next restart.
