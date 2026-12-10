@@ -74,7 +74,7 @@ Healdan's version and the installation ID.
 | Tab | What it shows |
 |---|---|
 | General | how much disk space each part of the repository takes, how many documents and pages are indexed, waiting or in the Trash, and how many folders there are. The [Statistics Collector](../scheduled-tasks/) counts them every 12 hours: **Last update** says when, and a new install shows nothing until it has first run |
-| Sessions | everyone signed in to the web page or the web services, with when they signed in |
+| Sessions | everyone signed in to the web page or the web services, with when they signed in. The Admin app's [Signed In](../../monitoring/signed-in/) lists them too |
 | Plugins | the parts Healdan is built from, with their versions, as About's **Parts** tab lists them |
 | Run level | which of LogicalDOC's features run, such as saving history and running tasks. Leave it on **Default** |
 | Log | the server's log, `dms.log`, with **Download the logs**, and the level each part of the server logs at |
@@ -116,9 +116,10 @@ closes every session they have open, those on the **Sessions** tab among them, a
 through Healdan's API, such as their Healdan Helper. They can sign in again straight away: to keep them out, disable
 them there. See [Sign Out Everywhere](../../users-and-groups/#sign-out-everywhere).
 
-To end one session alone, right-click it on the **Sessions** tab and choose **Kill**. Its person is signed out of it at
-once. That doesn't sign out a device signed in through Healdan's API: see
-[Healdan Settings](../../healdan-settings/#device-sign-ins) for that.
+To end one session alone, use **Sign Out** on its row of the Admin app's [Signed In](../../monitoring/signed-in/),
+under **Monitoring**. For a device signed in through Healdan's API, such as a Healdan Helper, it revokes the device's
+sign-in too, so it doesn't open a new session at its next call. The **Sessions** tab's **Kill**, on a session's
+right-click menu, still ends a session, but doesn't sign out a device.
 
 ## Updates and Patches
 

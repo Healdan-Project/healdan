@@ -66,8 +66,9 @@ with it. Every document that comes back is queued for indexing, so search finds 
   [Removing a Backend](../storage-backends/removing-a-backend/).
 - **A workspace template, or a folder deleted from one,** is listed like any other item, but the API restores only
   into Stores, so its restore is `409 place-gone`, and the folders the User app then offers are matters and their
-  folders, never the Templates Store or a template. An administrator restores them in the Classic Interface, below:
-  see [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template).
+  folders, never the Templates Store or a template. An administrator restores a template from Workspace Templates'
+  [Deleted tab](../workspace-templates/#deleted-templates) in the Admin app, and a template's folder in the Classic
+  Interface, below: see [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template).
 
 ### In the Classic Interface
 

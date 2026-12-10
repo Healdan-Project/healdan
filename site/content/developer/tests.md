@@ -1369,6 +1369,19 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     midway: the sign-in part reset, or set back to the level it found, and Indexing's settings written back whole. A
     stack whose time limit is stored at 0, which no save takes back, skips the Indexing test. It passes run after run
     on one stack, in either browser.
+  - `admin-checked-out.spec.ts` walks Stage 2's Checked Out, Signed In and Deleted Templates (Admin app Stage 2 spec
+    §7.10 to §7.12), as `admin` beside `webuser`, each in a browser context of the spec's own. `webuser` checks out a
+    text file of the run's own (filed through the API into a folder of the run's own in `E2E`) on the User app's web
+    page; `admin` opens **Checked Out** from **Monitoring**, finds the row through the address's person filter, held by
+    **The browser**, its person linking to their page, and **Release…** asks in the person page's words and frees it,
+    which the API and the User app's **Check Out** then show. Next `webuser` signs in once more, in a second context,
+    and the key that sign-in adds to `GET /v1/admin/sessions` finds its row on **Signed In** (by `data-row-key`); the
+    admin's own row says **You** with no **Sign Out**; **Sign Out** asks, the row goes, only that key leaves the list,
+    and the second page's reload lands on `/signin/`, while the first `webuser` page stays signed in. Last, a template
+    of the run's own, made through the admin API, is deleted from its page, whose question points to the **Deleted**
+    tab, found there and restored, and is back on the **Templates** tab. `afterAll` releases the check-out as `admin`
+    and deletes the template again if it's live, each step on its own whatever the run got to, and revokes the device
+    token it filed with. A delete only moves the template to the Trash, so it stays there, one per browser per run.
   - `admin-storage.spec.ts` walks Phase 3's Storage screens (Admin app spec §8.6). As `admin`, with names of its own
     run, it finds `Smoke Garage` reachable on the Backends list, with its page and the storage settings and their
     limits, which it only reads: none of its requests there writes, and a value outside a setting's limits is said

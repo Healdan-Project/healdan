@@ -1495,8 +1495,9 @@ Beside `401` and the two `403`s above, these are the only problems the admin rou
 routes' two (see [Storage](#storage)): `503 storage-unavailable`, on a server without Healdan's storage module, after a
 body that isn't the JSON expected and before anything else, and `409 secret-key-missing`, which a sign-in provider's
 save answers too; the Sign-In routes' `409 provider-linked` and `409 not-linked` (see [Sign-In](#sign-in)); the
-Settings routes' `409 email-not-set-up` and `500 settings-not-saved` (see [Settings](#settings)); and Try Again's
-`503 storage-unreachable` (see [Search Index](#search-index)). A create that loses a
+Settings routes' `409 email-not-set-up` and `500 settings-not-saved` (see [Settings](#settings)); Sign Out's
+`409 own-session` (see [Monitoring](#monitoring)); and Try Again's `503 storage-unreachable` (see
+[Search Index](#search-index)). A create that loses a
 race for its number, of two creates of one client number, or of one number in one client's matters, at the same
 moment, is answered as a number already used, `409 refused` with the same sentence: the database's unique index
 refuses the second, and the server asks the number's check again once the first has committed.
@@ -1711,9 +1712,19 @@ through the routes above, and its name is checked as a folder's is (`FolderName`
   `409 refused`; changing only the case of its own works. Recorded as `template.renamed`.
 - **`DELETE /v1/admin/templates/{id}`** moves the template, with its folders and search folders, to the caller's Trash
   and answers `DeletedFolder`, as a folder's delete does. The User app's Trash lists it, but answers its restore
-  `409 place-gone`, and an administrator restores it in the Classic Interface. Matters made from it are unchanged,
-  with `template` null from then on, and New Matter no longer offers it. Recorded as `template.deleted`, straight
-  after.
+  `409 place-gone`: the two routes below list and restore it. Matters made from it are unchanged, with `template` null
+  from then on, and New Matter no longer offers it. Recorded as `template.deleted`, straight after.
+- **`GET /v1/admin/templates/deleted`** is the templates in the Trash, everyone's, deleted or removed from it and not
+  destroyed yet, the most recently deleted first, as a plain array (`DeletedTemplate`): `trashItemId`, the Trash item
+  the restore takes; `id`, the template's; `name`; `state`, `deleted` or `removed`; `folders`, as many as it held when
+  it was deleted; `deletedAt`; `deletedBy` (`{ "id", "username", "name" }`, or null where the server's data doesn't
+  say or the account has gone); and `removedAt` and `destroyAfter`, the night the nightly job destroys it, both null
+  unless it's `removed`. One removed for longer than Removed Items Kept isn't listed.
+- **`POST /v1/admin/templates/deleted/{trashItemId}/restore`** takes no body, puts the template back in the Templates
+  Store with what its delete took, and answers the template as `GET /v1/admin/templates/{id}` does. A Trash item the
+  list doesn't give now (not a template's, already restored or destroyed, or unknown) is `404`; a name a folder in the
+  Templates Store has now, in any case, is `409 refused` ("Another template is called Litigation."), as Healdan's
+  rules are. Recorded as `template.restored`, inside the restore.
 - **`GET /v1/admin/templates/{id}/problems`** is what New Matter would refuse in a matter made from the template, as
   warnings, as nothing checks a template's permissions as it's edited: each a `code`, a `message` to show,
   `folderId`, `storeId`, `groupId` and `groupName`, as `MatterProblem` has them. `wider-than-parent` comes once for each
@@ -2264,9 +2275,10 @@ The routes:
 
 ### Monitoring
 
-The Monitoring area's routes, for the Errors, Server Log (with its Detail Levels), Audit Trail and Background Jobs
-screens. None takes a body
-but a schedule's and a detail level's, and none answers a problem beyond those above but a detail level's, below. A fault's message and stack, each log line and a
+The Monitoring area's routes, for the Errors, Server Log (with its Detail Levels), Audit Trail, Background Jobs,
+Checked Out and Signed In screens. None takes a body
+but a schedule's and a detail level's, and none answers a problem beyond those above but a detail level's and Sign
+Out's, below. A fault's message and stack, each log line and a
 job's error are answered as the server logged them, but for the user name and password of each URL written plainly in
 them, which are cut: `https://user:secret@host` reads `https://host`, and so does a URL that follows another's host
 directly, as in a list of hosts joined by commas. What isn't recognised stays as it was logged: a password that itself
@@ -2403,6 +2415,30 @@ changes nothing, and anything that only reads, a log's download and the export i
   at the job by its name. The Dashboard's jobs, and so the Admin app's left pane, follow each of them at their next
   read, and so do a run of one of Healdan's jobs that ends otherwise than the one before and a task's run that Run Now
   started; a task's scheduled run shows within the Dashboard's minute or two.
+- **`GET /v1/admin/checkouts`** is a page of everyone's check-outs (`CheckoutList`), each as
+  `GET /v1/admin/users/{id}/checkouts` lists a person's, with `checkedOutTo` (`{ "id", "username", "name" }`), who has
+  it checked out. Documents only locked aren't listed, nor those in the Trash. `user` keeps one person's; `matter` the
+  documents in one matter; and `olderThan`, in days of 24 hours, those checked out longer ago than that, never one whose
+  `since` is null. An id that names nobody, or no matter, keeps none. `sort` is `since` (the default), `docNumber`,
+  `title` or `checkedOutTo` (by name), and `order` `asc` (the default, so the oldest first) or `desc`; text ignores
+  case, a null `since` comes last either way, and ties go by doc #. A `sort` or `order` that isn't one of these, or a
+  negative `user`, `matter` or `olderThan`, is `400`. The Admin app releases one with the public
+  `DELETE /v1/documents/{n}/checkout`, as on a person's page.
+- **`GET /v1/admin/sessions`** is a page of the sessions open now on this server (`SessionList`), of people, not system
+  accounts: each with its `key`, `person`, `through` (`browser`, or `device` when a device token opened it or is bound
+  to it), `device` (that token's name, null for the browser), `signedIn`, `lastActive`, `address` (null where it isn't
+  known) and `own`, true for the session the caller is using. A `key` is opaque, never LogicalDOC's session id, from
+  which the id can't be worked out, and lasts while the session and the server do: a restart gives every session a new
+  one. `user` keeps one person's, and `through` one kind. `sort` is `person` (the default, by name), `through` (the
+  browser, then devices by name), `signedIn`, `lastActive` or `address`, with `order` as above; ties go by `signedIn`,
+  then `key`. A `sort`, `order` or `through` that isn't one of these, or a negative `user`, is `400`.
+- **`DELETE /v1/admin/sessions/{key}`** signs that one session out and answers `204`: a browser's session ends, so the
+  browser's next call is `401`, and a device's token is revoked, as Revoke on a person's page does, which ends every
+  session it opened. A key that names no session open now, as after the session ended or the server restarted, is
+  `404`; the caller's own session is `409 own-session` ("This is the session you're using now. Sign out from your
+  person menu instead."), but another of their own account's is signed out like anyone's. Recorded as
+  `session.signed-out` after the sign-out, aimed at the person, with what it was signed in through and, for a device,
+  its name; never the session's id or a token.
 
 ### Search Index
 
