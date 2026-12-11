@@ -156,7 +156,7 @@ public class HealdanStartListenerTest extends AbstractHealdanTestCase {
 
 	/**
 	 * A real start fixes the settings Healdan keeps ({@code FixedSettings}, Admin app Stage 2 spec section 9.3), in
-	 * the shared config every reader has: the test's config holds the web services on, as the channel tests need, and
+	 * the shared config every reader has: the test's config holds the web services on, and
 	 * {@link #putConfigBack()} puts it back
 	 */
 	@Test

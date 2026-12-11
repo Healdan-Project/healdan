@@ -736,9 +736,6 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 	}
 
 	/**
-	 * Saves a folder's ACL as CE's Security tab does
-	 */
-	/**
 	 * Stores the folder with a change, as the user: what an update of a folder
 	 * that takes its fields from the caller does (CE's SOAP update did, and
 	 * checked only RENAME first)
@@ -751,6 +748,9 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 		folderDao.store(stored, transaction);
 	}
 
+	/**
+	 * Saves a folder's ACL as CE's Security tab does
+	 */
 	private void setAcl(Folder folder, User as, FolderAccessControlEntry... entries) throws Exception {
 		Folder current = reload(folder);
 		current.setSecurityRef(null);

@@ -382,6 +382,43 @@ public class TrashRecordingTest extends AbstractRulesTestCase {
 	}
 
 	@Test
+	public void testADeleteThatStopsShortKeepsWhatItTook() throws Exception {
+		Folder tree = fx.folder(correspondence, "Short");
+		Folder sub = fx.folder(tree, "Sub");
+		Document kept = upload(tree, "kept.txt", admin);
+		Document inSub = upload(sub, "sub.txt", admin);
+		awaitAsyncWork();
+		emptyTrash();
+
+		// The tree is recorded first, then the delete takes the subfolder and stops, as CE's deleteTree does at a
+		// document that turned immutable: the after hook settles the item
+		FolderHistory transaction = folderHistory(alice);
+		HealdanHooks.get().beforeFolderDeleteTree(tree.getId(), transaction);
+		documentDao.delete(inSub.getId(), documentHistory(alice));
+		folderDao.delete(sub.getId(), folderHistory(alice));
+		HealdanHooks.get().afterFolderDeleteTree(tree.getId(), transaction);
+		assertEquals(0, folderDeleted(tree));
+		assertEquals(0, deleted(kept));
+		assertEquals(1, folderDeleted(sub));
+		assertEquals(1, deleted(inSub));
+
+		// The tree's item is gone, and what the delete did take is an item of its own
+		assertTrue(itemHolding(folder(tree)).isEmpty());
+		assertTrue(itemHolding(document(kept)).isEmpty());
+		long subItem = itemHolding(folder(sub)).orElseThrow();
+		TrashItemRow row = trash.item(subItem).orElseThrow();
+		assertEquals(sub.getId(), row.objectId());
+		assertEquals(Long.valueOf(tree.getId()), row.fromFolderId());
+		assertEquals(Long.valueOf(alice.getId()), row.deletedById());
+		assertEquals(Set.of(folder(sub), document(inSub)), members(subItem));
+		assertEquals(1, items());
+
+		// So a later delete of what stayed records an item of its own
+		recordsOnce(document(kept), () -> documentDao.delete(kept.getId(), documentHistory(alice)));
+		assertEquals(kept.getId(), trash.item(itemHolding(document(kept)).orElseThrow()).orElseThrow().objectId());
+	}
+
+	@Test
 	public void testADeleteCeRefusesRecordsNothing() throws Exception {
 		long before = items();
 

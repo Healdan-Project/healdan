@@ -13,8 +13,8 @@ import com.logicaldoc.util.spring.Context;
 /**
  * The shared {@code context.properties} as it was, to put back after a test that changes it. The test's copy carries
  * on to the next test of the run, so a test that makes a real start ({@code HealdanStartup.prepare()}, which fixes
- * the settings {@code FixedSettings} keeps) puts it back: the channel tests drive CE's web services, which
- * {@code webservice.enabled} switches off.
+ * the settings {@code FixedSettings} keeps) puts it back, so that later tests read the
+ * settings the test's file gives.
  */
 public final class ConfigSnapshot {
 

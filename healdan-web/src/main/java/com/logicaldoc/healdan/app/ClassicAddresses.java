@@ -23,18 +23,18 @@ public final class ClassicAddresses {
 	 */
 	public static final List<String> CLOSED = List.of("/frontend/*", "/data/*", "/wk-event", "/upload",
 			"/uploadresource", "/thumbnail", "/convertpdf/*", "/download-attachment", "/zip-export", "/stat", "/log",
-			"/avatar", "/legal", "/dashletcontent", "/webservicechart", "/echo", "/sessions/*", "/prev/legal.jsp",
+			"/avatar", "/legal", "/dashletcontent", "/echo", "/sessions/*", "/prev/legal.jsp",
 			"/prev/index.jsp", "/body.jsp", "/header.jsp", "/footer.jsp", "/detectmobile.jsp", "/releasecheck.jsp");
 
 	/**
 	 * What stays open to everyone, the gate never sees it: sign-in, the API and the apps, the old links, the downloads
-	 * LogicalDOC's emails link to, shared links and the viewer's page they include, the mobile apps' status pages, the
+	 * LogicalDOC's emails link to, shared links and the viewer's page they include, the
 	 * start and error pages. The web services, WebDAV and CMIS are gone (healdan-core's GoneServicesFilter). Read only
 	 * by the tests
 	 */
 	static final List<String> OPEN = List.of("/signin/*", "/login.jsp", "/j_spring_security_check", "/api/*",
 			"/app/*", "/admin/*", "/display", "/display/*", "/download", "/download/*", "/download-ticket",
-			"/prev/preview.jsp", "/android/*", "/ios/*", "/androidstatus.jsp", "/index.jsp", "/error.jsp");
+			"/prev/preview.jsp", "/index.jsp", "/error.jsp");
 
 	/** The Classic Interface's viewer, which a shared link's ticket opens to anyone */
 	static final String VIEWER = "/prev/index.jsp";

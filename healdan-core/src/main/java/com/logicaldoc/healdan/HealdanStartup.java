@@ -118,7 +118,7 @@ public class HealdanStartup implements SmartInitializingSingleton {
 	 * Only when the migrations and seeds ran. Tests build the context before the
 	 * schema exists, so for them run() returns false, no thread starts, the
 	 * parsers fill on first use, as in CE, and the settings stay as the test's
-	 * context.properties has them (the channel tests drive CE's web services).
+	 * context.properties has them.
 	 */
 	@Override
 	public void afterSingletonsInstantiated() {

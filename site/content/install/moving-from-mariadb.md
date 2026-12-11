@@ -218,7 +218,7 @@ A move of a small install, with most of the tables' lines left out:
 ```text
 [move] Source: MariaDB 11.4.13, Healdan schema version 12, time zone UTC (the server's, +00:00) ... ok
 [move] Target: PostgreSQL 18.4, empty ... ok
-[move] Schema: made as a fresh install's, by LogicalDOC's scripts and Healdan's migrations to version 13 (80 tables) ... ok
+[move] Schema: made as a fresh install's, by LogicalDOC's scripts and Healdan's migrations to version 13 (79 tables) ... ok
 [move] Copying 77 tables ...
 [move]   hd_admin_event: 4 rows
 [move]   hd_api_token: 1 row

@@ -869,6 +869,12 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                     .collect(Collectors.toMap(Tenant::getId, Tenant::getName));
             tenants.put(Tenant.SYSTEM_ID, "system");
 
+            // Healdan: a database made since the build left LogicalDOC's webservice plugin out has no
+            // ld_webservicecall (Healdan-Project/healdan#385), so the report lists nothing there
+            if (dao.queryForLong(
+                    "select count(*) from information_schema.tables where lower(table_name) = 'ld_webservicecall'") == 0)
+                return new ArrayList<>();
+
             // Search in the document/folder history
             StringBuilder query = new StringBuilder(
                     "select ld_username, ld_date, ld_path, ld_sessionid, ld_userid, ld_ip as ip, ld_userlogin, ld_comment, ld_device, ld_geolocation, ld_protocol, ld_tenantId, ld_keylabel, ld_impersonator from ld_webservicecall where 1 = 1 ");

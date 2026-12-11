@@ -257,7 +257,7 @@ The document and folder details panels show only with menu `1685` (`Menu.DETAILS
 
 ### 4.1 REST
 
-- **Healdan's own API.** M2 added a JSON API at `/api/v1` (`healdan-api`), with device tokens that work only there, for Healdan's new clients. It's described by `healdan-api/src/main/resources/healdan/api/openapi.yaml`; see the [M2 spec](../superpowers/specs/2026-10-23-m2-api-foundation-design.md) and the docs site's Developer Guide, API page. **Healdan removed CE's REST on 2026-12-10** (Admin app Stage 2 spec §9.1): `healdan-core`'s `RestRemover` removes its `jaxrs:server` definitions before any is made, and `GoneServicesFilter` answers every address under `/services` `404`. So the REST bullets below (where it lives, its operations, SOAP, `/services/rest/**`'s authentication and Basic, OpenAPI, what the GUI uses that REST lacks) describe code that ships but nothing reaches. The session, key, push and servlet bullets still hold.
+- **Healdan's own API.** M2 added a JSON API at `/api/v1` (`healdan-api`), with device tokens that work only there, for Healdan's new clients. It's described by `healdan-api/src/main/resources/healdan/api/openapi.yaml`; see the [M2 spec](../superpowers/specs/2026-10-23-m2-api-foundation-design.md) and the docs site's Developer Guide, API page. **Healdan removed CE's REST on 2026-12-10** (Admin app Stage 2 spec §9.1): `healdan-core`'s `GoneServicesFilter` answers every address under `/services` `404`, and since Healdan-Project/healdan#385 the build leaves `logicaldoc-webservice` out of the WAR. So the REST bullets below (where it lives, its operations, SOAP, `/services/rest/**`'s authentication and Basic, OpenAPI, what the GUI uses that REST lacks) describe code that stays in the repository but isn't built or shipped. The session, key, push and servlet bullets still hold.
 - **Where it lives.**
   - Interfaces: `logicaldoc-webservice/.../rest/*.java`.
   - Implementations: `rest/endpoint/Rest*Service`, each extending its `Soap*Service`.
@@ -300,7 +300,7 @@ The document and folder details panels show only with menu `1685` (`Menu.DETAILS
 
 ### 4.2 WebDAV and CMIS
 
-**Healdan removed both on 2026-12-10** (Admin app Stage 2 spec §9.1): `healdan-core`'s `GoneServicesFilter` answers every address under `/webdav` and `/service/cmis` `404` before their servlets run, and `FixedSettings` sets `webdav.enabled` and `cmis.enabled` false at each start. What follows is CE's code, which still ships.
+**Healdan removed both on 2026-12-10** (Admin app Stage 2 spec §9.1): `healdan-core`'s `GoneServicesFilter` answers every address under `/webdav` and `/service/cmis` `404` before their servlets run, and `FixedSettings` sets `webdav.enabled` and `cmis.enabled` false at each start. What follows is CE's code, which stays in the repository but, since Healdan-Project/healdan#385, isn't built or shipped.
 
 - **WebDAV** (`logicaldoc-webdav`, Jackrabbit, `/webdav/*`).
   - Basic auth.

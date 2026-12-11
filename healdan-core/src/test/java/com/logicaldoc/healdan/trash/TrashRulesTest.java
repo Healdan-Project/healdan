@@ -14,6 +14,7 @@ import java.util.Set;
 
 import org.junit.Test;
 
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentManager;
@@ -27,6 +28,7 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.util.CacheEvictor;
 
@@ -102,6 +104,30 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 
 		// The admin needs no permission, and meets the check-out
 		assertRefused(TrashRules.CHECKED_OUT, () -> folderDao.deleteTree(cases.getId(), folderHistory(admin)));
+	}
+
+	@Test
+	public void testFolderDeleteChecksEveryUser() throws Exception {
+		// Alice may delete Old, but only reads Sealed inside it
+		Folder old = fx.folder(correspondence, "Old");
+		Folder sealed = fx.folder(old, "Sealed");
+		setAcl(sealed, ace(lawyers, Permission.READ));
+		awaitAsyncWork();
+
+		assertRefused(DELETE_TREE, () -> folderDao.deleteTree(old.getId(), folderHistory(alice)));
+
+		// The system user is checked as any user: it has no grant here
+		User system = UserDAO.get().findByUsername("_system");
+		assertRefused(DELETE_TREE, () -> folderDao.deleteTree(old.getId(), folderHistory(system)));
+
+		// Without a user there's nothing to check, and CE refuses the delete itself
+		assertRefused("CE's refusal", e -> {
+			assertTrue(e.toString(), e instanceof PersistenceException);
+			assertNull(e.toString(), ruleIn(e));
+		}, () -> folderDao.deleteTree(old.getId(), folderHistory(null)));
+
+		allowed(() -> folderDao.deleteTree(old.getId(), folderHistory(admin)));
+		assertNull(folderDao.findById(sealed.getId()));
 	}
 
 	@Test

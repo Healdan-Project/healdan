@@ -193,14 +193,12 @@ public class ClassicAddressesTest {
 		return patterns;
 	}
 
-	/** @return the JSPs the WAR serves, as addresses: the GWT module's war folder, and each module's webapp folder */
+	/** @return the JSPs the WAR serves, as addresses: the GWT module's war folder, and each built module's webapp folder */
 	private static List<String> jsps() throws IOException {
 		List<Path> roots = new ArrayList<>();
 		roots.add(ROOT.resolve("logicaldoc-gui/war"));
-		try (Stream<Path> modules = Files.list(ROOT)) {
-			modules.filter(m -> m.getFileName().toString().startsWith("logicaldoc-"))
-					.map(m -> m.resolve("src/main/webapp")).filter(Files::isDirectory).forEach(roots::add);
-		}
+		modules("logicaldoc-").stream().map(m -> m.resolve("src/main/webapp")).filter(Files::isDirectory)
+				.forEach(roots::add);
 		List<String> addresses = new ArrayList<>();
 		for (Path root : roots) {
 			try (Stream<Path> files = Files.walk(root)) {
@@ -212,16 +210,30 @@ public class ClassicAddressesTest {
 		return addresses;
 	}
 
+	/**
+	 * @return the folders of the modules the root POM builds whose names start with the prefix. A module the build
+	 *         leaves out (WebDAV, CMIS, LogicalDOC's web services and mobile pages, Healdan-Project/healdan#385) keeps
+	 *         its folder, but the WAR has none of its addresses
+	 */
+	private static List<Path> modules(String modulePrefix) throws IOException {
+		List<Path> modules = new ArrayList<>();
+		Matcher module = Pattern.compile("<module>\\s*([^<\\s]+)\\s*</module>")
+				.matcher(Files.readString(ROOT.resolve("pom.xml"), StandardCharsets.UTF_8));
+		while (module.find())
+			if (module.group(1).startsWith(modulePrefix))
+				modules.add(ROOT.resolve(module.group(1)));
+		assertFalse("the root POM builds no " + modulePrefix + " module", modules.isEmpty());
+		return modules;
+	}
+
 	private static List<Path> javaSources(String modulePrefix) throws IOException {
 		List<Path> sources = new ArrayList<>();
-		try (Stream<Path> modules = Files.list(ROOT)) {
-			for (Path module : modules.filter(m -> m.getFileName().toString().startsWith(modulePrefix)).toList()) {
-				Path main = module.resolve("src/main/java");
-				if (!Files.isDirectory(main))
-					continue;
-				try (Stream<Path> files = Files.walk(main)) {
-					files.filter(f -> f.toString().endsWith(".java")).forEach(sources::add);
-				}
+		for (Path module : modules(modulePrefix)) {
+			Path main = module.resolve("src/main/java");
+			if (!Files.isDirectory(main))
+				continue;
+			try (Stream<Path> files = Files.walk(main)) {
+				files.filter(f -> f.toString().endsWith(".java")).forEach(sources::add);
 			}
 		}
 		assertFalse(modulePrefix + " has no sources", sources.isEmpty());

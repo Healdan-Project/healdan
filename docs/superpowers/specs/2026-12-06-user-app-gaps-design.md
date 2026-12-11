@@ -477,7 +477,7 @@ A Healdan filter (`@WebFilter`, in `healdan-web`), on:
 |---|---|
 | `/frontend.jsp` | `302` to `/app/`. A link that names a document or folder has already gone to the app (`OldLinkFilter`); the two filters' order isn't given, so either the redirect lives in one filter or each leaves the other's cases alone. |
 | `/frontend/*` (every GWT service, Healdan's own `/frontend/healdan*`, the module's files), `/data/*`, `/wk-event` | `403` |
-| **(D22)** `/upload`, `/uploadresource`, `/thumbnail`, `/convertpdf/*`, `/download-attachment`, `/zip-export`, `/stat`, `/log`, `/avatar`, `/legal`, `/dashletcontent`, `/webservicechart`, `/echo`, `/sessions/*`, `/prev/legal.jsp`, and `/prev/index.jsp` without a `ticketId` (the Classic Interface's own viewer; with one it is a shared link's page) | `403` |
+| **(D22)** `/upload`, `/uploadresource`, `/thumbnail`, `/convertpdf/*`, `/download-attachment`, `/zip-export`, `/stat`, `/log`, `/avatar`, `/legal`, `/dashletcontent`, `/echo`, `/sessions/*`, `/prev/legal.jsp`, and `/prev/index.jsp` without a `ticketId` (the Classic Interface's own viewer; with one it is a shared link's page) | `403` |
 | The fragments the Classic Interface's pages include, which a request can still name: `/body.jsp`, `/header.jsp`, `/footer.jsp`, `/detectmobile.jsp`, and `/releasecheck.jsp` (its page after an upgrade); found by §10.3's check | `403` |
 | `/mobile.jsp`, `/mobile/*` (LogicalDOC's mobile GUI) | `302` to `/app/` |
 
@@ -495,8 +495,7 @@ own session.
 `/signin/*`, `/login.jsp` (which goes to `/signin/`) and `/j_spring_security_check`; `/api/*`; `/app/*` and
 `/admin/*` (which has its own gate); `/display` (old links); `/download` and `/download/*` (the links in
 LogicalDOC's notification emails, which check Download themselves); `/download-ticket` and a ticket's `/prev/*`
-(shared links), with the viewer's static files under `/prev/` and the page both viewers include, `/prev/preview.jsp`; `/services/*`, `/webdav/*`, `/service/cmis/*`; the mobile apps' status
-pages (`android/`, `ios/`, `androidstatus.jsp`); `/index.jsp`; `/error.jsp` (the WAR's error page); and static files. `/setup*` is already refused to
+(shared links), with the viewer's static files under `/prev/` and the page both viewers include, `/prev/preview.jsp`; `/services/*`, `/webdav/*`, `/service/cmis/*`; `/index.jsp`; `/error.jsp` (the WAR's error page); and static files. `/setup*` is already refused to
 everyone by the image.
 
 *Note, 2026-12-10:* the Admin app's Stage 2 removed WebDAV, CMIS and LogicalDOC's web services ([spec](2026-12-08-admin-stage-2-design.md) §9). `/services/*`, `/webdav/*` and `/service/cmis/*` no longer stay open: `healdan-core`'s `GoneServicesFilter` answers them `404` for everyone, and `ClassicAddresses` lists them as `ALREADY_REFUSED`.

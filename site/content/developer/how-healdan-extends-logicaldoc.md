@@ -1339,7 +1339,7 @@ whatever `context.properties` says, and no setting brings them back.
 - **The build leaves them out.** The root `pom.xml` doesn't list `logicaldoc-webservice`,
   `logicaldoc-webservicedoc`, `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android` or `logicaldoc-ios`, and
   `logicaldoc-webapp/pom.xml` copies none of their plugin zips into the WAR, whose `web.xml` no longer names
-  OpenCMIS's listener or their servlets. Those are the three upstream files this edits. The folders stay, as deleting upstream's files would conflict at every sync, but nothing compiles or tests
+  OpenCMIS's listener or their servlets. Those are three of the upstream files this edits; the fourth is the API Calls report's check, below. The folders stay, as deleting upstream's files would conflict at every sync, but nothing compiles or tests
   them, so Healdan's earlier edits inside them no longer run anywhere.
   - Jakarta OpenCMIS, Jackrabbit, JCR, CXF's SOAP front end and its WSDL and policy modules, Swagger's annotations
     and the JAX-WS APIs left the WAR with them.
@@ -1353,7 +1353,8 @@ whatever `context.properties` says, and no setting brings them back.
     and `DbInitPlanTest` that no script makes `ld_webservicecall`.
   - An install made before this keeps what the plugins left behind: their install markers, their loggers in
     `log.xml`, their settings and the table `ld_webservicecall`. Nothing uses them. A fresh install has no such
-    table, which the Classic Interface's API Calls report reads.
+    table, so the Classic Interface's API Calls report, which reads it, lists nothing there
+    (`SystemServiceImpl.searchApiCalls` looks for the table first, a fourth upstream edit).
 - **`GoneServicesFilter`** (`@WebFilter`, on `/*` for `REQUEST` and `FORWARD`, in `healdan-core`'s `web` package)
   answers those addresses. Without it, a signed-in person would get the User app's page there, and a signed-out one
   `401` from Spring Security, whose configuration still has WebDAV's and CMIS's chains.
@@ -1377,7 +1378,9 @@ whatever `context.properties` says, and no setting brings them back.
   `default.history.events` `all`. It writes `context.properties` once,
   through LogicalDOC's shared `ContextProperties`, only when one of them changes, and logs one info line naming them. A
   key `context-override.properties` sets otherwise is a warning, as Healdan can't change that file, and a failed write
-  stops the start (`FixedSettingsTest`). The switches don't decide whether the services answer, as there are none; turning them off keeps the
-  Classic Interface's Protocols screen, and upstream's code that reads them, telling the truth.
+  stops the start (`FixedSettingsTest`). The switches don't decide whether the services answer, as there are none; turning them off keeps
+  upstream's code that reads them telling the truth. The Classic Interface's Protocols screen no longer shows them:
+  the plugins declared the features its web services panel and its WebDAV and CMIS tabs need (`Feature_58`,
+  `Feature_59`, `Feature_29`), so the panel says the feature is disabled and the tabs aren't drawn.
 - **`test-api.sh`** checks the three answer `404` in the image, by several spellings, signed out and signed in: see
   [Tests](../tests/#docker-tests).
