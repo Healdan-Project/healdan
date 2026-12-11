@@ -144,14 +144,14 @@ public class HealdanTokenAuthenticatorTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
-	public void testApiKeysStillWork() throws Exception {
+	public void testLogicalDocApiKeysNeverSignIn() throws Exception {
 		User clerk = fx.user("clerk");
 		ApiKey key = new ApiKey(clerk.getId(), "Plain key");
 		key.setTenantId(clerk.getTenantId());
 		ApiKeyDAO.get().store(key);
 
-		Session session = SessionManager.get().newSession(key.getDecodedKey(), new Client());
-
-		assertEquals("clerk", session.getUsername());
+		// Not this authenticator's doing: CE's HealdanThrottle refuses every one before the chain (issue #390)
+		assertThrows(AuthenticationException.class,
+				() -> SessionManager.get().newSession(key.getDecodedKey(), new Client()));
 	}
 }

@@ -24,8 +24,11 @@ public class ThrottleAlertSeed implements SeedStep {
 	/** The template's subject as shipped, which Settings > Email > Messages restores */
 	public static final String SUBJECT = "$product - $I18N.get('bfadetected')";
 
-	// LoginThrottle passes one of the three, already HTML-escaped
-	public static final String BODY = """
+	/**
+	 * The body this step wrote, with a line for an API key. {@link ThrottleAlertKeyLineSeed} takes the line out, and has
+	 * the body the template has now. LoginThrottle passes one of the three, already HTML-escaped.
+	 */
+	static final String BODY = """
 			$I18N.format('bfaalert', $product)<br/><br/>
 			#if($suspectedUsername)$I18N.get('username'): <b>$suspectedUsername</b><br/>#end
 			#if($suspectedIp)$I18N.get('ipaddress'): <b>$suspectedIp</b><br/>#end

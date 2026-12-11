@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.app;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -22,6 +23,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.folder.Folder;
@@ -33,6 +35,8 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.apikey.ApiKey;
 import com.logicaldoc.core.security.apikey.ApiKeyDAO;
+import com.logicaldoc.core.security.authentication.AuthenticationException;
+import com.logicaldoc.core.security.spring.SessionFilter;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
@@ -209,38 +213,43 @@ public class ClassicGateFilterTest extends AbstractHealdanTestCase {
 			assertRefused(path, follow(path, sid, Carrier.WEB_SESSION));
 	}
 
-	// An API key's session, as LogicalDOC's REST and the old GUI's servlets find it, and the sid CE's SessionFilter
-	// leaves in the request's attribute
+	// The sid CE's SessionFilter leaves in the request's attribute counts. A LogicalDOC API key opens no session (issue
+	// #390): behind CE's session filter, as Spring Security runs it, a request that carries one, an administrator's
+	// too, reaches the gate signed out, which passes it on as it does one with no session, and LogicalDOC answers it
+	// signed out. A key that signed in again would have clerk's refused or sent to /app/, and boss's authenticated
 	@Test
-	public void aSessionFoundByAnApiKeyOrTheRequestsAttributeCounts() throws Exception {
-		ApiKey clerkKey = new ApiKey(clerk.getId(), "Script");
-		clerkKey.setTenantId(clerk.getTenantId());
-		ApiKeyDAO.get().store(clerkKey);
-		Session byKey = SessionManager.get().newSession(clerkKey.getDecodedKey(),
-				new Client("web", "127.0.0.1", "localhost"));
-		assertEquals("clerk", byKey.getUsername());
-		ApiKey bossKey = new ApiKey(boss.getId(), "Script");
-		bossKey.setTenantId(boss.getTenantId());
-		ApiKeyDAO.get().store(bossKey);
-		SessionManager.get().newSession(bossKey.getDecodedKey(), new Client("web", "127.0.0.1", "localhost"));
+	public void aSessionFoundByTheRequestsAttributeCountsAndAnApiKeyOpensNone() throws Exception {
+		List<ApiKey> keys = new ArrayList<>();
+		for (User owner : List.of(clerk, boss)) {
+			ApiKey key = new ApiKey(owner.getId(), "Script");
+			key.setTenantId(owner.getTenantId());
+			ApiKeyDAO.get().store(key);
+			assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(key.getDecodedKey(),
+					new Client("web", "127.0.0.1", "localhost")));
+			keys.add(key);
+		}
+
+		for (String address : new String[] { "/frontend/document", "/data/documents.xml", "/upload", "/frontend.jsp" })
+			for (ApiKey key : keys) {
+				String what = "key of " + key.getUserId() + " " + address;
+				MockHttpServletRequest keyed = request("GET", address, null, null);
+				keyed.addHeader(SessionManager.HEADER_APIKEY, key.getDecodedKey());
+				SecurityContextHolder.clearContext();
+				try {
+					assertPassed(what, through(keyed, new SessionFilter(), gate));
+					assertNull(what, SecurityContextHolder.getContext().getAuthentication());
+				} finally {
+					SecurityContextHolder.clearContext();
+				}
+				assertNull(what, keyed.getAttribute(SessionManager.PARAM_SID));
+				assertNull(what, SessionManager.get().getSessionId(keyed));
+			}
 
 		for (String address : new String[] { "/frontend/document", "/data/documents.xml", "/upload" }) {
-			MockHttpServletRequest clerks = request("GET", address, null, null);
-			clerks.addHeader(SessionManager.HEADER_APIKEY, clerkKey.getDecodedKey());
-			assertRefused("clerk's key " + address, through(clerks, gate));
-			assertNull(address, clerks.getSession(false));
-
-			MockHttpServletRequest bosses = request("GET", address, null, null);
-			bosses.addHeader(SessionManager.HEADER_APIKEY, bossKey.getDecodedKey());
-			assertPassed("boss's key " + address, through(bosses, gate));
-
 			MockHttpServletRequest attribute = request("GET", address, null, null);
 			attribute.setAttribute(SessionManager.PARAM_SID, open("clerk").getSid());
 			assertRefused("attribute " + address, through(attribute, gate));
 		}
-		MockHttpServletRequest page = request("GET", "/frontend.jsp", null, null);
-		page.addHeader(SessionManager.HEADER_APIKEY, clerkKey.getDecodedKey());
-		assertEquals("/app/", through(page, gate).getRedirectedUrl());
 	}
 
 	// CE's CacheControlFilter has set its own header by the time the gate runs: the gate's replaces it

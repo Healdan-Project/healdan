@@ -21,7 +21,6 @@ import com.logicaldoc.core.security.authentication.UnconfirmedLegalsException;
 import com.logicaldoc.core.security.user.HibernateUserDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
-import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.core.sequence.Sequence;
 import com.logicaldoc.core.sequence.SequenceDAO;
 import com.logicaldoc.util.config.ContextProperties;
@@ -30,15 +29,15 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * How {@link SessionManager#newSession} runs CE's {@link LoginThrottle} on
- * every sign-in route (M2 spec section 5.7), and refuses there the API keys of
- * accounts that sign in through a provider (M4 spec section 7.3). A right
+ * every sign-in route (M2 spec section 5.7), and refuses there every
+ * LogicalDOC API key (issue #390). A right
  * password that has to change, or whose account has legals to confirm, isn't
  * counted, and a new password clears its username's count (the spec of
  * 2026-11-13 on passwords that have to change).
  * <p>
  * Healdan addition: lives in its own file so upstream merges don't touch it.
- * It's public for {@link #account(String)}, {@link #passwordSet(String)} and
- * {@link #isPassword(String, String)} only.
+ * It's public for {@link #account(String)}, {@link #passwordSet(String)},
+ * {@link #isPassword(String, String)} and {@link #isApiKey(String)} only.
  */
 public final class HealdanThrottle {
 
@@ -70,23 +69,23 @@ public final class HealdanThrottle {
     }
 
     /**
-     * Runs the login throttle, then refuses an API key of an account that signs
-     * in through a provider ({@link #refuseProviderKey(String)}). A blocked
-     * attempt or a refused key is logged as a failed login, which the old login
-     * page reads to say why, but is not counted: {@code newSession} calls this
-     * before CE's failure recording.
+     * Runs the login throttle, then refuses a LogicalDOC API key
+     * ({@link #refuseApiKey(String)}). A blocked attempt or a refused key is
+     * logged as a failed login, which the old login page reads to say why, but
+     * is not counted: {@code newSession} calls this before CE's failure
+     * recording.
      *
      * @param account the account, as {@link #account(String)} gives it
      * @param key the key presented, possibly null
      * @param client the client, possibly null
      *
      * @throws AuthenticationException if the throttle blocks the sign-in, or
-     *         the key is a provider account's
+     *         the key is a LogicalDOC API key
      */
     static void check(String account, String key, Client client) throws AuthenticationException {
         try {
             LoginThrottle.checkLoginThrottle(account, key, client != null ? client.getAddress() : null);
-            refuseProviderKey(key);
+            refuseApiKey(key);
         } catch (AuthenticationException e) {
             LoginThrottle.recordFailedLogin(account, client, e.getMessage());
             throw e;
@@ -94,45 +93,47 @@ public final class HealdanThrottle {
     }
 
     /**
-     * Refuses a LogicalDOC API key that belongs to an account that signs in
-     * through a provider ({@code UserSource.OIDC}; owner, 2026-11-01). A key
-     * signs its account in with no password, so it would be a way into a
-     * provider account that skips the provider. Linking deletes an account's
-     * keys, but the web page can still make one for a provider account: this
-     * keeps that key from working, on every route, as each key sign-in ends
-     * in {@code newSession}. It runs whether the throttle is on or not.
+     * Refuses every LogicalDOC API key (issue #390; owner, 2026-12-11).
+     * Healdan has none: the keys opened LogicalDOC's REST and SOAP services,
+     * which are gone, and a session on CE's other routes through the
+     * {@code X-API-KEY} header or a sign-in that carried one. A key signs its
+     * account in with no password, past a sign-in provider too, and outlasts a
+     * password change. Each key sign-in ends in {@code newSession}, so this
+     * refuses one on every route, whether the throttle is on or not, and
+     * whether the key is one the Classic Interface's API Keys screen made or
+     * not: nothing is looked up.
      * <p>
      * The key is read as CE's chain reads it: the part before an
      * impersonation's {@code >}, which would sign the key's owner in as
-     * another account. A key that isn't one of this install's is left to the
-     * chain, which refuses it.
+     * another account. Any other key is left to the chain: Healdan's own
+     * one-time keys, which its authenticators take, and anything else, which
+     * it refuses.
      *
      * @param key the key presented, possibly null
      *
-     * @throws AuthenticationException if the key is a provider account's, or
-     *         its account can't be read
+     * @throws AuthenticationException if the key is a LogicalDOC API key
      */
-    private static void refuseProviderKey(String key) throws AuthenticationException {
+    private static void refuseApiKey(String key) throws AuthenticationException {
+        if (isApiKey(key))
+            throw new ApiKeyRefusedException();
+    }
+
+    /**
+     * Whether a key is a LogicalDOC API key, read as CE's chain reads it: the
+     * part before an impersonation's {@code >}. CE's {@code SessionFilter}
+     * asks it before it tries a key from the {@code X-API-KEY} header, so a
+     * script still sending one doesn't log an error and record a failed
+     * sign-in at every request (issue #390).
+     *
+     * @param key the key presented, possibly null
+     *
+     * @return true for a LogicalDOC API key, which never signs in
+     */
+    public static boolean isApiKey(String key) {
         String apiKey = StringUtils.defaultString(key);
         if (apiKey.contains(IMPERSONATION_SEPARATOR))
             apiKey = StringUtils.substringBefore(apiKey, IMPERSONATION_SEPARATOR).trim();
-        if (!apiKey.startsWith(API_KEY_PREFIX))
-            return;
-
-        ApiKey found;
-        User owner;
-        try {
-            found = ApiKeyDAO.get().findByKey(apiKey);
-            if (found == null)
-                return;
-            owner = UserDAO.get().findById(found.getUserId());
-        } catch (PersistenceException | NoSuchAlgorithmException e) {
-            // Refused rather than let through unchecked; the message is the database's, which never holds the key
-            log.warn("{}", e.getMessage(), e);
-            throw new AuthenticationException("dataerror", e);
-        }
-        if (owner != null && owner.getSource() == UserSource.OIDC)
-            throw new ProviderKeyException(found.getLabel());
+        return apiKey.startsWith(API_KEY_PREFIX);
     }
 
     /**
@@ -292,19 +293,21 @@ public final class HealdanThrottle {
     }
 
     /**
-     * An API key refused because its account signs in through a provider. Its
-     * message names the key by its label, as {@link #keyLabel(String)} does,
-     * never the key. It isn't counted against the address or the key, as M2's
-     * refused device tokens aren't: it's a key the account's own web page
-     * made, not someone guessing, and a script still using one mustn't block
-     * the address it shares with others.
+     * A LogicalDOC API key, refused as Healdan has none. Its message never
+     * holds the key. It isn't counted against the address or the key, as M2's
+     * refused device tokens aren't: no such key can sign in, so there's
+     * nothing to guess, and a script still using one mustn't block the address
+     * it shares with others.
      */
-    static final class ProviderKeyException extends AuthenticationException {
+    static final class ApiKeyRefusedException extends AuthenticationException {
 
         private static final long serialVersionUID = 1L;
 
-        ProviderKeyException(String label) {
-            super("The API key %s belongs to an account that signs in through a provider".formatted(label));
+        /** What the refusal says */
+        static final String MESSAGE = "Healdan doesn't sign in with LogicalDOC's API keys";
+
+        ApiKeyRefusedException() {
+            super(MESSAGE);
         }
 
         @Override

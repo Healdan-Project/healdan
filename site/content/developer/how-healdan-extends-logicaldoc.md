@@ -162,7 +162,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - `DocumentPasswordListener` (`healdanDocumentPassword`, position 105) refuses giving a document a password, on
     every route, administrators' included: LogicalDOC gives one only through `DocumentDAO.setPassword`, which stores
     the document through the listeners. A store that keeps the password the document's row already has passes, read
-    through `StoredRows`, so a document protected before keeps it until someone removes it, which always passes.
+    through `StoredRows`, and taking one off always passes. No document has one any more: the `clear-document-passwords`
+    seed step (`ClearDocumentPasswordsSeed`) took them off once, with JDBC, the documents' and their versions', those
+    in the Trash included, and recorded `event.password.unprotected` in each live document's history as the system
+    user, without notifying, so it's no activity.
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
   `com.logicaldoc.healdan.api`, where `healdan-core`'s Spring scan finds it.
   - `ApiServlet` serves `/api/*`, and registers with `@WebServlet`. It runs CXF's JAX-RS on a CXF bus of its own,
@@ -769,14 +772,14 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     answered `taken` only when the name is taken now. Each lock is taken outside its transaction, and nothing after a
     commit runs under one.
   - **Signing a person out** is `PersonSessions` (`admin.people`): `closeAll(userId, username)` closes every open
-    LogicalDOC session of the account on this server, however it was opened (the web page's, the Classic Interface's,
-    an API key's or a device token's), and every one the person opened as another
+    LogicalDOC session of the account on this server, however it was opened (the web page's, the Classic Interface's
+    or a device token's), and every one the person opened as another
     account, whose `impersonator` is their stored username, each by its id with `SessionManager.kill`, never through the
     request that asks, and each on its own, so one that fails leaves the others closed all the same. It holds the
     session manager's lock, which LogicalDOC holds while it signs someone in, so a sign-in that read the account before
     the commit has its session in the pool by then. It never throws. Disable and Reset Password call it once they've
     committed, and Sign Out Everywhere once it has revoked the device tokens. M4's account linking (`SignInAccounts`)
-    closes an account's sessions, those it opened as another account, and those its API keys opened, through it too.
+    closes an account's sessions, and those it opened as another account, through it too.
     The person's own Change Password (`POST /v1/me/password`, `healdan-api`'s `OwnPasswordResource`) calls
     `closeAllBut`, which leaves open the session that changed it.
   - **Temporary passwords** are `TemporaryPasswords` (`com.logicaldoc.healdan.signin`), which New User, Reset Password

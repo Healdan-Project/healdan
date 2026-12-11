@@ -42,7 +42,7 @@ describe('Unlink', () => {
     const question = screen.getByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })
     expect(question.textContent).toContain('Helen Ashcombe will sign in with a password from now on.')
     expect(question.textContent).toContain(
-      'Healdan emails a temporary password to helen.ashcombe@ashcombe-reeve.example, signs out the 2 devices they use and removes their API keys. Their documents and groups stay as they are.',
+      'Healdan emails a temporary password to helen.ashcombe@ashcombe-reeve.example and signs out the 2 devices they use. Their documents and groups stay as they are.',
     )
     await expectNoAxeViolations(view.baseElement)
   })

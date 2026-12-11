@@ -261,8 +261,8 @@ test("back as admin, Linked People lists them, and their page's Unlink signs the
   await main(admin).getByRole('button', { name: `Unlink from ${names.provider}…` }).click()
   const question = admin.getByRole('alertdialog', { name: `Unlink ${PERSON.name} from ${names.provider}?` })
   await expect(question).toContainText(`${PERSON.name} will sign in with a password from now on.`)
-  await expect(question).toContainText('Healdan emails a temporary password to sso-unlink@smoke.example, signs out')
-  await expect(question).toContainText('and removes their API keys. Their documents and groups stay as they are.')
+  await expect(question).toContainText('Healdan emails a temporary password to sso-unlink@smoke.example and signs out')
+  await expect(question).toContainText('and signs out the devices they use. Their documents and groups stay as they are.')
   await question.getByRole('button', { name: 'Unlink', exact: true }).click()
 
   // The smoke stack may send no email: then the password is shown, once, and only Done closes it

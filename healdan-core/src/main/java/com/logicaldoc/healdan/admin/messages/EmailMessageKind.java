@@ -16,6 +16,7 @@ import com.logicaldoc.core.security.Device;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserHistory;
 import com.logicaldoc.healdan.seed.SignInSettingsSeed;
+import com.logicaldoc.healdan.seed.ThrottleAlertKeyLineSeed;
 import com.logicaldoc.healdan.seed.ThrottleAlertSeed;
 
 /**
@@ -59,13 +60,18 @@ public enum EmailMessageKind {
 			List.of(Value.text("ip", "The address the sign-in came from", "203.0.113.24"),
 					Value.date("date", "When it signed in"))),
 
-	/** LogicalDOC's {@code LoginThrottle} alert, whose template Healdan's {@code ThrottleAlertSeed} adds */
+	/**
+	 * LogicalDOC's {@code LoginThrottle} alert, whose template Healdan's {@code ThrottleAlertSeed} adds and
+	 * {@code ThrottleAlertKeyLineSeed} takes the API key's line out of. {@code LoginThrottle} still puts
+	 * {@code suspectedApiKey} in the dictionary, always empty now that a key's block alerts nobody (issue #390), so a
+	 * body an administrator edited before keeps its key line and still passes.
+	 */
 	SIGN_INS_BLOCKED("sign-ins-blocked", ThrottleAlertSeed.TEMPLATE, "Sign-ins blocked",
 			"Sent to the sign-in throttle's alert recipients, when repeated failed sign-ins start a block.",
-			ThrottleAlertSeed.SUBJECT, ThrottleAlertSeed.BODY,
+			ThrottleAlertSeed.SUBJECT, ThrottleAlertKeyLineSeed.BODY,
 			List.of(Value.text("suspectedUsername", "The username that is blocked, when a username is", "jdoe"),
 					Value.text("suspectedIp", "The address that is blocked, when an address is", "203.0.113.24"),
-					Value.text("suspectedApiKey", "The key that is blocked, when a key is", null),
+					Value.text("suspectedApiKey", "Always empty: Healdan has no API keys", null),
 					Value.date("date", "When the block started"))),
 
 	/** LogicalDOC's {@code Session} alert */

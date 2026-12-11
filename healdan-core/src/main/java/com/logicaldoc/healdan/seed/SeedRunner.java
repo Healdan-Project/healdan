@@ -29,8 +29,9 @@ public class SeedRunner {
 			"apikey-counters", "profile-comments", "queue-drawing-previews", "hide-dropbox", "signin-settings",
 			"storage-settings", "storage-record-original", "storage-hide-stores", "profile-message-id",
 			"document-rows-granting-nothing", "trash-record-existing", "trash-system-destroy", "details-menu",
-			"dashboard-menus", "smoke-fixture", "smoke-organising", "smoke-signin", "smoke-storage", "demo-fixture",
-			"smoke-api-user", "smoke-web-user", "smoke-second-matter", "smoke-classes", "smoke-matter-owner");
+			"dashboard-menus", "clear-document-passwords", "remove-apikeys", "throttle-alert-no-apikey", "smoke-fixture",
+			"smoke-organising", "smoke-signin", "smoke-storage", "demo-fixture", "smoke-api-user", "smoke-web-user",
+			"smoke-second-matter", "smoke-classes", "smoke-matter-owner");
 
 	private static final String MARKER_PREFIX = "seed.";
 

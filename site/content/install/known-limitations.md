@@ -27,22 +27,14 @@ weight: 13
   [reverse proxy](../reverse-proxy/).
 - **Signed-in Devices lists device sign-ins only.** The app's **Signed-in Devices** shows a person the sign-ins of
   their Healdan Helper on each Mac, and any program signed in through the API with a password, and revokes them one by
-  one. It doesn't list the web page's own sessions, which **Sign Out** ends, or LogicalDOC's API keys. Changing a
-  person's password or disabling them signs every device out, and **Sign Out Everywhere**, on their page in the Admin
-  app, signs out every device and closes their open sessions too. For a lost device, also delete any LogicalDOC API
-  keys the person doesn't recognise, under the person icon, **Security → API Keys** in the Classic Interface: a key
-  outlasts a password change. Only administrators can open the Classic Interface, so anyone else can neither make a
-  key there nor delete one they made before. Linking the account to a sign-in provider, or unlinking it, deletes its
-  keys; otherwise keep the account disabled while such a key may be in the wrong hands. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
+  one. It doesn't list the web page's own sessions, which **Sign Out** ends. Changing a person's
+  password or disabling them signs every device out, and **Sign Out Everywhere**, on their page in the Admin app,
+  signs out every device and closes their open sessions too. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
   Guide's [Signed-in Devices](../../user/getting-started/signed-in-devices/).
-- **The Admin app leaves a person's LogicalDOC API keys.** **Reset Password** and **Sign Out Everywhere**, on a person's
-  page, don't delete them: a key the person made signs in again once they've chosen their new password after a reset,
-  and straight away after Sign Out Everywhere, until it's deleted. Only the key's owner can delete it, under the person
-  icon, **Security → API Keys** in the Classic Interface, which only administrators can open, so someone else can't
-  delete a key they made before. Linking the account to a sign-in provider, or unlinking it, deletes its keys (see
-  [What Linking Changes](../../admin/sign-in/#what-linking-changes)). While the account is disabled, no key
-  signs it in. See
-  [Reset Password](../../admin/users-and-groups/#reset-password).
+- **No LogicalDOC API keys.** A key made in LogicalDOC, or in the Classic Interface's **Security → API Keys**, never
+  signs in, on any route, whoever's account it was made for, and an upgrade deletes the keys there were. Programs
+  sign in to Healdan's [API](../../developer/api/) with a password and keep a device token. See Upgrading's
+  [LogicalDOC's API Keys, Gone](../upgrading/#logicaldocs-api-keys-gone).
 - **Microsoft Entra ID is experimental.** Signing in through Entra ID hasn't been tried against a real Entra tenant
   yet, only through Authentik and a stand-in provider. See [Microsoft Entra ID](../sign-in/entra-id/).
 - **Provider accounts have no password.** An account that signs in through a provider, such as Microsoft Entra ID,
@@ -56,11 +48,6 @@ weight: 13
   LogicalDOC's. The User Guide's
   [If You Sign In Through a Provider](../../user/getting-started/your-profile-and-password/#if-you-sign-in-through-a-provider)
   says what the person finds there.
-- **Provider accounts can't use LogicalDOC's API keys.** An account that signs in through a provider never signs in
-  with an API key, on any route, as the key would skip the provider. Linking an account to a provider deletes the
-  API keys it had and closes the sessions they opened, and so does unlinking it. A key a provider account makes on
-  the web page, under the person icon, **Security → API Keys**, never signs in either, and unlinking deletes it
-  rather than let it start working.
 - **Web page sessions aren't checked again with the provider.** Healdan checks a Healdan Helper sign-in with its
   provider every eight hours, but not a sign-in to the web page. A web page session stays open after the person is
   disabled at the provider, until they sign out, it times out, or an administrator kills it.
@@ -191,9 +178,8 @@ weight: 13
   proxy's timeout: the examples in [Reverse Proxy](../reverse-proxy/) allow 300 seconds, and a proxy's own default is
   often 60. If the request is cut off, the copy still carries on at the server: open the folder it went into to see
   what was made.
-- **Documents can't be given a password.** Healdan refuses it on every route. A document given one before keeps it
-  until an administrator removes it in the Classic Interface (**More → Unset password**), and until then the app, the Healdan Helper
-  and the API won't open it.
+- **Documents can't be given a password.** Healdan refuses it on every route, and has taken off the password of any
+  document that had one. See Upgrading's [Document Passwords Are Taken Off](../upgrading/#document-passwords-are-taken-off).
 - **The Classic Interface's Trash lists a deleted folder's contents as rows of their own.** Healdan records a folder
   and what it held as one item, but LogicalDOC's Trash screen lists every deleted row, so a deleted folder's documents
   and subfolders show beside it. It also restores into the folder open in its tree, not where the item was deleted

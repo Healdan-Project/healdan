@@ -38,8 +38,7 @@ import com.logicaldoc.util.spring.Context;
  * ({@code SecurityServiceImpl.changePassword}): source {@code DEFAULT}, a
  * random temporary password marked expired, so the person changes it at their
  * next sign-in. Its device
- * tokens are revoked (plan correction 2), its LogicalDOC API keys deleted and
- * the sessions they opened closed (ruling R17), and the link is kept, marked
+ * tokens are revoked (plan correction 2), and the link is kept, marked
  * unlinked, with when and by whom. Signing in through the provider again links
  * it again by the usual rule (section 7.2).
  * <p>
@@ -268,7 +267,6 @@ public class SignInAdmin {
 
 		// Going from no password to one isn't a change TokenUserListener sees (plan correction 2)
 		int revoked = ApiTokens.get().revokeAll(userId);
-		SignInAccounts.deleteApiKeys(user, "as it was unlinked from the sign-in provider " + provider, journal);
 
 		String username = SignInAccounts.printable(user.getUsername());
 		journal.info("Unlinked the account {} from the sign-in provider {}, by {}", username, provider,

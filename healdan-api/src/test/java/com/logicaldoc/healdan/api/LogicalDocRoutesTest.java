@@ -22,6 +22,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.apikey.ApiKey;
 import com.logicaldoc.core.security.apikey.ApiKeyDAO;
+import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.spring.LDAuthenticationProvider;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.support.HealdanFixtures;
@@ -103,12 +104,15 @@ public class LogicalDocRoutesTest extends ApiTestCase {
 		assertEquals(1L, openSessions());
 		assertEquals(0, failureCounts());
 
-		// LogicalDOC's own API keys still sign in there
+		// Nor do LogicalDOC's own API keys sign in there any more (issue #390)
 		ApiKey key = new ApiKey(clerk.getId(), "Script");
 		key.setTenantId(clerk.getTenantId());
 		ApiKeyDAO.get().store(key);
-		String sid = SessionManager.get().newSession(key.getDecodedKey(), request(key.getDecodedKey())).getSid();
-		assertTrue(SessionManager.get().isOpen(sid));
+		assertThrows(AuthenticationException.class,
+				() -> SessionManager.get().newSession(key.getDecodedKey(), request(key.getDecodedKey())));
+		assertNull(SessionManager.get().getSessionId(request(key.getDecodedKey())));
+		assertEquals(1L, openSessions());
+		assertEquals(0, failureCounts());
 	}
 
 	@Test

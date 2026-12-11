@@ -1,6 +1,7 @@
 ---
 title: Properties
 weight: 3
+aliases: [/user/documents/tags/]
 ---
 
 Every document and folder carries the same set of properties, the **Healdan profile**. Select a document
@@ -51,7 +52,7 @@ form, made from the profile, so your firm's own properties are in it.
 
 **Edit Properties** is greyed out while the form is open, and when you can't change the document's properties: you
 don't have the Write permission, someone
-else has it checked out or locked, it's checked out to you on another computer, or it's protected by a password.
+else has it checked out or locked, or it's checked out to you on another computer.
 
 ## Comments
 

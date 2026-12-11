@@ -36,8 +36,7 @@ right-click one of them and choose **Download as ZIP**. Your browser saves one Z
 document's file at its top, under the document's name. Two files with the same name are kept apart, as `Lease.docx`
 and `Lease (2).docx`. Only each document's current version goes in.
 
-You need the Download permission on each document. One you can't download, or one protected by a password, is left
-out, and the app's message says how many were, never which: "Downloaded Documents.zip: 12 documents. 2 were left out,
+You need the Download permission on each document. One you can't download is left out, and the app's message says how many were, never which: "Downloaded Documents.zip: 12 documents. 2 were left out,
 as you can't download them." If you can't download any of them, nothing is saved and the app says so.
 
 That message comes as the download starts, before your browser has the file. If the server then refuses it, or it
@@ -78,11 +77,6 @@ of its own.
 ## An Earlier Version
 
 Each version in the document's details has its own **Download**. See [Versions](../versions/).
-
-## A Password-Protected Document
-
-Healdan no longer protects documents with a password. A document given one before can't be downloaded until an
-administrator removes it. See [Locking a Document](../locking-a-document/#password-protection).
 
 ## What Healdan Records
 

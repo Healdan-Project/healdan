@@ -1736,7 +1736,7 @@ export const adminEnUS = {
   // Unlink (Stage 2 spec 7.2), on Linked People and a person's page
   'admin.unlink.title': 'Unlink {name} from {provider}?',
   'admin.unlink.password': '{name} will sign in with a password from now on.',
-  'admin.unlink.what': 'Healdan emails a temporary password to {email}, signs out {devices} and removes their API keys. Their documents and groups stay as they are.',
+  'admin.unlink.what': 'Healdan emails a temporary password to {email} and signs out {devices}. Their documents and groups stay as they are.',
   'admin.unlink.theirAddress': 'their email address',
   'admin.unlink.theirDevices': 'the devices they use',
   'admin.unlink.shownOnce': "If it can't be emailed, it's shown here, once.",
@@ -1745,7 +1745,7 @@ export const adminEnUS = {
   'admin.unlink.shownTitle': '{name} Is Unlinked',
   'admin.unlink.notEmailed': "The temporary password couldn't be emailed, so give it to {name} yourself. They change it at their next sign-in.",
   'admin.unlinkAll.title': 'Unlink Everyone from {provider}?',
-  'admin.unlinkAll.what': "Healdan emails each a temporary password, signs out the devices they use and removes their API keys. Their documents and groups stay as they are. A password that can't be emailed is shown here, once.",
+  'admin.unlinkAll.what': "Healdan emails each a temporary password and signs out the devices they use. Their documents and groups stay as they are. A password that can't be emailed is shown here, once.",
   'admin.unlinkAll.confirm': 'Unlink Everyone',
   'admin.unlinkAll.shownTitle': 'Unlinked from {provider}',
   'admin.unlinkAll.passwordOf': 'Temporary Password of {name}',

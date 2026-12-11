@@ -16,8 +16,6 @@ import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionListener;
-import com.logicaldoc.core.security.apikey.ApiKey;
-import com.logicaldoc.core.security.apikey.ApiKeyDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.threading.ThreadPools;
@@ -36,10 +34,10 @@ import com.logicaldoc.healdan.token.HealdanTokenAuthenticator;
  * {@code key}) and keeps it on a session its password opened;</li>
  * <li>a session {@code admin} impersonates another account in
  * ({@code admin>bob}), which its password opened too;</li>
- * <li>not a session a key really opened: one of {@code admin}'s own LogicalDOC
- * API keys, or the one-time key a device token or a provider sign-in opens its
- * session with on this thread. A key that merely starts as Healdan's do
- * counts for nothing, as a request can carry any;</li>
+ * <li>not a session a key really opened: the one-time key a device token or a
+ * provider sign-in opens its session with on this thread. A key that merely
+ * starts as Healdan's do counts for nothing, as a request can carry any, and
+ * no LogicalDOC API key opens a session (issue #390);</li>
  * <li>not another account's password impersonating {@code admin}
  * ({@code bob>admin}).</li>
  * </ul>
@@ -157,8 +155,7 @@ public class AdminSignInAlert implements SessionListener {
 
 	/**
 	 * @return true if {@code admin}'s password opened the session: the password
-	 *         is the impersonator's when there is one, and no key of
-	 *         {@code admin}'s own opened it
+	 *         is the impersonator's when there is one
 	 */
 	private static boolean adminsPassword(Candidate candidate) throws Exception {
 		if (candidate.impersonator() != null) {
@@ -166,11 +163,7 @@ public class AdminSignInAlert implements SessionListener {
 			if (by == null || by.getId() != User.USERID_ADMIN)
 				return false;
 		}
-		if (candidate.key() == null)
-			return true;
-		// Only live rows: CE's lookup leaves the deleted ones out
-		ApiKey key = ApiKeyDAO.get().findByKey(candidate.key());
-		return key == null || key.getUserId() != User.USERID_ADMIN;
+		return true;
 	}
 
 	private static void alert(List<String> recipients, String address, Date date) {

@@ -207,10 +207,8 @@ Linking an account, or making one, turns it into a provider account:
 - **It has no password.** Healdan removes it, and refuses to store one by any route: Change Password, **Lost your
   password?**, the user editor and the Admin app's **Reset Password**. So no password signs it in: not the sign-in
   page's form, nor a program's sign-in to the API. See [Known Limitations](../../install/known-limitations/).
-- **Its LogicalDOC API keys are deleted,** as a key would let it in without the provider. A key made afterwards,
-  under the person icon's **Security → API Keys**, never signs in.
-- **Its open sessions are closed,** however they were opened: with its password, with its keys, or by another
-  account's key impersonating it. So are those its person opened in another account's name, as an allowed
+- **Its open sessions are closed,** however they were opened: with its password, or by another
+  account signed in as it. So are those its person opened in another account's name, as an allowed
   impersonator. Only the sign-in through the provider that linked it stays signed in.
 - **Its Healdan Helpers signed in with the old password are signed out,** and ask the person to sign in again,
   through the provider.
@@ -232,8 +230,8 @@ their page, **Username**, **Linked By** (**Email**, or **New Account** for one t
 A person is unlinked from **Unlink…** on the provider's **Linked People** tab, or from their own page under **Users**,
 whose **Unlink from Authentik…** (with the provider's name) stands where **Reset Password** is for a password account
 (see [A Person's Page](../users-and-groups/#a-persons-page)). It asks first, "Unlink Ann Lee from Authentik?", and
-says what happens: they sign in with a password from now on; Healdan emails a temporary password to their address,
-signs out the devices they use and removes their API keys; and their documents and groups stay as they are.
+says what happens: they sign in with a password from now on; Healdan emails a temporary password to their address and
+signs out the devices they use; and their documents and groups stay as they are.
 
 Unlinking an account:
 
@@ -245,7 +243,7 @@ Unlinking an account:
   seconds, the dialog shows it once, for you to pass on, and only **Done** closes it: nothing shows it again.
   **Unlink Everyone…** lists each password it couldn't email, with its person, and says how many were emailed. You can
   give an unlinked account a new temporary password later with **Reset Password** on its page;
-- **signs out its Healdan Helpers,** and deletes its LogicalDOC API keys;
+- **signs out its Healdan Helpers;**
 - **keeps the link as a record,** marked unlinked, with when and by whom.
 
 If the person signs in through the provider again while it's on, the account is linked again by the usual rules,

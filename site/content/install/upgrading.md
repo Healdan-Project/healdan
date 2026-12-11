@@ -445,3 +445,32 @@ groups (`author`, `guest`, `poweruser` and `publisher`), `poweruser`'s Administr
 LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin app found it empty already, as their
 groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
 nothing to do by hand.
+
+## LogicalDOC's API Keys, Gone
+
+Healdan has no API keys. LogicalDOC's, made under **Security → API Keys**, signed an account in with no password and
+outlasted a password change. They opened LogicalDOC's web services, which went in December 2026, and still opened a
+session on LogicalDOC's own pages. From this upgrade:
+
+- **No key signs in,** on any route, whoever's account it was made for. A request that carries one is refused, and
+  isn't counted by the [sign-in throttle](../../admin/healdan-settings/#the-sign-in-throttle).
+- **The keys there were are deleted,** at the first start.
+- **A script that used one** signs in to Healdan's [API](../../developer/api/) with a password instead, and keeps the
+  device token it's given.
+- **The Classic Interface still shows its API Keys screen** to administrators. A key made there never signs in.
+- **The sign-in throttle's alert no longer has a line for a key.** If you changed the email's wording on the Admin
+  app's [Email Messages](../../admin/settings/email-messages/), yours is kept as it is.
+
+## Document Passwords Are Taken Off
+
+Healdan doesn't protect documents with a password, and has refused to give a document one since December 2026. A
+document given one before kept it, and nothing but the Classic Interface could open it or take its password off. So
+the first start after this upgrade takes the password off every document that has one, its versions' and those in the
+Trash included.
+
+- **Those documents open like any other,** for whoever their permissions allow. If one was protected to keep it from
+  people who can read its folder, set [its own permissions](../../admin/permissions/) instead.
+- **Each one's history records it,** as a password taken off by the system, with the comment "Healdan no longer
+  protects documents with a password". The Admin app's [Audit Trail](../../admin/monitoring/audit-trail/) shows it,
+  under the document's doc #.
+- **It runs once.** With no protected document, it changes nothing.

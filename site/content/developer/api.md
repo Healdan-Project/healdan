@@ -206,13 +206,10 @@ apart; a blank name is "Unnamed device".
 - **A token stops working** when it hasn't been used for 30 days, 365 days after sign-in at the latest
   (`expiresAt`), when it's revoked, and when its user is disabled or deleted. An administrator can change the 30
   and the 365 on [Passwords and Sessions](../../admin/settings/passwords-and-sessions/).
-- **Changing your password signs out every device.** For a lost device, do that, then delete any LogicalDOC API
-  keys you don't recognise: in the web page, under the person icon in the top bar, **Security → API Keys**,
-  right-click a key and choose **Delete**. A device token can't make a key, but whoever had the device may have had
-  the web page too, and a key outlasts a password change. Then ask an administrator to use **Sign Out Everywhere** on
-  your page in the Admin app, which signs out every device and closes every session you opened, a key's included (see
-  [Healdan Settings](../../admin/healdan-settings/#device-sign-ins)).
-- **An account that signs in through a provider** has no password to change, and its API keys never sign in. For
+- **Changing your password signs out every device.** For a lost device, do that, or ask an administrator to use
+  **Sign Out Everywhere** on your page in the Admin app, which signs out every device and closes every session you
+  opened (see [Healdan Settings](../../admin/healdan-settings/#device-sign-ins)).
+- **An account that signs in through a provider** has no password to change. For
   a lost device, ask an administrator to use **Sign Out Everywhere** on your page in the Admin app, which signs out
   every device and closes every session you opened.
 - **Signing out** is `DELETE /auth/tokens/current`, which revokes the token making the request.
@@ -2012,7 +2009,7 @@ The routes:
 - **`POST /v1/admin/users/{id}/unlink`**, with no body, unlinks a person from their sign-in provider, as the
   provider's Linked People tab does (see [Sign-In](#sign-in)): they sign in with a password from now on. They get a
   temporary password, emailed to them when outgoing email is set up and can reach them; their device tokens are
-  revoked, their LogicalDOC API keys removed and their sessions on this server closed; their documents and groups
+  revoked and their sessions on this server closed; their documents and groups
   stay. It answers `UnlinkedPerson`, `{ "userId", "username", "name", "temporaryPassword" }`, the password null when it
   was emailed, and in this answer only. A person who isn't linked is `409 not-linked`. It's in the People area, but
   recorded in the Sign-In area, aimed at the provider, as `sign-in-provider.account-unlinked`.
@@ -2596,15 +2593,12 @@ in or not and whatever `context.properties` says (see the Admin Guide's
 [WebDAV, CMIS and Web Services](../../admin/system/webdav-cmis-and-web-services/)). A client written for them uses
 `/api` instead.
 
-LogicalDOC's API keys are still made in the web page, under the person icon in the top bar, in **Security → API
-Keys**. A key starts `ld-`, never expires and survives a password change. `/api` doesn't take API keys, and the REST
-services, which did, are gone, but LogicalDOC's own sign-in form still takes one: posted to `j_spring_security_check`
-as its secret key (`j_secretkey` or `key`), it opens a web session, as a password does, and `/api` takes that session
-like any other. So a key is still an indirect way into `/api`, and one someone else has is worth deleting. An account
-that signs in through a provider can't use an API key at all: linking it deletes the keys it had, and a key it makes
-afterwards in the web page is refused on every route.
+LogicalDOC's API keys are gone too. A key starts `ld-`, and LogicalDOC took one as the `X-API-KEY` header or as the
+secret key of its sign-in form (`j_secretkey` or `key`), with no password. Healdan refuses every one at sign-in, on
+every route and for every account, without counting it against the address (`HealdanThrottle`, in `logicaldoc-core`),
+and the `remove-apikeys` seed step deleted the keys there were. The Classic Interface's **Security → API Keys** can
+still store one while administrators can open it, and that key never signs in either.
 
-**A device token isn't an API key.** It works only under `/api`. LogicalDOC's own addresses refuse it however it's
-sent: as `X-API-KEY`, as the secret key of LogicalDOC's sign-in form, or as the password or key of a Basic sign-in. So
-a lost token can't be turned into an API key, which would outlast it. Still, guard a token as you would the password:
-until it's revoked, it signs in to the API as you.
+**A device token isn't LogicalDOC's to take.** It works only under `/api`. LogicalDOC's own addresses refuse it
+however it's sent: as `X-API-KEY`, as the secret key of LogicalDOC's sign-in form, or as the password or key of a
+Basic sign-in. Still, guard a token as you would the password: until it's revoked, it signs in to the API as you.

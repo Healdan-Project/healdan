@@ -3984,7 +3984,7 @@ paths:
         the person signs in with a password from now on. They're given a
         temporary password, which must be changed at their next sign-in,
         emailed to them when outgoing email is set up and can reach them;
-        their device tokens are revoked, their LogicalDOC API keys removed,
+        their device tokens are revoked
         and their open sessions on this server closed; their documents and
         groups stay. Answers the person, with the temporary password when it
         wasn't emailed, in this answer only. Takes no body.

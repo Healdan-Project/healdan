@@ -127,7 +127,7 @@ describe("A person's page", () => {
     const question = await screen.findByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })
     expect(question.textContent).toContain('Helen Ashcombe will sign in with a password from now on.')
     expect(question.textContent).toContain(
-      'Healdan emails a temporary password to helen@example.test, signs out the 2 devices they use and removes their API keys. Their documents and groups stay as they are.',
+      'Healdan emails a temporary password to helen@example.test and signs out the 2 devices they use. Their documents and groups stay as they are.',
     )
     expect(question.textContent).toContain("If it can't be emailed, it's shown here, once.")
     await expectNoAxeViolations(view.baseElement)

@@ -17,6 +17,9 @@ import com.logicaldoc.core.sequence.SequenceDAO;
  * key itself. CE named a key's counter {@code loginfail-apikey-<key>}, so
  * {@code ld_sequence} kept every key that failed to sign in. Healdan names it
  * after the key's SHA-256 now. Those keys' counts start again from nothing.
+ * <p>
+ * Healdan has since removed LogicalDOC's API keys (issue #390), so a fresh database has no such counter and this step
+ * changes nothing there. It stays, as a shipped step never changes.
  */
 @Component
 public class ApiKeyCountersSeed implements SeedStep {

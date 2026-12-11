@@ -11,8 +11,8 @@ it, and whichever saves later wins. The wording of each email is on the Admin ap
 
 ## What Healdan Sends
 
-- **The sign-in throttle's alert.** When a username, an address or an API key is blocked, the people in
-  `throttle.alert.recipients` get an email as well as a message in Healdan. See
+- **The sign-in throttle's alert.** When a username or an address is blocked, the people in
+  `throttle.alert.recipients` get an email, the only notice of it, so each needs an email address on their account. See
   [the sign-in throttle](../../healdan-settings/#the-sign-in-throttle).
 - **A new device.** When someone signs in from a browser or device Healdan hasn't seen them use, they get an email
   saying so. **Alert login from new device**, under **Administration → Access Control → Security**, turns it off.

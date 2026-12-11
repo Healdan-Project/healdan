@@ -74,7 +74,7 @@ import com.logicaldoc.util.spring.Context;
  * Unlinking an account from its sign-in provider (M4 spec section 7.7): it
  * goes back to a password account with a temporary password, keeps its user
  * id and so everything it held, and loses its device tokens (plan correction
- * 2) and its LogicalDOC API keys (ruling R17); its link stays as a record.
+ * 2); its link stays as a record.
  */
 public class SignInAdminTest extends AbstractHealdanTestCase {
 
@@ -560,33 +560,19 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 	}
 
 	/**
-	 * Ruling R17: a key made while the account was linked never signed in, and
-	 * would come alive once it's a password account, so unlinking deletes the
-	 * account's keys, and closes any session one of them opened, as linking does
+	 * Ruling R17 feared a key made while the account was linked coming alive once it's a password account. No
+	 * LogicalDOC API key signs in (issue #390), so unlinking leaves the rows alone and the key stays refused.
 	 */
 	@Test
-	public void testUnlinkDeletesApiKeys() throws Exception {
-		// A key a provider account makes never signs it in
+	public void testAKeyStaysRefusedAfterUnlinking() throws Exception {
 		String made = key(jane, "Made while linked");
 		assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(made, client));
-		// A session a key of hers has open however it got there: opened while the account read as a password one
-		String older = key(jane, "Older");
-		jdbc().update("update ld_user set ld_source = ? where ld_id = ?", UserSource.DEFAULT.ordinal(), jane.getId());
-		UserDAO.get().evict(jane.getId());
-		Session keyed = SessionManager.get().newSession(older, client);
-		assertNotNull(keyed);
-		jdbc().update("update ld_user set ld_source = ? where ld_id = ?", UserSource.OIDC.ordinal(), jane.getId());
-		UserDAO.get().evict(jane.getId());
-		assertEquals(2, keys(jane));
 
 		SignInAdmin.get().unlink(jane.getId(), admin);
 
-		assertEquals(0, keys(jane));
-		assertFalse(SessionManager.get().isOpen(keyed.getSid()));
-		// A password account now, and neither key signs it in
 		assertEquals(UserSource.DEFAULT, reload(jane).getSource());
+		assertEquals(1, keys(jane));
 		assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(made, client));
-		assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(older, client));
 		assertEquals(0, SessionManager.get().countOpened("jane"));
 	}
 

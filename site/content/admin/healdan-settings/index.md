@@ -50,24 +50,14 @@ every session they opened: see [Sign Out Everywhere](../users-and-groups/#sign-o
 and **Disable** there sign them out everywhere too. A new password set any other way, or disabling them in the Classic
 Interface, signs out every device. Deleting a person stops their devices at once too.
 
-**A lost device.**
-
-1. **Sign it out.** If the person can still sign in, they can revoke its row in their **Signed-in Devices**, or you
-   can revoke it on their page, which signs out that device alone. Otherwise, or to be sure, use
-   **Sign Out Everywhere** on their page, which signs out every device and closes every session they opened, and
-   leaves their password as it is. If whoever has the device may also know the password, use **Reset Password**
-   instead, which does the same and gives them a temporary one.
-2. **Their API keys.** Have them delete any LogicalDOC API keys they don't recognise: under the person icon in the
-   top bar, **Security → API Keys**, right-click a key and choose **Delete**. Only a key's owner can delete it, an
-   administrator included. A device token can't make a key, but whoever had the device may have had the web page too,
-   and a key outlasts a new password. That's in the Classic Interface, which only administrators can open, so someone
-   else can't delete a key they made before. Linking their account to a sign-in provider, or unlinking it, deletes
-   its keys (see [What Linking Changes](../sign-in/#what-linking-changes)); otherwise keep the account disabled while
-   a key may be in the wrong hands.
-3. **Then Sign Out Everywhere again,** once the keys have gone, which closes any session a key opened meanwhile.
+**A lost device.** If the person can still sign in, they can revoke its row in their **Signed-in Devices**, or you can revoke it on
+their page, which signs out that device alone. Otherwise, or to be sure, use **Sign Out Everywhere** on their page,
+which signs out every device and closes every session they opened, and leaves their password as it is. If whoever has
+the device may also know the password, use **Reset Password** instead, which does the same and gives them a temporary
+one.
 
 An account that [signs in through a provider](../sign-in/) has no password in Healdan, so **Reset Password** is
-refused for it: use **Sign Out Everywhere**. Its API keys never sign in, so there are none to delete.
+refused for it: use **Sign Out Everywhere**.
 
 ## The Sign-In Throttle
 
@@ -95,9 +85,10 @@ Healdan limits wrong passwords on every way into it: the web page and the API.
 - **The account is never disabled,** so nobody has to unlock it.
 - **People see** "Too many failed sign-ins. Try again in 15 minutes." on the sign-in page, for a blocked username or
   a blocked address alike. The API answers `429 too-many-attempts`.
-- **Alerts.** When a username, an address or an API key gets blocked, the users in `throttle.alert.recipients`
-  (`admin` to begin with) get one message in Healdan about it, and an email too if
-  [outgoing email](../system/outgoing-email/) is set up. Attempts during the block don't send more.
+- **Alerts.** When a username or an address gets blocked, the users in `throttle.alert.recipients`
+  (`admin` to begin with) each get one email about it. The email is the only notice: it needs
+  [outgoing email](../system/outgoing-email/) set up, and each recipient's account needs an email address, so give
+  `admin` one, or name people who have one. Attempts during the block don't send more.
 - **`admin` and the server's own address.** The throttle never blocks the `admin` account signing in from
   `127.0.0.1` or `::1`. Only a request from inside the app's container comes from that address, and Healdan believes
   a forwarded `127.0.0.1` only from a proxy it trusts. Give `admin` a long password that isn't used anywhere else

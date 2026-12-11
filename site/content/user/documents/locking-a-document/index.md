@@ -3,31 +3,21 @@ title: Locking a Document
 weight: 4
 ---
 
-{{< callout type="info" >}}
-The Healdan app doesn't have locking. Only administrators can lock a document, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need a document locked, ask an administrator. [Unlocking](#unlocking) is in the app.
-{{< /callout >}}
+A locked document is frozen: nobody can change it until it's unlocked.
 
-Locking a document freezes it: nobody can change it until it's unlocked.
+The app doesn't lock documents. It shows a lock a document already has, and [unlocks](#unlocking) it. A locked
+document shows a padlock in the documents list, and its details show **Lock Info**.
 
-## Locking
+## What a Lock Stops
 
-1. Right-click the document and choose **Lock**. You need the Write permission on it.
-2. **Give a reason for this lock**, such as "Filed at court: don't change", and choose **Ok**.
-
-The document shows a padlock in the documents list. Your locked documents are also listed on the Dashboard, under
-**Documents locked**. The reason is kept in the document's [history](../document-history/), as the comment on "The
-document has been locked".
-
-### What a Lock Stops
-
-While it's locked, nobody can check the document out, edit its properties, rename it, cut it or delete it: those are
-greyed out on its menu, for you too. It can still be read, previewed, downloaded and copied.
+While it's locked, nobody can check the document out, edit its properties, rename it, move it or delete it, the
+person who locked it included. It can still be read, previewed, downloaded and copied.
 
 - **In LibreOffice,** a locked document opens read-only, even for the person who locked it. See
   [Opening Documents](../../office/opening-documents/#read-only-copies).
 - **Through Healdan's API,** saves are refused, even for the person who locked it.
 
-### Unlocking
+## Unlocking
 
 Only the person who locked it, or an administrator, can unlock it.
 
@@ -41,22 +31,8 @@ Only the person who locked it, or an administrator, can unlock it.
 
 The app offers no **Unlock** to anyone else.
 
-### Locking or Checking Out
+## Locking or Checking Out
 
 A [check-out](../checking-out-and-checking-in/) says "I'm editing this": it stops others saving over your work, and
 your check-in saves it. A lock says "nobody edits this", the person who locked it included. **Unlock** ends a lock,
 and **Release…** a check-out.
-
-While you edit a document's properties, it shows a padlock too, until you choose **Save** or **Cancel**.
-
-## Password Protection
-
-Healdan doesn't protect documents with a password. Giving a document one is refused, wherever it's tried and whoever
-tries it, with "Healdan doesn't protect documents with a password."
-
-A document given a password before keeps it until it's removed. Until then, the app, the
-[Healdan Helper](../../office/) and Healdan's API don't open, download, check out or save it, though its properties
-can still be read.
-
-An administrator removes it in the Classic Interface, without knowing it: open the document, and choose **Unset
-password** in the window that asks for its password.

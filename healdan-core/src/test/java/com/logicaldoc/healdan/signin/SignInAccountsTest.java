@@ -200,8 +200,8 @@ public class SignInAccountsTest extends AbstractHealdanTestCase {
 	@Test
 	public void testALinkToAdminOrASystemAccountIsRefused() throws Exception {
 		// Only a hand edit of the database makes these links. Following one
-		// would make the account a provider account, with no password and no
-		// API keys, as linking by email refuses to.
+		// would make the account a provider account, with no password, as
+		// linking by email refuses to.
 		link("entra", "oid-admin", User.USERID_ADMIN);
 		link("entra", "oid-system", User.USERID_SYSTEM);
 		ApiKey key = new ApiKey(User.USERID_ADMIN, "admin's");

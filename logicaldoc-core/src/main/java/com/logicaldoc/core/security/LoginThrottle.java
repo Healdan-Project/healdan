@@ -105,9 +105,10 @@ public class LoginThrottle {
                 if (StringUtils.isNotEmpty(client.getAddress()) && HealdanThrottle.startsBlock("ip",
                         sDao.next(LOGINFAIL_IP + client.getAddress(), 0L, Tenant.SYSTEM_ID)))
                     notifyBruteForceAttack(null, client.getAddress(), null);
-                if (StringUtils.isNotEmpty(apiKey) && HealdanThrottle.startsBlock("apikey",
-                        sDao.next(HealdanThrottle.keyCounter(apiKey), 0L, Tenant.SYSTEM_ID)))
-                    notifyBruteForceAttack(null, null, HealdanThrottle.keyLabel(apiKey));
+                // Healdan: a key's block alerts nobody, as Healdan has no API keys for an alert to name (issue #390);
+                // the address's limit counts the same failures
+                if (StringUtils.isNotEmpty(apiKey))
+                    sDao.next(HealdanThrottle.keyCounter(apiKey), 0L, Tenant.SYSTEM_ID);
             }
         } catch (PersistenceException e) {
             log.warn(e.getMessage(), e);

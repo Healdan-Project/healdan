@@ -77,10 +77,8 @@ At the bottom:
 - **A document you may not edit** opens read-only too, because you don't have permission to edit it, or it's archived
   or can't be changed. The header says **Opens read-only: you can't edit this document**, and Open Read-Only is
   ticked for you.
-- **A document you can't open from here,** because you may not download it or it's protected by a password, says
-  **You can't open this document here**, and Open is off. Healdan no longer opens a password-protected document: ask
-  an administrator to remove its password (see
-  [Locking a Document](../../documents/locking-a-document/#password-protection)).
+- **A document you can't open from here,** because you may not download it, says **You can't open this document
+  here**, and Open is off.
 - **Open from Local Computer…** shows LibreOffice's own Open box, for a file on your Mac.
 
 ## Opening in Word, Excel and PowerPoint
@@ -187,6 +185,4 @@ from the Open from Healdan window. A read-only copy isn't checked out.
 
 ## What Can't Be Opened
 
-- **A password-protected document,** one given a password before Healdan stopped protecting documents with one. Ask
-  an administrator to remove its password.
 - **Anything while Healdan can't be reached.** Opening always needs the server; only saves can wait for it.
