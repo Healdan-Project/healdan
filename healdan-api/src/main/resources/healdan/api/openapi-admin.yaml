@@ -331,7 +331,7 @@ tags:
   - name: Settings
     description: |
       The Settings area (`AdminArea.SETTINGS`): the pages Firm, Passwords
-      and Sessions, Documents, Email and Indexing, and About (Admin app
+      and Sessions, Documents, Email (with its Messages) and Indexing, and About (Admin app
       Stage 2 spec sections 6.2, 7.3 to 7.6, 7.8, 7.9 and 8.1). Only members of `admin`, on the web
       session, reach these routes: no session is `401 unauthenticated`, a
       device token `403 web-session-only`, and anyone else
@@ -7159,6 +7159,270 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email/messages:
+    get:
+      operationId: adminListEmailMessages
+      summary: Settings > Email > Messages
+      description: |
+        Settings > Email > Messages (issue 373): the emails Healdan sends
+        from one of LogicalDOC's message templates, in the page's order,
+        each with whether its text differs from what it shipped with. The
+        templates only the Classic Interface sends from aren't listed.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The messages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessageList'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email/messages/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        description: |
+          The message's key, from the list: `temporary-password`,
+          `reset-link`, `emergency-sign-in`, `sign-ins-blocked`,
+          `new-device` or `job-report`
+        schema:
+          type: string
+    get:
+      operationId: adminGetEmailMessage
+      summary: An email message
+      description: |
+        A message's subject and body as stored (the English text of the
+        default tenant's template, which every sender falls back to), the
+        values its text can use, and its preview with sample values.
+
+        Text written elsewhere, such as in the Classic Interface, that
+        Healdan wouldn't keep is answered as it is, with why in
+        `subjectProblems` and `bodyProblems` and no `preview`. LogicalDOC
+        goes on sending from it until it is saved or restored here.
+
+        - `404 not-found` for a key no message has.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessage'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: adminSaveEmailMessage
+      summary: Save an email message
+      description: |
+        Keeps the message's subject and body, and answers the message as
+        stored. The next email is written from them: nothing restarts. The
+        subject is trimmed and the body's line ends become `\n`. Text equal
+        to the stored one changes and records nothing.
+
+        A message's text is a Velocity template, and Healdan keeps only
+        text made of plain text and HTML, the message's own `values` exactly
+        as listed, `$I18N.get('key')` and `$I18N.format('key', value, ...)`
+        for a translated word, `$DateTool`'s `format`, `formatDate`,
+        `formatDateShort`, `formatDateLong` and `printDuration`, and `#if`,
+        `#elseif`, `#else` and `#end`. Everything else LogicalDOC gives a
+        template (its other tools, any other property or method of a value,
+        `#set`, `#foreach`, `#parse`, `#evaluate`, macros, lists, maps and
+        arithmetic) is refused, as it would run on the server.
+
+        - `400 bad-request` for a body that isn't a JSON object, a member
+          the route doesn't take, or one of the wrong type.
+        - `404 not-found` for a key no message has.
+        - `422 validation` for `subject` and `body`, both at once: blank
+          (`required`); over 1,000 characters for the subject or 4,000 for
+          the body (`too-long`); a subject of more than one line, text that
+          holds what a message can't (the `detail` names each thing, as
+          typed, five at most), or text no message could be made from
+          (`invalid`).
+
+        Recorded as `email-message.changed` in the Settings area, aimed at
+        the message (`email-message`) by its title, with the subject and the
+        body before and after, each only if it changed.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessageText'
+      responses:
+        '200':
+          description: The message, as stored now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email/messages/{key}/preview:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        description: |
+          The message's key, from the list: `temporary-password`,
+          `reset-link`, `emergency-sign-in`, `sign-ins-blocked`,
+          `new-device` or `job-report`
+        schema:
+          type: string
+    post:
+      operationId: adminPreviewEmailMessage
+      summary: Preview an email message
+      description: |
+        Makes the message from the text sent, with the message's sample
+        values, and stores nothing. A value that is often missing, such as
+        a job's error, has no sample, so an `#if` on it shows the message
+        without it. Not recorded.
+
+        The checks, in order, are the save's: `400`, `404`, `422`.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessageText'
+      responses:
+        '200':
+          description: The message made
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessagePreview'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email/messages/{key}/restore:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        description: |
+          The message's key, from the list: `temporary-password`,
+          `reset-link`, `emergency-sign-in`, `sign-ins-blocked`,
+          `new-device` or `job-report`
+        schema:
+          type: string
+    post:
+      operationId: adminRestoreEmailMessage
+      summary: Restore an email message's default
+      description: |
+        **Restore Default**: puts back the subject and the body the message
+        shipped with, and answers the message as stored. Takes no body. A
+        message that has them already changes and records nothing.
+
+        - `404 not-found` for a key no message has.
+
+        Recorded as `email-message.restored`, as a save is.
+      tags: [Settings]
+      responses:
+        '200':
+          description: The message, as stored now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessage'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/settings/email/messages/{key}/test:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        description: |
+          The message's key, from the list: `temporary-password`,
+          `reset-link`, `emergency-sign-in`, `sign-ins-blocked`,
+          `new-device` or `job-report`
+        schema:
+          type: string
+    post:
+      operationId: adminTestEmailMessage
+      summary: Send a test of an email message
+      description: |
+        **Send Me a Test**: makes the message from the text sent, with the
+        message's sample values, and sends it to the signed-in
+        administrator's own address, as stored now, as **Send Test Email**
+        sends its own: a mail server that doesn't take it, or doesn't answer
+        within 30 seconds, is an answer (`sent` false), and one test at a
+        time is in flight between the two routes. Nothing is stored, no copy
+        of the email is kept, and it isn't recorded.
+
+        The checks, in order, are the save's (`400`, `404`, `422`), then:
+
+        - `409 email-not-set-up` while outgoing email isn't set up: nothing
+          is sent.
+        - `409 refused` when the administrator's account has no email
+          address.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessageText'
+      responses:
+        '200':
+          description: What became of the test
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestEmail'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/settings/indexing:
     get:
       operationId: adminGetIndexingSettings
@@ -13573,6 +13837,125 @@ components:
             `[hidden]`, or that the mail server didn't answer within 30
             seconds, or that the last test given up on is still waiting, so
             none was sent; null when it was sent
+    EmailMessageList:
+      type: object
+      description: Settings > Email > Messages' list
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmailMessageSummary'
+    EmailMessageSummary:
+      type: object
+      description: An email message in the list
+      additionalProperties: false
+      required: [key, title, sentWhen, edited]
+      properties:
+        key:
+          type: string
+          description: The message's name in an address, which never changes
+        title:
+          type: string
+          description: Its name on the page
+        sentWhen:
+          type: string
+          description: A sentence that says when it is sent, and to whom
+        edited:
+          type: boolean
+          description: Whether its stored text differs from what it shipped with
+    EmailMessage:
+      type: object
+      description: An email message, as stored
+      additionalProperties: false
+      required: [key, title, sentWhen, subject, body, edited, values, preview, subjectProblems, bodyProblems, otherLanguages]
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        sentWhen:
+          type: string
+        subject:
+          type: string
+          description: The subject's text; empty when the template has none
+        body:
+          type: string
+          description: The body's text, HTML, with `\n` line ends; empty when the template has none
+        edited:
+          type: boolean
+          description: Whether the stored text differs from what the message shipped with
+        values:
+          type: array
+          description: The values the text can use, the message's own first
+          items:
+            type: object
+            additionalProperties: false
+            required: [insert, description]
+            properties:
+              insert:
+                type: string
+                description: |
+                  What to put into the text for it, such as
+                  `$user.fullName`, or a date inside the tool that writes
+                  it, `$DateTool.formatDate($date)`
+              description:
+                type: string
+                description: What it is
+        preview:
+          description: |
+            The stored text with sample values in place; null when Healdan
+            wouldn't keep the stored text or couldn't make a message from it
+          oneOf:
+            - $ref: '#/components/schemas/EmailMessagePreview'
+            - type: 'null'
+        subjectProblems:
+          type: array
+          description: Why Healdan wouldn't keep the stored subject, as sentences; empty when it would
+          items:
+            type: string
+        bodyProblems:
+          type: array
+          description: The same for the stored body
+          items:
+            type: string
+        otherLanguages:
+          type: array
+          description: |
+            The languages, other than English, the template also has text
+            in, written in the Classic Interface (`it`, `de`), in order. A
+            person whose language is one of them is sent that text, not this
+            one, and these routes neither read nor change it. Empty for none.
+          items:
+            type: string
+    EmailMessagePreview:
+      type: object
+      description: A message made from its text with sample values
+      additionalProperties: false
+      required: [subject, html]
+      properties:
+        subject:
+          type: string
+          description: The subject, plain text
+        html:
+          type: string
+          description: |
+            The body, HTML as the email would carry it. It is whatever the
+            text holds, scripts and links to pictures included, so show it
+            only where nothing in it can run or load, such as an `iframe`
+            with an empty `sandbox` and a policy that loads nothing.
+    EmailMessageText:
+      type: object
+      description: A message's text, to save, preview or test
+      additionalProperties: false
+      properties:
+        subject:
+          type: [string, 'null']
+          description: The subject's text; left out or null is blank
+        body:
+          type: [string, 'null']
+          description: The body's text, HTML; left out or null is blank
     PropertiesProblem:
       description: |
         A problem of the Properties settings page: `in-use` adds what holds the word

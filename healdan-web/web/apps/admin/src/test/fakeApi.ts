@@ -2269,6 +2269,78 @@ export function settingsRoutes(): Routes {
   }
 }
 
+// Settings > Email > Messages (issue #373): the six messages, and a server that keeps their text, so a save and a
+// restore answer the message as it is then and the list's Edited marks follow. Every name here starts emailMessage.
+
+const EMAIL_MESSAGE_VALUES: A['EmailMessage']['values'] = [
+  { insert: '$user.fullName', description: "The person's name" },
+  { insert: '$url', description: 'The link to choose a password' },
+  { insert: '$DateTool.formatDate($date)', description: 'The day it was sent' },
+]
+
+/** A message as shipped: its key, its title, when it's sent, and its default subject and body */
+const EMAIL_MESSAGE_DEFAULTS: { key: string; title: string; sentWhen: string; subject: string; body: string }[] = [
+  { key: 'temporary-password', title: 'Temporary password', sentWhen: 'Sent to a person when an administrator gives them a temporary password.', subject: 'Your Healdan password', body: '<p>Hello $user.fullName,</p>\n<p>An administrator set a password for you.</p>' },
+  { key: 'reset-link', title: 'Reset link', sentWhen: 'Sent to a person who asks for a new password with Forgot Your Password?', subject: 'Choose a new password', body: '<p>Hello $user.fullName,</p>\n<p><a href="$url">Choose a new password</a></p>' },
+  { key: 'emergency-sign-in', title: 'Emergency sign-in', sentWhen: 'Sent to an administrator who asks to sign in with a password while the provider is down.', subject: 'Sign in to Healdan', body: '<p>Open $url to sign in.</p>' },
+  { key: 'sign-ins-blocked', title: 'Sign-ins blocked', sentWhen: 'Sent to the administrators when sign-ins are blocked after failed attempts.', subject: 'Sign-ins were blocked', body: '<p>Sign-ins were blocked.</p>' },
+  { key: 'new-device', title: 'New device', sentWhen: 'Sent to a person when a new device is connected to their account.', subject: 'A new device was connected', body: '<p>Hello $user.fullName, a new device was connected.</p>' },
+  { key: 'job-report', title: 'Job report', sentWhen: 'Sent to the people a background job reports to when it ends.', subject: 'A background job ended', body: '<p>The job ended.</p>' },
+]
+
+/** A preview as the fake server makes one: the sample name in place of the value, nothing else changed */
+export function emailMessagePreview(text: { subject: string; body: string }): A['EmailMessagePreview'] {
+  const sample = (one: string) => one.replaceAll('$user.fullName', 'Helen Ashcombe')
+  return { subject: sample(text.subject), html: sample(text.body) }
+}
+
+/** A message as stored, from its default with what's kept over it */
+export function emailMessage(key: string, over: Partial<A['EmailMessage']> = {}): A['EmailMessage'] {
+  const shipped = EMAIL_MESSAGE_DEFAULTS.find((one) => one.key === key)!
+  const text = { subject: over.subject ?? shipped.subject, body: over.body ?? shipped.body }
+  return {
+    key,
+    title: shipped.title,
+    sentWhen: shipped.sentWhen,
+    ...text,
+    edited: text.subject !== shipped.subject || text.body !== shipped.body,
+    values: EMAIL_MESSAGE_VALUES,
+    preview: emailMessagePreview(text),
+    subjectProblems: [],
+    bodyProblems: [],
+    otherLanguages: [],
+    ...over,
+  }
+}
+
+/**
+ * Settings > Email > Messages' routes: a server that keeps each message's text (Reset link edited to begin with, unless
+ * `start` says otherwise), trims a saved subject, previews with the sample name, and sends a test to the administrator
+ */
+export function emailMessageRoutes(start: Record<string, Partial<A['EmailMessage']>> = { 'reset-link': { subject: 'Reset your Healdan password' } }): Routes {
+  const kept: Record<string, Partial<A['EmailMessage']>> = { ...start }
+  const one = (key: string | undefined) => (EMAIL_MESSAGE_DEFAULTS.some((shipped) => shipped.key === key) ? emailMessage(key!, kept[key!]) : problem(404, 'not-found'))
+  const textOf = (body: unknown) => {
+    const text = (body ?? {}) as A['EmailMessageText']
+    return { subject: (text.subject ?? '').trim(), body: text.body ?? '' }
+  }
+  return {
+    'GET /v1/admin/settings/email/messages': () =>
+      ({ items: EMAIL_MESSAGE_DEFAULTS.map(({ key }) => emailMessage(key, kept[key])).map(({ key, title, sentWhen, edited }) => ({ key, title, sentWhen, edited })) }) satisfies A['EmailMessageList'],
+    'GET /v1/admin/settings/email/messages/*': ({ params }: { params: string[] }) => one(params[0]),
+    'PUT /v1/admin/settings/email/messages/*': ({ params, body }: { params: string[]; body?: unknown }) => {
+      kept[params[0]!] = textOf(body)
+      return one(params[0])
+    },
+    'POST /v1/admin/settings/email/messages/*/preview': ({ body }: { body?: unknown }) => emailMessagePreview(textOf(body)),
+    'POST /v1/admin/settings/email/messages/*/restore': ({ params }: { params: string[] }) => {
+      delete kept[params[0]!]
+      return one(params[0])
+    },
+    'POST /v1/admin/settings/email/messages/*/test': { to: me.email!, sent: true, answer: null } satisfies A['TestEmail'],
+  }
+}
+
 // Settings > Properties (Stage 2): the Class list with each Class's Subclasses, the custom properties and the built-in
 // ones, as the mockup draws them, and a server that keeps them, so each change answers the page as it is then. Every
 // name here starts properties.

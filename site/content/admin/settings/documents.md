@@ -1,6 +1,6 @@
 ---
 title: Documents
-weight: 4
+weight: 5
 ---
 
 **Documents**, under **Settings** in the Admin app's left pane, at `/admin/settings/documents`, holds the limits on what

@@ -16,6 +16,7 @@ import { AboutView } from './views/AboutView'
 import { AccessSettingsView } from './views/AccessSettingsView'
 import { DashboardView } from './views/DashboardView'
 import { DocumentSettingsView } from './views/DocumentSettingsView'
+import { EmailMessagesView } from './views/EmailMessagesView'
 import { EmailSettingsView } from './views/EmailSettingsView'
 import { ErrorsView, errorsSearch } from './views/ErrorsView'
 import { FirmSettingsView } from './views/FirmSettingsView'
@@ -263,6 +264,15 @@ const providerRoute = createRoute({
 const settingsFirmRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsFirm, component: FirmSettingsView })
 const settingsAccessRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsAccess, component: AccessSettingsView })
 const settingsEmailRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsEmail, component: EmailSettingsView })
+// Settings > Email > Messages (issue #373): the list with its first message, or the message the address names by its key
+const settingsEmailMessagesRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsEmailMessages, component: EmailMessagesView })
+const settingsEmailMessageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: routes.settingsEmailMessage,
+  component: function EmailMessageRoute() {
+    return <EmailMessagesView messageKey={settingsEmailMessageRoute.useParams().key} />
+  },
+})
 const settingsDocumentsRoute = createRoute({ getParentRoute: () => rootRoute, path: routes.settingsDocuments, component: DocumentSettingsView })
 
 // Settings > Properties (spec 7.7): its tab in the query, each change made at once through a dialog, so no page Save
@@ -316,6 +326,8 @@ const routeTree = rootRoute.addChildren([
   settingsFirmRoute,
   settingsAccessRoute,
   settingsEmailRoute,
+  settingsEmailMessagesRoute,
+  settingsEmailMessageRoute,
   settingsDocumentsRoute,
   settingsPropertiesRoute,
   settingsIndexingRoute,

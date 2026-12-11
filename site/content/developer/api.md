@@ -2194,6 +2194,29 @@ The routes:
   interrupted, which ends one blocked on the mail server's connection, and only the server's log hears how it ended.
   While a sending given up on still runs, another test sends nothing and answers that the last one is still waiting.
   Outgoing email not set up is `409 email-not-set-up`, and an account with no email address `409 refused`.
+- **`GET /v1/admin/settings/email/messages`** lists the emails Healdan sends from one of LogicalDOC's message
+  templates (`key`, `title`, `sentWhen`, `edited`), and **`GET …/messages/{key}`** answers one: its `subject` and `body`
+  as stored (the default tenant's English row, which every sender falls back to), the `values` its text can use, and
+  its `preview` with sample values. A key no message has is `404`.
+  - **`PUT …/messages/{key}`** with `{ "subject", "body" }` keeps the text, and the next email is written from it. A
+    message's text is a Velocity template, which LogicalDOC gives its automation tools, so Healdan reads the text with
+    Velocity's own parser and keeps only plain text and HTML, the message's own values exactly as listed,
+    `$I18N.get` and `$I18N.format`, five of `$DateTool`'s methods that write a date or a length of time, and `#if`,
+    `#elseif`, `#else` and `#end`. Anything else is `422 validation` on `subject` or `body` (`invalid`), its `detail`
+    naming what was found; blank is `required`, and over 1,000 or 4,000 characters `too-long`. Recorded as
+    `email-message.changed`, aimed at the message (`email-message`) by its title, with the subject and the body before
+    and after.
+  - **`POST …/messages/{key}/preview`** makes the message from text that isn't stored and answers
+    `{ "subject", "html" }`, refusing what a save refuses. The `html` is whatever the text holds, so show it only where
+    nothing in it runs or loads: the Admin app uses an `iframe` with an empty `sandbox`.
+  - **`POST …/messages/{key}/restore`**, with no body, puts back the text the message shipped with
+    (`email-message.restored`).
+  - **`POST …/messages/{key}/test`** sends the message made from the text sent to the administrator's own address and
+    answers as `POST /v1/admin/settings/email/test` does, sharing its one test in flight. No copy of it is kept.
+  - Text written in the Classic Interface that Healdan wouldn't keep is answered as it is, with `subjectProblems` and
+    `bodyProblems` and a null `preview`; LogicalDOC sends from it until it's saved or restored here. `otherLanguages`
+    names the other languages the template has text in, which their people are sent in place of this text and these
+    routes don't read or change.
 - **`GET`, `PUT /v1/admin/settings/indexing`** is Indexing (`IndexingSettings`): `includes` and `excludes`, the
   patterns of the file names whose text is read and never read, each list joined by `, ` (empty `includes` for every
   file; LogicalDOC's Indexer sets a file `excludes` names to Skip at its next run, and a reindex or Try Again that

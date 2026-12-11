@@ -24,6 +24,7 @@ describe('focus style', () => {
       './Menu.module.css',
       './Overlay.module.css',
       './ProgressBar.module.css',
+      './SandboxedHtml.module.css',
       './SearchPicker.module.css',
       './Splitter.module.css',
       './StatusDot.module.css',
@@ -43,10 +44,10 @@ describe('focus style', () => {
       // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
       const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
       // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus, as CopyButton lays one out
-      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton'].map((name) => `./${name}.module.css`)
+      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a
-        // group's chip are never focused
+        // group's chip are never focused, and a frame's own page takes the focus, not the frame
         expect(rules).toHaveLength(0)
         return
       }

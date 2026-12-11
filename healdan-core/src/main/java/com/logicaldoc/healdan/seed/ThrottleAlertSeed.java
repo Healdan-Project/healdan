@@ -19,12 +19,13 @@ import com.logicaldoc.core.security.Tenant;
 @Component
 public class ThrottleAlertSeed implements SeedStep {
 
-	static final String TEMPLATE = "bfa.alert";
+	public static final String TEMPLATE = "bfa.alert";
 
-	private static final String SUBJECT = "$product - $I18N.get('bfadetected')";
+	/** The template's subject as shipped, which Settings > Email > Messages restores */
+	public static final String SUBJECT = "$product - $I18N.get('bfadetected')";
 
 	// LoginThrottle passes one of the three, already HTML-escaped
-	private static final String BODY = """
+	public static final String BODY = """
 			$I18N.format('bfaalert', $product)<br/><br/>
 			#if($suspectedUsername)$I18N.get('username'): <b>$suspectedUsername</b><br/>#end
 			#if($suspectedIp)$I18N.get('ipaddress'): <b>$suspectedIp</b><br/>#end

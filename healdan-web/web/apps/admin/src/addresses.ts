@@ -41,6 +41,9 @@ export const routes = {
   settingsFirm: '/settings/firm',
   settingsAccess: '/settings/access',
   settingsEmail: '/settings/email',
+  // Email's Messages (issue #373): the list, its first message shown, and a message by its key, which the server names
+  settingsEmailMessages: '/settings/email/messages',
+  settingsEmailMessage: '/settings/email/messages/$key',
   settingsDocuments: '/settings/documents',
   // Its tab in the query (propertiesSearch); a Class's name never in the address
   settingsProperties: '/settings/properties',

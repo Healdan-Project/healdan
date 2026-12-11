@@ -270,3 +270,9 @@
   margin-top: var(--hd-space-3);
   font-size: var(--hd-font-size-small);
 }
+
+/* Email's way in to Messages, under its banner */
+.wayIn {
+  max-width: 760px;
+  margin-bottom: var(--hd-space-5);
+}

@@ -343,6 +343,30 @@ public class EmailSettingsService {
 	 */
 	public TestEmailResult test(User actor) throws HealdanRuleException {
 		Objects.requireNonNull(actor, "actor");
+		String text = "This is a test email from Healdan, sent from Settings > Email by " + actor.getUsername()
+				+ ". It reached you, so Healdan can send email.";
+		return test(actor, () -> OutgoingEmail.sendText(actor, TEST_SUBJECT, text));
+	}
+
+	/** The sending of a test email, on the thread {@link #test(User, TestSending)} gives it */
+	@FunctionalInterface
+	public interface TestSending {
+		void send() throws Exception;
+	}
+
+	/**
+	 * {@link #test(User)} with another email: Settings &gt; Email &gt; Messages' Send Me a Test sends a message's
+	 * preview through it, so both wait, give up and answer alike, and one test at a time is in flight between them.
+	 *
+	 * @param actor the administrator, with the email address as stored now
+	 * @param work sends the email to the administrator through {@link OutgoingEmail}
+	 * @return as {@link #test(User)}
+	 * @throws EmailNotSetUp if outgoing email isn't set up; nothing is sent
+	 * @throws HealdanRuleException if the administrator has no email address; nothing is sent
+	 */
+	public TestEmailResult test(User actor, TestSending work) throws HealdanRuleException {
+		Objects.requireNonNull(actor, "actor");
+		Objects.requireNonNull(work, "work");
 		if (!OutgoingEmail.isSetUp())
 			throw new EmailNotSetUp();
 		String to = StringUtils.strip(actor.getEmail());
@@ -350,8 +374,6 @@ public class EmailSettingsService {
 			throw new HealdanRuleException("Your account has no email address, so the test email has nowhere to go. "
 					+ "Give your account one first.");
 		long account = actor.getId();
-		String text = "This is a test email from Healdan, sent from Settings > Email by " + actor.getUsername()
-				+ ". It reached you, so Healdan can send email.";
 		/*
 		 * On a thread of its own, waited for a while: LogicalDOC sets JavaMail no time limit, so a server that never
 		 * answers (the wrong security for the port, or a firewall that drops the connection) would hold the request
@@ -365,7 +387,7 @@ public class EmailSettingsService {
 			return new TestEmailResult(to, false, STILL_WAITING);
 		Thread worker = Thread.ofVirtual().name(TEST_THREAD).start(() -> {
 			try {
-				OutgoingEmail.sendText(actor, TEST_SUBJECT, text);
+				work.send();
 				sending.complete(null);
 			} catch (Throwable e) {
 				sending.completeExceptionally(e);

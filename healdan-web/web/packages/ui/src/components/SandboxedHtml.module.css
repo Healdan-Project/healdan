@@ -1,0 +1,13 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* HTML somebody typed, in a frame: white in both themes, as an email is written for a white page */
+.frame {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 22rem;
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+  background: #ffffff;
+}
