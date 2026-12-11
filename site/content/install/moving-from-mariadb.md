@@ -356,6 +356,10 @@ Its first start on PostgreSQL:
 
 When the log shows `Server startup`, sign in, open a few documents, and file one.
 
+The move copied the old database's rows, so a change to LogicalDOC's tables that a version after `mariadb-final`
+brought is still to make: run the check of each one that Upgrading lists under
+[Changes to LogicalDOC's Tables](../upgrading/#changes-to-logicaldocs-tables). None of them stops this first start.
+
 ## Going Back
 
 The move only read MariaDB, so the old version and its volume are as they were. To go back to them, take the new

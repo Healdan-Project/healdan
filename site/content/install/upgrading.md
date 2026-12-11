@@ -84,8 +84,8 @@ major version of PostgreSQL is another matter: see
   app stops instead of running on a half-upgraded database, and the log says which step failed. See
   [Troubleshooting](../troubleshooting/).
 - **LogicalDOC's tables aren't.** A change to them is made by hand, before the new version's first start: see
-  [Changes to LogicalDOC's Tables](#changes-to-logicaldocs-tables). If one is missing, the app stops as it starts,
-  and its log names the tables and columns the database lacks.
+  [Changes to LogicalDOC's Tables](#changes-to-logicaldocs-tables). If a table or a column is missing, the app stops as
+  it starts, and its log names the tables and columns the database lacks.
 
 ## WebDAV, CMIS and LogicalDOC's Web Services, Gone
 
@@ -234,9 +234,9 @@ Never remove the folder of the version that runs: that deletes the database.
 ## Changes to LogicalDOC's Tables
 
 Healdan upgrades its own tables when it starts, but never LogicalDOC's. So when a new version needs a change to them,
-run its SQL by hand, after the backup and before the new version's first start. If you don't, the app stops as it
-starts, before anyone can sign in, and its log says what the database lacks, such as
-`LogicalDOC's tables lack what this version needs: table ld_tenant lacks columns …`. Each change has a check that shows
+run its SQL by hand, after the backup and before the new version's first start. If you don't, and the change is a
+table or a column, the app stops as it starts, before anyone can sign in, and its log says what the database lacks,
+such as `LogicalDOC's tables lack what this version needs: table ld_tenant lacks columns …`. Each change has a check that shows
 whether your database has it, as one made by a version that already had the change does. Its SQL leaves alone what
 the database already has, so it's safe to run again.
 
@@ -254,13 +254,46 @@ app's role, whose tables they are. If `DB_HOST` points at a PostgreSQL of your o
 database, as that role. The stack's `db` then holds none of Healdan's tables, so a check there prints `0`, and a
 change fails with `relation "ld_tenant" does not exist`.
 
-**No change is listed yet.** Every PostgreSQL database was made by a version that already had every change before it:
-a new install's by its first start, and one moved from MariaDB by the move, which makes the tables as a new install's
-are. An install still on MariaDB makes those it lacks before it moves: see
-[Changes to LogicalDOC's Tables Before That Version](../moving-from-mariadb/#changes-to-logicaldocs-tables-before-that-version).
+A database moved from MariaDB needs the changes listed here too, after the move: the move copies the rows of the
+old database, which was made before them.
 
-If the new version has already tried to start without a change, it stopped, and its log says what the database
-lacks. Docker starts it again and again until it's there. Make the change the same way, the app stopped first, then
+### The Dashboard's User and Tags Tabs, December 2026
+
+Versions of `master` from December 2026 on show the **User** and **Tags** tabs of the Classic Interface's
+Dashboard only where LogicalDOC's `ld_menu` table has a row for each, which a database made before then lacks. This
+change adds rows, not tables or columns, so the app starts without it, but the two tabs are missing from the
+Dashboard, for administrators too.
+
+To see whether your database has them:
+
+```bash
+echo "select count(*) from ld_menu where ld_id in (1627, 1628)" | docker compose exec -T db sh -c 'psql -At -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME"'
+```
+
+It prints `2` when the database has both, as one made since then does. Anything less means it needs them. To add
+the ones it lacks:
+
+```bash
+docker compose exec -T db sh -c 'psql -U "$HEALDAN_DB_USER" -d "$HEALDAN_DB_NAME"' <<'SQL'
+insert into ld_menu
+  (ld_id, ld_lastmodified, ld_creation, ld_deleted, ld_name, ld_parentid, ld_icon, ld_type, ld_tenantid,
+   ld_recordversion, ld_position, ld_enabled)
+values
+  (1627, current_timestamp, current_timestamp, 0, 'user', 1520, 'menu.png', 1, 1, 1, 40, 1),
+  (1628, current_timestamp, current_timestamp, 0, 'tags', 1520, 'menu.png', 1, 1, 1, 40, 1)
+on conflict (ld_id) do nothing;
+insert into ld_menu_acl (ld_menuid, ld_groupid, ld_read, ld_write)
+select m.ld_id, g.ld_id, 1, 0 from ld_menu m, ld_group g
+where m.ld_id in (1627, 1628) and g.ld_id in (2, 3, 4, -10000)
+on conflict (ld_menuid, ld_groupid) do nothing;
+SQL
+```
+
+It prints `INSERT 0 2` and `INSERT 0 8` when it adds them all, and `INSERT 0 0` for what the database already has.
+The check then prints `2`. The second statement lets LogicalDOC's own groups see the tabs, as on a new install.
+
+If the new version has already tried to start without a table or a column, it stopped, and its log says what the
+database lacks. Docker starts it again and again until it's there. Make the change the same way, the app stopped first, then
 start it again:
 
 ```bash
