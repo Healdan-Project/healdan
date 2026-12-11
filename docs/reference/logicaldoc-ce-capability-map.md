@@ -43,7 +43,7 @@ Tooling note: `logicaldoc-webapp/src/main/resources/context.properties` is ISO-8
 
 27 (SPLIT) and 110 (AUTOFILL) are declared, but their RPC services have no implementation.
 
-Healdan hides Dropbox (80): its GUI shows only with menu `-2070`, which the `hide-dropbox` seed step withdraws from every group and marks deleted, so admins don't get it either.
+Healdan hides Dropbox (80): its GUI shows only with menu `-2070`, which the `hide-dropbox` seed step withdraws from every group and marks deleted, so admins don't get it either. The build now leaves `logicaldoc-dropbox` out as well, so nothing declares 80, and its servlets and Dropbox's SDK are gone from the WAR.
 
 The document and folder details panels show only with menu `1685` (`Menu.DETAILS`, under Documents, `1500`), which CE's script adds with no grant (upstream, 2026-11-30). The `details-menu` seed step adds it where an existing database lacks it and grants it as Documents is granted, so everyone keeps the panels; an admin can withdraw it from a group in Security > Menus.
 

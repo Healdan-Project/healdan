@@ -9,7 +9,8 @@
   <display-name>Healdan</display-name>
  
   <!-- Healdan: the build leaves LogicalDOC's webservice, WebDAV and CMIS plugins out (Healdan-Project/healdan#385),
-       so their context parameter, listener, servlets (CXFServlet, WebserviceChart, Webdav, Cmis) and mappings are gone from here -->
+       so their context parameter, listener, servlets (CXFServlet, WebserviceChart, Webdav, Cmis) and mappings are gone from here.
+       It leaves the Dropbox plugin out too, so its servlets (DropboxService, DropboxData) and mappings are gone as well -->
   
   <context-param>
     <param-name>contextConfigLocation</param-name>
@@ -325,10 +326,6 @@
     <servlet-class>com.logicaldoc.web.service.ContactServiceImpl</servlet-class>
   </servlet>
   <servlet>
-    <servlet-name>DropboxData</servlet-name>
-    <servlet-class>com.logicaldoc.dropbox.DropboxDataServlet</servlet-class>
-  </servlet>
-  <servlet>
     <servlet-name>AttributeOptionsData</servlet-name>
     <servlet-class>com.logicaldoc.web.data.AttributeOptionsDataServlet</servlet-class>
   </servlet>
@@ -364,10 +361,6 @@
     <servlet-name>DeletedFoldersData</servlet-name>
     <servlet-class>com.logicaldoc.web.data.DeletedFoldersDataServlet</servlet-class>
   </servlet>  
-  <servlet>
-    <servlet-name>DropboxService</servlet-name>
-    <servlet-class>com.logicaldoc.dropbox.DropboxServiceImpl</servlet-class>
-  </servlet>
   <servlet>
     <servlet-name>StatChart</servlet-name>
     <servlet-class>com.logicaldoc.web.stat.StatChartServlet</servlet-class>
@@ -694,10 +687,6 @@
     <url-pattern>/data/attributes.xml</url-pattern>
   </servlet-mapping>  
   <servlet-mapping>
-    <servlet-name>DropboxData</servlet-name>
-    <url-pattern>/data/dropbox.xml</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
     <servlet-name>LockedDocsData</servlet-name>
     <url-pattern>/data/lockeddocs.xml</url-pattern>
   </servlet-mapping>
@@ -780,10 +769,6 @@
   <servlet-mapping>
     <servlet-name>InfoService</servlet-name>
     <url-pattern>/sessions/info</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>DropboxService</servlet-name>
-    <url-pattern>/frontend/dropbox</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
     <servlet-name>Display</servlet-name>

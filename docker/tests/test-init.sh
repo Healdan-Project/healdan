@@ -126,7 +126,7 @@ check "seeded the config" grep -q 'seeding /opt/logicaldoc/conf/context.properti
 # PostgreSQL has no variant of its own: every plugin gets its generic script
 check "core uses the generic script" grep -q 'plan: 1 logicaldoc-core -> sql/logicaldoc-core.sql$' <<<"$out"
 check "the webservice plugin isn't planned" bash -c '! grep -q "logicaldoc-webservice" <<<"$1"' bash "$out"
-check "dropbox uses the generic script" grep -q 'plan: 1500 logicaldoc-dropbox -> sql/logicaldoc-dropbox.sql$' <<<"$out"
+check "the dropbox plugin isn't planned" bash -c '! grep -q "logicaldoc-dropbox" <<<"$1"' bash "$out"
 check "schema created" grep -q 'schema created' <<<"$out"
 check "ld_document exists" test "$(db_sql "select to_regclass('ld_document') is not null")" = t
 check "ld_webservicecall doesn't" test "$(db_sql "select to_regclass('ld_webservicecall') is null")" = t

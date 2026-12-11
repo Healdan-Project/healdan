@@ -10,11 +10,11 @@ merges upstream's fixes, so its own work stays out of upstream's files wherever 
 ## LogicalDOC's Modules
 
 - `logicaldoc-util` is at the bottom, and `logicaldoc-core` builds on it.
-- The feature modules build on core. Healdan builds one of LogicalDOC's, `logicaldoc-dropbox`. The others'
-  folders are still in the repository, but nothing builds or ships them: `logicaldoc-webservice` (REST and SOAP
-  through CXF), `logicaldoc-webservicedoc`, `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android` and
-  `logicaldoc-ios`. See
-  [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed).
+- The feature modules build on core. Healdan builds none of LogicalDOC's. Their folders are still in the repository,
+  but nothing builds or ships them: `logicaldoc-webservice` (REST and SOAP through CXF), `logicaldoc-webservicedoc`,
+  `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android`, `logicaldoc-ios` and `logicaldoc-dropbox`. See
+  [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed) and
+  [Dropbox, Removed](#dropbox-removed).
 - `logicaldoc-webapp` is the WAR that bundles everything. `logicaldoc-gui` is the GWT client, and depends only on
   util. `logicaldoc-i18n` holds the message bundles.
 
@@ -36,7 +36,7 @@ Almost every module is a JPF plugin, and a plugin takes four pieces:
 
 Core's `plugin.xml` defines the extension points other plugins hook into, such as `DbInit`, `DocumentListener`,
 `FolderListener`, `Task`, `Feature` and `SystemInfo`. `logicaldoc-dropbox` is the smallest complete plugin to
-learn from.
+learn from, though the build leaves it out.
 
 ## Spring and Hibernate
 
@@ -1384,3 +1384,22 @@ whatever `context.properties` says, and no setting brings them back.
   `Feature_59`, `Feature_29`), so the panel says the feature is disabled and the tabs aren't drawn.
 - **`test-api.sh`** checks the three answer `404` in the image, by several spellings, signed out and signed in: see
   [Tests](../tests/#docker-tests).
+
+## Dropbox, Removed
+
+LogicalDOC's Dropbox plugin imported documents from a person's Dropbox and exported them to it. Healdan never
+supported it: the `hide-dropbox` seed step withdraws its menu (`-2070`) from every group and marks it deleted, so no
+one, administrators included, sees it. The build leaves it out too.
+
+- The root `pom.xml` doesn't list `logicaldoc-dropbox`, `logicaldoc-webapp/pom.xml` copies no zip of it into the WAR,
+  and the WAR's `web.xml` no longer names its two servlets, `/frontend/dropbox` and `/data/dropbox.xml`. Its folder
+  stays, as the services' folders do.
+- Dropbox's SDK left the WAR with it. Its zip also shipped Jackson's core, databind and annotations jars, which stay,
+  as the webapp's JSON provider depends on them.
+- The Classic Interface's Dropbox client stays in `logicaldoc-gui`, unused: it shows only when `Feature_80` is
+  declared and the menu is there, and now neither is.
+- The image's build fails if it comes back: `WarGoneServicesTest` checks the WAR's libraries hold no class of the
+  plugin or of Dropbox's SDK, and `PluginInstallTest` that it isn't among the WAR's plugins.
+- An install made before this keeps the plugin's install marker and its deleted menu row, and each person who once
+  connected keeps their Dropbox settings, an `ld_generic` row of type `usersetting`. Nothing uses them. A fresh
+  install has no Dropbox menu, so `hide-dropbox` changes nothing there.

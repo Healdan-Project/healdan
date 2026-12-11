@@ -16,6 +16,9 @@ import com.logicaldoc.util.spring.Context;
  * {@value #DROPBOX_MENU} ({@code MainMenu.addItemsWhenFolderOrDocumentSelected}).
  * Admins get every menu whatever its ACL ({@code HibernateMenuDAO}), so the
  * menu is also marked deleted, which every menu query leaves out.
+ * <p>
+ * The build has since left the Dropbox plugin out, so a fresh database has no such menu and this step changes nothing
+ * there. It stays, as a shipped step never changes, and it still hides the menu on a database made before.
  */
 @Component
 public class HideDropboxSeed implements SeedStep {

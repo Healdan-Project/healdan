@@ -211,3 +211,5 @@ jdbc.url=jdbc:postgresql://localhost:5432/logicaldoc?logServerErrorDetail=false
   and `logicaldoc-ios`: Healdan has no WebDAV, CMIS or LogicalDOC web services, and their folders stay only so that
   merges from upstream don't conflict (see
   [WebDAV, CMIS and the Web Services, Removed](../how-healdan-extends-logicaldoc/#webdav-cmis-and-the-web-services-removed)).
+  Nor is `logicaldoc-dropbox`, whose menu Healdan hides (see
+  [Dropbox, Removed](../how-healdan-extends-logicaldoc/#dropbox-removed)).

@@ -20,7 +20,8 @@ import org.w3c.dom.NodeList;
  * in the WAR's libraries, under the name web.xml gives it. Running GoneServicesWebXml again changes nothing.
  * The WAR ships none of those services (Healdan-Project/healdan#385): the filter is what keeps their addresses 404
  * for everyone. So it also checks the libraries hold no class of LogicalDOC's webservice, WebDAV, CMIS, Android and
- * iOS plugins, nor of the libraries only they used (OpenCMIS, Jackrabbit, CXF's SOAP front end).
+ * iOS plugins, nor of the libraries only they used (OpenCMIS, Jackrabbit, CXF's SOAP front end). Nor of the Dropbox
+ * plugin, which the build leaves out too, or Dropbox's SDK, which only it used.
  * Usage: WarGoneServicesTest <the image's web.xml>
  */
 public class WarGoneServicesTest {
@@ -60,7 +61,8 @@ public class WarGoneServicesTest {
                 "com/logicaldoc/android/AndroidPlugin.class", "com/logicaldoc/ios/IOSPlugin.class",
                 "org/apache/chemistry/opencmis/commons/PropertyIds.class",
                 "org/apache/jackrabbit/webdav/DavException.class", "javax/jcr/Repository.class",
-                "org/apache/cxf/jaxws/EndpointImpl.class"))
+                "org/apache/cxf/jaxws/EndpointImpl.class", "com/logicaldoc/dropbox/DropboxPlugin.class",
+                "com/dropbox/core/DbxRequestConfig.class"))
             Check.isTrue(WarGoneServicesTest.class.getClassLoader().getResource(gone) == null,
                     gone + " isn't in the WAR's libraries");
 
