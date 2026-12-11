@@ -58,18 +58,21 @@ so a Delete and an Enable of one person take turns.
 
 **Checks, in this order, each refusal changing nothing.** The people package's usual order (`admin/people/CLAUDE.md`)
 holds: `ONLY_ADMINS` and `requireEnabledAdmin` (`YOUR_ACCOUNT_DISABLED`), then not a person (`404`, as for a deleted,
-system or other tenant's account), then:
+system or other tenant's account), then the fields (`422`, both at once), then the rules (`409`):
 
-1. **The `admin` account** and **your own account** are refused, each with a sentence of its own. Neither can be
-   disabled, so the dialog never offers them; these are backstops.
-2. **An enabled account** is refused: "Disable this person before deleting them."
-3. **The typed username** must equal the stored one exactly, or the field `username` is refused (`invalid`).
-4. **Their live matters** (not deleted, not in the Trash: the person page's "Owner of 3 matters") need a new owner:
+1. **The typed username** must equal the stored one exactly, or the field `username` is refused (`required` when
+   blank, else `invalid`).
+2. **Their live matters** (not deleted, not in the Trash: the person page's "Owner of 3 matters") need a new owner:
    none given is `newOwnerId` `required`; someone who isn't an enabled person of the tenant, or the person being
    deleted, is `invalid`. With no live matters, `newOwnerId` is ignored.
+3. **The `admin` account** and **your own account** are refused, each with a sentence of its own. Neither can be
+   disabled, so the dialog never offers them; these are backstops.
+4. **An enabled account** is refused: "Disable this person before deleting them."
 5. **The new owner on each matter:** the permission rules' check `MatterService` makes on an owner change (P2) is run
    for every matter before anything changes. A failure is refused with the matter's number and name and the rule's
    sentence.
+
+The person's page reads the rules' sentence beforehand as `refusals.delete`, as it does Disable's.
 
 **Then the changes, in one transaction (call):**
 
@@ -102,7 +105,9 @@ builder confirms with a test.
 
 `POST /v1/admin/users/{id}/delete`, body `{"username": "smithj", "newOwnerId": 12}` (`newOwnerId` optional), answering
 `204` (call). Refusals as Disable's: `404`, `403`, the rules as `409` with their sentence, the fields as `422` with
-`FieldError`s. It goes into `openapi-admin.yaml`, and the Developer Guide's list of the Admin app's routes.
+`FieldError`s. For D8, `GET /v1/admin/users/deleted?q=` finds deleted people (20 at most, by name, as `PersonBrief`s
+named with the username they had) and `GET /v1/admin/users/deleted/{id}` names one, for the Audit Trail's filter after
+a reload. All three go into `openapi-admin.yaml`, and the Developer Guide's list of the Admin app's routes.
 
 ## 6. The Dialog
 
