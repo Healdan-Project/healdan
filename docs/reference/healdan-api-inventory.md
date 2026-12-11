@@ -17,9 +17,9 @@
 
 ## 0. Totals
 
-- GWT-RPC services: **50**: the 45 in `*/client/services/`, Healdan's 4 in `frontend/client/healdan/services/`, and Dropbox's. **29 have no server implementation.**
+- GWT-RPC services: **50**: the 45 in `*/client/services/`, Healdan's 4 in `frontend/client/healdan/services/`, and Dropbox's. **30 have no server implementation** in the WAR: Dropbox's is in `logicaldoc-dropbox`, which the build leaves out.
 - RPC methods: **475**, counting overloads separately.
-- `/data/*.xml` servlets: **52**. Healdan has none of its own.
+- `/data/*.xml` servlets: **52**, counting `/data/dropbox.xml`, which the WAR no longer maps. Healdan has none of its own.
 - Other servlets and endpoints (§3): **23**.
 
 ### Count per tag

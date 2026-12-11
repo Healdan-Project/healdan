@@ -102,6 +102,8 @@
   (`sql/logicaldoc-core.sql`, position 1, `logicaldoc-core/src/main/resources/plugin.xml:400`), webservice
   (`sql/logicaldoc-webservice.sql`, 20, `logicaldoc-webservice/src/main/resources/plugin.xml:102`) and dropbox
   (`sql/logicaldoc-dropbox.sql`, 1500, `logicaldoc-dropbox/src/main/resources/plugin.xml:96`). Healdan declares none.
+  The build has since left the webservice plugin (Healdan-Project/healdan#385) and the dropbox plugin out, so
+  `DockerInit` now runs core's alone.
 - **A variant wins when it exists.** Upstream's `PluginDbInit.init` (`logicaldoc-core/.../core/dbinit/PluginDbInit.java:70-75`)
   runs `<sqlFile>.<dbms>` if the classpath has it, and the generic `<sqlFile>` otherwise. The `dbms` isn't
   `jdbc.dbms` but `DBInit`'s own field, lower-cased (`logicaldoc-util/.../util/dbinit/DBInit.java:29`, `:204-209`).

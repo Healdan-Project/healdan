@@ -212,8 +212,8 @@ public class ClassicAddressesTest {
 
 	/**
 	 * @return the folders of the modules the root POM builds whose names start with the prefix. A module the build
-	 *         leaves out (WebDAV, CMIS, LogicalDOC's web services and mobile pages, Healdan-Project/healdan#385) keeps
-	 *         its folder, but the WAR has none of its addresses
+	 *         leaves out (WebDAV, CMIS, LogicalDOC's web services and mobile pages, Healdan-Project/healdan#385, and
+	 *         Dropbox after them) keeps its folder, but the WAR has none of its addresses
 	 */
 	private static List<Path> modules(String modulePrefix) throws IOException {
 		List<Path> modules = new ArrayList<>();

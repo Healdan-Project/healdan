@@ -1394,12 +1394,21 @@ one, administrators included, sees it. The build leaves it out too.
 - The root `pom.xml` doesn't list `logicaldoc-dropbox`, `logicaldoc-webapp/pom.xml` copies no zip of it into the WAR,
   and the WAR's `web.xml` no longer names its two servlets, `/frontend/dropbox` and `/data/dropbox.xml`. Its folder
   stays, as the services' folders do.
-- Dropbox's SDK left the WAR with it. Its zip also shipped Jackson's core, databind and annotations jars, which stay,
-  as the webapp's JSON provider depends on them.
+- Dropbox's SDK left the WAR with it. Its zip also shipped `jackson-core`, the SDK's one dependency, which stays: the
+  webapp's JSON provider brings it, with databind and annotations.
 - The Classic Interface's Dropbox client stays in `logicaldoc-gui`, unused: it shows only when `Feature_80` is
   declared and the menu is there, and now neither is.
 - The image's build fails if it comes back: `WarGoneServicesTest` checks the WAR's libraries hold no class of the
   plugin or of Dropbox's SDK, and `PluginInstallTest` that it isn't among the WAR's plugins.
-- An install made before this keeps the plugin's install marker and its deleted menu row, and each person who once
-  connected keeps their Dropbox settings, an `ld_generic` row of type `usersetting`. Nothing uses them. A fresh
+- An install made before this keeps the plugin's install marker and its deleted menu row. Nothing uses them. A fresh
   install has no Dropbox menu, so `hide-dropbox` changes nothing there.
+- Each person who once connected keeps an `ld_generic` row of type `usersetting` and subtype `dropbox`, which holds
+  the Dropbox app's key and secret and their Dropbox access token, encrypted with the install's key. Nothing uses or
+  removes it, and it still opens their Dropbox to whoever holds the database and the conf volume. They can revoke the
+  app's access in their Dropbox account's connected apps, and an administrator can delete the rows:
+
+  ```sql
+  delete from ld_generic_ext where ld_genid in
+    (select ld_id from ld_generic where ld_type = 'usersetting' and ld_subtype = 'dropbox');
+  delete from ld_generic where ld_type = 'usersetting' and ld_subtype = 'dropbox';
+  ```
