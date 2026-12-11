@@ -78,7 +78,7 @@ Drafts" to 1001.1 › Drafts", with **Open**, which takes you to that folder.
   document can only come back into a folder inside a matter's workspace, and a restore into another matter gives its
   documents that matter's client and matter. A matter that already holds a copy of an email refuses a second one.
 - **Some items can't be restored here.** Healdan says ""Lease.pdf" can't be restored from here." An administrator
-  restores a Store from **Deleted Stores** on the Admin app's Stores page, or in the Classic Interface.
+  restores a Store from **Deleted Stores** on the Admin app's Stores page.
 
 ## Removing from the Trash
 
@@ -103,18 +103,3 @@ and **Removed By** by the names recorded at the time, and **Destroyed** as **Rem
 set number of days after it's removed. With nothing in them, **Everyone's** says "Nothing in the Trash." and
 **Removed** "Nothing removed." See [The Trash and Removed Items](../../../admin/the-trash-and-removed-items/) in the
 Admin Guide.
-
-## In the Classic Interface
-
-The [Classic Interface](../../the-classic-interface/) has a Trash too, in the left pane's **Trash** section, which
-lists what **you** deleted, a deleted folder's documents and subfolders as rows of their own. An administrator can
-restore a Store there too.
-
-1. Open the **Trash** section, and open the folder to restore into in the **Browser** section. The Classic Interface
-   restores into the folder that's open in its folder tree, which isn't always where the item was.
-2. Right-click the document or folder in the **Trash** section and choose **Restore**.
-
-Healdan says "Document restored into the current folder", or "Folder restored into the current folder". A document
-restored at the top level of a matter is refused with "Documents can't be saved at the top level of a matter. Choose
-one of its folders." **Remove** and **Empty trash**, on the same menu, take items out of your Trash after a question, as the app's
-**Remove…** and **Empty Trash…** do. It follows the same rules otherwise.

@@ -32,7 +32,7 @@ Each link shows the other document's name, with its doc # and what it is to this
 | **Attached to** | the email this document was filed with |
 | **Copied from** | the document this one is a copy of, made with **Copy To…** and its box ticked |
 | **Copy** | a copy of this document, made with **Copy To…** and its box ticked |
-| **Linked** | linked to this one some other way, such as in the Classic Interface |
+| **Linked** | linked to this one some other way |
 
 Click the other document's name to open it at its doc #.
 

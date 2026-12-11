@@ -31,20 +31,6 @@ and the main area lists its documents, as a folder's list does, with their **Tit
 
 ## Creating One
 
-Search folders are made and changed in the [Classic Interface](../../the-classic-interface/). There, right-click a
-folder in the matter and choose **New search folder…**. You need the Add permission on that folder, and only admins
-can create one directly inside a matter's workspace, as with any folder there. The rule has these parts:
-
-| Field | Choices |
-|---|---|
-| Changed within | the last *N* days |
-| Only my changes | ticked: only the changes of the person viewing; unticked: anyone's |
-| Show | Documents and emails, Documents only, or Emails only |
-| Class | optional: only documents of this Class |
-| Subclass | optional: only documents of this Subclass. It needs a Class |
-
-To change a rule, right-click the search folder in the Classic Interface and choose **Edit search folder…**, which
-needs the Write permission. Renaming it needs Rename.
-
-Administrators also make and change a matter's search folders, and a workspace template's, in the Admin app: see the
-Admin Guide's [A Search Folder's Rule](../../../admin/top-level-folders/#a-search-folders-rule).
+Administrators make and change a matter's search folders, and a workspace template's, in the Admin app: see the
+Admin Guide's [A Search Folder's Rule](../../../admin/top-level-folders/#a-search-folders-rule). If a matter needs
+one, or one's rule should change, ask an administrator.

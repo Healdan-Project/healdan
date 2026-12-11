@@ -10,8 +10,7 @@ Everything in Healdan lives in a **matter**, and every matter lives in a **Store
 A Store is a top-level container: Personal and Client Work, say, or one per region. Your administrator creates the
 Stores and decides who can see each one (see the Admin Guide's [Stores](../../../admin/stores/)). You don't open a
 Store to look for a matter: you reach matters through
-[My Matters and Recent Matters](../../finding-documents/my-matters-and-recent-matters/). The Classic Interface's
-folder tree still shows the Stores at its top.
+[My Matters and Recent Matters](../../finding-documents/my-matters-and-recent-matters/).
 
 ## Matters
 
@@ -67,12 +66,3 @@ folder or document can change who can use it in the app, with **Permissions…**
 [Folder and Document Permissions](../document-permissions/), and the Admin Guide's
 [Permissions](../../../admin/permissions/). A single document can be shared more widely, with an exception of its
 own.
-
-## Words That Mean Something Else in LogicalDOC
-
-The Classic Interface is LogicalDOC's screens, so some of them use LogicalDOC's words:
-
-| Healdan says | LogicalDOC's screens say |
-|---|---|
-| Store | workspace |
-| Matter workspace | folder |

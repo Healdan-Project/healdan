@@ -31,4 +31,5 @@ tab's folder tree, and the rest of this guide describes those screens.
   {{< card link="monitoring/" title="Monitoring" icon="status-online" >}}
   {{< card link="office-previews/" title="Office Previews" icon="eye" >}}
   {{< card link="system/" title="System" icon="adjustments" >}}
+  {{< card link="the-classic-interface/" title="The Classic Interface" icon="template" >}}
 {{< /cards >}}

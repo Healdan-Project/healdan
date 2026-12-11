@@ -25,8 +25,8 @@ without Save, and Healdan records each client made and each rename, from either 
 
 One setting is only here: **Start In**, where signing in takes administrators. **User App**, Healdan's browser app at
 `/app/`, or **Classic Interface**, LogicalDOC's own screens. **User App** to begin with. Anyone who isn't in the
-`admin` group lands in the User app whatever it says, as the Classic Interface is for administrators only (see the
-User Guide's [The Classic Interface](../../user/the-classic-interface/)). It applies to a plain sign-in, by password or
+`admin` group lands in the User app whatever it says, as the Classic Interface is for administrators only (see
+[The Classic Interface](../the-classic-interface/)). It applies to a plain sign-in, by password or
 through a provider. A link into the User app followed while signed out still comes back to that page after signing
 in. It goes when the Classic Interface does.
 

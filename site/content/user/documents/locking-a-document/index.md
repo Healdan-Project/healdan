@@ -4,7 +4,7 @@ weight: 4
 ---
 
 {{< callout type="info" >}}
-Locking is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in. [Unlocking](#unlocking) is in the app too.
+The Healdan app doesn't have locking. Only administrators can lock a document, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need a document locked, ask an administrator. [Unlocking](#unlocking) is in the app.
 {{< /callout >}}
 
 Locking a document freezes it: nobody can change it until it's unlocked.
@@ -38,15 +38,14 @@ Only the person who locked it, or an administrator, can unlock it.
   ![The details of Particulars of Claim – As Filed.pdf, # 59, locked by its viewer: below its name and Favorites star, the Preview, Open, Download and Copy Link icons, then Lock Info, with User Tom Reeve (You) and Lock Time 3 Dec 2026, 14:00, and the Unlock button inside it](lock-info.png)
 - **An administrator** unlocks anyone's lock with **Unlock…**, which asks first: it says who locked the document and
   when, and that once it's unlocked, anyone who can edit it can check it out. **Cancel** has the focus.
-- **In the Classic Interface,** right-click the document and choose **Unlock**. Anyone else is refused, with a message
-  naming who has it locked.
 
 The app offers no **Unlock** to anyone else.
 
 ### Locking or Checking Out
 
 A [check-out](../checking-out-and-checking-in/) says "I'm editing this": it stops others saving over your work, and
-your check-in saves it. A lock says "nobody edits this", the person who locked it included. **Unlock** ends either.
+your check-in saves it. A lock says "nobody edits this", the person who locked it included. **Unlock** ends a lock,
+and **Release…** a check-out.
 
 While you edit a document's properties, it shows a padlock too, until you choose **Save** or **Cancel**.
 

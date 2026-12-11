@@ -21,7 +21,7 @@ The server checks the screen's own menu, and lets the group change only the sett
 administrators can change the list. Settings no screen shows, such as the database's, stay with administrators.
 
 {{< callout type="info" >}}
-The Classic Interface is for members of `admin` only (see the User Guide's
-[The Classic Interface](../../user/the-classic-interface/)), so a screen given to another group reaches only those of
+The Classic Interface is for members of `admin` only (see
+[The Classic Interface](../the-classic-interface/)), so a screen given to another group reaches only those of
 its members who are administrators too. Everyone else is sent to the User app.
 {{< /callout >}}

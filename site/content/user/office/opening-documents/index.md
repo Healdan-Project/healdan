@@ -13,7 +13,11 @@ on it. The document opens in the app you've chosen for its kind in the helper's 
 [Opening in Word, Excel and PowerPoint](#opening-in-word-excel-and-powerpoint)), and the helper's menu lists it.
 
 - **A kind the helper doesn't open downloads instead,** such as a picture, an email or a zip file. The kinds it opens
-  are the ones listed under [From the Classic Interface](#from-the-classic-interface-open-in-app).
+  are the ones LibreOffice or Microsoft Office edits, and PDFs: `.doc`, `.docx`, `.docm`, `.dotx`, `.dotm`, `.rtf`,
+  `.odt`, `.ott`, `.xls`, `.xlsx`, `.xlsm`, `.ods`, `.ppt`, `.pptx`, `.pptm`, `.odp`, `.odg` and `.pdf`. A PDF opens as
+  it does from a link: in CoffeePDF, checked out like any document you can edit, when CoffeePDF is installed with
+  Healdan support on, or else read-only in your Mac's usual app for PDFs. A link opens the same kinds, and a link to
+  any other file is refused, with a notice (see [Other Kinds of File](#other-kinds-of-file)).
 - **You need permission to download the document.** Without it, **Open** is greyed out, and double-clicking only
   selects it.
 - **The first time,** your browser asks whether this page may open Healdan Helper. Allow it, and tick the box to
@@ -21,7 +25,9 @@ on it. The document opens in the app you've chosen for its kind in the helper's 
 - **A notice appears:** "If nothing opened, install the Healdan Helper", with a link to
   [Installing the Healdan Helper](../installing-the-helper/). If the document did open, ignore it. It stays for 15
   seconds, or until you dismiss it, and shows over Quick Look too.
-- **Use one address,** as below.
+- **Use one address.** The helper opens only documents from the server it's signed in to, so open the web page at
+  the address you signed the helper in with. If you sign in to the helper as `docs.example.org`, a web page opened
+  as `healdan.example.org` has its links refused, with a notice saying why.
 - **Come back to the web page** to see the document checked out to you, on the computer you opened it on, and each
   save you make in the app as a new version. The page brings what it shows up to date each time you click back into
   its window or switch back to its tab, so you don't need to reload it.
@@ -30,29 +36,6 @@ on it. The document opens in the app you've chosen for its kind in the helper's 
 
 Double-clicking and **Enter** work in every list of documents: a folder, search results, Recent Documents and the
 result of a `#` search.
-
-## From the Classic Interface: Open in App
-
-Select one document, then choose **Open in App** on the toolbar, or right-click it and choose **Open in App**. The
-document opens in the app you've chosen for its kind in the helper's Settings (see
-[Opening in Word, Excel and PowerPoint](#opening-in-word-excel-and-powerpoint)), and the helper's menu lists it.
-
-- **It's on** for one document at a time, of a kind LibreOffice or Microsoft Office edits, or a PDF: `.doc`, `.docx`,
-  `.docm`, `.dotx`, `.dotm`, `.rtf`, `.odt`, `.ott`, `.xls`, `.xlsx`, `.xlsm`, `.ods`, `.ppt`, `.pptx`, `.pptm`, `.odp`,
-  `.odg` and `.pdf`. You need permission to download it. A PDF opens as it does from a link: in CoffeePDF, checked out
-  like any document you can edit, when CoffeePDF is installed with Healdan support on, or else read-only in your Mac's
-  usual app for PDFs. A link opens the same kinds, and a link to any other file is refused, with a notice (see
-  [Other Kinds of File](#other-kinds-of-file)).
-- **It's on while the document is checked out** too, so you can reopen your own, and others get a read-only copy.
-- **The first time,** your browser asks whether this page may open Healdan Helper. Allow it, and tick the box to
-  remember, if there is one.
-- **A notice appears** in the page: "If nothing opened, install the Healdan Helper", with a link to
-  [Installing the Healdan Helper](../installing-the-helper/). If the document did open, ignore it.
-- **Use one address.** The helper opens only documents from the server it's signed in to, so open the web page at
-  the address you signed the helper in with. If you sign in to the helper as `docs.example.org`, a web page opened
-  as `192.168.1.20:8080` has its links refused, with a notice saying why.
-
-Double-clicking a document in the Classic Interface still shows its preview.
 
 ## From LibreOffice: Open from Healdan
 
@@ -107,7 +90,7 @@ Which app opens a Healdan document depends on its kind of file, and you choose i
 Word, spreadsheets in Excel and presentations in PowerPoint when your Mac already opens `.docx`, `.xlsx` and `.pptx`
 files in them, and in LibreOffice when it doesn't.
 
-- **From the web page,** Open in App opens the copy in that app. A `.docx` opens in Word, a `.xlsx` in Excel and a
+- **From the web page,** **Open** opens the copy in that app. A `.docx` opens in Word, a `.xlsx` in Excel and a
   `.pptx` in PowerPoint, if you chose them.
 - **From inside the app,** choose **Open from Healdan** on the **Healdan** tab. It shows the same window as above,
   where you can search for `#1234`. **Word's own Open** and **File › Open** stay Office's own, and show files on your
@@ -116,8 +99,8 @@ files in them, and in LibreOffice when it doesn't.
   Healdan document another way:
   - **Open from Healdan…** in the helper's menu, under Healdan's icon in the menu bar (see
     [The Helper's Menu](../installing-the-helper/#the-helpers-menu)). It shows the same window, and opens the document
-    in the app you chose for its kind of file, as Open in App does.
-  - **Open** in the app, or **Open in App** in the Classic Interface: see [From the App](#from-the-app-open).
+    in the app you chose for its kind of file, as **Open** does.
+  - **Open** in the app: see [From the App](#from-the-app-open).
   - **A new blank document,** then **Open from Healdan** on its Healdan tab. The blank document stays open, so close it
     afterwards.
 - **OpenDocument files** (`.odt`, `.ods`, `.odp` and `.odg` drawings) open in LibreOffice, whatever you've chosen,
@@ -138,7 +121,7 @@ If you can edit the document and nobody else has it checked out, the helper chec
 downloads it and opens it. The title bar shows its doc # and version: `Lease agreement #1234 v2.1`. Each save goes
 to Healdan, and closing checks it back in: see [Editing and Versions](../editing-and-versions/).
 
-A document you already have open comes to the front instead of opening twice, and clicking Open in App twice opens
+A document you already have open comes to the front instead of opening twice, and choosing **Open** twice opens
 it once.
 
 ## Read-Only Copies
