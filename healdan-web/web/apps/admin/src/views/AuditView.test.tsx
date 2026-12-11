@@ -11,7 +11,7 @@ import { AUDIT_PAGE_SIZE } from '../monitoring/queries'
 import { fullTime } from '../monitoring/text'
 import { TYPING_DELAY_MS } from '../pickers/typing'
 import { expectNoAxeViolations } from '../test/axe'
-import { auditPage, auditRoutes, auditRow, auditRows, auditTrail, problem, type FakeApi, type Routes } from '../test/fakeApi'
+import { auditPage, auditRoutes, auditRow, auditRows, auditTrail, priyaShah, problem, type FakeApi, type Routes } from '../test/fakeApi'
 import { bringObservedIntoView } from '../test/intersection'
 import { answerFrame, downloadFrames, removeDownloadFrames } from '../test/frames'
 import { renderApp } from '../test/renderApp'
@@ -448,6 +448,25 @@ describe("The Audit Trail's filters", () => {
     await userEvent.tab()
     await waitFor(() => expect(router.state.location.search).toEqual({}))
     expect(box('Person').value).toBe('')
+  })
+
+  it('finds a deleted person too, marked beside the username they had, whose rows stay theirs (issue #340, D8)', async () => {
+    const { api, router } = await openAudit()
+    await userEvent.type(box('Person'), 'priya')
+    await pause()
+    const list = await screen.findByRole('listbox')
+    // Priya Nair has the username Priya Shah had
+    expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['Priya Nair priya', 'Priya Shah priya · Deleted'])
+    await userEvent.click(within(list).getByRole('option', { name: 'Priya Shah priya · Deleted' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ user: String(priyaShah.id) }))
+    await waitFor(() => expect(asked(api).at(-1)).toEqual({ userId: priyaShah.id, zone: ZONE, limit: AUDIT_PAGE_SIZE }))
+    expect(box('Person').value).toBe('Priya Shah')
+  })
+
+  it('names a deleted person an address holds by id, as after a reload, among the deleted', async () => {
+    const { api } = await openAudit(`/audit?user=${priyaShah.id}`)
+    await waitFor(() => expect(box('Person').value).toBe('Priya Shah'))
+    expect(api.callsTo(`GET /v1/admin/users/deleted/${priyaShah.id}`)).toHaveLength(1)
   })
 
   it('finds a matter by its number, name or client, keeps it in the address, and sends its id', async () => {

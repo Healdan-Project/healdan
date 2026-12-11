@@ -45,6 +45,9 @@ export const peopleKeys = {
   devices: (id: number) => [...adminKey('/v1/admin/users'), id, 'devices'] as const,
   checkouts: (id: number) => [...adminKey('/v1/admin/users'), id, 'checkouts'] as const,
   options: adminKey('/v1/admin/users/options'),
+  /** The deleted people: their searches (`['admin', 'users', 'deleted', { q }]`, useAdminQuery's) and each by their id */
+  deleted: adminKey('/v1/admin/users/deleted'),
+  deletedUser: (id: number) => [...adminKey('/v1/admin/users/deleted'), id] as const,
 }
 
 /** The Users list, paged (spec 8.7): `GET /v1/admin/users`, 100 at a time, as usePagedList asks for every list */
@@ -63,6 +66,20 @@ export function useUser(id: number, enabled = true) {
     queryFn: ({ signal }) => api.get<A['User']>(apiPath`/v1/admin/users/${id}`, undefined, { signal }),
     enabled,
     meta: ASK_ON_RETURN,
+  })
+}
+
+/**
+ * A deleted person, by their id, named as before their delete (issue #340, the design's D8), for a filter that holds them
+ * after a reload; nothing is asked while `enabled` is false. Their name never changes now, so it's never asked again.
+ */
+export function useDeletedUser(id: number, enabled = true) {
+  const api = useApi()
+  return useQuery({
+    queryKey: peopleKeys.deletedUser(id),
+    queryFn: ({ signal }) => api.get<A['PersonBrief']>(apiPath`/v1/admin/users/deleted/${id}`, undefined, { signal }),
+    enabled,
+    staleTime: Infinity,
   })
 }
 
@@ -121,4 +138,18 @@ export function personChanged(queryClient: QueryClient, id: number, also: { devi
   peopleChanged(queryClient)
   if (also.devices) void queryClient.invalidateQueries({ queryKey: peopleKeys.devices(id) })
   if (also.checkouts) void queryClient.invalidateQueries({ queryKey: peopleKeys.checkouts(id) })
+}
+
+/**
+ * After a person was deleted (issue #340), once their page has gone: their page, devices and check-outs are forgotten, as
+ * nothing shows them now, and every list of people, the find, the groups and their members, the matters (whose owner
+ * changed), Checked Out (whose check-outs were released), the Dashboard and the searches of deleted people are asked again.
+ * The Audit Trail is guardApi's, as for every change.
+ */
+export function personDeleted(queryClient: QueryClient, id: number) {
+  queryClient.removeQueries({ queryKey: peopleKeys.user(id) })
+  peopleChanged(queryClient, undefined, { matters: true })
+  void queryClient.invalidateQueries({ queryKey: peopleKeys.deleted })
+  void queryClient.invalidateQueries({ queryKey: adminKey('/v1/admin/checkouts') })
+  void queryClient.invalidateQueries({ queryKey: adminKeys.dashboard })
 }

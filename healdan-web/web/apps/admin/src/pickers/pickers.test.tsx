@@ -9,8 +9,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { adminComponents } from '@healdan/api'
 import { createQueryClient, createSignedOut, ServicesProvider } from '@healdan/shell'
 import { expectNoAxeViolations } from '../test/axe'
-import { brightwell, clientList, clientOf, fakeApi, findPeople, helen, peopleRoutes, saltmarsh, sally, sallyRow, tom, type FakeApi, type Routes } from '../test/fakeApi'
+import { brightwell, clientList, clientOf, fakeApi, findPeople, helen, owenPike, peopleRoutes, priyaRow, priyaShah, problem, saltmarsh, sally, sallyRow, tom, type FakeApi, type Routes } from '../test/fakeApi'
 import { ClientPicker } from './ClientPicker'
+import { usePersonNamed } from './named'
 import { PEOPLE_SEARCH_LIMIT, PersonPicker, type PersonAccounts } from './PersonPicker'
 import { TYPING_DELAY_MS } from './typing'
 import { CLIENT_SEARCH_LIMIT, useClientSearch } from './useClientSearch'
@@ -189,17 +190,80 @@ describe('PersonPicker', () => {
       'Sam Okafor sam',
     ])
     expect(api.callsTo('GET /v1/admin/users').map((call) => call.query)).toEqual([{ q: 'e', limit: PEOPLE_SEARCH_LIMIT }])
-    // Neither of the other sources is asked
+    // Neither of the other sources is asked, nor the deleted people, whose usernames may be someone else's now
     expect(api.callsTo('GET /v1/admin/find')).toEqual([])
     expect(api.callsTo('GET /v1/users')).toEqual([])
+    expect(api.callsTo('GET /v1/admin/users/deleted')).toEqual([])
     await expectNoAxeViolations(view.container)
     await userEvent.click(within(list).getByRole('option', { name: 'Sally Oldham sally.old · Disabled' }))
     expect(onChange).toHaveBeenLastCalledWith({ id: sallyRow.id, username: sallyRow.username, name: sallyRow.name })
     expect(box('Owner').value).toBe('Sally Oldham')
   })
 
+  it("for the Audit Trail's Person, offers the deleted people the words find after the Users list's, each marked beside the username they had (issue #340, D8)", async () => {
+    const onChange = vi.fn()
+    const { api, view } = renderWith(<PersonExample accounts="users-and-deleted" onChange={onChange} />, peopleRoutes())
+    await userEvent.type(box('Owner'), 'priya')
+    const { list, names } = await offered()
+    // Priya Nair has the username Priya Shah had
+    expect(names).toEqual(['Priya Nair priya', 'Priya Shah priya · Deleted'])
+    expect(api.callsTo('GET /v1/admin/users').map((call) => call.query)).toEqual([{ q: 'priya', limit: PEOPLE_SEARCH_LIMIT }])
+    expect(api.callsTo('GET /v1/admin/users/deleted').map((call) => call.query)).toEqual([{ q: 'priya' }])
+    await expectNoAxeViolations(view.container)
+    await userEvent.click(within(list).getByRole('option', { name: 'Priya Shah priya · Deleted' }))
+    expect(onChange).toHaveBeenLastCalledWith(priyaShah)
+    expect(box('Owner').value).toBe('Priya Shah')
+  })
+
+  it('there, still offers the Users list\'s people when the deleted people can\'t be read', async () => {
+    renderWith(<PersonExample accounts="users-and-deleted" />, { ...peopleRoutes(), 'GET /v1/admin/users/deleted': problem(500, 'server-error') })
+    await userEvent.type(box('Owner'), 'priya')
+    expect((await offered()).names).toEqual(['Priya Nair priya'])
+  })
+
+  it('leaves out the person it excludes', async () => {
+    function Excluding() {
+      return <PersonPicker label="Owner" accounts="users" excluding={priyaRow.id} value={null} onChange={() => undefined} />
+    }
+    renderWith(<Excluding />, peopleRoutes())
+    await userEvent.type(box('Owner'), 'i')
+    const { names } = await offered()
+    expect(names).not.toContain('Priya Nair priya')
+    expect(names).toContain('Jamie Clarke jclarke')
+  })
+
   it('shows the person it holds by name', () => {
     renderWith(<PersonExample accounts="enabled" start={helen} />)
     expect(box('Owner').value).toBe('Helen Ashcombe')
+  })
+})
+
+describe('usePersonNamed', () => {
+  function named(routes: Routes, id: number | undefined) {
+    const api = fakeApi(routes)
+    return { api, result: renderHook(() => usePersonNamed(id, true), { wrapper: providers(api) }).result }
+  }
+
+  it('names someone by their page, and asks nothing more', async () => {
+    const { api, result } = named(peopleRoutes(), priyaRow.id)
+    await waitFor(() => expect(result.current).toEqual({ id: priyaRow.id, username: 'priya', name: 'Priya Nair' }))
+    expect(api.callsTo('GET /v1/admin/users/deleted/*')).toEqual([])
+  })
+
+  it('names a deleted person among the deleted, once their page answers that there is none (issue #340, D8)', async () => {
+    const { api, result } = named(peopleRoutes(), owenPike.id)
+    await waitFor(() => expect(result.current).toEqual(owenPike))
+    expect(api.callsTo(`GET /v1/admin/users/${owenPike.id}`)).toHaveLength(1)
+    expect(api.callsTo(`GET /v1/admin/users/deleted/${owenPike.id}`)).toHaveLength(1)
+  })
+
+  it('says "Person N" only when neither can name them, and nothing while it asks', async () => {
+    const { result } = named(peopleRoutes(), 99)
+    expect(result.current).toBeNull()
+    await waitFor(() => expect(result.current).toEqual({ id: 99, username: '', name: 'Person 99' }))
+  })
+
+  it('names nobody for no id', () => {
+    expect(named(peopleRoutes(), undefined).result.current).toBeNull()
   })
 })

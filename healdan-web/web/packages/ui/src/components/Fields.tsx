@@ -14,7 +14,9 @@ interface FieldProps {
   error?: ReactNode
 }
 
-export interface TextFieldProps extends FieldProps {
+export interface TextFieldProps extends Omit<FieldProps, 'label'> {
+  /** Its name: words, or words with a part drawn otherwise, such as a username in code style that's to be typed */
+  label: ReactNode
   value: string
   onChange: (value: string) => void
   /**

@@ -117,10 +117,11 @@ export function AuditFilters({ search, onChange }: AuditFiltersProps) {
       <KindsFilter offered={auditKinds} value={search.kind ?? []} onChange={(kind) => onChange({ kind })} />
       <div className={styles.fields}>
         <div className={styles.filter}>
-          {/* Over the Users list, so whoever matches is offered, those who have left too */}
+          {/* Over the Users list, so whoever matches is offered, those who have left too, then the deleted people, whose
+              rows stay theirs (issue #340, the design's D8) */}
           <PersonPicker
             label={t('admin.audit.person')}
-            accounts="users"
+            accounts="users-and-deleted"
             value={person}
             onChange={(next) => {
               choosePerson(next)

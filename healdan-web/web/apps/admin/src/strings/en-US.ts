@@ -110,6 +110,8 @@ export const adminEnUS = {
   'admin.client.label': '{number} – {name}',
   // Beside the name of someone who has left (a disabled account), in a picker that offers them
   'admin.person.disabled': '{username} · Disabled',
+  // Beside the name of someone whose account was deleted, with the username they had, in the Audit Trail's Person filter
+  'admin.person.deleted': '{username} · Deleted',
 
   // A page's way back to its list, above its title
   'admin.crumbs.label': 'Breadcrumb',
@@ -831,6 +833,8 @@ export const adminEnUS = {
   'admin.user.clearBlock': 'Clear Sign-In Block',
   'admin.user.disable': 'Disable',
   'admin.user.enable': 'Enable',
+  // Only on a disabled person's page, after Enable (issue #340)
+  'admin.user.delete': 'Delete…',
   'admin.user.details': 'Details',
   'admin.user.username': 'Username',
   'admin.user.email': 'Email',
@@ -864,6 +868,24 @@ export const adminEnUS = {
   'admin.disableUser.noDevices': 'It signs them out everywhere: their open sessions close.',
   'admin.disableUser.confirm': 'Disable',
   'admin.disableUser.done': 'Disabled {name}',
+
+  // Delete, a disabled person's, which can't be undone (issue #340): it names the person and says "they", never he or she
+  'admin.deleteUser.title': 'Delete {name}?',
+  'admin.deleteUser.final': "This can't be undone.",
+  'admin.deleteUser.line': "{name}'s account is removed, and the username {username} is free for someone else. What they filed and did keeps their name.",
+  // For an account linked to a sign-in provider: "Helen signs in through Authentik. If Authentik still lets them…"
+  'admin.deleteUser.provider':
+    '{name} signs in through {provider}. If {provider} still lets them sign in, Healdan makes them a new, empty account at their next sign-in. Remove them in {provider} first.',
+  // Who owns their matters from now on, someone who can sign in
+  'admin.deleteUser.owner': 'New Owner',
+  'admin.deleteUser.ownerInvalid': 'Choose someone who can sign in, other than {name}.',
+  // The username, drawn as code, where {username} stands
+  'admin.deleteUser.type': 'Type {username} to confirm',
+  // What's typed is the username in another case
+  'admin.deleteUser.exactly': 'Type it exactly as shown, small and capital letters included.',
+  'admin.deleteUser.usernameInvalid': "That isn't their username. Type it exactly as shown.",
+  'admin.deleteUser.confirm': 'Delete',
+  'admin.deleteUser.done': 'Deleted {name}',
 
   // Sign Out Everywhere, which asks first
   'admin.signOutUser.title': 'Sign {name} Out Everywhere?',
@@ -2306,6 +2328,12 @@ export const adminPlurals = {
     one: 'It signs them out everywhere: their {n} device is signed out, and their open sessions close.',
     other: 'It signs them out everywhere: their {n} devices are signed out, and their open sessions close.',
   },
+  // What Delete does with what they hold: their check-outs, and their matters, {matters} being "3 matters"
+  'admin.deleteUser.checkouts': {
+    one: 'Their {n} check-out is released. Changes not yet saved back to Healdan are lost.',
+    other: 'Their {n} check-outs are released. Changes not yet saved back to Healdan are lost.',
+  },
+  'admin.deleteUser.matters': { one: 'Their {matters} needs a new owner.', other: 'Their {matters} need a new owner.' },
   // Beside the Stores list's title
   'admin.stores.count': { one: '{n} Store', other: '{n} Stores' },
   // A matter's Overview: what's stuck or failing in it
