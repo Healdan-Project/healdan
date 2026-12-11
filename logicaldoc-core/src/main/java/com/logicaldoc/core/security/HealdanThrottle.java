@@ -36,8 +36,8 @@ import com.logicaldoc.util.spring.Context;
  * 2026-11-13 on passwords that have to change).
  * <p>
  * Healdan addition: lives in its own file so upstream merges don't touch it.
- * It's public for {@link #account(String)}, {@link #passwordSet(String)} and
- * {@link #isPassword(String, String)} only.
+ * It's public for {@link #account(String)}, {@link #passwordSet(String)},
+ * {@link #isPassword(String, String)} and {@link #isApiKey(String)} only.
  */
 public final class HealdanThrottle {
 
@@ -114,11 +114,26 @@ public final class HealdanThrottle {
      * @throws AuthenticationException if the key is a LogicalDOC API key
      */
     private static void refuseApiKey(String key) throws AuthenticationException {
+        if (isApiKey(key))
+            throw new ApiKeyRefusedException();
+    }
+
+    /**
+     * Whether a key is a LogicalDOC API key, read as CE's chain reads it: the
+     * part before an impersonation's {@code >}. CE's {@code SessionFilter}
+     * asks it before it tries a key from the {@code X-API-KEY} header, so a
+     * script still sending one doesn't log an error and record a failed
+     * sign-in at every request (issue #390).
+     *
+     * @param key the key presented, possibly null
+     *
+     * @return true for a LogicalDOC API key, which never signs in
+     */
+    public static boolean isApiKey(String key) {
         String apiKey = StringUtils.defaultString(key);
         if (apiKey.contains(IMPERSONATION_SEPARATOR))
             apiKey = StringUtils.substringBefore(apiKey, IMPERSONATION_SEPARATOR).trim();
-        if (apiKey.startsWith(API_KEY_PREFIX))
-            throw new ApiKeyRefusedException();
+        return apiKey.startsWith(API_KEY_PREFIX);
     }
 
     /**

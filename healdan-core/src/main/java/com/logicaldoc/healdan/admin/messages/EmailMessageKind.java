@@ -62,13 +62,16 @@ public enum EmailMessageKind {
 
 	/**
 	 * LogicalDOC's {@code LoginThrottle} alert, whose template Healdan's {@code ThrottleAlertSeed} adds and
-	 * {@code ThrottleAlertKeyLineSeed} takes the API key's line out of
+	 * {@code ThrottleAlertKeyLineSeed} takes the API key's line out of. {@code LoginThrottle} still puts
+	 * {@code suspectedApiKey} in the dictionary, always empty now that a key's block alerts nobody (issue #390), so a
+	 * body an administrator edited before keeps its key line and still passes.
 	 */
 	SIGN_INS_BLOCKED("sign-ins-blocked", ThrottleAlertSeed.TEMPLATE, "Sign-ins blocked",
 			"Sent to the sign-in throttle's alert recipients, when repeated failed sign-ins start a block.",
 			ThrottleAlertSeed.SUBJECT, ThrottleAlertKeyLineSeed.BODY,
 			List.of(Value.text("suspectedUsername", "The username that is blocked, when a username is", "jdoe"),
 					Value.text("suspectedIp", "The address that is blocked, when an address is", "203.0.113.24"),
+					Value.text("suspectedApiKey", "Always empty: Healdan has no API keys", null),
 					Value.date("date", "When the block started"))),
 
 	/** LogicalDOC's {@code Session} alert */

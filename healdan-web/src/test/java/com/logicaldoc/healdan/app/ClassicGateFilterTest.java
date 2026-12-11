@@ -23,6 +23,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.folder.Folder;
@@ -35,6 +36,7 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.apikey.ApiKey;
 import com.logicaldoc.core.security.apikey.ApiKeyDAO;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
+import com.logicaldoc.core.security.spring.SessionFilter;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
@@ -212,20 +214,38 @@ public class ClassicGateFilterTest extends AbstractHealdanTestCase {
 	}
 
 	// The sid CE's SessionFilter leaves in the request's attribute counts. A LogicalDOC API key opens no session (issue
-	// #390), so a request that carries one is signed out, for an administrator's key too
+	// #390): behind CE's session filter, as Spring Security runs it, a request that carries one, an administrator's
+	// too, reaches the gate signed out, which passes it on as it does one with no session, and LogicalDOC answers it
+	// signed out. A key that signed in again would have clerk's refused or sent to /app/, and boss's authenticated
 	@Test
 	public void aSessionFoundByTheRequestsAttributeCountsAndAnApiKeyOpensNone() throws Exception {
-		ApiKey bossKey = new ApiKey(boss.getId(), "Script");
-		bossKey.setTenantId(boss.getTenantId());
-		ApiKeyDAO.get().store(bossKey);
-		assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(bossKey.getDecodedKey(),
-				new Client("web", "127.0.0.1", "localhost")));
+		List<ApiKey> keys = new ArrayList<>();
+		for (User owner : List.of(clerk, boss)) {
+			ApiKey key = new ApiKey(owner.getId(), "Script");
+			key.setTenantId(owner.getTenantId());
+			ApiKeyDAO.get().store(key);
+			assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(key.getDecodedKey(),
+					new Client("web", "127.0.0.1", "localhost")));
+			keys.add(key);
+		}
+
+		for (String address : new String[] { "/frontend/document", "/data/documents.xml", "/upload", "/frontend.jsp" })
+			for (ApiKey key : keys) {
+				String what = "key of " + key.getUserId() + " " + address;
+				MockHttpServletRequest keyed = request("GET", address, null, null);
+				keyed.addHeader(SessionManager.HEADER_APIKEY, key.getDecodedKey());
+				SecurityContextHolder.clearContext();
+				try {
+					assertPassed(what, through(keyed, new SessionFilter(), gate));
+					assertNull(what, SecurityContextHolder.getContext().getAuthentication());
+				} finally {
+					SecurityContextHolder.clearContext();
+				}
+				assertNull(what, keyed.getAttribute(SessionManager.PARAM_SID));
+				assertNull(what, SessionManager.get().getSessionId(keyed));
+			}
 
 		for (String address : new String[] { "/frontend/document", "/data/documents.xml", "/upload" }) {
-			MockHttpServletRequest bosses = request("GET", address, null, null);
-			bosses.addHeader(SessionManager.HEADER_APIKEY, bossKey.getDecodedKey());
-			assertNull(address, SessionManager.get().getSessionId(bosses));
-
 			MockHttpServletRequest attribute = request("GET", address, null, null);
 			attribute.setAttribute(SessionManager.PARAM_SID, open("clerk").getSid());
 			assertRefused("attribute " + address, through(attribute, gate));

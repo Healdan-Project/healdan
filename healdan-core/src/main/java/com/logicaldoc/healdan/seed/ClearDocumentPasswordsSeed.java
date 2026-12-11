@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.seed;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -51,28 +52,38 @@ public class ClearDocumentPasswordsSeed implements SeedStep {
 	@Override
 	public void run() throws Exception {
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
-		new TransactionTemplate(Context.get(PlatformTransactionManager.class)).executeWithoutResult(status -> {
-			List<Long> documents = jdbc.queryForList(
-					"select ld_id from ld_document where " + HAS_PASSWORD + " order by ld_id", Long.class);
-			List<Long> versions = jdbc.queryForList("select ld_id from ld_version where " + HAS_PASSWORD,
-					Long.class);
-			if (documents.isEmpty() && versions.isEmpty())
-				return;
+		CacheEvictor evictor = CacheEvictor.get();
+		List<Long> documents = new ArrayList<>();
+		List<Long> versions = new ArrayList<>();
+		try {
+			new TransactionTemplate(Context.get(PlatformTransactionManager.class)).executeWithoutResult(status -> {
+				documents.addAll(jdbc.queryForList(
+						"select ld_id from ld_document where " + HAS_PASSWORD + " order by ld_id", Long.class));
+				versions.addAll(
+						jdbc.queryForList("select ld_id from ld_version where " + HAS_PASSWORD, Long.class));
 
-			// An empty password protects nothing, and goes too
-			jdbc.update("update ld_document set ld_password = null where ld_password is not null");
-			jdbc.update("update ld_version set ld_password = null where ld_password is not null");
-			CacheEvictor evictor = CacheEvictor.get();
+				// An empty password protects nothing, and goes too, with no history entry
+				jdbc.update("update ld_document set ld_password = null where ld_password is not null");
+				jdbc.update("update ld_version set ld_password = null where ld_password is not null");
+				// Now, so that the history entries below read the documents as they are now
+				evictor.evictDocuments(documents);
+				evictor.evictVersions(versions);
+
+				try {
+					for (long id : documents)
+						record(id);
+				} catch (PersistenceException e) {
+					throw new IllegalStateException(e.getMessage(), e);
+				}
+			});
+		} finally {
+			/*
+			 * And once the transaction has ended, however it ended: the cache isn't transactional, so a row another
+			 * thread loaded before the commit would keep its password there, and a store of it would put it back
+			 */
 			evictor.evictDocuments(documents);
 			evictor.evictVersions(versions);
-
-			try {
-				for (long id : documents)
-					record(id);
-			} catch (PersistenceException e) {
-				throw new IllegalStateException(e.getMessage(), e);
-			}
-		});
+		}
 	}
 
 	private static void record(long docId) throws PersistenceException {

@@ -302,7 +302,7 @@ public class SignInAccounts {
 					+ "source; it's a provider account again", printable(user.getUsername()), p.id());
 		if (changed || !changes.isEmpty())
 			UserDAO.get().store(user, history("Updated from the sign-in provider " + p.id()));
-		// It wasn't a provider account, so its keys, its password or an impersonator may have signed it in
+		// It wasn't a provider account, so its password or an impersonator may have signed it in
 		if (converting)
 			becomesProviderAccount(user, journal);
 		journal.changes(p, user, changes);

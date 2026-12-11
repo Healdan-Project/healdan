@@ -323,7 +323,7 @@ public class LogicalDocApiKeysTest extends AbstractHealdanTestCase {
 	public void testSessionFilterRefused() throws Exception {
 		link();
 
-		// X-API-KEY: the filter signs the key in itself, and is refused, so the request goes on signed out
+		// X-API-KEY: the filter doesn't try a LogicalDOC key at all, so the request goes on signed out
 		for (String key : List.of(key(jane, "Made later"), key(bob, "Bob's"))) {
 			assertNull(sessionFilter(key));
 			assertNull(SessionManager.get().getSessionId(request(key)));
@@ -400,8 +400,10 @@ public class LogicalDocApiKeysTest extends AbstractHealdanTestCase {
 
 		List<String> lines = new ArrayList<>();
 		captures.forEach(capture -> lines.addAll(capture.lines()));
-		assertTrue(String.join("\n", lines), lines.stream()
-				.anyMatch(line -> line.contains("sign in with LogicalDOC's API keys")));
+		// The captures saw these routes, and none logged an error, which the Admin app's Errors screen would list: CE's
+		// session filter doesn't try a LogicalDOC key at all
+		assertFalse(lines.isEmpty());
+		assertTrue(String.join("\n", lines), lines.stream().noneMatch(line -> line.startsWith("ERROR ")));
 		for (String line : lines)
 			for (String key : List.of(before, later))
 				assertFalse("A log line holds a key: " + line, line.contains(key));

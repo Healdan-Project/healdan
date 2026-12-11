@@ -30,6 +30,9 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.admin.messages.EmailMessage;
+import com.logicaldoc.healdan.admin.messages.EmailMessageKind;
+import com.logicaldoc.healdan.admin.messages.EmailMessages;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
 
@@ -139,7 +142,7 @@ public class ThrottleAlertSeedTest extends AbstractHealdanTestCase {
 		assertEquals(ThrottleAlertKeyLineSeed.BODY, template().getBody());
 	}
 
-	// A body an administrator edited is theirs
+	// A body an administrator edited is theirs, and Settings > Email > Messages still takes its key line
 	@Test
 	public void testAnEditedBodyKeepsItsKeyLine() throws Exception {
 		String edited = "Blocked.<br/>" + ThrottleAlertSeed.BODY;
@@ -152,5 +155,8 @@ public class ThrottleAlertSeedTest extends AbstractHealdanTestCase {
 		Context.get(SeedRunner.class).runPending();
 
 		assertEquals(edited, template().getBody());
+		EmailMessage read = EmailMessages.get().read(EmailMessageKind.SIGN_INS_BLOCKED);
+		assertEquals(List.of(), read.bodyProblems());
+		assertNotNull(read.preview());
 	}
 }

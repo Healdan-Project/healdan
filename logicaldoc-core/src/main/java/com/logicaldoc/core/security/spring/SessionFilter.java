@@ -12,6 +12,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.GenericFilterBean;
 
+import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
@@ -99,7 +100,10 @@ public class SessionFilter extends GenericFilterBean {
 
     private String getSidFromRequest(HttpServletRequest request) {
         String sid = SessionManager.get().getSessionId(request);
-        if (StringUtils.isEmpty(sid) && StringUtils.isNotEmpty(request.getHeader(SessionManager.HEADER_APIKEY))) {
+        // Healdan edit: a LogicalDOC API key never signs in (issue #390), so it isn't tried, which would log an
+        // error and record a failed sign-in at every request of a script still sending one
+        if (StringUtils.isEmpty(sid) && StringUtils.isNotEmpty(request.getHeader(SessionManager.HEADER_APIKEY))
+                && !HealdanThrottle.isApiKey(request.getHeader(SessionManager.HEADER_APIKEY))) {
             try {
                 Session session = SessionManager.get().newSession(null, null,
                         request.getHeader(SessionManager.HEADER_APIKEY), request);

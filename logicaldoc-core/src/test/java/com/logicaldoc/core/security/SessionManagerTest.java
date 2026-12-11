@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -89,8 +90,9 @@ public class SessionManagerTest extends AbstractCoreTestCase implements SessionL
 		assertNotSame(session1, session2);
 		assertEquals(2, testSubject.getSessions().size());
 
-		Session session4 = testSubject.newSession(apiKey.getDecodedKey(), (Client) null);
-		assertNotNull(session4);
+		// Healdan edit: no LogicalDOC API key signs in (issue #390)
+		assertThrows(AuthenticationException.class, () -> testSubject.newSession(apiKey.getDecodedKey(), (Client) null));
+		assertEquals(2, testSubject.getSessions().size());
 	}
 
 	@Test

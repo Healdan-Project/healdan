@@ -129,6 +129,20 @@ public class ClearDocumentPasswordsSeedTest extends AbstractHealdanTestCase {
 		assertTrue(!HealdanConstants.CHANGE_EVENT_KEYS.contains("event.password.unprotected"));
 	}
 
+	// An empty password protects nothing: it goes too, with nothing recorded, even where no document has a real one
+	@Test
+	public void testEmptyPasswordsGoToo() throws Exception {
+		jdbc().update("update ld_document set ld_password = '' where ld_id = ?", memo.getId());
+		jdbc().update("update ld_version set ld_password = '' where ld_documentid = ?", memo.getId());
+		Context.get(CacheEvictor.class).evictDocuments(List.of(memo.getId()));
+		assertTrue(protectedRows() >= 1);
+
+		runAgain();
+
+		assertEquals(0, protectedRows());
+		assertTrue(entries(memo).isEmpty());
+	}
+
 	@Test
 	public void testNothingToDoWithoutPasswords() throws Exception {
 		runAgain();

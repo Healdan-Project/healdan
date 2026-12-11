@@ -6,9 +6,11 @@ package com.logicaldoc.core.security;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -31,10 +33,12 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.logicaldoc.core.AbstractCoreTestCase;
+import com.logicaldoc.core.LogCapture;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.communication.MessageTemplate;
 import com.logicaldoc.core.communication.MessageTemplateDAO;
@@ -47,6 +51,7 @@ import com.logicaldoc.core.security.authentication.UsernameBlockedException;
 import com.logicaldoc.core.security.authentication.WrongPasswordException;
 import com.logicaldoc.core.security.spring.LDAuthenticationDetails;
 import com.logicaldoc.core.security.spring.LDAuthenticationProvider;
+import com.logicaldoc.core.security.spring.SessionFilter;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserEvent;
@@ -56,7 +61,10 @@ import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
 
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * Sign-in goes through the login throttle on every route
@@ -400,6 +408,46 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 				() -> SessionManager.get().newSession(made, outside)).getMessage());
 	}
 
+	// CE's session filter doesn't try an API key from X-API-KEY (issue #390): a script still sending one at every
+	// request goes on signed out, with no error logged (the Admin app's Errors screen lists each), no failed sign-in
+	// recorded and nothing counted
+	@Test
+	public void testSessionFilterLeavesAnApiKeyAlone() throws Exception {
+		ApiKey key = new ApiKey(4L, "AuthorKey");
+		ApiKeyDAO.get().store(key);
+		HttpServletRequest request = mock(HttpServletRequest.class);
+		when(request.getHeader(SessionManager.HEADER_APIKEY)).thenReturn(key.getDecodedKey());
+		when(request.getSession(true)).thenReturn(mock(HttpSession.class));
+		HttpServletResponse response = mock(HttpServletResponse.class);
+		FilterChain chain = mock(FilterChain.class);
+		long failedBefore = failedSignIns();
+
+		SecurityContextHolder.clearContext();
+		try (LogCapture log = new LogCapture(SessionFilter.class)) {
+			new SessionFilter().doFilter(request, response, chain);
+			assertEquals(List.of(), log.getLines());
+		}
+
+		verify(chain).doFilter(request, response);
+		assertNull(SecurityContextHolder.getContext().getAuthentication());
+		assertEquals(0, SessionManager.get().countOpened("author"));
+		assertEquals(failedBefore, failedSignIns());
+		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key.getDecodedKey())));
+	}
+
+	// Every failed sign-in recorded, whoever's
+	private long failedSignIns() throws SQLException {
+		try (Connection con = getConnection();
+				PreparedStatement ps = con
+						.prepareStatement("select count(*) from ld_user_history where ld_event = ?")) {
+			ps.setString(1, UserEvent.LOGIN_FAILED.toString());
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getLong(1);
+			}
+		}
+	}
+
 	@Test
 	public void testFormLoginIsBlocked() throws SQLException {
 		for (int i = 0; i < 5; i++)
@@ -541,8 +589,8 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 
 		assertThrows(ApiKeyBlockedException.class,
 				() -> SessionManager.get().newSession("author", "wrong", key, outside));
-		// Never the key itself, which the alert's email would carry
-		assertEquals(List.of("alert:::unknown"), awaitAlerts(1));
+		// A key's block alerts nobody: Healdan has no API keys for an alert to name (issue #390)
+		assertEquals(List.of(), awaitAlerts(0));
 	}
 
 	// The API Keys screen's label for a key of this install, so an admin can tell which one
