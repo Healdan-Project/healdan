@@ -98,8 +98,8 @@ public class ApiServer implements ApplicationContextAware {
 		providers.add(new TokenFilter());
 		providers.add(new AdminFilter());
 		providers.add(new UploadFilter());
-		// CXF answers ?_wadl with a WADL document whenever its generator is on the classpath, as the webservice
-		// plugin puts it; the API is described by openapi.yaml only
+		// CXF answers ?_wadl with a WADL document whenever its generator is on the classpath, as LogicalDOC's
+		// webservice plugin put it (the WAR ships neither now); the API is described by openapi.yaml only
 		if (ClassUtils.isPresent(WADL_GENERATOR, ApiServer.class.getClassLoader()))
 			providers.add(new NoWadl());
 		return providers;

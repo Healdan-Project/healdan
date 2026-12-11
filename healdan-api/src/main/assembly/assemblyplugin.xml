@@ -15,6 +15,20 @@
 			<outputFileNameMapping>
 				${artifact.artifactId}-${artifact.version}-plugin.${artifact.type}</outputFileNameMapping>
 		</dependencySet>
+		<!-- CXF's JAX-RS server and what it needs that no other zip ships (see the POM) -->
+		<dependencySet>
+			<outputDirectory>WEB-INF/lib</outputDirectory>
+			<includes>
+				<include>org.apache.cxf:cxf-core</include>
+				<include>org.apache.cxf:cxf-rt-frontend-jaxrs</include>
+				<include>org.apache.cxf:cxf-rt-transports-http</include>
+				<include>org.apache.cxf:cxf-rt-security</include>
+				<include>jakarta.ws.rs:jakarta.ws.rs-api</include>
+				<include>com.fasterxml.woodstox:woodstox-core</include>
+				<include>org.codehaus.woodstox:stax2-api</include>
+				<include>org.apache.ws.xmlschema:xmlschema-core</include>
+			</includes>
+		</dependencySet>
 	</dependencySets>
 	<fileSets>
 		<fileSet>

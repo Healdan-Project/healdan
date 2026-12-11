@@ -26,9 +26,6 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
-import com.logicaldoc.core.security.Client;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
@@ -40,7 +37,6 @@ import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
-import com.logicaldoc.webservice.soap.endpoint.SoapDocumentService;
 
 /**
  * No document can be given a password, on any route, administrators' included (issue #345); a password a document has
@@ -133,19 +129,6 @@ public class DocumentPasswordListenerTest extends AbstractHealdanTestCase {
 		// The admin user too
 		assertRefused(() -> DocumentDAO.get().setPassword(doc.getId(), "secret", fx.documentHistory(fx.admin())));
 		assertNone(passwords(doc));
-	}
-
-	// REST's setPassword, which hands the call to SOAP's code, whose endpoints Healdan removes
-	@Test
-	public void testWebServiceRefused() throws Exception {
-		Session session = SessionManager.get().newSession(boss.getUsername(), HealdanFixtures.PASSWORD,
-				(Client) null);
-		try {
-			assertRefused(() -> new SoapDocumentService().setPassword(session.getSid(), doc.getId(), "secret"));
-			assertNone(passwords(doc));
-		} finally {
-			SessionManager.get().kill(session.getSid());
-		}
 	}
 
 	// Any other store that brings a password: a new document carrying one, a password changed for another

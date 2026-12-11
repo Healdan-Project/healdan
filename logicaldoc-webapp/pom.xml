@@ -570,36 +570,6 @@
 								</artifactItem>
 								<artifactItem>
 									<groupId>com.logicaldoc</groupId>
-									<artifactId>logicaldoc-webservice</artifactId>
-									<version>${project.version}</version>
-									<type>zip</type>
-									<classifier>plugin</classifier>
-									<overWrite>true</overWrite>
-									<outputDirectory>
-										${project.build.directory}/war/</outputDirectory>
-								</artifactItem>
-								<artifactItem>
-									<groupId>com.logicaldoc</groupId>
-									<artifactId>logicaldoc-webdav</artifactId>
-									<version>${project.version}</version>
-									<type>zip</type>
-									<classifier>plugin</classifier>
-									<overWrite>true</overWrite>
-									<outputDirectory>
-										${project.build.directory}/war/</outputDirectory>
-								</artifactItem>
-								<artifactItem>
-									<groupId>com.logicaldoc</groupId>
-									<artifactId>logicaldoc-cmis</artifactId>
-									<version>${project.version}</version>
-									<type>zip</type>
-									<classifier>plugin</classifier>
-									<overWrite>true</overWrite>
-									<outputDirectory>
-										${project.build.directory}/war/</outputDirectory>
-								</artifactItem>
-								<artifactItem>
-									<groupId>com.logicaldoc</groupId>
 									<artifactId>healdan-core</artifactId>
 									<version>${project.version}</version>
 									<type>zip</type>
@@ -641,26 +611,6 @@
 								<artifactItem>
 									<groupId>com.logicaldoc</groupId>
 									<artifactId>logicaldoc-dropbox</artifactId>
-									<version>${project.version}</version>
-									<type>zip</type>
-									<classifier>plugin</classifier>
-									<overWrite>true</overWrite>
-									<outputDirectory>
-										${project.build.directory}/war/</outputDirectory>
-								</artifactItem>
-								<artifactItem>
-									<groupId>com.logicaldoc</groupId>
-									<artifactId>logicaldoc-android</artifactId>
-									<version>${project.version}</version>
-									<type>zip</type>
-									<classifier>plugin</classifier>
-									<overWrite>true</overWrite>
-									<outputDirectory>
-										${project.build.directory}/war/</outputDirectory>
-								</artifactItem>
-								<artifactItem>
-									<groupId>com.logicaldoc</groupId>
-									<artifactId>logicaldoc-ios</artifactId>
 									<version>${project.version}</version>
 									<type>zip</type>
 									<classifier>plugin</classifier>

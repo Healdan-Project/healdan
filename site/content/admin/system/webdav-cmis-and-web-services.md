@@ -5,7 +5,8 @@ weight: 5
 
 Since December 2026, Healdan has no WebDAV, no CMIS and none of LogicalDOC's web services. LogicalDOC's SOAP services
 went first, in November 2026, and its REST web services, WebDAV and CMIS followed. The apps and Healdan's own
-[API](../../../developer/api/) are the ways in now.
+[API](../../../developer/api/) are the ways in now. Healdan no longer includes their code at all: nothing of them
+is installed with it.
 
 ## What Their Addresses Answer
 
@@ -39,7 +40,8 @@ web services were the last way anyone else had.
 **Administration → Settings → Protocols** is still there while administrators can open the Classic Interface, with
 **Enabled** cleared on each of its tabs. Ticking one does nothing: the addresses answer `404` whatever it says, and
 Healdan clears it again at the next start. The **API Calls** report, under **Administration → Reports**, lists only the
-calls recorded before the web services went.
+calls recorded before the web services went. A server installed since they went has no such record, so the report
+has nothing to list there.
 
 ## Settings Healdan Sets at Every Start
 

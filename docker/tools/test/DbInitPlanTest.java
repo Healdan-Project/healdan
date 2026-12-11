@@ -167,7 +167,9 @@ public class DbInitPlanTest {
     private static void readsTheRealScripts() {
         Map<String, List<String>> real = real();
         Check.isTrue(real.size() >= 50, "the real scripts create LogicalDOC's tables, " + real.size() + " found");
-        Check.isTrue(real.containsKey("ld_webservicecall"), "the webservice script's table is among them");
+        Check.isTrue(real.containsKey("ld_document"), "core's script's tables are among them");
+        // LogicalDOC's webservice plugin, the only other one with a table, isn't in the WAR (Healdan-Project/healdan#385)
+        Check.isTrue(!real.containsKey("ld_webservicecall"), "the webservice plugin's table isn't among them");
         real.forEach((table, cols) -> {
             Check.isTrue(table.matches("ld_[a-z0-9_]+"), "table name '" + table + "' is a plain name");
             Check.isTrue(!cols.isEmpty(), "table " + table + " has columns");

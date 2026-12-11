@@ -8,10 +8,8 @@
   <description>LogicalDOC - Document Management System</description>
   <display-name>Healdan</display-name>
  
-  <context-param>
-    <param-name>org.apache.chemistry.opencmis.REPOSITORY_CONFIG_FILE</param-name>
-    <param-value>/cmis-repository.properties</param-value>
-  </context-param>
+  <!-- Healdan: the build leaves LogicalDOC's webservice, WebDAV and CMIS plugins out (Healdan-Project/healdan#385),
+       so their context parameter, listener, servlets (CXFServlet, WebserviceChart, Webdav, Cmis) and mappings are gone from here -->
   
   <context-param>
     <param-name>contextConfigLocation</param-name>
@@ -89,9 +87,6 @@
   </listener>
   <listener>
     <listener-class>org.springframework.web.context.request.RequestContextListener</listener-class>
-  </listener>
-  <listener>
-    <listener-class>org.apache.chemistry.opencmis.server.impl.CmisRepositoryContextListener</listener-class>
   </listener>
   <servlet>
     <servlet-name>upload</servlet-name>
@@ -350,10 +345,6 @@
     <servlet-class>com.logicaldoc.web.LogDownload</servlet-class>
   </servlet>
   <servlet>
-    <servlet-name>CXFServlet</servlet-name>
-    <servlet-class>com.logicaldoc.webservice.WebserviceServlet</servlet-class>
-  </servlet>
-  <servlet>
     <servlet-name>ConvertPdf</servlet-name>
     <servlet-class>com.logicaldoc.web.ConvertPdf</servlet-class>
   </servlet>
@@ -361,26 +352,6 @@
 	<servlet-name>Display</servlet-name>
 	<servlet-class>com.logicaldoc.web.DisplayServlet</servlet-class>
   </servlet>  
-  <servlet>
-    <servlet-name>Webdav</servlet-name>
-    <servlet-class>com.logicaldoc.webdav.web.WebdavServlet</servlet-class>
-    <init-param>
-      <param-name>resource-path-prefix</param-name>
-      <param-value>/webdav</param-value>
-    </init-param>
-    <init-param>
-      <param-name>resource-config</param-name>
-      <param-value>/WEB-INF/config.xml</param-value>
-    </init-param>
-  </servlet> 
-  <servlet>
-    <servlet-name>Cmis</servlet-name>
-    <servlet-class>com.logicaldoc.cmis.CmisServlet</servlet-class>
-    <init-param>
-      <param-name>callContextHandler</param-name>
-      <param-value>org.apache.chemistry.opencmis.server.shared.BasicAuthCallContextHandler</param-value>
-    </init-param>
-  </servlet>
   <servlet>
     <servlet-name>LockedDocsData</servlet-name>
     <servlet-class>com.logicaldoc.web.data.LockedDocsDataServlet</servlet-class>
@@ -425,10 +396,6 @@
     <servlet-name>Avatar</servlet-name>
     <servlet-class>com.logicaldoc.web.AvatarServlet</servlet-class>
   </servlet>  
-  <servlet>
-    <servlet-name>WebserviceChart</servlet-name>
-    <servlet-class>com.logicaldoc.webservice.WebserviceChartServlet</servlet-class>
-  </servlet>
   <servlet>
 	<servlet-name>JobsData</servlet-name>
 	<servlet-class>com.logicaldoc.web.data.JobsDataServlet</servlet-class>
@@ -803,10 +770,6 @@
     <url-pattern>/stat</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
-    <servlet-name>CXFServlet</servlet-name>
-    <url-pattern>/services/*</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
     <servlet-name>ConvertPdf</servlet-name>
     <url-pattern>/convertpdf/*</url-pattern>
   </servlet-mapping>
@@ -817,14 +780,6 @@
   <servlet-mapping>
     <servlet-name>InfoService</servlet-name>
     <url-pattern>/sessions/info</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>Webdav</servlet-name>
-    <url-pattern>/webdav/*</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>Cmis</servlet-name>
-    <url-pattern>/service/cmis/*</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
     <servlet-name>DropboxService</servlet-name>
@@ -845,10 +800,6 @@
   <servlet-mapping>
     <servlet-name>Avatar</servlet-name>
     <url-pattern>/avatar</url-pattern>
-  </servlet-mapping>
-  <servlet-mapping>
-    <servlet-name>WebserviceChart</servlet-name>
-    <url-pattern>/webservicechart</url-pattern>
   </servlet-mapping>
   <servlet-mapping>
     <servlet-name>JobsData</servlet-name>

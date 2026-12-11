@@ -21,8 +21,8 @@ import com.logicaldoc.util.plugin.PluginRegistry;
  */
 public class PluginInstallTest {
 
-    /** Two of the plugins' web.xml edits the WAR's own web.xml lacks: CMIS's version and DashletContent's mapping. */
-    private static final List<String> EDITS = List.of("cmisVersion", "/data/dashletcontent");
+    /** One of the plugins' web.xml edits the WAR's own web.xml lacks: DashletContent's mapping, which core's adds. */
+    private static final List<String> EDITS = List.of("/data/dashletcontent");
 
     public static void main(String[] args) throws Exception {
         if ("first".equals(args[0])) {
@@ -43,6 +43,10 @@ public class PluginInstallTest {
                     .filter(plugin -> plugin.getPluginClassName() != null && !plugin.getPluginClassName().isBlank())
                     .map(PluginDescriptor::getId).sorted().toList();
             Check.isTrue(installable.contains("logicaldoc-core"), "the WAR's plugins include core's: " + installable);
+            // The build leaves these out (Healdan-Project/healdan#385): WarGoneServicesTest checks their classes too
+            for (String gone : List.of("logicaldoc-webservice", "logicaldoc-webdav", "logicaldoc-cmis",
+                    "logicaldoc-android", "logicaldoc-ios"))
+                Check.isTrue(!installable.contains(gone), "the WAR's plugins don't include " + gone);
             Check.isTrue(start.installed().equals(installable),
                     "DockerInit's start installs every plugin: " + start.installed() + " of " + installable);
             Check.isTrue(start.restartRequired(), "DockerInit's start installs plugins that ask for a restart");

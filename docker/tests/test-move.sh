@@ -422,13 +422,17 @@ check "the moves changed nothing in the conf and repository volumes" same volume
 echo "== 4. the report"
 cat > "$WORK/report-end" <<EOF
 [move] Only the source has these, which weren't copied:
+[move]   table ld_webservicecall
 [move]   column ld_uniquetag.ld_int1
+[move]   sequence ld_webservicecall_SEQ
 [move] A space replaced each NUL in 1 value (--replace-nul):
 [move]   table ld_document, row ld_id=$NUL_DOC_ID, column ld_comment
 [move] Move complete.
 EOF
-tail -n 5 "$WORK/done.out" > "$WORK/done-end"
-check "it ends with what only the source has (ld_uniquetag.ld_int1 alone), the NUL it replaced, and Move complete." \
+tail -n 7 "$WORK/done.out" > "$WORK/done-end"
+# ld_webservicecall and its sequence were LogicalDOC's webservice plugin's, which the build leaves out
+# (Healdan-Project/healdan#385): PostgreSQL has no such table, so its rows, the calls recorded, stay in MariaDB
+check "it ends with what only the source has (the web services' call log and ld_uniquetag.ld_int1), the NUL it replaced, and Move complete." \
   same report-end done-end
 compared=$(sed -n 's/^\[move\] Comparing: rows and checksums match in \([0-9]*\) of \([0-9]*\) tables$/\1 \2/p' \
   "$WORK/done.out")
@@ -440,10 +444,11 @@ check "no counter can hand out an id its table holds" \
 echo "== 5. the data, by psql"
 # Every table counted on both sides, apart from the move's own report: one query a side, each made from its catalogue,
 # a line per table, its name in lower case and its rows. Flyway's history and the markers are each side's own, as the
-# move has them (MovePlan.OWN): MariaDB has the start-up tool's marker too.
+# move has them (MovePlan.OWN): MariaDB has the start-up tool's marker too. ld_webservicecall is MariaDB's alone (step 4).
 maria "select concat('select ''', lower(table_name), ''', count(*) from \`', table_name, '\`')
   from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE'
-  and lower(table_name) not in ('hd_schema_history', 'docker_init', 'docker_move') order by table_name" \
+  and lower(table_name) not in ('hd_schema_history', 'docker_init', 'docker_move', 'ld_webservicecall')
+  order by table_name" \
   | sed '1!s/^/union all /' > "$WORK/maria-counts.sql"
 maria "$(cat "$WORK/maria-counts.sql")" | LC_ALL=C sort > "$WORK/counts-maria"
 pg "select string_agg(format('select %L, count(*) from %I', lower(tablename), tablename), ' union all '
@@ -452,7 +457,8 @@ pg "select string_agg(format('select %L, count(*) from %I', lower(tablename), ta
 pg "$(cat "$WORK/pg-counts.sql")" | tr '|' '\t' | LC_ALL=C sort > "$WORK/counts-pg"
 counted=$(wc -l < "$WORK/counts-maria" | tr -d ' ')
 check "MariaDB's tables were all counted ($counted)" test "$counted" -gt 70
-check "every table has as many rows on PostgreSQL as on MariaDB, and neither side has a table the other lacks" \
+check "PostgreSQL has no ld_webservicecall" is "f" "$(pg "select to_regclass('ld_webservicecall') is not null")"
+check "every other table has as many rows on PostgreSQL as on MariaDB, and neither side has a table the other lacks" \
   same counts-maria counts-pg
 for t in ld_document ld_version ld_history ld_user hd_matter hd_trash hd_storage_file hd_email hd_admin_event \
   hd_error hd_error_hour; do

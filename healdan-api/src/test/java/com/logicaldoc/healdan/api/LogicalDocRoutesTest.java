@@ -11,9 +11,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import org.apache.cxf.message.Message;
-import org.apache.cxf.message.MessageImpl;
-import org.apache.cxf.transport.http.AbstractHTTPDestination;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -30,17 +27,13 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.healdan.token.TokenRefusedException;
-import com.logicaldoc.webservice.rest.endpoint.RestAuthService;
-import com.logicaldoc.webservice.soap.endpoint.SoapAuthService;
 
-import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * A device token signs in only at {@code /api} (spec section 5.1). LogicalDOC's
- * own routes refuse it however it's sent: to {@code loginApiKey} over SOAP or
- * REST, as {@code X-API-KEY} while a CE session the API opened for it is open,
- * and as the password or the key of a Basic sign-in, which WebDAV, CMIS and
- * the REST services take.
+ * own routes refuse it however it's sent: as LogicalDOC's API key to CE's
+ * key sign-in, as {@code X-API-KEY} while a CE session the API opened for it
+ * is open, and as the password or the key of a Basic sign-in.
  */
 public class LogicalDocRoutesTest extends ApiTestCase {
 
@@ -76,37 +69,11 @@ public class LogicalDocRoutesTest extends ApiTestCase {
 	}
 
 	private static MockHttpServletRequest request(String apiKey) {
-		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/services/rest/auth/loginApiKey");
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/download");
 		request.setRemoteAddr("10.9.8.7");
 		if (apiKey != null)
 			request.addHeader(SessionManager.HEADER_APIKEY, apiKey);
 		return request;
-	}
-
-	private static Message message(HttpServletRequest request) {
-		Message message = new MessageImpl();
-		message.put(AbstractHTTPDestination.HTTP_REQUEST, request);
-		return message;
-	}
-
-	/** CE's SOAP auth service, as CXF runs it for a request */
-	private static SoapAuthService soapAuth(HttpServletRequest request) {
-		Message message = message(request);
-		return new SoapAuthService() {
-			{
-				currentMessage = message;
-			}
-		};
-	}
-
-	/** CE's REST auth service, as CXF runs it for a request */
-	private static RestAuthService restAuth(HttpServletRequest request) {
-		Message message = message(request);
-		return new RestAuthService() {
-			{
-				currentMessage = message;
-			}
-		};
 	}
 
 	private long openSessions() {
@@ -120,16 +87,17 @@ public class LogicalDocRoutesTest extends ApiTestCase {
 	}
 
 	@Test
-	public void testLoginApiKeyRefusesTokens() throws Exception {
+	public void testKeySignInRefusesTokens() throws Exception {
 		String token = signIn(clerk);
 
-		assertThrows(TokenRefusedException.class, () -> soapAuth(request(null)).loginApiKey(token));
-		assertThrows(TokenRefusedException.class, () -> restAuth(request(token)).loginApiKey(token));
+		// CE's sign-in with an API key, with and without the key as the request's header too
+		assertThrows(TokenRefusedException.class, () -> SessionManager.get().newSession(token, request(null)));
+		assertThrows(TokenRefusedException.class, () -> SessionManager.get().newSession(token, request(token)));
 
 		// Also while a CE session the API opened for the token is open
 		reopened(token);
-		assertThrows(TokenRefusedException.class, () -> soapAuth(request(null)).loginApiKey(token));
-		assertThrows(TokenRefusedException.class, () -> restAuth(request(token)).loginApiKey(token));
+		assertThrows(TokenRefusedException.class, () -> SessionManager.get().newSession(token, request(null)));
+		assertThrows(TokenRefusedException.class, () -> SessionManager.get().newSession(token, request(token)));
 
 		// No session but the API's own, and no failure counted
 		assertEquals(1L, openSessions());
@@ -139,7 +107,7 @@ public class LogicalDocRoutesTest extends ApiTestCase {
 		ApiKey key = new ApiKey(clerk.getId(), "Script");
 		key.setTenantId(clerk.getTenantId());
 		ApiKeyDAO.get().store(key);
-		String sid = restAuth(request(key.getDecodedKey())).loginApiKey(key.getDecodedKey());
+		String sid = SessionManager.get().newSession(key.getDecodedKey(), request(key.getDecodedKey())).getSid();
 		assertTrue(SessionManager.get().isOpen(sid));
 	}
 
@@ -147,8 +115,7 @@ public class LogicalDocRoutesTest extends ApiTestCase {
 	public void testApiKeyHeaderFindsNoSession() throws Exception {
 		String token = signIn(clerk);
 
-		// Every LogicalDOC route finds its session this way: the session filter, Basic sign-ins, WebDAV, CMIS and
-		// the web services
+		// Every LogicalDOC route finds its session this way: the session filter and Basic sign-ins
 		assertNull(SessionManager.get().getSessionId(request(token)));
 
 		String sid = reopened(token);

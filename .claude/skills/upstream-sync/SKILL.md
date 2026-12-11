@@ -13,6 +13,7 @@ The root `CLAUDE.md` has the rules (merge, never squash; sync PRs carry no featu
 
 ## Module Versions
 
+- The build leaves `logicaldoc-webservice`, `logicaldoc-webservicedoc`, `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android` and `logicaldoc-ios` out (Healdan-Project/healdan#385; `logicaldoc-webservicesamples` and `logicaldoc-webserviceclient` were out already). Take a sync's changes to those folders as they come: nothing compiles or tests them, so they need no merge fix, and a conflict there is resolved without a test to pass. The source checks still read them. If a sync puts one back in the root POM's `<modules>`, `logicaldoc-webapp/pom.xml`'s `artifactItem`s or `web.xml`, take it out again: the image's build fails on it (`WarGoneServicesTest`, `PluginInstallTest`, `DbInitPlanTest`). A change to `logicaldoc-webservice`'s SQL script needs no SQL for existing databases, as nothing reads `ld_webservicecall`.
 - Healdan's own modules (`healdan-*`) follow upstream's version: their POM parent and `plugin.xml` version match the root POM's. A module left behind makes Maven look for stock LogicalDOC jars, which the build no longer fetches: it fails with `Non-resolvable parent POM … Could not find artifact com.logicaldoc:logicaldoc:pom:<old version>`. Bump the module instead.
   - When a clean sync merge brings a LogicalDOC release bump, `.github/scripts/upstream-sync.sh` adds a "Follow upstream to <version>" commit. After a conflicted merge it doesn't, so whoever resolves the conflicts bumps them too.
 

@@ -18,6 +18,9 @@ import org.w3c.dom.NodeList;
  * for a password with a 401 (Admin app Stage 2 spec section 9.1). A filter only its annotation registers runs after
  * all of web.xml's, which is why the image's build puts it in web.xml (GoneServicesWebXml). It also checks the class is
  * in the WAR's libraries, under the name web.xml gives it. Running GoneServicesWebXml again changes nothing.
+ * The WAR ships none of those services (Healdan-Project/healdan#385): the filter is what keeps their addresses 404
+ * for everyone. So it also checks the libraries hold no class of LogicalDOC's webservice, WebDAV, CMIS, Android and
+ * iOS plugins, nor of the libraries only they used (OpenCMIS, Jackrabbit, CXF's SOAP front end).
  * Usage: WarGoneServicesTest <the image's web.xml>
  */
 public class WarGoneServicesTest {
@@ -50,6 +53,16 @@ public class WarGoneServicesTest {
         String classFile = GoneServicesWebXml.NAME.replace('.', '/') + ".class";
         Check.isTrue(WarGoneServicesTest.class.getClassLoader().getResource(classFile) != null,
                 classFile + " in the WAR's libraries");
+
+        // None of the removed services' plugins, nor the libraries only they used
+        for (String gone : List.of("com/logicaldoc/webservice/WebservicePlugin.class",
+                "com/logicaldoc/webdav/WebDAVPlugin.class", "com/logicaldoc/cmis/CmisPlugin.class",
+                "com/logicaldoc/android/AndroidPlugin.class", "com/logicaldoc/ios/IOSPlugin.class",
+                "org/apache/chemistry/opencmis/commons/PropertyIds.class",
+                "org/apache/jackrabbit/webdav/DavException.class", "javax/jcr/Repository.class",
+                "org/apache/cxf/jaxws/EndpointImpl.class"))
+            Check.isTrue(WarGoneServicesTest.class.getClassLoader().getResource(gone) == null,
+                    gone + " isn't in the WAR's libraries");
 
         // Again changes nothing: still one filter and one mapping, and still first
         File again = File.createTempFile("web", ".xml");

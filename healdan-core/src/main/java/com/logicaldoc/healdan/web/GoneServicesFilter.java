@@ -27,9 +27,10 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Answers every address under WebDAV ({@code /webdav}), CMIS ({@code /service/cmis}) and LogicalDOC's web services
  * ({@code /services}) {@code 404}, with no body, signed in or not, whatever {@code context.properties} says (Admin app
- * Stage 2 spec section 9.1). Their servlets never run, and there's no setting to bring them back. {@link RestRemover}
- * and {@link SoapRemover} take CE's REST and SOAP servers away too, so CXF has nothing to serve if this ever let one
- * through.
+ * Stage 2 spec section 9.1). There's no setting to bring them back. The build leaves their plugins out of the WAR
+ * (Healdan-Project/healdan#385), so nothing is there to serve them; this keeps the answer {@code 404} for everyone,
+ * where the User app would answer a signed-in person with its page and Spring Security a signed-out one
+ * {@code 401}.
  * <p>
  * It runs before every other filter in the image, as the image's build puts it first in {@code web.xml}
  * ({@code docker/tools}' {@code GoneServicesWebXml}, checked by {@code WarGoneServicesTest}). Spring Security, one of

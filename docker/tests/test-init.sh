@@ -125,10 +125,11 @@ check "waited for the database" grep -q 'waiting for database' <<<"$out"
 check "seeded the config" grep -q 'seeding /opt/logicaldoc/conf/context.properties' <<<"$out"
 # PostgreSQL has no variant of its own: every plugin gets its generic script
 check "core uses the generic script" grep -q 'plan: 1 logicaldoc-core -> sql/logicaldoc-core.sql$' <<<"$out"
-check "webservice uses the generic script" grep -q 'plan: 20 logicaldoc-webservice -> sql/logicaldoc-webservice.sql$' <<<"$out"
+check "the webservice plugin isn't planned" bash -c '! grep -q "logicaldoc-webservice" <<<"$1"' bash "$out"
 check "dropbox uses the generic script" grep -q 'plan: 1500 logicaldoc-dropbox -> sql/logicaldoc-dropbox.sql$' <<<"$out"
 check "schema created" grep -q 'schema created' <<<"$out"
-check "ld_webservicecall exists" test "$(db_sql "select to_regclass('ld_webservicecall') is not null")" = t
+check "ld_document exists" test "$(db_sql "select to_regclass('ld_document') is not null")" = t
+check "ld_webservicecall doesn't" test "$(db_sql "select to_regclass('ld_webservicecall') is null")" = t
 check "completion recorded" test "$(db_sql 'select count(*) from docker_init')" = 1
 check "installed LogicalDOC's plugins" grep -q "installed LogicalDOC's plugins" <<<"$out"
 check "the core plugin's install marker is in the repository" docker run --rm -v "$REPO:/r" "$TOOLS" \
@@ -198,12 +199,12 @@ check "the column left stays" test "$(db_sql "select count(*) from information_s
 db_sql "alter table ld_tenant drop column ld_leftover"
 
 echo "== 3d. a table the scripts create is missing"
-db_sql "alter table ld_webservicecall rename to ld_webservicecall_gone"
+db_sql "alter table ld_bookmark rename to ld_bookmark_gone"
 out=$(init 2>&1) && rc=0 || rc=$?
 check "exits 1" test "$rc" = 1
-check "names the table" grep -q 'table ld_webservicecall is missing\.' <<<"$out"
-check "creates no table itself" test "$(db_sql "select to_regclass('ld_webservicecall') is null")" = t
-db_sql "alter table ld_webservicecall_gone rename to ld_webservicecall"
+check "names the table" grep -q 'table ld_bookmark is missing\.' <<<"$out"
+check "creates no table itself" test "$(db_sql "select to_regclass('ld_bookmark') is null")" = t
+db_sql "alter table ld_bookmark_gone rename to ld_bookmark"
 out=$(init 2>&1) && rc=0 || rc=$?
 check "starts again once it's back" test "$rc" = 0
 

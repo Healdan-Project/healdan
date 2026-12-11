@@ -4,7 +4,6 @@
 package com.logicaldoc.healdan.profile;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -12,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -27,13 +25,9 @@ import com.logicaldoc.core.metadata.AttributeOption;
 import com.logicaldoc.core.metadata.AttributeOptionDAO;
 import com.logicaldoc.core.metadata.AttributeSet;
 import com.logicaldoc.core.metadata.AttributeSetDAO;
-import com.logicaldoc.core.security.Client;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
-import com.logicaldoc.healdan.channels.ChannelHarness;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 
@@ -51,21 +45,10 @@ public class DocumentProfileTest extends AbstractRulesTestCase {
 
 	private static final String SUBCLASS_MISMATCH = "Subclass Sub1 doesn't belong to Class Docs.";
 
-	private final ChannelHarness harness = new ChannelHarness();
-
-	private Session session;
-
 	private AttributeSet set;
-
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
 
 	@Before
 	public void createOptions() throws Exception {
-		session = SessionManager.get().newSession("admin", "admin", (Client) null);
-
 		set = AttributeSetDAO.get().findByName(HealdanConstants.PROFILE_TEMPLATE, Tenant.DEFAULT_ID, true);
 		AttributeOptionDAO options = AttributeOptionDAO.get();
 		options.store(new AttributeOption(set.getId(), CLASS, "Letters"));
@@ -73,12 +56,6 @@ public class DocumentProfileTest extends AbstractRulesTestCase {
 		options.store(new AttributeOption(set.getId(), CLASS, "Financial"));
 		options.store(new AttributeOption(set.getId(), SUBCLASS, "Sub1", "Letters"));
 		options.store(new AttributeOption(set.getId(), SUBCLASS, "Sub2", "Docs"));
-	}
-
-	@After
-	public void closeSession() {
-		if (session != null)
-			SessionManager.get().kill(session.getSid());
 	}
 
 	@Test
@@ -447,18 +424,6 @@ public class DocumentProfileTest extends AbstractRulesTestCase {
 		assertEquals(Set.of(CLASS), locals(overrides));
 		assertEquals("Docs", text(local, CLASS));
 		assertEquals(Set.of(CLASS), locals(local));
-	}
-
-	@Test
-	public void testRestCreateWithoutClassGetsDocs() throws Exception {
-		long[] id = new long[1];
-		allowed(() -> id[0] = harness.restCreate(documents.getId(), "rest.txt", "rest".getBytes()));
-
-		Document created = documentDao.findById(id[0], true);
-		assertNotNull(created);
-		assertEquals("Docs", text(created, CLASS));
-		assertEquals("998", text(created, HealdanConstants.ATTR_CLIENT));
-		assertEquals(Set.of(), locals(created));
 	}
 
 	@Test
