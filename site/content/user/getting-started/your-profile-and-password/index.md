@@ -75,7 +75,6 @@ Password…**. In the Classic Interface, which only administrators can open, und
 
 - **Allowed Impersonators** stays empty: Healdan won't add anyone, as nobody may sign in with their own password
   and act in your name. Adding someone fails, with an error that doesn't say why.
-- **API Keys** you make never sign in.
 - **Last Logins** still lists your sign-ins. If you see one that wasn't you, change your password at the provider
   and tell your administrator.
 
@@ -91,7 +90,7 @@ The Healdan app doesn't have your profile, or the rest of this page. Only admini
 In the Classic Interface, everything about your own account is under **Account** in the top bar:
 
 - **Profile:** your details, how Healdan looks for you, and your email signature;
-- **Security:** **Change password**, **Last Logins**, **Allowed Impersonators** and **API Keys**;
+- **Security:** **Change password**, **Last Logins** and **Allowed Impersonators**;
 - **Contacts:** your address book, for sending documents by email;
 - **Remove cookies:** resets what this browser remembers for Healdan;
 - **Logout:** signs you out.
@@ -118,14 +117,3 @@ If you see a sign-in that wasn't you, change your password and tell your adminis
 your name, such as an assistant working on your behalf. They sign in as `theirname>yourname`, and what they do then
 is done as you. Leave the list empty unless your firm works that way. While you couldn't sign in yourself, because
 your account is disabled or expired, say, or your password has to be changed, nobody can sign in as you either.
-
-## API Keys
-
-**Account → Security → API Keys** makes keys that let a program sign in as you. The programs that used them worked
-with LogicalDOC's web services, which are gone (see the Admin Guide's
-[WebDAV, CMIS and Web Services](../../../admin/system/webdav-cmis-and-web-services/)), and Healdan's own programs
-don't need keys: the [Healdan Helper](../../office/installing-the-helper/) signs in with your password, or
-through your provider, once and keeps a sign-in of its own. Make a key only if your administrator asks you to. If
-you sign in through a provider, a key never signs in.
-
-A key keeps working after you change your password. To stop one, right-click it and choose **Delete**.

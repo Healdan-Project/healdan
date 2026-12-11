@@ -35,8 +35,6 @@ app, and so are open only to administrators now:
 - locking documents;
 - tags, and a bookmark's description (the app's My Favorites adds, removes and renames bookmarks).
 
-The User Guide's pages on these tell people who need one to ask an administrator.
-
 ## Its Links Open in the App
 
 A link to a document from the Classic Interface, such as a **Permalink** someone sent, opens the document in the

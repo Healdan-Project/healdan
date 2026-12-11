@@ -22,10 +22,10 @@ import com.logicaldoc.healdan.rules.Vetoes;
  * which the User app, the Healdan Helper and the API already refuse to open. CE gives one only through
  * {@code DocumentDAO.setPassword}, which the Classic Interface's Password Protect and the REST {@code setPassword}
  * call, and which stores the document through the listeners; a store that brings any other password, as a new document
- * carrying one, is refused too. A store whose document keeps the password its row has passes, so a document protected
- * before stays as it was until someone takes its password off, and taking it off ({@code unsetPassword}, an
- * administrator's without the password) always passes. Administrators aren't exempt. CE creates it by reflection,
- * hence the public no-arg constructor.
+ * carrying one, is refused too. A store whose document keeps the password its row has passes, and taking one off
+ * ({@code unsetPassword}, an administrator's without the password) always passes; the {@code clear-document-passwords}
+ * seed step took off the ones documents had from before (issue #390), so none has one now. Administrators aren't
+ * exempt. CE creates it by reflection, hence the public no-arg constructor.
  */
 public class DocumentPasswordListener implements DocumentListener {
 

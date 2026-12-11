@@ -191,9 +191,8 @@ weight: 13
   proxy's timeout: the examples in [Reverse Proxy](../reverse-proxy/) allow 300 seconds, and a proxy's own default is
   often 60. If the request is cut off, the copy still carries on at the server: open the folder it went into to see
   what was made.
-- **Documents can't be given a password.** Healdan refuses it on every route. A document given one before keeps it
-  until an administrator removes it in the Classic Interface (**More → Unset password**), and until then the app, the Healdan Helper
-  and the API won't open it.
+- **Documents can't be given a password.** Healdan refuses it on every route, and has taken off the password of any
+  document that had one. See Upgrading's [Document Passwords Are Taken Off](../upgrading/#document-passwords-are-taken-off).
 - **The Classic Interface's Trash lists a deleted folder's contents as rows of their own.** Healdan records a folder
   and what it held as one item, but LogicalDOC's Trash screen lists every deleted row, so a deleted folder's documents
   and subfolders show beside it. It also restores into the folder open in its tree, not where the item was deleted

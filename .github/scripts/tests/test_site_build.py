@@ -428,14 +428,22 @@ class SiteBuild(unittest.TestCase):
         "documents/copying-moving-and-deleting": "Copying, Moving and Deleting", "documents/the-trash": "The Trash",
         "documents/document-history": "Document History", "documents/downloading-documents": "Downloading Documents",
         "documents/links-between-documents": "Links Between Documents",
-        "documents/locking-a-document": "Locking a Document", "documents/notes": "Notes", "documents/tags": "Tags",
-        "documents/sharing-a-document": "Sharing a Document", "documents/aliases": "Aliases",
-        "getting-started/messages": "Messages", "getting-started/your-profile-and-password": "Your Profile and Password"}
+        "documents/locking-a-document": "Locking a Document", "documents/sharing-a-document": "Sharing a Document",
+        "documents/aliases": "Aliases", "getting-started/your-profile-and-password": "Your Profile and Password"}
 
     def test_user_gap_pages_written(self):
         for slug, title in self.USER_GAP_PAGES.items():
             page = self.html(f"/user/{slug}/")
             self.assertEqual(f"{title} – Healdan Documentation", self.text(page, "title"), slug)
+
+    def test_retired_user_pages_redirect(self):
+        # Healdan has no notes, messages or tags (issue #390), and old links to their pages land where they were listed,
+        # or for tags on the properties that classify a document
+        for old, new in (("documents/notes", "documents"), ("getting-started/messages", "getting-started"),
+                         ("documents/tags", "working-with-matters/properties")):
+            self.assertIn(f"url={BASE_URL}user/{new}/", self.html(f"/user/{old}/"), old)
+            section = f"/user/{old.split('/')[0]}/"
+            self.assertNotIn(f"/user/{old}/", [link.href for link in self.links(self.html(section), page=section)])
 
     def test_property_templates_page_redirects_to_properties(self):
         # The Admin app's Properties replaced LogicalDOC's template editor for the Healdan profile (Admin app Stage 2),

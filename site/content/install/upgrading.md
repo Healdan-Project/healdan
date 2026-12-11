@@ -445,3 +445,17 @@ groups (`author`, `guest`, `poweruser` and `publisher`), `poweruser`'s Administr
 LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin app found it empty already, as their
 groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
 nothing to do by hand.
+
+## Document Passwords Are Taken Off
+
+Healdan doesn't protect documents with a password, and has refused to give a document one since December 2026. A
+document given one before kept it, and nothing but the Classic Interface could open it or take its password off. So
+the first start after this upgrade takes the password off every document that has one, its versions' and those in the
+Trash included.
+
+- **Those documents open like any other,** for whoever their permissions allow. If one was protected to keep it from
+  people who can read its folder, set [its own permissions](../../admin/permissions/) instead.
+- **Each one's history records it,** as a password taken off by the system, with the comment "Healdan no longer
+  protects documents with a password". The Admin app's [Audit Trail](../../admin/monitoring/audit-trail/) shows it,
+  under the document's doc #.
+- **It runs once.** With no protected document, it changes nothing.

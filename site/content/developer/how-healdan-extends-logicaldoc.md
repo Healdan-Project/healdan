@@ -162,7 +162,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - `DocumentPasswordListener` (`healdanDocumentPassword`, position 105) refuses giving a document a password, on
     every route, administrators' included: LogicalDOC gives one only through `DocumentDAO.setPassword`, which stores
     the document through the listeners. A store that keeps the password the document's row already has passes, read
-    through `StoredRows`, so a document protected before keeps it until someone removes it, which always passes.
+    through `StoredRows`, and taking one off always passes. No document has one any more: the `clear-document-passwords`
+    seed step (`ClearDocumentPasswordsSeed`) took them off once, with JDBC, the documents' and their versions', those
+    in the Trash included, and recorded `event.password.unprotected` in each live document's history as the system
+    user, without notifying, so it's no activity.
 - **`healdan-api`** is Healdan's [API](../api/), a plugin of its own that requires `healdan-core`. Its code is under
   `com.logicaldoc.healdan.api`, where `healdan-core`'s Spring scan finds it.
   - `ApiServlet` serves `/api/*`, and registers with `@WebServlet`. It runs CXF's JAX-RS on a CXF bus of its own,

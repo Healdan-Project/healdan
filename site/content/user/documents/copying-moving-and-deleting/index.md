@@ -172,7 +172,7 @@ being copied, a message with a moving bar says so. There's no **Undo**: delete t
 - **It keeps the original's name and properties,** but takes its client and matter from where it goes, and the
   properties that folder sets where the original's were blank or the same, as a document filed there would. See
   [Properties](../../working-with-matters/properties/).
-- **It carries nothing else:** no permissions of its own (it follows its new folder's), no notes, no links but the one
+- **It carries nothing else:** no permissions of its own (it follows its new folder's), no links but the one
   the box makes, no legacy doc #, no check-out or lock, and it isn't immutable even when the original is.
 - **The original stays as it is,** where it is. A check-out or a lock on it doesn't stop a copy, which takes the last
   version saved. Its [history](../document-history/) records the copy, with where it went.
@@ -194,7 +194,7 @@ again.", with **Show**: look there before you copy it again, or you'll have two.
 after it, and the same message says how many weren't.
 
 - **What you can't use is left out,** and counted, but never named: a folder you can't read (with everything in it),
-  a document you can't read or download, one protected by a password, a search folder and a shortcut. Healdan says so
+  a document you can't read or download, a search folder and a shortcut. Healdan says so
   after what it made: "2 were left out".
 - **At most 50 documents and 1,000 folders at a time,** the folder you copy among them. A folder that holds more that
   you can copy is refused: "That folder holds too much to copy at once. Copy the folders inside it one at a time." Your

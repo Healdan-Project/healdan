@@ -56,7 +56,7 @@ Holding Space down doesn't open and close Quick Look over and over.
 | Anything else | "There's no preview for this kind of file.", with **Open** and **Download** |
 
 A preview needs the Preview permission on top of reading the document, for a picture as for a PDF, and previewing is
-never recorded as a download. A document protected by a password has no preview in the new interface. Without the
+never recorded as a download. Without the
 permission, you see the same words as for a type with no preview.
 
 ## Which Files Preview
