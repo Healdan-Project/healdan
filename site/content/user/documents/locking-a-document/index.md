@@ -44,7 +44,8 @@ The app offers no **Unlock** to anyone else.
 ### Locking or Checking Out
 
 A [check-out](../checking-out-and-checking-in/) says "I'm editing this": it stops others saving over your work, and
-your check-in saves it. A lock says "nobody edits this", the person who locked it included. **Unlock** ends either.
+your check-in saves it. A lock says "nobody edits this", the person who locked it included. **Unlock** ends a lock,
+and **Release…** a check-out.
 
 While you edit a document's properties, it shows a padlock too, until you choose **Save** or **Cancel**.
 

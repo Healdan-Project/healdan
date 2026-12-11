@@ -178,8 +178,7 @@ weight: 13
   - your profile, and your messages;
   - making and editing search folders;
   - locking documents;
-  - tags, and a bookmark's own name and description (the Bookmarks section; the app's My Favorites adds and removes
-    them).
+  - tags, and a bookmark's description (the app's My Favorites adds, removes and renames bookmarks).
 
   Administration is there as well, apart from what [the Admin app](#the-admin-app) has: its Dashboard, its clients and
   matters with their workspaces, the workspace templates, the Stores and the storage backends. Only an administrator

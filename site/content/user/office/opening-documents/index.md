@@ -27,7 +27,7 @@ on it. The document opens in the app you've chosen for its kind in the helper's 
   seconds, or until you dismiss it, and shows over Quick Look too.
 - **Use one address.** The helper opens only documents from the server it's signed in to, so open the web page at
   the address you signed the helper in with. If you sign in to the helper as `docs.example.org`, a web page opened
-  as `192.168.1.20:8080` has its links refused, with a notice saying why.
+  as `healdan.example.org` has its links refused, with a notice saying why.
 - **Come back to the web page** to see the document checked out to you, on the computer you opened it on, and each
   save you make in the app as a new version. The page brings what it shows up to date each time you click back into
   its window or switch back to its tab, so you don't need to reload it.

@@ -51,7 +51,7 @@ Holding Space down doesn't open and close Quick Look over and over.
 |---|---|
 | PDF | Its own pages |
 | Word, Excel, PowerPoint, OpenDocument and drawings | The PDF Healdan makes of them (see below) |
-| Pictures | JPEG, PNG, GIF, WebP, BMP and SVG pictures as themselves, the file's own bytes. A TIFF or a HEIC, which most browsers can't draw (and Safari draws only a TIFF's first page), shows as a PDF if Healdan has made one, and otherwise says there's no preview |
+| Pictures | JPEG, PNG, GIF, WebP, BMP and SVG pictures as themselves, the file's own bytes. A TIFF or a HEIC, which most browsers can't draw (and Safari draws only a TIFF's first page), usually says there's no preview, as Healdan makes no PDF of one: download it to see it |
 | Emails | As a message: who sent it, to whom and when, its attachments and its text (see [Reading an Email](../../working-with-matters/emails/#reading-an-email)) |
 | Anything else | "There's no preview for this kind of file.", with **Open** and **Download** |
 

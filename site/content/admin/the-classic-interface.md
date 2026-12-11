@@ -33,9 +33,9 @@ app, and so are open only to administrators now:
 - a person's own profile, and their messages;
 - making and editing search folders;
 - locking documents;
-- tags, and a bookmark's own name and description (the app's My Favorites adds and removes bookmarks).
+- tags, and a bookmark's description (the app's My Favorites adds, removes and renames bookmarks).
 
-The User Guide tells people who need one of these to ask an administrator.
+The User Guide's pages on these tell people who need one to ask an administrator.
 
 ## Its Links Open in the App
 

@@ -47,7 +47,7 @@ the note.
 
 ## Searching Notes
 
-The search box at the top doesn't look in notes. To find a document by its notes, open the Classic Interface's **Search** tab's
+The search box at the top doesn't look in notes. To find a document by its notes, ask an administrator, who can search for it in the Classic Interface: there, open the **Search** tab's
 **Full-text** section, add **Notes** to **Search in**, type the words in **Expression** and search.
 
 ## Copies

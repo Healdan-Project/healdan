@@ -70,7 +70,8 @@ the block at once. See [Signing In](../signing-in/#if-you-cant-sign-in).
 If you sign in with a button such as **Sign In with Microsoft** (see
 [Signing In Through a Provider](../signing-in/#signing-in-through-a-provider)), your account has no Healdan
 password. Your password is your account's at the provider, and you change it there, so your menu has no **Change
-Password…**. In the Classic Interface, under **Account → Security**:
+Password…**. In the Classic Interface, which only administrators can open, under
+**Account → Security**:
 
 - **Allowed Impersonators** stays empty: Healdan won't add anyone, as nobody may sign in with their own password
   and act in your name. Adding someone fails, with an error that doesn't say why.

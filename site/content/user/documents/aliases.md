@@ -4,7 +4,7 @@ weight: 10
 ---
 
 {{< callout type="info" >}}
-The Healdan app doesn't have this. Only administrators can use it, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need it, ask an administrator.
+The Healdan app doesn't have this. The menus that offer aliases are in the Classic Interface, which only administrators can open, and Healdan refuses them there too: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/).
 {{< /callout >}}
 
 Healdan doesn't use aliases. Some menus still offer them, because they come from LogicalDOC, but Healdan refuses
