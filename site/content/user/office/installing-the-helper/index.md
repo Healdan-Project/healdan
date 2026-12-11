@@ -312,7 +312,7 @@ Each of these comes once. They're the Mac's. On Ubuntu you're asked three: Libre
 | The first time you press a Healdan button in each of Word, Excel and PowerPoint | The helper's window shows a six-digit code | Type it in the app's Healdan window: see [Pairing Word, Excel, PowerPoint and Outlook](#pairing-word-excel-powerpoint-and-outlook) |
 | The first time the helper works in each of Word, Excel and PowerPoint, as at your first Save to Healdan | macOS: allow Healdan Helper to control the app? | **Allow**. The helper waits up to five minutes for your answer |
 | The first time each of them saves into the helper's `Copies` folder | The app: grant access to the folder | **Select…**, up one level, `Copies`, **Grant Access** |
-| The first Open in App from each browser | The browser: allow this page to open Healdan Helper? | **Allow**. Ticking the box to remember it saves asking again |
+| The first **Open** from each browser | The browser: allow this page to open Healdan Helper? | **Allow**. Ticking the box to remember it saves asking again |
 
 Apart from the password macOS asks for when you set up Microsoft Office, none of these asks for your Mac's password. The
 helper doesn't ask for your keychain password: it reads its own sign-in without one.

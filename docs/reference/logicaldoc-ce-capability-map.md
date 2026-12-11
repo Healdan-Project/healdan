@@ -47,6 +47,8 @@ Healdan hides Dropbox (80): its GUI shows only with menu `-2070`, which the `hid
 
 The document and folder details panels show only with menu `1685` (`Menu.DETAILS`, under Documents, `1500`), which CE's script adds with no grant (upstream, 2026-11-30). The `details-menu` seed step adds it where an existing database lacks it and grants it as Documents is granted, so everyone keeps the panels; an admin can withdraw it from a group in Security > Menus.
 
+The Dashboard's User and Tags tabs show only with menus `1627` (`Menu.DASHBOARD_USER`) and `1628` (`Menu.DASHBOARD_TAGS`), under Dashboard (`1520`), which CE's script adds and grants to its own non-admin groups (upstream, 2026-12-10). The `dashboard-menus` seed step adds them, with those grants, where an existing or moved database lacks them.
+
 | # | Name | In CE? | Server reality |
 |---|---|---|---|
 | 5 / 11 / 53 / 56 | TAGS / TRASH / BOOKMARKS / TEMPLATE | yes | present |

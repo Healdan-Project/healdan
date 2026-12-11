@@ -4,7 +4,7 @@ weight: 12
 ---
 
 {{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in.
+The Healdan app doesn't have this. Only administrators can use it, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need it, ask an administrator.
 {{< /callout >}}
 
 Tags are short words you put on documents to group them across matters and folders: `lease` on every lease,

@@ -4,7 +4,7 @@ weight: 16
 ---
 
 {{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in.
+The Healdan app doesn't have this. Only administrators can use it, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need it, ask an administrator.
 {{< /callout >}}
 
 A **ticket** is a link that downloads one document without signing in to Healdan, for as long as you allow.
@@ -18,7 +18,7 @@ the document itself.
 
 To point a colleague at a document, you don't need a ticket: in the app, choose **Copy Link** and send them the
 address (see [Copying a Link](../../finding-documents/finding-by-doc-number/#copying-a-link)). They sign in to open
-it, and see it only if they're allowed to. The Classic Interface's **Permalink** opens the document in the app too.
+it, and see it only if they're allowed to.
 
 ## Making a Ticket
 

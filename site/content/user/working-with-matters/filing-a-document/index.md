@@ -75,14 +75,13 @@ Dropping something that isn't a file, such as a link or text, files nothing and 
 
 **Upload** on the toolbar above the documents list opens your computer's file picker for the open folder. Its files go
 through the same queue and the same tray as dropped ones. Hold **Option (⌥)** as you choose **Upload**, or press
-Option-Enter with the button focused, when you want the form to come first. In the Classic Interface, the upload
-button on its toolbar still works.
+Option-Enter with the button focused, when you want the form to come first.
 
 ## Dropping a File on a Document
 
 Drop **one** file on a document's row, and if its extension is the document's (`.docx` on a `.docx`, in any case), Healdan
-asks **Save as Version 4 of # 10431, or File as a New Document?** The first saves the file as the document's next version,
-as **Save as new version** does in the Classic Interface (see [Versions](../../documents/versions/)), and the tray says
+asks **Save as Version 4 of # 10431, or File as a New Document?** The first saves the file as the document's next version
+(see [Versions](../../documents/versions/)), and the tray says
 **Saved as Version 4 of # 10431**. The second files it as a document of its own. **File as a New Document** is the
 default, so pressing Enter costs an extra document, not a version, if the drop wasn't meant for the row.
 

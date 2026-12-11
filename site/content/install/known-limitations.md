@@ -171,15 +171,14 @@ weight: 13
   documents, downloads several documents or a folder as one ZIP, changes who can use a matter's folders and documents,
   and changes your password. Other things are done only in the Classic Interface, which only members of `admin` can
   open, one choice away in their menu in the app on the same sign-in. Nobody else has them at all:
-  [The Classic Interface](../../user/the-classic-interface/) lists them. They are:
+  the Admin Guide's [The Classic Interface](../../admin/the-classic-interface/) lists them. They are:
   - a document's history;
   - notes;
   - sharing: shared links, and emailing a document from the server;
   - your profile, and your messages;
   - making and editing search folders;
   - locking documents;
-  - tags, and a bookmark's own name and description (the Bookmarks section; the app's My Favorites adds and removes
-    them).
+  - tags, and a bookmark's description (the app's My Favorites adds, removes and renames bookmarks).
 
   Administration is there as well, apart from what [the Admin app](#the-admin-app) has: its Dashboard, its clients and
   matters with their workspaces, the workspace templates, the Stores and the storage backends. Only an administrator

@@ -434,8 +434,8 @@ Since December 2026, once the User app copies, zips, restores versions and chang
 - **The Classic Interface's services refuse them,** with the servlets only it uses, so a Classic Interface page left
   open during the upgrade stops working. Reloading it opens the User app.
 - **What only the Classic Interface did is gone for them:** a document's history, notes, sharing, their profile and
-  messages, search folders, locking, and tags. The User Guide's
-  [The Classic Interface](../../user/the-classic-interface/#what-isnt-in-the-app) lists them for your people.
+  messages, search folders, locking, and tags. The Admin Guide's
+  [The Classic Interface](../../admin/the-classic-interface/#what-isnt-in-the-app) lists them.
 - **Everything else stays:** the User app, Healdan Helper and the Office add-ins, shared links, and the links in
   notification emails. WebDAV, CMIS and LogicalDOC's web services stayed too, until they went later in December 2026:
   see [WebDAV, CMIS and LogicalDOC's Web Services, Gone](#webdav-cmis-and-logicaldocs-web-services-gone).

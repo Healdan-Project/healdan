@@ -34,8 +34,8 @@ out of the group loses the app at their next one.
   takes them to the User app. The server sends them none of the Admin app's files.
 - **A group given Administration screens** in the Classic Interface (see
   [Giving a Settings Screen to Others](../system/#giving-a-settings-screen-to-others)) doesn't get the Admin app, and
-  its members outside `admin` can't open the Classic Interface either: it's for administrators only (see the User
-  Guide's [The Classic Interface](../../user/the-classic-interface/)).
+  its members outside `admin` can't open the Classic Interface either: it's for administrators only (see
+  [The Classic Interface](../the-classic-interface/)).
 - **Signed out,** `/admin/` goes to the sign-in page, and back to the page you asked for once you've signed in.
 
 ## Getting There

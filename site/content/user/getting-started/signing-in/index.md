@@ -13,12 +13,6 @@ provider, such as Microsoft, the page shows its button: see
 The password field has an eye at its end, which shows what you've typed. Your browser's password manager can fill in
 and save your username and password, as it does on any sign-in page. Healdan keeps neither itself.
 
-{{< callout type="info" >}}
-Signing in takes you to Healdan's web app. The Classic Interface, LogicalDOC's screens changed only as much as
-Healdan needs, is for administrators only: see [The Classic Interface](../../the-classic-interface/). Healdan can
-be set to land administrators there, but never anyone else.
-{{< /callout >}}
-
 ## Where Signing In Takes You
 
 Once you're in, Healdan opens the app, on **Recent Documents**: see [Getting Around](../getting-around/).
@@ -34,8 +28,7 @@ you. If it's a temporary password, as a new account's usually is, the sign-in pa
 sign in with it: see [When Your Password Has to Change](#when-your-password-has-to-change). If you sign in through a
 provider instead, there's no first password: your administrator tells you which button to choose.
 
-Healdan's screens are in English. In the Classic Interface, which only administrators open, an account's language
-still applies.
+Healdan's screens are in English.
 
 ## When Your Password Has to Change
 
@@ -142,11 +135,8 @@ doesn't name your provider, whichever one you chose.
 
 ## Signing Out
 
-In the app, open your menu, under your initials in the top bar, and choose **Sign Out**. In the Classic Interface, an
-administrator uses the power icon at the end of the top bar's buttons, after **Open in Healdan**. Either brings you to
-the sign-in page, and nothing signs you straight back in. After signing out of the app, the page says "You've signed
-out." above the form. After signing out of the Classic Interface, it shows the page without that line. Signing out in
-one signs you out of both, as they share the one sign-in.
+Open your menu, under your initials in the top bar, and choose **Sign Out**. It brings you to the sign-in page, which
+says "You've signed out." above the form, and nothing signs you straight back in.
 
 If you signed in through a provider, signing out of Healdan doesn't sign you out of the provider. On a computer
 others use, sign out of the provider too: the next person to choose the button may be signed in as you.
