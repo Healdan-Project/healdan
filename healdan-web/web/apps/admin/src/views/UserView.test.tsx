@@ -4,9 +4,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { adminComponents } from '@healdan/api'
+import { ApiError, type adminComponents } from '@healdan/api'
 import { formatDate, formatDateTime } from '@healdan/ui'
 import { AUDIT_PAGE_SIZE } from '../monitoring/queries'
+import { TYPING_DELAY_MS } from '../pickers/typing'
 import { expectNoAxeViolations } from '../test/axe'
 import {
   adminGroup,
@@ -16,7 +17,9 @@ import {
   helenRow,
   jamieRow,
   me,
+  noRefusals,
   peopleRoutes,
+  peopleWhoSignIn,
   priyaRow,
   problem,
   ronnieRow,
@@ -30,6 +33,7 @@ import {
   type Routes,
 } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { slowAnswer } from '../test/slowAnswer'
 
 type A = adminComponents['schemas']
 type Sent = { body?: unknown }
@@ -599,6 +603,233 @@ describe("A person's page", () => {
     expect(await screen.findByText("Couldn't refresh this, so it shows what was read last.")).toBeTruthy()
     expect(screen.getByRole('dialog', { name: 'Edit Priya Nair' })).toBe(dialog)
     expect((within(dialog).getByRole('textbox', { name: 'First Name' }) as HTMLInputElement).value).toBe('Priyanka')
+  })
+})
+
+describe("A person's Delete (issue #340)", () => {
+  const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, TYPING_DELAY_MS + 100)))
+  const confirmBox = (dialog: HTMLElement) => within(dialog).getByRole('textbox', { name: 'Type sally.old to confirm' }) as HTMLInputElement
+  const ownerBox = (dialog: HTMLElement) => within(dialog).getByRole('combobox', { name: 'New Owner' }) as HTMLInputElement
+  const deleteButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Delete' })
+  /** What the dialog's description says: each sentence its aria-describedby names */
+  const described = (dialog: HTMLElement) => (dialog.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
+  const WARNING = "This can't be undone. Sally Oldham's account is removed, and the username sally.old is free for someone else. What they filed and did keeps their name."
+  /** The owner search, over the people who can sign in, as the server answers it */
+  const owners: Routes = { 'GET /v1/users': ({ query }: { query?: Record<string, unknown> }) => peopleWhoSignIn(query?.q) }
+
+  /** Sally Oldham's page, disabled, holding what `over` says, with Delete open over it */
+  async function openDelete(over: Partial<A['User']> = {}, routes: Routes = {}) {
+    const rendered = await openPerson(sallyRow.id, { 'GET /v1/admin/users/8': userOf(sallyRow, over), ...owners, ...routes })
+    await userEvent.click(action('Delete…')!)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete Sally Oldham?' })
+    return { ...rendered, dialog }
+  }
+
+  /** Chooses Sam Okafor as the new owner of their matters */
+  async function chooseSam(dialog: HTMLElement) {
+    await userEvent.type(ownerBox(dialog), 'sam')
+    await pause()
+    await userEvent.click(await screen.findByRole('option', { name: 'Sam Okafor sam' }))
+  }
+
+  it('is offered only on a disabled person\'s page, after Enable, in the danger style', async () => {
+    const { view } = await openPerson(sallyRow.id)
+    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="actions"]') !== null)
+    expect(actions.map((button) => button.textContent)).toEqual(['Edit', 'Reset Password', 'Sign Out Everywhere', 'Enable', 'Delete…'])
+    expect(isDisabled(action('Delete…'))).toBe(false)
+    expect(action('Delete…')?.getAttribute('aria-describedby')).toBeNull()
+    expect(action('Delete…')?.className).toMatch(/danger/)
+    await expectNoAxeViolations(view.container)
+    view.unmount()
+    // An active person has Disable, and no Delete
+    await openPerson(priyaRow.id)
+    expect(action('Delete…')).toBeNull()
+    expect(action('Disable')).toBeTruthy()
+  })
+
+  it("is greyed out with the server's sentence when it would be refused", async () => {
+    const sentence = 'This account holds the firm\'s settings, so it stays.'
+    await openPerson(sallyRow.id, { 'GET /v1/admin/users/8': userOf(sallyRow, { refusals: { ...noRefusals, delete: sentence } }) })
+    expect(isDisabled(action('Delete…'))).toBe(true)
+    expect(why(action('Delete…'))).toBe(sentence)
+    expect(within(main()).getByText(sentence)).toBeTruthy()
+    // Enable is still offered, undescribed
+    expect(isDisabled(action('Enable'))).toBe(false)
+    expect(action('Enable')?.getAttribute('aria-describedby')).toBeNull()
+  })
+
+  it('warns that it can\'t be undone, with no other line for someone who holds nothing and signs in with a password', async () => {
+    const { dialog, view } = await openDelete()
+    expect(described(dialog)).toEqual([WARNING])
+    expect(within(dialog).getByText("This can't be undone.").tagName).toBe('STRONG')
+    expect(within(dialog).queryByRole('list')).toBeNull()
+    expect(within(dialog).queryByRole('combobox', { name: 'New Owner' })).toBeNull()
+    // The username to type, as code, and a field nothing fills in or corrects
+    expect(within(dialog).getByText('sally.old', { selector: 'code' })).toBeTruthy()
+    expect(confirmBox(dialog).getAttribute('autocomplete')).toBe('off')
+    expect(confirmBox(dialog).getAttribute('spellcheck')).toBe('false')
+    expect(document.activeElement).toBe(confirmBox(dialog))
+    expect(isDisabled(deleteButton(dialog))).toBe(true)
+    expect(dialog.textContent).not.toMatch(/\b(he|she|his|her|him)\b/i)
+    await expectNoAxeViolations(view.baseElement)
+  })
+
+  it('says their check-outs are released and their matters need a new owner, each only when they have some', async () => {
+    const { dialog, view } = await openDelete({ checkedOut: 2, mattersOwned: 3 })
+    expect(described(dialog)).toEqual([WARNING, 'Their 2 check-outs are released. Changes not yet saved back to Healdan are lost.', 'Their 3 matters need a new owner.'])
+    expect(ownerBox(dialog).getAttribute('aria-required')).toBe('true')
+    await expectNoAxeViolations(view.baseElement)
+    view.unmount()
+
+    const one = (await openDelete({ checkedOut: 1, mattersOwned: 1 })).dialog
+    expect(described(one)).toEqual([WARNING, 'Their 1 check-out is released. Changes not yet saved back to Healdan are lost.', 'Their 1 matter needs a new owner.'])
+  })
+
+  it('says a provider that still lets them sign in makes them a new account, for someone who signs in through one', async () => {
+    const { view } = await openPerson(helenRow.id, { 'GET /v1/admin/users/5': userOf({ ...helenRow, status: 'disabled', devices: 0 }) })
+    await userEvent.click(action('Delete…')!)
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete Helen Ashcombe?' })
+    expect(described(dialog)).toEqual([
+      "This can't be undone. Helen Ashcombe's account is removed, and the username helen is free for someone else. What they filed and did keeps their name.",
+      'Helen Ashcombe signs in through Authentik. If Authentik still lets them sign in, Healdan makes them a new, empty account at their next sign-in. Remove them in Authentik first.',
+    ])
+    expect(within(dialog).queryByRole('combobox', { name: 'New Owner' })).toBeNull()
+    await expectNoAxeViolations(view.baseElement)
+  })
+
+  it('offers Delete only once their username is typed exactly and, as they own matters, a new owner is chosen', async () => {
+    const { dialog } = await openDelete({ mattersOwned: 3 })
+    await userEvent.type(confirmBox(dialog), 'sally.ol')
+    expect(isDisabled(deleteButton(dialog))).toBe(true)
+    await userEvent.type(confirmBox(dialog), 'd ')
+    expect(isDisabled(deleteButton(dialog))).toBe(true)
+    await userEvent.type(confirmBox(dialog), '{Backspace}')
+    // Typed, but their matters still need an owner
+    expect(isDisabled(deleteButton(dialog))).toBe(true)
+    await chooseSam(dialog)
+    expect(ownerBox(dialog).value).toBe('Sam Okafor')
+    expect(isDisabled(deleteButton(dialog))).toBe(false)
+  })
+
+  it('needs only their username when they own no matter', async () => {
+    const { dialog } = await openDelete({ checkedOut: 2 })
+    await userEvent.type(confirmBox(dialog), 'sally.old')
+    expect(isDisabled(deleteButton(dialog))).toBe(false)
+  })
+
+  it('never offers the person being deleted as the new owner', async () => {
+    const { api, dialog } = await openDelete({ mattersOwned: 1 }, {
+      'GET /v1/users': {
+        items: [
+          { id: sallyRow.id, username: sallyRow.username, name: sallyRow.name },
+          { id: 10, username: 'sam', name: 'Sam Okafor' },
+        ],
+        offset: 0,
+        limit: 20,
+        total: 2,
+      },
+    })
+    await userEvent.type(ownerBox(dialog), 'sa')
+    await pause()
+    const list = await screen.findByRole('listbox')
+    expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['Sam Okafor sam'])
+    expect(api.callsTo('GET /v1/users').at(-1)?.query).toEqual({ q: 'sa' })
+  })
+
+  it('says to type it exactly when what is typed is their username in another case', async () => {
+    const { dialog } = await openDelete()
+    await userEvent.type(confirmBox(dialog), 'Sally.Old')
+    expect(within(dialog).getByText('Type it exactly as shown, small and capital letters included.')).toBeTruthy()
+    expect(confirmBox(dialog).getAttribute('aria-invalid')).toBe('true')
+    expect(isDisabled(deleteButton(dialog))).toBe(true)
+    await userEvent.clear(confirmBox(dialog))
+    await userEvent.type(confirmBox(dialog), 'sally.old')
+    expect(within(dialog).queryByText('Type it exactly as shown, small and capital letters included.')).toBeNull()
+    expect(isDisabled(deleteButton(dialog))).toBe(false)
+  })
+
+  it('holds while it is on its way, then goes to the Users list and says who was deleted, sending the new owner', async () => {
+    const slow = slowAnswer<undefined>()
+    let sent: unknown
+    const { api, dialog, router } = await openDelete(
+      { checkedOut: 2, mattersOwned: 3 },
+      {
+        'POST /v1/admin/users/8/delete': ({ body }: Sent) => {
+          sent = body
+          return slow.answered
+        },
+      },
+    )
+    await chooseSam(dialog)
+    await userEvent.type(confirmBox(dialog), 'sally.old')
+    await userEvent.click(deleteButton(dialog))
+    await waitFor(() => expect(deleteButton(dialog).hasAttribute('data-pending')).toBe(true))
+    expect(sent).toEqual({ username: 'sally.old', newOwnerId: 10 } satisfies A['UserDeletion'])
+    // Held: Cancel greyed out, and Esc does nothing
+    expect(isDisabled(within(dialog).getByRole('button', { name: 'Cancel' }))).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('alertdialog', { name: 'Delete Sally Oldham?' })).toBe(dialog)
+    const asked = api.callsTo('GET /v1/admin/users/8').length
+    await act(async () => slow.answer(undefined))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/users'))
+    expect(await screen.findByText('Deleted Sally Oldham')).toBeTruthy()
+    expect(await within(main()).findByRole('heading', { level: 1, name: 'Users' })).toBeTruthy()
+    // The toast is an alertdialog too
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Delete Sally Oldham?' })).toBeNull())
+    // Their page is forgotten, not asked for again
+    expect(api.callsTo('GET /v1/admin/users/8')).toHaveLength(asked)
+  })
+
+  it('sends no new owner for someone who owns no matter', async () => {
+    let sent: unknown
+    const { dialog, router } = await openDelete({}, {
+      'POST /v1/admin/users/8/delete': ({ body }: Sent) => {
+        sent = body
+        return undefined
+      },
+    })
+    await userEvent.type(confirmBox(dialog), 'sally.old{Enter}')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/users'))
+    expect(sent).toEqual({ username: 'sally.old' } satisfies A['UserDeletion'])
+  })
+
+  it("says a field the server refuses beside it, in the catalogue's words", async () => {
+    const { dialog } = await openDelete(
+      { mattersOwned: 3 },
+      {
+        'POST /v1/admin/users/8/delete': new ApiError(422, 'validation', 'x', {
+          status: 422,
+          code: 'validation',
+          fields: [
+            { field: 'username', code: 'invalid' },
+            { field: 'newOwnerId', code: 'invalid' },
+          ],
+        }),
+      },
+    )
+    await chooseSam(dialog)
+    await userEvent.type(confirmBox(dialog), 'sally.old')
+    await userEvent.click(deleteButton(dialog))
+    expect(await within(dialog).findByText("That isn't their username. Type it exactly as shown.")).toBeTruthy()
+    expect(within(dialog).getByText('Choose someone who can sign in, other than Sally Oldham.')).toBeTruthy()
+    expect(confirmBox(dialog).getAttribute('aria-invalid')).toBe('true')
+    expect(ownerBox(dialog).getAttribute('aria-invalid')).toBe('true')
+    // Nothing else is said above the buttons
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('alertdialog', { name: 'Delete Sally Oldham?' })).toBe(dialog)
+  })
+
+  it("keeps the dialog open with the rule's sentence, and what was typed and chosen, when it's refused", async () => {
+    const { dialog } = await openDelete({ mattersOwned: 3 }, { 'POST /v1/admin/users/8/delete': problem(409, 'refused', 'Disable this person before deleting them.') })
+    await chooseSam(dialog)
+    await userEvent.type(confirmBox(dialog), 'sally.old')
+    await userEvent.click(deleteButton(dialog))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Disable this person before deleting them.')
+    expect(screen.getByRole('alertdialog', { name: 'Delete Sally Oldham?' })).toBe(dialog)
+    expect(confirmBox(dialog).value).toBe('sally.old')
+    expect(ownerBox(dialog).value).toBe('Sam Okafor')
+    expect(isDisabled(deleteButton(dialog))).toBe(false)
+    expect(isDisabled(within(dialog).getByRole('button', { name: 'Cancel' }))).toBe(false)
   })
 })
 
