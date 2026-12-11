@@ -516,7 +516,7 @@ final class PeopleReads {
 
 	/**
 	 * An account LogicalDOC's delete marked deleted, named as before it: LogicalDOC renames it
-	 * {@code <username>.<id>}, which {@link #usernameBeforeDelete} takes off
+	 * {@code <username>.<id>}, which {@link PersonNames#beforeDelete} takes off
 	 *
 	 * @param id the user id
 	 * @param username the username it had
@@ -542,21 +542,9 @@ final class PeopleReads {
 				 where not u.ld_deleted = 0 and u.ld_tenantid = :tenant and not u.ld_type = %d%s"""
 				.formatted(User.Type.SYSTEM.ordinal(), one), params, (rs, i) -> {
 					long id = rs.getLong(1);
-					String username = usernameBeforeDelete(rs.getString(2), id);
+					String username = PersonNames.beforeDelete(rs.getString(2), id);
 					return new DeletedAccount(id, username, PersonNames.of(rs.getString(3), rs.getString(4), username));
 				});
-	}
-
-	/**
-	 * @param stored a deleted account's username as stored
-	 * @param id its id
-	 * @return the username it had: the stored one without the {@code .<id>} LogicalDOC's delete adds
-	 */
-	static String usernameBeforeDelete(String stored, long id) {
-		String suffix = "." + id;
-		return stored != null && stored.endsWith(suffix) && stored.length() > suffix.length()
-				? stored.substring(0, stored.length() - suffix.length())
-				: stored;
 	}
 
 	/**

@@ -72,4 +72,16 @@ public final class PersonNames {
 			return nameNow;
 		return kept == null || kept.isBlank() ? null : kept;
 	}
+
+	/**
+	 * @param stored a deleted account's username as stored
+	 * @param id its id
+	 * @return the username it had: the stored one without the {@code .<id>} LogicalDOC's delete adds
+	 */
+	public static String beforeDelete(String stored, long id) {
+		String suffix = "." + id;
+		return stored != null && stored.endsWith(suffix) && stored.length() > suffix.length()
+				? stored.substring(0, stored.length() - suffix.length())
+				: stored;
+	}
 }

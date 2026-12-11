@@ -1119,6 +1119,13 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		adminRow(11, T0.plusSeconds(5), erin.getId(), "erin", "client.renamed", "client", 1L, "C", null);
 		// Renamed after the rows were written: the rows name her as she is now
 		jdbc.update("update ld_user set ld_firstname = 'Erin', ld_name = 'Stone' where ld_id = ?", erin.getId());
+		// Deleted, with no name: under the username it had, not the one LogicalDOC's delete gave it
+		User gone = fx.user("gone");
+		jdbc.update("update ld_user set ld_firstname = null, ld_name = null where ld_id = ?", gone.getId());
+		history("ld_history", 1005, T0.plusSeconds(6), gone.getId(), "gone", "event.viewed");
+		UserDAO.get().delete(gone.getId(), null);
+		assertEquals("gone." + gone.getId(), jdbc.queryForObject("select ld_username from ld_user where ld_id = ?",
+				String.class, gone.getId()));
 
 		List<AuditRow> rows = all(AuditQuery.all(50));
 
@@ -1127,6 +1134,7 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		assertEquals("ghost", only(rows, row -> row.id().equals("d1002")).who());
 		assertNull(only(rows, row -> row.id().equals("d1003")).who());
 		assertEquals("blank", only(rows, row -> row.id().equals("d1004")).who());
+		assertEquals("gone", only(rows, row -> row.id().equals("d1005")).who());
 	}
 
 	@Test

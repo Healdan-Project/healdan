@@ -956,14 +956,20 @@ public class AuditFeed {
 			return rows;
 		}
 
-		/** @return the accounts of the tenant with these ids, by id */
+		/**
+		 * @return the accounts of the tenant with these ids, by id, a deleted one under the username it had, not the
+		 *         one LogicalDOC's delete gave it
+		 */
 		private Map<Long, Person> people(Set<Long> userIds) {
 			Map<Long, Person> people = new HashMap<>();
 			if (!userIds.isEmpty())
-				jdbc.query("select ld_id, ld_firstname, ld_name, ld_username from ld_user where ld_tenantid = ?"
-						+ " and ld_id = any(?)", ps -> bind(ps, new Object[] { tenantId, new Ids(userIds) }),
-						rs -> {
-							people.put(rs.getLong(1), new Person(rs.getString(2), rs.getString(3), rs.getString(4)));
+				jdbc.query("select ld_id, ld_firstname, ld_name, ld_username, ld_deleted from ld_user"
+						+ " where ld_tenantid = ? and ld_id = any(?)",
+						ps -> bind(ps, new Object[] { tenantId, new Ids(userIds) }), rs -> {
+							long id = rs.getLong(1);
+							String username = rs.getInt(5) != 0 ? PersonNames.beforeDelete(rs.getString(4), id)
+									: rs.getString(4);
+							people.put(id, new Person(rs.getString(2), rs.getString(3), username));
 						});
 			return people;
 		}
