@@ -34,6 +34,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.logicaldoc.core.HealdanVetoException;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -591,7 +592,8 @@ public class UserAdministration {
 				synchronized (ADMIN_CHANGES) {
 					done = inTransaction(() -> deleteNow(id, typedUsername, newOwnerId, actor));
 				}
-			} catch (HealdanRuleException e) {
+			} catch (HealdanVetoException e) {
+				// A refusal, which another try would meet again
 				throw e;
 			} catch (PersistenceException | RuntimeException e) {
 				if (tries >= DELETE_TRIES || reads.deleted(id))
