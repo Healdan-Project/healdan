@@ -45,6 +45,7 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
+import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
@@ -810,6 +811,49 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 
 		config().setProperty("default.smtp.save.folderId", Long.toString(store.getId()));
 		assertEquals(new SentEmailFolder(store.getId(), "Firm", SentEmailCopies.MISPLACED, "Firm", null, List.of()),
+				service().read().sentFolder());
+	}
+
+	// A matter's workspace in a Store with no matter record, as data from before Healdan may hold: copies are kept in
+	// its folders, and the page reads one without who can open it, as Who Can Use This Folder takes no such folder,
+	// rather than fail to load
+	@Test
+	public void testAFolderInAWorkspaceWithNoMatterRecordIsReadWithoutItsReaders() throws Exception {
+		sentFolder();
+		new JdbcTemplate(Context.get(DataSource.class)).update("delete from hd_matter where ld_id = ?", matter.getId());
+		config().setProperty("default.smtp.save.folderId", Long.toString(sent.getId()));
+
+		assertEquals(new SentEmailFolder(sent.getId(), "Sent Email", SentEmailCopies.READY, "Sent Email", null,
+				List.of()), service().read().sentFolder());
+	}
+
+	// LogicalDOC's sender follows an alias to the folder it points to, so the page does too, while the folder is live
+	// and once it isn't: an alias left live (LogicalDOC trashes the aliases with their folder, but older data may hold
+	// one) reads as its folder in the Trash, under the folder's name, and as missing once it's removed from the Trash
+	@Test
+	public void testAnAliasIsReadAsTheFolderItPointsTo() throws Exception {
+		sentFolder();
+		Folder administration = FolderDAO.get().findById(sent.getParentId());
+		Folder alias = new HealdanFixtures().legacyAlias(administration, "Sent Mail", sent);
+		config().setProperty("default.smtp.save.folderId", Long.toString(alias.getId()));
+
+		SentEmailFolder followed = service().read().sentFolder();
+		assertEquals(alias.getId(), followed.id());
+		assertEquals("Sent Email", followed.name());
+		assertEquals(SentEmailCopies.READY, followed.state());
+		assertEquals("Administration" + SentEmailCopies.PATH_JOIN + "Sent Email", followed.path());
+		assertTrue(followed.readers().toString(),
+				followed.readers().contains(new SentEmailFolder.Reader("Partners", false)));
+
+		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+		jdbc.update("update ld_folder set ld_deleted = 1 where ld_id = ?", sent.getId());
+		Context.get(CacheEvictor.class).evictFolders(List.of(sent.getId()));
+		assertEquals(new SentEmailFolder(alias.getId(), "Sent Email", SentEmailCopies.DELETED, "Sent Email", null,
+				List.of()), service().read().sentFolder());
+
+		jdbc.update("update ld_folder set ld_deleted = 2 where ld_id = ?", sent.getId());
+		Context.get(CacheEvictor.class).evictFolders(List.of(sent.getId()));
+		assertEquals(new SentEmailFolder(alias.getId(), "", SentEmailCopies.MISSING, "", null, List.of()),
 				service().read().sentFolder());
 	}
 

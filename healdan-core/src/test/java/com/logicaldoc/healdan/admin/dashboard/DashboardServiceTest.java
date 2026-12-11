@@ -63,6 +63,7 @@ import com.logicaldoc.healdan.admin.index.IndexReview;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.preview.PreviewJobs;
 import com.logicaldoc.healdan.preview.PreviewWorker;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.FakeProvider;
@@ -605,6 +606,9 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 
 		set("default.smtp.save.folderId", Long.toString(store.getId()));
 		assertEquals("Firm isn't a folder inside a matter", item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT).detail());
+		// In the firm's own word for a matter, as the rest of the Admin app says it
+		HealdanSettings.get().set(HealdanSettings.MATTER_LABEL, "Case");
+		assertEquals("Firm isn't a folder inside a case", item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT).detail());
 
 		set("default.smtp.save.folderId", "");
 		Dashboard none = read();
