@@ -175,8 +175,8 @@ check "adds no column itself" test "$(quota_thresholds)" = 0
 echo "== 3c. Upgrading's SQL, and a column an older version left doesn't count"
 # Every PostgreSQL database was made by a version that had every change before it, so the quota thresholds go back
 # by this test's own SQL. Then each change the Install manual's Upgrading page lists under Changes to LogicalDOC's
-# Tables runs as the page gives it, the SQL it feeds psql, so the page's own change is what's tested. Were the
-# page to list none, that part would only say so.
+# Tables runs as the page gives it, the SQL it feeds psql, so the page's own change is what's tested. Until an
+# upstream sync adds one, the page lists none, and that part only says so.
 adds=
 for q in $QUOTA_THRESHOLDS; do adds="${adds:+$adds, }add column if not exists ld_${q}quotathr int"; done
 db_sql "alter table ld_tenant $adds"
