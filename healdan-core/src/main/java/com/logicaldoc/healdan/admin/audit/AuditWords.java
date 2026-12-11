@@ -188,6 +188,9 @@ public final class AuditWords {
 		// Settings: the target's name is the page's
 		words("settings.changed", "Changed settings");
 		words("settings.next-document-number-raised", "Raised the next document number");
+		// Settings > Email > Messages: the target's name is the message's title
+		words("email-message.changed", "Changed an email message");
+		words("email-message.restored", "Restored an email message's default");
 		words("class.added", "Added a Class");
 		words("class.renamed", "Renamed a Class");
 		words("class.removed", "Removed a Class");

@@ -12,7 +12,8 @@ one page for each part:
   it expires, when an idle browser is signed out, how long a device stays signed in, how often a provider sign-in is
   checked again, and the other sites allowed to call the API.
 - **[Email](email/),** at `/admin/settings/email`: the mail server Healdan sends through, and its From address, with
-  **Send Test Email**.
+  **Send Test Email**. Its **[Messages](email-messages/)**, at `/admin/settings/email/messages`, hold the wording of
+  each email Healdan sends.
 - **[Documents](documents/),** at `/admin/settings/documents`: the largest file, the file types refused, the largest
   Office file to preview, how much one Copy To… and one Download as ZIP take, and how long removed items are kept.
 - **[Properties](properties/),** at `/admin/settings/properties`: the Class and Subclass lists, the properties your
@@ -78,6 +79,7 @@ shows the other's change once it reads its settings again, as when you come back
 | **Healdan → Settings**: Removed Items Kept | [Documents](documents/) |
 | **Healdan → Settings**: Start In | still there: it chooses only whether administrators land in the Classic Interface, and goes when it does |
 | **Settings → Outgoing Email** | [Email](email/), with its copies of sent email, but not sending as the person, which only the Classic Interface's own emails could do |
+| **Settings → Outgoing Email → Message Templates** | [Email Messages](email-messages/), for the six emails Healdan sends. Templates only the Classic Interface sends from, new templates and other languages aren't there |
 | **Access Control → Security**: the password rules, expiry and history, and the session timeout | [Passwords and Sessions](passwords-and-sessions/). Its other fields aren't shown anywhere and keep their values: a wrong value there locks people out |
 | **Settings → GUI Settings**: Upload max. size, Disallowed extensions and Max. preview file size | [Documents](documents/) |
 | **Settings → GUI Settings**: Session timeout and Show lost password link | [Passwords and Sessions](passwords-and-sessions/) |

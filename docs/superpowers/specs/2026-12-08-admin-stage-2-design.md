@@ -125,7 +125,7 @@ How the settings are built. The owner picked A.
 |---|---|
 | Healdan › Sign-In | **Sign-In**, under People (§7.1). Unlink is on a person's page too |
 | Healdan › Settings | Split between **Firm**, **Passwords and Sessions** and **Documents** (§7.3 to §7.5). Start In is dropped (call): it only chooses the Classic Interface, and stays on the Classic tab until that retires |
-| Settings › Outgoing Email | **Email** (§7.6). Saving sent mail to a folder was dropped (call), and the owner overruled that in #373: it's on the page (§7.6, D10). Sending as the person stays dropped (owner, D10) |
+| Settings › Outgoing Email | **Email** (§7.6), its Message Templates as **Messages** (D11). Saving sent mail to a folder was dropped (call), and the owner overruled that in #373: it's on the page (§7.6, D10). Sending as the person stays dropped (owner, D10) |
 | Access Control › Security | Password rules, expiry, history and session timeout move to **Passwords and Sessions**. The cookie, SSL, content-policy, session-id, client-id, login-case, new-device, save-login, inactivity and check-at-sign-in fields are dropped and their values left as they are (call): a wrong value locks people out, and Healdan's apps send their own policy |
 | Security: Anonymous, Geolocation | Dropped and forced off (owner agreed the table; §9.3) |
 | Document Metadata › Templates | **Properties** (§7.7), Healdan's own screen, not LogicalDOC's editor |
@@ -291,6 +291,30 @@ A banner says whether outgoing email is set up, in `OutgoingEmail.isSetUp()`'s t
   never kept (`OutgoingEmail.sendPrivateTemplate`), as temporary passwords already weren't; the Classic Interface's
   **Notify credentials** email still is. **Use user's email as sender** isn't offered (owner): only the Classic
   Interface's own emails set a sender of their own.
+- **Messages** (owner, #373, D11): a second page of Email, at `/admin/settings/email/messages`, for the subject and
+  body of the six emails Healdan still sends from one of LogicalDOC's message templates: the temporary password
+  (`psw.rec1`), the reset link (`psw.rec2`), the emergency account's sign-in (`signin.adminalert`), sign-ins blocked
+  (`bfa.alert`), a sign-in from a new device (`newdevice`) and a background job's report (`task.report`), each under a
+  plain name. `newdoc`, `checkin` and `empty`, which only the Classic Interface sends from, aren't listed. The messages
+  on the left, **Edited** beside one that differs from what shipped; on the right the subject, the body, the values
+  that message can use (click to insert), a preview with sample values that follows the typing, **Save**, **Send Me a
+  Test** and **Restore Default**.
+  - English only: every template has only an English row, and every sender falls back to it. No Add: nothing would
+    send a new template.
+  - A template is Velocity, and LogicalDOC gives every template its automation tools (`ClassTool`, `SystemTool`,
+    `DocTool`, `HttpTool` and more), so text typed here would run on the server with all of them. Healdan reads the
+    text with Velocity's own parser and keeps, previews and sends a test of only what's on a list: plain text and HTML,
+    the message's own values exactly as listed, `$I18N.get` and `$I18N.format`, five of `$DateTool`'s methods, and
+    `#if`, `#elseif`, `#else` and `#end` (call: the owner approved "refuse a save that doesn't render", and this is
+    what makes rendering it safe). A subject is one line of 1,000 characters at most and a body 4,000, the columns'
+    sizes.
+  - The defaults Restore Default puts back are Healdan's own copies: LogicalDOC's exist only in its install script. A
+    test fails when a fresh database's templates differ from them, as after a sync that changes LogicalDOC's.
+  - Text written in the Classic Interface that wouldn't be kept is shown with why and no preview, and LogicalDOC sends
+    from it until it's saved or restored. The upstream sender isn't changed.
+  - The service is `healdan-core`'s `admin.messages.EmailMessages`, the routes `healdan-api`'s
+    `AdminEmailMessagesResource`, and a save and a restore are recorded as `email-message.changed` and
+    `email-message.restored`. No upstream file is edited.
 
 ### 7.7 Settings › Properties
 
@@ -500,6 +524,7 @@ now covers, and the docs pages §13 names for it.
 | D8 | The delivery order of §10 | owner |
 | D9 | Everything marked (call) | Claude |
 | D10 | After Stage 2 (#373): Copies of Sent Email on Email, warning on who can read the folder and on a folder that can't hold copies (the page and Needs Attention); no Use user's email as sender; Message Templates designed apart, after | owner, 2026-12-11 |
+| D11 | After Stage 2 (#373): Messages on Email, for the six emails Healdan still sends, in English, with each message's values, a live preview, Send Me a Test and Restore Default; no Add; text limited to a list, as a template runs on the server (§7.6) | owner, 2026-12-11; the list is Claude's call |
 
 ## 12. Files
 

@@ -6,7 +6,8 @@ weight: 4
 Healdan sends email through your firm's mail server, which you set in the Admin app, on **Email** under **Settings**
 in its left pane: see [Email](../../settings/email/). Until you do, nothing it tries to send goes out. The Classic
 Interface's **Administration → Settings → Outgoing Email** changes the same settings while administrators can open
-it, and whichever saves later wins; its **Message Templates** tab, below, is only there.
+it, and whichever saves later wins. The wording of each email is on the Admin app's
+[Email Messages](../../settings/email-messages/).
 
 ## What Healdan Sends
 
@@ -68,17 +69,8 @@ the saved settings, and says what the mail server answered.
 
 ## Message Templates
 
-The **Message Templates** tab of the Classic Interface's **Administration → Settings → Outgoing Email** holds the
-subject and text of each email Healdan sends, in each language: choose
-the **Language** first. Select a template to change its wording, and click **Save**.
-
-| Template | Sent for |
-|---|---|
-| `bfa.alert` | the sign-in throttle's alert, which Healdan adds |
-| `newdevice` | a sign-in from a new device |
-| `psw.rec1` | a username and password: a new person's, a new one after a password reset, the temporary password from the Admin app's New User or Reset Password, or the temporary password of an account unlinked from a sign-in provider |
-| `psw.rec2` | the link a password reset starts with |
-| `signin.adminalert` | the alert that `admin` signed in with its password, which Healdan adds |
-| `newdoc`, `checkin` | the notice to people chosen on **Notify users** |
-
-Templates of the System type can't be deleted.
+The subject and text of each email Healdan sends are on the Admin app's
+[Email Messages](../../settings/email-messages/), under **Settings → Email**. The **Message Templates** tab of the
+Classic Interface's **Administration → Settings → Outgoing Email** changes the same text while administrators can
+open it, without Healdan's check of what a message holds, and also holds the templates only the Classic Interface
+sends from: `newdoc` and `checkin`, the notice to people chosen on **Notify users**.

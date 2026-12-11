@@ -213,6 +213,25 @@ public final class OutgoingEmail {
 		send(email);
 	}
 
+	/**
+	 * Builds an HTML email from the system to a user, with a subject and a text already written, and hands it to the
+	 * mail server on the calling thread: Settings &gt; Email &gt; Messages' Send Me a Test uses it. No copy of it is
+	 * kept.
+	 *
+	 * @param user the recipient, who has an email address
+	 * @param subject the subject
+	 * @param html the text, as HTML
+	 * @throws Exception if the mail server didn't take the email
+	 */
+	public static void sendHtml(User user, String subject, String html) throws Exception {
+		EMail email = to(user);
+		email.setHtml(true);
+		email.setHistoricyze(false);
+		email.setSubject(subject);
+		email.setMessageText(html);
+		send(email);
+	}
+
 	/** @return an email from the system to the user, in the user's language, with no subject or text yet */
 	private static EMail to(User user) {
 		EMail email = new EMail();

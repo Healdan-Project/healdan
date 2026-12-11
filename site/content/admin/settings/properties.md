@@ -1,6 +1,6 @@
 ---
 title: Properties
-weight: 5
+weight: 6
 aliases: [/admin/system/property-templates/]
 ---
 

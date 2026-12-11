@@ -8,6 +8,8 @@ sends email through. Until it's set up, nothing Healdan tries to send goes out: 
 says what Healdan sends, and when email counts as set up. Save, Discard, the Audit Trail's row and what happens when two
 administrators save are as every Settings page has them: see [How a Settings Page Works](../#how-a-settings-page-works).
 
+**Messages**, beside it, holds the wording of each email Healdan sends: see [Email Messages](../email-messages/).
+
 Beside the title, **Set Up** or **Not Set Up** says whether outgoing email counts as set up, as it's stored, and the
 line under it says what Healdan uses it for, or what's missing.
 
@@ -85,6 +87,5 @@ first." and sends nothing. A test isn't recorded in the Audit Trail.
 
 The Classic Interface's **Settings → Outgoing Email** has two more options that Healdan doesn't offer: sending as the
 person who sends rather than the From address (**Use user's email as sender**), which only the Classic Interface's own
-emails could do, and **Use secure authentication**. They keep the values they have. Its **Message
-Templates** tab, the wording of each email, is still there: see
-[Message Templates](../../system/outgoing-email/#message-templates).
+emails could do, and **Use secure authentication**. They keep the values they have. The wording of
+each email, its **Message Templates** tab, is on [Email Messages](../email-messages/).

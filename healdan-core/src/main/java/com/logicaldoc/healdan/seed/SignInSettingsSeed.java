@@ -24,11 +24,12 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 @Component
 public class SignInSettingsSeed implements SeedStep {
 
-	static final String TEMPLATE = "signin.adminalert";
+	public static final String TEMPLATE = "signin.adminalert";
 
-	private static final String SUBJECT = "$product - admin signed in with its password";
+	/** The template's subject as shipped, which Settings > Email > Messages restores */
+	public static final String SUBJECT = "$product - admin signed in with its password";
 
-	private static final String BODY = "The emergency account <b>admin</b> signed in to $product with its password."
+	public static final String BODY = "The emergency account <b>admin</b> signed in to $product with its password."
 			+ "<br/><br/>$I18N.get('ipaddress'): <b>$ip</b><br/>"
 			+ "$I18N.get('dateandtime'): $DateTool.formatDate($date)";
 
