@@ -68,11 +68,6 @@ public class EmailIndexWorkerTest extends AbstractHealdanTestCase {
 
 	private JdbcTemplate jdbc;
 
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
-
 	@Before
 	public void createLayout() throws Exception {
 		jdbc = new JdbcTemplate(Context.get(DataSource.class));

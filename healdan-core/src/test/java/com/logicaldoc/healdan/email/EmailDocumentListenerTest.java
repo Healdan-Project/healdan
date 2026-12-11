@@ -38,10 +38,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanConstants;
-import com.logicaldoc.healdan.channels.ChannelHarness;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.webservice.model.WSDocument;
-import com.logicaldoc.webservice.soap.endpoint.SoapDocumentService;
 
 /**
  * Spec \u00a76.8: an email filed by any route gets its From, To, CC, Subject, Sent and
@@ -54,11 +51,6 @@ public class EmailDocumentListenerTest extends AbstractHealdanTestCase {
 	private User admin;
 
 	private Folder documents;
-
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
 
 	@Before
 	public void createLayout() throws Exception {
@@ -152,13 +144,16 @@ public class EmailDocumentListenerTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testDateFiledIsNowEvenIfSupplied() throws Exception {
-		SoapDocumentService soap = new ChannelHarness().soapDocuments();
-		WSDocument ws = new WSDocument();
-		ws.setFolderId(documents.getId());
-		ws.setFileName("rest.txt");
-		ws.setCreation("2001-01-01T00:00:00.000+0000");
+		Document vo = new Document();
+		vo.setFolder(documents);
+		vo.setTenantId(Tenant.DEFAULT_ID);
+		vo.setLanguage("en");
+		vo.setFileName("supplied.txt");
+		vo.setCreation(utc("2001-01-01 00:00:00"));
 		long before = System.currentTimeMillis();
-		long id = soap.create("", ws, new java.io.ByteArrayInputStream("rest".getBytes())).getId();
+		long id = DocumentManager.get()
+				.create(new java.io.ByteArrayInputStream("supplied".getBytes()), vo, fx.documentHistory(admin))
+				.getDocument().getId();
 		awaitAsyncWork();
 		Document doc = DocumentDAO.get().findById(id, true);
 		assertTrue(doc.getCreation().getTime() >= before - 2000L);

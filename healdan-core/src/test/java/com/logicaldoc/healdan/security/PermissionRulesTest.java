@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import org.junit.Before;
@@ -28,21 +29,15 @@ import com.logicaldoc.core.document.FolderAccessControlEntry;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
-import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Permission;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.HealdanOperation;
-import com.logicaldoc.healdan.channels.ChannelHarness;
 import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
-import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.webservice.model.WSFolder;
 
 /**
  * Spec §7.3: inside a matter a folder's permissions stay within its parent's
@@ -73,8 +68,6 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 	private static final Permission[] MODIFY = { Permission.READ, Permission.DOWNLOAD, Permission.PREVIEW,
 			Permission.WRITE, Permission.ADD, Permission.RENAME, Permission.DELETE, Permission.MOVE };
 
-	private final ChannelHarness harness = new ChannelHarness();
-
 	private Group readers;
 
 	private Group it;
@@ -87,11 +80,6 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 
 	/** IT only */
 	private Folder secured;
-
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
 
 	@Before
 	public void createPermissions() throws Exception {
@@ -193,10 +181,9 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 		Folder board = createFolder(secured, "Board", admin);
 		assertEquals(Long.valueOf(secured.getId()), reload(board).getSecurityRef());
 
-		// SOAP update sets the security reference and checks only RENAME (fromFolder writes the folder)
-		WSFolder ws = WSFolder.fromFolder(reload(board));
-		ws.setSecurityRef(workspace.getId());
-		assertRefused(P1.formatted("group readers: READ"), () -> harness.soapFolders().update("sid", ws));
+		// A store that brings another security reference, as an update of the folder that checks only RENAME would
+		assertRefused(P1.formatted("group readers: READ"),
+				() -> update(board, admin, f -> f.setSecurityRef(workspace.getId())));
 		// CE's inheritACL
 		assertRefused(P1.formatted("group readers: READ"),
 				() -> folderDao.updateSecurityRef(board.getId(), workspace.getId(), folderHistory(admin)));
@@ -204,9 +191,7 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 		// Only from a folder above it (R25): Sealed is within Secured Documents, but beside Board
 		Folder sealed = createFolder(secured, "Sealed", admin);
 		setAcl(sealed, admin, ace(it, Permission.READ));
-		WSFolder toSibling = WSFolder.fromFolder(reload(board));
-		toSibling.setSecurityRef(sealed.getId());
-		assertRefused(INHERIT_FROM_ABOVE, () -> harness.soapFolders().update("sid", toSibling));
+		assertRefused(INHERIT_FROM_ABOVE, () -> update(board, admin, f -> f.setSecurityRef(sealed.getId())));
 		assertRefused(INHERIT_FROM_ABOVE,
 				() -> folderDao.updateSecurityRef(board.getId(), sealed.getId(), folderHistory(admin)));
 
@@ -218,120 +203,77 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 	}
 
 	@Test
-	public void testSoapUpdateCannotChangeInheritanceWithoutSecurity() throws Exception {
+	public void testUpdateCannotChangeInheritanceWithoutSecurity() throws Exception {
 		// Carol may rename Secured Documents (IT modifies it), but she can't manage its security
 		assertTrue(folderDao.isPermissionAllowed(Permission.RENAME, secured.getId(), carol.getId()));
 		assertFalse(folderDao.isPermissionAllowed(Permission.SECURITY, secured.getId(), carol.getId()));
 		Folder board = createFolder(secured, "Board", admin);
 		assertEquals(Long.valueOf(secured.getId()), reload(board).getSecurityRef());
-		Session carols = SessionManager.get().newSession(carol.getUsername(), HealdanFixtures.PASSWORD,
-				(Client) null);
-		try {
-			// SOAP's update checks only RENAME and stores the security reference it is given (R32)
-			WSFolder inherit = WSFolder.fromFolder(reload(secured));
-			inherit.setSecurityRef(workspace.getId());
-			assertRefused(SECURITY_REF, () -> harness.soapFoldersWithSessions().update(carols.getSid(), inherit));
-			assertFalse(folderDao.isReadAllowed(secured.getId(), bob.getId()));
+		// An update that checks only RENAME would store the security reference it is given (R32)
+		assertRefused(SECURITY_REF, () -> update(secured, carol, f -> f.setSecurityRef(workspace.getId())));
+		assertFalse(folderDao.isReadAllowed(secured.getId(), bob.getId()));
 
-			// Nor may she give a folder that inherits an ACL of its own: its stored entries, here none
-			WSFolder own = WSFolder.fromFolder(reload(board));
-			own.setSecurityRef(null);
-			assertRefused(SECURITY_REF, () -> harness.soapFoldersWithSessions().update(carols.getSid(), own));
-			assertTrue(folderDao.isReadAllowed(board.getId(), carol.getId()));
+		// Nor may she give a folder that inherits an ACL of its own: its stored entries, here none
+		assertRefused(SECURITY_REF, () -> update(board, carol, f -> f.setSecurityRef(null)));
+		assertTrue(folderDao.isReadAllowed(board.getId(), carol.getId()));
 
-			// An update that leaves the reference as it is stays hers to make
-			WSFolder renamed = WSFolder.fromFolder(reload(board));
-			renamed.setName("Minutes");
-			allowed(() -> harness.soapFoldersWithSessions().update(carols.getSid(), renamed));
-			assertEquals("Minutes", reload(board).getName());
-			assertEquals(Long.valueOf(secured.getId()), reload(board).getSecurityRef());
-		} finally {
-			SessionManager.get().kill(carols.getSid());
-		}
+		// An update that leaves the reference as it is stays hers to make
+		allowed(() -> update(board, carol, f -> f.setName("Minutes")));
+		assertEquals("Minutes", reload(board).getName());
+		assertEquals(Long.valueOf(secured.getId()), reload(board).getSecurityRef());
 	}
 
 	@Test
-	public void testSoapUpdateChangesInheritanceWithSecurity() throws Exception {
+	public void testUpdateChangesInheritanceWithSecurity() throws Exception {
 		User manager = carolWithSecurity();
-		Session session = SessionManager.get().newSession(manager.getUsername(), HealdanFixtures.PASSWORD,
-				(Client) null);
-		try {
-			WSFolder inherit = WSFolder.fromFolder(reload(secured));
-			inherit.setSecurityRef(workspace.getId());
-			allowed(() -> harness.soapFoldersWithSessions().update(session.getSid(), inherit));
-		} finally {
-			SessionManager.get().kill(session.getSid());
-		}
+		allowed(() -> update(secured, manager, f -> f.setSecurityRef(workspace.getId())));
 		assertEquals(Long.valueOf(workspace.getId()), reload(secured).getSecurityRef());
 		assertTrue(folderDao.isReadAllowed(secured.getId(), bob.getId()));
 	}
 
 	@Test
-	public void testSoapUpdateChangesInheritanceForAdmin() throws Exception {
-		// The harness's validation-free service runs as the admin
-		WSFolder inherit = WSFolder.fromFolder(reload(secured));
-		inherit.setSecurityRef(workspace.getId());
-		allowed(() -> harness.soapFolders().update("sid", inherit));
+	public void testUpdateChangesInheritanceForAdmin() throws Exception {
+		allowed(() -> update(secured, admin, f -> f.setSecurityRef(workspace.getId())));
 		assertEquals(Long.valueOf(workspace.getId()), reload(secured).getSecurityRef());
 
-		WSFolder own = WSFolder.fromFolder(reload(secured));
-		own.setSecurityRef(null);
-		allowed(() -> harness.soapFolders().update("sid", own));
+		allowed(() -> update(secured, admin, f -> f.setSecurityRef(null)));
 		assertNull(reload(secured).getSecurityRef());
 	}
 
 	@Test
-	public void testSoapUpdateNeedsSecurityOnStoresAndTemplates() throws Exception {
+	public void testUpdateNeedsSecurityOnStoresAndTemplates() throws Exception {
 		// IT may rename the Store and a template, but manages the security of neither
 		fx.grant(store, it, Permission.READ, Permission.RENAME);
 		setAcl(template, admin, ace(it, MODIFY));
-		Session carols = SessionManager.get().newSession(carol.getUsername(), HealdanFixtures.PASSWORD,
-				(Client) null);
-		try {
-			WSFolder storeToRoot = WSFolder.fromFolder(reload(store));
-			storeToRoot.setSecurityRef(root.getId());
-			assertRefused(SECURITY_REF,
-					() -> harness.soapFoldersWithSessions().update(carols.getSid(), storeToRoot));
+		assertRefused(SECURITY_REF,
+				() -> update(store, carol, f -> f.setSecurityRef(root.getId())));
 
-			WSFolder templateInherits = WSFolder.fromFolder(reload(template));
-			templateInherits.setSecurityRef(templates.getId());
-			assertRefused(SECURITY_REF,
-					() -> harness.soapFoldersWithSessions().update(carols.getSid(), templateInherits));
-		} finally {
-			SessionManager.get().kill(carols.getSid());
-		}
+		assertRefused(SECURITY_REF,
+				() -> update(template, carol, f -> f.setSecurityRef(templates.getId())));
 		assertNull(reload(store).getSecurityRef());
 		assertNull(reload(template).getSecurityRef());
 	}
 
 	@Test
-	public void testSoapUpdateCannotTurnAStoreIntoAnAlias() throws Exception {
+	public void testUpdateCannotTurnAStoreIntoAnAlias() throws Exception {
 		// IT may rename the Store and the Templates Store, but manages the security of neither
 		fx.grant(store, it, Permission.READ, Permission.RENAME);
 		fx.grant(templates, it, Permission.READ, Permission.RENAME);
-		Session carols = SessionManager.get().newSession(carol.getUsername(), HealdanFixtures.PASSWORD,
-				(Client) null);
-		try {
-			// The review's probe: with a folder reference, the Store would inherit the root's ACL (R32, R34)
-			WSFolder storeToRoot = WSFolder.fromFolder(reload(store));
-			storeToRoot.setSecurityRef(root.getId());
-			storeToRoot.setFoldRef(defaultWorkspace.getId());
-			assertRefused(STORE_SHORTCUT,
-					() -> harness.soapFoldersWithSessions().update(carols.getSid(), storeToRoot));
+		// The review's probe: with a folder reference, the Store would inherit the root's ACL (R32, R34)
+		assertRefused(STORE_SHORTCUT,
+				() -> update(store, carol, f -> {
+					f.setSecurityRef(root.getId());
+					f.setFoldRef(defaultWorkspace.getId());
+				}));
 
-			WSFolder templatesToRoot = WSFolder.fromFolder(reload(templates));
-			templatesToRoot.setSecurityRef(root.getId());
-			templatesToRoot.setFoldRef(defaultWorkspace.getId());
-			assertRefused(STORE_SHORTCUT,
-					() -> harness.soapFoldersWithSessions().update(carols.getSid(), templatesToRoot));
-		} finally {
-			SessionManager.get().kill(carols.getSid());
-		}
+		assertRefused(STORE_SHORTCUT,
+				() -> update(templates, carol, f -> {
+					f.setSecurityRef(root.getId());
+					f.setFoldRef(defaultWorkspace.getId());
+				}));
 
 		// Nor may an admin, who may change the reference alone
-		WSFolder storeAlias = WSFolder.fromFolder(reload(store));
-		storeAlias.setFoldRef(defaultWorkspace.getId());
-		assertRefused(STORE_SHORTCUT, () -> harness.soapFolders().update("sid", storeAlias));
+		assertRefused(STORE_SHORTCUT, () -> update(store, admin, f -> f.setFoldRef(defaultWorkspace.getId())));
 		assertNull(reload(store).getFoldRef());
 		assertNull(reload(store).getSecurityRef());
 		assertNull(reload(templates).getFoldRef());
@@ -339,28 +281,18 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 	}
 
 	@Test
-	public void testSoapUpdateNeedsSecurityOnAnAliasInAMatter() throws Exception {
+	public void testUpdateNeedsSecurityOnAnAliasInAMatter() throws Exception {
 		// A shortcut from before Healdan, in Secured Documents: Carol may rename it but not manage its security
 		Folder alias = fx.legacyAlias(secured, "Shortcut", correspondence);
 		assertEquals(Long.valueOf(secured.getId()), reload(alias).getSecurityRef());
 		assertTrue(folderDao.isPermissionAllowed(Permission.RENAME, alias.getId(), carol.getId()));
 		assertFalse(folderDao.isPermissionAllowed(Permission.SECURITY, alias.getId(), carol.getId()));
-		Session carols = SessionManager.get().newSession(carol.getUsername(), HealdanFixtures.PASSWORD,
-				(Client) null);
-		try {
-			// The alias is no reason to skip R32
-			WSFolder inherit = WSFolder.fromFolder(reload(alias));
-			inherit.setSecurityRef(workspace.getId());
-			assertRefused(SECURITY_REF, () -> harness.soapFoldersWithSessions().update(carols.getSid(), inherit));
-			assertFalse(folderDao.isReadAllowed(alias.getId(), bob.getId()));
-		} finally {
-			SessionManager.get().kill(carols.getSid());
-		}
+		// The alias is no reason to skip R32
+		assertRefused(SECURITY_REF, () -> update(alias, carol, f -> f.setSecurityRef(workspace.getId())));
+		assertFalse(folderDao.isReadAllowed(alias.getId(), bob.getId()));
 
 		// An admin may
-		WSFolder inherit = WSFolder.fromFolder(reload(alias));
-		inherit.setSecurityRef(workspace.getId());
-		allowed(() -> harness.soapFolders().update("sid", inherit));
+		allowed(() -> update(alias, admin, f -> f.setSecurityRef(workspace.getId())));
 		assertEquals(Long.valueOf(workspace.getId()), reload(alias).getSecurityRef());
 	}
 
@@ -801,6 +733,19 @@ public class PermissionRulesTest extends AbstractRulesTestCase {
 
 		assertTrue(documentDao.isReadAllowed(minutes.getId(), bob.getId()));
 		assertFalse(folderDao.isReadAllowed(secured.getId(), bob.getId()));
+	}
+
+	/**
+	 * Stores the folder with a change, as the user: what an update of a folder
+	 * that takes its fields from the caller does (CE's SOAP update did, and
+	 * checked only RENAME first)
+	 */
+	private void update(Folder folder, User as, Consumer<Folder> change) throws Exception {
+		Folder stored = reload(folder);
+		change.accept(stored);
+		FolderHistory transaction = folderHistory(as);
+		transaction.setEvent(FolderEvent.CHANGED);
+		folderDao.store(stored, transaction);
 	}
 
 	/**

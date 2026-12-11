@@ -24,16 +24,17 @@
 			<scope>provided</scope>
 		</dependency>
 
-		<!-- CXF, JAX-RS and Jackson: the WAR already ships them, with the webservice plugin -->
+		<!-- CXF's JAX-RS server, which ApiServlet runs. It ships in this plugin's zip, with what it needs that no
+			other zip has (see assemblyplugin.xml): LogicalDOC's webservice plugin shipped it, and the build leaves
+			that plugin out (#385). Apache License 2.0; jakarta.ws.rs-api is EPL 2.0 or GPL 2.0 with the Classpath
+			Exception, woodstox-core Apache License 2.0, stax2-api BSD 2-Clause -->
 		<dependency>
 			<groupId>org.apache.cxf</groupId>
 			<artifactId>cxf-rt-frontend-jaxrs</artifactId>
-			<scope>provided</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.apache.cxf</groupId>
 			<artifactId>cxf-rt-transports-http</artifactId>
-			<scope>provided</scope>
 		</dependency>
 		<!-- Parses full-text searches ahead of the engine (SearchResource); the WAR has it through Solr, at this version -->
 		<dependency>
@@ -42,7 +43,7 @@
 			<version>8.11.4</version>
 			<scope>provided</scope>
 		</dependency>
-		<!-- Only to switch off the WADL it generates (see ApiServer) -->
+		<!-- Only to switch off the WADL it generates when something else ships it (see ApiServer); the WAR doesn't -->
 		<dependency>
 			<groupId>org.apache.cxf</groupId>
 			<artifactId>cxf-rt-rs-service-description</artifactId>
@@ -51,8 +52,8 @@
 		<dependency>
 			<groupId>jakarta.ws.rs</groupId>
 			<artifactId>jakarta.ws.rs-api</artifactId>
-			<scope>provided</scope>
 		</dependency>
+		<!-- Jackson: the WAR already ships it -->
 		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-core</artifactId>
@@ -187,24 +188,6 @@
 			<groupId>com.atlassian.oai</groupId>
 			<artifactId>openapi-request-validator-core</artifactId>
 			<version>3.0.0</version>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-webservice</artifactId>
-			<version>${project.version}</version>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-webdav</artifactId>
-			<version>${project.version}</version>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-cmis</artifactId>
-			<version>${project.version}</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

@@ -4,19 +4,13 @@
 package com.logicaldoc.healdan.signin;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import java.util.Date;
 
 import javax.sql.DataSource;
 
-import org.apache.cxf.message.Message;
-import org.apache.cxf.message.MessageImpl;
-import org.apache.cxf.transport.http.AbstractHTTPDestination;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -27,7 +21,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
@@ -41,9 +34,6 @@ import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
-import com.logicaldoc.webservice.model.WSUser;
-import com.logicaldoc.webservice.soap.endpoint.SoapAuthService;
-import com.logicaldoc.webservice.soap.endpoint.SoapSecurityService;
 
 /**
  * Review Focus 1: a provider account never gets a password, by any route, and
@@ -70,8 +60,6 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 
 	private User bob;
 
-	private String adminSid;
-
 	@Before
 	public void accounts() throws Exception {
 		jane = fx.user("jane");
@@ -89,13 +77,11 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 		row.setHow(SignInIdentity.HOW_EMAIL);
 		SignInIdentityDAO.get().store(row);
 		assertNull(storedPassword(jane.getId()));
-		adminSid = SessionManager.get().newSession("admin", "admin", (Client) null).getSid();
 	}
 
 	@After
 	public void cleanUp() {
 		RequestContextHolder.resetRequestAttributes();
-		SessionManager.get().kill(adminSid);
 	}
 
 	private static JdbcTemplate jdbc() {
@@ -363,84 +349,5 @@ public class ProviderPasswordListenerTest extends AbstractHealdanTestCase {
 			SessionManager.get().kill(session.getSid());
 			SessionManager.get().kill(sid);
 		}
-	}
-
-	@Test
-	public void testSoapSignInRefused() throws Exception {
-		SoapAuthService soap = new SoapAuthService();
-		Message message = new MessageImpl();
-		message.put(AbstractHTTPDestination.HTTP_REQUEST, new MockHttpServletRequest());
-		soap.setCurrentMessage(message);
-
-		assertThrows(AuthenticationException.class, () -> soap.login("jane", HealdanFixtures.PASSWORD));
-		assertEquals(0, SessionManager.get().countOpened("jane"));
-
-		String sid = soap.login("bob", HealdanFixtures.PASSWORD);
-		try {
-			assertEquals("bob", SessionManager.get().get(sid).getUsername());
-		} finally {
-			SessionManager.get().kill(sid);
-		}
-	}
-
-	@Test
-	public void testSoapChangePasswordRefused() throws Exception {
-		SoapSecurityService soap = new SoapSecurityService();
-
-		assertEquals(1, soap.changePassword(adminSid, jane.getId(), null, NEW_PASSWORD));
-		assertNull(storedPassword(jane.getId()));
-
-		assertEquals(0, soap.changePassword(adminSid, bob.getId(), null, NEW_PASSWORD));
-		assertEquals(hash(NEW_PASSWORD), storedPassword(bob.getId()));
-	}
-
-	@Test
-	public void testSoapStoreUserGivesNoPassword() throws Exception {
-		SoapSecurityService soap = new SoapSecurityService();
-
-		// An existing account's password isn't storeUser's to set: jane saves, still without one
-		WSUser edited = WSUser.fromUser(load(jane));
-		edited.setPassword(NEW_PASSWORD);
-		edited.setCity("Leeds");
-		assertEquals(jane.getId(), soap.storeUser(adminSid, edited));
-		assertNull(storedPassword(jane.getId()));
-		assertEquals("Leeds", load(jane).getCity());
-
-		// Moving it off OIDC, as storeUser can, is refused
-		WSUser moved = WSUser.fromUser(load(jane));
-		moved.setSource(UserSource.DEFAULT.ordinal());
-		PersistenceException e = assertThrows(PersistenceException.class, () -> soap.storeUser(adminSid, moved));
-		assertTrue(e.getMessage(), e.getMessage().contains("A provider account can't have a password."));
-		assertEquals(UserSource.OIDC.ordinal(), storedSource(jane.getId()));
-		assertNull(storedPassword(jane.getId()));
-
-		// A new provider account with a password is refused, and nothing is made
-		WSUser made = new WSUser();
-		made.setUsername("newbie");
-		made.setName("Newbie");
-		made.setFirstName("New");
-		made.setEmail("newbie@firm.example");
-		made.setSource(UserSource.OIDC.ordinal());
-		made.setPassword(NEW_PASSWORD);
-		assertThrows(PersistenceException.class, () -> soap.storeUser(adminSid, made));
-		assertNull(UserDAO.get().findByUsername("newbie"));
-
-		// bob's saves as before
-		WSUser bobs = WSUser.fromUser(load(bob));
-		bobs.setCity("York");
-		assertEquals(bob.getId(), soap.storeUser(adminSid, bobs));
-		assertEquals("York", load(bob).getCity());
-		assertNotNull(storedPassword(bob.getId()));
-
-		// and a new local account gets its password
-		WSUser local = new WSUser();
-		local.setUsername("clerk");
-		local.setName("Clerk");
-		local.setFirstName("Carol");
-		local.setEmail("clerk@firm.example");
-		local.setPassword(NEW_PASSWORD);
-		long clerk = soap.storeUser(adminSid, local);
-		assertEquals(hash(NEW_PASSWORD), storedPassword(clerk));
-		assertNotEquals(jane.getId(), clerk);
 	}
 }

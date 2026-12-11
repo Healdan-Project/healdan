@@ -30,18 +30,29 @@
 			<version>${flyway.version}</version>
 		</dependency>
 		<!-- The OpenID Connect client (M4's provider sign-in); ships inside the plugin zip (see assemblyplugin.xml).
-			Apache License 2.0. json-smart brings accessors-smart and asm, which the WAR already ships at another
-			version, so asm is left out -->
+			Apache License 2.0. json-smart brings accessors-smart and asm (BSD 3-Clause), which ships in the zip
+			too: LogicalDOC's webservice and WebDAV plugins shipped one, and the build leaves them out (#385) -->
 		<dependency>
 			<groupId>com.nimbusds</groupId>
 			<artifactId>oauth2-oidc-sdk</artifactId>
 			<version>${nimbus-oidc.version}</version>
-			<exclusions>
-				<exclusion>
-					<groupId>org.ow2.asm</groupId>
-					<artifactId>asm</artifactId>
-				</exclusion>
-			</exclusions>
+		</dependency>
+		<!-- asm at the version the WAR shipped before, which reads classes compiled for the JDK the image runs -->
+		<dependency>
+			<groupId>org.ow2.asm</groupId>
+			<artifactId>asm</artifactId>
+			<version>9.9</version>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- Jakarta Activation's implementation, which Angus Mail needs to send or read a message with a body or
+			an attachment. Angus Mail ships with the WAR's own libraries, but this didn't: only LogicalDOC's
+			webservice and WebDAV plugins' zips had it, and the build leaves them out (#385). At Angus Mail's
+			version (logicaldoc-parent); EDL 1.0 (BSD 3-Clause) -->
+		<dependency>
+			<groupId>org.eclipse.angus</groupId>
+			<artifactId>angus-activation</artifactId>
+			<version>2.0.3</version>
+			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>com.nimbusds</groupId>
@@ -139,25 +150,6 @@
 			<groupId>commons-lang</groupId>
 			<artifactId>commons-lang</artifactId>
 			<scope>provided</scope>
-		</dependency>
-		<!-- The external channels, so tests can drive uploads through each of them -->
-		<dependency>
-			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-webservice</artifactId>
-			<version>${project.version}</version>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-webdav</artifactId>
-			<version>${project.version}</version>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-cmis</artifactId>
-			<version>${project.version}</version>
-			<scope>test</scope>
 		</dependency>
 		<!-- FileUtil.matches reads the index's file patterns with Ant's selectors (IndexRules); the WAR ships Ant -->
 		<dependency>

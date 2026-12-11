@@ -19,7 +19,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -35,15 +34,8 @@ import com.logicaldoc.core.document.DocumentListener;
 import com.logicaldoc.core.document.DocumentListenerManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderHistory;
-import com.logicaldoc.core.security.Client;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
-import com.logicaldoc.healdan.channels.ChannelHarness;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
-import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.CacheEvictor;
-import com.logicaldoc.webdav.resource.model.Resource;
-import com.logicaldoc.webdav.session.DavSessionImpl;
 
 /**
  * Each delete, on every route, makes one Trash item of what it took (spec
@@ -53,27 +45,11 @@ import com.logicaldoc.webdav.session.DavSessionImpl;
  */
 public class TrashRecordingTest extends AbstractRulesTestCase {
 
-	private final ChannelHarness harness = new ChannelHarness();
-
 	private TrashStore trash;
 
-	private Session aliceSession;
-
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
-
 	@Before
-	public void openSession() throws Exception {
+	public void trash() {
 		trash = TrashStore.get();
-		aliceSession = SessionManager.get().newSession(alice.getUsername(), HealdanFixtures.PASSWORD, (Client) null);
-	}
-
-	@After
-	public void closeSession() {
-		if (aliceSession != null)
-			SessionManager.get().kill(aliceSession.getSid());
 	}
 
 	@Test
@@ -232,20 +208,6 @@ public class TrashRecordingTest extends AbstractRulesTestCase {
 		Folder dao = fx.folder(correspondence, "Dao");
 		Document daoDoc = upload(dao, "dao.txt", admin);
 		Document loneDoc = upload(correspondence, "lone.txt", admin);
-		// WebDAV
-		Folder dav = fx.folder(correspondence, "Dav");
-		Document davDoc = upload(dav, "dav.txt", admin);
-		Document davLone = upload(correspondence, "davlone.txt", admin);
-		// CMIS, a tree with a subfolder and documents, an empty folder and a document
-		Folder cmis = fx.folder(correspondence, "Cmis");
-		Folder cmisSub = fx.folder(cmis, "Sub");
-		Document cmisDoc = upload(cmis, "cmis.txt", admin);
-		Document cmisSubDoc = upload(cmisSub, "cmissub.txt", admin);
-		Folder cmisEmpty = fx.folder(correspondence, "Empty");
-		Document cmisLone = upload(correspondence, "cmislone.txt", admin);
-		// SOAP
-		Folder soap = fx.folder(correspondence, "Soap");
-		Document soapDoc = upload(soap, "soap.txt", admin);
 		// A merge, which deletes the source it empties on its own
 		Folder source = fx.folder(correspondence, "Merge Source");
 		Document merged = upload(source, "merged.txt", admin);
@@ -257,27 +219,6 @@ public class TrashRecordingTest extends AbstractRulesTestCase {
 		recordsOnce(folder(dao), () -> folderDao.deleteTree(dao.getId(), folderHistory(alice)));
 		assertEquals(Set.of(folder(dao), document(daoDoc)), members(itemHolding(folder(dao)).orElseThrow()));
 		recordsOnce(document(loneDoc), () -> documentDao.delete(loneDoc.getId(), documentHistory(alice)));
-
-		recordsOnce(folder(dav), () -> webdavDelete(path(dav)));
-		assertEquals(Set.of(folder(dav), document(davDoc)), members(itemHolding(folder(dav)).orElseThrow()));
-		recordsOnce(document(davLone), () -> webdavDelete(path(correspondence) + "/davlone.txt"));
-
-		// CMIS deletes item by item after the hook, which has recorded them all
-		recordsOnce(folder(cmis), () -> harness.cmisFor(cmis.getId(), aliceSession).deleteTree(null,
-				"fld." + cmis.getId(), false));
-		assertEquals(Set.of(folder(cmis), folder(cmisSub), document(cmisDoc), document(cmisSubDoc)),
-				members(itemHolding(folder(cmis)).orElseThrow()));
-		assertEquals(1, deleted(cmisDoc));
-		assertEquals(1, deleted(cmisSubDoc));
-		recordsOnce(folder(cmisEmpty), () -> harness.cmisFor(cmisEmpty.getId(), aliceSession).deleteObject(null,
-				"fld." + cmisEmpty.getId()));
-		assertEquals(Long.valueOf(alice.getId()),
-				trash.item(itemHolding(folder(cmisEmpty)).orElseThrow()).orElseThrow().deletedById());
-		recordsOnce(document(cmisLone), () -> harness.cmisFor(correspondence.getId(), aliceSession).deleteObject(null,
-				"doc." + cmisLone.getId()));
-
-		recordsOnce(folder(soap), () -> harness.soapFoldersWithSessions().delete(aliceSession.getSid(), soap.getId()));
-		assertEquals(Set.of(folder(soap), document(soapDoc)), members(itemHolding(folder(soap)).orElseThrow()));
 
 		// The merge moves the document out, then deletes the source alone, as Alice
 		recordsOnce(folder(source), () -> folderDao.merge(folderDao.findById(source.getId()),
@@ -418,52 +359,21 @@ public class TrashRecordingTest extends AbstractRulesTestCase {
 	}
 
 	@Test
-	public void testCmisTreeDeleteTakesAliasesFromOutside() throws Exception {
-		Folder tree = fx.folder(correspondence, "Cmis Aliased");
-		Folder sub = fx.folder(tree, "Sub");
-		Document inSub = upload(sub, "sub.txt", admin);
-		Folder inside = fx.legacyAlias(tree, "Inside Alias", sub);
-		Folder outside = fx.legacyAlias(documents, "Outside Alias", sub);
-		awaitAsyncWork();
-
-		// CMIS calls the hook with no transaction, then deletes the tree's rows one by one
-		recordsOnce(folder(tree), () -> harness.cmisFor(tree.getId(), aliceSession).deleteTree(null,
-				"fld." + tree.getId(), false));
-
-		long id = itemHolding(folder(tree)).orElseThrow();
-		assertEquals(Set.of(folder(tree), folder(sub), folder(inside), folder(outside), document(inSub)),
-				members(id));
-		// CMIS deletes the alias inside as a subfolder, and CE's store of Sub deletes the one outside
-		assertEquals(1, folderDeleted(inside));
-		assertEquals(1, folderDeleted(outside));
-		assertEquals(Long.valueOf(alice.getId()), jdbc.queryForObject(
-				"select ld_deleteuserid from ld_folder where ld_id = ?", Long.class, outside.getId()));
-	}
-
-	@Test
 	public void testASingleFolderDeleteTakesItsAliases() throws Exception {
 		Folder empty = fx.folder(correspondence, "Aliased Empty");
 		Folder alias = fx.legacyAlias(documents, "Empty's Alias", empty);
-		Folder other = fx.folder(correspondence, "Aliased Other");
-		Folder otherAlias = fx.legacyAlias(documents, "Other's Alias", other);
 		Folder target = fx.folder(correspondence, "Alias Target");
 		Folder lone = fx.legacyAlias(documents, "Lone Alias", target);
 		awaitAsyncWork();
 
-		// CMIS's delete of an empty folder: CE's store deletes its alias with it
-		recordsOnce(folder(empty), () -> harness.cmisFor(empty.getId(), aliceSession).deleteObject(null,
-				"fld." + empty.getId()));
+		// The folder DAO's delete of one folder, with a history: CE's store deletes its alias with it
+		recordsOnce(folder(empty), () -> folderDao.delete(empty.getId(), folderHistory(alice)));
 		long id = itemHolding(folder(empty)).orElseThrow();
 		assertEquals(Set.of(folder(empty), folder(alias)), members(id));
 		assertEquals(1, folderDeleted(empty));
 		assertEquals(1, folderDeleted(alias));
 		// The aliases were elsewhere: the folder held nothing
 		assertEquals(0, trash.item(id).orElseThrow().folders());
-
-		// The folder DAO's delete of one folder, with a history
-		recordsOnce(folder(other), () -> folderDao.delete(other.getId(), folderHistory(alice)));
-		assertEquals(Set.of(folder(other), folder(otherAlias)), members(itemHolding(folder(other)).orElseThrow()));
-		assertEquals(1, folderDeleted(otherAlias));
 
 		// An alias deleted on its own is an item of its own, and its folder stays
 		recordsOnce(folder(lone), () -> folderDao.delete(lone.getId(), folderHistory(alice)));
@@ -472,28 +382,27 @@ public class TrashRecordingTest extends AbstractRulesTestCase {
 	}
 
 	@Test
-	public void testACmisDeleteThatStopsShortKeepsWhatItTook() throws Exception {
-		Folder tree = fx.folder(correspondence, "Cmis Short");
+	public void testADeleteThatStopsShortKeepsWhatItTook() throws Exception {
+		Folder tree = fx.folder(correspondence, "Short");
 		Folder sub = fx.folder(tree, "Sub");
 		Document kept = upload(tree, "kept.txt", admin);
 		Document inSub = upload(sub, "sub.txt", admin);
 		awaitAsyncWork();
 		emptyTrash();
 
-		// CMIS records the tree first, then a rule refuses one document, so the tree stays, and its subfolder goes
-		DeleteVeto veto = new DeleteVeto(kept.getId(), false);
-		DocumentListenerManager.get().getListeners().add(0, veto);
-		try {
-			harness.cmisFor(tree.getId(), aliceSession).deleteTree(null, "fld." + tree.getId(), true);
-		} finally {
-			DocumentListenerManager.get().getListeners().remove(veto);
-		}
+		// The tree is recorded first, then the delete takes the subfolder and stops, as CE's deleteTree does at a
+		// document that turned immutable: the after hook settles the item
+		FolderHistory transaction = folderHistory(alice);
+		HealdanHooks.get().beforeFolderDeleteTree(tree.getId(), transaction);
+		documentDao.delete(inSub.getId(), documentHistory(alice));
+		folderDao.delete(sub.getId(), folderHistory(alice));
+		HealdanHooks.get().afterFolderDeleteTree(tree.getId(), transaction);
 		assertEquals(0, folderDeleted(tree));
 		assertEquals(0, deleted(kept));
 		assertEquals(1, folderDeleted(sub));
 		assertEquals(1, deleted(inSub));
 
-		// The tree's item is gone, and what CMIS did delete is an item of its own
+		// The tree's item is gone, and what the delete did take is an item of its own
 		assertTrue(itemHolding(folder(tree)).isEmpty());
 		assertTrue(itemHolding(document(kept)).isEmpty());
 		long subItem = itemHolding(folder(sub)).orElseThrow();
@@ -587,24 +496,6 @@ public class TrashRecordingTest extends AbstractRulesTestCase {
 	private static void assertRecent(Instant at) {
 		assertNotNull(at);
 		assertTrue(at.toString(), Duration.between(at, Instant.now()).abs().compareTo(Duration.ofMinutes(1)) < 0);
-	}
-
-	/**
-	 * Deletes as a WebDAV DELETE does, as Alice: the servlet's
-	 * {@code removeMember} checks the resource's DELETE, then the resource
-	 * service deletes it
-	 */
-	private void webdavDelete(String path) throws Exception {
-		DavSessionImpl session = (DavSessionImpl) harness.davSession(alice);
-		session.putObject("sid", aliceSession.getSid());
-		Resource resource = harness.webdav().getResource(path, session);
-		assertNotNull(path, resource);
-		assertTrue(path, resource.isDeleteEnabled());
-		harness.webdav().deleteResource(resource, session);
-	}
-
-	private String path(Folder folder) throws Exception {
-		return folderDao.computePathExtended(folder.getId());
 	}
 
 	/**

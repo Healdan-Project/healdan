@@ -810,8 +810,10 @@ storage_started=$SECONDS
 check "storage backends against the stand-in" storage_test
 echo "step 5f took $((SECONDS - storage_started)) s"
 
-echo "== 6. webservice schema present"
-check "ld_webservicecall exists" test "$(db_query "select to_regclass('ld_webservicecall') is not null")" = t
+echo "== 6. LogicalDOC's web services plugin isn't installed"
+# The build leaves it out of the WAR (Healdan-Project/healdan#385), so a fresh database gets no table of its own
+check "ld_document exists" test "$(db_query "select to_regclass('ld_document') is not null")" = t
+check "ld_webservicecall doesn't" test "$(db_query "select to_regclass('ld_webservicecall') is null")" = t
 
 echo "== 7. setup wizard blocked"
 check "GET /setup is 403" test "$(http_code "$BASE/setup")" = 403

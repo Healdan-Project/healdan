@@ -218,19 +218,21 @@ A move of a small install, with most of the tables' lines left out:
 ```text
 [move] Source: MariaDB 11.4.13, Healdan schema version 12, time zone UTC (the server's, +00:00) ... ok
 [move] Target: PostgreSQL 18.4, empty ... ok
-[move] Schema: made as a fresh install's, by LogicalDOC's scripts and Healdan's migrations to version 13 (80 tables) ... ok
-[move] Copying 78 tables ...
+[move] Schema: made as a fresh install's, by LogicalDOC's scripts and Healdan's migrations to version 13 (79 tables) ... ok
+[move] Copying 77 tables ...
 [move]   hd_admin_event: 4 rows
 [move]   hd_api_token: 1 row
          …
 [move]   ld_workingtime: 0 rows
-[move] Copied 78 tables, 742 rows ... ok
-[move] Sequences 40 of 40, identity counters 3 of 3 ... ok
+[move] Copied 77 tables, 742 rows ... ok
+[move] Sequences 39 of 39, identity counters 3 of 3 ... ok
 [move] Foreign keys rebuilt: 37 of 37
-[move] Comparing: rows and checksums match in 78 of 78 tables
+[move] Comparing: rows and checksums match in 77 of 77 tables
 [move] Counters: none can hand out an id its table already holds ... ok
 [move] Only the source has these, which weren't copied:
+[move]   table ld_webservicecall
 [move]   column ld_uniquetag.ld_int1
+[move]   sequence ld_webservicecall_SEQ
 [move] Move complete.
 ```
 
@@ -247,7 +249,7 @@ Compose's own lines, about the containers it starts, come before it.
 | `Foreign keys rebuilt` | the links between tables, checked on every row as they're made |
 | `Comparing` | every table read back from PostgreSQL: the same rows, and a checksum of every value the same as MariaDB's |
 | `Counters` | no counter can hand out an id that a row already has |
-| `Only the source has these` | tables, columns and counters that MariaDB has and PostgreSQL's tables don't, which stay in MariaDB. `column ld_uniquetag.ld_int1` is always there: a column LogicalDOC's MariaDB tables have, and nothing reads. Anything else is something added to the database outside Healdan |
+| `Only the source has these` | tables, columns and counters that MariaDB has and PostgreSQL's tables don't, which stay in MariaDB. `column ld_uniquetag.ld_int1` is always there: a column LogicalDOC's MariaDB tables have, and nothing reads. So are `table ld_webservicecall` and `sequence ld_webservicecall_SEQ`: the calls to LogicalDOC's web services recorded before Healdan removed them, which the Classic Interface's API Calls report listed. Healdan no longer has that table, so the record stays in MariaDB. Anything else is something added to the database outside Healdan |
 | `A space replaced each NUL in …` | with `--replace-nul` only: every value it changed, by table, row and column (see below) |
 | `Move complete.` | the move finished, and PostgreSQL is marked as holding it |
 

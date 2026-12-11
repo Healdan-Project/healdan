@@ -17,9 +17,6 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
-import org.apache.cxf.message.Message;
-import org.apache.cxf.message.MessageImpl;
-import org.apache.cxf.transport.http.AbstractHTTPDestination;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.config.Configurator;
@@ -59,8 +56,6 @@ import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
-import com.logicaldoc.webservice.rest.endpoint.RestAuthService;
-import com.logicaldoc.webservice.soap.endpoint.SoapAuthService;
 
 /**
  * LogicalDOC's {@code ld-} API keys on provider accounts (owner, 2026-11-01:
@@ -68,9 +63,8 @@ import com.logicaldoc.webservice.soap.endpoint.SoapAuthService;
  * would be a second way into a provider account that skips the provider (M4
  * spec section 2.3). Linking deletes the account's keys and ends the sessions
  * they opened, and CE's sign-in refuses a key of a provider account on every
- * route: {@code X-API-KEY} through {@code SessionFilter}, {@code loginApiKey}
- * over SOAP and REST, and a Basic or form sign-in carrying a key, which is how
- * WebDAV and CMIS take one. Accounts that aren't linked keep theirs.
+ * route: {@code X-API-KEY} through {@code SessionFilter}, and a Basic or form
+ * sign-in carrying a key. Accounts that aren't linked keep theirs.
  */
 public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 
@@ -167,24 +161,6 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		return request;
 	}
 
-	private static Message message(MockHttpServletRequest request) {
-		Message message = new MessageImpl();
-		message.put(AbstractHTTPDestination.HTTP_REQUEST, request);
-		return message;
-	}
-
-	private static SoapAuthService soap(MockHttpServletRequest request) {
-		SoapAuthService soap = new SoapAuthService();
-		soap.setCurrentMessage(message(request));
-		return soap;
-	}
-
-	private static RestAuthService rest(MockHttpServletRequest request) {
-		RestAuthService rest = new RestAuthService();
-		rest.setCurrentMessage(message(request));
-		return rest;
-	}
-
 	/** A Basic or form sign-in, as Spring Security hands it to CE */
 	private static Authentication basic(MockHttpServletRequest request, String username, String password,
 			boolean form) {
@@ -199,7 +175,7 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		}
 	}
 
-	/** The session filter on one request, as Spring Security runs it in front of the web services and the GUI */
+	/** The session filter on one request, as Spring Security runs it in front of the GUI */
 	private static Authentication sessionFilter(String apiKey) throws Exception {
 		SecurityContextHolder.clearContext();
 		MockFilterChain chain = new MockFilterChain();
@@ -470,34 +446,12 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		assertEquals(0, SessionManager.get().countOpened("jane"));
 		assertEquals(0, counters("loginfail-%"));
 
-		// bob's key opens a session through loginApiKey, which the filter then finds from the key
+		// bob's key opens a session, which the filter then finds from the key
 		String bobs = key(bob, "Bob's");
-		String sid = rest(request(bobs)).loginApiKey(bobs);
+		String sid = SessionManager.get().newSession(bobs, client).getSid();
 		Authentication authentication = sessionFilter(bobs);
 		assertNotNull(authentication);
 		assertEquals(sid, ((LDAuthenticationToken) authentication).getSid());
-	}
-
-	@Test
-	public void testLoginApiKeyRefused() throws Exception {
-		link();
-		String key = key(jane, "Made later");
-
-		AuthenticationException e = assertThrows(AuthenticationException.class,
-				() -> soap(request(null)).loginApiKey(key));
-		assertEquals(refusal(key), e.getMessage());
-		e = assertThrows(AuthenticationException.class, () -> rest(request(key)).loginApiKey(key));
-		assertEquals(refusal(key), e.getMessage());
-		assertEquals(0, SessionManager.get().countOpened("jane"));
-		assertEquals(0, counters("loginfail-%"));
-
-		// bob's key signs in on both
-		String bobs = key(bob, "Bob's");
-		String sid = soap(request(null)).loginApiKey(bobs);
-		assertEquals("bob", SessionManager.get().get(sid).getUsername());
-		// Closed, so that REST's loginApiKey doesn't just find it from the key
-		SessionManager.get().kill(sid);
-		assertEquals("bob", SessionManager.get().get(rest(request(bobs)).loginApiKey(bobs)).getUsername());
 	}
 
 	@Test
@@ -505,7 +459,7 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		link();
 		String key = key(jane, "Made later");
 
-		// The key of a Basic sign-in, as WebDAV, CMIS and the web services take it: CE's key authenticator signs the
+		// The key of a Basic sign-in, as WebDAV, CMIS and the web services took it: CE's key authenticator signs the
 		// key's owner in whatever the username and password, so try both a username and none of an account's
 		MockHttpServletRequest withKey = request(null);
 		withKey.addParameter("key", key);
@@ -541,7 +495,7 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		List<Class<?>> everyLevel = List.of(SignInAccounts.class,
 				Class.forName("com.logicaldoc.core.security.HealdanThrottle"), LoginThrottle.class,
 				SessionManager.class, Session.class, SessionFilter.class, AuthenticationChain.class,
-				ApiKeyAuthenticator.class, SoapAuthService.class, RestAuthService.class);
+				ApiKeyAuthenticator.class);
 		List<Class<?>> sources = new ArrayList<>(everyLevel);
 		sources.add(LDAuthenticationProvider.class);
 		Map<String, Level> levels = new HashMap<>();
@@ -560,10 +514,6 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 					() -> SessionManager.get().newSession(later, client)));
 			refusals.add(assertThrows(AuthenticationException.class,
 					() -> SessionManager.get().newSession("jane", "Not-the-password-1", later, client)));
-			refusals.add(assertThrows(AuthenticationException.class,
-					() -> soap(request(null)).loginApiKey(later)));
-			refusals.add(assertThrows(AuthenticationException.class,
-					() -> rest(request(later)).loginApiKey(later)));
 			MockHttpServletRequest withKey = request(null);
 			withKey.addParameter("key", later);
 			refusals.add(assertThrows(org.springframework.security.core.AuthenticationException.class,

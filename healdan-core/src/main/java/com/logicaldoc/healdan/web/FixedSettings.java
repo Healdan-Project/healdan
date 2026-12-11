@@ -26,7 +26,8 @@ import com.logicaldoc.util.spring.Context;
  * LogicalDOC's settings Healdan fixes at every start, whatever {@code context.properties} holds (Admin app Stage 2
  * spec section 9.3): anonymous sign-in off, geolocation off, every event recorded, and WebDAV, CMIS and the web
  * services off. {@code HealdanStartup.prepare()} applies them at a real start, before the workers and before any
- * request. A plugin's install switches its service on again, so the first start after a fresh install changes those.
+ * request. The image's default {@code context.properties} has the three services on, so the first start after a fresh install
+ * changes those.
  * <p>
  * A key set otherwise, or missing, is set and the file written once, through CE's {@link ContextProperties}, the bean
  * every reader shares, so the file stays ISO-8859-1 with CE's own escapes. One info line names what changed; a start

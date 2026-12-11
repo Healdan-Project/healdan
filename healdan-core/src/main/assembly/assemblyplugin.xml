@@ -24,6 +24,19 @@
 				<include>com.github.stephenc.jcip:*</include>
 				<include>com.zaxxer:SparseBitSet</include>
 				<include>com.github.virtuald:curvesapi</include>
+				<include>org.ow2.asm:asm</include>
+				<include>org.eclipse.angus:angus-activation</include>
+			</includes>
+		</dependencySet>
+		<!-- The servlet API, for the start-up tool (docker/tools' DockerInit), which installs the plugins on the
+			WAR's libraries before Tomcat starts, outside Tomcat: core's plugin loads a servlet class as it installs.
+			Tomcat never loads this copy. LogicalDOC's webservice and WebDAV plugins' zips shipped it, and the build
+			leaves them out (#385). The POM has it as provided, hence the scope -->
+		<dependencySet>
+			<outputDirectory>WEB-INF/lib</outputDirectory>
+			<scope>provided</scope>
+			<includes>
+				<include>jakarta.servlet:jakarta.servlet-api</include>
 			</includes>
 		</dependencySet>
 	</dependencySets>

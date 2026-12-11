@@ -12,15 +12,9 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.chemistry.opencmis.commons.exceptions.CmisConstraintException;
-import org.apache.chemistry.opencmis.commons.exceptions.CmisStorageException;
-import org.apache.chemistry.opencmis.commons.spi.Holder;
-import org.apache.jackrabbit.webdav.DavException;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
-import com.logicaldoc.cmis.LDRepository;
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentManager;
@@ -29,22 +23,14 @@ import com.logicaldoc.core.document.FolderAccessControlEntry;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
-import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Permission;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.healdan.channels.ChannelHarness;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
-import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.util.CacheEvictor;
-import com.logicaldoc.webdav.resource.model.Resource;
-import com.logicaldoc.webdav.session.DavSessionImpl;
-import com.logicaldoc.webdav.session.WebdavSession;
 
 /**
  * The server's rules for deleting and moving a folder, on every route (spec
@@ -61,30 +47,6 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 
 	private static final String DELETE_TREE = "You need the delete permission on everything in this folder to delete it.";
 
-	private final ChannelHarness harness = new ChannelHarness();
-
-	private Session aliceSession;
-
-	private Session adminSession;
-
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
-
-	@Before
-	public void openSessions() throws Exception {
-		aliceSession = SessionManager.get().newSession(alice.getUsername(), HealdanFixtures.PASSWORD, (Client) null);
-		adminSession = SessionManager.get().newSession("admin", "admin", (Client) null);
-	}
-
-	@After
-	public void closeSessions() {
-		for (Session session : new Session[] { aliceSession, adminSession })
-			if (session != null)
-				SessionManager.get().kill(session.getSid());
-	}
-
 	@Test
 	public void testCheckedOutInsideRefusesTheDelete() throws Exception {
 		Folder cases = fx.folder(correspondence, "Cases");
@@ -98,16 +60,8 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 		long items = items();
 
 		// Alice may delete everything in it, and the admin bypasses the permissions: the check-out stops both
-		for (Session as : List.of(aliceSession, adminSession)) {
-			User user = userOf(as);
+		for (User user : List.of(alice, admin))
 			assertRefused(TrashRules.CHECKED_OUT, () -> folderDao.deleteTree(cases.getId(), folderHistory(user)));
-			assertRefused(TrashRules.CHECKED_OUT, davRefusal(TrashRules.CHECKED_OUT),
-					() -> webdavDelete(path(cases), user, as));
-			assertCmisRefused(TrashRules.CHECKED_OUT, () -> harness.cmisFor(cases.getId(), as).deleteTree(null,
-					"fld." + cases.getId(), false));
-			assertRefused(TrashRules.CHECKED_OUT,
-					() -> harness.soapFoldersWithSessions().delete(as.getSid(), cases.getId()));
-		}
 		// From further up, the admin's delete of the whole top-level folder too
 		assertRefused(TrashRules.CHECKED_OUT,
 				() -> folderDao.deleteTree(correspondence.getId(), folderHistory(admin)));
@@ -145,14 +99,35 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 		assertEquals(List.of(held.getId()), TrashRules.get().checkedOutIn(cases.getId()));
 
 		// The permissions are checked first, so the refusal says nothing of the check-out she can't see (spec 4.2,
-		// 6.1), on the routes that check nothing of the tree themselves
+		// 6.1)
 		assertRefused(DELETE_TREE, () -> folderDao.deleteTree(cases.getId(), folderHistory(alice)));
-		assertRefused(DELETE_TREE, davRefusal(DELETE_TREE), () -> webdavDelete(path(cases), alice, aliceSession));
-		assertCmisRefused(DELETE_TREE, () -> harness.cmisFor(cases.getId(), aliceSession).deleteTree(null,
-				"fld." + cases.getId(), false));
 
 		// The admin needs no permission, and meets the check-out
 		assertRefused(TrashRules.CHECKED_OUT, () -> folderDao.deleteTree(cases.getId(), folderHistory(admin)));
+	}
+
+	@Test
+	public void testFolderDeleteChecksEveryUser() throws Exception {
+		// Alice may delete Old, but only reads Sealed inside it
+		Folder old = fx.folder(correspondence, "Old");
+		Folder sealed = fx.folder(old, "Sealed");
+		setAcl(sealed, ace(lawyers, Permission.READ));
+		awaitAsyncWork();
+
+		assertRefused(DELETE_TREE, () -> folderDao.deleteTree(old.getId(), folderHistory(alice)));
+
+		// The system user is checked as any user: it has no grant here
+		User system = UserDAO.get().findByUsername("_system");
+		assertRefused(DELETE_TREE, () -> folderDao.deleteTree(old.getId(), folderHistory(system)));
+
+		// Without a user there's nothing to check, and CE refuses the delete itself
+		assertRefused("CE's refusal", e -> {
+			assertTrue(e.toString(), e instanceof PersistenceException);
+			assertNull(e.toString(), ruleIn(e));
+		}, () -> folderDao.deleteTree(old.getId(), folderHistory(null)));
+
+		allowed(() -> folderDao.deleteTree(old.getId(), folderHistory(admin)));
+		assertNull(folderDao.findById(sealed.getId()));
 	}
 
 	@Test
@@ -172,16 +147,6 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 		// CE's deleteTree stopped here silently, having written the folder's history; now it's a refusal, admins' too
 		assertRefused(TrashRules.IMMUTABLE, () -> folderDao.deleteTree(sealedCase.getId(), folderHistory(alice)));
 		assertRefused(TrashRules.IMMUTABLE, () -> folderDao.deleteTree(sealedCase.getId(), folderHistory(admin)));
-		assertRefused(TrashRules.IMMUTABLE, davRefusal(TrashRules.IMMUTABLE),
-				() -> webdavDelete(path(sealedCase), alice, aliceSession));
-		// CMIS counts the immutable documents itself, before the hook
-		assertRefused("CMIS's own check", e -> {
-			assertTrue(e.toString(), e instanceof CmisConstraintException);
-			assertEquals("Folder %d holds immutable documents (1)".formatted(sealedCase.getId()), e.getMessage());
-		}, () -> harness.cmisFor(sealedCase.getId(), aliceSession).deleteTree(null, "fld." + sealedCase.getId(),
-				false));
-		assertRefused(TrashRules.IMMUTABLE,
-				() -> harness.soapFoldersWithSessions().delete(aliceSession.getSid(), sealedCase.getId()));
 
 		// No DELETED history for the folder, the folder live, and no Trash item
 		assertEquals(0L, (long) jdbc.queryForObject(
@@ -234,11 +199,8 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 				Permission.RENAME));
 		awaitAsyncWork();
 
-		// The DAO asks nothing, and CMIS only WRITE on the target
+		// The DAO asks nothing itself
 		assertRefused(MOVE_TREE, () -> daoMove(moving, closed, alice));
-		assertRefused(MOVE_TREE, () -> cmisMove(moving, closed));
-		// WebDAV asks ADD itself
-		assertRefused("WebDAV's ADD check", davForbidden(), () -> webdavMove(moving, closed));
 
 		allowed(() -> daoMove(moving, closed, admin));
 		assertEquals(closed.getId(), reload(moving).getParentId());
@@ -247,34 +209,6 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 		setAcl(closed, ace(lawyers, Permission.values()));
 		allowed(() -> daoMove(moving, closed, alice));
 		assertEquals(closed.getId(), reload(moving).getParentId());
-	}
-
-	@Test
-	public void testWebdavMoveThatRenamesIsChecked() throws Exception {
-		Folder moving = fx.folder(correspondence, "Moving");
-		// Bob's group reads it; Alice's has no row, so she can't see it
-		Folder hidden = fx.folder(moving, "Hidden");
-		setAcl(hidden, ace(readers(), Permission.READ));
-		awaitAsyncWork();
-
-		// A WebDAV MOVE to a new name in another folder is Alice's move, checked as any move, and a refused one
-		// renames nothing either
-		assertRefused(MOVE_TREE, () -> webdavMove(moving, documents, "Moved"));
-		assertEquals(correspondence.getId(), reload(moving).getParentId());
-		assertEquals("Moving", reload(moving).getName());
-
-		setAcl(hidden, ace(lawyers, Permission.values()));
-		allowed(() -> webdavMove(moving, documents, "Moved"));
-		assertEquals(documents.getId(), reload(moving).getParentId());
-		assertEquals("Moved", reload(moving).getName());
-		assertEquals(moving.getId(), reload(hidden).getParentId());
-		assertEquals(1L, history(moving, FolderEvent.MOVED));
-
-		// A MOVE to a new name in the same folder is a rename, as it was
-		allowed(() -> webdavMove(moving, documents, "Renamed"));
-		assertEquals(documents.getId(), reload(moving).getParentId());
-		assertEquals("Renamed", reload(moving).getName());
-		assertEquals(1L, history(moving, FolderEvent.MOVED));
 	}
 
 	@Test
@@ -299,117 +233,19 @@ public class TrashRulesTest extends AbstractRulesTestCase {
 
 	/**
 	 * A move of the folder into the target is refused to Alice with
-	 * {@code MOVE_TREE} on each route that reaches the folder listener: the
-	 * DAO, WebDAV and CMIS. The refusal is that text exactly, so it names
-	 * nothing inside.
+	 * {@code MOVE_TREE}. The refusal is that text exactly, so it names nothing
+	 * inside.
 	 */
 	private void assertMoveRefused(Folder folder, Folder target) throws Exception {
 		assertRefused(MOVE_TREE, () -> daoMove(folder, target, alice));
-		assertRefused(MOVE_TREE, () -> webdavMove(folder, target));
-		assertRefused(MOVE_TREE, () -> cmisMove(folder, target));
 	}
 
 	private void daoMove(Folder folder, Folder target, User as) throws Exception {
 		folderDao.move(folderDao.findById(folder.getId()), folderDao.findById(target.getId()), folderHistory(as));
 	}
 
-	/**
-	 * Moves as a WebDAV MOVE that keeps the name does
-	 */
-	private void webdavMove(Folder folder, Folder target) throws Exception {
-		WebdavSession session = davSession(alice, aliceSession);
-		Resource source = harness.webdav().getResource(path(folder), session);
-		Resource destination = harness.webdav().getResource(path(target), session);
-		assertNotNull(source);
-		assertNotNull(destination);
-		harness.webdav().move(source, destination, null, session);
-	}
-
-	/**
-	 * Moves as a WebDAV MOVE to a new name in the target does: CE's
-	 * {@code DavResourceImpl.move} names the source as the request does, and
-	 * passes the name too
-	 */
-	private void webdavMove(Folder folder, Folder target, String name) throws Exception {
-		WebdavSession session = davSession(alice, aliceSession);
-		Resource source = harness.webdav().getResource(path(folder), session);
-		Resource destination = harness.webdav().getResource(path(target), session);
-		assertNotNull(source);
-		assertNotNull(destination);
-		source.setName(name);
-		harness.webdav().move(source, destination, name, session);
-	}
-
-	private void cmisMove(Folder folder, Folder target) throws Exception {
-		harness.cmisFor(folder.getId(), aliceSession).moveObject(null, new Holder<>("fld." + folder.getId()),
-				"fld." + target.getId(), null);
-	}
-
-	/**
-	 * Deletes as a WebDAV DELETE does: the servlet's {@code removeMember}
-	 * checks the resource's DELETE, then the resource service deletes it
-	 */
-	private void webdavDelete(String path, User as, Session session) throws Exception {
-		WebdavSession davSession = davSession(as, session);
-		Resource resource = harness.webdav().getResource(path, davSession);
-		assertNotNull(path, resource);
-		if (!resource.isDeleteEnabled())
-			throw new DavException(403, "Delete not allowed.");
-		harness.webdav().deleteResource(resource, davSession);
-	}
-
-	private WebdavSession davSession(User as, Session session) {
-		DavSessionImpl davSession = (DavSessionImpl) harness.davSession(as);
-		davSession.putObject("sid", session.getSid());
-		return davSession;
-	}
-
-	/**
-	 * CMIS's deleteTree reports any failure as a storage error and logs why
-	 */
-	private void assertCmisRefused(String message, Route route) throws Exception {
-		try (LogCapture log = LogCapture.of(LDRepository.class)) {
-			assertRefused(message, e -> {
-				assertTrue(e.toString(), e instanceof CmisStorageException);
-				assertTrue(log.lines().toString(), log.lines().stream().anyMatch(line -> line.contains(message)));
-			}, route);
-		}
-	}
-
-	/**
-	 * WebDAV's delete turns any failure but its own refusals into a 500 with
-	 * the message
-	 */
-	private static Refusal davRefusal(String message) {
-		return e -> {
-			assertTrue(e.toString(), e instanceof DavException);
-			assertEquals(500, ((DavException) e).getErrorCode());
-			assertEquals(message, e.getMessage());
-		};
-	}
-
-	private static Refusal davForbidden() {
-		return e -> {
-			assertTrue(e.toString(), e instanceof DavException);
-			assertEquals(403, ((DavException) e).getErrorCode());
-		};
-	}
-
-	private User userOf(Session session) {
-		return session == adminSession ? admin : alice;
-	}
-
 	private Group readers() throws Exception {
 		return GroupDAO.get().findByName("readers", Tenant.DEFAULT_ID);
-	}
-
-	private String path(Folder folder) throws Exception {
-		return folderDao.computePathExtended(folder.getId());
-	}
-
-	private long history(Folder folder, FolderEvent event) {
-		return jdbc.queryForObject("select count(*) from ld_folder_history where ld_folderid = ? and ld_event = ?",
-				Long.class, folder.getId(), event.toString());
 	}
 
 	private long items() {

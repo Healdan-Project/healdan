@@ -61,7 +61,7 @@ import jakarta.servlet.http.HttpSession;
  */
 @WebFilter(urlPatterns = { "/frontend.jsp", "/mobile.jsp", "/mobile/*", "/frontend/*", "/data/*", "/wk-event",
 		"/upload", "/uploadresource", "/thumbnail", "/convertpdf/*", "/download-attachment", "/zip-export", "/stat",
-		"/log", "/avatar", "/legal", "/dashletcontent", "/webservicechart", "/echo", "/sessions/*", "/prev/legal.jsp",
+		"/log", "/avatar", "/legal", "/dashletcontent", "/echo", "/sessions/*", "/prev/legal.jsp",
 		"/prev/index.jsp", "/body.jsp", "/header.jsp", "/footer.jsp", "/detectmobile.jsp", "/releasecheck.jsp" })
 public class ClassicGateFilter implements Filter {
 

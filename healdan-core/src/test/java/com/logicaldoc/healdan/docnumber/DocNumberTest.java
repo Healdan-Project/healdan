@@ -31,18 +31,13 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanRuleException;
-import com.logicaldoc.healdan.channels.ChannelHarness;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.util.spring.Context;
-import com.logicaldoc.webservice.model.WSDocument;
-import com.logicaldoc.webservice.soap.endpoint.SoapDocumentService;
 
 /**
  * Spec §6.1–§6.3: every new document gets the next doc # from Healdan's
@@ -61,11 +56,6 @@ public class DocNumberTest extends AbstractHealdanTestCase {
 	private Folder documents;
 
 	private Folder store;
-
-	@Override
-	protected List<String> databaseScripts() {
-		return List.of("sql/logicaldoc-core.sql", "sql/logicaldoc-webservice.sql", "data.sql");
-	}
 
 	@Before
 	public void createLayout() throws Exception {
@@ -117,12 +107,14 @@ public class DocNumberTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testSuppliedCustomIdIgnored() throws Exception {
-		WSDocument document = new WSDocument();
-		document.setFolderId(documents.getId());
-		document.setFileName("rest.txt");
+		Document document = new Document();
+		document.setFolder(documents);
+		document.setTenantId(Tenant.DEFAULT_ID);
+		document.setLanguage("en");
+		document.setFileName("supplied.txt");
 		document.setCustomId("999");
-		long id = new ChannelHarness().soapDocuments()
-				.create("", document, new ByteArrayInputStream("rest".getBytes(StandardCharsets.UTF_8))).getId();
+		long id = DocumentManager.get().create(new ByteArrayInputStream("supplied".getBytes(StandardCharsets.UTF_8)),
+				document, fx.documentHistory(admin)).getDocument().getId();
 		assertEquals("1", customId(id));
 	}
 
@@ -190,28 +182,22 @@ public class DocNumberTest extends AbstractHealdanTestCase {
 
 	/**
 	 * Characterises a known gap: check-in has no Healdan hook, so a value object
-	 * carrying another document's doc # (SOAP/REST checkin and the GUI can send
-	 * one) is refused by CE's own uniqueness check, not ignored. Nothing changes.
+	 * carrying another document's doc # (the GUI can send one) is refused by CE's own uniqueness check, not ignored. Nothing changes.
 	 */
 	@Test
 	public void testCheckinWithAnotherDocumentsNumberIsRefusedByCe() throws Exception {
 		Document doc = upload("a.txt");
 		Document other = upload("b.txt");
-		Session session = SessionManager.get().newSession("admin", "admin", (com.logicaldoc.core.security.Client) null);
-		try {
-			SoapDocumentService soap = new ChannelHarness().soapDocuments();
-			soap.checkout(session.getSid(), doc.getId());
-			WSDocument vo = new WSDocument();
-			vo.setCustomId("2");
-			vo.setFolderId(documents.getId());
-			vo.setFileName("a.txt");
-			Exception e = assertThrows(Exception.class, () -> soap.checkin(session.getSid(), doc.getId(), "c",
-					"a.txt", false, vo, new ByteArrayInputStream("v2".getBytes(StandardCharsets.UTF_8))));
-			assertTrue(e.getMessage(), e.getMessage().contains("Duplicated CustomID"));
-			awaitAsyncWork();
-		} finally {
-			SessionManager.get().kill(session.getSid());
-		}
+		DocumentManager.get().checkout(doc.getId(), fx.documentHistory(admin));
+		Document vo = new Document();
+		vo.setCustomId("2");
+		vo.setFileName("a.txt");
+		Exception e = assertThrows(Exception.class,
+				() -> DocumentManager.get().checkin(doc.getId(),
+						new ByteArrayInputStream("v2".getBytes(StandardCharsets.UTF_8)), "a.txt", false, vo,
+						fx.documentHistory(admin)));
+		assertTrue(String.valueOf(e), String.valueOf(e.getMessage()).contains("Duplicated CustomID"));
+		awaitAsyncWork();
 		assertEquals("1", customId(doc.getId()));
 		assertEquals("2", customId(other.getId()));
 	}

@@ -120,7 +120,6 @@ jobs:
             BookmarksDataServletTest
             RpcPermissionTest
             RpcPermissionGapsTest
-            SoapPermissionGapsTest
             DocumentsDataServletTest
             ConvertPdfTest
             ServletUtilTest#testDownloadDocument
@@ -157,8 +156,6 @@ jobs:
             HealdanSignInButtonsTest
             FolderAclEqualityTest
             HealdanSecretsTest
-            LDRepositoryGapsTest
-            ResourceServiceImplTest#testMoveFolder
             LDAuthenticationProviderLogTest
             OrderedPropertiesLineBreaksTest
             LogDownloadSecretsTest

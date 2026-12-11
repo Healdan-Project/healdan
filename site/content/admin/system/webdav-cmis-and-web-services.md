@@ -5,7 +5,8 @@ weight: 5
 
 Since December 2026, Healdan has no WebDAV, no CMIS and none of LogicalDOC's web services. LogicalDOC's SOAP services
 went first, in November 2026, and its REST web services, WebDAV and CMIS followed. The apps and Healdan's own
-[API](../../../developer/api/) are the ways in now.
+[API](../../../developer/api/) are the ways in now. Healdan no longer includes their code at all: nothing of them
+is installed with it.
 
 ## What Their Addresses Answer
 
@@ -36,10 +37,11 @@ web services were the last way anyone else had.
 
 ## In the Classic Interface
 
-**Administration → Settings → Protocols** is still there while administrators can open the Classic Interface, with
-**Enabled** cleared on each of its tabs. Ticking one does nothing: the addresses answer `404` whatever it says, and
-Healdan clears it again at the next start. The **API Calls** report, under **Administration → Reports**, lists only the
-calls recorded before the web services went.
+**Administration → Settings → Protocols** is still there while administrators can open the Classic Interface, but it
+has no switch for any of the three: its web services panel says the feature is disabled, and it shows no WebDAV or
+CMIS tab. The **API Calls** report, under **Administration → Reports**, lists only the
+calls recorded before the web services went. A server installed since they went has no such record, so the report
+has nothing to list there.
 
 ## Settings Healdan Sets at Every Start
 
@@ -47,7 +49,7 @@ Healdan sets these of LogicalDOC's settings at every start, whatever `context.pr
 
 | Setting | Healdan sets it to | So that |
 |---|---|---|
-| `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | the **Protocols** screen says what's true |
+| `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | LogicalDOC's code that reads them finds what's true |
 | `default.anonymous.enabled`, any other tenant's `anonymous.enabled`, and a bare `anonymous.enabled` | `false` | nobody signs in anonymously. An old link that signed in anonymously goes to the sign-in page |
 | `security.geolocation.enabled` | `false` | LogicalDOC doesn't look up where a sign-in came from |
 | `default.history.events` | `all` | LogicalDOC's history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it. The Classic Interface's **Administration → Settings → Auditing** can still narrow it, until the next start puts it back, and the Audit Trail misses what isn't recorded meanwhile |

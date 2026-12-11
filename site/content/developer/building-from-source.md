@@ -11,8 +11,9 @@ builds it for you. This page is for working on the code.
 - **JDK 25.** It's the JDK the `Dockerfile`'s `MAVEN_IMAGE` and `TOMCAT_IMAGE` name. CI's `build` check reads it
   from there, and fails if the two differ.
 - **Maven 3.9 or newer.**
-- **Healdan's Maven settings.** The build uses Maven Central, Healdan's copies of LogicalDOC's artifacts and
-  Alfresco's Jakarta build of OpenCMIS, and Terracotta's statistics library and its parent POM.
+- **Healdan's Maven settings.** The build uses Maven Central, Healdan's copies of LogicalDOC's artifacts, and
+  Terracotta's statistics library and its parent POM. (Healdan's copies include Alfresco's Jakarta build of
+  OpenCMIS, which only `logicaldoc-cmis` uses, a module the build leaves out.)
   `docker/maven-settings.xml` sends unused repositories from upstream's POMs to Central. CI and the Docker build
   copy it to `~/.m2/settings.xml`. For local builds, copy it there or pass `-s docker/maven-settings.xml` from
   the repository root.
@@ -205,4 +206,8 @@ jdbc.url=jdbc:postgresql://localhost:5432/logicaldoc?logServerErrorDetail=false
 
 - `logicaldoc-parent` is a module of the build, and the root POM inherits from it, so dependency and plugin
   versions live there. Its `source.level` sets the Java language level. The GWT client compiles at level 17.
-- `logicaldoc-webservicesamples` and `logicaldoc-webserviceclient` aren't part of the build.
+- `logicaldoc-webservicesamples` and `logicaldoc-webserviceclient` aren't part of the build. Nor are
+  `logicaldoc-webservice`, `logicaldoc-webservicedoc`, `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android`
+  and `logicaldoc-ios`: Healdan has no WebDAV, CMIS or LogicalDOC web services, and their folders stay only so that
+  merges from upstream don't conflict (see
+  [WebDAV, CMIS and the Web Services, Removed](../how-healdan-extends-logicaldoc/#webdav-cmis-and-the-web-services-removed)).
