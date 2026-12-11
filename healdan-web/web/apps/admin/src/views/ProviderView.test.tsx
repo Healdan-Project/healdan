@@ -458,7 +458,7 @@ describe("A provider's Linked People", () => {
     await userEvent.click(within(grid()).getByRole('button', { name: 'Unlink Helen Ashcombe…' }))
     const question = await screen.findByRole('alertdialog', { name: 'Unlink Helen Ashcombe from Authentik?' })
     expect(question.textContent).toContain('Helen Ashcombe will sign in with a password from now on.')
-    expect(question.textContent).toContain('Healdan emails a temporary password to their email address, signs out the devices they use and removes their API keys. Their documents and groups stay as they are.')
+    expect(question.textContent).toContain('Healdan emails a temporary password to their email address and signs out the devices they use. Their documents and groups stay as they are.')
     await expectNoAxeViolations(view.baseElement)
     await userEvent.click(within(question).getByRole('button', { name: 'Unlink' }))
     const shown = await screen.findByRole('dialog', { name: 'Helen Ashcombe Is Unlinked' })

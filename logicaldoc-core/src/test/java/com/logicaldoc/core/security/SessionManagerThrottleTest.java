@@ -4,6 +4,7 @@
 package com.logicaldoc.core.security;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -363,54 +364,40 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 		assertNotNull(signIn("admin", "admin", server));
 	}
 
+	// Healdan has no API keys (issue #390): one LogicalDOC's API Keys screen made never signs in, alone, beside the
+	// right password or as another account, and nor does anything else in a key's form. It isn't counted
 	@Test
-	public void testApiKeyIgnoresTheUsernameBlock() throws Exception {
+	public void testApiKeyNeverSignsIn() throws Exception {
 		ApiKey key = new ApiKey(4L, "AuthorKey");
 		ApiKeyDAO.get().store(key);
-		for (int i = 0; i < 5; i++)
-			fail("author", outside);
+		String made = key.getDecodedKey();
+		String refusal = HealdanThrottle.ApiKeyRefusedException.MESSAGE;
 
-		Session session = SessionManager.get().newSession(key.getDecodedKey(), outside);
-		assertNotNull(session);
-		assertEquals("author", session.getUsername());
-	}
+		for (int i = 0; i < 25; i++) {
+			com.logicaldoc.core.security.authentication.AuthenticationException e = assertThrows(
+					com.logicaldoc.core.security.authentication.AuthenticationException.class,
+					() -> SessionManager.get().newSession(made, outside));
+			assertEquals(refusal, e.getMessage());
+			assertFalse(e.mustRecordFailure());
+		}
+		assertEquals(refusal, assertThrows(com.logicaldoc.core.security.authentication.AuthenticationException.class,
+				() -> SessionManager.get().newSession("author", PASSWORD, made, outside)).getMessage());
+		assertEquals(refusal, assertThrows(com.logicaldoc.core.security.authentication.AuthenticationException.class,
+				() -> SessionManager.get().newSession(made + ">admin", outside)).getMessage());
+		assertEquals(refusal, assertThrows(com.logicaldoc.core.security.authentication.AuthenticationException.class,
+				() -> SessionManager.get().newSession("ld-0123456789abcdef0123456789abcdef", outside)).getMessage());
 
-	@Test
-	public void testKeySessionDoesNotClear() throws Exception {
-		ApiKey key = new ApiKey(4L, "AuthorKey");
-		ApiKeyDAO.get().store(key);
-		for (int i = 0; i < 4; i++)
-			fail("author", outside);
+		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_IP + outside.getAddress()));
+		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_USERNAME + "author"));
+		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(made)));
+		assertEquals(0, SessionManager.get().countOpened("author"));
+		// The address isn't blocked, and the password signs in as before
+		assertNotNull(signIn("author", PASSWORD, outside));
 
-		assertNotNull(SessionManager.get().newSession(key.getDecodedKey(), outside));
-		fail("author", outside);
-
-		assertThrows(UsernameBlockedException.class, () -> signIn("author", PASSWORD, outside));
-	}
-
-	// A key sign-in has no account, so it never reads the count of a username typed as "null"
-	@Test
-	public void testKeySignInIgnoresAUsernameCalledNull() throws Exception {
-		ApiKey key = new ApiKey(4L, "AuthorKey");
-		ApiKeyDAO.get().store(key);
-		for (int i = 0; i < 5; i++)
-			failAny("null", outside);
-
-		assertNotNull(SessionManager.get().newSession(key.getDecodedKey(), outside));
-	}
-
-	// With a key the chain can sign in without the password, so such a sign-in never clears the counts
-	@Test
-	public void testSignInWithAKeyDoesNotClear() throws Exception {
-		ApiKey key = new ApiKey(4L, "AuthorKey");
-		ApiKeyDAO.get().store(key);
-		for (int i = 0; i < 4; i++)
-			fail("author", outside);
-
-		assertNotNull(SessionManager.get().newSession("author", "wrong", key.getDecodedKey(), outside));
-		fail("author", outside);
-
-		assertThrows(UsernameBlockedException.class, () -> signIn("author", PASSWORD, outside));
+		// Refused with the throttle off too: it's no limit
+		Context.get().getConfig().setProperty("throttle.enabled", "false");
+		assertEquals(refusal, assertThrows(com.logicaldoc.core.security.authentication.AuthenticationException.class,
+				() -> SessionManager.get().newSession(made, outside)).getMessage());
 	}
 
 	@Test
@@ -532,12 +519,12 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 		assertEquals("&lt;img src=x onerror=alert(1) &amp;", body(alerts.get(0)));
 	}
 
-	// ld_sequence never holds a key: its counter is named after the key's SHA-256, as ld_apikey stores it
+	// ld_sequence never holds a key a sign-in carried: its counter is named after the key's SHA-256
 	@Test
 	public void testKeyCounterIsNamedByTheKeysDigest() throws Exception {
-		String key = "ld-0123456789abcdef0123456789abcdef";
+		String key = "0123456789abcdef0123456789abcdef";
 		assertThrows(com.logicaldoc.core.security.authentication.AuthenticationException.class,
-				() -> SessionManager.get().newSession(key, outside));
+				() -> SessionManager.get().newSession("author", "wrong", key, outside));
 
 		assertEquals(-1L, count(LoginThrottle.LOGINFAIL_APIKEY + key));
 		assertEquals(1L, count(LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key)));
@@ -547,12 +534,13 @@ public class SessionManagerThrottleTest extends AbstractCoreTestCase {
 	public void testRepeatedWrongKeyIsBlocked() throws Exception {
 		Context.get().getConfig().setProperty("throttle.apikey.max", "3");
 		Context.get().getConfig().setProperty("throttle.apikey.wait", "15");
-		String key = "ld-0123456789abcdef0123456789abcdef";
+		String key = "0123456789abcdef0123456789abcdef";
 		for (int i = 0; i < 3; i++)
 			assertThrows(com.logicaldoc.core.security.authentication.AuthenticationException.class,
-					() -> SessionManager.get().newSession(key, outside));
+					() -> SessionManager.get().newSession("author", "wrong", key, outside));
 
-		assertThrows(ApiKeyBlockedException.class, () -> SessionManager.get().newSession(key, outside));
+		assertThrows(ApiKeyBlockedException.class,
+				() -> SessionManager.get().newSession("author", "wrong", key, outside));
 		// Never the key itself, which the alert's email would carry
 		assertEquals(List.of("alert:::unknown"), awaitAlerts(1));
 	}

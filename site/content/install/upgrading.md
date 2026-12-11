@@ -446,6 +446,21 @@ LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin ap
 groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
 nothing to do by hand.
 
+## LogicalDOC's API Keys, Gone
+
+Healdan has no API keys. LogicalDOC's, made under **Security → API Keys**, signed an account in with no password and
+outlasted a password change. They opened LogicalDOC's web services, which went in December 2026, and still opened a
+session on LogicalDOC's own pages. From this upgrade:
+
+- **No key signs in,** on any route, whoever's account it was made for. A request that carries one is refused, and
+  isn't counted by the [sign-in throttle](../../admin/healdan-settings/#the-sign-in-throttle).
+- **The keys there were are deleted,** at the first start.
+- **A script that used one** signs in to Healdan's [API](../../developer/api/) with a password instead, and keeps the
+  device token it's given.
+- **The Classic Interface still shows its API Keys screen** to administrators. A key made there never signs in.
+- **The sign-in throttle's alert no longer has a line for a key.** If you changed the email's wording on the Admin
+  app's [Email Messages](../../admin/settings/email-messages/), yours is kept as it is.
+
 ## Document Passwords Are Taken Off
 
 Healdan doesn't protect documents with a password, and has refused to give a document one since December 2026. A

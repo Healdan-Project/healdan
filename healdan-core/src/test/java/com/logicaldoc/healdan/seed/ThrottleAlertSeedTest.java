@@ -119,4 +119,38 @@ public class ThrottleAlertSeedTest extends AbstractHealdanTestCase {
 		assertEquals(1, bodies.size());
 		assertTrue(bodies.get(0), bodies.get(0).contains("Username: <b>author</b>"));
 	}
+
+	// The API key's line is gone from the body the first step wrote (issue #390): on a fresh database, and on one that
+	// had it
+	@Test
+	public void testTheKeyLineIsTakenOut() throws Exception {
+		assertEquals(ThrottleAlertKeyLineSeed.BODY, template().getBody());
+		assertFalse(template().getBody().contains("suspectedApiKey"));
+
+		MessageTemplate template = template();
+		MessageTemplateDAO.get().initialize(template);
+		template.setBody(ThrottleAlertSeed.BODY);
+		MessageTemplateDAO.get().store(template);
+		assertTrue(template().getBody().contains("suspectedApiKey"));
+		jdbc().update("delete from hd_setting where name = 'seed.throttle-alert-no-apikey'");
+
+		Context.get(SeedRunner.class).runPending();
+
+		assertEquals(ThrottleAlertKeyLineSeed.BODY, template().getBody());
+	}
+
+	// A body an administrator edited is theirs
+	@Test
+	public void testAnEditedBodyKeepsItsKeyLine() throws Exception {
+		String edited = "Blocked.<br/>" + ThrottleAlertSeed.BODY;
+		MessageTemplate template = template();
+		MessageTemplateDAO.get().initialize(template);
+		template.setBody(edited);
+		MessageTemplateDAO.get().store(template);
+		jdbc().update("delete from hd_setting where name = 'seed.throttle-alert-no-apikey'");
+
+		Context.get(SeedRunner.class).runPending();
+
+		assertEquals(edited, template().getBody());
+	}
 }

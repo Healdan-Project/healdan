@@ -45,7 +45,7 @@ export function unlinked(queryClient: QueryClient, ids: number[]): void {
 /**
  * Unlink (spec 7.2), on a provider's Linked People and a person's page: asks first, naming the person and the provider,
  * and says what happens (they sign in with a password from now on, a temporary password is emailed to their address,
- * the devices they use are signed out and their API keys removed, and their documents and groups stay). Where the email
+ * the devices they use are signed out, and their documents and groups stay). Where the email
  * couldn't be sent, the temporary password is shown once, as Reset Password shows one, in a dialog only Done closes; it
  * lives only in this dialog's state. A refusal stays in the question, in the rule's words or the catalogue's.
  */

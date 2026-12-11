@@ -156,8 +156,6 @@ alone:
 - **It has no password,** on any route. Healdan removes it when the account is linked or made, and refuses to store
   one afterwards, so no password signs it in: not the sign-in page's form, nor a program's sign-in to the
   [API](../../developer/api/). A script that signs in with a password needs an account that isn't linked.
-- **It can't use LogicalDOC's API keys.** Linking an account deletes the keys it had and closes the sessions they
-  opened, and a key made afterwards, under the person icon's **Security → API Keys**, never signs in.
 
 Unlinking an account gives it a password again. [Known Limitations](../known-limitations/) lists these and the other
 limits of provider sign-in, and the Admin Guide's [What Linking Changes](../../admin/sign-in/#what-linking-changes)

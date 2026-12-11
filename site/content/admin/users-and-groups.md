@@ -45,7 +45,7 @@ The list can also show **First Name**, **Last Name** and **Email**: tick them wi
 [Columns](../the-admin-app/#columns)).
 
 **Last Sign-In counts a device's sign-ins too.** It's when a session was last opened for the person, however they
-signed in: the sign-in page, a sign-in provider or an API key, or a device such as Healdan Helper, which opens
+signed in: the sign-in page or a sign-in provider, or a device such as Healdan Helper, which opens
 a new session whenever its last one has timed out. So someone whose helper is in steady use has a recent Last Sign-In
 even if they haven't typed their password for weeks. **Never** is an account nobody has signed in to yet, such as one
 New User has just made.
@@ -260,11 +260,6 @@ A reset signs them out everywhere, as [Sign Out Everywhere](#sign-out-everywhere
 is signed out, and every session they opened is closed, as a reset is often because the account may be in someone
 else's hands. It also lifts a [sign-in block](#clear-sign-in-block) on their username, as any new password does.
 
-A reset doesn't delete their LogicalDOC API keys: a key they made signs in again once they've chosen their new
-password, until it's deleted, and only they can delete it. Have them delete any key they don't recognise, as
-[Device Sign-Ins](../healdan-settings/#device-sign-ins) says for a lost device. See
-[Known Limitations](../../install/known-limitations/).
-
 - **An account that signs in through a provider** has no password in Healdan, so its page doesn't offer
   **Reset Password**, and Healdan refuses a reset for it. Use [Sign Out Everywhere](#sign-out-everywhere) to sign it
   out, or [Unlink](#unlink) to make it a password account.
@@ -277,8 +272,8 @@ password, until it's deleted, and only they can delete it. Have them delete any 
 
 **Unlink from Authentik…**, on the page of someone who signs in through a provider (Authentik here), makes theirs a
 password account. It asks first, "Unlink Ann Lee from Authentik?", and says what happens: they sign in with a
-password from now on; Healdan emails a temporary password to their address, signs out the devices they use and
-removes their API keys; and their documents and groups stay as they are. If the password can't be emailed, it's shown
+password from now on; Healdan emails a temporary password to their address and signs out the devices they
+use; and their documents and groups stay as they are. If the password can't be emailed, it's shown
 once, as Reset Password shows one, and only **Done** closes it. Their page then shows a password account, with
 **Reset Password** where **Unlink** was. Unlinking keeps the account, its documents and its groups, and the link as a
 record; the provider's **Linked People** tab unlinks people too, one at a time or everyone at once. See the
@@ -288,14 +283,12 @@ Sign-In page's [Unlinking](../sign-in/#unlinking).
 
 **Sign Out Everywhere** signs the person out of everything at once, after asking, "Sign Ann Lee Out Everywhere?":
 every device signed in as them is signed out, and every session they opened is closed, however it was opened: the web
-page's, the Classic Interface's, an API key's or a device's, and one they opened in another account's name,
+page's, the Classic Interface's or a device's, and one they opened in another account's name,
 as an [allowed impersonator](../../user/getting-started/your-profile-and-password/#allowed-impersonators). Each app and
 device is signed out at its next request. Healdan then says what it did, as "Signed Ann Lee out: 2 sessions closed, 1
 device signed out", or "Ann Lee was signed in nowhere".
 
-It changes nothing else: they can sign in again straight away, with the same password or through their provider, and
-a LogicalDOC API key they made still signs in, until it's deleted (see
-[Known Limitations](../../install/known-limitations/)). To keep them out, [disable](#disable-and-enable) them, or
+It changes nothing else: they can sign in again straight away, with the same password or through their provider. To keep them out, [disable](#disable-and-enable) them, or
 [reset their password](#reset-password) if someone else may know it.
 
 Signing yourself out this way is allowed: the question says it signs you out here too, and the Admin app then shows

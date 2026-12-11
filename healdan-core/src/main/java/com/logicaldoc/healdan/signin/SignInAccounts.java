@@ -24,7 +24,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.Tenant;
-import com.logicaldoc.core.security.apikey.ApiKeyDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserEvent;
@@ -59,15 +58,12 @@ import com.logicaldoc.util.spring.Context;
  * closed first, as it records only that (controller's ruling R8(b)).
  * <p>
  * Making an account a provider account, by linking it or by finding a linked
- * one with another source or a password, deletes its LogicalDOC API keys
- * (owner, 2026-11-01): a key signs in with no password, so it would skip the
- * provider. CE's {@code HealdanThrottle} refuses any key made for it
- * afterwards. Once the transaction commits, every open CE session of the
- * account on this node is closed, and every session its keys opened (ruling
- * R31): one opened with its old password, or by another account's key
- * impersonating it ({@code <bob's key>>jane}, which CE's {@code X-API-KEY}
- * lookup goes on finding by the key's hash), would outlive what opened it.
- * The provider sign-in's own session opens after the decision, so it stays.
+ * one with another source or a password, closes every open CE session of the
+ * account on this node once the transaction commits, and every one it opened
+ * as another account (rulings R31, P4-R35): one opened with its old password
+ * would outlive what opened it. The provider sign-in's own session opens after
+ * the decision, so it stays. No LogicalDOC API key is a way round the
+ * provider: CE's {@code HealdanThrottle} refuses every one (issue #390).
  * <p>
  * {@link SignInAdmin}'s unlinking runs under the same locks
  * ({@link #lockedOnce}), so it can't land in the middle of a decision for the
@@ -308,7 +304,7 @@ public class SignInAccounts {
 			UserDAO.get().store(user, history("Updated from the sign-in provider " + p.id()));
 		// It wasn't a provider account, so its keys, its password or an impersonator may have signed it in
 		if (converting)
-			becomesProviderAccount(user, p, journal);
+			becomesProviderAccount(user, journal);
 		journal.changes(p, user, changes);
 
 		link.setLastSignIn(new Date());
@@ -334,7 +330,7 @@ public class SignInAccounts {
 
 		journal.info("Linked the account {} to the sign-in provider {}, by its email", printable(user.getUsername()),
 				p.id());
-		becomesProviderAccount(user, p, journal);
+		becomesProviderAccount(user, journal);
 		if (hadImpersonators)
 			journal.info("The account {} no longer lets other accounts impersonate it, as it's a provider account",
 					printable(user.getUsername()));
@@ -414,102 +410,42 @@ public class SignInAccounts {
 		if (changed || !changes.isEmpty())
 			UserDAO.get().store(user, history("Updated from the sign-in provider " + p.id()));
 		if (converting)
-			becomesProviderAccount(user, p, journal);
+			becomesProviderAccount(user, journal);
 		journal.changes(p, user, changes);
 		return true;
 	}
 
-	private static String signsInThrough(SignInProvider p) {
-		return "as it signs in through the sign-in provider " + p.id();
-	}
-
 	/**
 	 * What making an account a provider account ends besides its password and
-	 * impersonators: its LogicalDOC API keys, as {@link #deleteApiKeys} deletes
-	 * them, and, once the transaction commits, every open CE session of the
-	 * account on this node, every one it opened as another account, and the
-	 * sessions its keys opened (rulings R31, P4-R35).
+	 * impersonators: once the transaction commits, every open CE session of
+	 * the account on this node, and every one it opened as another account
+	 * (rulings R31, P4-R35).
 	 */
-	private static void becomesProviderAccount(User user, SignInProvider p, Journal journal)
-			throws PersistenceException {
-		Set<String> deleted = deleteKeys(user, signsInThrough(p), journal);
+	private static void becomesProviderAccount(User user, Journal journal) {
 		long userId = user.getId();
 		String username = user.getUsername();
-		journal.afterCommit(() -> closeSessions(deleted, userId, username));
+		journal.afterCommit(() -> closeSessions(userId, username));
 	}
 
 	/**
-	 * Deletes the account's LogicalDOC API keys, the way CE's own user delete
-	 * does: when it's a provider account from now on (owner, 2026-11-01), and
-	 * when it was unlinked, as a key made while it was linked never signed in
-	 * and would start to (ruling R17). Every row goes, the ones deleted in the
-	 * web page included, which CE keeps marked deleted; the line logged counts
-	 * the others, the ones its API Keys screen listed. Never a key:
-	 * {@code ld_apikey} holds only their SHA-256.
-	 * <p>
-	 * Once the transaction commits, the open CE sessions the keys opened are
-	 * closed too, as CE's {@code X-API-KEY} lookup finds a session by its key's
-	 * hash ({@code SessionManager.getSessionFromApiKey}) and would go on
-	 * finding them after the keys went.
+	 * Closes this node's open CE sessions of the account, and every one it
+	 * opened as another account ({@link PersonSessions#close}). It never
+	 * throws: a failure here is logged, and the decision, already committed,
+	 * stands.
 	 *
-	 * @param user the account
-	 * @param why why they go, for the line logged, such as {@code as it signs
-	 *        in through the sign-in provider entra}
-	 * @param journal the transaction's journal
-	 */
-	static void deleteApiKeys(User user, String why, Journal journal) throws PersistenceException {
-		Set<String> deleted = deleteKeys(user, why, journal);
-		if (deleted.isEmpty())
-			return;
-		String username = user.getUsername();
-		journal.afterCommit(() -> closeSessions(deleted, null, username));
-	}
-
-	/**
-	 * @return the hashes of the keys deleted, which every row of the account's
-	 *         was; empty if it had none
-	 */
-	private static Set<String> deleteKeys(User user, String why, Journal journal) throws PersistenceException {
-		ApiKeyDAO keys = ApiKeyDAO.get();
-		Map<String, Object> account = Map.of("userId", user.getId());
-		List<String> hashes = keys.queryForList("select ld_key from ld_apikey where ld_userid = :userId", account,
-				String.class, null);
-		if (hashes.isEmpty())
-			return Set.of();
-		int listed = keys.queryForInt("select count(*) from ld_apikey where ld_userid = :userId and ld_deleted = 0",
-				account);
-		keys.jdbcUpdate("delete from ld_apikey where ld_userid = :userId", account);
-
-		if (listed > 0)
-			journal.info("Deleted the {} LogicalDOC API {} of the account {}, {}", listed, listed == 1 ? "key" : "keys",
-					printable(user.getUsername()), why);
-		return Set.copyOf(hashes);
-	}
-
-	/**
-	 * Closes this node's open CE sessions that one of the keys opened, and,
-	 * given an account, every one of its own and every one it opened as
-	 * another account ({@link PersonSessions#close}). It never throws: a
-	 * failure here is logged, and the decision, already committed, stands.
-	 *
-	 * @param hashes the SHA-256 of the keys deleted, possibly none
-	 * @param userId the account whose sessions all close, or null for only the
-	 *        keys' sessions
+	 * @param userId the account
 	 * @param stored the account's username, as stored
 	 */
-	private static void closeSessions(Set<String> hashes, Long userId, String stored) {
-		PersonSessions.Closed result = PersonSessions.close(userId, userId != null ? stored : null, hashes);
+	private static void closeSessions(long userId, String stored) {
+		PersonSessions.Closed result = PersonSessions.close(userId, stored);
 		String username = printable(stored);
 		int closed = result.closed();
-		String sessions = closed == 1 ? "session" : "sessions";
-		if (closed > 0 && userId != null)
-			log.info("Closed {} {} of the account {}, or opened with its deleted API keys, as it signs in through a "
-					+ "provider now", closed, sessions, username);
-		else if (closed > 0)
-			log.info("Closed {} {} opened with the deleted API keys of the account {}", closed, sessions, username);
+		if (closed > 0)
+			log.info("Closed {} {} of the account {}, as it signs in through a provider now", closed,
+					closed == 1 ? "session" : "sessions", username);
 		if (result.failed() > 0)
-			log.warn("Couldn't check or close {} of the sessions of the account {} or opened with its deleted API "
-					+ "keys; an administrator can kill them in the Sessions list", result.failed(), username);
+			log.warn("Couldn't check or close {} of the sessions of the account {}; an administrator can kill them "
+					+ "in the Sessions list", result.failed(), username);
 	}
 
 	/** Marks a link whose account is gone unlinked now, by nobody */

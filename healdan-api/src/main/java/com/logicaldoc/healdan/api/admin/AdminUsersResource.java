@@ -323,8 +323,7 @@ public class AdminUsersResource {
 
 	/**
 	 * Unlinks the person from their sign-in provider, as the provider's Linked People tab does: they sign in with a
-	 * temporary password from now on, emailed when outgoing email is set up, their devices are signed out and their
-	 * API keys removed. It's {@code SignInAdministration}'s, recorded in the Sign-In area. Checks, in order: the
+	 * temporary password from now on, emailed when outgoing email is set up, and their devices are signed out. It's {@code SignInAdministration}'s, recorded in the Sign-In area. Checks, in order: the
 	 * person ({@code 404}), then whether they're linked ({@code 409 not-linked}).
 	 *
 	 * @param id a person

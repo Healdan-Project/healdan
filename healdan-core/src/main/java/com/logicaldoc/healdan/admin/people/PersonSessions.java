@@ -3,21 +3,16 @@
 
 package com.logicaldoc.healdan.admin.people;
 
-import java.security.NoSuchAlgorithmException;
-import java.util.Objects;
-import java.util.Set;
 
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
-import com.logicaldoc.util.crypt.Encrypter;
 
 /**
  * Closes a person's open LogicalDOC sessions on this node: the web page's, the Classic Interface's and those a device
- * token or an API key opened, whether they signed in as themselves or as another account that lets them act as it
+ * token opened, whether they signed in as themselves or as another account that lets them act as it
  * ({@code carol>bob}). Disable, Reset Password and Sign Out Everywhere close them once their change has committed, and
  * so does linking an account to a sign-in provider ({@code SignInAccounts}).
  * <p>
@@ -63,7 +58,7 @@ public final class PersonSessions {
 	 * @return how many sessions it closed
 	 */
 	public static int closeAllBut(long userId, String username, String keptSid) {
-		Closed closed = close(userId, username, Set.of(), keptSid);
+		Closed closed = close(userId, username, keptSid);
 		if (closed.failed() > 0)
 			log.warn("Couldn't check or close {} of the sessions of account {}; an administrator can kill them in the "
 					+ "Sessions list", closed.failed(), userId);
@@ -71,39 +66,33 @@ public final class PersonSessions {
 	}
 
 	/**
-	 * Closes this node's open sessions that one of the keys opened, and, given an account, every one of its own and
-	 * every one it opened as another account. LogicalDOC's pool keeps each session's key as it was given, so a session
-	 * is matched by the part before an impersonation's {@code >}, as its chain reads it: {@code <key>>bob} opens a
-	 * session as {@code bob} with the key's owner as the impersonator. A session opened as another account names the
-	 * account that opened it by its username, as stored. Each session is checked and closed on its own, so one that
+	 * Closes every open session of the account on this node and every one it opened as another account, as
+	 * {@link #closeAll} does, and says how many it couldn't check or close. A session opened as another account names
+	 * the account that opened it by its username, as stored. Each session is checked and closed on its own, so one that
 	 * fails doesn't keep the others open. It never throws.
 	 *
-	 * @param userId the account whose sessions all close, or null for only the keys' sessions
-	 * @param username the username, as stored, of the account whose sessions as another account close too; null for
-	 *        none
-	 * @param hashes the SHA-256 of keys whose sessions close, possibly none
+	 * @param userId the account's id
+	 * @param username the account's username, as stored
 	 * @return how many it closed, and how many it couldn't check or close
 	 */
-	public static Closed close(Long userId, String username, Set<String> hashes) {
-		return close(userId, username, hashes, null);
+	public static Closed close(long userId, String username) {
+		return close(userId, username, null);
 	}
 
-	private static Closed close(Long userId, String username, Set<String> hashes, String keptSid) {
-		Objects.requireNonNull(hashes, "hashes");
+	private static Closed close(Long userId, String username, String keptSid) {
 		int closed = 0;
 		int failed = 0;
 		try {
 			SessionManager sessions = SessionManager.get();
-			// newSession holds this lock while it signs in, so a sign-in that read the account or its key before the
-			// commit has its session in the pool by now, and one that starts later finds the password or key gone.
+			// newSession holds this lock while it signs in, so a sign-in that read the account before the
+			// commit has its session in the pool by now, and one that starts later finds the password gone.
 			// Healdan never decides a sign-in inside newSession, so a caller's lock, held here, is never taken the
 			// other way round.
 			synchronized (sessions) {
 				for (Session session : sessions.getSessions()) {
 					try {
 						if (session.isOpen() && !session.getSid().equals(keptSid)
-								&& (accounts(session, userId) || openedAsAnother(session, username)
-										|| openedWith(session, hashes))) {
+								&& (accounts(session, userId) || openedAsAnother(session, username))) {
 							sessions.kill(session.getSid());
 							closed++;
 						}
@@ -128,27 +117,5 @@ public final class PersonSessions {
 	/** Whether the account opened the session as another account: the session names it as its impersonator */
 	private static boolean openedAsAnother(Session session, String username) {
 		return username != null && username.equals(session.getImpersonator());
-	}
-
-	/**
-	 * Whether one of the keys opened the session. A session opened with a password has no key, neither as given nor
-	 * hashed, so it's never one.
-	 */
-	private static boolean openedWith(Session session, Set<String> hashes) {
-		if (hashes.isEmpty())
-			return false;
-		String key = session.getDecodedKey();
-		if (key == null) {
-			// The set refuses to look a null up
-			String hash = session.getKey();
-			return hash != null && hashes.contains(hash);
-		}
-		if (key.contains(">"))
-			key = StringUtils.substringBefore(key, ">").trim();
-		try {
-			return hashes.contains(Encrypter.encodeSHA256(key));
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 }

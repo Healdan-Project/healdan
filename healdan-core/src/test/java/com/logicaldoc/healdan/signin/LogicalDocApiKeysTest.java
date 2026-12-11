@@ -58,15 +58,14 @@ import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
 
 /**
- * LogicalDOC's {@code ld-} API keys on provider accounts (owner, 2026-11-01:
- * "Delete on link, refuse"). A key signs an account in with no password, so it
- * would be a second way into a provider account that skips the provider (M4
- * spec section 2.3). Linking deletes the account's keys and ends the sessions
- * they opened, and CE's sign-in refuses a key of a provider account on every
- * route: {@code X-API-KEY} through {@code SessionFilter}, and a Basic or form
- * sign-in carrying a key. Accounts that aren't linked keep theirs.
+ * LogicalDOC's {@code ld-} API keys, which Healdan doesn't have (issue #390;
+ * owner, 2026-12-11). A key signed an account in with no password, past a
+ * sign-in provider too. CE's sign-in refuses every one on every route:
+ * {@code X-API-KEY} through {@code SessionFilter}, and a Basic or form sign-in
+ * carrying a key, whoever's account it was made for. And what linking an
+ * account to a provider closes: every session of the account (ruling R31).
  */
-public class ProviderApiKeysTest extends AbstractHealdanTestCase {
+public class LogicalDocApiKeysTest extends AbstractHealdanTestCase {
 
 	private static final String ENTRA_ISSUER = "https://login.microsoftonline.com/t1/v2.0";
 
@@ -147,11 +146,8 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		return jdbc().queryForObject("select count(*) from ld_sequence where ld_name like ?", Integer.class, like);
 	}
 
-	/** What a refusal says: the key's label, never the key */
-	private static String refusal(String key) throws Exception {
-		return "The API key " + ApiKeyDAO.get().findByKey(key).getLabel()
-				+ " belongs to an account that signs in through a provider";
-	}
+	/** What a refusal says, never with the key */
+	private static final String REFUSAL = "Healdan doesn't sign in with LogicalDOC's API keys";
 
 	private static MockHttpServletRequest request(String apiKey) {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/services/rest/document/getDocument");
@@ -187,53 +183,10 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		return authentication;
 	}
 
-	@Test
-	public void testLinkingDeletesTheKeys() throws Exception {
-		String script = key(jane, "Script");
-		String backup = key(jane, "Backup");
-		Session session = SessionManager.get().newSession(script, client);
-		assertEquals("jane", session.getUsername());
-		// CE's X-API-KEY lookup finds the session from the key, on every route behind the session filter
-		assertEquals(session.getSid(), SessionManager.get().getSessionId(request(script)));
-		String bobs = key(bob, "Bob's");
-		Session bobsSession = SessionManager.get().newSession(bobs, client);
-		// A session opened with a password has no key at all, and there's nearly always one open
-		Session bobsPasswordSession = SessionManager.get().newSession("bob", HealdanFixtures.PASSWORD, client);
-		assertNull(bobsPasswordSession.getKey());
-
-		try (LogCapture logs = LogCapture.of(SignInAccounts.class)) {
-			link();
-
-			assertTrue(String.join("\n", logs.lines()), logs.lines().stream().anyMatch(line -> line.startsWith("INFO ")
-					&& line.contains("2 ") && line.contains("API keys") && line.contains("jane")
-					&& line.contains("entra")));
-			assertTrue(String.join("\n", logs.lines()), logs.lines().stream()
-					.anyMatch(line -> line.startsWith("INFO ") && line.contains("1 ") && line.contains("session")));
-			assertFalse(String.join("\n", logs.lines()),
-					logs.lines().stream().anyMatch(line -> line.startsWith("WARN ") && line.contains("Couldn't")));
-		}
-
-		assertEquals(0, keys(jane));
-		assertFalse(SessionManager.get().isOpen(session.getSid()));
-		// So the key no longer finds it
-		assertNull(SessionManager.get().getSessionId(request(script)));
-		for (String key : List.of(script, backup))
-			assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(key, client));
-		assertEquals(0, SessionManager.get().countOpened("jane"));
-
-		// bob's key and sessions are his own
-		assertEquals(1, keys(bob));
-		assertTrue(SessionManager.get().isOpen(bobsSession.getSid()));
-		assertEquals(bobsSession.getSid(), SessionManager.get().getSessionId(request(bobs)));
-		assertTrue(SessionManager.get().isOpen(bobsPasswordSession.getSid()));
-	}
-
 	/**
-	 * Ruling R31: linking closes every open session of the account, not only
-	 * those its own keys opened. A password session would outlive the
-	 * password, and another account's key impersonating it ({@code <bob's
-	 * key>>jane}) would go on finding its session by the key's hash, a way in
-	 * that skips the provider.
+	 * Ruling R31: linking closes every open session of the account. A password
+	 * session would outlive the password, and so would one another account
+	 * opened as it ({@code bob>jane}), a way in that skips the provider.
 	 */
 	@Test
 	public void testLinkingClosesTheAccountsOtherSessions() throws Exception {
@@ -242,13 +195,10 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		UserDAO.get().store(loaded);
 		Session password = SessionManager.get().newSession("jane", HealdanFixtures.PASSWORD, client);
 		assertEquals("jane", password.getUsername());
-		String bobs = key(bob, "Bob's");
-		Session asJane = SessionManager.get().newSession(bobs + ">jane", client);
+		Session asJane = SessionManager.get().newSession("bob>jane", HealdanFixtures.PASSWORD, client);
 		assertEquals("jane", asJane.getUsername());
 		assertEquals("bob", asJane.getImpersonator());
-		assertEquals(asJane.getSid(), SessionManager.get().getSessionId(request(bobs + ">jane")));
-		// bob's own sessions, by his key and by his password, are nothing to do with jane
-		Session bobsKeySession = SessionManager.get().newSession(bobs, client);
+		// bob's own session is nothing to do with jane
 		Session bobsPasswordSession = SessionManager.get().newSession("bob", HealdanFixtures.PASSWORD, client);
 
 		try (LogCapture logs = LogCapture.of(SignInAccounts.class)) {
@@ -260,11 +210,8 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 
 		assertFalse(SessionManager.get().isOpen(password.getSid()));
 		assertFalse(SessionManager.get().isOpen(asJane.getSid()));
-		assertNull(SessionManager.get().getSessionId(request(bobs + ">jane")));
 		assertEquals(0, SessionManager.get().countOpened("jane"));
-		assertTrue(SessionManager.get().isOpen(bobsKeySession.getSid()));
 		assertTrue(SessionManager.get().isOpen(bobsPasswordSession.getSid()));
-		assertEquals(1, keys(bob));
 	}
 
 	/**
@@ -325,145 +272,76 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		assertTrue(SessionManager.get().isOpen(bobsSession.getSid()));
 	}
 
+	// No key signs in: a local account's, admin's, a provider account's, as itself or as another account. Never
+	// counted: neither the address's count nor the key's moves, so 25 tries (the address's limit is 20) don't block the
+	// address
 	@Test
-	public void testKeyMadeAfterLinkingRefused() throws Exception {
-		link();
-		// The web page still makes one for a provider account: it needs only a session
-		String key = key(jane, "Made later");
-		assertEquals(1, keys(jane));
-
-		// Refused every time, and never counted: neither the address's count nor the key's moves, so 25 tries (the
-		// address's limit is 20) don't block the address
-		String keyCounter = LoginThrottle.LOGINFAIL_APIKEY + Encrypter.encodeSHA256(key);
-		for (int i = 0; i < 25; i++) {
-			AuthenticationException e = assertThrows(AuthenticationException.class,
-					() -> SessionManager.get().newSession(key, client));
-			assertEquals(refusal(key), e.getMessage());
-			assertFalse(e.mustRecordFailure());
-		}
-		assertEquals(0, counters(LoginThrottle.LOGINFAIL_IP + "%"));
-		assertEquals(0, counters(keyCounter));
-		assertEquals(0, counters("loginfail-%"));
-		assertEquals(0, SessionManager.get().countOpened("jane"));
-
-		// The address isn't blocked: bob's key signs in from it
-		assertEquals("bob", SessionManager.get().newSession(key(bob, "Bob's"), client).getUsername());
-
-		// Refused with the throttle off too: it's no limit, but who may use a key at all
-		Context.get().getConfig().setProperty("throttle.enabled", "false");
-		try {
-			AuthenticationException e = assertThrows(AuthenticationException.class,
-					() -> SessionManager.get().newSession(key, client));
-			assertEquals(refusal(key), e.getMessage());
-		} finally {
-			Context.get().getConfig().setProperty("throttle.enabled", "true");
-		}
-		assertEquals(0, SessionManager.get().countOpened("jane"));
-	}
-
-	@Test
-	public void testLocalAccountsKeepTheirKeys() throws Exception {
-		User admin = UserDAO.get().findById(User.USERID_ADMIN, true);
-		Map<String, String> keys = Map.of("bob", key(bob, "Bob's"), "admin", key(admin, "Admin's"));
-		for (Map.Entry<String, String> key : keys.entrySet()) {
-			Session session = SessionManager.get().newSession(key.getValue(), client);
-			assertEquals(key.getKey(), session.getUsername());
-			SessionManager.get().kill(session.getSid());
-		}
-		int adminKeys = keys(admin);
-
-		link();
-
-		assertEquals(1, keys(bob));
-		assertEquals(adminKeys, keys(admin));
-		for (Map.Entry<String, String> key : keys.entrySet())
-			assertEquals(key.getKey(), SessionManager.get().newSession(key.getValue(), client).getUsername());
-	}
-
-	@Test
-	public void testRepairDeletesTheKeys() throws Exception {
-		link();
-
-		// The account turned into a local one again behind Healdan's back, as a restore could leave it: its keys work
-		jdbc().update("update ld_user set ld_source = ? where ld_id = ?", UserSource.DEFAULT.ordinal(), jane.getId());
-		UserDAO.get().evict(jane.getId());
-		String key = key(jane, "Script");
-		Session session = SessionManager.get().newSession(key, client);
-		assertEquals("jane", session.getUsername());
-
-		// The next sign-in through the provider makes it a provider account again, and its keys go
-		Allowed allowed = (Allowed) SignInAccounts.get().decide(entra, janeClaims());
-		assertFalse(allowed.linkedNow());
-		assertEquals(UserSource.OIDC, UserDAO.get().findById(jane.getId(), true).getSource());
-		assertEquals(0, keys(jane));
-		assertFalse(SessionManager.get().isOpen(session.getSid()));
-		assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(key, client));
-
-		// And so does a helper's re-check with the provider
-		jdbc().update("update ld_user set ld_source = ? where ld_id = ?", UserSource.DEFAULT.ordinal(), jane.getId());
-		UserDAO.get().evict(jane.getId());
-		String another = key(jane, "Another");
-		Session other = SessionManager.get().newSession(another, client);
-		assertTrue(SignInAccounts.get().refresh(jane, entra, janeClaims()));
-		assertEquals(UserSource.OIDC, UserDAO.get().findById(jane.getId(), true).getSource());
-		assertEquals(0, keys(jane));
-		assertFalse(SessionManager.get().isOpen(other.getSid()));
-	}
-
-	@Test
-	public void testKeyImpersonatingAnotherAccountRefused() throws Exception {
-		// CE's key sign-in takes "<key>>bob" as the key's owner impersonating bob, when bob allows it
+	public void testNoKeySignsIn() throws Exception {
 		User loaded = UserDAO.get().findById(bob.getId(), true);
 		loaded.getImpersonators().add("jane");
 		UserDAO.get().store(loaded);
-		String key = key(jane, "Script");
-		Session asBob = SessionManager.get().newSession(key + ">bob", client);
-		assertEquals("bob", asBob.getUsername());
-		assertEquals("jane", asBob.getImpersonator());
-
 		link();
+		User admin = UserDAO.get().findById(User.USERID_ADMIN, true);
+		String bobs = key(bob, "Bob's");
+		String janes = key(jane, "Made later");
+		List<String> keys = List.of(bobs, key(admin, "Admin's"), janes, janes + ">bob",
+				"ld-0123456789abcdef0123456789abcdef");
 
-		// The session the key opened is closed too, though it's bob's
-		assertFalse(SessionManager.get().isOpen(asBob.getSid()));
-		assertNull(SessionManager.get().getSessionId(request(key + ">bob")));
-
-		// A key made later is refused for the impersonation as for its owner
-		String later = key(jane, "Made later");
-		AuthenticationException e = assertThrows(AuthenticationException.class,
-				() -> SessionManager.get().newSession(later + ">bob", client));
-		assertEquals(refusal(later), e.getMessage());
-		assertEquals(0, SessionManager.get().countOpened("bob"));
+		for (String key : keys)
+			for (int i = 0; i < 25; i++) {
+				AuthenticationException e = assertThrows(AuthenticationException.class,
+						() -> SessionManager.get().newSession(key, client));
+				assertEquals(REFUSAL, e.getMessage());
+				assertFalse(e.mustRecordFailure());
+			}
+		// Nor beside the account's right password
+		assertEquals(REFUSAL, assertThrows(AuthenticationException.class,
+				() -> SessionManager.get().newSession("bob", HealdanFixtures.PASSWORD, bobs, client)).getMessage());
 		assertEquals(0, counters("loginfail-%"));
+		for (String username : List.of("bob", "jane", "admin"))
+			assertEquals(username, 0, SessionManager.get().countOpened(username));
+
+		// The address isn't blocked: bob's password signs in from it
+		assertEquals("bob", SessionManager.get().newSession("bob", HealdanFixtures.PASSWORD, client).getUsername());
+
+		// Refused with the throttle off too: it's no limit
+		Context.get().getConfig().setProperty("throttle.enabled", "false");
+		try {
+			AuthenticationException e = assertThrows(AuthenticationException.class,
+					() -> SessionManager.get().newSession(bobs, client));
+			assertEquals(REFUSAL, e.getMessage());
+		} finally {
+			Context.get().getConfig().setProperty("throttle.enabled", "true");
+		}
+
+		// Linking and unlinking leave the rows alone: they're nothing a sign-in reads
+		assertEquals(1, keys(bob));
+		assertEquals(1, keys(jane));
 	}
 
 	@Test
 	public void testSessionFilterRefused() throws Exception {
 		link();
-		String key = key(jane, "Made later");
 
-		// X-API-KEY with no session for the key: the filter signs it in itself, and is refused
-		assertNull(sessionFilter(key));
+		// X-API-KEY: the filter signs the key in itself, and is refused, so the request goes on signed out
+		for (String key : List.of(key(jane, "Made later"), key(bob, "Bob's"))) {
+			assertNull(sessionFilter(key));
+			assertNull(SessionManager.get().getSessionId(request(key)));
+		}
 		assertEquals(0, SessionManager.get().countOpened("jane"));
+		assertEquals(0, SessionManager.get().countOpened("bob"));
 		assertEquals(0, counters("loginfail-%"));
-
-		// bob's key opens a session, which the filter then finds from the key
-		String bobs = key(bob, "Bob's");
-		String sid = SessionManager.get().newSession(bobs, client).getSid();
-		Authentication authentication = sessionFilter(bobs);
-		assertNotNull(authentication);
-		assertEquals(sid, ((LDAuthenticationToken) authentication).getSid());
 	}
 
 	@Test
 	public void testBasicSignInWithAKeyRefused() throws Exception {
-		link();
-		String key = key(jane, "Made later");
+		String key = key(bob, "Bob's");
 
 		// The key of a Basic sign-in, as WebDAV, CMIS and the web services took it: CE's key authenticator signs the
 		// key's owner in whatever the username and password, so try both a username and none of an account's
 		MockHttpServletRequest withKey = request(null);
 		withKey.addParameter("key", key);
-		for (String username : List.of("jane", "nobody"))
+		for (String username : List.of("bob", "nobody"))
 			assertThrows(username, org.springframework.security.core.AuthenticationException.class,
 					() -> basic(withKey, username, "Not-the-password-1", false));
 
@@ -472,23 +350,19 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		form.addParameter("j_secretkey", key);
 		assertThrows(org.springframework.security.core.AuthenticationException.class,
 				() -> basic(form, "nobody", "Not-the-password-1", true));
-		assertEquals(0, SessionManager.get().countOpened("jane"));
+		assertEquals(0, SessionManager.get().countOpened("bob"));
 		// Not counted against the address, the key or the usernames given
 		assertEquals(0, counters("loginfail-%"));
 
-		// bob's key still signs him in that way
-		MockHttpServletRequest withBobs = request(null);
-		withBobs.addParameter("key", key(bob, "Bob's"));
-		LDAuthenticationToken token = (LDAuthenticationToken) basic(withBobs, "bob", "Not-the-password-1", false);
+		// bob's password signs him in that way, without a key
+		LDAuthenticationToken token = (LDAuthenticationToken) basic(request(null), "bob", HealdanFixtures.PASSWORD,
+				false);
 		assertEquals("bob", SessionManager.get().get(token.getSid()).getUsername());
-		// And bob's password, without a key
-		assertNotNull(basic(request(null), "bob", HealdanFixtures.PASSWORD, false));
 	}
 
 	@Test
 	public void testRefusalNamesNoKey() throws Exception {
 		String before = key(jane, "Script");
-		SessionManager.get().newSession(before, client);
 
 		// Every logger on these routes at every level but LDAuthenticationProvider's, which stays at the level CE ships
 		// (info): at debug it logs the key it's given, before any of Healdan's code runs
@@ -527,7 +401,7 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 		List<String> lines = new ArrayList<>();
 		captures.forEach(capture -> lines.addAll(capture.lines()));
 		assertTrue(String.join("\n", lines), lines.stream()
-				.anyMatch(line -> line.contains("belongs to an account that signs in through a provider")));
+				.anyMatch(line -> line.contains("sign in with LogicalDOC's API keys")));
 		for (String line : lines)
 			for (String key : List.of(before, later))
 				assertFalse("A log line holds a key: " + line, line.contains(key));
@@ -539,7 +413,7 @@ public class ProviderApiKeysTest extends AbstractHealdanTestCase {
 				}
 		// Nor does the failed sign-in CE records in the history, with the refusal as its reason
 		assertTrue(jdbc().queryForObject("select count(*) from ld_user_history where ld_comment like ?", Integer.class,
-				"%belongs to an account that signs in through a provider%") > 0);
+				"%sign in with LogicalDOC's API keys%") > 0);
 		for (String key : List.of(before, later))
 			assertEquals(Integer.valueOf(0), jdbc().queryForObject(
 					"select count(*) from ld_user_history where ld_comment like ?", Integer.class, "%" + key + "%"));

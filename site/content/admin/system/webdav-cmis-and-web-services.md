@@ -18,7 +18,7 @@ For a server at `https://healdan.example`, every address under these answers `40
 | CMIS 1.0, AtomPub binding | `https://healdan.example/service/cmis` |
 | LogicalDOC's REST and SOAP web services | `https://healdan.example/services` |
 
-It's the same signed in or signed out, with a password, a LogicalDOC API key or a device token, and however the
+It's the same signed in or signed out, with a password or a device token, and however the
 address is spelt. None of them asks for a password, so a WebDAV drive or a CMIS client that tries to connect is told
 the address isn't there, not that its password is wrong. No setting brings them back, whatever `context.properties`
 says.

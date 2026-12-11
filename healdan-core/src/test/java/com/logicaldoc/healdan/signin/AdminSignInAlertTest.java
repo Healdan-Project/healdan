@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.signin;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -30,6 +31,7 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.apikey.ApiKey;
 import com.logicaldoc.core.security.apikey.ApiKeyDAO;
+import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.threading.ThreadPools;
@@ -231,7 +233,10 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 	 */
 	@Test
 	public void testAlertWhateverKeyTheRequestCarried() throws Exception {
-		List<String> keys = List.of("x", "ld-" + ApiTokens.randomPart(), ApiTokens.PREFIX + ApiTokens.randomPart(),
+		// But one in the form of a LogicalDOC API key: that sign-in is refused, password or not (issue #390)
+		assertThrows(AuthenticationException.class,
+				() -> SessionManager.get().newSession("admin", "admin", "ld-" + ApiTokens.randomPart(), client));
+		List<String> keys = List.of("x", ApiTokens.PREFIX + ApiTokens.randomPart(),
 				SignIns.PREFIX + ApiTokens.randomPart());
 		for (String key : keys) {
 			Session session = SessionManager.get().newSession("admin", "admin", key, client);
@@ -272,24 +277,14 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 		Session device = ApiTokens.get().openSession(issued.token(), issued.row(), client);
 		assertNotNull(device);
 		assertEquals("admin", device.getUsername());
-		// a LogicalDOC API key of admin's
+		// a LogicalDOC API key of admin's opens no session at all, alone or beside the password (issue #390)
 		ApiKey key = new ApiKey(admin.getId(), "Script");
 		key.setTenantId(admin.getTenantId());
 		ApiKeyDAO.get().store(key);
-		Session keyed = SessionManager.get().newSession(key.getDecodedKey(), client);
-		assertNotNull(keyed);
-		assertEquals("admin", keyed.getUsername());
-		// the key impersonating an account that allows admin
-		User bob = fx.user("bob");
-		User loaded = UserDAO.get().findById(bob.getId(), true);
-		loaded.getImpersonators().add("admin");
-		UserDAO.get().store(loaded);
-		Session asBob = SessionManager.get().newSession(key.getDecodedKey() + ">bob", client);
-		assertNotNull(asBob);
-		assertEquals("bob", asBob.getUsername());
-		assertEquals("admin", asBob.getImpersonator());
-		// and a sign-in that carries one of admin's live keys: whoever holds it needs no password
-		assertNotNull(SessionManager.get().newSession("admin", "admin", key.getDecodedKey(), client));
+		assertThrows(AuthenticationException.class,
+				() -> SessionManager.get().newSession(key.getDecodedKey(), client));
+		assertThrows(AuthenticationException.class,
+				() -> SessionManager.get().newSession("admin", "admin", key.getDecodedKey(), client));
 
 		awaitAlerts();
 		assertEquals(List.of(), emails);
