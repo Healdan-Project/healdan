@@ -10,9 +10,10 @@ A document's history is a series of **versions**, and each version has **snapsho
 - **The first number is the version.** `2.0` is version 2.
 - **The second is a snapshot of that version.** `2.1` and `2.2` are snapshots on version 2's way.
 - **Most changes make a snapshot:** saving the file again, editing its properties, moving it or renaming it.
-- **A new version is a decision.** When you check a document in in the Classic Interface, tick **New version
-  (otherwise a snapshot)** to start the next version. Otherwise it's saved as a snapshot, as the app's **Check In**
-  does.
+- **A new version is a decision.** You start the next version by saving a file as one (see
+  [Saving a File as a New Version](#saving-a-file-as-a-new-version)), or with **Save as New Version** in LibreOffice,
+  Word, Excel or PowerPoint (see [Editing and Versions](../../office/editing-and-versions/#save-as-new-version)).
+  **Check In** saves a snapshot.
 
 So version 2.3 is the third snapshot after version 2 was started, and the next new version will be 3.0.
 
@@ -20,8 +21,7 @@ So version 2.3 is the third snapshot after version 2 was started, and the next n
 
 Drag **one** file from your desktop onto a document's row in the app. If it is the same kind of file (the same extension,
 in any case), choose **Save as Version 4 of # 10431**, where 4 is the next version number; a file of another kind is
-filed as a new document instead. The file becomes the document's next version, under the document's own name. It's the same
-as **Save as new version** in the Classic Interface. A document held by someone else, or on a computer, or locked can't
+filed as a new document instead. The file becomes the document's next version, under the document's own name. A document held by someone else, or on a computer, or locked can't
 take it: see [Filing a Document](../../working-with-matters/filing-a-document/#dropping-a-file-on-a-document).
 
 ## Where to See Them
@@ -44,8 +44,6 @@ take it: see [Filing a Document](../../working-with-matters/filing-a-document/#d
   whose first snapshot hasn't come yet (2.0, for version 2) counts what it has with a plus, such as **3+ Earlier**, as
   it may have more on the next page, and opening it loads them. If they don't come, the tab says so, and **Show More
   Versions** asks again.
-- **The File version column** in the Classic Interface's documents list shows the version the file was last saved as.
-- **The Versions tab** in the Classic Interface shows the same timeline. Preview or download any of them from there.
 
 ![The details of Subscription Agreement – Draft.docx, # 31, selected in a folder's list: its name with the filled Favorites star, as it's one of your favourites, then the Preview, Open, Download, Copy Link and Check Out icons, and the Versions (3) tab chosen, a timeline newest first: Version 2, tagged Current, by Helen Ashcombe on 21 Nov 2026 at 16:00, then Version 1 with Latest 1.1 beside it, by Priya Nair on 15 Nov 2026 at 15:30, and its 1 Earlier button opened to show the version 1 snapshot under it on a dotted line, by Chris Doyle on 8 Nov 2026 at 14:30, each row with its Preview and Download icons, the two earlier rows with Restore after them, and its person's initials](versions.png)
 

@@ -22,8 +22,7 @@ Each group or person on a list has one of three levels, or **Custom**:
 A document has no Add, Import, Export or Store permission, as those are about what goes into a folder, so its levels
 leave them out. A row with Read Only's five permissions and one more shows as **Custom**, with how many it holds, as
 in **Custom (6 permissions)**. In the app a row can be set to one of the three levels, kept as it is or removed, but
-not given permissions one by one: an administrator does that, for a folder in the Admin app's Workspace Editor, and
-for a document on its **Security** tab in the Classic Interface.
+not given permissions one by one: an administrator does that.
 
 ## Who Can Change Permissions
 

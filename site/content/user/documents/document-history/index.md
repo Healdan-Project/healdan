@@ -4,7 +4,7 @@ weight: 8
 ---
 
 {{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in.
+The Healdan app doesn't have this. Only administrators can use it, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need it, ask an administrator.
 {{< /callout >}}
 
 A document's history records who did what to it, and when: filing it, each check-in, moves, notes, locks and the
@@ -56,7 +56,7 @@ Each event reads as it does on the tab:
 | The document has been locked, The document has been unlocked | a [lock](../locking-a-document/). Releasing a [check-out](../checking-out-and-checking-in/#giving-up-a-check-out) in the app records "The document has been unlocked" too, and when one of your computers held it, the comment names that computer and its app, such as "Released while checked out on Healdan Helper on MacBook (Word)" |
 | The document has been protected by a password | a password was set |
 | The document has been downloaded | someone downloaded it |
-| Document has been viewed | someone opened its preview: in the Healdan app, at most once every half hour for each person, and in the Classic Interface at most once every 30 seconds in each session. Reading a filed email in the app, or previewing one of its attachments, counts as viewing the email |
+| Document has been viewed | someone opened its preview, recorded at most once every half hour for each person. Reading a filed email in the app, or previewing one of its attachments, counts as viewing the email |
 | A ticket has been created | someone made a [download link](../sharing-a-document/) for it |
 | The document permissions have been modified | who can use it [changed](../../working-with-matters/document-permissions/) |
 | The document has been deleted, The document has been restored | it went to [the trash](../the-trash/) and back |

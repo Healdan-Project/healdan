@@ -5,7 +5,7 @@ weight: 6
 
 In the app you can rename, copy, move and delete documents and folders, and make folders. A matter's own folder and a
 Store are moved and deleted only by an administrator. What you can't do, because of permissions or because a document is
-locked or checked out, is refused with a message in the app, and greyed out in the Classic Interface.
+locked or checked out, is refused with a message.
 Documents work in any list in the app: a folder, search results, the Recent lists and a document's own page
 (`/app/doc/` and its doc #). Folders work in a folder's list, **Recent › Folders**, a **Folders** search and the
 **My Matters** tree.
@@ -23,7 +23,7 @@ The title in its row becomes a field with the name, not its extension, selected.
 - **A document keeps its extension.** Type `Lease` and the document, a `.docx`, is `Lease.docx`. Type another extension,
   such as `Lease.pdf`, and Healdan says "The name has to end in .docx, as the document's does." beside the field, which stays
   open for you to mend it.
-- **A name another document in the folder has gets a number,** as in the Classic Interface: `Lease.docx` there
+- **A name another document in the folder has gets a number:** `Lease.docx` there
   already, the document is `Lease(1).docx`.
 - **You need the Rename permission,** and the document can't be locked or checked out by someone else, or checked out
   by you on a computer. The message says who has it and since when.
@@ -252,54 +252,13 @@ Some renames aren't allowed, and the app says why:
 
 The rename is in the folder's history. Its documents keep their doc #s and properties.
 
-## In the Classic Interface
-
-Right-click a document for its menu. **Cut**, **Rename** and **Delete** are there, with everything else you can do to
-it. To act on several documents at once, select them all, then right-click one of them. To copy, use the app: see
-[Copying in the App](#copying-in-the-app). Its copies never take what you can't use, nor the original's permissions.
-
-## Moving a Document in the Classic Interface
-
-1. Right-click the document and choose **Cut**.
-2. Right-click the folder to move it to and choose **Paste**. **Copy options** appears, but a move ignores
-   it: choose **Ok**.
-
-- **It keeps its doc #,** and the move makes its next snapshot, such as 1.1 after 1.0. See [Versions](../versions/).
-- **Within a matter,** it takes the properties of its new folder, except any set on the document itself.
-- **To another matter,** it also takes that matter's client and matter. A document moved from 1002.2 to 1002.1 is in
-  matter 1002.1 from then on, and its old matter no longer lists it.
-- **Cut is greyed out** for a document that's locked or checked out, and unless you have the Move permission on it.
-
 ## Where Documents Can Go
 
 A document can only be in a folder **inside** a matter's workspace, wherever it comes from. Healdan refuses a copy,
-a move or a restore anywhere else, and says why:
+a move or a restore anywhere else, such as at a Store's top level, and says why:
 
-- **at a Store's top level,** or in a Store you can't add to, Paste is greyed out;
 - **at the top level of a matter's workspace:** "Documents can't be saved at the top level of a matter. Choose one
   of its folders.";
 - **in a search folder:** "Search folders can't hold documents."
 
 Nothing is copied or moved when Healdan refuses. See [Filing a Document](../../working-with-matters/filing-a-document/).
-
-## Folders
-
-Right-click a folder and choose **Move**, then choose a target folder in the window that opens. The folder goes with
-everything in it. A folder can't go directly into a Store or inside a search folder. **Paste**, on a folder's menu, is
-where documents you've cut go.
-
-Only administrators can add, rename, move or delete the folders at the top of a matter's workspace, such as
-Correspondence and Drafts. Anyone else is told "Only administrators can add, rename, move or delete a matter's
-top-level folders." The folders inside them follow their permissions as usual.
-
-## Deleting in the Classic Interface
-
-1. Right-click the document and choose **Delete**.
-2. Healdan asks "Do you want to delete the selected elements?" Choose **Yes**.
-
-For a folder, choose **Delete** on its own menu, and **Yes** to "Do you want to delete this folder?". The folder and
-everything in it go.
-
-- **Deleted things go to the trash,** where you can restore them. See [The Trash](../the-trash/).
-- **You need the Delete permission.** Delete is greyed out for a document that's locked or checked out.
-- **A matter itself,** its workspace, can only be deleted by an administrator.

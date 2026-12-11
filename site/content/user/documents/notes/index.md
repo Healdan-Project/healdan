@@ -4,7 +4,7 @@ weight: 11
 ---
 
 {{< callout type="info" >}}
-This is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in.
+The Healdan app doesn't have this. Only administrators can use it, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need it, ask an administrator.
 {{< /callout >}}
 
 A note is a comment kept with a document in Healdan, not in its file: a check you've made, a point for whoever picks it
@@ -47,7 +47,7 @@ the note.
 
 ## Searching Notes
 
-The search box at the top doesn't look in notes. To find a document by its notes, open the [Classic Interface](../../the-classic-interface/)'s **Search** tab's
+The search box at the top doesn't look in notes. To find a document by its notes, open the Classic Interface's **Search** tab's
 **Full-text** section, add **Notes** to **Search in**, type the words in **Expression** and search.
 
 ## Copies

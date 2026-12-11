@@ -23,7 +23,7 @@ the document's doc # and version: `Lease agreement #1234 v2.1`.
 - **Healdan's add-in for Microsoft Outlook** adds a **Healdan** pane to Outlook on your Mac. It shows whether the
   message you're reading is filed in Healdan and where, and files it into a matter with one click. See
   [Filing Email from Outlook](filing-email/).
-- **Open in App,** in the web page, opens a document in LibreOffice, Word, Excel or PowerPoint through the helper,
+- **Open,** in the web page, opens a document in LibreOffice, Word, Excel or PowerPoint through the helper,
   whichever you've chosen for that kind of file in the helper's Settings.
 
 The rules are the web page's. You can open, edit and file only what the web page would let you, and a document you
@@ -49,7 +49,7 @@ Microsoft Office on Windows comes later. See [Known Limitations](../../install/k
    properties and save. The title bar now reads `… #1235 v1.0`, and the document stays open, checked out to you.
 2. **Save as you work.** Each save goes to Healdan as a snapshot, and the title moves on to `v1.1`, `v1.2` and so on.
 3. **Close it.** Closing checks it back in.
-4. **Open it again** from the web page's Open in App, or from LibreOffice's Open, which shows Open from Healdan.
+4. **Open it again** from the web page's **Open**, or from LibreOffice's Open, which shows Open from Healdan.
 
 ## In Word, Excel and PowerPoint
 
@@ -60,7 +60,7 @@ The day is the same, with the Healdan tab where LibreOffice has its Healdan menu
 2. **Save as you work** with **⌘S**, as ever. Each save goes to Healdan, and in Word and Excel the title moves on with
    it.
 3. **Close it.** Closing checks it back in.
-4. **Open it again** from the web page's Open in App, or with **Open from Healdan** on the Healdan tab.
+4. **Open it again** from the web page's **Open**, or with **Open from Healdan** on the Healdan tab.
 
 What's different from LibreOffice:
 

@@ -3,8 +3,8 @@ title: Your Profile and Password
 weight: 4
 ---
 
-You change your password in the app, from your menu. Your profile and the rest of your account's settings are in
-the Classic Interface, which only administrators can open.
+You change your password from your menu. Your profile and the rest of your account's settings aren't in the app:
+see [Your Profile](#your-profile).
 
 ## Changing Your Password
 
@@ -84,7 +84,7 @@ browser.
 ## Your Profile
 
 {{< callout type="info" >}}
-Your profile, and the rest of this page, is in the [Classic Interface](../../the-classic-interface/), which only administrators can open: the Healdan app doesn't have it. An administrator opens it from their menu in the app, on the same sign-in.
+The Healdan app doesn't have your profile, or the rest of this page. Only administrators can use them, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need something here changed, ask an administrator.
 {{< /callout >}}
 
 In the Classic Interface, everything about your own account is under **Account** in the top bar:

@@ -54,12 +54,6 @@ If your browser won't let Healdan use the clipboard, it says "The link couldn't 
 instead: it's your page's address up to `/app/`, then `doc/` and the number. The app itself only opens at a secure
 address (`https://`), or on the computer Healdan runs on, so the clipboard is there for it in a current browser.
 
-## In the Classic Interface
-
-The [Classic Interface](../../the-classic-interface/)'s search box takes the same forms with the `#` in front, with its
-scope on **Documents**: `#1234` lists just that document, and `#1234.2.1` opens a window for that snapshot. Without the
-`#`, `1234` is an ordinary full-text search, because numbers appear inside documents too.
-
 ## Legacy Doc \#
 
 A document moved in from another document management system keeps its old number as its **Legacy doc #**

@@ -32,7 +32,7 @@ Helper](../../office/installing-the-helper/#the-sign-in-window).
 ## What Isn't Listed
 
 This web page's own sign-in isn't in the list. It isn't a device: it lives in your browser, and **Sign Out** in the
-same menu ends it. The Classic Interface shares that sign-in, so **Sign Out** there ends both pages.
+same menu ends it.
 
 ## Revoking a Device
 

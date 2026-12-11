@@ -3,9 +3,8 @@ title: Properties
 weight: 3
 ---
 
-Every document and folder carries the same set of properties, the **Healdan profile**. In the app, select a document
-and its details show them. In the Classic Interface, open its **Ext. Properties** tab. Its **Properties** tab shows the
-doc #, which can't be edited, and the Date filed.
+Every document and folder carries the same set of properties, the **Healdan profile**. Select a document
+and its details show them, with the doc #, which can't be edited, and the Date Filed.
 
 ## The Properties
 

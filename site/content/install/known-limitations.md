@@ -171,7 +171,7 @@ weight: 13
   documents, downloads several documents or a folder as one ZIP, changes who can use a matter's folders and documents,
   and changes your password. Other things are done only in the Classic Interface, which only members of `admin` can
   open, one choice away in their menu in the app on the same sign-in. Nobody else has them at all:
-  [The Classic Interface](../../user/the-classic-interface/) lists them. They are:
+  the Admin Guide's [The Classic Interface](../../admin/the-classic-interface/) lists them. They are:
   - a document's history;
   - notes;
   - sharing: shared links, and emailing a document from the server;

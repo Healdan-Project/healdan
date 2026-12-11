@@ -29,11 +29,6 @@ the page, which asks you to sign in if you've been signed out, and try again in 
 document, or pressing **Enter** on it, does what **Open** does. See [Opening
 Documents](../../office/opening-documents/).
 
-## One Document in the Classic Interface
-
-Right-click the document and choose **Download**. The download button on the toolbar above the list does the same,
-and so does the **Download** link beside **Permalink** on the document's **Properties** tab.
-
 ## Several Documents
 
 In the app, select them, then choose **Download** on the toolbar, whose tooltip then says **Download as ZIP**, or
@@ -63,16 +58,6 @@ If the first file can't be reached right now, nothing is saved and the app says 
 again in a few minutes." If a later one can't be read once the download has begun, the download stops short, and your
 browser shows that it failed. Try again in a few minutes.
 
-### In the Classic Interface
-
-Select the documents, then right-click one and choose **Download**, or use the toolbar's download button. They come as
-one zip file, named after their folder, such as `export-Correspondence.zip`. A document you can't download is left out
-of it.
-
-In the Classic Interface, **Download package**, on the right-click menu of a document's **Links** tab, zips the document
-with the documents linked to it. The app shows a document's links at the foot of its **Properties** tab: see
-[Links Between Documents](../links-between-documents/).
-
 ## A Whole Folder
 
 In the app, right-click the folder and choose **Download as ZIP**. It's on the folder's **⋯** in the **My Matters**
@@ -90,14 +75,9 @@ need it. Inside the folder you need only to see a folder and to have Download on
 download is left out and counted, as above, and never named. A search folder is left out too, as it holds no documents
 of its own.
 
-In the Classic Interface, right-click the folder and choose **Export to ZIP**. It's greyed out unless you have both
-the Export and the Download permission on the folder.
-
 ## An Earlier Version
 
-In the app, each version in the document's details has its own **Download**. In the Classic Interface, open the
-document's **Versions** tab, right-click the version and choose **Download**, or use the **Download** link in its
-**Permalink** column. See [Versions](../versions/).
+Each version in the document's details has its own **Download**. See [Versions](../versions/).
 
 ## A Password-Protected Document
 

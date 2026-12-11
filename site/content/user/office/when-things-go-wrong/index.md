@@ -153,7 +153,7 @@ once CoffeePDF has quit.
 ## Reopening After a Crash
 
 A document's check-out can end while its app is away, such as when someone unlocks it in the web page. So before your
-kept copy reopens, from the crash window's **Reopen**, the helper's menu, **Open from Healdan** or **Open in App**, the
+kept copy reopens, from the crash window's **Reopen**, the helper's menu, **Open from Healdan** or the web page's **Open**, the
 helper asks Healdan whether the document is still checked out to you. It asks too when Word, Excel or PowerPoint brings
 your work back by itself, before that goes to Healdan:
 
@@ -219,7 +219,7 @@ didn't end it.
 
 ## A Link Didn't Open
 
-When Open in App doesn't open anything:
+When **Open** in the web page doesn't open anything:
 
 - **Nothing at all happened:** the helper isn't installed, or your browser didn't hand the link over. See
   [Installing the Healdan Helper](../installing-the-helper/).
@@ -230,9 +230,9 @@ When Open in App doesn't open anything:
   signed in to: **Open Healdan in Browser** in the helper's menu opens it. See
   [Opening Documents](../opening-documents/#from-the-app-open).
 - **"Sign in to Healdan Helper to open documents":** you're signed out. Choose **Sign In…** in the helper's menu,
-  then click Open in App again.
+  then choose **Open** again.
 - **One of the helper's windows is waiting for you,** such as Save to Healdan. The helper ignores links meanwhile,
-  and brings that window to the front: finish with it, then click Open in App again.
+  and brings that window to the front: finish with it, then choose **Open** again.
 - **"#1234 is still being checked in":** you closed it moments ago. Open it again once the check-in is done.
 - **"… wasn't opened: a link opens only documents, spreadsheets, presentations, drawings and PDFs":** the link was to
   some other kind of file. Open it from **Open from Healdan…**, or download it from the web page. See
