@@ -2308,6 +2308,7 @@ export function emailMessage(key: string, over: Partial<A['EmailMessage']> = {})
     preview: emailMessagePreview(text),
     subjectProblems: [],
     bodyProblems: [],
+    otherLanguages: [],
     ...over,
   }
 }

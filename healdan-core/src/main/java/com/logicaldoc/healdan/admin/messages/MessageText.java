@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.apache.velocity.Template;
 import org.apache.velocity.VelocityContext;
@@ -39,6 +40,12 @@ import com.logicaldoc.healdan.util.StorableText;
  * </ul>
  * The text is read with Velocity's own parser, the one that will run it, and every part of what it finds has to be on
  * the list: anything else, known or not, is refused. A refusal names what isn't allowed, as it was typed.
+ * <p>
+ * Velocity keeps a {@code #macro} for every later text of the server the moment a parsed text is set up
+ * ({@code init}), so a text that holds one, bare or inside a double-quoted text, is refused before that
+ * ({@link #refusedUnread}). A {@code #} before a word is a call of the macro of that name at each send, whenever the
+ * macro was made, so only a word no macro would have is plain text: a colour or a character's number
+ * ({@link #NOT_A_MACRO}).
  */
 final class MessageText {
 
@@ -74,6 +81,20 @@ final class MessageText {
 
 	static final String OTHER = "A message can't use lists, maps, ranges or arithmetic.";
 
+	/** What LogicalDOC's {@code Automation} refuses anywhere in a text, and logs as an error ({@code forbidRuntimeUsage}) */
+	private static final Pattern RUNTIME = Pattern.compile("java\\.lang\\.Runtime|\\.\\s*(getRuntime|runtime)");
+
+	static final String NO_RUNTIME = "A message can't hold java.lang.Runtime, or the word runtime or getRuntime "
+			+ "straight after a full stop: LogicalDOC refuses any text that does. Word that part another way.";
+
+	/** A word after a {@code #} that is plain text: a colour, as in a style, or a character's number ({@code &#xA0;}) */
+	private static final Pattern NOT_A_MACRO = Pattern
+			.compile("[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}|x[0-9a-fA-F]{1,6}");
+
+	private static final String NO_DIRECTIVE = "A message can't use #%s. It can use #if, #elseif, #else and #end.";
+
+	private static final String NO_QUOTES = "A message can't use a $ or a # inside double quotes: %s. Use single quotes.";
+
 	private MessageText() {
 	}
 
@@ -88,22 +109,47 @@ final class MessageText {
 			return List.of();
 		if (!StorableText.holds(text))
 			return List.of("The text holds " + StorableText.CANT_KEEP + ".");
+		if (RUNTIME.matcher(text).find())
+			return List.of(NO_RUNTIME);
 		SimpleNode root;
+		Set<String> problems = new LinkedHashSet<>();
 		try {
 			Automation.initialize();
 			Template template = new Template();
 			template.setName("healdan-message");
 			root = RuntimeSingleton.parse(new StringReader(text), template);
-			root.init(new InternalContextAdapterImpl(new VelocityContext()), RuntimeSingleton.getRuntimeServices());
+			// Before init, which would keep a #macro of the text for every text of the server
+			refusedUnread(root, problems);
+			if (problems.isEmpty())
+				root.init(new InternalContextAdapterImpl(new VelocityContext()), RuntimeSingleton.getRuntimeServices());
 		} catch (Exception | Error e) {
-			// Velocity's parser throws its own errors for text it can't split into tokens
-			if (e instanceof VirtualMachineError fatal)
+			/*
+			 * Velocity's parser throws its own errors for text it can't split into tokens, and runs out of stack on
+			 * text nested too deep
+			 */
+			if (e instanceof VirtualMachineError fatal && !(e instanceof StackOverflowError))
 				throw fatal;
 			return List.of(NOT_READ);
 		}
-		Set<String> problems = new LinkedHashSet<>();
-		check(root, paths, problems);
+		if (problems.isEmpty())
+			check(root, paths, problems);
 		return new ArrayList<>(problems).subList(0, Math.min(problems.size(), MAX_PROBLEMS));
+	}
+
+	/**
+	 * Finds what setting the parsed text up would keep in Velocity for good: a {@code #macro}, and a double-quoted
+	 * text Velocity would fill in, which is parsed and set up in its turn. Reads only what the parser left.
+	 */
+	private static void refusedUnread(Node node, Set<String> problems) {
+		if (node instanceof ASTDirective directive && "macro".equals(directive.getDirectiveName()))
+			problems.add(NO_DIRECTIVE.formatted("macro"));
+		if (node instanceof ASTStringLiteral && node.getFirstToken() != null) {
+			String image = node.getFirstToken().image;
+			if (image != null && image.startsWith("\"") && (image.indexOf('$') >= 0 || image.indexOf('#') >= 0))
+				problems.add(NO_QUOTES.formatted(quoted(image)));
+		}
+		for (int i = 0; i < node.jjtGetNumChildren(); i++)
+			refusedUnread(node.jjtGetChild(i), problems);
 	}
 
 	private static void check(Node node, Set<String> paths, Set<String> problems) {
@@ -116,22 +162,21 @@ final class MessageText {
 			// Velocity fills in a double-quoted text's references itself, past this check
 			String image = literal.literal();
 			if (image.startsWith("\"") && (image.indexOf('$') >= 0 || image.indexOf('#') >= 0))
-				problems.add("A message can't use a $ or a # inside double quotes: %s. Use single quotes."
-						.formatted(quoted(image)));
+				problems.add(NO_QUOTES.formatted(quoted(image)));
 			return;
 		}
 		if (node instanceof ASTDirective directive) {
 			/*
-			 * A # before a word Velocity has no directive or macro for is plain text, which it writes as typed: a
-			 * colour in a style, such as #fff. A message can define no macro, as #macro is refused.
+			 * A # before a word is a call of the macro of that name, looked up at each send, and plain text only
+			 * while there is none. So only a word no macro would have is kept: a colour in a style, such as #fff, or
+			 * a character's number, and not while a macro has it.
 			 */
 			String name = directive.getDirectiveName();
 			RuntimeServices velocity = RuntimeSingleton.getRuntimeServices();
-			if (name != null && !name.startsWith("@") && directive.jjtGetNumChildren() == 0
+			if (name != null && NOT_A_MACRO.matcher(name).matches() && directive.jjtGetNumChildren() == 0
 					&& velocity.getDirective(name) == null && !velocity.isVelocimacro(name, null))
 				return;
-			problems.add("A message can't use #%s. It can use #if, #elseif, #else and #end."
-					.formatted(cut(directive.getDirectiveName())));
+			problems.add(NO_DIRECTIVE.formatted(cut(directive.getDirectiveName())));
 			return;
 		}
 		if ("ASTSetDirective".equals(kind)) {

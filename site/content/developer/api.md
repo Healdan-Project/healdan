@@ -2214,7 +2214,9 @@ The routes:
   - **`POST …/messages/{key}/test`** sends the message made from the text sent to the administrator's own address and
     answers as `POST /v1/admin/settings/email/test` does, sharing its one test in flight. No copy of it is kept.
   - Text written in the Classic Interface that Healdan wouldn't keep is answered as it is, with `subjectProblems` and
-    `bodyProblems` and a null `preview`; LogicalDOC sends from it until it's saved or restored here.
+    `bodyProblems` and a null `preview`; LogicalDOC sends from it until it's saved or restored here. `otherLanguages`
+    names the other languages the template has text in, which their people are sent in place of this text and these
+    routes don't read or change.
 - **`GET`, `PUT /v1/admin/settings/indexing`** is Indexing (`IndexingSettings`): `includes` and `excludes`, the
   patterns of the file names whose text is read and never read, each list joined by `, ` (empty `includes` for every
   file; LogicalDOC's Indexer sets a file `excludes` names to Skip at its next run, and a reindex or Try Again that

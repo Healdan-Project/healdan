@@ -118,6 +118,40 @@ public class MessageTextTest {
 	}
 
 	@Test
+	public void testARefusedMacroIsNeverKeptByVelocity() {
+		// Velocity keeps a #macro for every later text once a parsed text is set up, so it's refused before that
+		assertRefused("#macro(hdkept)$ClassTool.newInstance('x')#end", "#macro");
+		assertRefused("$I18N.get(\"#macro(hdquoted)x#end\")", "double quotes");
+		assertRefused("#if($url)#macro(hdnested)x#end#end", "#macro");
+		for (String name : List.of("hdkept", "hdquoted", "hdnested"))
+			assertFalse(name, org.apache.velocity.runtime.RuntimeSingleton.getRuntimeServices().isVelocimacro(name, null));
+	}
+
+	@Test
+	public void testAWordAfterAHashIsTextOnlyWhereNoMacroWouldHaveIt() {
+		// A colour and a character's number
+		assertKept("<b style=\"color:#fff;background:#00ff00\">a</b>&#xA0;&#160;b #c0ffee80");
+		// Any other word is a macro's call at each send, whenever the macro is made
+		assertRefused("<p>Hello</p> #pwn", "#pwn");
+		assertRefused("#pwn()", "#pwn");
+		assertRefused("#ffff0", "#ffff0");
+	}
+
+	@Test
+	public void testWhatLogicalDocRefusesAndLogsIsRefusedInWords() {
+		assertEquals(List.of(MessageText.NO_RUNTIME), problems("The job has ended. runtime: $date"));
+		assertEquals(List.of(MessageText.NO_RUNTIME), problems("See java.lang.Runtime"));
+		assertEquals(List.of(MessageText.NO_RUNTIME), problems("$url.getRuntime()"));
+		assertKept("The runtime of the job, at run time. Runtime is long.");
+	}
+
+	@Test
+	public void testTextNestedTooDeepIsRefusedNotAFault() {
+		assertEquals(List.of(MessageText.NOT_READ), problems("#if(" + "(".repeat(3900)));
+		assertEquals(List.of(MessageText.NOT_READ), problems("#if(" + "(".repeat(1900) + "$url" + ")".repeat(1900) + ")x#end"));
+	}
+
+	@Test
 	public void testTextVelocityCantReadIsRefused() {
 		assertEquals(List.of(MessageText.NOT_READ), problems("#if($error) never closed"));
 		assertEquals(List.of(MessageText.NOT_READ), problems("$I18N.get('unclosed"));

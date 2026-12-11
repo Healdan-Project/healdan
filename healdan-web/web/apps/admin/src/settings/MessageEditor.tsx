@@ -56,7 +56,8 @@ function namesFields(failure: unknown): boolean {
  *
  * What's wrong with a field is said under it: what the page finds (blank, too long), else what a save's, a test's or a
  * preview's `422` said of it, in the server's sentence, while the field still holds what was sent, else why Healdan
- * wouldn't keep the stored text (`subjectProblems`, `bodyProblems`). While a preview can't be made the last good one
+ * wouldn't keep the stored text (`subjectProblems`, `bodyProblems`). A message with text in other languages
+ * (`otherLanguages`) says so under its title, as those people aren't sent this text. While a preview can't be made the last good one
  * stays, dimmed and said to be out of date. The fields hold what's stored with what's typed over it, as a Settings page's.
  */
 export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
@@ -250,6 +251,8 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
         <p className={settings.note}>{message.sentWhen}</p>
       </div>
       {storedRefused && <Problems problems={[t('admin.settings.messages.storedRefused')]} />}
+      {/* Rows of the template in other languages, which every sender takes first for their people */}
+      {message.otherLanguages.length > 0 && <p className={settings.note}>{t('admin.settings.messages.otherLanguages', { languages: message.otherLanguages.join(', ') })}</p>}
       {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset disabled={saving} className={styles.hold}>
         <div className={styles.field}>

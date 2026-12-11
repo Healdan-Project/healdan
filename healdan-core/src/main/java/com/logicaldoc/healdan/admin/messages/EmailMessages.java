@@ -47,7 +47,8 @@ import com.logicaldoc.util.spring.Context;
  * Text is kept, previewed or sent only once {@link MessageText} has passed it and a message was made from it with the
  * message's sample values, so nothing typed here reaches LogicalDOC's automation tools. A row whose text was written
  * elsewhere (the Classic Interface) and doesn't pass is shown as it is, with why and no preview; LogicalDOC still
- * sends from it until it is saved or restored here.
+ * sends from it until it is saved or restored here. Rows of the template in other languages, which only the Classic
+ * Interface writes, aren't read or changed: a message names them ({@code otherLanguages}), as their people get them.
  * <p>
  * A save and a restore are recorded in the Settings area ({@link #CHANGED}, {@link #RESTORED}), aimed at the message
  * by its title, with the subject and the body before and after. A preview and a test aren't recorded.
@@ -137,7 +138,17 @@ public class EmailMessages {
 				!text.same(shipped(kind)),
 				kind.allowed().stream().map(value -> new EmailMessage.Value(value.insert(), value.description()))
 						.toList(),
-				preview, List.copyOf(subjectProblems), List.copyOf(bodyProblems));
+				preview, List.copyOf(subjectProblems), List.copyOf(bodyProblems), otherLanguages(kind));
+	}
+
+	/**
+	 * @return the languages, other than English, the message's template has a row in, in order: every sender takes
+	 *         the row in the recipient's language before the English one, so those people don't get this text
+	 */
+	private static List<String> otherLanguages(EmailMessageKind kind) throws PersistenceException {
+		return MessageTemplateDAO.get().findByName(kind.template(), Tenant.DEFAULT_ID).stream()
+				.map(MessageTemplate::getLanguage).filter(language -> language != null && !LANGUAGE.equals(language))
+				.distinct().sorted().toList();
 	}
 
 	/**
@@ -300,7 +311,23 @@ public class EmailMessages {
 	 * @throws FieldRefusal for the field no message could be made from ({@code invalid})
 	 */
 	private static Preview make(EmailMessageKind kind, Text text) throws FieldRefusal {
-		return new Preview(evaluate(kind, SUBJECT, text.subject()), evaluate(kind, BODY, text.body()));
+		// Both, so a refusal names every field no message could be made from
+		List<FieldRefusal.Field> refused = new ArrayList<>();
+		String subject = null;
+		String body = null;
+		try {
+			subject = evaluate(kind, SUBJECT, text.subject());
+		} catch (FieldRefusal e) {
+			refused.addAll(e.fields());
+		}
+		try {
+			body = evaluate(kind, BODY, text.body());
+		} catch (FieldRefusal e) {
+			refused.addAll(e.fields());
+		}
+		if (!refused.isEmpty())
+			throw new FieldRefusal(refused);
+		return new Preview(subject, body);
 	}
 
 	private static String evaluate(EmailMessageKind kind, String field, String text) throws FieldRefusal {

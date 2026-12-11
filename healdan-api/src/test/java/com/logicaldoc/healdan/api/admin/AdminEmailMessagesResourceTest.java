@@ -96,6 +96,8 @@ public class AdminEmailMessagesResourceTest extends ApiTestCase {
 			assertEquals(item.path("title").textValue(), message.path("title").textValue());
 			assertFalse(message.toString(), message.path("preview").isNull());
 			assertEquals(0, message.path("bodyProblems").size());
+			assertTrue(message.path("otherLanguages").isArray());
+			assertEquals(0, message.path("otherLanguages").size());
 			assertTrue(message.path("values").size() > 1);
 		}
 		assertEquals(List.of("temporary-password", "reset-link", "emergency-sign-in", "sign-ins-blocked", "new-device",

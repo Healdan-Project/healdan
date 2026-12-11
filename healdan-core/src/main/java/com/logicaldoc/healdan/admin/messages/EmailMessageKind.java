@@ -30,8 +30,8 @@ public enum EmailMessageKind {
 
 	/** {@code TemporaryPasswords}' email, and the Classic Interface's Notify credentials */
 	TEMPORARY_PASSWORD("temporary-password", "psw.rec1", "Temporary password",
-			"Sent to a person with their temporary password, when an administrator adds them or resets their "
-					+ "password.",
+			"Sent to a person with their temporary password, when an administrator adds them, resets their "
+					+ "password or unlinks their account from a sign-in provider.",
 			"$product - $I18N.get('emailnotifyaccountobject')", """
 					$I18N.format('emailnotifyaccount', $user.fullName)<br/>
 					$I18N.get('username'): <b>$user.username</b><br/>

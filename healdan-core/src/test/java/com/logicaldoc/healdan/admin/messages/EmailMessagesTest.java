@@ -272,6 +272,45 @@ public class EmailMessagesTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testAMessageNamesItsTextInOtherLanguagesWhichASaveLeavesAlone() throws Exception {
+		EmailMessageKind kind = EmailMessageKind.RESET_LINK;
+		assertEquals(List.of(), service().read(kind).otherLanguages());
+		for (String language : List.of("it", "de")) {
+			MessageTemplate other = new MessageTemplate();
+			other.setTenantId(Tenant.DEFAULT_ID);
+			other.setName(kind.template());
+			other.setLanguage(language);
+			other.setType(MessageTemplate.Type.SYSTEM);
+			other.setSubject("Altro " + language);
+			other.setBody("$SystemTool.getenv()");
+			MessageTemplateDAO.get().store(other);
+		}
+		EmailMessage message = service().read(kind);
+		assertEquals(List.of("de", "it"), message.otherLanguages());
+		// The English text is still this page's, and reads as before
+		assertFalse(message.edited());
+		assertNotNull(message.preview());
+		assertEquals(List.of("de", "it"), service().save(kind, "Changed", "<b>$url</b>", admin).otherLanguages());
+		assertEquals(List.of("de", "it"), service().restore(kind, admin).otherLanguages());
+		// What a sender reads for a person of that language
+		assertEquals("Altro it", MessageTemplateDAO.get().findByNameAndLanguage(kind.template(), "it", Tenant.DEFAULT_ID)
+				.getSubject());
+		assertEquals(List.of(), service().read(EmailMessageKind.NEW_DEVICE).otherLanguages());
+	}
+
+	@Test
+	public void testASaveNamesEveryFieldNoMessageCouldBeMadeFrom() throws Exception {
+		EmailMessageKind kind = EmailMessageKind.JOB_REPORT;
+		// Both pass the check, and Velocity fails on both: a date tool given what is no date
+		String failing = "$DateTool.printDuration($task)";
+		assertEquals(List.of(), MessageText.problems(failing, kind.paths()));
+		FieldRefusal refusal = assertThrows(FieldRefusal.class, () -> service().save(kind, failing, failing, admin));
+		assertEquals(EmailMessages.NOT_MADE, refused(refusal, "subject").message());
+		assertEquals(EmailMessages.NOT_MADE, refused(refusal, "body").message());
+		assertFalse(service().read(kind).edited());
+	}
+
+	@Test
 	public void testAMessageWithNoRowReadsEmptyAndASaveMakesTheRow() throws Exception {
 		EmailMessageKind kind = EmailMessageKind.JOB_REPORT;
 		MessageTemplateDAO.get().delete(row(kind).getId());

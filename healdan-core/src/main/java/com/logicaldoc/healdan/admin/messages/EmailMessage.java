@@ -19,9 +19,12 @@ import java.util.List;
  *        or couldn't make a message from
  * @param subjectProblems why Healdan wouldn't keep the stored subject, as sentences; empty when it would
  * @param bodyProblems the same for the stored body
+ * @param otherLanguages the languages, other than English, the template also has text in, written in the Classic
+ *        Interface: a person whose language is one of them gets that text, not this one; empty for none
  */
 public record EmailMessage(String key, String title, String sentWhen, String subject, String body, boolean edited,
-		List<Value> values, Preview preview, List<String> subjectProblems, List<String> bodyProblems) {
+		List<Value> values, Preview preview, List<String> subjectProblems, List<String> bodyProblems,
+		List<String> otherLanguages) {
 
 	/**
 	 * A value a message's text can use.

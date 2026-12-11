@@ -13869,7 +13869,7 @@ components:
       type: object
       description: An email message, as stored
       additionalProperties: false
-      required: [key, title, sentWhen, subject, body, edited, values, preview, subjectProblems, bodyProblems]
+      required: [key, title, sentWhen, subject, body, edited, values, preview, subjectProblems, bodyProblems, otherLanguages]
       properties:
         key:
           type: string
@@ -13918,6 +13918,15 @@ components:
         bodyProblems:
           type: array
           description: The same for the stored body
+          items:
+            type: string
+        otherLanguages:
+          type: array
+          description: |
+            The languages, other than English, the template also has text
+            in, written in the Classic Interface (`it`, `de`), in order. A
+            person whose language is one of them is sent that text, not this
+            one, and these routes neither read nor change it. Empty for none.
           items:
             type: string
     EmailMessagePreview:

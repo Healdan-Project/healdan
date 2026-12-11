@@ -1875,7 +1875,9 @@ export const adminEnUS = {
   // Settings > Email > Messages (issue #373)
   'admin.settings.messages.title': 'Messages',
   'admin.settings.messages.about':
-    "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end. Anything else is refused when you save. Messages are in English only.",
+    "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end. Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go to everyone as you type them, and the preview shows English.",
+  'admin.settings.messages.otherLanguages':
+    "This message also has text in other languages ({languages}), written in the Classic Interface. People whose language is one of those are sent that text, not this one, and Healdan doesn't check it. Change or remove it in the Classic Interface's Message Templates.",
   'admin.settings.messages.list': 'Email Messages',
   'admin.settings.messages.none': 'There are no messages.',
   'admin.settings.messages.edited': 'Edited',

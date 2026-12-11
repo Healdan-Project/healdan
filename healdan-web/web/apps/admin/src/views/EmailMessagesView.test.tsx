@@ -64,7 +64,8 @@ describe('Settings > Email > Messages', () => {
     expect(within(crumbs).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Settings', 'Email', 'Messages'])
     expect(within(crumbs).getByRole('link', { name: 'Email' }).getAttribute('href')).toBe('/admin/settings/email')
     expect(main().textContent).toContain("A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end.")
-    expect(main().textContent).toContain('Anything else is refused when you save. Messages are in English only.')
+    expect(main().textContent).toContain("Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go to everyone as you type them, and the preview shows English.")
+    expect(main().textContent).not.toContain('other languages (')
     // The first message's editor
     expect(within(main()).getByRole('heading', { level: 2, name: 'Temporary password' })).toBeTruthy()
     expect(main().textContent).toContain('Sent to a person when an administrator gives them a temporary password.')
@@ -359,6 +360,7 @@ describe('Settings > Email > Messages', () => {
       preview: null,
       subjectProblems: ["A message can't use #set."],
       bodyProblems: ["A message can't use $user.password.", "A message can't use $system."],
+      otherLanguages: ['de', 'it'],
     })
     const { api, view } = await openMessages('reset-link', { [`GET ${BASE}/reset-link`]: stored })
     expect(described(field('Subject'))).toBe("18 of 1,000 A message can't use #set.")
@@ -368,6 +370,8 @@ describe('Settings > Email > Messages', () => {
     expect(within(main()).queryByTitle('Message Preview')).toBeNull()
     expect(main().textContent).toContain("There's no preview of this text.")
     expect(main().textContent).toContain("Healdan still sends it as it is until you save a change to it here or restore the default.")
+    // Text in other languages, which those people are sent in place of this one
+    expect(main().textContent).toContain('This message also has text in other languages (de, it), written in the Classic Interface.')
     expect(button('Restore Default')).toBeTruthy()
     expect(api.callsTo(`POST ${BASE}/reset-link/preview`)).toHaveLength(0)
     await expectNoAxeViolations(view.container)
