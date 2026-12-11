@@ -100,9 +100,10 @@ The filters above the list all apply together:
 - **Kind** keeps the rows of the kinds you tick: **Sign-In**, **Document**, **Folder**, **User** and
   **Administration**. With none ticked, as it starts, every kind shows.
 - **Person**, found as you type by name, username or email among the people the Users list has, a disabled account
-  marked, keeps the rows they did and the rows about them: their account's own history, their sign-ins included, and
-  the administration rows aimed at them, such as their groups changed. For the rows of an account the Users list
-  doesn't have, such as a deleted one, type the username it had in **Doc #, Name or Address** instead.
+  marked, and by name or username among the [deleted](../../users-and-groups/#delete) ones, each marked **Deleted**
+  under the username it had, keeps the rows they did and the rows about them: their account's own history, their
+  sign-ins included, and the administration rows aimed at them, such as their groups changed. A deleted person and
+  someone given their username later are two people, each with their own rows.
 - **Matter**, under your install's word for a matter, found as you type by its number, its name or its client's name,
   keeps its rows (see [A Matter's Rows](#a-matters-rows)).
 - **From Date** and **To Date** keep the rows of those days, each day starting at midnight in your browser's time
@@ -115,8 +116,8 @@ The filters above the list all apply together:
 - **Clear Filters**, there while a filter is set, takes them all off.
 
 The page's address keeps the filters, so a reload or a copied link shows the same list. A link that names a person or
-a matter Healdan can't name any more, such as a deleted account, shows them by number, as "Person 7", with the filter
-still set, so a deleted account's rows still show. With the dates set, a row whose time is more than an hour out of
+a matter Healdan can't name any more shows them by number, as "Person 7", with the filter still set, so their rows
+still show; a deleted person is named. With the dates set, a row whose time is more than an hour out of
 step with the rows written around it, as after the server's clock was put back, may be left out.
 
 The list is asked for again each time it's shown, each time you come back to the window, and after each change you
