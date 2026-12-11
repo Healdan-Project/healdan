@@ -24,6 +24,7 @@ export { PickField, type PickFieldOption, type PickFieldProps } from './componen
 export { ProgressBar, type ProgressBarProps } from './components/ProgressBar'
 export { StatusDot, type Status, type StatusDotProps } from './components/StatusDot'
 export { GroupChip, type GroupChipProps } from './components/GroupChip'
+export { SANDBOXED_POLICY, SandboxedHtml, sandboxedDocument, type SandboxedHtmlProps } from './components/SandboxedHtml'
 export { Highlight, SearchPicker, type SearchPickerProps } from './components/SearchPicker'
 export { Tray, type TrayItem, type TrayProps, type TrayState } from './components/Tray'
 export { Tabs, type TabItem, type TabsProps } from './components/Tabs'

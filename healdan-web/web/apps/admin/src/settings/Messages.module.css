@@ -1,0 +1,167 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* Settings > Email > Messages (issue #373): the messages on the left, as links, and the chosen one's editor on the
+   right. The page scrolls as a whole, as every Settings page does. */
+
+.about {
+  max-width: 760px;
+  margin-bottom: var(--hd-space-5);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 760px);
+  gap: var(--hd-space-5) var(--hd-space-6);
+  align-items: start;
+}
+
+/* In a narrow window the editor goes under the list */
+@media (max-width: 800px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.list ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hd-space-1) var(--hd-space-2);
+  padding: var(--hd-space-2) var(--hd-space-3);
+  border-radius: var(--hd-radius);
+  color: var(--hd-text);
+  text-decoration: none;
+}
+
+.item[aria-current='page'] {
+  background: var(--hd-pill);
+  color: var(--hd-text);
+  font-weight: var(--hd-weight-medium);
+}
+
+.item:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+/* A message whose text differs from what it shipped with */
+.edited {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.editor {
+  min-width: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-5);
+}
+
+.messageTitle {
+  margin: 0 0 var(--hd-space-1);
+  font-size: 16px;
+  font-weight: var(--hd-weight-bold);
+}
+
+.messageTitle:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+/* The fields, held while the save is on its way: a fieldset that draws nothing of its own */
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A field under its name, then its count and what's wrong with it */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  min-width: 0;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-size: var(--hd-font-size-small);
+}
+
+.field input.mono {
+  width: 100%;
+}
+
+.body {
+  width: 100%;
+  padding-block: var(--hd-space-2);
+  resize: vertical;
+}
+
+.count {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+}
+
+/* The values a message can use, each a button that puts it into the text */
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+  margin: var(--hd-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+}
+
+.made {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+}
+
+/* A preview of text the fields no longer hold */
+.made[data-stale] {
+  opacity: var(--hd-busy-opacity);
+}
+
+.previewSubject {
+  margin: 0;
+  color: var(--hd-text);
+  overflow-wrap: anywhere;
+}
+
+/* Restore Default, at the end of the buttons' line */
+.atEnd {
+  margin-inline-start: auto;
+}

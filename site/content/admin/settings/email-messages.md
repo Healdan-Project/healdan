@@ -46,7 +46,8 @@ subject and the body before and after.
 **Preview** shows the message as it would arrive, with sample values in place: a person called Alex Morgan, an
 address at `dms.example.com`. It follows what you type, before you save. A value that's often missing, such as a
 job's error, has no sample, so the preview shows the message without it. Nothing in the preview runs or loads: a
-picture the body links to shows only in the real email.
+picture the body links to, and colours or fonts the body sets with a `style`, show only in the real email, so use
+**Send Me a Test** to see those.
 
 ## Send Me a Test
 

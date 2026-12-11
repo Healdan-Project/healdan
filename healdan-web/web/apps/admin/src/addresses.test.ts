@@ -74,6 +74,8 @@ describe('The Admin app\'s addresses', () => {
         '/admin/settings/firm',
         '/admin/settings/access',
         '/admin/settings/email',
+        '/admin/settings/email/messages',
+        '/admin/settings/email/messages/$key',
         '/admin/settings/documents',
         '/admin/settings/properties',
         '/admin/settings/indexing',

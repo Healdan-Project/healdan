@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi, useMe } from '@healdan/shell'
 import { Button, StatusDot } from '@healdan/ui'
-import { Refusal } from '../forms/Refusal'
+import { routes } from '../addresses'
 import { adminKeys } from '../queries'
 import { textProblem, wholeProblem } from '../settings/checks'
 import { saveSettings, useEmailPage, type EmailPage } from '../settings/queries'
 import { SentEmailSection } from '../settings/SentEmail'
 import { SettingNumber, SettingRow, SettingSelect, SettingsSection, SettingText } from '../settings/SettingRow'
 import { SettingsPage } from '../settings/SettingsPage'
+import { TestEmailAnswer, type Tested } from '../settings/TestEmailAnswer'
 import { signInKeys } from '../signin/queries'
 import { t } from '../strings'
 import styles from '../settings/Settings.module.css'
@@ -63,7 +65,7 @@ const secretHint = (stored: boolean) => t(stored ? 'admin.settings.email.secretS
  * ID, client secret and tenant; the server, port, security and username), each secret write-only; the From address;
  * Copies of Sent Email (issue #373), the folder a copy of each email sent is kept in; and Send Test Email, to the
  * signed-in administrator's own address with the saved settings, offered only with no unsaved change, which says what
- * the mail server answered.
+ * the mail server answered. A line under the banner links to Messages (EmailMessagesView), the text of the emails.
  */
 export function EmailSettingsView() {
   const api = useApi()
@@ -99,6 +101,12 @@ export function EmailSettingsView() {
       {({ values, stored, change, error, dirty, saving }) => (
         <>
           <p className={styles.banner}>{t(stored.setUp ? 'admin.settings.email.setUpLine' : 'admin.settings.email.notSetUpLine')}</p>
+          <p className={`${styles.note} ${styles.wayIn}`}>
+            {t('admin.settings.email.messagesLine')}{' '}
+            <Link to={routes.settingsEmailMessages} className={styles.link}>
+              {t('admin.settings.messages.title')}
+            </Link>
+          </p>
           <SettingsSection title={t('admin.settings.email.serverSection')}>
             <SettingRow label={t('admin.settings.email.kind')} hint={t('admin.settings.email.kindHint')} error={error('kind')}>
               {(control) => (
@@ -166,9 +174,6 @@ export function EmailSettingsView() {
   )
 }
 
-/** What Send Test Email found: what the server answered, or that it couldn't be asked */
-type Tested = { answer: A['TestEmail'] } | { failure: unknown }
-
 /**
  * Send Test Email: to the signed-in administrator's own address, with the saved settings, so it's greyed while a change
  * is unsaved, and says why. Says what came of it: sent, or what the mail server answered, as text, its own lines kept.
@@ -192,7 +197,6 @@ function TestEmail({ unsaved }: { unsaved: boolean }) {
     }
   }
 
-  const answer = tested !== undefined && 'answer' in tested ? tested.answer : undefined
   return (
     <div className={styles.saveBar}>
       <p className={styles.note}>{email ? t('admin.settings.email.testTo', { email }) : t('admin.settings.email.testToYou')}</p>
@@ -206,16 +210,7 @@ function TestEmail({ unsaved }: { unsaved: boolean }) {
           </span>
         )}
       </div>
-      <div role="status">
-        {answer?.sent === true && <p className={styles.said}>{t('admin.settings.email.testSent', { to: answer.to })}</p>}
-        {answer?.sent === false && (
-          <>
-            <p className={styles.said}>{t('admin.settings.email.testNotSent', { to: answer.to })}</p>
-            <pre className={styles.answer}>{answer.answer}</pre>
-          </>
-        )}
-      </div>
-      {tested !== undefined && 'failure' in tested && <Refusal failure={tested.failure} />}
+      <TestEmailAnswer tested={tested} />
     </div>
   )
 }
