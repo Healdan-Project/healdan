@@ -1121,9 +1121,10 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		jdbc.update("update ld_user set ld_firstname = 'Erin', ld_name = 'Stone' where ld_id = ?", erin.getId());
 		// Deleted, with no name: under the username it had, not the one LogicalDOC's delete gave it
 		User gone = fx.user("gone");
-		jdbc.update("update ld_user set ld_firstname = null, ld_name = null where ld_id = ?", gone.getId());
 		history("ld_history", 1005, T0.plusSeconds(6), gone.getId(), "gone", "event.viewed");
 		UserDAO.get().delete(gone.getId(), null);
+		// After the delete, which stores the account as the cache holds it, names included
+		jdbc.update("update ld_user set ld_firstname = null, ld_name = null where ld_id = ?", gone.getId());
 		assertEquals("gone." + gone.getId(), jdbc.queryForObject("select ld_username from ld_user where ld_id = ?",
 				String.class, gone.getId()));
 
