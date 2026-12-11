@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -47,9 +48,11 @@ import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentEvent;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentManager;
+import com.logicaldoc.core.document.DocumentStatus;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Client;
+import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
@@ -69,6 +72,9 @@ import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.Page;
 import com.logicaldoc.healdan.admin.PersonNames;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.matter.MatterDAO;
+import com.logicaldoc.healdan.matter.MatterService;
+import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.signin.GroupMapping;
 import com.logicaldoc.healdan.signin.IdClaims;
 import com.logicaldoc.healdan.signin.Preset;
@@ -420,7 +426,8 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertFalse(page.mustChangePassword());
 		assertEquals(0, page.checkedOut());
 		assertEquals(0, page.mattersOwned());
-		assertEquals(new Person.Refusals(null, null, null, null), page.refusals());
+		// An enabled person is disabled before Delete
+		assertEquals(new Person.Refusals(null, null, UserAdministration.DELETE_ENABLED, null, null), page.refusals());
 
 		Person none = service.person(blank.getId(), admin);
 		assertEquals("en", none.language());
@@ -431,13 +438,15 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(UserAdministration.DISABLE_ADMIN, own.refusals().disable());
 		assertEquals(UserAdministration.RESET_YOURSELF, own.refusals().resetPassword());
 		assertEquals(UserAdministration.ADMIN_STAYS, own.refusals().leaveAdmin());
+		assertEquals(UserAdministration.DELETE_ADMIN, own.refusals().delete());
 		assertNull(own.refusals().enable());
 		User ann = fx.user("ann", "admin");
 		Person asAnn = service.person(ann.getId(), ann);
 		assertEquals(UserAdministration.DISABLE_YOURSELF, asAnn.refusals().disable());
 		assertEquals(UserAdministration.LEAVE_ADMIN_YOURSELF, asAnn.refusals().leaveAdmin());
+		assertEquals(UserAdministration.DELETE_YOURSELF, asAnn.refusals().delete());
 		Person annByAdmin = service.person(ann.getId(), admin);
-		assertEquals(new Person.Refusals(null, null, null, null), annByAdmin.refusals());
+		assertEquals(new Person.Refusals(null, null, UserAdministration.DELETE_ENABLED, null, null), annByAdmin.refusals());
 		// A reset of admin's account by another administrator is allowed
 		assertNull(service.person(admin.getId(), ann).refusals().resetPassword());
 
@@ -887,6 +896,204 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertTrue(UserDAO.get().findById(admin.getId()).isEnabled());
 		assertTrue(UserDAO.get().findById(ann.getId()).isEnabled());
 		assertEquals(List.of(), events("user"));
+	}
+
+	// Delete (issue #340)
+
+	/** The fields come first, both at once, then the rules; each refusal changes nothing */
+	@Test
+	public void testDeleteRefusesWhatItMust() throws Exception {
+		Folder store = fx.store("Client Work");
+		fx.grant(store, everyone, Permission.READ);
+		User carol = fx.user("carol");
+		User dave = fx.user("dave");
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter", store);
+		MatterService.get().update(matter.getId(), "Charter", null, carol.getId(), admin);
+
+		// An enabled person: the fields first, then Disable first
+		FieldRefusal fields = assertThrows(FieldRefusal.class, () -> service.delete(carol.getId(), " ", null, admin));
+		assertEquals(List.of(new FieldRefusal.Field("username", FieldRefusal.REQUIRED,
+				UserAdministration.CONFIRM_REQUIRED),
+				new FieldRefusal.Field("newOwnerId", FieldRefusal.REQUIRED, UserAdministration.NEW_OWNER_REQUIRED)),
+				fields.fields());
+		HealdanRuleException e = assertThrows(HealdanRuleException.class,
+				() -> service.delete(carol.getId(), "carol", dave.getId(), admin));
+		assertEquals(UserAdministration.DELETE_ENABLED, e.getMessage());
+
+		service.disable(carol.getId(), admin);
+		// The username exactly, case included
+		fields = assertThrows(FieldRefusal.class, () -> service.delete(carol.getId(), "Carol", dave.getId(), admin));
+		assertEquals(List.of(new FieldRefusal.Field("username", FieldRefusal.INVALID,
+				UserAdministration.CONFIRM_MISMATCH)), fields.fields());
+		// A new owner who can't own a matter: themselves, someone disabled, deleted or unknown
+		User erin = fx.user("erin");
+		disableDirectly(erin);
+		User gone = fx.user("gone");
+		UserDAO.get().delete(gone.getId(), null);
+		for (long owner : List.of(carol.getId(), erin.getId(), gone.getId(), 999_999L)) {
+			fields = assertThrows(FieldRefusal.class, () -> service.delete(carol.getId(), "carol", owner, admin));
+			assertEquals(List.of(new FieldRefusal.Field("newOwnerId", FieldRefusal.INVALID,
+					UserAdministration.NEW_OWNER_INVALID)), fields.fields());
+		}
+
+		// The admin account, disabled by hand
+		User ann = fx.user("ann", "admin");
+		disableDirectly(admin);
+		e = assertThrows(HealdanRuleException.class, () -> service.delete(admin.getId(), "admin", null, ann));
+		assertEquals(UserAdministration.DELETE_ADMIN, e.getMessage());
+		assertEquals(UserAdministration.DELETE_ADMIN, service.person(admin.getId(), ann).refusals().delete());
+		// A disabled person's page offers it
+		assertNull(service.person(carol.getId(), ann).refusals().delete());
+
+		// A deleted account is no person
+		e = assertThrows(HealdanRuleException.class, () -> service.delete(gone.getId(), "gone", null, ann));
+		assertEquals(UserAdministration.NO_PERSON, e.getMessage());
+		assertTrue(service.isPerson(carol.getId(), ann));
+		assertEquals(carol.getId(), MatterDAO.get().findById(matter.getId()).getOwnerId());
+		assertEquals(List.of("user.disabled"), actions("user"));
+	}
+
+	/**
+	 * A delete hands the person's live matters over and releases what they hold, then LogicalDOC's delete frees the
+	 * username, and what LogicalDOC's delete leaves goes too. What they did keeps their name.
+	 */
+	@Test
+	public void testDeleteHandsOverReleasesAndFreesTheUsername() throws Exception {
+		Folder store = fx.store("Client Work");
+		fx.grant(store, everyone, Permission.READ);
+		User carol = named(fx.user("carol"), "Carol", "Ng", "carol@firm.example");
+		User dave = named(fx.user("dave"), "Dave", "Hart", null);
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter", store, "Documents");
+		Matter other = fx.matter(fx.client(1002, "Brook"), 1, "Lease", store);
+		for (Matter owned : List.of(matter, other))
+			MatterService.get().update(owned.getId(), owned.getName(), null, carol.getId(), admin);
+		Folder workspace = FolderDAO.get().findById(matter.getFolderId());
+		Folder documents = FolderDAO.get().findByName(workspace, "Documents", Tenant.DEFAULT_ID, true).get(0);
+		Document brief = fx.upload(documents, "brief.docx", "one", admin);
+		Document notes = fx.upload(documents, "notes.txt", "two", admin);
+		awaitVersionSaves();
+		checkout(brief, carol);
+		ApiToken laptop = ApiTokens.get().issue(carol, "Laptop", "mac-1", null, null, null).row();
+		DeviceHolds.get().record(DocumentDAO.get().findById(brief.getId()), laptop, "Word");
+		DocumentHistory lock = fx.documentHistory(carol);
+		lock.setEvent(DocumentEvent.LOCKED);
+		DocumentManager.get().lock(notes.getId(), DocumentStatus.LOCKED, lock);
+		service.disable(carol.getId(), admin);
+		// What Disable leaves: a token issued since and a reset link
+		ApiTokens.get().issue(carol, "Phone", null);
+		jdbc.update("""
+				insert into hd_password_reset (hd_tenantid, hd_userid, hd_hash, hd_created, hd_expires)
+				values (1, ?, ?, now(), now() + interval '15 minutes')""", carol.getId(), "a".repeat(64));
+
+		UserAdministration.Deleted done = service.delete(carol.getId(), "carol", dave.getId(), admin);
+
+		assertEquals(new UserAdministration.Deleted("carol", 2, 2), done);
+		// Marked deleted and renamed, so the username is free
+		assertEquals(1, (int) jdbc.queryForObject("select ld_deleted from ld_user where ld_id = ?", Integer.class,
+				carol.getId()));
+		assertEquals("carol." + carol.getId(), jdbc.queryForObject("select ld_username from ld_user where ld_id = ?",
+				String.class, carol.getId()));
+		assertFalse(service.isPerson(carol.getId(), admin));
+		// The matters, and their workspaces' permission, are Dave's now
+		for (Matter owned : List.of(matter, other)) {
+			assertEquals(dave.getId(), MatterDAO.get().findById(owned.getId()).getOwnerId());
+			Map<Long, Set<Permission>> acl = AclMath.effective(owned.getFolderId());
+			assertTrue(acl.containsKey(GroupDAO.get().findByName("_user_" + dave.getId(), Tenant.DEFAULT_ID)
+					.getId()));
+		}
+		// What they held is released, the device's hold with it
+		for (Document doc : List.of(brief, notes)) {
+			Document now = DocumentDAO.get().findById(doc.getId());
+			assertEquals(DocumentStatus.UNLOCKED, now.getStatus());
+			assertNull(now.getLockUserId());
+		}
+		assertTrue(DeviceHolds.get().held(DocumentDAO.get().findById(brief.getId())).isEmpty());
+		// Every token revoked, and the reset link used up
+		assertEquals(List.of(), ApiTokens.get().list(carol.getId()));
+		assertEquals(0, (int) jdbc.queryForObject(
+				"select count(*) from hd_password_reset where hd_userid = ? and hd_used is null", Integer.class,
+				carol.getId()));
+		// Recorded, with what the matters' edits record
+		assertEquals("PEOPLE user.deleted user %d Carol Ng (carol) %s".formatted(carol.getId(),
+				"{\"matters\":{\"before\":\"2\",\"after\":\"0\"},"
+						+ "\"newOwner\":{\"before\":null,\"after\":\"Dave Hart (dave)\"},"
+						+ "\"released\":{\"before\":\"2\",\"after\":\"0\"},"
+						+ "\"username\":{\"before\":\"carol\",\"after\":null}}"),
+				events("user").get(1));
+		assertEquals(1, history(carol, UserEvent.DELETED));
+
+		// The username is free for someone new, with an id of their own
+		User another = fx.user("carol");
+		assertTrue(another.getId() != carol.getId());
+		// The Audit Trail's Person filter finds the one deleted, by the username they had
+		assertEquals(List.of(new UserAdministration.DeletedPerson(carol.getId(), "carol", "Carol Ng")),
+				service.deletedPeople("  CAR ", admin));
+		assertEquals(List.of(new UserAdministration.DeletedPerson(carol.getId(), "carol", "Carol Ng")),
+				service.deletedPeople("ng", admin));
+		assertEquals(List.of(), service.deletedPeople("dave", admin));
+		assertEquals(new UserAdministration.DeletedPerson(carol.getId(), "carol", "Carol Ng"),
+				service.deletedPerson(carol.getId(), admin));
+		assertNull(service.deletedPerson(another.getId(), admin));
+		assertNull(service.deletedPerson(-1010L, admin));
+	}
+
+	/** A new owner the permission rules refuse on a matter is named with the matter, and nothing changes */
+	@Test
+	public void testAMatterTheNewOwnerCantTakeChangesNothing() throws Exception {
+		Folder store = fx.store("Client Work");
+		fx.grant(store, partners, Permission.READ);
+		User carol = fx.user("carol", "Partners");
+		User dave = fx.user("dave");
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter", store);
+		MatterService.get().update(matter.getId(), "Charter", null, carol.getId(), admin);
+		service.disable(carol.getId(), admin);
+
+		HealdanRuleException e = assertThrows(HealdanRuleException.class,
+				() -> service.delete(carol.getId(), "carol", dave.getId(), admin));
+
+		String display = FolderDAO.get().findById(matter.getFolderId()).getName();
+		assertTrue(e.getMessage(), e.getMessage().startsWith(display + " can't go to the new owner: "));
+		assertTrue(e.getMessage(), e.getMessage().contains("dave"));
+		assertEquals(carol.getId(), MatterDAO.get().findById(matter.getId()).getOwnerId());
+		assertTrue(service.isPerson(carol.getId(), admin));
+		assertEquals(List.of("user.disabled"), actions("user"));
+	}
+
+	/**
+	 * A provider account's link closes, so a sign-in through the provider later makes a new account, as the dialog
+	 * warns
+	 */
+	@Test
+	public void testDeleteClosesTheProviderLink() throws Exception {
+		User erin = providerAccount("erin");
+		service.disable(erin.getId(), admin);
+
+		service.delete(erin.getId(), erin.getUsername(), null, admin);
+
+		assertEquals(admin.getId(), (long) jdbc.queryForObject(
+				"select hd_unlinkedby from hd_signin_identity where hd_userid = ? and hd_unlinked is not null",
+				Long.class, erin.getId()));
+		SignInAccounts.Decision again = SignInAccounts.get().decide(SignInProviders.get().find("fake").orElseThrow(),
+				new IdClaims("https://issuer.example", "oid-erin", "erin.doe", "erin@firm.example", null, null, null,
+						List.of("g-lit"), false));
+		SignInAccounts.Allowed allowed = (SignInAccounts.Allowed) again;
+		assertTrue(allowed.madeNow());
+		assertTrue(allowed.user().getId() != erin.getId());
+	}
+
+	/** A Delete and an Enable of one person take turns: the Enable finds them gone */
+	@Test
+	public void testDeleteAndEnableTakeTurns() throws Exception {
+		User carol = fx.user("carol");
+		service.disable(carol.getId(), admin);
+
+		Turns turns = inTurn(() -> service.delete(carol.getId(), "carol", null, admin),
+				() -> service.enable(carol.getId(), admin));
+
+		assertTrue(turns.toString(), turns.waited());
+		assertTrue(turns.toString(), turns.first() instanceof UserAdministration.Deleted);
+		assertTrue(turns.toString(), turns.second() instanceof HealdanRuleException);
+		assertEquals(UserAdministration.NO_PERSON, ((HealdanRuleException) turns.second()).getMessage());
 	}
 
 	// The admin group's guards

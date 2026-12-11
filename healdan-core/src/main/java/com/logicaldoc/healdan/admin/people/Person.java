@@ -31,10 +31,12 @@ public record Person(PersonRow row, String language, String timeZone, Instant cr
 	 *
 	 * @param disable Disable's: the {@code admin} account, one's own, or the last enabled administrator
 	 * @param enable Enable's; null today, as nothing refuses it
+	 * @param delete Delete's rules, before its fields: an account that isn't disabled, the {@code admin} account, or
+	 *        one's own
 	 * @param resetPassword Reset Password's: an account that signs in through a provider, or one's own
 	 * @param leaveAdmin taking them out of the {@code admin} group: the {@code admin} account, oneself, or the last
 	 *        enabled administrator; null when they aren't in it
 	 */
-	public record Refusals(String disable, String enable, String resetPassword, String leaveAdmin) {
+	public record Refusals(String disable, String enable, String delete, String resetPassword, String leaveAdmin) {
 	}
 }

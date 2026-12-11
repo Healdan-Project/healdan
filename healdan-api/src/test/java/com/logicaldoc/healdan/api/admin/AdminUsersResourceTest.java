@@ -44,6 +44,7 @@ import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
@@ -57,6 +58,8 @@ import com.logicaldoc.healdan.api.ApiResponse;
 import com.logicaldoc.healdan.api.ApiTestCase;
 import com.logicaldoc.healdan.api.admin.AdminMattersResourceTest.Body;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.matter.MatterDAO;
+import com.logicaldoc.healdan.matter.MatterService;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.token.ApiToken;
@@ -229,6 +232,12 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		assertEquals(0, user.path("checkedOut").asLong());
 		assertEquals(0, user.path("mattersOwned").asLong());
 		assertRefusals(user, null, null, null, null);
+		// Delete waits for Disable, and refuses the caller's own account and the admin account
+		assertEquals(UserAdministration.DELETE_ENABLED, user.path("refusals").path("delete").textValue());
+		assertEquals(UserAdministration.DELETE_YOURSELF,
+				get(one(boss)).webSession(web).send().json().path("refusals").path("delete").textValue());
+		assertEquals(UserAdministration.DELETE_ADMIN,
+				get(one(fx.admin())).webSession(web).send().json().path("refusals").path("delete").textValue());
 
 		// What the page would refuse: the caller's own account, the admin account, a provider account's password
 		assertRefusals(get(one(boss)).webSession(web).send().json(), UserAdministration.DISABLE_YOURSELF,
@@ -636,6 +645,60 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		assertEquals(3, actions("user").size());
 	}
 
+	// Delete (issue #340)
+
+	@Test
+	public void testDelete() throws Exception {
+		Group everyone = GroupDAO.get().findByName(HealdanConstants.EVERYONE_GROUP, Tenant.DEFAULT_ID);
+		Folder store = fx.store("Client Work");
+		fx.grant(store, everyone, Permission.READ);
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter", store);
+		MatterService.get().update(matter.getId(), "Charter", null, carol.getId(), fx.admin());
+		Body typed = new Body().with("username", "carol");
+
+		// Disable first
+		assertProblem(post(one(carol) + "/delete").webSession(web).json(typed.with("newOwnerId", boss.getId()))
+				.send(), 409, "refused", UserAdministration.DELETE_ENABLED);
+		assertEquals(200, post(one(carol) + "/disable").webSession(web).send().status());
+
+		// The body, then the person, then the fields, both at once
+		assertProblem(post(one(carol) + "/delete").webSession(web).json("[]").send(), 400, "bad-request", null);
+		assertProblem(post(USERS + "/999999/delete").webSession(web).json(new Body()).send(), 404, "not-found",
+				null);
+		assertFields(post(one(carol) + "/delete").webSession(web).json(new Body()).send(), "username:required",
+				"newOwnerId:required");
+		assertFields(post(one(carol) + "/delete").webSession(web).json(new Body().with("username", "Carol")).send(),
+				"username:invalid", "newOwnerId:required");
+		assertFields(post(one(carol) + "/delete").webSession(web)
+				.json(new Body().with("username", "carol").with("newOwnerId", carol.getId())).send(),
+				"newOwnerId:invalid");
+		assertEquals(List.of("user.disabled"), actions("user"));
+
+		ApiResponse response = post(one(carol) + "/delete").webSession(web)
+				.json(new Body().with("username", "carol").with("newOwnerId", boss.getId())).send();
+
+		assertEquals(response.toString(), 204, response.status());
+		assertProblem(get(one(carol)).webSession(web).send(), 404, "not-found", null);
+		assertEquals(List.of("user.disabled", "user.deleted"), actions("user"));
+		assertEquals(boss.getId(), MatterDAO.get().findById(matter.getId()).getOwnerId());
+
+		// Found as a deleted person, by the username they had, for the Audit Trail's filter
+		response = get(USERS + "/deleted?q=%20NG%20").webSession(web).send();
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals(1, response.json().size());
+		assertEquals(carol.getId(), response.json().get(0).path("id").asLong());
+		assertEquals("carol", response.json().get(0).path("username").textValue());
+		assertEquals("Carol Ng", response.json().get(0).path("name").textValue());
+		response = get(USERS + "/deleted/" + carol.getId()).webSession(web).send();
+		assertEquals(response.toString(), 200, response.status());
+		assertEquals("carol", response.json().path("username").textValue());
+		assertProblem(get(USERS + "/deleted/" + boss.getId()).webSession(web).send(), 404, "not-found", null);
+		assertProblem(get(USERS + "/deleted?q=%20").webSession(web).send(), 400, "bad-request", null);
+		assertProblem(get(USERS + "/deleted").webSession(web).send(), 400, "bad-request", null);
+		// The username is free
+		assertEquals(201, post(USERS).webSession(web).json(newUser("carol", null, false)).send().status());
+	}
+
 	// Sign Out Everywhere
 
 	@Test
@@ -951,6 +1014,7 @@ public class AdminUsersResourceTest extends ApiTestCase {
 				post(user + "/reset-password").json(emailPassword(false)), post(user + "/sign-out"),
 				post(user + "/clear-block"), post(user + "/unlink"), put(user + "/groups").json(groupIds()),
 				get(user + "/devices"), delete(user + "/devices/" + tokenId), get(user + "/checkouts"),
+				post(user + "/delete").json(new Body().with("username", "nobody")),
 				put(GROUPS + "/" + partners.getId() + "/members/" + id),
 				delete(GROUPS + "/" + partners.getId() + "/members/" + id));
 	}
@@ -959,7 +1023,8 @@ public class AdminUsersResourceTest extends ApiTestCase {
 	private List<ApiCall> everyRoute(long userId, long groupId, long tokenId) {
 		String group = GROUPS + "/" + groupId;
 		List<ApiCall> routes = new ArrayList<>(List.of(get(USERS), get(USERS + "/options"),
-				post(USERS).json(newUser("yan", null, false))));
+				post(USERS).json(newUser("yan", null, false)), get(USERS + "/deleted?q=a"),
+				get(USERS + "/deleted/" + userId)));
 		routes.addAll(personRoutes(userId, tokenId));
 		routes.addAll(List.of(get(GROUPS), post(GROUPS).json(new Body().with("name", "Paralegals")), get(group),
 				patch(group).json(new Body().with("description", "Clerks of the firm")), get(group + "/members"),

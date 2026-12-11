@@ -25,6 +25,8 @@ import javax.sql.DataSource;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.SessionFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.Document;
+import com.logicaldoc.core.document.DocumentDAO;
+import com.logicaldoc.core.document.DocumentHistory;
+import com.logicaldoc.core.document.DocumentManager;
+import com.logicaldoc.core.document.DocumentStatus;
 import com.logicaldoc.core.security.HealdanThrottle;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
@@ -52,14 +59,23 @@ import com.logicaldoc.healdan.admin.Page;
 import com.logicaldoc.healdan.admin.PersonNames;
 import com.logicaldoc.healdan.admin.people.PeopleReads.Account;
 import com.logicaldoc.healdan.admin.people.PeopleReads.Counter;
+import com.logicaldoc.healdan.admin.people.PeopleReads.DeletedAccount;
+import com.logicaldoc.healdan.admin.people.PeopleReads.OwnedMatter;
 import com.logicaldoc.healdan.admin.people.PeopleReads.Throttle;
+import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.matter.MatterDAO;
+import com.logicaldoc.healdan.matter.MatterService;
 import com.logicaldoc.healdan.rules.FilingRules;
 import com.logicaldoc.healdan.signin.OutgoingEmail;
+import com.logicaldoc.healdan.signin.PasswordResets;
+import com.logicaldoc.healdan.signin.SignInIdentity;
+import com.logicaldoc.healdan.signin.SignInIdentityDAO;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.signin.TemporaryPasswords;
 import com.logicaldoc.healdan.token.ApiToken;
 import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.DeviceHolds;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
 
@@ -148,6 +164,36 @@ public class UserAdministration {
 	public static final String READ_ONLY_GROUPS = "A read-only account belongs only to its own group and guest.";
 
 	public static final String TAKEN = "Another account already has that username.";
+
+	/** Delete's refusal of an account that isn't disabled: Disable comes first, and can be undone */
+	public static final String DELETE_ENABLED = "Disable this person before deleting them.";
+
+	public static final String DELETE_ADMIN = "The admin account can't be deleted.";
+
+	public static final String DELETE_YOURSELF = "You can't delete your own account.";
+
+	/** Delete's {@code username} field, left blank */
+	public static final String CONFIRM_REQUIRED = "Type their username to confirm.";
+
+	/** Delete's {@code username} field, not exactly the account's */
+	public static final String CONFIRM_MISMATCH = "That isn't their username exactly as shown.";
+
+	/** Delete's {@code newOwnerId} field, missing while they own live matters */
+	public static final String NEW_OWNER_REQUIRED = "Choose who owns their matters from now on.";
+
+	/** Delete's {@code newOwnerId} field, naming someone who can't own a matter */
+	public static final String NEW_OWNER_INVALID = "Choose an enabled person other than them.";
+
+	/** Delete's refusal of a matter the new owner can't take, with the matter's number and name, and why */
+	public static final String MATTER_REFUSED = "%s can't go to the new owner: %s";
+
+	/** How many times Delete is tried when another write overtakes it, which LogicalDOC's DAOs can hide */
+	static final int DELETE_TRIES = 3;
+
+	/** The most deleted people a search finds */
+	public static final int DELETED_SEARCH_LIMIT = 20;
+
+	private static final Logger log = LoggerFactory.getLogger(UserAdministration.class);
 
 	/** LogicalDOC's administrator's username, the account that always stays in the admin group */
 	static final String ADMIN_ACCOUNT = "admin";
@@ -508,6 +554,212 @@ public class UserAdministration {
 						null), actor);
 				return true;
 			});
+		}
+	}
+
+	/**
+	 * Delete (issue #340): deletes a disabled person's account for good. In one transaction, under
+	 * {@link #ADMIN_CHANGES}: each of their live matters goes to the new owner, as an Edit gives a matter an owner; every
+	 * document they hold, checked out or locked, is released, as an administrator's release does; LogicalDOC's delete
+	 * marks the account deleted and renames it {@code <username>.<id>}, so the username is free at once, and takes away
+	 * its groups, its own group and its API keys; then their device tokens are revoked, their reset links used up, their
+	 * link to a sign-in provider closed and the failed sign-ins counted under their username cleared. Once it has
+	 * committed, any session still open as them closes. What they filed and did keeps their name.
+	 * <p>
+	 * LogicalDOC's DAOs swallow a flush that meets a newer version of a record (another thread's write of a document
+	 * being released, say), and the commit then rolls back without a word, so the account is read back: a delete that
+	 * didn't stick is tried again from the start, every check with it, {@link #DELETE_TRIES} times at most. Call it
+	 * outside a transaction.
+	 *
+	 * @param id a person
+	 * @param typedUsername their username, as the administrator typed it to confirm, which must be it exactly
+	 * @param newOwnerId who owns their live matters from now on; ignored when they own none
+	 * @param actor who deletes them
+	 * @return what it did
+	 * @throws PersistenceException a refusal: {@link #ONLY_ADMINS}, {@link #YOUR_ACCOUNT_DISABLED}, {@link #NO_PERSON},
+	 *         {@link #SYSTEM_ACCOUNT}; a {@link FieldRefusal} for {@code username} ({@link #CONFIRM_REQUIRED},
+	 *         {@link #CONFIRM_MISMATCH}) and {@code newOwnerId} ({@link #NEW_OWNER_REQUIRED},
+	 *         {@link #NEW_OWNER_INVALID}), both at once; {@link #DELETE_ADMIN}, {@link #DELETE_YOURSELF},
+	 *         {@link #DELETE_ENABLED}, or {@link #MATTER_REFUSED} with the permission rules' sentence. Or an error at
+	 *         data layer
+	 */
+	public Deleted delete(long id, String typedUsername, Long newOwnerId, User actor) throws PersistenceException {
+		requireAdmin(actor);
+		Deleted done;
+		for (int tries = 1;; tries++) {
+			try {
+				synchronized (ADMIN_CHANGES) {
+					done = inTransaction(() -> deleteNow(id, typedUsername, newOwnerId, actor));
+				}
+			} catch (HealdanRuleException e) {
+				throw e;
+			} catch (PersistenceException | RuntimeException e) {
+				if (tries >= DELETE_TRIES || reads.deleted(id))
+					throw e;
+				log.info("Deleting user {} again, as the first try failed: {}", id, e.getMessage());
+				continue;
+			}
+			if (reads.deleted(id))
+				break;
+			if (tries >= DELETE_TRIES)
+				throw new PersistenceException(
+						"User %d's delete wasn't stored: other writes kept overtaking it".formatted(id));
+			log.info("Deleting user {} again, as another write overtook the delete", id);
+		}
+		PersonSessions.closeAll(id, done.username());
+		return done;
+	}
+
+	/**
+	 * What a Delete did
+	 *
+	 * @param username the username the person had, now free
+	 * @param matters how many live matters went to the new owner
+	 * @param released how many documents they held were released
+	 */
+	public record Deleted(String username, int matters, int released) {
+	}
+
+	/** Delete's transaction: its checks, then its changes, in the order {@link #delete} gives */
+	private Deleted deleteNow(long id, String typedUsername, Long newOwnerId, User actor)
+			throws PersistenceException {
+		requireEnabledAdmin(actor);
+		User user = changeable(id, actor.getTenantId());
+		String username = user.getUsername();
+		String recorded = PersonNames.recorded(user);
+		List<OwnedMatter> matters = reads.ownedMatters(id);
+
+		// The fields, both at once
+		List<FieldRefusal.Field> fields = new ArrayList<>();
+		if (StringUtils.isBlank(typedUsername))
+			fields.add(new FieldRefusal.Field("username", FieldRefusal.REQUIRED, CONFIRM_REQUIRED));
+		else if (!typedUsername.equals(username))
+			fields.add(new FieldRefusal.Field("username", FieldRefusal.INVALID, CONFIRM_MISMATCH));
+		User newOwner = null;
+		if (!matters.isEmpty()) {
+			newOwner = newOwnerId == null ? null : UserDAO.get().findById(newOwnerId);
+			if (newOwnerId == null)
+				fields.add(new FieldRefusal.Field("newOwnerId", FieldRefusal.REQUIRED, NEW_OWNER_REQUIRED));
+			else if (newOwner == null || newOwner.getId() == id || !canOwn(newOwner, user.getTenantId()))
+				fields.add(new FieldRefusal.Field("newOwnerId", FieldRefusal.INVALID, NEW_OWNER_INVALID));
+		}
+		if (!fields.isEmpty())
+			throw new FieldRefusal(fields);
+
+		// The rules
+		if (ADMIN_ACCOUNT.equals(username))
+			throw new HealdanRuleException(DELETE_ADMIN);
+		if (user.getId() == actor.getId())
+			throw new HealdanRuleException(DELETE_YOURSELF);
+		if (user.isEnabled())
+			throw new HealdanRuleException(DELETE_ENABLED);
+
+		// Their matters go to the new owner, each as an Edit gives it one: the workspace's permission moves with it
+		for (OwnedMatter owned : matters) {
+			Matter matter = MatterDAO.get().findById(owned.id());
+			try {
+				MatterService.get().update(matter.getId(), matter.getName(), matter.getDescription(), newOwner.getId(),
+						actor);
+			} catch (HealdanRuleException e) {
+				throw new HealdanRuleException(MATTER_REFUSED.formatted(owned.display(), e.getMessage()));
+			}
+		}
+
+		// What they hold is released, as an administrator's release does: by an administrator, groups loaded
+		User releaser = UserDAO.get().findById(actor.getId(), true);
+		List<Long> held = reads.heldDocuments(id);
+		evictor.evictDocumentsOnRollback(held);
+		for (long docId : held) {
+			DocumentHistory history = new DocumentHistory();
+			history.setUser(releaser);
+			history.setComment("Released as the account of %s was deleted, by %s in the Admin app".formatted(recorded,
+					actor.getUsername()));
+			DocumentManager.get().unlock(docId, history);
+			Document released = DocumentDAO.get().findById(docId);
+			if (released != null)
+				DeviceHolds.get().clear(released);
+		}
+
+		// The failed sign-ins under the username, which the next account to have it would otherwise start with
+		HealdanThrottle.passwordSet(username);
+
+		// LogicalDOC's delete, which renames the account and deletes its own group
+		evictor.evictUsersOnRollback(List.of(id));
+		if (user.getUserGroup() != null)
+			evictor.evictGroupsOnRollback(List.of(user.getUserGroup().getId()));
+		UserDAO.get().delete(id, history(actor, UserEvent.DELETED));
+
+		// What LogicalDOC's delete leaves
+		ApiTokens.get().revokeAll(id);
+		PasswordResets.voidLinks(id);
+		SignInIdentity link = SignInIdentityDAO.get().findLinkedByUser(id).orElse(null);
+		if (link != null) {
+			link.setUnlinked(new Date());
+			link.setUnlinkedBy(actor.getId());
+			SignInIdentityDAO.get().store(link);
+		}
+		checkAdminsLeft(false, user.getTenantId());
+
+		Map<String, Change> detail = new HashMap<>();
+		detail.put("username", new Change(username, null));
+		if (!matters.isEmpty()) {
+			detail.put("matters", new Change(String.valueOf(matters.size()), "0"));
+			detail.put("newOwner", new Change(null, PersonNames.recorded(newOwner)));
+		}
+		if (!held.isEmpty())
+			detail.put("released", new Change(String.valueOf(held.size()), "0"));
+		events.record(new AdminEvent(AdminArea.PEOPLE, "user.deleted", USER, id, recorded, detail), actor);
+		return new Deleted(username, matters.size(), held.size());
+	}
+
+	/** @return whether the account can own a matter: an enabled person of the tenant */
+	private static boolean canOwn(User user, long tenantId) {
+		return user.getDeleted() == 0 && user.getTenantId() == tenantId && user.getType() != User.Type.SYSTEM
+				&& user.isEnabled();
+	}
+
+	// Deleted people, for the Audit Trail's Person filter
+
+	/**
+	 * The reader's tenant's deleted accounts whose name or username holds the words, by name, named as before their
+	 * delete: the username they had, which a live account may have now
+	 *
+	 * @param q part of a name or username, in any case; the whitespace at either end left out
+	 * @param reader who reads them
+	 * @return {@link #DELETED_SEARCH_LIMIT} at most
+	 */
+	public List<DeletedPerson> deletedPeople(String q, User reader) {
+		String words = lower(StringUtils.strip(q));
+		return reads.deletedAccounts(reader.getTenantId(), null).stream()
+				.filter(account -> StringUtils.isEmpty(words) || lower(account.name()).contains(words)
+						|| lower(account.username()).contains(words))
+				.sorted(Comparator.comparing((DeletedAccount account) -> lower(account.name()))
+						.thenComparing(account -> lower(account.username())).thenComparingLong(DeletedAccount::id))
+				.limit(DELETED_SEARCH_LIMIT).map(DeletedPerson::of).toList();
+	}
+
+	/**
+	 * @param id an account
+	 * @param reader who reads it
+	 * @return the deleted account, named as {@link #deletedPeople} names it; null unless it's a deleted account of the
+	 *         reader's tenant, and not a system account
+	 */
+	public DeletedPerson deletedPerson(long id, User reader) {
+		return reads.deletedAccounts(reader.getTenantId(), id).stream().findFirst().map(DeletedPerson::of)
+				.orElse(null);
+	}
+
+	/**
+	 * A deleted person, as the Audit Trail's Person filter offers them
+	 *
+	 * @param id the user id
+	 * @param username the username they had before their delete
+	 * @param name their first and last name; the username when both are blank
+	 */
+	public record DeletedPerson(long id, String username, String name) {
+
+		static DeletedPerson of(DeletedAccount account) {
+			return new DeletedPerson(account.id(), account.username(), account.name());
 		}
 	}
 
@@ -958,10 +1210,12 @@ public class UserAdministration {
 		// An action that would change nothing is refused nothing: a disabled account's Disable
 		String disable = row.status() == PersonStatus.DISABLED ? null
 				: admin ? DISABLE_ADMIN : self ? DISABLE_YOURSELF : lastAdmin ? LAST_ADMIN : null;
+		String delete = admin ? DELETE_ADMIN
+				: self ? DELETE_YOURSELF : row.status() != PersonStatus.DISABLED ? DELETE_ENABLED : null;
 		String reset = provider ? RESET_PROVIDER : self ? RESET_YOURSELF : null;
 		String leaveAdmin = !row.admin() ? null
 				: admin ? ADMIN_STAYS : self ? LEAVE_ADMIN_YOURSELF : lastAdmin ? LAST_ADMIN : null;
-		return new Person.Refusals(disable, null, reset, leaveAdmin);
+		return new Person.Refusals(disable, null, delete, reset, leaveAdmin);
 	}
 
 	/**

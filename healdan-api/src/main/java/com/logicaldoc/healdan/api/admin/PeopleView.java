@@ -78,10 +78,10 @@ public final class PeopleView {
 	/**
 	 * {@code UserRefusals}: the sentence each of a person's page's actions would be refused with now; null for none.
 	 */
-	public record UserRefusals(String disable, String enable, String resetPassword, String leaveAdmin) {
+	public record UserRefusals(String disable, String enable, String delete, String resetPassword, String leaveAdmin) {
 
 		static UserRefusals of(Person.Refusals refusals) {
-			return new UserRefusals(refusals.disable(), refusals.enable(), refusals.resetPassword(),
+			return new UserRefusals(refusals.disable(), refusals.enable(), refusals.delete(), refusals.resetPassword(),
 					refusals.leaveAdmin());
 		}
 	}
