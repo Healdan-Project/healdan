@@ -31,6 +31,32 @@ is one that starts with a space, contains `${` or starts with `_b64_`, which Log
 **From Address** is the address Healdan's emails come from, and it's needed. It's `logicaldoc@acme.com` on an install
 nobody has set up, which doesn't count as set up: change it to an address of your firm's.
 
+## Copies of Sent Email
+
+**Copies of Sent Email** keeps a copy of each email Healdan sends as a document, an `.eml` file named by its subject,
+in a folder you choose. It's off to begin with.
+
+| Setting | What it holds |
+|---|---|
+| **Keep a Copy In** | the folder. **Choose…** finds a matter, by its number, its name or its client's name, then one of its folders. **Stop Keeping** keeps no more copies from the next save |
+| **File Copies By** | **None** puts every copy in the folder itself; **Year**, **Month** and **Day** in folders Healdan makes inside it as they're needed, such as `2026`, `2026 › 12` or `2026 › 12 › 11` |
+| **Who Can Open Them** | the groups and people who can read the folder, as it's saved. **Change Who Can Open It…** opens the matter's Workspace, where its folders' permissions are |
+
+- **What's kept.** Every email Healdan sends: the sign-in throttle's alert, a new device's, the `admin` alert,
+  storage alerts, test emails, and the notices and **Send by email** of the Classic Interface. Temporary passwords and
+  the link **Forgot Your Password?** sends are never kept. The Classic Interface's **Notify credentials** email, which
+  holds a new person's password, is: don't use it while copies are kept.
+- **Who can read them.** Anyone who can open the folder can read every copy, so choose one that only the people who
+  should read them can open. The page lists them, with a link to change them.
+- **Where the folder can be.** Inside a matter, below the matter's own folder, as any document must be: not a matter's
+  own folder, a Store, a search folder or a workspace template's folder. A firm usually keeps them in a matter of its
+  own, such as one for its administration. Each copy is filed by `_system` and gets its doc # as any document does.
+- **When the folder goes.** While it's in the Trash, no longer exists or can no longer hold documents, no copy is kept,
+  and the page says so above its settings, as do the Dashboard's Needs Attention and a count beside **Email** in the
+  left pane. Restore it from the Trash, or choose another folder and save. Saving the page while its folder is in the
+  Trash keeps it chosen, so restoring it is all it takes.
+- **The Audit Trail** records the folder by its matter and its place, and **File Copies By** by its word.
+
 ## The Password and the Client Secret
 
 Neither is ever shown again once saved, not even to you: the page says "Set. Leave empty to keep it." or "Not set."
@@ -57,8 +83,8 @@ first." and sends nothing. A test isn't recorded in the Audit Trail.
 
 ## What Isn't Here
 
-The Classic Interface's **Settings → Outgoing Email** has three more options that Healdan doesn't use: keeping a copy of
-every email sent as a document (**Target folder**, **Foldering**), sending as the person who sends rather than the From
-address (**Use user's email as sender**), and **Use secure authentication**. They keep the values they have. Its **Message
+The Classic Interface's **Settings → Outgoing Email** has two more options that Healdan doesn't offer: sending as the
+person who sends rather than the From address (**Use user's email as sender**), which only the Classic Interface's own
+emails could do, and **Use secure authentication**. They keep the values they have. Its **Message
 Templates** tab, the wording of each email, is still there: see
 [Message Templates](../../system/outgoing-email/#message-templates).

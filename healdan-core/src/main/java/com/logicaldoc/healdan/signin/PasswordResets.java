@@ -293,7 +293,8 @@ public final class PasswordResets {
 	/** Emails the link, on the worker, once the link's transaction has committed */
 	private static void send(User user, String link) {
 		try {
-			OutgoingEmail.sendTemplate(user, TEMPLATE, new HashMap<>(
+			// Never kept as a copy of sent email: the link chooses the account's password while it lasts
+			OutgoingEmail.sendPrivateTemplate(user, TEMPLATE, new HashMap<>(
 					Map.of("url", link, "product", "Healdan", "user", user)));
 		} catch (Exception e) {
 			// The cause's own words, as TemporaryPasswords logs them: the mail server's answer says what to fix

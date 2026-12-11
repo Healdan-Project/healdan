@@ -63,6 +63,7 @@ import com.logicaldoc.healdan.admin.index.IndexReview;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.preview.PreviewJobs;
 import com.logicaldoc.healdan.preview.PreviewWorker;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.SignInProviders;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.FakeProvider;
@@ -94,6 +95,7 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 			Map.entry(AttentionItem.DISK_LOW, BACKENDS), Map.entry(AttentionItem.ERRORS, "/admin/errors?unresolved=true"),
 			Map.entry(AttentionItem.PREVIEWS_GIVEN_UP, JOBS),
 			Map.entry(AttentionItem.JOB_FAILED, JOBS), Map.entry(AttentionItem.JOB_OVERDUE, JOBS),
+			Map.entry(AttentionItem.SENT_EMAIL_NOT_KEPT, "/admin/settings/email"),
 			Map.entry(HealthTile.STORAGE_BACKENDS, BACKENDS), Map.entry(HealthTile.DISK, BACKENDS),
 			Map.entry(HealthTile.SERVER, SERVER_LOG), Map.entry(HealthTile.DATABASE, SERVER_LOG),
 			Map.entry(HealthTile.MEMORY, SERVER_LOG), Map.entry(HealthTile.PREVIEWS, JOBS),
@@ -231,6 +233,8 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 		JobStatus.get().scheduled(TrashStartup.JOB, now.minus(2, ChronoUnit.HOURS));
 		// disk-low: the repository's disk more than 85% full; the index's and logs' disk isn't
 		spaces.put("store.1.dir", new Space("repository disk", 1000, 140));
+		// sent-email-not-kept: copies of sent email set to go in a folder that no longer exists
+		set("default.smtp.save.folderId", "987654321");
 
 		Dashboard dashboard = read();
 
@@ -580,6 +584,36 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 				DashboardService.MAIL_LOGGER);
 		errors.resolve(id, fx.admin());
 		assertEquals(HealthTile.OK, tile(read(), HealthTile.OUTGOING_EMAIL).status());
+	}
+
+	// A folder set for copies of sent email that can't hold them now (issue #373) leads to Settings > Email
+	@Test
+	public void testSentEmailNotKept() throws Exception {
+		Folder store = fx.store("Firm");
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Firm Administration", store, "Administration");
+		Folder administration = FolderDAO.get().findByName(FolderDAO.get().findById(matter.getFolderId()),
+				"Administration", Tenant.DEFAULT_ID, true).get(0);
+		Folder sent = fx.folder(administration, "Sent Email");
+		set("default.smtp.save.folderId", Long.toString(sent.getId()));
+		assertNull(item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT));
+
+		FolderDAO.get().delete(sent.getId(), fx.folderHistory(fx.admin()));
+		assertEquals(new AttentionItem(AttentionItem.SENT_EMAIL_NOT_KEPT, 1, "Sent Email is in the Trash",
+				"/admin/settings/email"), item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT));
+
+		set("default.smtp.save.folderId", "987654321");
+		assertEquals("Its folder no longer exists", item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT).detail());
+
+		set("default.smtp.save.folderId", Long.toString(store.getId()));
+		assertEquals("Firm isn't a folder inside a matter", item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT).detail());
+		// In the firm's own word for a matter, as the rest of the Admin app says it
+		HealdanSettings.get().set(HealdanSettings.MATTER_LABEL, "Case");
+		assertEquals("Firm isn't a folder inside a case", item(read(), AttentionItem.SENT_EMAIL_NOT_KEPT).detail());
+
+		set("default.smtp.save.folderId", "");
+		Dashboard none = read();
+		assertNull(item(none, AttentionItem.SENT_EMAIL_NOT_KEPT));
+		assertFalse(none.unchecked().contains(AttentionItem.SENT_EMAIL_NOT_KEPT));
 	}
 
 	// A fault marked resolved, or unresolved again, is counted afresh at the next read, not once what's kept is old

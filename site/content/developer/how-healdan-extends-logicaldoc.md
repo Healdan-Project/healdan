@@ -1045,6 +1045,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     | Memory | `Runtime`'s heap used of its maximum |
     | Sign-In | each provider people can sign in through (`SignInProviders.enabled()`), asked whether it answers (`ProviderClient.answers`, a fresh fetch of its discovery document whose failure isn't remembered, so it never makes a sign-in fail; a sign-in's failure in the last 30 seconds answers no without asking), at most every 5 minutes per provider |
     | Outgoing Email | `OutgoingEmail.isSetUp()`, and an error LogicalDOC's mail sender (`EMailSender`) logged in the last 24 hours that nobody has resolved |
+    | `sent-email-not-kept` | `SentEmailCopies.storedState()` (`admin.settings`): the folder `smtp.save.folderId` names, when it's in the Trash, no longer exists, or isn't a folder inside a matter below its own, where Healdan's filing rule lets a copy in. It links to Email, and an Email save that writes the folder is counted at the next read (`SentEmailCopies.changes()`) |
 
     Each source is kept for a minute, the database's for five (`Cached`): then the next read works it out again, once
     however many ask, on a thread of its own, `healdan-admin-dashboard`, never a request's, and reads meanwhile get

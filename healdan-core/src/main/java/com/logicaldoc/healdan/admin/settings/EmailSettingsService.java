@@ -52,8 +52,11 @@ import jakarta.mail.internet.InternetAddress;
  * The mail server's password and Microsoft 365's client secret are write-only (spec section 6.2, Review Focus 3): no
  * read gives them, a save takes them apart from the page's values and keeps the stored one for null or empty, the
  * record says only that one changed ({@link Change#secret()}), and no refusal, log line or test answer holds one. A
- * save collects every field's refusal before it throws. LogicalDOC's keys the page doesn't show
- * ({@code smtp.authEncrypted}, {@code smtp.userasfrom}, {@code smtp.save.*}) keep their values.
+ * save collects every field's refusal before it throws. The folder a copy of each email sent is kept in and its
+ * subfolders ({@code smtp.save.folderId}, {@code smtp.save.foldering}; issue #373) are read and checked through
+ * {@link SentEmailCopies}. LogicalDOC's keys the page doesn't show ({@code smtp.authEncrypted}, and
+ * {@code smtp.userasfrom}, which the owner chose not to offer, as only the Classic Interface sends as a person) keep
+ * their values.
  */
 @Service
 public class EmailSettingsService {
@@ -136,12 +139,15 @@ public class EmailSettingsService {
 
 	private final SettingsSave saver;
 
+	private final SentEmailCopies copies;
+
 	/** The last test's sending: one at a time, as a sending given up on may never end (LogicalDOC sets no time limit) */
 	private final AtomicReference<CompletableFuture<Void>> lastTest = new AtomicReference<>();
 
 	@Autowired
-	public EmailSettingsService(SettingsSave saver) {
+	public EmailSettingsService(SettingsSave saver, SentEmailCopies copies) {
 		this.saver = saver;
+		this.copies = copies;
 	}
 
 	/**
@@ -152,9 +158,21 @@ public class EmailSettingsService {
 	}
 
 	/**
-	 * @return the settings as stored now, with no secret, only whether each is set
+	 * @return the settings as stored now, with no secret, only whether each is set, and the folder copies of sent email
+	 *         are kept in as it is now
+	 * @throws PersistenceException error at data layer, reading that folder
 	 */
-	public EmailSettings read() {
+	public EmailSettings read() throws PersistenceException {
+		EmailSettings mail = mail();
+		Long folderId = SentEmailCopies.storedFolderId();
+		return new EmailSettings(mail.kind(), mail.host(), mail.port(), mail.security(), mail.username(),
+				mail.hasPassword(), mail.sender(), mail.clientId(), mail.hasClientSecret(), mail.clientTenant(),
+				mail.setUp(), folderId, folderId == null ? null : copies.folder(folderId),
+				SentEmailCopies.storedFoldering());
+	}
+
+	/** @return the mail server's settings and the From address as stored now, with no secret */
+	private static EmailSettings mail() {
 		int security = LogicalDocSettings.getInt(SECURITY, EMailSender.SECURITY_NONE);
 		return new EmailSettings(
 				EMailSender.PROTOCOL_SMTP_MICROSOFT365.equalsIgnoreCase(text(PROTOCOL)) ? MICROSOFT_365 : SMTP,
@@ -168,14 +186,19 @@ public class EmailSettingsService {
 	/**
 	 * Saves the page, all or none, and has LogicalDOC's own sender ({@code EMailSender}'s bean, which its new-device
 	 * and sign-in throttle emails use) read the settings again, as LogicalDOC's own save does. The page's
-	 * {@code hasPassword}, {@code hasClientSecret} and {@code setUp} are ignored; text fields are stripped. A save that
-	 * changes nothing isn't recorded.
+	 * {@code hasPassword}, {@code hasClientSecret}, {@code setUp} and {@code sentFolder} are ignored; text fields are
+	 * stripped. A {@code sentFolderId} null or below 1 keeps no copy of sent email; one other than the stored one must
+	 * be a folder that can hold copies ({@link SentEmailCopies#refusal}), checked once every field has passed, and the
+	 * stored one is taken unchecked, so the page saves while its folder is in the Trash. A {@code sentFoldering} null or
+	 * blank keeps the stored one. A save that changes nothing isn't recorded.
 	 *
 	 * @param page the page's values
 	 * @param password the mail server's new password; null or empty keeps the stored one
 	 * @param clientSecret Microsoft 365's new client secret; null or empty keeps the stored one
 	 * @param actor who saves
 	 * @throws FieldRefusal naming every field refused, never quoting a secret; nothing is written
+	 * @throws HealdanRuleException with {@link SentEmailCopies#refusal}'s sentence, for a new {@code sentFolderId} that
+	 *         names no folder, or one that can't hold copies; nothing is written
 	 * @throws SettingsSave.NotSaved if {@code context.properties} couldn't be written; nothing is changed
 	 * @throws PersistenceException error at data layer
 	 */
@@ -193,6 +216,10 @@ public class EmailSettingsService {
 		String clientTenant = StringUtils.strip(StringUtils.defaultString(page.clientTenant()));
 		boolean newPassword = StringUtils.isNotEmpty(password);
 		boolean newSecret = StringUtils.isNotEmpty(clientSecret);
+		Long storedFolderId = SentEmailCopies.storedFolderId();
+		Long folderId = page.sentFolderId() == null || page.sentFolderId() < 1 ? null : page.sentFolderId();
+		String foldering = StringUtils.isBlank(page.sentFoldering()) ? SentEmailCopies.storedFoldering()
+				: StringUtils.strip(page.sentFoldering());
 
 		List<FieldRefusal.Field> refused = new ArrayList<>();
 		if (!SMTP.equals(kind) && !microsoft)
@@ -251,8 +278,21 @@ public class EmailSettingsService {
 		if (newSecret)
 			fileText(refused, "clientSecret", CLIENT_SECRET, clientSecret, "The client secret");
 		fileText(refused, "clientTenant", CLIENT_TENANT, clientTenant, "The tenant");
+		if (!SentEmailCopies.FOLDERINGS.contains(foldering))
+			refused.add(new FieldRefusal.Field("sentFoldering", FieldRefusal.INVALID,
+					"Choose None, Year, Month or Day for the subfolders copies are filed into."));
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
+		/*
+		 * The filing rule's refusal, and a folder that's gone, after every field's, as the admin API answers a rule and
+		 * an id that names nothing. The stored folder is taken as it is: the page saves while it's in the Trash, which
+		 * it says
+		 */
+		if (folderId != null && !folderId.equals(storedFolderId)) {
+			String why = copies.refusal(folderId);
+			if (why != null)
+				throw new HealdanRuleException(why);
+		}
 
 		EmailSettings wanted = new EmailSettings(kind, host, page.port(), security, username, false, sender,
 				clientId, false, clientTenant, false);
@@ -269,14 +309,21 @@ public class EmailSettingsService {
 		if (newSecret)
 			ld.put(CLIENT_SECRET, clientSecret);
 		ld.put(CLIENT_TENANT, clientTenant);
+		ld.put(SentEmailCopies.FOLDER, folderId == null ? "" : Long.toString(folderId));
+		ld.put(SentEmailCopies.FOLDERING, Integer.toString(SentEmailCopies.FOLDERINGS.indexOf(foldering)));
 		saver.save(PAGE, Map.of(), ld, () -> {
-			Map<String, Change> changes = changes(read(), wanted);
+			Map<String, Change> changes = changes(mail(), wanted);
+			Long before = SentEmailCopies.storedFolderId();
+			if (!Objects.equals(before, folderId))
+				changes.put("sentFolder", new Change(place(before), place(folderId)));
+			changed(changes, "sentFoldering", SentEmailCopies.storedFoldering(), foldering);
 			if (newPassword && !password.equals(LogicalDocSettings.get(PASSWORD)))
 				changes.put("password", Change.secret());
 			if (newSecret && !clientSecret.equals(LogicalDocSettings.get(CLIENT_SECRET)))
 				changes.put("clientSecret", Change.secret());
 			return changes;
 		}, actor);
+		SentEmailCopies.changed();
 		refreshSender();
 	}
 
@@ -393,6 +440,27 @@ public class EmailSettingsService {
 		} catch (RuntimeException e) {
 			log.warn("LogicalDOC's own sender didn't take the new email settings until a restart: {}",
 					Texts.causes(e));
+		}
+	}
+
+	/**
+	 * @return a folder for the record, where it is now: its matter's number and name, then the folders below the
+	 *         matter's own; its name alone elsewhere; its id where it can't be read; empty for none
+	 */
+	private String place(Long folderId) {
+		if (folderId == null)
+			return "";
+		try {
+			// Without who can open it, which the record doesn't hold
+			SentEmailFolder folder = copies.folder(folderId, false);
+			if (folder.matter() != null)
+				return "%s %s%s%s".formatted(folder.matter().number(), folder.matter().name(), SentEmailCopies.PATH_JOIN,
+						folder.path());
+			return StringUtils.isNotEmpty(folder.path()) ? folder.path() : "Folder " + folderId;
+		} catch (PersistenceException e) {
+			log.warn("The record of an Email save names folder {} by its id, as it couldn't be read: {}", folderId,
+					Texts.causes(e));
+			return "Folder " + folderId;
 		}
 	}
 

@@ -79,17 +79,20 @@ public final class SettingsView {
 	/**
 	 * {@code EmailSettingsChange}: Email's Save, with the mail server's password and Microsoft 365's client secret
 	 * beside the page's members, each write-only: left out, null or empty keeps the one stored, and neither is in
-	 * {@link #toString()}. The text members left out are empty.
+	 * {@link #toString()}. The text members left out are empty; {@code sentFolderId} is needed, as any number is, 0
+	 * keeping no copy of sent email, and {@code sentFoldering} left out keeps the stored one.
 	 */
 	public record EmailBody(String kind, String host, Integer port, String security, String username,
-			String password, String sender, String clientId, String clientSecret, String clientTenant) {
+			String password, String sender, String clientId, String clientSecret, String clientTenant,
+			Long sentFolderId, String sentFoldering) {
 
 		@Override
 		public String toString() {
 			// Never a secret: only whether one was sent
 			return ("EmailBody[kind=%s, host=%s, port=%s, security=%s, username=%s, password=%s, sender=%s, "
-					+ "clientId=%s, clientSecret=%s, clientTenant=%s]").formatted(kind, host, port, security, username,
-							given(password), sender, clientId, given(clientSecret), clientTenant);
+					+ "clientId=%s, clientSecret=%s, clientTenant=%s, sentFolderId=%s, sentFoldering=%s]").formatted(
+							kind, host, port, security, username, given(password), sender, clientId,
+							given(clientSecret), clientTenant, sentFolderId, sentFoldering);
 		}
 
 		private static String given(String secret) {

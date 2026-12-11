@@ -77,7 +77,7 @@ shows the other's change once it reads its settings again, as when you come back
 | **Healdan → Settings**: the two device sign-in limits and the API origins | [Passwords and Sessions](passwords-and-sessions/) |
 | **Healdan → Settings**: Removed Items Kept | [Documents](documents/) |
 | **Healdan → Settings**: Start In | still there: it chooses only whether administrators land in the Classic Interface, and goes when it does |
-| **Settings → Outgoing Email** | [Email](email/), without saving sent mail to a folder or sending as the person, which Healdan doesn't use |
+| **Settings → Outgoing Email** | [Email](email/), with its copies of sent email, but not sending as the person, which only the Classic Interface's own emails could do |
 | **Access Control → Security**: the password rules, expiry and history, and the session timeout | [Passwords and Sessions](passwords-and-sessions/). Its other fields aren't shown anywhere and keep their values: a wrong value there locks people out |
 | **Settings → GUI Settings**: Upload max. size, Disallowed extensions and Max. preview file size | [Documents](documents/) |
 | **Settings → GUI Settings**: Session timeout and Show lost password link | [Passwords and Sessions](passwords-and-sessions/) |

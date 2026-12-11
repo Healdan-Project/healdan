@@ -86,7 +86,7 @@ export const NAV: readonly NavGroup[] = [
     items: [
       { label: 'admin.settings.firm.title', route: routes.settingsFirm, icon: 'buildingEstate' },
       { label: 'admin.settings.access.title', route: routes.settingsAccess, icon: 'key' },
-      { label: 'admin.settings.email.title', route: routes.settingsEmail, icon: 'email' },
+      { label: 'admin.settings.email.title', route: routes.settingsEmail, icon: 'email', count: ['sent-email-not-kept'] },
       { label: 'admin.settings.documents.title', route: routes.settingsDocuments, icon: 'files' },
       { label: 'admin.settings.properties.title', route: routes.settingsProperties, icon: 'adjustments' },
       { label: 'admin.settings.indexing.title', route: routes.settingsIndexing, icon: 'listSearch' },

@@ -178,6 +178,25 @@ public final class OutgoingEmail {
 	}
 
 	/**
+	 * {@link #sendTemplate}, for an email that carries a password or a link to choose one: no copy of it is kept in
+	 * the folder Settings &gt; Email keeps sent email in, where anyone who can open the folder could read it, as
+	 * {@code TemporaryPasswords} and LogicalDOC's own password emails keep none.
+	 *
+	 * @param user the recipient, who has an email address
+	 * @param template the template's name
+	 * @param dictionary what the template is given; the locale is added
+	 * @throws Exception if the template can't be read or formatted, or the mail server didn't take the email
+	 */
+	public static void sendPrivateTemplate(User user, String template, Map<String, Object> dictionary)
+			throws Exception {
+		EMail email = to(user);
+		email.setHtml(true);
+		email.setHistoricyze(false);
+		fill(email, template, dictionary);
+		send(email);
+	}
+
+	/**
 	 * Builds a plain-text email from the system to a user and hands it to the mail server, on the calling thread, as
 	 * {@link #sendTemplate} does: Settings &gt; Email's Send Test Email uses it, with the settings saved now.
 	 *

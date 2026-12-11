@@ -40,7 +40,13 @@ public record AttentionItem(String code, int count, String detail, String link) 
 	/** A disk the server writes to that is more than {@value DashboardService#DISK_LOW_PERCENT}% full */
 	public static final String DISK_LOW = "disk-low";
 
+	/**
+	 * A folder is set for copies of sent email (Settings &gt; Email), but it's in the Trash, gone or no longer one
+	 * inside a matter, so no copy is being kept
+	 */
+	public static final String SENT_EMAIL_NOT_KEPT = "sent-email-not-kept";
+
 	/** Every code, in the order the Dashboard lists them, as the contract's {@code AttentionCode} does */
 	public static final List<String> CODES = List.of(FILES_STUCK, BACKEND_UNREACHABLE, INDEX_FAILED, ERRORS,
-			PREVIEWS_GIVEN_UP, JOB_FAILED, JOB_OVERDUE, DISK_LOW);
+			PREVIEWS_GIVEN_UP, JOB_FAILED, JOB_OVERDUE, DISK_LOW, SENT_EMAIL_NOT_KEPT);
 }

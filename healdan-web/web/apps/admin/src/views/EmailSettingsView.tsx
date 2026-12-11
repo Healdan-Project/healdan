@@ -10,6 +10,7 @@ import { Refusal } from '../forms/Refusal'
 import { adminKeys } from '../queries'
 import { textProblem, wholeProblem } from '../settings/checks'
 import { saveSettings, useEmailPage, type EmailPage } from '../settings/queries'
+import { SentEmailSection } from '../settings/SentEmail'
 import { SettingNumber, SettingRow, SettingSelect, SettingsSection, SettingText } from '../settings/SettingRow'
 import { SettingsPage } from '../settings/SettingsPage'
 import { signInKeys } from '../signin/queries'
@@ -30,8 +31,9 @@ const TENANT = /^[A-Za-z0-9.-]+$/
 
 /**
  * Email's change as Save sends it: the page's own fields, trimmed, and a secret only where one was typed, as an empty
- * one keeps what's stored; never what the page only shows (`hasPassword`, `hasClientSecret`, `setUp`). A secret can't be
- * cleared, and the kind not shown keeps its own stored, which the page doesn't suggest otherwise.
+ * one keeps what's stored; never what the page only shows (`hasPassword`, `hasClientSecret`, `setUp`, `sentFolder`). A
+ * secret can't be cleared, and the kind not shown keeps its own stored, which the page doesn't suggest otherwise. The
+ * folder for copies of sent email is sent as its id, 0 for none, with the subfolders they're filed into.
  */
 function changeOf(values: EmailPage): A['EmailSettingsChange'] {
   const change: A['EmailSettingsChange'] = {
@@ -43,6 +45,9 @@ function changeOf(values: EmailPage): A['EmailSettingsChange'] {
     sender: values.sender.trim(),
     clientId: values.clientId.trim(),
     clientTenant: values.clientTenant.trim(),
+    // Always sent, 0 for none, as the server needs it, so a page that didn't know of it can't turn copies off
+    sentFolderId: values.sentFolderId ?? 0,
+    sentFoldering: values.sentFoldering,
   }
   if (values.kind === 'smtp' && values.password !== '') change.password = values.password
   if (values.kind === 'microsoft365' && values.clientSecret !== '') change.clientSecret = values.clientSecret
@@ -55,9 +60,10 @@ const secretHint = (stored: boolean) => t(stored ? 'admin.settings.email.secretS
 /**
  * Settings > Email, at /admin/settings/email (spec 7.6): a banner that says whether outgoing email is set up, as stored,
  * and what Healdan uses it for; the mail server (its kind, SMTP or Microsoft 365, which swaps the password for a client
- * ID, client secret and tenant; the server, port, security and username), each secret write-only; the From address; and
- * Send Test Email, to the signed-in administrator's own address with the saved settings, offered only with no unsaved
- * change, which says what the mail server answered.
+ * ID, client secret and tenant; the server, port, security and username), each secret write-only; the From address;
+ * Copies of Sent Email (issue #373), the folder a copy of each email sent is kept in; and Send Test Email, to the
+ * signed-in administrator's own address with the saved settings, offered only with no unsaved change, which says what
+ * the mail server answered.
  */
 export function EmailSettingsView() {
   const api = useApi()
@@ -150,6 +156,7 @@ export function EmailSettingsView() {
               {(control) => <SettingText control={control} value={values.sender} onChange={(sender) => change({ sender })} />}
             </SettingRow>
           </SettingsSection>
+          <SentEmailSection values={values} stored={stored} change={change} error={error} />
           <SettingsSection title={t('admin.settings.email.testSection')}>
             <TestEmail unsaved={dirty || saving} />
           </SettingsSection>

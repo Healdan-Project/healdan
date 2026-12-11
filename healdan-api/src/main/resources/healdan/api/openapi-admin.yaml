@@ -7035,8 +7035,10 @@ paths:
       description: |
         Settings > Email (Admin app Stage 2 spec section 7.6) as stored: the
         mail server and the From address, whether the password and
-        Microsoft 365's client secret are stored (never either), and whether
-        outgoing email is set up, for the page's banner.
+        Microsoft 365's client secret are stored (never either), whether
+        outgoing email is set up, for the page's banner, and the folder a
+        copy of each email sent is kept in, with whether copies can be kept
+        there now and who can open them.
       tags: [Settings]
       responses:
         '200':
@@ -7063,7 +7065,8 @@ paths:
 
         - `400 bad-request` for a member the page doesn't take, such as
           `hasPassword`, or one of the wrong type.
-        - `422 validation` for `port` missing (`required`); then for every
+        - `422 validation` for `port` or `sentFolderId` missing or null
+          (`required`); then for every
           field refused at once: `kind` (`required`, `invalid`); `host`
           blank (`required`), over 255 characters (`too-long`), or with a
           space or a control character (`invalid`); `port` outside 1 to
@@ -7076,12 +7079,24 @@ paths:
           goes into the path of Microsoft's token address; text the configuration file can't keep
           (`invalid`); and for Microsoft 365, `username`, `clientId`,
           `clientTenant` and, unless one is stored, `clientSecret` blank
-          (`required`).
+          (`required`); and `sentFoldering` other than `none`, `year`,
+          `month` and `day` (`invalid`).
+        - `409 refused`, with the rule's sentence in `detail`, once every
+          field has passed, for a `sentFolderId` other than the one stored
+          that names no folder, a folder in the Trash, or one that isn't a
+          folder inside a matter below its own (a matter's own folder, a
+          Store, a search folder, a workspace template's folder).
         - `500 settings-not-saved` when the configuration file couldn't be
           written: nothing was saved.
 
+        `sentFolderId` 0 keeps no copy of sent email; the one stored is
+        taken unchecked, so the page saves while its folder is in the Trash.
+        `sentFoldering` left out or blank keeps the one stored.
+
         Recorded as `settings.changed`, aimed at `Email`; a secret only as
-        changed, and only when it differs from the one stored.
+        changed, and only when it differs from the one stored. The folder is
+        recorded by its place (`sentFolder`), the subfolders by their word
+        (`sentFoldering`).
       tags: [Settings]
       requestBody:
         required: true
@@ -8335,9 +8350,12 @@ components:
         - `job-overdue`: a background job that hasn't run when it should
           have;
         - `disk-low`: a disk the server writes to that is more than 85%
-          full.
+          full;
+        - `sent-email-not-kept`: a folder is set for copies of sent email,
+          but it's in the Trash, no longer exists, or is no longer a folder
+          inside a matter, so no copy is being kept.
       enum: [files-stuck, backend-unreachable, index-failed, errors, previews-given-up, job-failed, job-overdue,
-        disk-low]
+        disk-low, sent-email-not-kept]
     AttentionItem:
       type: object
       description: Something an administrator should act on
@@ -13078,7 +13096,7 @@ components:
         stored
       additionalProperties: false
       required: [kind, host, port, security, username, hasPassword, sender, clientId, hasClientSecret, clientTenant,
-        setUp]
+        setUp, sentFolderId, sentFolder, sentFoldering]
       properties:
         kind:
           $ref: '#/components/schemas/EmailKind'
@@ -13116,13 +13134,115 @@ components:
             Whether outgoing email is set up, for the page's banner: a mail
             server other than this machine, a From address an administrator
             set, and LogicalDOC sending email
+        sentFolderId:
+          type: [integer, 'null']
+          format: int64
+          description: |
+            The folder a copy of each email sent is kept in, as a document
+            (LogicalDOC's `smtp.save.folderId`); null when none is kept.
+            Every email is kept but Healdan's temporary passwords and
+            reset links; the Classic Interface's Notify credentials email,
+            which holds a password, is kept too
+        sentFolder:
+          description: That folder, as it is now; null when none is kept
+          oneOf:
+            - $ref: '#/components/schemas/SentEmailFolder'
+            - type: 'null'
+        sentFoldering:
+          $ref: '#/components/schemas/SentFoldering'
+    SentFoldering:
+      type: string
+      description: |
+        The subfolders copies of sent email are filed into, made as needed
+        inside the folder (LogicalDOC's `smtp.save.foldering`): `none`, the
+        folder itself; `year`, `2026`; `month`, `2026/12`; `day`,
+        `2026/12/11`
+      enum: [none, year, month, day]
+    SentEmailFolderState:
+      type: string
+      description: |
+        Whether copies of sent email are kept in the folder now:
+        `ready`, they are; `deleted`, it's in the Trash, so none is kept
+        until it's restored; `missing`, it no longer exists; `misplaced`,
+        it's no longer a folder inside a matter below its own, where
+        Healdan's filing rules let a copy be filed
+      enum: [ready, deleted, missing, misplaced]
+    SentEmailFolder:
+      type: object
+      description: The folder copies of sent email are kept in
+      additionalProperties: false
+      required: [id, name, state, path, matter, readers]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: Its name; empty when it no longer exists
+        state:
+          $ref: '#/components/schemas/SentEmailFolderState'
+        path:
+          type: string
+          description: |
+            The folders it's in below its matter's own folder, then its own
+            name, joined by ` › `; its name alone outside a matter, and
+            empty when it no longer exists
+          examples: ['Administration › Sent Email']
+        matter:
+          description: The matter it's in; null outside a matter, in the Trash or gone
+          oneOf:
+            - $ref: '#/components/schemas/SentEmailMatter'
+            - type: 'null'
+        readers:
+          type: array
+          description: |
+            The groups and people who can open the copies: those with Read
+            on the folder, by name, groups first. Empty unless it's `ready`
+          items:
+            $ref: '#/components/schemas/SentEmailReader'
+    SentEmailMatter:
+      type: object
+      description: The matter the sent email's folder is in
+      additionalProperties: false
+      required: [id, number, name, client, folderId]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: The matter's id, not its folder's
+        number:
+          type: string
+          description: Its number with its client's
+          examples: ['1001.1']
+        name:
+          type: string
+          description: Its own name, without its number
+        client:
+          type: string
+          description: Its client's name
+        folderId:
+          type: integer
+          format: int64
+          description: Its own folder, the top of its workspace
+    SentEmailReader:
+      type: object
+      description: A group or a person who can open the copies of sent email
+      additionalProperties: false
+      required: [name, person]
+      properties:
+        name:
+          type: string
+          description: The group's name, or the person's full name
+        person:
+          type: boolean
+          description: Whether it's a person rather than a group
     EmailSettingsChange:
       type: object
       description: |
         Settings > Email as its Save sends it, with the secrets typed. Text
         left out is empty, and text is trimmed
       additionalProperties: false
-      required: [port]
+      required: [port, sentFolderId]
       properties:
         kind:
           type: string
@@ -13161,6 +13281,19 @@ components:
           description: |
             Needed for Microsoft 365: its ID or its domain, only letters,
             digits, dots and hyphens. For SMTP it isn't checked
+        sentFolderId:
+          type: integer
+          format: int64
+          description: |
+            The folder to keep a copy of each email sent in: a folder inside
+            a matter, below its own; 0 keeps none. Needed, so a client that
+            doesn't know of it can't turn copies off. The one stored is taken
+            unchecked
+        sentFoldering:
+          type: string
+          description: |
+            `none`, `year`, `month` or `day`. Left out or blank keeps the
+            one stored
     IndexingSettings:
       type: object
       description: |

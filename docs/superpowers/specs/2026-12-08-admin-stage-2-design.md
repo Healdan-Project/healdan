@@ -125,7 +125,7 @@ How the settings are built. The owner picked A.
 |---|---|
 | Healdan › Sign-In | **Sign-In**, under People (§7.1). Unlink is on a person's page too |
 | Healdan › Settings | Split between **Firm**, **Passwords and Sessions** and **Documents** (§7.3 to §7.5). Start In is dropped (call): it only chooses the Classic Interface, and stays on the Classic tab until that retires |
-| Settings › Outgoing Email | **Email** (§7.6). Saving sent mail to a folder, and sending as the person, are dropped (call) |
+| Settings › Outgoing Email | **Email** (§7.6). Saving sent mail to a folder was dropped (call), and the owner overruled that in #373: it's on the page (§7.6, D10). Sending as the person stays dropped (owner, D10) |
 | Access Control › Security | Password rules, expiry, history and session timeout move to **Passwords and Sessions**. The cookie, SSL, content-policy, session-id, client-id, login-case, new-device, save-login, inactivity and check-at-sign-in fields are dropped and their values left as they are (call): a wrong value locks people out, and Healdan's apps send their own policy |
 | Security: Anonymous, Geolocation | Dropped and forced off (owner agreed the table; §9.3) |
 | Document Metadata › Templates | **Properties** (§7.7), Healdan's own screen, not LogicalDOC's editor |
@@ -279,6 +279,18 @@ A banner says whether outgoing email is set up, in `OutgoingEmail.isSetUp()`'s t
 - **Send Test Email** sends to the signed-in administrator's own address through Healdan's `OutgoingEmail`, with the
   saved values, and says what the mail server answered. It's offered only with no unsaved changes. LogicalDOC's own
   test isn't used.
+- **Copies of Sent Email** (owner, #373, after Stage 2 shipped): the folder LogicalDOC's sender keeps a copy of each
+  email in (`smtp.save.folderId`) and the subfolders it files them into (`smtp.save.foldering`: none, year, month or
+  day). The folder must be one Healdan's filing rule lets a document into, a folder inside a matter below its own, so
+  **Choose…** reuses Reindex's Folder choice (a matter, then its folders), not the User app's Move To picker, which the
+  issue suggested: it's the Admin app's own, on its admin routes, and lists exactly those folders. The page lists who
+  can read the folder and warns, but doesn't refuse one that people outside `admin` can open (owner). A folder in the
+  Trash, gone, or no longer able to hold documents keeps nothing without a word from LogicalDOC, so the page says so,
+  and so does a ninth Needs Attention code, `sent-email-not-kept`, with a count on Email in the left pane (owner). The
+  stored folder is taken unchecked on Save, so the page saves while it's in the Trash. Healdan's reset-link email is
+  never kept (`OutgoingEmail.sendPrivateTemplate`), as temporary passwords already weren't; the Classic Interface's
+  **Notify credentials** email still is. **Use user's email as sender** isn't offered (owner): only the Classic
+  Interface's own emails set a sender of their own.
 
 ### 7.7 Settings › Properties
 
@@ -487,6 +499,7 @@ now covers, and the docs pages §13 names for it.
 | D7 | A route and a record per settings page, saved where each setting lives today | owner |
 | D8 | The delivery order of §10 | owner |
 | D9 | Everything marked (call) | Claude |
+| D10 | After Stage 2 (#373): Copies of Sent Email on Email, warning on who can read the folder and on a folder that can't hold copies (the page and Needs Attention); no Use user's email as sender; Message Templates designed apart, after | owner, 2026-12-11 |
 
 ## 12. Files
 
