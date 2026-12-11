@@ -83,8 +83,8 @@ you're on is marked, and so is a list's entry while one of its pages is open, su
 
 An entry shows a count where something there needs attention, as Needs Attention counts it (below): **Backends**, how
 many storage backends can't be reached or are failing; **Search Index**, how many documents couldn't be indexed;
-**Errors**, how many unresolved errors the server logged in the last 24 hours, each kind of fault counting once; and
-**Background Jobs**, how many jobs failed or are overdue. The counts are asked for when the Admin app opens and each
+**Errors**, how many unresolved errors the server logged in the last 24 hours, each kind of fault counting once;
+**Background Jobs**, how many jobs failed or are overdue; and **Email**, when copies of sent email can't be kept. The counts are asked for when the Admin app opens and each
 time you come back to its window, and every 30 seconds while the Dashboard is showing. Resolving or reopening a fault,
 each action on a job, **Try Again** and **Skip** on a document that couldn't be indexed, and the end of a reindex ask
 for them again too, and the count follows: see [Counts in the Left Pane](../monitoring/#counts-in-the-left-pane).
@@ -132,7 +132,8 @@ files are, or to **Backends** when only files with no Store are stuck, as those 
 that can't be reached, or a disk more than 85% full, links to **Backends** too (the disk to the Classic Interface on a
 server that doesn't use storage backends). Unresolved errors link to **Errors**, with **Unresolved Only** ticked, and
 previews given up on and a background job that failed or is overdue to **Background Jobs**. Documents that couldn't be
-indexed link to **Search Index**. These are in a box edged in the caution colour. With nothing to report, a plain
+indexed link to **Search Index**, and copies of sent email that can't be kept, as their folder is in the Trash, no
+longer exists or can no longer hold documents, to [Email](../settings/email/#copies-of-sent-email). These are in a box edged in the caution colour. With nothing to report, a plain
 line edged in grey, with a green dot, says "Nothing needs your attention.", so the caution colour appears only when
 something does.
 

@@ -41,6 +41,12 @@ it, and whichever saves later wins; its **Message Templates** tab, below, is onl
 [Email](../../settings/email/) describes the mail server's settings, **SMTP** or **Microsoft 365**, and its From
 address, and how its password and client secret are kept.
 
+## Copies of What's Sent
+
+Healdan can keep a copy of each email it sends, as a document in a folder of a matter you choose: see
+[Copies of Sent Email](../../settings/email/#copies-of-sent-email). Temporary passwords and the link to choose a new
+password are never kept.
+
 ## When Email Counts as Set Up
 
 The `admin` alert and the email of a temporary password go only once outgoing email counts as set up:

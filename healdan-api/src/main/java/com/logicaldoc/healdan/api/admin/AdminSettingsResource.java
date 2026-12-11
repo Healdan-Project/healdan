@@ -248,13 +248,13 @@ public class AdminSettingsResource {
 	// Email
 
 	/**
-	 * @return Settings &gt; Email as stored, with whether each secret is stored, never a secret, and whether outgoing
-	 *         email is set up
+	 * @return Settings &gt; Email as stored, with whether each secret is stored, never a secret, whether outgoing
+	 *         email is set up, and the folder copies of sent email are kept in as it is now
 	 */
 	@GET
 	@Path("email")
 	public EmailSettings email() {
-		return EmailSettingsService.get().read();
+		return run("Can't read the Email settings", () -> EmailSettingsService.get().read());
 	}
 
 	/**
@@ -278,8 +278,8 @@ public class AdminSettingsResource {
 			// The text left out is empty, which the service refuses in its own words where a field needs one
 			EmailSettingsService.get().save(new EmailSettings(blank(body.kind()), blank(body.host()), body.port(),
 					blank(body.security()), blank(body.username()), false, blank(body.sender()),
-					blank(body.clientId()), false, blank(body.clientTenant()), false), body.password(),
-					body.clientSecret(), actor);
+					blank(body.clientId()), false, blank(body.clientTenant()), false, body.sentFolderId(), null,
+					body.sentFoldering()), body.password(), body.clientSecret(), actor);
 			return null;
 		});
 		return email();

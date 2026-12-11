@@ -117,6 +117,16 @@ describe('Needs Attention', () => {
     expect(await within(box).findByText('1 disk is more than 85% full')).toBeTruthy()
   })
 
+  it('says copies of sent email are not being kept, with the reason, linking to Email', async () => {
+    await renderApp('/', {
+      'GET /v1/admin/dashboard': { ...dashboard, attention: [{ code: 'sent-email-not-kept', count: 1, detail: 'Sent Email is in the Trash', link: '/admin/settings/email' }] },
+    })
+    const box = await region('Needs Attention')
+    expect(await within(box).findByText("Copies of sent email aren't being kept")).toBeTruthy()
+    expect(within(box).getByText('Sent Email is in the Trash')).toBeTruthy()
+    expect(within(box).getByRole('link', { name: /^Email/ }).getAttribute('href')).toBe('/admin/settings/email')
+  })
+
   it('says what it couldn\'t check, and never that nothing needs attention while something is unchecked', async () => {
     const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [], unchecked: ['files-stuck', 'errors'] } })
     const box = await region('Needs Attention')

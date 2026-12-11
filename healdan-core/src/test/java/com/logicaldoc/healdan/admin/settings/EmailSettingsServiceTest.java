@@ -14,8 +14,10 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.sql.SQLException;
+import java.text.SimpleDateFormat;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +31,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.logicaldoc.core.communication.EMail;
 import com.logicaldoc.core.communication.EMailSender;
+import com.logicaldoc.core.communication.Recipient;
+import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.security.Permission;
+import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
+import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.matter.Client;
+import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
@@ -49,7 +58,7 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 	private static final List<String> LD_KEYS = List.of("default.smtp.protocol", "default.smtp.host",
 			"default.smtp.port", "default.smtp.connectionSecurity", "default.smtp.username", "default.smtp.password",
 			"default.smtp.sender", "default.smtp.clientId", "default.smtp.clientSecret", "default.smtp.clientTenant",
-			"default.smtp.authEncrypted");
+			"default.smtp.authEncrypted", "default.smtp.save.folderId", "default.smtp.save.foldering", "smtp.nosend");
 
 	private static final String PASSWORD = "Pw-9f3kQz-Secret";
 
@@ -80,6 +89,9 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		config().setProperty("default.smtp.clientSecret", "");
 		config().setProperty("default.smtp.clientTenant", "");
 		config().setProperty("default.smtp.authEncrypted", "false");
+		// As the shipped file has them: no copy of sent email, and a day's subfolders if one were kept
+		config().setProperty("default.smtp.save.folderId", "");
+		config().setProperty("default.smtp.save.foldering", "3");
 		SignInTestHooks.captureEmails(emails);
 		try {
 			admin = new HealdanFixtures().admin();
@@ -126,10 +138,20 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		config().setProperty("default.smtp.sender", "office@firm.example");
 	}
 
+	/** @return the read with no copy of sent email, as the 11 values' constructor makes it */
+	private static EmailSettings mailOf(EmailSettings read) {
+		assertNull(read.sentFolderId());
+		assertNull(read.sentFolder());
+		assertEquals("day", read.sentFoldering());
+		return new EmailSettings(read.kind(), read.host(), read.port(), read.security(), read.username(),
+				read.hasPassword(), read.sender(), read.clientId(), read.hasClientSecret(), read.clientTenant(),
+				read.setUp());
+	}
+
 	@Test
-	public void testReadsWhatIsStored() {
+	public void testReadsWhatIsStored() throws Exception {
 		assertEquals(new EmailSettings("smtp", "localhost", 25, "none", "", false, "logicaldoc@acme.com", "", false,
-				"", false), service().read());
+				"", false), mailOf(service().read()));
 
 		setUpEmail();
 		config().setProperty("default.smtp.port", "587");
@@ -137,7 +159,7 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		config().setProperty("default.smtp.username", "healdan");
 		config().setProperty("default.smtp.password", PASSWORD);
 		assertEquals(new EmailSettings("smtp", "smtp.firm.example", 587, "starttls", "healdan", true,
-				"office@firm.example", "", false, "", true), service().read());
+				"office@firm.example", "", false, "", true), mailOf(service().read()));
 
 		config().setProperty("default.smtp.protocol", "smtpmicrosoft365");
 		config().setProperty("default.smtp.connectionSecurity", "3");
@@ -146,7 +168,7 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		config().setProperty("default.smtp.clientTenant", "tenant-1");
 		EmailSettings read = service().read();
 		assertEquals(new EmailSettings("microsoft365", "smtp.firm.example", 587, "ssl", "healdan", true,
-				"office@firm.example", "client-1", true, "tenant-1", true), read);
+				"office@firm.example", "client-1", true, "tenant-1", true), mailOf(read));
 		assertFalse(read.toString().contains(PASSWORD));
 		assertFalse(read.toString().contains(CLIENT_SECRET));
 	}
@@ -168,7 +190,7 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 			assertEquals("false", config.getProperty("default.smtp.authEncrypted"));
 		}
 		assertEquals(new EmailSettings("smtp", "smtp.firm.example", 587, "starttls", "healdan", true,
-				"office@firm.example", "", false, "", true), service().read());
+				"office@firm.example", "", false, "", true), mailOf(service().read()));
 		// LogicalDOC's own sender, which its new-device and throttle emails use, follows
 		assertEquals("smtp.firm.example", EMailSender.get().getHost());
 		assertEquals(587, EMailSender.get().getPort());
@@ -611,5 +633,213 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals(EmailNotSetUp.MESSAGE, refused.getMessage());
 		assertEquals(List.of(), emails);
 		assertNull(refused.getCause());
+	}
+
+	// Copies of sent email (issue #373)
+
+	/** "1001.1 Firm Administration", with Partners given Read on its workspace */
+	private Matter matter;
+
+	/** The matter's Administration \u203a Sent Email, which inherits the workspace's security */
+	private Folder sent;
+
+	/** Its Store */
+	private Folder store;
+
+	private void sentFolder() throws Exception {
+		HealdanFixtures fixtures = new HealdanFixtures();
+		store = fixtures.store("Firm");
+		Client client = fixtures.client(1001, "Ashcombe Reeve");
+		matter = fixtures.matter(client, 1, "Firm Administration", store, "Administration");
+		Folder workspace = FolderDAO.get().findById(matter.getFolderId());
+		fixtures.grant(workspace, fixtures.group("Partners"), Permission.READ);
+		Folder administration = FolderDAO.get().findByName(workspace, "Administration", Tenant.DEFAULT_ID, true)
+				.get(0);
+		sent = fixtures.folder(administration, "Sent Email");
+	}
+
+	private EmailSettings keeping(Long folderId, String foldering) {
+		return new EmailSettings("smtp", "smtp.firm.example", 25, "none", "", false, "office@firm.example", "", false,
+				"", false, folderId, null, foldering);
+	}
+
+	@Test
+	public void testKeepsNoCopyOfSentEmailAsShipped() throws Exception {
+		EmailSettings read = service().read();
+
+		assertNull(read.sentFolderId());
+		assertNull(read.sentFolder());
+		assertEquals("day", read.sentFoldering());
+		// A blank foldering is a day's, as LogicalDOC's sender reads it, and a number it doesn't know none
+		config().setProperty("default.smtp.save.foldering", "");
+		assertEquals("day", service().read().sentFoldering());
+		config().setProperty("default.smtp.save.foldering", "7");
+		assertEquals("none", service().read().sentFoldering());
+		config().setProperty("default.smtp.save.foldering", "1");
+		assertEquals("year", service().read().sentFoldering());
+	}
+
+	@Test
+	public void testSavesTheSentEmailsFolderAndItsSubfolders() throws Exception {
+		sentFolder();
+
+		service().save(keeping(sent.getId(), " month "), null, null, admin);
+
+		ContextProperties file = new ContextProperties();
+		for (ContextProperties config : List.of(config(), file)) {
+			assertEquals(Long.toString(sent.getId()), config.getProperty("default.smtp.save.folderId"));
+			assertEquals("2", config.getProperty("default.smtp.save.foldering"));
+		}
+		// LogicalDOC's own sender follows, as its new-device and throttle emails are kept too
+		assertEquals(Long.valueOf(sent.getId()), EMailSender.get().getFolderId());
+		assertEquals(EMailSender.FOLDERING_MONTH, EMailSender.get().getFoldering());
+		EmailSettings read = service().read();
+		assertEquals(Long.valueOf(sent.getId()), read.sentFolderId());
+		assertEquals("month", read.sentFoldering());
+		SentEmailFolder folder = read.sentFolder();
+		assertEquals(SentEmailCopies.READY, folder.state());
+		assertEquals("Sent Email", folder.name());
+		assertEquals("Administration \u203a Sent Email", folder.path());
+		assertEquals(new SentEmailFolder.Matter(matter.getId(), "1001.1", "Firm Administration", "Ashcombe Reeve",
+				matter.getFolderId()), folder.matter());
+		assertTrue(folder.readers().toString(), folder.readers().contains(new SentEmailFolder.Reader("Partners", false)));
+		// Groups first
+		assertFalse(folder.readers().toString(), folder.readers().stream()
+				.dropWhile(r -> !r.person()).anyMatch(r -> !r.person()));
+
+		// Kept no more: an empty id, the subfolders left as they were when none is sent
+		service().save(keeping(null, null), null, null, admin);
+		assertEquals("", config().getProperty("default.smtp.save.folderId"));
+		assertEquals("2", config().getProperty("default.smtp.save.foldering"));
+		assertNull(service().read().sentFolder());
+
+		List<String> recorded = events();
+		assertEquals(recorded.toString(), 2, recorded.size());
+		assertTrue(recorded.get(0), recorded.get(0).contains("\"sentFolder\":{\"before\":\"\",\"after\":"
+				+ "\"1001.1 Firm Administration \u203a Administration \u203a Sent Email\"}"));
+		assertTrue(recorded.get(0), recorded.get(0).contains("\"sentFoldering\":{\"before\":\"day\",\"after\":\"month\"}"));
+		assertTrue(recorded.get(1), recorded.get(1).contains("\"sentFolder\":{\"before\":"
+				+ "\"1001.1 Firm Administration \u203a Administration \u203a Sent Email\",\"after\":\"\"}"));
+		assertFalse(recorded.get(1), recorded.get(1).contains("sentFoldering"));
+	}
+
+	@Test
+	public void testRefusesAFolderThatCantHoldCopies() throws Exception {
+		sentFolder();
+
+		// The matter's own folder, the Store and a folder that doesn't exist, each as the first copy would be refused
+		for (long id : new long[] { matter.getFolderId(), store.getId(), 987_654_321L }) {
+			List<FieldRefusal.Field> refused = refusedFields(keeping(id, "day"), null, null);
+			assertEquals(1, refused.size());
+			assertEquals("sentFolderId", refused.get(0).name());
+			assertEquals(FieldRefusal.INVALID, refused.get(0).code());
+		}
+		assertEquals("Documents can't be saved at the top level of a matter. Choose one of its folders.",
+				refusedFields(keeping(matter.getFolderId(), "day"), null, null).get(0).message());
+		assertEquals("Documents must be filed in a folder inside a matter.",
+				refusedFields(keeping(store.getId(), "day"), null, null).get(0).message());
+		assertEquals("That folder no longer exists, or is in the Trash. Choose another.",
+				refusedFields(keeping(987_654_321L, "day"), null, null).get(0).message());
+		assertEquals(List.of(new FieldRefusal.Field("sentFoldering", FieldRefusal.INVALID,
+				"Choose None, Year, Month or Day for the subfolders copies are filed into.")),
+				refusedFields(keeping(sent.getId(), "week"), null, null));
+
+		assertEquals("", config().getProperty("default.smtp.save.folderId"));
+		assertEquals(List.of(), events());
+	}
+
+	@Test
+	public void testSaysWhenTheFolderIsInTheTrashOrGone() throws Exception {
+		sentFolder();
+		service().save(keeping(sent.getId(), "day"), null, null, admin);
+
+		FolderDAO.get().delete(sent.getId(), new HealdanFixtures().folderHistory(admin));
+
+		SentEmailFolder deleted = service().read().sentFolder();
+		assertEquals(new SentEmailFolder(sent.getId(), "Sent Email", SentEmailCopies.DELETED, "Sent Email", null,
+				List.of()), deleted);
+		// The page saves as it is, its folder taken unchecked, while the folder waits in the Trash
+		service().save(keeping(sent.getId(), "year"), null, null, admin);
+		assertEquals("1", config().getProperty("default.smtp.save.foldering"));
+		// But it can't be chosen anew there
+		config().setProperty("default.smtp.save.folderId", "");
+		assertEquals("That folder no longer exists, or is in the Trash. Choose another.",
+				refusedFields(keeping(sent.getId(), "day"), null, null).get(0).message());
+
+		config().setProperty("default.smtp.save.folderId", "987654321");
+		assertEquals(new SentEmailFolder(987_654_321L, "", SentEmailCopies.MISSING, "", null, List.of()),
+				service().read().sentFolder());
+		// Text that isn't an id is no folder, as the page can't name one
+		config().setProperty("default.smtp.save.folderId", "Sent");
+		assertNull(service().read().sentFolderId());
+	}
+
+	@Test
+	public void testAFolderMovedInItsMatterIsFollowed() throws Exception {
+		sentFolder();
+		service().save(keeping(sent.getId(), "day"), null, null, admin);
+
+		// An administrator makes it one of the workspace's top-level folders, which can still hold documents
+		Folder workspace = FolderDAO.get().findById(matter.getFolderId());
+		FolderDAO.get().move(FolderDAO.get().findById(sent.getId()), workspace,
+				new HealdanFixtures().folderHistory(admin));
+
+		SentEmailFolder moved = service().read().sentFolder();
+		assertEquals(SentEmailCopies.READY, moved.state());
+		assertEquals("Sent Email", moved.path());
+	}
+
+	@Test
+	public void testAFolderStoredElsewhereIsMisplaced() throws Exception {
+		sentFolder();
+
+		// As LogicalDOC's own screen could store them: the matter's own folder, and a Store
+		config().setProperty("default.smtp.save.folderId", Long.toString(matter.getFolderId()));
+		SentEmailFolder top = service().read().sentFolder();
+		assertEquals(SentEmailCopies.MISPLACED, top.state());
+		assertEquals(List.of(), top.readers());
+
+		config().setProperty("default.smtp.save.folderId", Long.toString(store.getId()));
+		assertEquals(new SentEmailFolder(store.getId(), "Firm", SentEmailCopies.MISPLACED, "Firm", null, List.of()),
+				service().read().sentFolder());
+	}
+
+	@Test
+	public void testLogicalDocsSenderKeepsACopyOfEachEmailInTheSubfolders() throws Exception {
+		sentFolder();
+		service().save(keeping(sent.getId(), "month"), null, null, admin);
+		// Nothing goes to a mail server, but the copy is kept as when one took it
+		config().setProperty("smtp.nosend", "true");
+
+		new EMailSender(Tenant.DEFAULT_ID).send(email("Quarterly reminder", true));
+		new EMailSender(Tenant.DEFAULT_ID).send(email("Your new password", false));
+
+		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+		List<Long> folders = jdbc.queryForList(
+				"select ld_folderid from ld_document where ld_deleted = 0 and ld_filename = 'Quarterly reminder.eml'",
+				Long.class);
+		assertEquals(1, folders.size());
+		Date now = new Date();
+		String path = FolderDAO.get().computePathExtended(folders.get(0));
+		assertTrue(path, path.endsWith("/Firm/" + FolderDAO.get().findById(matter.getFolderId()).getName()
+				+ "/Administration/Sent Email/" + new SimpleDateFormat("yyyy").format(now) + "/"
+				+ new SimpleDateFormat("MM").format(now)));
+		// An email marked not to be kept, as the password emails are, leaves none
+		assertEquals(Integer.valueOf(0), jdbc.queryForObject(
+				"select count(*) from ld_document where ld_filename like 'Your new password%'", Integer.class));
+	}
+
+	private static EMail email(String subject, boolean kept) {
+		EMail email = new EMail();
+		email.setTenantId(Tenant.DEFAULT_ID);
+		email.setAuthor("SYSTEM");
+		email.setSubject(subject);
+		email.setMessageText("Hello");
+		email.setHistoricyze(kept);
+		Recipient recipient = new Recipient();
+		recipient.setAddress("clerk@firm.example");
+		recipient.setMode(Recipient.Mode.TO);
+		email.getRecipients().add(recipient);
+		return email;
 	}
 }

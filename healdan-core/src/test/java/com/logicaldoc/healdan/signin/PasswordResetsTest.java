@@ -121,6 +121,8 @@ public class PasswordResetsTest extends AbstractHealdanTestCase {
 		EMail email = sent.get(0);
 		assertEquals("clerk@example.com", email.getRecipients().iterator().next().getAddress());
 		assertTrue(email.getMessageText(), email.getMessageText().contains("https://healdan.example/signin/new-password#"));
+		// The link chooses a password while it lasts, so no copy goes to the sent email's folder
+		assertFalse(email.isHistoricyze());
 		String token = PasswordResetTestHooks.tokenIn(email);
 		assertTrue(token, token.matches("[A-Za-z0-9_-]{43}"));
 		assertEquals(1, rows());

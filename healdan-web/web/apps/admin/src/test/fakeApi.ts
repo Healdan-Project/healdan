@@ -2158,7 +2158,7 @@ export const accessSettings: A['AccessSettings'] = {
   apiOrigins: [],
 }
 
-/** GET /v1/admin/settings/email: the firm's SMTP server with STARTTLS, its password stored, set up */
+/** GET /v1/admin/settings/email: the firm's SMTP server with STARTTLS, its password stored, set up, no copy of sent email kept */
 export const emailSettings: A['EmailSettings'] = {
   kind: 'smtp',
   host: 'smtp.ashcombe-reeve.example',
@@ -2171,6 +2171,54 @@ export const emailSettings: A['EmailSettings'] = {
   hasClientSecret: false,
   clientTenant: '',
   setUp: true,
+  sentFolderId: null,
+  sentFolder: null,
+  sentFoldering: 'day',
+}
+
+/** 1001.1, where the folders for copies of sent email are chosen in these tests (its workspace is charterTree) */
+const sentMatter: A['SentEmailMatter'] = { id: 11, number: '1001.1', name: 'Charter Dispute – MV Northern Star', client: saltmarsh.name, folderId: 110 }
+
+/**
+ * A folder of 1001.1's workspace (charterTree) as the server answers it for copies of sent email: kept there, with the
+ * folders down to it, opened by Everyone, Partners and Tom Reeve
+ */
+export function emailSentFolder(id = 111, over: Partial<A['SentEmailFolder']> = {}): A['SentEmailFolder'] {
+  const found = placed(charterTree).find((one) => one.node.id === id)
+  return {
+    id,
+    name: found?.node.name ?? '',
+    state: 'ready',
+    path: found?.path.slice(1).join(' › ') ?? '',
+    matter: sentMatter,
+    readers: [
+      { name: 'Everyone', person: false },
+      { name: 'Partners', person: false },
+      { name: tom.name, person: true },
+    ],
+    ...over,
+  }
+}
+
+/** Email with copies of sent email kept in 1001.1's Correspondence, filed by month */
+export const emailSettingsKept: A['EmailSettings'] = { ...emailSettings, sentFolderId: 111, sentFolder: emailSentFolder(111), sentFoldering: 'month' }
+
+/**
+ * PUT /v1/admin/settings/email answered as the server would: what was sent over what's stored, a secret as stored, the
+ * folder for copies of sent email as emailSentFolder names it (none for null), and the subfolders kept when none is sent
+ */
+export function emailSaved(stored: A['EmailSettings'], change: A['EmailSettingsChange']): A['EmailSettings'] {
+  const { password, clientSecret, sentFolderId, sentFoldering, ...rest } = change
+  const folderId = sentFolderId ?? null
+  return {
+    ...stored,
+    ...rest,
+    hasPassword: stored.hasPassword || (password ?? '') !== '',
+    hasClientSecret: stored.hasClientSecret || (clientSecret ?? '') !== '',
+    sentFolderId: folderId,
+    sentFolder: folderId === null ? null : folderId === stored.sentFolderId ? stored.sentFolder : emailSentFolder(folderId),
+    sentFoldering: sentFoldering === undefined || sentFoldering === '' ? stored.sentFoldering : (sentFoldering as A['SentFoldering']),
+  } as A['EmailSettings']
 }
 
 /** GET /v1/admin/settings/documents: 100 MB uploads, five types refused, 50 MB previews, a 2 GB ZIP, 30 days kept */
@@ -2212,15 +2260,7 @@ export function settingsRoutes(): Routes {
     'GET /v1/admin/settings/access': accessSettings,
     'PUT /v1/admin/settings/access': ({ body }: { body?: unknown }) => ({ ...accessSettings, ...(body as A['AccessSettingsChange']) }) satisfies A['AccessSettings'],
     'GET /v1/admin/settings/email': emailSettings,
-    'PUT /v1/admin/settings/email': ({ body }: { body?: unknown }) => {
-      const { password, clientSecret, ...change } = body as A['EmailSettingsChange']
-      return {
-        ...emailSettings,
-        ...change,
-        hasPassword: emailSettings.hasPassword || (password ?? '') !== '',
-        hasClientSecret: emailSettings.hasClientSecret || (clientSecret ?? '') !== '',
-      } as A['EmailSettings']
-    },
+    'PUT /v1/admin/settings/email': ({ body }: { body?: unknown }) => emailSaved(emailSettings, body as A['EmailSettingsChange']),
     'POST /v1/admin/settings/email/test': { to: me.email!, sent: true, answer: null } satisfies A['TestEmail'],
     'GET /v1/admin/settings/documents': documentSettings,
     'PUT /v1/admin/settings/documents': ({ body }: { body?: unknown }) => body as A['DocumentSettings'],

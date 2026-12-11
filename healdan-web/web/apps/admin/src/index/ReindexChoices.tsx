@@ -112,6 +112,10 @@ export interface FolderChoiceProps {
   onPickFolder: (folderId: number) => void
   /** Nothing can be typed or picked, as while the start is on its way */
   isDisabled?: boolean
+  /** The line under the folders, Reindex's by default: what the folder picked covers */
+  hint?: string
+  /** What's said for a matter with no folders of its own, Reindex's by default */
+  noFolders?: string
 }
 
 /**
@@ -119,7 +123,7 @@ export interface FolderChoiceProps {
  * filtered by words, with no count of their own: the preview counts the one picked, every folder inside it included. The
  * focus follows the step: to the folders once the matter is chosen, and back to the search when another is wanted.
  */
-export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, onPickFolder, isDisabled = false }: FolderChoiceProps) {
+export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, onPickFolder, isDisabled = false, hint, noFolders }: FolderChoiceProps) {
   const finderInput = useRef<HTMLInputElement>(null)
   const filterInput = useRef<HTMLInputElement>(null)
   const otherMatter = useRef<HTMLButtonElement>(null)
@@ -178,12 +182,12 @@ export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, on
       <ReadState asked={tree} />
       {tree.data !== undefined &&
         (rows.length === 0 ? (
-          <p className={formStyles.note}>{t('admin.reindex.noFolders')}</p>
+          <p className={formStyles.note}>{noFolders ?? t('admin.reindex.noFolders')}</p>
         ) : (
           <SearchPicker<FolderRow>
             label={t('admin.reindex.folder')}
             placeholder={t('admin.reindex.filterFolders')}
-            hint={t('admin.reindex.folderHint')}
+            hint={hint ?? t('admin.reindex.folderHint')}
             initialHeading={t('admin.reindex.folders', { name: matterLabel(matter) })}
             initial={rows}
             search={filter}

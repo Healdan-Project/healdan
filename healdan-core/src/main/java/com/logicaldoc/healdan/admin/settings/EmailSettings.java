@@ -23,8 +23,23 @@ package com.logicaldoc.healdan.admin.settings;
  *        ignores it
  * @param clientTenant Microsoft 365's tenant ({@code default.smtp.clientTenant})
  * @param setUp whether outgoing email is set up, in {@code OutgoingEmail.isSetUp()}'s terms; a save ignores it
+ * @param sentFolderId the folder a copy of each email sent is kept in ({@code default.smtp.save.folderId}); null for
+ *        none (issue #373)
+ * @param sentFolder that folder as it is now, through {@link SentEmailCopies}; null for none; a save ignores it
+ * @param sentFoldering the subfolders copies are filed into, {@code none}, {@code year}, {@code month} or {@code day}
+ *        ({@code default.smtp.save.foldering}, 0 to 3); a save's null or blank keeps the stored one
  */
 public record EmailSettings(String kind, String host, int port, String security, String username,
 		boolean hasPassword, String sender, String clientId, boolean hasClientSecret, String clientTenant,
-		boolean setUp) {
+		boolean setUp, Long sentFolderId, SentEmailFolder sentFolder, String sentFoldering) {
+
+	/**
+	 * The page's mail server and From address alone: a save of it keeps no copy of sent email and leaves the
+	 * subfolders as stored
+	 */
+	public EmailSettings(String kind, String host, int port, String security, String username, boolean hasPassword,
+			String sender, String clientId, boolean hasClientSecret, String clientTenant, boolean setUp) {
+		this(kind, host, port, security, username, hasPassword, sender, clientId, hasClientSecret, clientTenant, setUp,
+				null, null, null);
+	}
 }

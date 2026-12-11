@@ -55,6 +55,8 @@ import com.logicaldoc.healdan.admin.errors.ErrorStore;
 import com.logicaldoc.healdan.admin.index.IndexCounts;
 import com.logicaldoc.healdan.admin.jobs.JobView;
 import com.logicaldoc.healdan.admin.jobs.Jobs;
+import com.logicaldoc.healdan.admin.settings.SentEmailCopies;
+import com.logicaldoc.healdan.admin.settings.SentEmailFolder;
 import com.logicaldoc.healdan.admin.storage.StorageAdministration;
 import com.logicaldoc.healdan.admin.storage.StorageRecords.BackendInfo;
 import com.logicaldoc.healdan.admin.storage.StorageRecords.StorageOverview;
@@ -261,6 +263,10 @@ public class DashboardService {
 	record Mail(boolean setUp, Instant failedAt) {
 	}
 
+	/** @param folder the folder copies of sent email are kept in, as it is now; null if none is set */
+	record SentCopies(SentEmailFolder folder) {
+	}
+
 	/** A provider's answer, with the issuer it was asked at */
 	private record Answer(String issuer, boolean answering, Instant at) {
 	}
@@ -306,6 +312,8 @@ public class DashboardService {
 
 	private final Cached<Mail> mail;
 
+	private final Cached<SentCopies> sentCopies;
+
 	@Autowired
 	public DashboardService(DataSource dataSource, IndexCounts index, PreviewJobs previews, ErrorStore errors,
 			Jobs jobs, SignInProviders providers, ProviderClient providerClient) {
@@ -327,6 +335,9 @@ public class DashboardService {
 		database = new Cached<>("the database", DATABASE_MAX_AGE, this::readDatabase, now);
 		signIn = new Cached<>("the sign-in providers", MAX_AGE, this::readSignIn, now);
 		mail = new Cached<>("outgoing email", MAX_AGE, this::readMail, now, errors::reviews);
+		// An Email save that changes the folder counts at the next read, as the page leads back here
+		sentCopies = new Cached<>("the sent email's folder", MAX_AGE,
+				() -> new SentCopies(SentEmailCopies.get().storedState()), now, SentEmailCopies::changes);
 	}
 
 	/**
@@ -367,6 +378,7 @@ public class DashboardService {
 		CompletableFuture<Outcome<Database>> databaseAsked = database.outcome();
 		CompletableFuture<Outcome<List<Provider>>> signInAsked = signIn.outcome();
 		CompletableFuture<Outcome<Mail>> mailAsked = mail.outcome();
+		CompletableFuture<Outcome<SentCopies>> sentAsked = sentCopies.outcome();
 
 		long deadline = System.nanoTime() + longestWait.toNanos();
 		Outcome<Storage> storageNow = await(storageAsked, deadline);
@@ -378,6 +390,7 @@ public class DashboardService {
 		Outcome<Database> databaseNow = await(databaseAsked, deadline);
 		Outcome<List<Provider>> signInNow = await(signInAsked, deadline);
 		Outcome<Mail> mailNow = await(mailAsked, deadline);
+		Outcome<SentCopies> sentNow = await(sentAsked, deadline);
 		Instant now = clock.instant();
 
 		// A full disk leads to the Backends, where giving a Store another backend frees it; where storage backends are
@@ -404,6 +417,8 @@ public class DashboardService {
 		attend(AttentionItem.JOB_OVERDUE, Screen.BACKGROUND_JOBS, jobsNow, all -> named(overdue(all, now)),
 				attention, unchecked);
 		attend(AttentionItem.DISK_LOW, disk, volumesNow, DashboardService::disksLow, attention, unchecked);
+		attend(AttentionItem.SENT_EMAIL_NOT_KEPT, Screen.EMAIL, sentNow, DashboardService::sentNotKept, attention,
+				unchecked);
 
 		List<HealthTile> health = new ArrayList<>();
 		health.add(tile(HealthTile.SERVER, Screen.SERVER_LOG, null, DashboardService::serverTile));
@@ -422,7 +437,7 @@ public class DashboardService {
 				() -> jobsTile(jobsNow.value(), now)));
 		health.add(tile(HealthTile.OUTGOING_EMAIL, Screen.EMAIL, mailNow, () -> mailTile(mailNow.value(), now)));
 		return new Dashboard(attention, unchecked, health, oldest(now, storageNow, indexNow, previewsNow, errorsNow,
-				jobsNow, volumesNow, databaseNow, signInNow, mailNow));
+				jobsNow, volumesNow, databaseNow, signInNow, mailNow, sentNow));
 	}
 
 	/**
@@ -443,7 +458,7 @@ public class DashboardService {
 	 */
 	void forget() {
 		for (Cached<?> source : List.of(storage, indexCounts, previewCounts, errorCounts, jobViews, volumes, database,
-				signIn, mail))
+				signIn, mail, sentCopies))
 			source.forget();
 	}
 
@@ -686,6 +701,22 @@ public class DashboardService {
 	}
 
 	// Needs Attention
+
+	/**
+	 * @return the folder set for copies of sent email when it can't hold them now: in the Trash, gone, or no longer a
+	 *         folder inside a matter, which Healdan's filing rules refuse
+	 */
+	static Found sentNotKept(SentCopies copies) {
+		SentEmailFolder folder = copies.folder();
+		if (folder == null)
+			return null;
+		return switch (folder.state()) {
+		case SentEmailCopies.DELETED -> found(1, folder.name() + " is in the Trash");
+		case SentEmailCopies.MISSING -> found(1, "Its folder no longer exists");
+		case SentEmailCopies.MISPLACED -> found(1, folder.name() + " isn't a folder inside a matter");
+		default -> null;
+		};
+	}
 
 	/**
 	 * @return the stuck files, which a Store's page retries; only those with no Store, the Backends page's Other Files,

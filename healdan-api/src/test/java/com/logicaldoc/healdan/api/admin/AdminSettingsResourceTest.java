@@ -28,6 +28,9 @@ import org.springframework.mock.web.MockHttpSession;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.communication.EMail;
+import com.logicaldoc.core.folder.Folder;
+import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.admin.AdminArea;
@@ -39,7 +42,9 @@ import com.logicaldoc.healdan.api.ApiTestCase;
 import com.logicaldoc.healdan.api.admin.AdminMattersResourceTest.Body;
 import com.logicaldoc.healdan.api.admin.SettingsView.EmailBody;
 import com.logicaldoc.healdan.docnumber.DocNumberCounter;
+import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.signin.SignInTestHooks;
+import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.spring.Context;
@@ -81,7 +86,7 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 			"default.password.checklogin", "default.smtp.protocol", "default.smtp.host", "default.smtp.port",
 			"default.smtp.connectionSecurity", "default.smtp.username", "default.smtp.password",
 			"default.smtp.sender", "default.smtp.clientId", "default.smtp.clientSecret", "default.smtp.clientTenant",
-			"default.index.includes", "default.index.excludes", "default.index.ignorecontenterror",
+			"default.smtp.save.folderId", "default.smtp.save.foldering", "default.index.includes", "default.index.excludes", "default.index.ignorecontenterror",
 			"default.index.skiponerror", "default.parser.timeout", "index.maxtext", "threadpool.IndexerTask.max");
 
 	private final Map<String, String> savedConfig = new HashMap<>();
@@ -108,6 +113,9 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		config().setProperty("default.smtp.clientSecret", "");
 		config().setProperty("default.smtp.clientTenant", "");
 		config().setProperty("default.session.timeout", "30");
+		// No copy of sent email, as shipped
+		config().setProperty("default.smtp.save.folderId", "");
+		config().setProperty("default.smtp.save.foldering", "3");
 		SignInTestHooks.captureEmails(emails);
 		boss = fx.user("boss", "admin");
 		web = signInWeb(boss);
@@ -373,6 +381,50 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testSentEmailFolder() throws Exception {
+		HealdanFixtures fixtures = new HealdanFixtures();
+		Folder store = fixtures.store("Firm");
+		Matter matter = fixtures.matter(fixtures.client(1001, "Ashcombe Reeve"), 1, "Firm Administration", store,
+				"Administration");
+		Folder administration = FolderDAO.get().findByName(FolderDAO.get().findById(matter.getFolderId()),
+				"Administration", Tenant.DEFAULT_ID, true).get(0);
+		Folder sent = fixtures.folder(administration, "Sent Email");
+
+		JsonNode none = ok(get(EMAIL).webSession(web).send()).json();
+		assertTrue(none.toString(), none.path("sentFolderId").isNull());
+		assertTrue(none.toString(), none.path("sentFolder").isNull());
+		assertEquals("day", none.path("sentFoldering").textValue());
+
+		JsonNode saved = ok(put(EMAIL).webSession(web)
+				.json(smtp().with("sentFolderId", sent.getId()).with("sentFoldering", "month")).send()).json();
+		assertEquals(sent.getId(), saved.path("sentFolderId").asLong());
+		assertEquals("month", saved.path("sentFoldering").textValue());
+		JsonNode folder = saved.path("sentFolder");
+		assertEquals("ready", folder.path("state").textValue());
+		assertEquals("Sent Email", folder.path("name").textValue());
+		assertEquals("Administration \u203A Sent Email", folder.path("path").textValue());
+		assertEquals("1001.1", folder.path("matter").path("number").textValue());
+		assertEquals("Ashcombe Reeve", folder.path("matter").path("client").textValue());
+		assertEquals(matter.getFolderId(), folder.path("matter").path("folderId").asLong());
+		assertTrue(folder.toString(), folder.path("readers").isArray());
+		assertEquals(Long.toString(sent.getId()), config().getProperty("default.smtp.save.folderId"));
+		assertEquals("2", config().getProperty("default.smtp.save.foldering"));
+		assertTrue(PeopleFixtures.detail("settings.changed").contains("\"sentFoldering\":{\"before\":\"day\","
+				+ "\"after\":\"month\"}"));
+
+		// The matter's own folder can't hold one, nor are other subfolders offered
+		assertFields(put(EMAIL).webSession(web).json(smtp().with("sentFolderId", matter.getFolderId())
+				.with("sentFoldering", "week")).send(), "sentFolderId:invalid", "sentFoldering:invalid");
+
+		// Left out: none kept, the subfolders as stored
+		JsonNode stopped = ok(put(EMAIL).webSession(web).json(smtp()).send()).json();
+		assertTrue(stopped.toString(), stopped.path("sentFolderId").isNull());
+		assertTrue(stopped.toString(), stopped.path("sentFolder").isNull());
+		assertEquals("month", stopped.path("sentFoldering").textValue());
+		assertEquals("", config().getProperty("default.smtp.save.folderId"));
+	}
+
+	@Test
 	public void testEmailsChecksInOrder() throws Exception {
 		JsonNode before = ok(get(EMAIL).webSession(web).send()).json();
 
@@ -634,7 +686,8 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 				assertNoSecret(row, secret);
 		}
 		// Nor the body's own text, which a log line could hold
-		String body = new EmailBody("smtp", "h", 25, "none", "u", PASSWORD, "s@x.example", "c", CLIENT_SECRET, "t")
+		String body = new EmailBody("smtp", "h", 25, "none", "u", PASSWORD, "s@x.example", "c", CLIENT_SECRET, "t",
+				null, null)
 				.toString();
 		assertNoSecret(body, PASSWORD);
 		assertNoSecret(body, CLIENT_SECRET);
