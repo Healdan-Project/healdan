@@ -16,7 +16,8 @@ import java.util.List;
  * @param path the folders it's in below its matter's own folder, then its own name, joined by
  *        {@link SentEmailCopies#PATH_JOIN}; its name alone outside a matter, and empty when it no longer exists
  * @param matter the matter it's in; null outside a matter, in the Trash or gone
- * @param readers the groups and people with Read on it, groups first, each by name; empty unless it's ready
+ * @param readers the groups and people with Read on it, groups first, each by name; empty unless it's ready in a
+ *        matter that has its row
  */
 public record SentEmailFolder(long id, String name, String state, String path, Matter matter,
 		List<Reader> readers) {

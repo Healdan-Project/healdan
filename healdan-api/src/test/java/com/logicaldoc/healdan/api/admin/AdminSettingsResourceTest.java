@@ -412,12 +412,25 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		assertTrue(PeopleFixtures.detail("settings.changed").contains("\"sentFoldering\":{\"before\":\"day\","
 				+ "\"after\":\"month\"}"));
 
-		// The matter's own folder can't hold one, nor are other subfolders offered
+		// Other subfolders aren't offered, a field's refusal, said before the folder is judged
 		assertFields(put(EMAIL).webSession(web).json(smtp().with("sentFolderId", matter.getFolderId())
-				.with("sentFoldering", "week")).send(), "sentFolderId:invalid", "sentFoldering:invalid");
+				.with("sentFoldering", "week")).send(), "sentFoldering:invalid");
+		// The matter's own folder can't hold one, nor can a folder that doesn't exist: the rule's sentence
+		assertProblem(put(EMAIL).webSession(web).json(smtp().with("sentFolderId", matter.getFolderId())).send(), 409,
+				"refused", "Documents can't be saved at the top level of a matter. Choose one of its folders.");
+		assertProblem(put(EMAIL).webSession(web).json(smtp().with("sentFolderId", 987_654_321L)).send(), 409,
+				"refused", "That folder no longer exists, or is in the Trash. Choose another.");
+		assertEquals(Long.toString(sent.getId()), config().getProperty("default.smtp.save.folderId"));
 
-		// Left out: none kept, the subfolders as stored
-		JsonNode stopped = ok(put(EMAIL).webSession(web).json(smtp()).send()).json();
+		// Left out or null, it's needed, so a client that doesn't know of it can't turn copies off
+		Body left = smtp();
+		left.remove("sentFolderId");
+		for (Body body : List.of(left, smtp().with("sentFolderId", null)))
+			assertFields(put(EMAIL).webSession(web).json(body).send(), "sentFolderId:required");
+		assertEquals(Long.toString(sent.getId()), config().getProperty("default.smtp.save.folderId"));
+
+		// 0: none kept, the subfolders as stored
+		JsonNode stopped = ok(put(EMAIL).webSession(web).json(smtp().with("sentFolderId", 0)).send()).json();
 		assertTrue(stopped.toString(), stopped.path("sentFolderId").isNull());
 		assertTrue(stopped.toString(), stopped.path("sentFolder").isNull());
 		assertEquals("month", stopped.path("sentFoldering").textValue());
@@ -432,12 +445,15 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 		assertProblem(put(EMAIL).webSession(web).json(smtp().with("hasPassword", true)).send(), 400, "bad-request",
 				null);
 		assertProblem(put(EMAIL).webSession(web).json(smtp().with("port", "smtp")).send(), 400, "bad-request", null);
-		// The port missing
+		// The port missing, and the folder for copies of sent email, both at once
 		assertFields(put(EMAIL).webSession(web).json(smtp().with("port", null)).send(), "port:required");
+		assertFields(put(EMAIL).webSession(web).json(smtp().with("port", null).with("sentFolderId", null)).send(),
+				"port:required", "sentFolderId:required");
 		// Every field refused at once, the password among them, never quoted
 		ApiResponse refused = put(EMAIL).webSession(web).json(new Body().with("kind", "pop3").with("host", " ")
 				.with("port", 0).with("security", "tls1.3").with("username", "a\nb")
-				.with("password", "x\u0001" + PASSWORD).with("sender", "not an address")).send();
+				.with("password", "x\u0001" + PASSWORD).with("sender", "not an address").with("sentFolderId", 0))
+				.send();
 		assertFields(refused, "kind:invalid", "host:required", "port:out-of-range", "security:invalid",
 				"username:invalid", "password:invalid", "sender:invalid");
 		assertFalse(refused.text(), refused.text().contains(PASSWORD));
@@ -472,10 +488,10 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 			// Email: every text member, the secrets among them, left out, then each sent as null
 			List<String> emailText = List.of("kind", "host", "security", "username", "password", "sender", "clientId",
 					"clientSecret", "clientTenant");
-			Body emailNulls = new Body().with("port", 25);
+			Body emailNulls = new Body().with("port", 25).with("sentFolderId", 0);
 			for (String member : emailText)
 				emailNulls.with(member, null);
-			for (Body body : List.of(new Body().with("port", 25), emailNulls))
+			for (Body body : List.of(new Body().with("port", 25).with("sentFolderId", 0), emailNulls))
 				assertFields(put(EMAIL).webSession(web).json(body).send(), "kind:required", "host:required",
 						"security:required", "sender:required");
 			// Each alone, in an otherwise good page: security and kind were the ones that reached a fault
@@ -493,7 +509,7 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 			}
 			// The review's example
 			assertFields(put(EMAIL).webSession(web).json(new Body().with("kind", "smtp").with("host", "h")
-					.with("port", 25).with("sender", "a@b.example")).send(), "security:required");
+					.with("port", 25).with("sender", "a@b.example").with("sentFolderId", 0)).send(), "security:required");
 
 			logged = log.lines();
 		}
@@ -727,11 +743,11 @@ public class AdminSettingsResourceTest extends ApiTestCase {
 				.with("timeoutSeconds", 300).with("maxTextCharacters", 0).with("threads", 4);
 	}
 
-	/** An SMTP server that's set up, without a password */
+	/** An SMTP server that's set up, without a password, keeping no copy of sent email */
 	private static Body smtp() {
 		return new Body().with("kind", "smtp").with("host", "smtp.firm.example").with("port", 587)
 				.with("security", "starttls").with("username", "healdan").with("sender", "office@firm.example")
-				.with("clientId", "").with("clientTenant", "");
+				.with("clientId", "").with("clientTenant", "").with("sentFolderId", 0);
 	}
 
 	/** A list that may hold a null, which List.of refuses */

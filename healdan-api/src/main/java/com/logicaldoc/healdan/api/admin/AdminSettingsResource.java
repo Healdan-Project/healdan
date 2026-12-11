@@ -271,6 +271,9 @@ public class AdminSettingsResource {
 			throw ApiProblem.badRequest("Send the page as a JSON object.");
 		List<FieldError> fields = new ArrayList<>();
 		required(fields, "port", body.port(), "Give the mail server's port.");
+		// Needed, so a client that doesn't know of it can't turn copies off: 0 keeps none
+		required(fields, "sentFolderId", body.sentFolderId(),
+				"Give the folder for copies of sent email, or 0 to keep none.");
 		refuse(fields);
 
 		User actor = caller();

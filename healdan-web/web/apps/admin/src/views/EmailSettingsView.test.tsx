@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
-import { emailSaved, emailSentFolder, emailSettings, emailSettingsKept, problem, reindexRoutes, settingsFieldProblem, settingsRoutes, type Routes } from '../test/fakeApi'
+import { charterAccess, emailSaved, emailSentFolder, emailSettings, emailSettingsKept, problem, reindexRoutes, settingsRoutes, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 
 type A = adminComponents['schemas']
@@ -109,7 +109,7 @@ describe('Settings > Email', () => {
       sender: 'healdan@ashcombe-reeve.example',
       clientId: '',
       clientTenant: '',
-      sentFolderId: null,
+      sentFolderId: 0,
       sentFoldering: 'day',
     } satisfies A['EmailSettingsChange'])
     await waitFor(() => expect(isDisabled(button('Save'))).toBe(true))
@@ -205,6 +205,10 @@ describe('Settings > Email: Copies of Sent Email', () => {
   const options = () => within(within(dialog()).getByRole('listbox')).getAllByRole('option')
   const option = (name: RegExp | string) => within(within(dialog()).getByRole('listbox')).getByRole('option', { name })
   const CHARTER = '1001.1 – Charter Dispute – MV Northern Star'
+  // Who can use each folder of 1001.1's workspace, which the page reads for a folder picked and not saved yet
+  const accessRoutes: Routes = {
+    'GET /v1/admin/folders/*/access': ({ params }: { params: string[] }) => charterAccess[Number(params[0])] ?? problem(404, 'not-found'),
+  }
 
   it('shows the folder copies are kept in, how they are filed, and who can open them', async () => {
     const { view } = await openEmail({ 'GET /v1/admin/settings/email': emailSettingsKept })
@@ -216,7 +220,9 @@ describe('Settings > Email: Copies of Sent Email', () => {
     const readers = within(section()).getByRole('group', { name: 'Who Can Open Them' })
     expect(within(readers).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Everyone', 'Partners', 'Tom Reeve'])
     expect(within(readers).getByRole('link', { name: 'Change Who Can Open It…' }).getAttribute('href')).toBe('/admin/matters/11?tab=workspace')
-    expect(section().textContent).toContain('Emails with a password or a link to choose one never are.')
+    expect(section().textContent).toContain('but never a temporary password or a link to choose one.')
+    // The Classic Interface's email that holds a password is kept, and the note says so
+    expect(section().textContent).toContain("The Classic Interface's Notify credentials email, which holds a password, is kept")
     expect(section().textContent).not.toContain('so no copy is being kept')
     await expectNoAxeViolations(view.container)
   })
@@ -248,9 +254,9 @@ describe('Settings > Email: Copies of Sent Email', () => {
     }
   })
 
-  it('Choose… finds a matter, then one of its folders, and Save sends it', async () => {
+  it('Choose… finds a matter, then one of its folders, says who can open it, and Save sends it', async () => {
     const put = saving()
-    const { view } = await openEmail({ ...reindexRoutes(), 'PUT /v1/admin/settings/email': put.route })
+    const { view } = await openEmail({ ...reindexRoutes(), ...accessRoutes, 'PUT /v1/admin/settings/email': put.route })
     await userEvent.click(within(keptIn()).getByRole('button', { name: 'Choose…' }))
     await waitFor(() => expect(options()).toHaveLength(3))
     const choose = within(dialog()).getByRole('button', { name: 'Choose This Folder' })
@@ -265,7 +271,9 @@ describe('Settings > Email: Copies of Sent Email', () => {
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Choose This Folder' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(shownFolder()).toBe(`${CHARTER} › Privileged › Counsel's Advice`)
-    expect(within(section()).getByRole('group', { name: 'Who Can Open Them' }).textContent).toContain('Shown once you save.')
+    // Who can open it is said before Save, from the folder's permissions: Counsel's Advice follows Privileged
+    const readers = () => within(section()).getByRole('group', { name: 'Who Can Open Them' })
+    await waitFor(() => expect(within(readers()).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Partners', 'Tom Reeve']))
     expect(select('File Copies By').value).toBe('day')
     // Nothing is sent until Save
     expect(put.sent).toHaveLength(0)
@@ -296,7 +304,7 @@ describe('Settings > Email: Copies of Sent Email', () => {
     expect(shownFolder()).toBe('No copy is kept')
     await userEvent.click(button('Save'))
     await waitFor(() => expect(put.sent).toHaveLength(1))
-    expect(put.sent[0]).toMatchObject({ sentFolderId: null, sentFoldering: 'month' })
+    expect(put.sent[0]).toMatchObject({ sentFolderId: 0, sentFoldering: 'month' })
     await waitFor(() => expect(within(keptIn()).queryByRole('button', { name: 'Stop Keeping' })).toBeNull())
   })
 
@@ -310,12 +318,13 @@ describe('Settings > Email: Copies of Sent Email', () => {
     expect(put.sent[0]).toMatchObject({ sentFolderId: 111, sentFoldering: 'year' })
   })
 
-  it("says beside the folder what the server refused of it", async () => {
+  it("says above Save the rule's sentence the server refused the folder with, what was picked kept", async () => {
     const sentence = "Copies of sent email can't go at the top of a matter. Choose one of its folders."
     await openEmail({
       ...reindexRoutes(),
+      ...accessRoutes,
       'GET /v1/admin/settings/email': emailSettingsKept,
-      'PUT /v1/admin/settings/email': () => settingsFieldProblem({ field: 'sentFolderId', code: 'invalid', detail: sentence }),
+      'PUT /v1/admin/settings/email': () => problem(409, 'refused', sentence),
     })
     await userEvent.click(within(keptIn()).getByRole('button', { name: 'Stop Keeping' }))
     await userEvent.click(within(keptIn()).getByRole('button', { name: 'Choose…' }))
@@ -326,6 +335,28 @@ describe('Settings > Email: Copies of Sent Email', () => {
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Choose This Folder' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await userEvent.click(button('Save'))
-    await waitFor(() => expect(described(keptIn())).toBe(sentence))
+    expect(await within(main()).findByText(sentence)).toBeTruthy()
+    expect(shownFolder()).toBe(`${CHARTER} › Evidence`)
+  })
+
+  it("says it couldn't read who can open a folder picked, and offers no list", async () => {
+    await openEmail({ ...reindexRoutes(), 'GET /v1/admin/folders/*/access': () => problem(500, 'internal') })
+    await userEvent.click(within(keptIn()).getByRole('button', { name: 'Choose…' }))
+    await waitFor(() => expect(options()).toHaveLength(3))
+    await userEvent.click(option(/^1001\.1/))
+    await within(dialog()).findByRole('textbox', { name: 'Folder' })
+    await userEvent.click(option('Evidence'))
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Choose This Folder' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const readers = within(section()).getByRole('group', { name: 'Who Can Open Them' })
+    await waitFor(() => expect(readers.textContent).toBe("Who can open it couldn't be read."))
+    expect(within(readers).queryByRole('listitem')).toBeNull()
+  })
+
+  it('names two readers who share a name apart', async () => {
+    const twins = emailSentFolder(111, { readers: [{ name: 'Jo Smith', person: true }, { name: 'Jo Smith', person: true }] })
+    await openEmail({ 'GET /v1/admin/settings/email': { ...emailSettingsKept, sentFolder: twins } })
+    const readers = within(section()).getByRole('group', { name: 'Who Can Open Them' })
+    expect(within(readers).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Jo Smith', 'Jo Smith'])
   })
 })

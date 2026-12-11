@@ -7065,7 +7065,8 @@ paths:
 
         - `400 bad-request` for a member the page doesn't take, such as
           `hasPassword`, or one of the wrong type.
-        - `422 validation` for `port` missing (`required`); then for every
+        - `422 validation` for `port` or `sentFolderId` missing or null
+          (`required`); then for every
           field refused at once: `kind` (`required`, `invalid`); `host`
           blank (`required`), over 255 characters (`too-long`), or with a
           space or a control character (`invalid`); `port` outside 1 to
@@ -7078,19 +7079,19 @@ paths:
           goes into the path of Microsoft's token address; text the configuration file can't keep
           (`invalid`); and for Microsoft 365, `username`, `clientId`,
           `clientTenant` and, unless one is stored, `clientSecret` blank
-          (`required`); `sentFolderId` other than the one stored that
-          names no folder, a folder in the Trash, or one that isn't a
+          (`required`); and `sentFoldering` other than `none`, `year`,
+          `month` and `day` (`invalid`).
+        - `409 refused`, with the rule's sentence in `detail`, once every
+          field has passed, for a `sentFolderId` other than the one stored
+          that names no folder, a folder in the Trash, or one that isn't a
           folder inside a matter below its own (a matter's own folder, a
-          Store, a search folder, a workspace template's folder) (`invalid`);
-          and `sentFoldering` other than `none`, `year`, `month` and `day`
-          (`invalid`).
+          Store, a search folder, a workspace template's folder).
         - `500 settings-not-saved` when the configuration file couldn't be
           written: nothing was saved.
 
-        `sentFolderId` left out, null or 0 keeps no copy of sent email; the
-        one stored is taken unchecked, so the page saves while its folder is
-        in the Trash. `sentFoldering` left out or blank keeps the one
-        stored.
+        `sentFolderId` 0 keeps no copy of sent email; the one stored is
+        taken unchecked, so the page saves while its folder is in the Trash.
+        `sentFoldering` left out or blank keeps the one stored.
 
         Recorded as `settings.changed`, aimed at `Email`; a secret only as
         changed, and only when it differs from the one stored. The folder is
@@ -13139,8 +13140,9 @@ components:
           description: |
             The folder a copy of each email sent is kept in, as a document
             (LogicalDOC's `smtp.save.folderId`); null when none is kept.
-            Every email is kept but those that carry a password or a link
-            to choose one
+            Every email is kept but Healdan's temporary passwords and
+            reset links; the Classic Interface's Notify credentials email,
+            which holds a password, is kept too
         sentFolder:
           description: That folder, as it is now; null when none is kept
           oneOf:
@@ -13240,7 +13242,7 @@ components:
         Settings > Email as its Save sends it, with the secrets typed. Text
         left out is empty, and text is trimmed
       additionalProperties: false
-      required: [port]
+      required: [port, sentFolderId]
       properties:
         kind:
           type: string
@@ -13280,12 +13282,13 @@ components:
             Needed for Microsoft 365: its ID or its domain, only letters,
             digits, dots and hyphens. For SMTP it isn't checked
         sentFolderId:
-          type: [integer, 'null']
+          type: integer
           format: int64
           description: |
             The folder to keep a copy of each email sent in: a folder inside
-            a matter, below its own. Left out, null or 0 keeps none. The one
-            stored is taken unchecked
+            a matter, below its own; 0 keeps none. Needed, so a client that
+            doesn't know of it can't turn copies off. The one stored is taken
+            unchecked
         sentFoldering:
           type: string
           description: |

@@ -188,15 +188,17 @@ public class EmailSettingsService {
 	 * and sign-in throttle emails use) read the settings again, as LogicalDOC's own save does. The page's
 	 * {@code hasPassword}, {@code hasClientSecret}, {@code setUp} and {@code sentFolder} are ignored; text fields are
 	 * stripped. A {@code sentFolderId} null or below 1 keeps no copy of sent email; one other than the stored one must
-	 * be a folder that can hold copies ({@link SentEmailCopies#refusal}), and the stored one is taken unchecked, so the
-	 * page saves while its folder is in the Trash. A {@code sentFoldering} null or blank keeps the stored one. A save
-	 * that changes nothing isn't recorded.
+	 * be a folder that can hold copies ({@link SentEmailCopies#refusal}), checked once every field has passed, and the
+	 * stored one is taken unchecked, so the page saves while its folder is in the Trash. A {@code sentFoldering} null or
+	 * blank keeps the stored one. A save that changes nothing isn't recorded.
 	 *
 	 * @param page the page's values
 	 * @param password the mail server's new password; null or empty keeps the stored one
 	 * @param clientSecret Microsoft 365's new client secret; null or empty keeps the stored one
 	 * @param actor who saves
 	 * @throws FieldRefusal naming every field refused, never quoting a secret; nothing is written
+	 * @throws HealdanRuleException with {@link SentEmailCopies#refusal}'s sentence, for a new {@code sentFolderId} that
+	 *         names no folder, or one that can't hold copies; nothing is written
 	 * @throws SettingsSave.NotSaved if {@code context.properties} couldn't be written; nothing is changed
 	 * @throws PersistenceException error at data layer
 	 */
@@ -276,17 +278,21 @@ public class EmailSettingsService {
 		if (newSecret)
 			fileText(refused, "clientSecret", CLIENT_SECRET, clientSecret, "The client secret");
 		fileText(refused, "clientTenant", CLIENT_TENANT, clientTenant, "The tenant");
-		// The stored folder is taken as it is: the page saves while it's in the Trash, which it says
-		if (folderId != null && !folderId.equals(storedFolderId)) {
-			String why = copies.refusal(folderId);
-			if (why != null)
-				refused.add(new FieldRefusal.Field("sentFolderId", FieldRefusal.INVALID, why));
-		}
 		if (!SentEmailCopies.FOLDERINGS.contains(foldering))
 			refused.add(new FieldRefusal.Field("sentFoldering", FieldRefusal.INVALID,
 					"Choose None, Year, Month or Day for the subfolders copies are filed into."));
 		if (!refused.isEmpty())
 			throw new FieldRefusal(refused);
+		/*
+		 * The filing rule's refusal, and a folder that's gone, after every field's, as the admin API answers a rule and
+		 * an id that names nothing. The stored folder is taken as it is: the page saves while it's in the Trash, which
+		 * it says
+		 */
+		if (folderId != null && !folderId.equals(storedFolderId)) {
+			String why = copies.refusal(folderId);
+			if (why != null)
+				throw new HealdanRuleException(why);
+		}
 
 		EmailSettings wanted = new EmailSettings(kind, host, page.port(), security, username, false, sender,
 				clientId, false, clientTenant, false);
@@ -445,7 +451,8 @@ public class EmailSettingsService {
 		if (folderId == null)
 			return "";
 		try {
-			SentEmailFolder folder = copies.folder(folderId);
+			// Without who can open it, which the record doesn't hold
+			SentEmailFolder folder = copies.folder(folderId, false);
 			if (folder.matter() != null)
 				return "%s %s%s%s".formatted(folder.matter().number(), folder.matter().name(), SentEmailCopies.PATH_JOIN,
 						folder.path());

@@ -11,7 +11,7 @@ import { FolderChoice } from '../index/ReindexChoices'
 import { useMatterChoices, type MatterChoice } from '../index/reindexQueries'
 import { matterLabel } from '../pickers/MatterPicker'
 import { t } from '../strings'
-import { useWorkspaceTree } from '../workspace/queries'
+import { useFolderAccess, useWorkspaceTree } from '../workspace/queries'
 import { placed } from '../workspace/tree'
 import formStyles from '../forms/Form.module.css'
 import type { EmailPage } from './queries'
@@ -59,9 +59,10 @@ function stateWarning(folder: A['SentEmailFolder']): string | undefined {
 
 /**
  * Copies of Sent Email (issue #373): the folder a copy of each email Healdan sends is kept in, as a document, with
- * Choose… and Stop Keeping; the subfolders they're filed into; and who can open them, as stored. A folder picked here
- * changes only the page's draft, which Save sends. Why no copy is kept in the stored folder (in the Trash, gone, or no
- * longer inside a matter) is said above the rows while the page still names it.
+ * Choose… and Stop Keeping; the subfolders they're filed into; and who can open them, as stored, or for a folder picked
+ * here, read from its permissions before Save. A folder picked here changes only the page's draft, which Save sends. Why
+ * no copy is kept in the stored folder (in the Trash, gone, or no longer inside a matter) is said above the rows while the
+ * page still names it.
  */
 export function SentEmailSection({ values, stored, change, error }: Pick<SettingsForm<EmailPage>, 'values' | 'stored' | 'change' | 'error'>) {
   // The folders picked here, by id, so a pick shows by its name until it's saved
@@ -104,19 +105,15 @@ export function SentEmailSection({ values, stored, change, error }: Pick<Setting
               {(control) => (
                 <div role="group" aria-labelledby={control.labelId} className={styles.control}>
                   {asStored === null ? (
-                    <span className={styles.hint}>{t('admin.settings.email.sentReadersUnsaved')}</span>
+                    // A folder picked and not saved yet: who can open it is said before Save sends copies there
+                    <PickedReaders folderId={folderId} />
                   ) : (
                     <>
-                      {asStored.readers.length === 0 ? (
-                        <span>{t('admin.settings.email.sentReadersNone')}</span>
+                      {asStored.matter === null ? (
+                        // The server reads who can open a folder only below a matter that has its record
+                        <span className={styles.hint}>{t('admin.settings.email.sentReadersUnread')}</span>
                       ) : (
-                        <ul className={styles.chips}>
-                          {asStored.readers.map((reader) => (
-                            <li key={`${reader.person ? 'person' : 'group'}:${reader.name}`}>
-                              <GroupChip name={reader.name} />
-                            </li>
-                          ))}
-                        </ul>
+                        <ReaderChips readers={asStored.readers} />
                       )}
                       {asStored.matter !== null && (
                         <Link to={routes.matter} params={{ id: String(asStored.matter.id) }} search={{ tab: 'workspace' }} className={styles.link}>
@@ -145,6 +142,28 @@ export function SentEmailSection({ values, stored, change, error }: Pick<Setting
       )}
     </SettingsSection>
   )
+}
+
+/** Who can open the copies, groups first, as the server lists them; keyed by place, as two people can share a name */
+function ReaderChips({ readers }: { readers: readonly A['SentEmailReader'][] }) {
+  if (readers.length === 0) return <span>{t('admin.settings.email.sentReadersNone')}</span>
+  return (
+    <ul className={styles.chips}>
+      {readers.map((reader, index) => (
+        <li key={index}>
+          <GroupChip name={reader.name} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Who can open copies in a folder picked and not saved yet: those its permissions give Read, as the server reads them */
+function PickedReaders({ folderId }: { folderId: number }) {
+  const access = useFolderAccess(folderId)
+  if (access.data === undefined)
+    return <span className={styles.hint}>{t(access.isError ? 'admin.settings.email.sentReadersUnread' : 'admin.settings.email.sentReadersReading')}</span>
+  return <ReaderChips readers={access.data.rows.filter((row) => row.permissions.includes('read')).map((row) => ({ name: row.name, person: row.person }))} />
 }
 
 export interface SentFolderDialogProps {

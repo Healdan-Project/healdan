@@ -33,7 +33,7 @@ const TENANT = /^[A-Za-z0-9.-]+$/
  * Email's change as Save sends it: the page's own fields, trimmed, and a secret only where one was typed, as an empty
  * one keeps what's stored; never what the page only shows (`hasPassword`, `hasClientSecret`, `setUp`, `sentFolder`). A
  * secret can't be cleared, and the kind not shown keeps its own stored, which the page doesn't suggest otherwise. The
- * folder for copies of sent email is sent as its id, null for none, with the subfolders they're filed into.
+ * folder for copies of sent email is sent as its id, 0 for none, with the subfolders they're filed into.
  */
 function changeOf(values: EmailPage): A['EmailSettingsChange'] {
   const change: A['EmailSettingsChange'] = {
@@ -45,7 +45,8 @@ function changeOf(values: EmailPage): A['EmailSettingsChange'] {
     sender: values.sender.trim(),
     clientId: values.clientId.trim(),
     clientTenant: values.clientTenant.trim(),
-    sentFolderId: values.sentFolderId,
+    // Always sent, 0 for none, as the server needs it, so a page that didn't know of it can't turn copies off
+    sentFolderId: values.sentFolderId ?? 0,
     sentFoldering: values.sentFoldering,
   }
   if (values.kind === 'smtp' && values.password !== '') change.password = values.password

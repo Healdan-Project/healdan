@@ -62,6 +62,7 @@ import com.logicaldoc.healdan.admin.storage.StorageRecords.BackendInfo;
 import com.logicaldoc.healdan.admin.storage.StorageRecords.StorageOverview;
 import com.logicaldoc.healdan.admin.storage.StorageRecords.StoreBackendInfo;
 import com.logicaldoc.healdan.preview.PreviewJobs;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.OutgoingEmail;
 import com.logicaldoc.healdan.signin.ProviderClient;
 import com.logicaldoc.healdan.signin.SignInProvider;
@@ -263,8 +264,11 @@ public class DashboardService {
 	record Mail(boolean setUp, Instant failedAt) {
 	}
 
-	/** @param folder the folder copies of sent email are kept in, as it is now; null if none is set */
-	record SentCopies(SentEmailFolder folder) {
+	/**
+	 * @param folder the folder copies of sent email are kept in, as it is now; null if none is set
+	 * @param matterWord the firm's word for a matter, in lower case, for the item's detail
+	 */
+	record SentCopies(SentEmailFolder folder, String matterWord) {
 	}
 
 	/** A provider's answer, with the issuer it was asked at */
@@ -337,7 +341,9 @@ public class DashboardService {
 		mail = new Cached<>("outgoing email", MAX_AGE, this::readMail, now, errors::reviews);
 		// An Email save that changes the folder counts at the next read, as the page leads back here
 		sentCopies = new Cached<>("the sent email's folder", MAX_AGE,
-				() -> new SentCopies(SentEmailCopies.get().storedState()), now, SentEmailCopies::changes);
+				() -> new SentCopies(SentEmailCopies.get().storedState(),
+						HealdanSettings.get().matterLabel().toLowerCase(Locale.ROOT)),
+				now, SentEmailCopies::changes);
 	}
 
 	/**
@@ -713,7 +719,7 @@ public class DashboardService {
 		return switch (folder.state()) {
 		case SentEmailCopies.DELETED -> found(1, folder.name() + " is in the Trash");
 		case SentEmailCopies.MISSING -> found(1, "Its folder no longer exists");
-		case SentEmailCopies.MISPLACED -> found(1, folder.name() + " isn't a folder inside a matter");
+		case SentEmailCopies.MISPLACED -> found(1, folder.name() + " isn't a folder inside a " + copies.matterWord());
 		default -> null;
 		};
 	}

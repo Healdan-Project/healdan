@@ -1890,10 +1890,11 @@ export const adminEnUS = {
   'admin.settings.email.sentFolderingHint.day': 'In a folder for each day inside it, such as 2026 › 12 › 11.',
   'admin.settings.email.sentReaders': 'Who Can Open Them',
   'admin.settings.email.sentReadersNone': 'Only administrators.',
-  'admin.settings.email.sentReadersUnsaved': 'Shown once you save.',
+  'admin.settings.email.sentReadersReading': 'Reading who can open it…',
+  'admin.settings.email.sentReadersUnread': "Who can open it couldn't be read.",
   'admin.settings.email.sentReadersChange': 'Change Who Can Open It…',
   'admin.settings.email.sentNote':
-    'Every email Healdan sends is kept in the folder as a document, such as sign-in and storage alerts. Emails with a password or a link to choose one never are. Anyone who can open the folder can read the copies.',
+    "Every email Healdan sends is kept in the folder as a document, such as sign-in and storage alerts, but never a temporary password or a link to choose one. The Classic Interface's Notify credentials email, which holds a password, is kept, so don't use it while copies are kept. Anyone who can open the folder can read the copies.",
   'admin.settings.email.sentDeleted': '{name} is in the Trash, so no copy is being kept. Restore it from the Trash, or choose another folder.',
   'admin.settings.email.sentMissing': 'The folder copies were kept in no longer exists, so no copy is being kept. Choose another folder.',
   'admin.settings.email.sentMisplaced': '{name} is no longer a folder inside a {matterLower}, so no copy is being kept. Choose another folder.',

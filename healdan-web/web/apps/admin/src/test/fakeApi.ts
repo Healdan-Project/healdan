@@ -2205,11 +2205,11 @@ export const emailSettingsKept: A['EmailSettings'] = { ...emailSettings, sentFol
 
 /**
  * PUT /v1/admin/settings/email answered as the server would: what was sent over what's stored, a secret as stored, the
- * folder for copies of sent email as emailSentFolder names it (none for null), and the subfolders kept when none is sent
+ * folder for copies of sent email as emailSentFolder names it (none for 0), and the subfolders kept when none is sent
  */
 export function emailSaved(stored: A['EmailSettings'], change: A['EmailSettingsChange']): A['EmailSettings'] {
   const { password, clientSecret, sentFolderId, sentFoldering, ...rest } = change
-  const folderId = sentFolderId ?? null
+  const folderId = sentFolderId < 1 ? null : sentFolderId
   return {
     ...stored,
     ...rest,

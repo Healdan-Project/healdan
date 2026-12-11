@@ -2182,9 +2182,11 @@ The routes:
   (`EmailSettingsChange`) takes the page with `password` and `clientSecret` instead of the two `has` members, and not
   `setUp` or `sentFolder`. Microsoft 365 needs a username, a client ID, a tenant and a client secret, sent or stored. For
   Microsoft 365, `clientTenant` takes only letters, digits, dots and hyphens, as it goes into Microsoft's token address.
-  A `sentFolderId` left out, null or 0 keeps none; another than the one stored must be a folder Healdan's filing rule
-  lets a document into (`422 validation` with the rule's sentence otherwise); the one stored is taken unchecked, so the
-  page saves while its folder is in the Trash. A `sentFoldering` left out or blank keeps the one stored.
+  `sentFolderId` is needed (`422 validation`, `required`, when left out or null), so a client that doesn't know of it
+  can't turn copies off, and 0 keeps none; another than the one stored must be a folder Healdan's filing rule lets a
+  document into (`409 refused` with the rule's sentence otherwise, once every field has passed); the one stored is
+  taken unchecked, so the page saves while its folder is in the Trash. A `sentFoldering` left out or blank keeps the
+  one stored.
 - **`POST /v1/admin/settings/email/test`**, with no body, is Send Test Email: it sends a plain email to the signed-in
   administrator's own address, as stored now, and answers `{ "to", "sent", "answer" }`, `answer` being what the mail
   server said when it didn't take the email, with each stored secret replaced by `[hidden]`, and null when it did. A

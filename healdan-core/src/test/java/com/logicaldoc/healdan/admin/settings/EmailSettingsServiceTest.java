@@ -727,25 +727,28 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 	public void testRefusesAFolderThatCantHoldCopies() throws Exception {
 		sentFolder();
 
-		// The matter's own folder, the Store and a folder that doesn't exist, each as the first copy would be refused
-		for (long id : new long[] { matter.getFolderId(), store.getId(), 987_654_321L }) {
-			List<FieldRefusal.Field> refused = refusedFields(keeping(id, "day"), null, null);
-			assertEquals(1, refused.size());
-			assertEquals("sentFolderId", refused.get(0).name());
-			assertEquals(FieldRefusal.INVALID, refused.get(0).code());
-		}
+		// The matter's own folder, the Store and a folder that doesn't exist, each as the first copy would be refused,
+		// with the rule's sentence (the admin API's 409 refused), not a field's
 		assertEquals("Documents can't be saved at the top level of a matter. Choose one of its folders.",
-				refusedFields(keeping(matter.getFolderId(), "day"), null, null).get(0).message());
-		assertEquals("Documents must be filed in a folder inside a matter.",
-				refusedFields(keeping(store.getId(), "day"), null, null).get(0).message());
-		assertEquals("That folder no longer exists, or is in the Trash. Choose another.",
-				refusedFields(keeping(987_654_321L, "day"), null, null).get(0).message());
+				folderRefusal(matter.getFolderId()));
+		assertEquals("Documents must be filed in a folder inside a matter.", folderRefusal(store.getId()));
+		assertEquals("That folder no longer exists, or is in the Trash. Choose another.", folderRefusal(987_654_321L));
+		// Every field is checked first: a refused field is said alone, whatever the folder
 		assertEquals(List.of(new FieldRefusal.Field("sentFoldering", FieldRefusal.INVALID,
 				"Choose None, Year, Month or Day for the subfolders copies are filed into.")),
 				refusedFields(keeping(sent.getId(), "week"), null, null));
+		assertEquals(List.of(new FieldRefusal.Field("sentFoldering", FieldRefusal.INVALID,
+				"Choose None, Year, Month or Day for the subfolders copies are filed into.")),
+				refusedFields(keeping(store.getId(), "week"), null, null));
 
 		assertEquals("", config().getProperty("default.smtp.save.folderId"));
 		assertEquals(List.of(), events());
+	}
+
+	/** The rule's sentence a save naming this folder for copies of sent email is refused with */
+	private String folderRefusal(long folderId) {
+		return assertThrows(HealdanRuleException.class, () -> service().save(keeping(folderId, "day"), null, null, admin))
+				.getMessage();
 	}
 
 	@Test
@@ -763,8 +766,14 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		assertEquals("1", config().getProperty("default.smtp.save.foldering"));
 		// But it can't be chosen anew there
 		config().setProperty("default.smtp.save.folderId", "");
-		assertEquals("That folder no longer exists, or is in the Trash. Choose another.",
-				refusedFields(keeping(sent.getId(), "day"), null, null).get(0).message());
+		assertEquals("That folder no longer exists, or is in the Trash. Choose another.", folderRefusal(sent.getId()));
+
+		// Removed from the Trash, its row stays, marked 2: it no longer exists
+		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
+		jdbc.update("update ld_folder set ld_deleted = 2 where ld_id = ?", sent.getId());
+		config().setProperty("default.smtp.save.folderId", Long.toString(sent.getId()));
+		assertEquals(new SentEmailFolder(sent.getId(), "", SentEmailCopies.MISSING, "", null, List.of()),
+				service().read().sentFolder());
 
 		config().setProperty("default.smtp.save.folderId", "987654321");
 		assertEquals(new SentEmailFolder(987_654_321L, "", SentEmailCopies.MISSING, "", null, List.of()),
@@ -811,19 +820,22 @@ public class EmailSettingsServiceTest extends AbstractHealdanTestCase {
 		// Nothing goes to a mail server, but the copy is kept as when one took it
 		config().setProperty("smtp.nosend", "true");
 
+		// The month taken before and after the sending, so a run across a month's end still names one of them
+		Date before = new Date();
 		new EMailSender(Tenant.DEFAULT_ID).send(email("Quarterly reminder", true));
 		new EMailSender(Tenant.DEFAULT_ID).send(email("Your new password", false));
+		Date after = new Date();
 
 		JdbcTemplate jdbc = new JdbcTemplate(Context.get(DataSource.class));
 		List<Long> folders = jdbc.queryForList(
 				"select ld_folderid from ld_document where ld_deleted = 0 and ld_filename = 'Quarterly reminder.eml'",
 				Long.class);
 		assertEquals(1, folders.size());
-		Date now = new Date();
 		String path = FolderDAO.get().computePathExtended(folders.get(0));
-		assertTrue(path, path.endsWith("/Firm/" + FolderDAO.get().findById(matter.getFolderId()).getName()
-				+ "/Administration/Sent Email/" + new SimpleDateFormat("yyyy").format(now) + "/"
-				+ new SimpleDateFormat("MM").format(now)));
+		String sentPath = "/Firm/" + FolderDAO.get().findById(matter.getFolderId()).getName()
+				+ "/Administration/Sent Email/";
+		SimpleDateFormat month = new SimpleDateFormat("yyyy/MM");
+		assertTrue(path, path.endsWith(sentPath + month.format(before)) || path.endsWith(sentPath + month.format(after)));
 		// An email marked not to be kept, as the password emails are, leaves none
 		assertEquals(Integer.valueOf(0), jdbc.queryForObject(
 				"select count(*) from ld_document where ld_filename like 'Your new password%'", Integer.class));

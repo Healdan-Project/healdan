@@ -38,8 +38,9 @@ import com.logicaldoc.util.spring.Context;
  * Copies of sent email (issue #373): LogicalDOC's {@code EMailSender} keeps a copy of each email it sends, as a
  * {@code .eml} document filed by {@code _system}, in the folder {@code smtp.save.folderId} names, into the subfolders
  * {@code smtp.save.foldering} makes (none, a year's, a month's or a day's), unless the email is marked not to be kept
- * ({@code EMail.setHistoricyze(false)}: the emails that carry a password or a link to choose one). This reads that
- * folder as it is now, for Settings &gt; Email and the Dashboard, and checks a folder an administrator chooses.
+ * ({@code EMail.setHistoricyze(false)}: Healdan's emails that carry a password or a link to choose one; the Classic
+ * Interface's Notify credentials email, which holds a password, is kept). This reads that folder as it is now, for
+ * Settings &gt; Email and the Dashboard, and checks a folder an administrator chooses.
  * <p>
  * Healdan's filing rules hold for the copies as for any document ({@link FilingRules#checkDocumentTarget}): only a
  * folder inside a matter, below the matter's own, can hold one, and the subfolders below it are folders anyone may make.
@@ -64,7 +65,7 @@ public class SentEmailCopies {
 	/** The folder is in the Trash: nothing is kept until it's restored */
 	public static final String DELETED = "deleted";
 
-	/** The folder no longer exists */
+	/** The folder no longer exists, or was removed from the Trash */
 	public static final String MISSING = "missing";
 
 	/** The folder is no longer one inside a matter, below its own, so Healdan's rules refuse the copies */
@@ -151,23 +152,54 @@ public class SentEmailCopies {
 		return folder(id, true);
 	}
 
-	private SentEmailFolder folder(long id, boolean withReaders) throws PersistenceException {
+	/**
+	 * @param id a folder's id
+	 * @param withReaders whether to read who can open it, which only the page shows
+	 * @return the folder as it is now, as a place for copies of sent email
+	 * @throws PersistenceException error at data layer
+	 */
+	SentEmailFolder folder(long id, boolean withReaders) throws PersistenceException {
 		// LogicalDOC's sender follows an alias to its folder, so this does too
 		Folder folder = FolderDAO.get().findFolder(id);
-		if (folder == null) {
-			List<String> names = jdbc.queryForList("select ld_name from ld_folder where ld_id = ?", String.class, id);
-			if (names.isEmpty())
-				return new SentEmailFolder(id, "", MISSING, "", null, List.of());
-			String name = StringUtils.defaultString(names.get(0));
-			return new SentEmailFolder(id, name, DELETED, name, null, List.of());
-		}
+		if (folder == null)
+			return gone(id);
 		FolderPosition position = locator.locate(folder);
 		SentEmailFolder.Matter matter = matterOf(position);
 		String path = matter != null ? path(folder, matter.folderId()) : folder.getName();
 		if (position.kind() != FolderPosition.Kind.IN_MATTER || position.searchFolder())
 			return new SentEmailFolder(id, folder.getName(), MISPLACED, path, matter, List.of());
+		// Who can open it is read only below a matter that has its row, as FolderAccessService takes no other folder
 		return new SentEmailFolder(id, folder.getName(), READY, path, matter,
-				withReaders ? readers(folder.getId()) : List.of());
+				withReaders && matter != null ? readers(folder.getId()) : List.of());
+	}
+
+	/**
+	 * @return a folder CE's DAO doesn't find: in the Trash while its row's {@code ld_deleted} is 1, and missing once
+	 *         it's removed from the Trash or gone; a live alias is read as the folder it points to, as the sender
+	 *         follows it
+	 */
+	private SentEmailFolder gone(long id) {
+		FolderRow row = row(id);
+		if (row != null && row.deleted() == 0 && row.foldRef() != null)
+			row = row(row.foldRef());
+		if (row == null || row.deleted() != 1)
+			return new SentEmailFolder(id, "", MISSING, "", null, List.of());
+		return new SentEmailFolder(id, row.name(), DELETED, row.name(), null, List.of());
+	}
+
+	/** A folder's row as stored, deleted or not */
+	private record FolderRow(String name, int deleted, Long foldRef) {
+	}
+
+	/** @return the folder's row, deleted or not; null if there is none */
+	private FolderRow row(long id) {
+		List<FolderRow> rows = jdbc.query("select ld_name, ld_deleted, ld_foldref from ld_folder where ld_id = ?",
+				(rs, n) -> {
+					long foldRef = rs.getLong(3);
+					return new FolderRow(StringUtils.defaultString(rs.getString(1)), rs.getInt(2),
+							rs.wasNull() ? null : foldRef);
+				}, id);
+		return rows.isEmpty() ? null : rows.get(0);
 	}
 
 	/**
