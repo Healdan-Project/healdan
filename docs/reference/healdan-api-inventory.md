@@ -17,9 +17,9 @@
 
 ## 0. Totals
 
-- GWT-RPC services: **50**: the 45 in `*/client/services/`, Healdan's 4 in `frontend/client/healdan/services/`, and Dropbox's. **29 have no server implementation.**
+- GWT-RPC services: **50**: the 45 in `*/client/services/`, Healdan's 4 in `frontend/client/healdan/services/`, and Dropbox's. **30 have no server implementation** in the WAR: Dropbox's is in `logicaldoc-dropbox`, which the build leaves out.
 - RPC methods: **475**, counting overloads separately.
-- `/data/*.xml` servlets: **52**. Healdan has none of its own.
+- `/data/*.xml` servlets: **52**, counting `/data/dropbox.xml`, which the WAR no longer maps. Healdan has none of its own.
 - Other servlets and endpoints (§3): **23**.
 
 ### Count per tag
@@ -921,7 +921,7 @@ Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`;
 ### DropboxService
 
 - Interface: `logicaldoc-gui/.../frontend/client/dropbox/DropboxService.java`; RPC URL `/frontend/dropbox` (`@RemoteServiceRelativePath("dropbox")`)
-- Server impl: **DropboxServiceImpl (logicaldoc-dropbox module)**
+- Server impl: **DropboxServiceImpl (logicaldoc-dropbox module)**, which the build leaves out, so the WAR has none
 - Methods: 6 (none 6)
 
 | Method(s) | Purpose | First needed by |
@@ -965,7 +965,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/data/contacts.xml` | ContactsDataServlet | userId | Address book contacts. | none | – |
 | `/data/messages.xml` | MessagesDataServlet | (none) | The user's internal messages. | none | – |
 | `/data/onlineusers.xml` | OnlineUsersDataServlet | (none) | Users with an open session. | none | – |
-| `/data/dropbox.xml` | DropboxDataServlet (logicaldoc-dropbox module) | parent, etc. | Dropbox folder tree. Lives in the dropbox module, not in web/data. | none | – |
+| `/data/dropbox.xml` | DropboxDataServlet (logicaldoc-dropbox module) | parent, etc. | Dropbox folder tree. Lives in the dropbox module, not in web/data. Gone with the Dropbox plugin, which the build leaves out. | none | – |
 | `/data/attributesets.xml` | AttributeSetsDataServlet | type, withempty | Attribute sets. | Admin | `/admin/attributes` |
 | `/data/stores.xml` | StoresDataServlet | types, parameters, empty | Configured file-storage backends (CE "Store"; unrelated to Healdan Store). | Admin | `/admin/storage` |
 | `/data/menus.xml` | MenusDataServlet | (none) | Menu tree (admin screens). | Admin | `/admin/security` |
@@ -1009,7 +1009,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/log` | LogDownload | appender | Downloads a log file / appender output (menu right). | Admin | one log: `/admin/logs/{name}/lines` and `/file` (§0.5); `appender=all`, `/admin/system` |
 | `/echo` | EchoServlet | any | Debug: logs the request when echo.enabled=true. | none | – |
 | `/frontend/gwteventservice` | de.novanic.eventservice (GWT Event Service) | GWT-RPC long-poll | Third-party GWT server-push; legacy, not part of the Healdan code. | none | – |
-| `/frontend/dropbox` | DropboxServiceImpl | GWT-RPC | See Dropbox section. | none | – |
+| `/frontend/dropbox` | DropboxServiceImpl | GWT-RPC | See Dropbox section. Gone with the Dropbox plugin, which the build leaves out. | none | – |
 | `/services/*` | WebserviceServlet (CXF) | REST (`/services/rest/*`) and SOAP | LogicalDOC's web services. Healdan removed SOAP ([spec](../superpowers/specs/2026-11-03-soap-removal-design.md)), then REST: since 2026-12-10 every address under `/services` answers `404`, signed in or not (`GoneServicesFilter`; the build leaves the plugin out of the WAR since Healdan-Project/healdan#385; [Admin app Stage 2 spec](../superpowers/specs/2026-12-08-admin-stage-2-design.md) §9.1). | none | – (removed; clients use `/api/v1`) |
 | `/webdav/*, /service/cmis/*` | WebdavServlet, CmisServlet | WebDAV, CMIS | Removed: since 2026-12-10 every address under both answers `404`, signed in or not (`GoneServicesFilter`; Admin app Stage 2 spec §9.1). | none | – (removed) |
 | `/j_spring_security_check (not a servlet)` | Spring Security form login | j_username, j_password, (2FA key)  | How the old GUI signed in (session cookie + ldoc-sid). Its secret key (`j_secretkey`, or `key`) also takes a LogicalDOC API key, the one key sign-in left since REST went (2026-12-10). Add-ins use `/api` instead. Healdan's sign-in page no longer posts to it; it works until GWT retires. | M2 | `POST /auth/tokens`; the sign-in page's `POST /session` |

@@ -190,8 +190,8 @@
         <module>logicaldoc-util</module>
         <module>logicaldoc-core</module>
         <!-- Healdan: logicaldoc-webservice, -webservicedoc, -webdav, -cmis, -android and -ios are not built
-             (Healdan-Project/healdan#385). Their folders stay, so that syncs with upstream don't conflict. -->
-        <module>logicaldoc-dropbox</module>
+             (Healdan-Project/healdan#385), nor is logicaldoc-dropbox, which Healdan hides and doesn't support.
+             Their folders stay, so that syncs with upstream don't conflict. -->
         <module>logicaldoc-gui</module>
         <module>healdan-core</module>
         <module>healdan-api</module>
