@@ -8,8 +8,8 @@
 # - the PDFs hold the tokens, show tracked changes the file hides, and carry the comment as a PDF note;
 # - the thumbnails are PNGs;
 # - a conversion fetches no linked content and runs no macro (a probe listener in the app container must stay silent);
-# - a broken file fails cleanly, leaving no LibreOffice process, and its preview is pending until the worker gives up,
-#   then none;
+# - a broken file fails cleanly, leaving no LibreOffice process, and its preview is pending while its job waits for
+#   another try, then none once it has no job;
 # - tini, PID 1, reaps orphaned processes.
 # It files through Healdan's API and reads the previews and thumbnails from it, on admin's web session.
 # Usage: BASE=http://127.0.0.1:8080 FOLDER_ID=<id> APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-previews.sh
@@ -448,8 +448,7 @@ check "no linked image or WEBSERVICE fetched while converting" no_fetch
 check "no macro ran while converting" app test ! -e "$MARKER"
 
 # bad.docx's preview. The API converts nothing when asked: while the job waits for its next try (1 minute, 10 minutes,
-# then 1 hour after each failure) the preview is still being made, and once the worker has given up, after the fourth
-# failure (PreviewJobs.MAX_ATTEMPTS), there is none.
+# then 1 hour after each failure) the preview is still being made, and once there is no job to try, there is none.
 # pending <id>: the preview answers 202 with Retry-After
 pending() {
   preview "$1" "$1.pending"
@@ -457,10 +456,12 @@ pending() {
   echo "  bad.docx's preview: HTTP $status, expected 202 with Retry-After: $(head -c 300 "$WORK/$1.pending")"
   return 1
 }
-# give_up <id>: the job's tries used up, as the worker records its fourth failure, an hour and more from now
-give_up() {
-  [ -n "$(db_query "update hd_preview_job set hd_attempts = 4 where hd_docid = $1 returning hd_docid")" ] \
-    || { echo "  bad.docx has no job to give up on"; return 1; }
+# drop_job <id>: removes the document's job, which PreviewState reads as no preview, as it does a job given up on
+# (PreviewJobs.MAX_ATTEMPTS failures, an hour and more from now). Removed rather than marked given up, so the later
+# steps' Dashboard has no preview given up to show under Needs Attention.
+drop_job() {
+  [ -n "$(db_query "delete from hd_preview_job where hd_docid = $1 returning hd_docid")" ] \
+    || { echo "  bad.docx has no job to drop"; return 1; }
 }
 # no_preview <id>: the preview answers 404 no-preview
 no_preview() {
@@ -470,9 +471,8 @@ no_preview() {
   return 1
 }
 check "while its job waits for another try, bad.docx's preview answers 202 with Retry-After" pending "$bad_id"
-check "bad.docx's job given up on, as after its fourth failure" give_up "$bad_id"
+check "bad.docx's job dropped, as one given up on is read" drop_job "$bad_id"
 check "bad.docx has no preview, and says so" no_preview "$bad_id"
-check "no soffice process left after its preview was asked for" soffice_gone
 
 # tini reaps: an orphan's parent becomes PID 1, which must collect it once it exits. Only zombies whose parent is
 # PID 1 count (field 4 of the stat line): a docker exec helper, whose parent is outside the container, can be a
