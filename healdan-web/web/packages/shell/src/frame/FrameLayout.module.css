@@ -4,14 +4,14 @@
 /* The top bar across, then the left pane and the main area. --left-width is the pane's: the User app's divider sets it
    (PaneWidths.tsx), the Admin app fixes it at 232 pixels (frame A of its mockups), and 248 pixels is the default. The top
    bar's brand is as wide, so the search starts where the main area does (TopBar.module.css). */
-.frame {
+.frameLayout {
   display: grid;
   grid-template-rows: 52px 1fr;
   grid-template-columns: var(--left-width, 248px) minmax(0, 1fr);
   height: 100vh;
 }
 
-.frame > :first-child {
+.frameLayout > :first-child {
   grid-column: 1 / -1;
 }
 

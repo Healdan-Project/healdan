@@ -5,7 +5,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 // The package's own tests. What it draws is tested in each app, inside that app's frame, but for the access components,
-// which both apps share and draw differently (src/access/).
+// which both apps share and draw differently (src/access/), and the frame's top bar and layout (src/frame/TopBar.test.tsx),
+// whose look every app shares; the narrow window's behaviour is still tested in each app's frame.
 export default defineConfig({
   plugins: [react()],
   test: {

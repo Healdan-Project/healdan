@@ -95,7 +95,7 @@ describe('FrameLayout', () => {
       </FrameLayout>,
     )
     const root = screen.getByTestId('root')
-    expect(root.className).toMatch(/\bframe\b.*\bfixed\b/)
+    expect(root.className).toMatch(/\bframeLayout\b.*\bfixed\b/)
     expect(within(root).getByRole('main').textContent).toBe('View')
   })
 })

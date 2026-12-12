@@ -1253,7 +1253,8 @@ the list takes the rest.
   the region and 20 of the list's gutter.
 - **The widths** are `frame/PaneWidths.tsx`'s. `PaneFrame` is the frame's element: it holds each pane's width as a
   custom property, `--left-width`, `--right-width` (the details and Filters) and `--preview-width` (the docked reading
-  pane), which `Frame.module.css`, `RightRegion.module.css` and the top bar's brand read, each with its old width as the
+  pane), which the frame's grid (`@healdan/shell`'s `FrameLayout.module.css`), the left divider (`Frame.module.css`),
+  `RightRegion.module.css` and the top bar's brand read, each with its old width as the
   fallback. A drag sets them on the element as it goes, so neither the frame nor a view renders again, and React Aria's
   virtualiser measures the list's new width itself (its scroll view watches its own size). Only the drag's end changes
   state. In a narrow window it sets none, and `PaneSplitter` draws nothing. The left pane's divider sits in `<main>`,
@@ -1322,7 +1323,9 @@ asks an app's catalogue for a problem's message before the shared one.
 They are CSS custom properties, prefixed `--hd-`, in `packages/ui/src/tokens.css`, and every component's CSS uses
 them, never a colour of its own. Light and dark are both defined there, and follow the browser's setting. A test
 checks the contrast of every text colour on every background it may sit on, so a new colour goes into that test's
-lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules.
+lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules, and the frame's it
+draws from the packages (`@healdan/shell`'s `TopBar.module.css` and `FrameLayout.module.css`, `@healdan/ui`'s
+`NavPane.module.css`).
 
 The palette began as the Healdan Helper's and adds the frame's, the selection's, the hover's and the tooltips' colours
 (the web polish design, `docs/superpowers/specs/2026-12-05-web-polish-design.md`):

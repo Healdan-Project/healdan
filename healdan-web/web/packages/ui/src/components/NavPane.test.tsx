@@ -124,6 +124,12 @@ describe('NavPane', () => {
     expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
   })
 
+  // The hover's rule outweighs :focus-visible's, so a focused entry under the pointer keeps its ring only through its own
+  it('keeps the focus ring on a focused entry that is pointed at', () => {
+    const both = /\.navEntry:hover:not\(\[aria-current='page'\]\):focus-visible\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    expect(both).toMatch(/box-shadow:[^;]*inset 0 0 0 1px var\(--hd-hover-edge\)[^;]*0 0 0 5px var\(--hd-focus-ring\)/)
+  })
+
   it("adds the app's own class to an entry's link", () => {
     render(
       <NavPane>

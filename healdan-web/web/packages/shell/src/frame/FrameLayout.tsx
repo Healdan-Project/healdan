@@ -80,6 +80,6 @@ export function FrameLayout({ pathname, topBar, pane, paneId, children, mainClas
       <main className={mainClassName ? `${styles.frameMain} ${mainClassName}` : styles.frameMain}>{children}</main>
     </>
   )
-  const frameClass = [styles.frame, narrow ? styles.frameNarrow : '', className ?? ''].filter(Boolean).join(' ')
+  const frameClass = [styles.frameLayout, narrow ? styles.frameNarrow : '', className ?? ''].filter(Boolean).join(' ')
   return root ? root({ className: frameClass, children: content }) : <div className={frameClass}>{content}</div>
 }

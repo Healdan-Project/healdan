@@ -53,7 +53,7 @@ export interface NavLinkProps {
   children: ReactNode
 }
 
-export interface NavEntryProps {
+interface NavEntryBase {
   /** Draws the entry's link, the app's router's, from the props given, so this package needs no router */
   link: (props: NavLinkProps) => ReactElement
   icon: ReactNode
@@ -61,18 +61,30 @@ export interface NavEntryProps {
   children: ReactNode
   /** Whether the entry is the open place: its own face, and a bar at its start */
   current?: boolean
+  /** Extra space or styles of the app's, on the link */
+  className?: string
+}
+
+/** An entry with a count: its name comes from countLabel alone, as its words and badge are hidden, so it has to be given */
+interface NavEntryCounted {
   /** How many, drawn as a badge after the words when it's 1 or more */
-  count?: number
-  /** With a count, the entry's name, read in place of its words and number: "Errors, 14 need attention" */
-  countLabel?: string
+  count: number
+  /** The entry's name while it has a count, read in place of its words and number: "Errors, 14 need attention" */
+  countLabel: string
   /**
    * The badge's look: `attention`, the caution's words in a caution edge, for what needs someone to act (the Admin app's
    * counts); `count`, the accent fill, for a plain number (Checked Out to Me's)
    */
   tone?: 'attention' | 'count'
-  /** Extra space or styles of the app's, on the link */
-  className?: string
 }
+
+interface NavEntryUncounted {
+  count?: undefined
+  countLabel?: undefined
+  tone?: undefined
+}
+
+export type NavEntryProps = NavEntryBase & (NavEntryCounted | NavEntryUncounted)
 
 /** An entry of the pane: a link with its icon and words, the open one marked, and a count where there is one */
 export function NavEntry({ link, icon, children, current = false, count = 0, countLabel, tone = 'count', className }: NavEntryProps) {

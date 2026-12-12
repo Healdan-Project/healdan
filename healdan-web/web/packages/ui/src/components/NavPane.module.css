@@ -98,6 +98,16 @@
   box-shadow: 0 0 0 5px var(--hd-focus-ring);
 }
 
+/* Focused and pointed at: the hover's rule outweighs the focus's, so the focus ring is drawn with its edge here, else the
+   edge would take the ring's place */
+.navEntry:hover:not([aria-current='page']):focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  box-shadow:
+    inset 0 0 0 1px var(--hd-hover-edge),
+    0 0 0 5px var(--hd-focus-ring);
+}
+
 .navText {
   min-width: 0;
   overflow: hidden;
