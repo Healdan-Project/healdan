@@ -10,9 +10,7 @@ a Store is a top-level container for matters, so these pages say *backend*.
 
 Backends are set up in [the Admin app](../the-admin-app/): **Backends** is under **Storage** in its left pane. Each
 Store's backend is chosen with **Change Backend** on the Store's page, in **Storage → Stores**, which also shows the
-Store's files waiting to move and stuck: see [Choosing a Store's Backend](choosing-a-stores-backend/). The Classic
-Interface's **Storage** tab does the same, and stays for now: see
-[The Storage Tab in the Classic Interface](#the-storage-tab-in-the-classic-interface).
+Store's files waiting to move and stuck: see [Choosing a Store's Backend](choosing-a-stores-backend/).
 
 ## What a Backend Holds
 
@@ -132,16 +130,6 @@ added, changed or removed; a recovery key shown, confirmed or entered; a Store g
 back to waiting; and the settings saved. A change records what it changed, with the value before and after. An S3
 access key or secret is recorded as changed, never its value, and a recovery key never. A change that changes
 nothing, such as a save of what's already there, isn't recorded.
-
-## The Storage Tab in the Classic Interface
-
-The Classic Interface's **Storage** tab, under **Administration → Healdan → Settings**, does what the Admin app's
-storage screens do, with the same rules, and stays for now. It shows the backends, with **Add Backend**, **Edit**,
-**Test**, **Show Recovery Key**, **Enter Recovery Key** and **Remove** for the one selected (right-click for
-**Key History**); the Stores, where each Store's **Backend** is chosen and its files waiting and stuck are shown; and
-the settings. It doesn't update by itself: press **Refresh**.
-
-![The Classic Interface's Storage tab: Original, a local folder at /opt/logicaldoc/repository/docs holding 18 files, and Cloud Storage, an encrypted S3 backend on the demo stack's stand-in S3 server holding 186 files, both OK, Cloud Storage's recovery key last shown to sokafor when it was added; the Stores list with Client Work on Cloud Storage and Firm and Templates on Original, nothing waiting or stuck; and the settings, a 30-day holding period, a 20 GB read cache and 4 parallel transfers](storage-tab.png)
 
 ## In This Section
 

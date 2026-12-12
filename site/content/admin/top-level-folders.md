@@ -79,7 +79,7 @@ holds no documents, and a template's folders have no **Reindex**. Back from the 
   if it was the folder chosen, or held it, the folder it was in is chosen instead. In a matter, "Moved Drafts to the
   Trash" comes with **Undo**, which puts the folder back where it was, with what the delete took, and says why when it
   can't, such as when it has been restored already. A template's folder has no Undo, as the User app's Trash can't
-  put it back: an administrator restores it in the Classic Interface (see
+  put it back, and nothing else in Healdan does (see
   [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template)).
 
 Anything Healdan refuses shows in the dialog, in Healdan's own words, and while a change is on its way the dialog's

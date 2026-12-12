@@ -138,7 +138,7 @@ that's down never stops Healdan starting.
 `admin` skips every permission check, and its password is a single factor. Give it a long random password that isn't
 used anywhere else, and keep that password offline, such as printed and locked away, or in a safe your firm already
 uses for such things. Use `admin` only to put things right. The
-[sign-in throttle](../../admin/healdan-settings/#the-sign-in-throttle), and keeping Healdan on your network or VPN,
+[sign-in throttle](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle), and keeping Healdan on your network or VPN,
 limit who can try it.
 {{< /callout >}}
 

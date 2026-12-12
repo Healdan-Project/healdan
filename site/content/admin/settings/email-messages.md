@@ -11,7 +11,7 @@ to say what your firm wants said, such as who to call about a password.
 
 | Message | Sent |
 |---|---|
-| **Temporary password** | to a person with their temporary password, when an administrator adds them or resets their password and asks for it to be emailed, or unlinks their account from a sign-in provider; the Classic Interface's **Notify credentials** sends it too |
+| **Temporary password** | to a person with their temporary password, when an administrator adds them or resets their password and asks for it to be emailed, or unlinks their account from a sign-in provider |
 | **Reset link** | to a person who uses **Forgot Your Password?** on the sign-in page |
 | **Emergency account sign-in** | to the people [Sign-In](../../sign-in/#the-admin-alert) names, when `admin` signs in with its password |
 | **Sign-ins blocked** | to the sign-in throttle's alert recipients, when repeated failed sign-ins start a block |
@@ -21,8 +21,9 @@ to say what your firm wants said, such as who to call about a password.
 **Edited** beside a message means its text differs from what Healdan shipped with. This page holds each message's
 English text, which goes to everyone, with two exceptions. LogicalDOC's phrases (`$I18N.get(…)`) and dates are
 written in each person's own language, so words you type in their place reach everyone as you typed them. And a
-message that also has text in another language, written in the Classic Interface, says so under its title: people
-whose language that is are sent that text, not this one.
+message that also has text in another language, written before Healdan had this page, says so under its title: people
+whose language that is are sent that text, not this one, and it can't be changed here (see
+[What Isn't Here](#what-isnt-here)).
 
 ## Changing a Message
 
@@ -63,14 +64,16 @@ email set up. No copy of it is kept, and it isn't recorded in the Audit Trail.
 **Restore Default** puts back the subject and the body the message shipped with, after asking. It's there for a
 message marked **Edited**. The Audit Trail records it as "Restored an email message's default".
 
-## A Message Changed in the Classic Interface
+## A Message Healdan Wouldn't Keep
 
-The Classic Interface's **Message Templates** tab changes the same text, without Healdan's check. If a message holds
-something Healdan wouldn't keep, the page shows the text with what's wrong under it and no preview. Healdan goes on
-sending that text as it is until you correct it and save, or restore the default.
+A message whose text was changed before Healdan had this page can hold something Healdan wouldn't keep. The page then
+shows the text with what's wrong under it and no preview. Healdan goes on sending that text as it is until you correct
+it and save, or restore the default.
 
 ## What Isn't Here
 
-The Classic Interface's **Message Templates** tab also lists `newdoc`, `checkin` and `empty`, which only the Classic
-Interface sends from, and lets you add templates and write them in other languages. Healdan sends from none of the first two. Text in another language for one of the six messages is sent to people
-whose language it is, in place of the text here, and Healdan doesn't check it: the message says so under its title.
+- **Other languages.** Text in another language for one of the six messages, written before Healdan had this page, is
+  sent to people whose language it is, in place of the text here. Healdan doesn't check it, and it can't be changed or
+  removed here: the message says so under its title.
+- **LogicalDOC's other templates,** such as `newdoc`, `checkin` and `empty`, and templates of your own. Healdan sends
+  from none of them, so they aren't listed.

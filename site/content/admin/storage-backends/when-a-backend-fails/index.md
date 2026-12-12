@@ -68,13 +68,13 @@ minute, finds the backend.
 
 If a file has waited more than 24 hours to reach its Store's backend, or a backend has been failing for more than 24
 hours, Healdan emails the members of the `admin` group that have an email address. The email says that storage needs
-attention and sends them to the Classic Interface's **Storage** tab. It names no file or backend. The Admin app's
-**Backends** shows which backend is failing, and a Store's page its files waiting to move.
+attention, and to open the Storage tab: that's **Backends**, under **Storage** in the Admin app's left pane, which
+shows which backend is failing, and a Store's page its files waiting to move. The email names no file or backend.
 
 - **It goes at most once a day,** and every day until the cause clears. Healdan looks every hour, so the first email
   comes within 25 hours.
 - **A file's 24 hours start** when its place stopped matching its Store's backend: a Store given another backend an
   hour ago raises nothing, however old its files are.
 - **It needs [outgoing email](../../system/outgoing-email/#when-email-counts-as-set-up).** Without it nothing is
-  sent, and nothing takes its place in Healdan, but the Admin app's storage screens, its Dashboard and the Storage
-  tab still show what's waiting and what's failing.
+  sent, and nothing takes its place in Healdan, but the Admin app's storage screens and its Dashboard still show
+  what's waiting and what's failing.

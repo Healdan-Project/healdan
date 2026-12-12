@@ -222,7 +222,7 @@ Machine tab applies to any proxy: the fixed addresses, the firewall rule, and th
 ## The Sign-In Throttle Behind a Proxy
 
 Healdan blocks a network address for 15 minutes after 20 failed sign-ins in a row from it, and a username after five
-wrong passwords ([Healdan Settings](../../admin/healdan-settings/#the-sign-in-throttle) has the details). The
+wrong passwords ([Passwords and Sessions](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle) has the details). The
 address is the one Tomcat works out from `X-Forwarded-For`, so:
 
 - **Each person needs their own address.** Behind a proxy that reaches Healdan from a public address, everyone has

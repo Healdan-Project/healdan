@@ -11,7 +11,7 @@ administrators save are as every Settings page has them: see [How a Settings Pag
 
 | Setting | What it does |
 |---|---|
-| **One of Them**, **Several** | your firm's word for a matter, such as Matter and Matters, or Project and Projects, each at most 50 characters. It shows in the User app (its left pane's **Recent** and **My** lists, the scope picker, New Matter and the right-click menus), in the Admin app's screens and its left pane, and as the Matter property's label. The apps take it the next time a page of theirs loads, and the Classic Interface at the next sign-in. "Client" can't be changed |
+| **One of Them**, **Several** | your firm's word for a matter, such as Matter and Matters, or Project and Projects, each at most 50 characters. It shows in the User app (its left pane's **Recent** and **My** lists, the scope picker, New Matter and the right-click menus), in the Admin app's screens and its left pane, and as the Matter property's label. The apps take it the next time a page of theirs loads. "Client" can't be changed |
 | **Matter Numbers** | **Start Again for Each Client**, or **Firm-Wide**: see [Matter Numbers](../../clients-and-matters/#matter-numbers). **Firm-Wide** is refused while two clients share a matter number, and the page says so before you save, naming the numbers shared, such as "Firm-wide numbering is refused while two clients share a number. Shared now: 1: 998.1, 999.1." |
 
 ## Documents

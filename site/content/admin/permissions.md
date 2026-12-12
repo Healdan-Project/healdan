@@ -10,8 +10,7 @@ the permissions of a matter's folders, and of a workspace template's, in the Adm
 **Who Can See It**, and a Store made with New Store starts with the groups it names (see
 [Stores](../stores/#who-can-see-a-store)). Anyone with the Security permission on a matter's folder or document, its
 owner among them, can change who can use it in the User app, with **Permissions…**, under the same rules (see
-[Who Can Change Permissions](#who-can-change-permissions)). A document's permissions can also be set on its
-**Security** tab in the Classic Interface, where a folder's can be set too.
+[Who Can Change Permissions](#who-can-change-permissions)).
 
 ## Folders Narrow, Never Widen
 
@@ -161,15 +160,14 @@ a folder instead. Administrators keep every permission whatever the rows say.
 
 A row with nothing ticked on a document doesn't keep anyone out. LogicalDOC reads it as no row, so its group keeps
 the folder's access, though LogicalDOC's folder list and search hide the document from them. Healdan
-refuses to save such a row, on the **Security** tab and in **Bulk Update**, and the
-upgrade that brought this removed the ones already there (see
+refuses to save such a row, and the upgrade that brought this removed the ones already there (see
 [Upgrading](../../install/upgrading/#document-permissions-with-nothing-ticked)). To keep someone out of a document,
 move it to a folder they can't read.
 
 A read-only user's row, and the guest group's, holds none of the permissions that change a document, such as Write,
 Delete or Move. So a row for a read-only user with only those ticked would grant nothing, and is refused too. Making a
 user read-only takes them off the user's rows already there, so a row that granted only those then keeps no one out, and
-the next save of that document's **Security** tab asks for the row to be ticked or removed.
+the next save of that document's permissions is refused until the row is ticked or removed.
 
 ## What These Rules Don't Do
 

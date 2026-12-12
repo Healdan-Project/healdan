@@ -29,7 +29,7 @@ weight: 13
   their Healdan Helper on each Mac, and any program signed in through the API with a password, and revokes them one by
   one. It doesn't list the web page's own sessions, which **Sign Out** ends. Changing a person's
   password or disabling them signs every device out, and **Sign Out Everywhere**, on their page in the Admin app,
-  signs out every device and closes their open sessions too. See [Healdan Settings](../../admin/healdan-settings/#device-sign-ins) and the User
+  signs out every device and closes their open sessions too. See [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#device-sign-ins) and the User
   Guide's [Signed-in Devices](../../user/getting-started/signed-in-devices/).
 - **No LogicalDOC API keys.** A key made in LogicalDOC, or in the Classic Interface's **Security → API Keys**, never
   signs in, on any route, whoever's account it was made for, and an upgrade deletes the keys there were. Programs

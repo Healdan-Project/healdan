@@ -23,9 +23,8 @@ what it never does, and how it all meets a backup.
 | **Removed** | administrators only | administrators only |
 | **Destroyed** | nobody. Healdan keeps its record | nobody |
 
-These rules hold on every route into Healdan: the Classic Interface and Healdan's [API](../../developer/api/).
-Removed items are administrators' only everywhere. A person with Delete on a folder that was removed from the Trash
-can't restore it, even through a route that once let them.
+These rules hold on every route into Healdan, the apps and Healdan's [API](../../developer/api/). Removed items are
+administrators' only everywhere: a person with Delete on a folder that was removed from the Trash can't restore it.
 
 ## What an Item Is
 
@@ -61,40 +60,13 @@ with it. Every document that comes back is queued for indexing, so search finds 
   its delete took, whether it's in the Trash or removed: see [Deleted Stores](../stores/#deleted-stores). The User
   app's Trash lists its item for whoever deleted it, and for administrators under **Everyone's**, but can't restore
   it, and the API answers its restore `409 refused`: "A Store is restored from Deleted Stores on the Admin app's
-  Stores page, or in the Classic Interface." The Classic Interface's Trash can restore it too. Its files stay on its
-  storage backend meanwhile, so that backend can't be removed: see
+  Stores page." Its files stay on its storage backend meanwhile, so that backend can't be removed: see
   [Removing a Backend](../storage-backends/removing-a-backend/).
 - **A workspace template, or a folder deleted from one,** is listed like any other item, but the API restores only
   into Stores, so its restore is `409 place-gone`, and the folders the User app then offers are matters and their
   folders, never the Templates Store or a template. An administrator restores a template from Workspace Templates'
-  [Deleted tab](../workspace-templates/#deleted-templates) in the Admin app, and a template's folder in the Classic
-  Interface, below: see [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template).
-
-### In the Classic Interface
-
-The Classic Interface keeps its **Trash** section in the Documents screen's left pane, and its **Deleted documents** and
-**Deleted folders** reports under **Administration → Reports** (see [Reports](../system/reports/)). Two things differ
-from the Trash above:
-
-- **Its Trash lists a deleted folder's contents as rows of their own,** as it always has, with the folder.
-- **It restores into the folder that is open in its tree,** not necessarily where the item was deleted from. So it
-  can put a workspace template back in the Templates Store, or a template's folder back in its template, with that
-  folder open, which the Trash above can't.
-
-What it restores follows the same rules as the rest: a restore of a folder brings back only what that delete took, and
-a folder that has been removed from the Trash comes back only for an administrator. The reports list what is in the
-Trash and what was removed, one row at a time, everyone's for administrators, and **Restore** them. Restoring or removing
-one row changes that row alone. A row removed on its own, such as one subfolder of a deleted folder, leaves that folder's
-item for an item of its own in Removed, where you can restore it before the nightly job destroys it.
-
-**Removing** takes a folder's contents with it, whichever way you do it in the Classic Interface: **Remove** on a
-folder in its Trash, **Remove** on a document there, or **Empty trash**, each after a question ("Do you want to delete
-the selected elements?", or "Do you want to clear the trash can?"). Each records who removed what and when.
-
-The **Deleted documents** report's **Permanently Delete** action, which also needs the **Destroy documents** menu (see
-[Reports](../system/reports/)), stays outside the tiers. It destroys a document at once, whatever its state and
-however recently it was deleted, and only people with those menus have it. Use it with care: there's nothing to restore
-afterwards.
+  [Deleted tab](../workspace-templates/#deleted-templates) in the Admin app. Nothing in Healdan puts a template's
+  folder back: see [Workspace Templates](../workspace-templates/#renaming-and-deleting-a-template).
 
 ## The Nightly Job
 
@@ -146,7 +118,7 @@ a document, and Healdan's developers can read them in `hd_trash` and `hd_trash_m
 
 A destroyed folder's own history rows stay too. A destroyed document's own history rows go with it, while its
 folder's history keeps a row of the destroy. The Admin app's [Audit Trail](../monitoring/audit-trail/) lists what
-stays, as the Classic Interface's **Last Changes** report does.
+stays.
 
 ## A Backup's Reach
 

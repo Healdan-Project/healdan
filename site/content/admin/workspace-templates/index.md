@@ -82,15 +82,9 @@ app's Trash can't put either back. Its **Restore** can't go back where it was, a
 for another folder, but it offers only matters and their folders, never the Templates Store or a template. So their
 deletes have no **Undo**. A deleted template comes back from the [Deleted tab](#deleted-templates).
 
-A folder deleted from a template is restored in the Classic Interface, whose Trash restores into the folder chosen:
-
-- **A folder you deleted:** open the template it was in in the Documents screen's folder tree, then right-click the
-  folder in the left pane's **Trash** section and choose **Restore**, which restores into the folder open in the tree.
-- **Anyone's:** under **Administration → Reports**, **Deleted folders** lists everyone's; right-click the folder, choose
-  **Restore**, then the template in the folder tree it shows, and its **Restore**.
-
-It comes back with what the delete took, and leaves the User app's Trash too. See
-[The Trash and Removed Items](../the-trash-and-removed-items/#in-the-classic-interface).
+Nothing in Healdan puts a folder deleted from a template back in it: make it again in the template's
+[editor](../top-level-folders/#the-workspace-editor). The nightly job destroys it once it has been removed long enough
+(see [The Trash and Removed Items](../the-trash-and-removed-items/#the-nightly-job)).
 
 ## Deleted Templates
 
@@ -168,11 +162,3 @@ and its search folders with their rules, and stamps every folder with the matter
 | Emails | its own: IT only |
 | Recent Work | a search folder: documents anyone changed in the last 30 days |
 | My Recent Work | a search folder: documents you changed in the last 30 days |
-
-## Templates in the Classic Interface
-
-In the Classic Interface's folder tree, the Templates Store shows the templates, and a template can still be built
-there with its usual tools: right-click a folder for a new folder or **New search folder…**, and use a folder's
-**Security** tab for its permissions.
-
-![The Classic Interface's folder tree, with the Templates Store holding the templates Firm, Litigation and Transactional, and Litigation open at its six folders and its two search folders, My Recent Docs Here and Emails in This Matter](templates-store.png)

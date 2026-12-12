@@ -453,7 +453,7 @@ outlasted a password change. They opened LogicalDOC's web services, which went i
 session on LogicalDOC's own pages. From this upgrade:
 
 - **No key signs in,** on any route, whoever's account it was made for. A request that carries one is refused, and
-  isn't counted by the [sign-in throttle](../../admin/healdan-settings/#the-sign-in-throttle).
+  isn't counted by the [sign-in throttle](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle).
 - **The keys there were are deleted,** at the first start.
 - **A script that used one** signs in to Healdan's [API](../../developer/api/) with a password instead, and keeps the
   device token it's given.

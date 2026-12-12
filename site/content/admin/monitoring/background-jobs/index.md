@@ -1,11 +1,12 @@
 ---
 title: Background Jobs
 weight: 4
+aliases: [/admin/system/scheduled-tasks/]
 ---
 
 **Background Jobs**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/jobs`,
 lists every job the server runs in the background, in one table, in two groups: **Healdan's Jobs**, then
-**LogicalDOC's Tasks**, the six [scheduled tasks](../../system/scheduled-tasks/). Each shows when it last ran since the
+**LogicalDOC's Tasks**, the six [tasks LogicalDOC runs on schedules](#logicaldocs-tasks). Each shows when it last ran since the
 server started and how that went, when it runs next, and the buttons for what you can do with it now.
 
 ## The List
@@ -63,8 +64,22 @@ Healdan's jobs, in the list's order:
   while one runs, and **Failed**, with the error under it, when Healdan itself couldn't go on with the reindexes, which
   it tries again 30 seconds later. Reindexes are started, followed and cancelled on the Search Index, not here.
 
-LogicalDOC's tasks are described on [Scheduled Tasks](../../system/scheduled-tasks/). The Indexer can also be run from
-the Search Index, with **Run Indexer Now** (see
+### LogicalDOC's Tasks
+
+| Task | What it does | Runs, to begin with |
+|---|---|---|
+| Indexer | reads the text of new and changed documents into the search index, 500 at a time. A new document's words can be searched for once it has run | every 30 minutes |
+| Index Optimizer | tidies the search index, so searches stay fast | once a day |
+| Tags Processor | updates LogicalDOC's lists of tags, which nothing in Healdan shows | every 30 minutes |
+| Digest Processor | works out a checksum for each file that hasn't one | every 12 hours |
+| Statistics Collector | counts documents, pages and disk space into LogicalDOC's statistics, which nothing in Healdan shows. It sends nothing outside your server | every 12 hours |
+| Paths Calculator | fills in folder paths that are missing | every 5,000 seconds, about 83 minutes |
+
+Each first runs between half an hour and an hour and a half after Healdan starts, and **Next Run** shows when. A
+running task pauses while the server's processors have been more than 80 % busy on average, and carries on when
+they're less.
+
+The Indexer can also be run from the Search Index, with **Run Indexer Now** (see
 [Search and Indexing](../../system/search-and-indexing/#the-search-index)).
 
 ## What Each Job Allows
@@ -91,7 +106,7 @@ and "Disable Indexer?". Once Healdan has answered, the page says so, as in "Aske
   runs again when its schedule next comes round, while it's enabled.
 - **Disable** stops the task running on its schedule. A run that's going on carries on to its end, unless you stop it.
   **Enable** lets it run on its schedule again, and the list shows its next run. Both are saved in the server's
-  configuration, so they last across a restart, as the Classic Interface's do.
+  configuration, so they last across a restart and an upgrade.
 
 Leave the Indexer enabled: without it, new documents can't be found by their words.
 
@@ -109,10 +124,31 @@ schedule it has. Under **Runs**:
   the field.
 
 **Save** stays greyed out until what you've chosen differs from the task's schedule, with **Every** in range or an
-expression typed. The schedule is saved in the server's configuration, as the Classic Interface's Scheduled Tasks
-saves it, the page says so, as in "Saved the schedule of Indexer", and the list shows the task's new schedule and its
-next run. The task's other settings stay as they are, among them its initial delay and its maximum duration, which
-are set there, and so does whether it's enabled.
+expression typed. The schedule is saved in the server's configuration, so it lasts across a restart and an upgrade,
+the page says so, as in "Saved the schedule of Indexer", and the list shows the task's new schedule and its next run.
+It takes effect at once, with no restart. With **Every So Often**, the task next runs once its initial delay has
+passed after the save, then at each interval.
+
+The task's other settings stay as they are, and so does whether it's enabled. Two of them have no screen: its
+**initial delay**, how long it waits after a start, or a save, before it first runs, and its **maximum duration**,
+after which a run is stopped. They're `schedule.delay.<task>`, in milliseconds, and `schedule.length.<task>`, in
+seconds, where -1 means no limit, in `context.properties`, such as `schedule.delay.IndexerTask`: see the Install
+manual's [Configuration](../../../install/configuration/#settings-without-a-screen).
+
+### Finding New Documents Sooner
+
+Full-text search, and the suggestions under the User app's search box, read the search index. So a new document
+isn't found by its words until the Indexer's next run, which is up to 30 minutes away to begin with. Folder lists and
+their filters, and a doc # such as `#1234`, find a new document at once.
+[Searching](../../../user/finding-documents/searching/) in the User Guide describes what each finds.
+
+To find new documents by their words within about a minute, give the **Indexer** a schedule of **Every** 1 **Minutes**.
+A run with nothing new to read finishes quickly. The first run on the new schedule still waits out the Indexer's
+initial delay, half an hour to begin with.
+
+To have documents already filed indexed again, the Search Index's
+[Reindex](../../system/search-and-indexing/#reindex) indexes them straight through, without waiting for the Indexer's
+runs.
 
 ## What Healdan Records
 

@@ -1,6 +1,7 @@
 ---
 title: Settings
 weight: 9
+aliases: [/admin/healdan-settings/, /admin/system/interface-settings/]
 ---
 
 Healdan's settings for the whole firm are in [the Admin app](../the-admin-app/), under **Settings** in its left pane,
@@ -62,32 +63,3 @@ Every Settings page but [Properties](properties/), which makes each change at on
 - **Two administrators, or two windows:** the later save wins, as on the Admin app's other pages. A page reads its
   settings again each time you come back to its window, so it shows what's stored now, another administrator's save
   included, in every field you haven't changed.
-
-{{< callout type="info" >}}
-The Classic Interface's **Administration → Healdan → Settings**, **Settings → Outgoing Email**, **Settings → GUI
-Settings**, **Settings → Search and Indexing** and **Access Control → Security** change some of the same settings, through the same rules, as these
-pages, and stay while administrators can still open the Classic Interface. Whichever saves later wins. A page here
-shows the other's change once it reads its settings again, as when you come back to its window.
-{{< /callout >}}
-
-## Which Classic Screens They Replace
-
-| In the Classic Interface | Now |
-|---|---|
-| **Healdan → Settings**: the matter labels, Numbering, Default Class, the Recent Matters window and the next doc # | [Firm](firm/) |
-| **Healdan → Settings**: the two device sign-in limits and the API origins | [Passwords and Sessions](passwords-and-sessions/) |
-| **Healdan → Settings**: Removed Items Kept | [Documents](documents/) |
-| **Healdan → Settings**: Start In | still there: it chooses only whether administrators land in the Classic Interface, and goes when it does |
-| **Settings → Outgoing Email** | [Email](email/), with its copies of sent email, but not sending as the person, which only the Classic Interface's own emails could do |
-| **Settings → Outgoing Email → Message Templates** | [Email Messages](email-messages/), for the six emails Healdan sends. Templates only the Classic Interface sends from, new templates and other languages aren't there |
-| **Access Control → Security**: the password rules, expiry and history, and the session timeout | [Passwords and Sessions](passwords-and-sessions/). Its other fields aren't shown anywhere and keep their values: a wrong value there locks people out |
-| **Settings → GUI Settings**: Upload max. size, Disallowed extensions and Max. preview file size | [Documents](documents/) |
-| **Settings → GUI Settings**: Session timeout and Show lost password link | [Passwords and Sessions](passwords-and-sessions/) |
-| **Document metadata → Templates**: the **Healdan profile** template and attribute set, with the Class and Subclass lists | [Properties](properties/). Don't use LogicalDOC's screens for the Healdan profile: see [Properties](properties/) |
-| **Settings → Search and Indexing**: the include and exclude patterns, On error, mark unindexable, Ignore content error, Parsing Timeout, Max Text and Threads | [Indexing](../system/search-and-indexing/#indexing-settings). The patterns for properties only, Sorting, Batch, the filters, languages and parsers' aliases aren't anywhere in the Admin app, and keep their values: see [What Isn't on the Indexing Page](../system/search-and-indexing/#what-isnt-on-the-indexing-page) |
-| **System → General**: Plugins and Environment | [About](../system/system-information/#about), whose Environment masks more |
-| **System → General**: the **Log** tab's level for each part of the server | [Detail Levels](../monitoring/server-log/#detail-levels), on the Server Log, which keeps a level across restarts |
-
-The limits that had no screen, how much one **Copy To…** and one **Download as ZIP** take, are on
-[Documents](documents/) now. See also [Healdan Settings](../healdan-settings/) and
-[Interface Settings](../system/interface-settings/) for what stays in the Classic Interface.

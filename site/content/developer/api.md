@@ -208,7 +208,7 @@ apart; a blank name is "Unnamed device".
   and the 365 on [Passwords and Sessions](../../admin/settings/passwords-and-sessions/).
 - **Changing your password signs out every device.** For a lost device, do that, or ask an administrator to use
   **Sign Out Everywhere** on your page in the Admin app, which signs out every device and closes every session you
-  opened (see [Healdan Settings](../../admin/healdan-settings/#device-sign-ins)).
+  opened (see [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#device-sign-ins)).
 - **An account that signs in through a provider** has no password to change. For
   a lost device, ask an administrator to use **Sign Out Everywhere** on your page in the Admin app, which signs out
   every device and closes every session you opened.
@@ -1280,7 +1280,7 @@ it has no list of types that convert.
 
 Healdan limits wrong passwords on every way in, the API included: five in a row block a username for 15 minutes,
 and 20 in a row from one network address block that address for 15 minutes. An administrator can change the
-limits ([Healdan Settings](../../admin/healdan-settings/#the-sign-in-throttle)).
+limits ([Passwords and Sessions](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle)).
 
 - **A blocked sign-in** gets `429 too-many-attempts`, even with the right password. The detail says when to try
   again, such as "Too many failed sign-ins. Try again in 15 minutes.", so show it to the person.

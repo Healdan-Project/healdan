@@ -1,9 +1,10 @@
 ---
 title: The Admin App
 weight: -1
+aliases: [/admin/the-classic-interface/, /user/the-classic-interface/]
 ---
 
-The Admin app is where administrators run Healdan, at `/admin/` on your Healdan address. So far it has the Dashboard:
+The Admin app is where administrators run Healdan, at `/admin/` on your Healdan address. It has the Dashboard:
 what needs your attention, the server's health and how Healdan is used, on one page; the Clients and Matters lists,
 where clients and matters are made, with a page for each client and matter (see
 [Clients and Matters](../clients-and-matters/)); each matter's workspace, its folders and who can use them; the
@@ -16,8 +17,7 @@ people who sign in and the groups they're in, with a page for each person and gr
 files and the level each part of the server logs at, the Audit Trail of who did what, the background jobs, everyone's
 check-outs and the sessions open now (see [Monitoring](../monitoring/)); and the firm's settings: what a matter is called, passwords and sessions, outgoing
 email, the limits on documents, the Class and Subclass lists with the properties the firm adds, and the index's
-settings, with About, what Healdan is and what it runs on (see [Settings](../settings/)). Everything else is still done in the Classic Interface, which the rest of this guide
-describes, and the Admin app links there.
+settings, with About, what Healdan is and what it runs on (see [Settings](../settings/)).
 
 {{< callout type="warning" >}}
 An administrator can read every document: an account in the `admin` group skips every permission check. Give each
@@ -32,25 +32,20 @@ out of the group loses the app at their next one.
 
 - **Anyone else** who opens `/admin/` sees "You don't have access to Healdan Admin.", with **Open Healdan**, which
   takes them to the User app. The server sends them none of the Admin app's files.
-- **A group given Administration screens** in the Classic Interface (see
-  [Giving a Settings Screen to Others](../system/#giving-a-settings-screen-to-others)) doesn't get the Admin app, and
-  its members outside `admin` can't open the Classic Interface either: it's for administrators only (see
-  [The Classic Interface](../the-classic-interface/)).
 - **Signed out,** `/admin/` goes to the sign-in page, and back to the page you asked for once you've signed in.
 
 ## Getting There
 
 - **From the User app:** open your menu, under your initials in the top bar, and choose **Admin**. It shows only for
-  administrators, just above **Classic Interface**.
+  administrators.
 - **Straight there:** open `/admin/` on Healdan's address, such as `https://docs.example.org/admin/`, and bookmark it.
 
-The Admin app uses the same sign-in as the User app and the Classic Interface, so you don't sign in again, and
-signing out of any of them signs you out of all three. Signing in still takes administrators where **Start In** says,
-as it does everyone: see [Healdan Settings](../healdan-settings/).
+The Admin app uses the same sign-in as the User app, so you don't sign in again, and signing out of either signs you
+out of both. Signing in takes everyone to the User app, administrators too.
 
 Like the User app, it needs a secure address: an `https://` address, or the machine Healdan runs on. At a plain
-`http://` address from another machine it shows only "Healdan needs a secure address.", with a link to the Classic
-Interface. See [Reverse Proxy](../../install/reverse-proxy/).
+`http://` address from another machine it shows only "Healdan needs a secure address.". See
+[Reverse Proxy](../../install/reverse-proxy/).
 
 ## Finding Your Way Around
 
@@ -66,8 +61,8 @@ Interface. See [Reverse Proxy](../../install/reverse-proxy/).
   here in the Admin app.
 - **The ? (Help) button** opens a menu with **Admin Guide**, which opens this page, and **Open-Source Notices**; each
   opens in a new window.
-- **Your menu,** under your initials, shows your name and has **Change Password…**, **Open Healdan**, **Classic
-  Interface** and **Sign Out**. **Change Password…** changes your own password, as in the User app (see the User
+- **Your menu,** under your initials, shows your name and has **Change Password…**, **Open Healdan** and **Sign
+  Out**. **Change Password…** changes your own password, as in the User app (see the User
   Guide's [Changing Your Password](../../user/getting-started/your-profile-and-password/#changing-your-password)).
   **Open Healdan** opens the User app.
 
@@ -78,7 +73,7 @@ takes your install's word for matters, such as **Projects**, and **Workspace Tem
 **Groups** and **Sign-In**; under **Storage**, **Stores** and **Backends**; under **Search**, **Search Index**; under
 **Monitoring**, **Errors**, **Server Log**, **Audit Trail**, **Background Jobs**, **Checked Out** and **Signed In**;
 under **Settings**, **Firm**,
-**Passwords and Sessions**, **Email**, **Documents**, **Properties**, **Indexing** and **About**; and at its foot **Classic Interface**, which opens the Classic Interface, in the same window, for everything else. The entry for the screen
+**Passwords and Sessions**, **Email**, **Documents**, **Properties**, **Indexing** and **About**. The entry for the screen
 you're on is marked, and so is a list's entry while one of its pages is open, such as **Matters** for a matter's page.
 
 An entry shows a count where something there needs attention, as Needs Attention counts it (below): **Backends**, how
@@ -129,8 +124,9 @@ work.
 Needs Attention comes first: what an administrator should act on, each with how many, a line that says more, such as
 which Store or since when, and a link to where it's fixed. Stuck files link to **Stores**, where each Store's stuck
 files are, or to **Backends** when only files with no Store are stuck, as those are listed there; a storage backend
-that can't be reached, or a disk more than 85% full, links to **Backends** too (the disk to the Classic Interface on a
-server that doesn't use storage backends). Unresolved errors link to **Errors**, with **Unresolved Only** ticked, and
+that can't be reached, or a disk more than 85% full, links to **Backends** too. On a server that doesn't use storage
+backends, a disk more than 85% full has no link, and its line says what to do: "Free space on that disk, or give the
+server a larger one." Unresolved errors link to **Errors**, with **Unresolved Only** ticked, and
 previews given up on and a background job that failed or is overdue to **Background Jobs**. Documents that couldn't be
 indexed link to **Search Index**, and copies of sent email that can't be kept, as their folder is in the Trash, no
 longer exists or can no longer hold documents, to [Email](../settings/email/#copies-of-sent-email). These are in a box edged in the caution colour. With nothing to report, a plain
@@ -141,7 +137,7 @@ something does.
 |---|---|
 | "3 files are stuck moving to storage" | files Healdan gave up moving to their Store's storage backend: see [Stuck Files and Retry](../storage-backends/waiting-and-stuck-files/#stuck-files-and-retry) |
 | "1 storage backend can't be reached" | a storage backend Healdan can't reach now, or that's failing for another reason, so Healdan can't use it: see [When a Backend Fails](../storage-backends/when-a-backend-fails/) |
-| "12 documents couldn't be indexed, so search won't find their text" | documents the [Indexer](../system/scheduled-tasks/) or a reindex failed on at the last try, which the Indexer goes on trying: see [Search and Indexing](../system/search-and-indexing/#couldnt-be-indexed) |
+| "12 documents couldn't be indexed, so search won't find their text" | documents the [Indexer](../monitoring/background-jobs/#logicaldocs-tasks) or a reindex failed on at the last try, which the Indexer goes on trying: see [Search and Indexing](../system/search-and-indexing/#couldnt-be-indexed) |
 | "4 unresolved errors in the last 24 hours" | errors the server logged in the last 24 hours that nobody has resolved, an error logged again and again counting once. A refused sign-in, such as one with a password that has to be changed first or a disabled account's, isn't counted: it's a refusal, not a fault. See [Errors](../monitoring/errors/) |
 | "2 previews were given up on" | Office previews Healdan gave up making after their last try: see [Office Previews](../office-previews/) |
 | "1 background job failed when it last ran" | a background job that's switched on, Healdan's own work or one of LogicalDOC's scheduled tasks, whose last run failed: see [Background Jobs](../monitoring/background-jobs/). A scheduled task's run counts as failed when it logged an error while it ran, even one it went on from |
@@ -154,8 +150,7 @@ Stuck Files, Errors.", and never says that nothing needs your attention while it
 ### Server Health
 
 Ten tiles, each with its status in words and a line of detail. A tile opens the screen behind it: **Storage
-Backends** and **Disk** open **Backends** (**Disk** the Classic Interface on a server that doesn't use storage
-backends); **Server**, **Database** and **Memory** open **Server Log**; **Previews** and **Background Jobs** open
+Backends** and **Disk** open **Backends** (**Disk** opens nothing on a server that doesn't use storage backends); **Server**, **Database** and **Memory** open **Server Log**; **Previews** and **Background Jobs** open
 **Background Jobs**; **Search Index** opens **Search Index**; **Sign-In** opens **Sign-In**; and **Outgoing Email**
 opens **Email**, under **Settings**.
 
@@ -206,25 +201,6 @@ says it hasn't been worked out yet, and has it within the next refresh of the pa
 Just after the server starts, Usage says "Usage hasn't been worked out since the server started. It shows here within
 a few minutes." If Healdan couldn't work them out, it says so, and keeps the last figures it had, saying when they're
 from. Why is in the [Server Log](../monitoring/server-log/).
-
-## What's Still in the Classic Interface
-
-Everything else, which the rest of this guide describes there: the permissions of documents, and of a Store beyond who
-can see it; Healdan Settings; for people, the Security settings under **Access Control**, making read-only accounts
-and deleting accounts (see [In the Classic Interface](../users-and-groups/#in-the-classic-interface)); and the screens
-[System](../system/) covers, such as reports. Its Scheduled Tasks, System Information's **Log** and **Sessions** tabs,
-and the Last Changes and Locked documents reports still work there too, beside the Admin app's Background Jobs, Server
-Log, Signed In, Audit Trail and Checked Out (see [What's Still in the Classic
-Interface](../monitoring/#whats-still-in-the-classic-interface)), and so do the Search and Indexing screen's buttons
-and tabs, beside the Search Index and Indexing (see [In the Classic
-Interface](../system/search-and-indexing/#in-the-classic-interface)). **Classic Interface**, in your menu or at the
-foot of the left pane, opens it, on the same sign-in. Its own ways of making and changing clients, matters, templates,
-users and groups still work there too, and so do Healdan Settings' **Sign-In** tab, which does what the Admin app's
-**Sign-In** does (see [The Sign-In Tab in the Classic
-Interface](../sign-in/#the-sign-in-tab-in-the-classic-interface)), and its **Storage** tab, which does what the Admin
-app's storage screens do (see [The Storage Tab in the Classic
-Interface](../storage-backends/#the-storage-tab-in-the-classic-interface)), and so does its Trash, which can restore a
-deleted Store too (see [Deleted Stores](../stores/#deleted-stores)).
 
 ## When Something Goes Wrong
 

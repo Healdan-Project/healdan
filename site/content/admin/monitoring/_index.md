@@ -1,6 +1,7 @@
 ---
 title: Monitoring
 weight: 12
+aliases: [/admin/system/reports/]
 ---
 
 The Monitoring screens show what the server is doing and what has been done in Healdan: the errors the server has
@@ -69,21 +70,16 @@ Healdan records, in the [Audit Trail](audit-trail/), with who did it, when and f
 A change that changes nothing, such as enabling a task that's enabled already, isn't recorded, and nothing that only
 reads is: opening these screens, downloading a log and exporting the Audit Trail are recorded nowhere.
 
-## What's Still in the Classic Interface
+## LogicalDOC's Reports
 
-The Classic Interface's screens for these stay for now:
+LogicalDOC's reports are these screens, and the Trash, in Healdan:
 
-- **The Log tab** of [System Information](../system/system-information/), with **Download the logs**, which zips the
-  logs with the server's settings for whoever helps you with a problem. The Server Log shows the same log, and the
-  tasks' logs. A level it sets for a part of the server doesn't change one set on the Server Log's **Detail
-  Levels** tab.
-- **[Scheduled Tasks](../system/scheduled-tasks/),** where a task's initial delay and maximum duration are set, and
-  its progress shows while it runs. Background Jobs runs, stops, enables, disables and schedules the tasks too.
-- **The Last Changes report,** under [Reports](../system/reports/). The Audit Trail lists its rows, and more.
-- **The Locked documents report,** under [Reports](../system/reports/), for documents locked without a check-out,
-  which Checked Out doesn't list. Its check-outs are on Checked Out.
-- **The Sessions tab** of [System Information](../system/system-information/), which lists the server's sessions with
-  LogicalDOC's own words. Signed In lists the same sessions, and tells a browser from a device.
+| LogicalDOC's report | In Healdan |
+|---|---|
+| Last Changes | the [Audit Trail](audit-trail/), which lists what was done to documents and folders with the rest |
+| Locked documents | [Checked Out](checked-out/), for check-outs. A document only locked shows a padlock in the User app, where an administrator unlocks it: see the User Guide's [Locking a Document](../../user/documents/locking-a-document/#unlocking) |
+| Deleted documents, Deleted folders | the [Trash](../the-trash-and-removed-items/) |
+| Tickets, API Calls | none: Healdan makes no download tickets, and has no LogicalDOC web services to record |
 
 ## In This Section
 

@@ -365,7 +365,7 @@ class SiteBuild(unittest.TestCase):
     ADMIN_LAUNCH_PAGES = {"stores": "Stores", "clients-and-matters": "Clients and Matters",
                           "workspace-templates": "Workspace Templates", "top-level-folders": "Top-Level Folders",
                           "users-and-groups": "Users and Groups", "permissions": "Permissions",
-                          "healdan-settings": "Healdan Settings", "office-previews": "Office Previews"}
+                          "office-previews": "Office Previews"}
 
     def test_admin_launch_pages_written(self):
         for slug, title in self.ADMIN_LAUNCH_PAGES.items():
@@ -374,11 +374,9 @@ class SiteBuild(unittest.TestCase):
 
     # The demo stack and docs gaps, PR 4
 
-    ADMIN_SYSTEM_PAGES = {"interface-settings": "Interface Settings",
-                          "search-and-indexing": "Search and Indexing", "outgoing-email": "Outgoing Email",
+    ADMIN_SYSTEM_PAGES = {"search-and-indexing": "Search and Indexing", "outgoing-email": "Outgoing Email",
                           "webdav-cmis-and-web-services": "WebDAV, CMIS and Web Services",
-                          "scheduled-tasks": "Scheduled Tasks", "system-information": "System Information",
-                          "reports": "Reports"}
+                          "system-information": "System Information"}
 
     def test_admin_system_pages_written(self):
         for slug, title in self.ADMIN_SYSTEM_PAGES.items():
@@ -444,6 +442,17 @@ class SiteBuild(unittest.TestCase):
             self.assertIn(f"url={BASE_URL}user/{new}/", self.html(f"/user/{old}/"), old)
             section = f"/user/{old.split('/')[0]}/"
             self.assertNotIn(f"/user/{old}/", [link.href for link in self.links(self.html(section), page=section)])
+
+    def test_retired_admin_pages_redirect(self):
+        # The Classic Interface's removal took its pages out of the Admin Guide, and old links to them land on the
+        # page that replaces each, which no longer links to them
+        for old, new in (("the-classic-interface", "the-admin-app"), ("system/interface-settings", "settings"),
+                         ("system/scheduled-tasks", "monitoring/background-jobs"), ("system/reports", "monitoring"),
+                         ("healdan-settings", "settings")):
+            self.assertIn(f"url={BASE_URL}admin/{new}/", self.html(f"/admin/{old}/"), old)
+            self.assertNotIn(f"/admin/{old}/", [link.href for link in self.links(self.html(f"/admin/{new}/"),
+                                                                                  page=f"/admin/{new}/")], old)
+        self.assertIn(f"url={BASE_URL}admin/the-admin-app/", self.html("/user/the-classic-interface/"))
 
     def test_property_templates_page_redirects_to_properties(self):
         # The Admin app's Properties replaced LogicalDOC's template editor for the Healdan profile (Admin app Stage 2),

@@ -34,8 +34,8 @@ The Time column gives the date and the time to the minute.
   disabled" or "Password changed".
 - **A failed sign-in for a username no account has** names nobody under Who, and its Detail says "Unknown
   username": what was typed isn't shown, exported or searched, as it may be a password typed into the wrong box.
-- **From** is empty for a row that kept no address: a client or matter made or edited outside the Admin app, as in the
-  Classic Interface, and a recovery key shown or entered on the Classic Interface's Storage tab. For a row made through
+- **From** is empty for a row that kept no address: a client or matter made or edited outside the Admin app, and a
+  recovery key shown or entered on an earlier release's Storage tab. For a row made through
   a device signed in to Healdan's API, such as Healdan Helper, it's the address the device signed in from.
 - **An administration row's** Detail goes on to each field it changed, with its value before and after, such as
   `name: Wasabi → Wasabi EU`. A secret, such as an S3 access key or secret, shows as changed, with no value, as in
@@ -83,14 +83,14 @@ Healdan**, for a row that names a document or a folder, which opens it in the Us
   Detail names the other document after the row's own, as in "# 12, Letter.eml, version 1.0; link to # 13,
   Contract.pdf". Each of the two documents has its own row, so a search for either document's doc # finds its row.
   A removed link isn't a change to either document: it doesn't put them in anyone's recent documents, matters or
-  folders, nor in a search folder's changed documents. A link removed in the Classic Interface has no row.
+  folders, nor in a search folder's changed documents.
 - **Folder:** what was done to a folder, from LogicalDOC's history of folders.
 - **User:** the rest of an account's history, such as a new password, under the name of who made the change (see
   [The List](#the-list)).
 - **Administration:** Healdan's administration record: each change made through the Admin app, and each client and
-  matter made or edited elsewhere, as in the Classic Interface, with the fields it changed; and each time a storage
-  backend's recovery key was shown or entered. One shown or entered in the Admin app is one row, the administration
-  record's; one shown or entered on the Classic Interface's Storage tab is listed from that tab's own record.
+  matter made or edited elsewhere, with the fields it changed; and each time a storage backend's recovery key was
+  shown or entered. One shown or entered in the Admin app is one row, the administration record's; one shown or
+  entered on an earlier release's Storage tab is listed from that tab's own record.
 
 See [What Isn't Recorded](#what-isnt-recorded) for what the administration record leaves out.
 
@@ -156,8 +156,7 @@ record one more. A preview still being made records nothing until it's shown, a 
 that fails to be recorded never stops the document being read. A view's **From** is the address the person's session
 signed in from, so a device's views carry where the device signed in.
 
-A preview in the Classic Interface is recorded as it always was, and its rows show as "Viewed" too. Views make a
-server's history grow faster, and nothing trims it.
+Views make a server's history grow faster, and nothing trims it.
 
 ## Export CSV
 
@@ -200,8 +199,8 @@ destroy. The administration rows stay, and so does
 
 The administration record holds the changes made through the Admin app, and clients and matters wherever they're
 made. For any other change to be in it, make it in the Admin app. The history rows of documents, folders and accounts
-are listed whichever screen made them, and a recovery key shown or entered on the Classic Interface's Storage tab is
-listed from that tab's own record.
+are listed whichever screen made them, and a recovery key shown or entered on an earlier release's Storage
+tab is listed from that tab's own record.
 
 A row made in a session opened as another account, by an
 [allowed impersonator](../../../user/getting-started/your-profile-and-password/#allowed-impersonators), names the
@@ -220,8 +219,3 @@ the matter or the person, the kinds you ticked and the days, as its filters, for
 tab reads back as the list does (see [Reading Further Back](#reading-further-back)), so on a large server a quiet
 matter's or person's older rows can take a **Show More** or two. See [A Matter's
 Page](../../clients-and-matters/#a-matters-page) and [A Person's Page](../../users-and-groups/#a-persons-page).
-
-## In the Classic Interface
-
-The Classic Interface's **Last Changes** report, under [Reports](../../system/reports/), lists what was done to
-documents and folders, which the Audit Trail lists too, with the rest.
