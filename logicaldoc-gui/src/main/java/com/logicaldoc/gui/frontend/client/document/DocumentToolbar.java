@@ -15,7 +15,6 @@ import com.logicaldoc.gui.common.client.beans.GUIAttendee;
 import com.logicaldoc.gui.common.client.beans.GUICalendarEvent;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
 import com.logicaldoc.gui.common.client.beans.GUIFolder;
-import com.logicaldoc.gui.common.client.healdan.HealdanOpenInApp;
 import com.logicaldoc.gui.common.client.beans.GUIReminder;
 import com.logicaldoc.gui.common.client.beans.GUIUser;
 import com.logicaldoc.gui.common.client.controllers.FolderController;
@@ -69,7 +68,7 @@ public class DocumentToolbar extends ToolStrip implements FolderObserver {
 
 	protected ToolStripButton dropSpot = AwesomeFactory.newToolStripButton("eye-dropper", "dropspot");
 
-	protected ToolStripButton scan = AwesomeFactory.newToolStripButton("file-import", "scandocument");
+	protected ToolStripButton scan = AwesomeFactory.newToolStripButton("scanner-image", "scandocument");
 
 	protected ToolStripButton archive = AwesomeFactory.newToolStripButton("archive", "sendtoexparchive");
 
@@ -81,15 +80,15 @@ public class DocumentToolbar extends ToolStrip implements FolderObserver {
 
 	protected ToolStripButton gallery = AwesomeFactory.newToolStripButton("images", "gallery");
 
-	protected ToolStripButton office = AwesomeFactory.newBrandToolStripButton("windows", "editwithoffice");
+	protected ToolStripButton office = AwesomeFactory.newToolStripButton("windows", "editwithoffice");
 
-	protected ToolStripButton onlyoffice = AwesomeFactory.newToolStripButton("briefcase", "editwithonlyoffice");
+	protected ToolStripButton onlyoffice = AwesomeFactory.newToolStripButton("windows", "editwithonlyoffice");
 
 	protected ToolStripButton bulkUpdate = AwesomeFactory.newToolStripButton("edit", "bulkupdate");
 
 	protected ToolStripButton stamp = AwesomeFactory.newToolStripButton("tint", "stamp");
 
-	protected ToolStripButton sign = AwesomeFactory.newToolStripButton("certificate", "sign");
+	protected ToolStripButton sign = AwesomeFactory.newToolStripButton("badge-check", "sign");
 
 	protected ToolStripButton readingRequest = AwesomeFactory.newToolStripButton("glasses", "requestreading");
 
@@ -475,11 +474,12 @@ public class DocumentToolbar extends ToolStrip implements FolderObserver {
 		if (Feature.visible(Feature.OFFICE)) {
 			addButton(office);
 			office.setTooltip(I18N.message("editwithoffice"));
+			office.setTitle("<i class='fab fa-windows fa-thin' aria-hidden='true'></i>");
 			if (!Feature.enabled(Feature.OFFICE))
 				setFeatureDisabled(office);
 
 			office.addClickHandler(click -> checkPermissionsAndRun(
-					new String[] { GUIAccessControlEntry.PERMISSION_DOWNLOAD },
+					new String[] { GUIAccessControlEntry.PERMISSION_DOWNLOAD, GUIAccessControlEntry.PERMISSION_WRITE },
 					() -> Util.openEditWithOffice(document.getId())));
 		}
 	}
@@ -489,6 +489,7 @@ public class DocumentToolbar extends ToolStrip implements FolderObserver {
 				&& Session.get().getConfigAsBoolean("converter.OnlyOfficeConverter.enabled")) {
 			addButton(onlyoffice);
 			onlyoffice.setTooltip(I18N.message("editwithonlyoffice"));
+			onlyoffice.setTitle("<i class='fal fa-briefcase fa-thin' aria-hidden='true'></i>");
 			if (!Feature.enabled(Feature.OFFICE))
 				setFeatureDisabled(onlyoffice);
 
@@ -688,8 +689,14 @@ public class DocumentToolbar extends ToolStrip implements FolderObserver {
 		addCalendarEvent.setDisabled(!document.hasPermission(GUIAccessControlEntry.PERMISSION_CALENDAR)
 				|| !Feature.enabled(Feature.CALENDAR));
 
-		office.setDisabled(!Feature.enabled(Feature.OFFICE) || !HealdanOpenInApp.handles(document.getFileName())
-				|| !document.isDownload());
+		boolean isOfficeFile = false;
+		if (document.getFileName() != null)
+			isOfficeFile = Util.isOfficeFile(document.getFileName());
+		else if (document.getType() != null)
+			isOfficeFile = Util.isOfficeFileType(document.getType());
+
+		office.setDisabled(!Feature.enabled(Feature.OFFICE) || !isOfficeFile || !document.isDownload()
+				|| !document.isWrite() || document.getStatus() != Constants.DOC_UNLOCKED);
 		onlyoffice.setDisabled(!Feature.enabled(Feature.ONLYOFFICE) || !Menu.enabled(Menu.ONLYOFFICE)
 				|| !document.isDownload() || !document.isWrite() || document.getStatus() != Constants.DOC_UNLOCKED);
 	}

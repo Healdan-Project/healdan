@@ -14,9 +14,9 @@ git remote add upstream https://github.com/logicaldoc/community.git
 
 - **Merge `upstream/master` into a branch of its own,** and open a pull request to `master`. Always merge: never
   squash or rebase, so the shared history stays intact.
-- **Keep sync pull requests free of feature work.** Fixes the merge needs, such as swapping a Font Awesome Pro icon
-  for a Free one, a link to LogicalDOC's docs for one to Healdan's, importing an artifact into Healdan's Maven
-  repository, or taking out an Oracle or SQL Server driver or wizard choice, belong in the sync itself.
+- **Keep sync pull requests free of feature work.** Fixes the merge needs, such as swapping a link to LogicalDOC's
+  docs for one to Healdan's, importing an artifact into Healdan's Maven repository, or taking out an Oracle or SQL
+  Server driver, belong in the sync itself.
 - **A change to LogicalDOC's tables gets an entry in Upgrading.** Healdan never changes LogicalDOC's tables on an
   existing database, so a sync that changes them, in a `logicaldoc-*` module's `sql/` scripts or in the columns an
   entity maps, adds the SQL an existing PostgreSQL database needs, with a check, to the Install manual's
@@ -56,4 +56,5 @@ the module instead.
 ## Keeping Syncs Cheap
 
 Upstream changes `logicaldoc-core` and `logicaldoc-gui` the most. New work goes into new plugin modules, and edits
-to upstream files stay as small as they can be.
+to upstream files stay as small as they can be. `logicaldoc-gui` goes into no WAR, so Healdan keeps no edits there
+but one POM property, and a sync takes its files as they come.

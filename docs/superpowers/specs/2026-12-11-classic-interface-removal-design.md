@@ -350,9 +350,9 @@ Listed here as the roadmap asks, to be completed in the plan with exact lines:
 | `logicaldoc-webapp/pom.xml` | the GUI plugin zip's `artifactItem` removed | nothing of the GUI ships |
 | `logicaldoc-webapp/src/main/webapp/WEB-INF/web.xml` | the Classic servlets, mappings and welcome files removed | §6.2 |
 | `logicaldoc-webapp/.../websockets/EventEndpoint.java` (or a deployment setting, if one avoids the edit) | not deployed | it loads GUI classes at start |
-| `pom.xml` or `logicaldoc-parent/pom.xml`, if needed | the GWT compile and the GUI's antrun step off | §6.1 |
-| every Healdan-edited file in `logicaldoc-gui` | **reverted** to upstream's | §6.5 |
-| Healdan's edits in `logicaldoc-webapp` to routes that are gone (30 files) | **reverted** to upstream's, in the fourth pull request | §6.2 |
+| `pom.xml` (the root) and `logicaldoc-gui/pom.xml` | the GWT compile and the GUI's antrun step off | §6.1 |
+| every other Healdan-edited file in `logicaldoc-gui` | **reverted** to upstream's | §6.5 |
+| Healdan's edits in `logicaldoc-webapp` to routes that are gone (30 files) | **reverted** to upstream's, in the fourth pull request, but for `SystemServiceImpl`'s `startTask` and `stopTask`, reverted with the GUI | §6.2 |
 
 ## 12. Left to the builder
 

@@ -14,6 +14,9 @@
 #   - site/, the docs site, which credits LogicalDOC and whose links the site checks and the doc-links check cover;
 #   - tests and their fixtures (src/test/ in any module, and .github/scripts/tests/), which never ship;
 #   - logicaldoc-webservicesamples/, which isn't in the reactor, and upstream's release notes;
+#   - logicaldoc-gui/, the Classic Interface, which compiles but goes into no WAR, so nothing of it runs (its removal
+#     spec, docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md section 6.5; docker/tools'
+#     WarGoneServicesTest proves it doesn't ship). Its files are upstream's, links to LogicalDOC included;
 #   - the checkers that look for LogicalDOC's hosts (SKIPPED_FILES);
 #   - lines in ALLOWED, each with the reason nothing contacts it. A line that changes no longer matches, and is
 #     flagged again.
@@ -32,7 +35,7 @@ LOGICALDOC_HOST = re.compile(r"\b(?:[a-z0-9-]+\.)*(?<!\bcom\.)logicaldoc\.(?:com
 # The SOAP API's, CMIS's and WebDAV's XML namespaces. Changing one would break the clients that match it.
 NAMESPACES = re.compile(r"http://(?:ws\.logicaldoc\.com|logicaldoc\.com/(?:cmis|ns))(?![\w/.-])")
 
-SKIPPED_PREFIXES = ("docs/", "site/", ".github/scripts/tests/", "logicaldoc-webservicesamples/")
+SKIPPED_PREFIXES = ("docs/", "site/", ".github/scripts/tests/", "logicaldoc-webservicesamples/", "logicaldoc-gui/")
 
 SKIPPED_FILES = {
     "ReleaseNotes.txt",  # upstream's release history
@@ -43,7 +46,7 @@ SKIPPED_FILES = {
 
 REPLACED = "a SystemInfo default, which HealdanSystemInfo replaces"
 COPIED = "a default that SOAP and REST getInfo overwrite with SystemInfo's, which HealdanSystemInfo replaces"
-GOOGLE = "the privacy policy the Google integration's dialog links to; CE has no server side for the integration"
+GOOGLE = "the privacy policy the Google integration's dialog linked to; CE has no server side for the integration"
 API_DOCS = "text in the REST API's OpenAPI description, shown to readers"
 POM = "the POM's metadata, crediting LogicalDOC and its developers; Maven never contacts it"
 
@@ -72,8 +75,6 @@ ALLOWED = (
     ("logicaldoc-cmis/src/main/java/com/logicaldoc/cmis/LDRepository.java",
      'String ns = "http://www.logicaldoc.com";',
      "the namespace of CMIS's extension elements: an identifier clients match, never fetched"),
-    ("logicaldoc-gui/src/main/java/com/logicaldoc/gui/frontend/client/google/GoogleApiAuthorization.java",
-     'policyUrl = "https://www.logicaldoc.com/google-integration-privacy-policy";', GOOGLE),
     ("logicaldoc-webapp/src/main/resources/context.properties",
      "policy.google = https://www.logicaldoc.com/google-integration-privacy-policy", GOOGLE),
     ("logicaldoc-webservicedoc/src/main/resources/context/context-webservicedoc.xml",

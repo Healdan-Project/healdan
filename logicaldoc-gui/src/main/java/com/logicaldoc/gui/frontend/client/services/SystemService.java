@@ -57,19 +57,15 @@ public interface SystemService extends RemoteService {
 	 * Starts the task execution.
 	 * 
 	 * @param taskName The task name
-	 *
-	 * @throws ServerException an error happened in the server application
 	 */
-	public void startTask(String taskName) throws ServerException;
+	public void startTask(String taskName);
 
 	/**
 	 * Stops the task execution.
-	 *
+	 * 
 	 * @param taskName The task name
-	 *
-	 * @throws ServerException an error happened in the server application
 	 */
-	public void stopTask(String taskName) throws ServerException;
+	public void stopTask(String taskName);
 
 	/**
 	 * Retrieves a specific task by its name

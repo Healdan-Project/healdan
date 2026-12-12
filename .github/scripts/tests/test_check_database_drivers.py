@@ -94,20 +94,20 @@ class CheckDatabaseDriversTest(unittest.TestCase):
         self.assertEqual([], self.problems())
 
     def test_driver_classes_reported(self):
-        self.write("logicaldoc-gui/src/main/java/Setup.java",
+        self.write("logicaldoc-webapp/src/main/java/Setup.java",
                    'class Setup {\n  String a = "com.microsoft.sqlserver.jdbc.SQLServerDriver";\n'
                    '  String b = "oracle.jdbc.driver.OracleDriver";\n  String c = "oracle.jdbc.OracleDriver";\n'
                    '  String d = "net.sourceforge.jtds.jdbc.Driver";\n  String e = "org.mariadb.jdbc.Driver";\n}\n')
-        name = "logicaldoc-gui/src/main/java/Setup.java"
+        name = "logicaldoc-webapp/src/main/java/Setup.java"
         self.assertEqual([class_problem(name, 2, "SQL Server"), class_problem(name, 3, "Oracle"),
                           class_problem(name, 4, "Oracle"), class_problem(name, 5, "SQL Server")], self.problems())
         self.write("context.properties", "jdbc.driver=com.microsoft.sqlserver.jdbc.SQLServerDriver\n")
         self.assertIn(class_problem("context.properties", 1, "SQL Server"), self.problems())
 
-    def test_prose_tests_and_site_skipped(self):
+    def test_prose_tests_site_and_gui_skipped(self):
         driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver\n"
         for name in ("docs/plan.txt", "NOTES.md", "site/content/a.html", "logicaldoc-core/src/test/java/T.java",
-                     ".github/scripts/tests/x.py"):
+                     ".github/scripts/tests/x.py", "logicaldoc-gui/src/main/java/com/logicaldoc/gui/setup/Setup.java"):
             self.write(name, driver)
         self.write("logicaldoc-core/src/test/pom.xml", POM.format(body=dependencies(("com.oracle.jdbc", "ojdbc8"))))
         self.assertEqual([], self.problems())

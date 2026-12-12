@@ -171,18 +171,6 @@ public class SystemServiceImplAuthorizationTest extends AbstractWPTestCase {
     }
 
     @Test
-    public void testStartAndStopNeedTheSystemMenu() throws ServerException, PersistenceException {
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.startTask(TASK));
-        assertThrows(AccessDeniedException.class, () -> testSubject.stopTask(TASK));
-
-        // No task has this name, so nothing actually runs
-        grant(SYSTEM);
-        testSubject.startTask("unexisting");
-        testSubject.stopTask("unexisting");
-    }
-
-    @Test
     public void testUnscheduleJobsNeedsTheSystemMenu() throws ServerException, PersistenceException {
         prepareSession("author", "admin");
         assertThrows(AccessDeniedException.class, () -> testSubject.unscheduleJobs(List.of()));

@@ -147,8 +147,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
 
 - **`healdan-core`** is Healdan's plugin. It holds Healdan's server rules and all its data, under
   `com.logicaldoc.healdan`, where the scans find it with no edits.
-  - Its GUI code is in `logicaldoc-gui`, under `com.logicaldoc.gui.frontend.client.healdan`, reached from one-line
-    hooks in upstream's GUI classes.
+  - It has no GUI code. Its Classic Interface panels and their hooks in upstream's GUI classes went with the Classic
+    Interface, and `logicaldoc-gui` is upstream's again, apart from one POM property.
   - Its servlets and filters register with `@WebServlet` and `@WebFilter`. It has no servlet for the Classic
     Interface: the RPC servlets its GUI code called are gone, and no Healdan module depends on the GUI or GWT.
   - Its listeners enforce Healdan's rules on every route into the server: the Classic Interface, Healdan's API and
@@ -1316,23 +1316,16 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   get them, and nor do Healdan's files copied from LogicalDOC or Hextra, or its Flyway migrations: a new line
   changes a script's checksum, and an existing database then refuses to start.
 - **Upstream edits** are kept small, and each milestone's design spec lists every upstream file it edits, with the
-  reason. Signing in through a provider edits three of LogicalDOC's files, one in its user code and two in its GUI:
+  reason. Signing in through a provider edits one of LogicalDOC's files, in its user code:
   - `UserSource` has a fourth value, `OIDC`, for an account linked to a sign-in provider. It's appended after `SAML`,
     because the database stores each source as its position in the list: a value inserted earlier would move the
     sources of every account after it. `UserSourceTest` pins the numbers, and CI runs it on every pull request that
     changes code (one that changes only docs skips the test shards), so an upstream sync that moves them fails.
-  - `UsersPanel`, the Users list in the admin screens, has a `case` for `OIDC` in its Source column. Without it, a
-    provider account shows as `DEFAULT`.
-  - `LoginPanel`, the panel of LogicalDOC's own sign-in page in the GUI's `login` module, is no longer drawn: Healdan's
-    page at `/signin/` replaces it, and `login.jsp` redirects there. Its edits stay, unused, until GWT retires, as do
-    the edits to `LoginServiceImpl.changePassword` and `SecurityServiceImpl.changePasswordAtSignIn`. `LoginPanel` has
-    one line in `initGUI` that hands the
-    page's panels to `HealdanSignInButtons`. That class is in `logicaldoc-gui`'s `common` module, under
-    `com.logicaldoc.gui.common.client.healdan`, because the `login` module can't see the `frontend` module's Healdan
-    package. It asks `GET /api/v1/server` for the providers, and with none it does nothing, so the page stays the
-    password form. With some, it adds a button for each above the form, folds the form behind a link, and shows the
-    message for a refusal that sent the person back to the page. `MobileLoginPanel` runs the same method, so the
-    mobile page gets them too.
+  - The Classic Interface's edits for provider sign-in (a `case` for `OIDC` in `UsersPanel`'s Source column, and
+    `LoginPanel`'s provider buttons through `HealdanSignInButtons`) went with the Classic Interface, and those files
+    are upstream's again. Healdan's page at `/signin/` shows the providers. The edits to
+    `LoginServiceImpl.changePassword` and `SecurityServiceImpl.changePasswordAtSignIn` stay, unused, until
+    `logicaldoc-webapp` returns to upstream's.
 
 ## WebDAV, CMIS and the Web Services, Removed
 

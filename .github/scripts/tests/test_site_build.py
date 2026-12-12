@@ -403,7 +403,7 @@ class SiteBuild(unittest.TestCase):
         checks = {name for workflow in workflows
                   for name in re.findall(r"\.github/scripts/(check-[\w-]+\.py)", workflow.read_text(encoding="utf-8"))}
         page = self.html("/developer/continuous-integration/")
-        self.assertIn("check-fontawesome-icons.py", checks)
+        self.assertIn("check-gui-imports.py", checks)
         self.assertEqual([], sorted(name for name in checks if name not in page))
 
     # M3
@@ -461,10 +461,9 @@ class SiteBuild(unittest.TestCase):
                          [link.href for link in self.links(self.html("/user/documents/"), page="/user/documents/")])
 
     def test_open_in_apps_notice_links_to_the_install_page(self):
-        # The web page's Open in App notice links here, so the page must keep its address
-        opener = _scripts.REPO / ("logicaldoc-gui/src/main/java/com/logicaldoc/gui/frontend/client/healdan/"
-                                  "HealdanDocumentOpener.java")
-        url = re.search(r'INSTALL_URL = "([^"]+)"', opener.read_text(encoding="utf-8")).group(1)
+        # The User app's Open in App notice links here, so the page must keep its address
+        opener = _scripts.REPO / "healdan-web/web/apps/user/src/actions/openInApp.ts"
+        url = re.search(r"HELPER_DOCS = '([^']+)'", opener.read_text(encoding="utf-8")).group(1)
         self.assertEqual(BASE_URL + "user/office/installing-the-helper/", url)
         self.assertIn("Installing the Healdan Helper", self.text(self.html(url[len(BASE_URL) - 1:]), "title"))
 

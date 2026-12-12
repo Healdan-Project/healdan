@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 #
 # Checks that Healdan neither ships nor offers Oracle or SQL Server. Healdan supports only open-source databases
-# (Healdan-Project/healdan#110): the WAR ships neither driver and the setup wizard doesn't offer them, and an upstream
-# sync can bring either back, as it can Font Awesome Pro icons. Run by .github/workflows/build-logicaldoc.yml. The
-# design is docs/superpowers/specs/2026-11-01-open-source-databases-design.md.
+# (Healdan-Project/healdan#110): the WAR ships neither driver, and an upstream sync can bring either back. Run by
+# .github/workflows/build-logicaldoc.yml. The design is
+# docs/superpowers/specs/2026-11-01-open-source-databases-design.md.
 #
 # Fails when:
 #   - a tracked pom.xml declares a dependency on one of their JDBC drivers (DRIVER_GROUPS), managed or not, in any
@@ -14,8 +14,11 @@
 # CE's isOracle() and isSQLServer() code paths and upstream's .oracle and .mssql SQL variants stay, and name neither.
 #
 # Checks every file git tracks, except docs/ and Markdown files, which are prose; site/, the docs site; tests and their
-# fixtures (src/test/ in any module, and .github/scripts/tests/), which never ship; and this checker. Binary files (with
-# a NUL byte) are skipped.
+# fixtures (src/test/ in any module, and .github/scripts/tests/), which never ship; logicaldoc-gui/, the Classic
+# Interface and its setup wizard, which compile but go into no WAR (its removal spec,
+# docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md section 6.5; docker/tools' WarGoneServicesTest
+# proves it doesn't ship), and whose files are upstream's, the wizard's database list included; and this checker.
+# Binary files (with a NUL byte) are skipped.
 #
 # Usage: check-database-drivers.py [repo root]
 # Exit status: 0 when nothing ships or offers Oracle or SQL Server, 1 otherwise.
@@ -36,7 +39,7 @@ DRIVER_GROUPS = {
 DRIVER_CLASSES = re.compile(r"\b(com\.microsoft\.sqlserver\.jdbc\.SQLServerDriver|net\.sourceforge\.jtds\.jdbc\.Driver"
                             r"|oracle\.jdbc\.(?:driver\.)?OracleDriver)\b")
 
-SKIPPED_PREFIXES = ("docs/", "site/", ".github/scripts/tests/")
+SKIPPED_PREFIXES = ("docs/", "site/", ".github/scripts/tests/", "logicaldoc-gui/")
 SKIPPED_FILES = {".github/scripts/check-database-drivers.py"}
 
 DEPENDENCY_FIX = ("is {database}'s JDBC driver, and Healdan supports only open-source databases. Drop the "
