@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { Link, useRouterState, type RegisteredRouter, type RouteIds } from '@tanstack/react-router'
-import { useId, type ReactNode } from 'react'
-import { Icon, VisuallyHidden, type IconName } from '@healdan/ui'
+import { Icon, NavEntry, NavList, NavPane, NavSection, type IconName } from '@healdan/ui'
 import { ADMIN_BASE, routes } from '../addresses'
 import { useDashboardCounts, type AttentionCode } from '../queries'
 import { plural, t } from '../strings'
 import type { AdminStringKey } from '../strings/en-US'
-import styles from './LeftPane.module.css'
 
 /**
  * A screen's address, as the router knows it, so only a shipped screen has one. Every page is a child of the root, so
@@ -113,35 +111,17 @@ function isOpen(route: string, pathname: string): boolean {
 function Entry({ item, pathname, count }: { item: NavItem; pathname: string; count: number }) {
   const label = t(item.label)
   return (
-    <Link to={item.route} className={styles.entry} aria-current={isOpen(item.route, pathname) ? 'page' : undefined}>
-      <Icon name={item.icon} />
-      {count >= 1 ? (
-        <>
-          {/* With a count the name is one string, "Errors, 14 need attention", read in place of the words and number */}
-          <span className={styles.text} aria-hidden="true">
-            {label}
-          </span>
-          <VisuallyHidden>{plural('admin.nav.count', count, { label })}</VisuallyHidden>
-          <span className={styles.badge} aria-hidden="true" data-count>
-            {count}
-          </span>
-        </>
-      ) : (
-        <span className={styles.text}>{label}</span>
-      )}
-    </Link>
-  )
-}
-
-function Group({ group, children }: { group: AdminStringKey; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className={styles.section}>
-      <h2 id={id} className={styles.heading}>
-        {t(group)}
-      </h2>
-      {children}
-    </section>
+    <NavEntry
+      link={(props) => <Link to={item.route} {...props} />}
+      icon={<Icon name={item.icon} />}
+      current={isOpen(item.route, pathname)}
+      count={count}
+      // With a count the name is one string, "Errors, 14 need attention", read in place of the words and number
+      countLabel={plural('admin.nav.count', count, { label })}
+      tone="attention"
+    >
+      {label}
+    </NavEntry>
   )
 }
 
@@ -153,19 +133,25 @@ export function LeftPane({ nav = NAV }: { nav?: readonly NavGroup[] }) {
   const counted = shown.some((group) => group.items.some((item) => item.count && item.count.length > 0))
   const attention = useDashboardCounts(counted).data?.attention ?? []
   const list = (items: readonly NavItem[]) => (
-    <ul className={styles.list}>
+    <NavList>
       {items.map((item) => (
         <li key={item.route + item.label}>
           <Entry item={item} pathname={pathname} count={countOf(item, attention)} />
         </li>
       ))}
-    </ul>
+    </NavList>
   )
   return (
-    <nav className={styles.pane} aria-label={t('pane.label')}>
+    <NavPane label={t('pane.label')}>
       {shown.map((group, index) =>
-        group.group === null ? <div key={index}>{list(group.items)}</div> : <Group key={group.group} group={group.group}>{list(group.items)}</Group>,
+        group.group === null ? (
+          <div key={index}>{list(group.items)}</div>
+        ) : (
+          <NavSection key={group.group} title={t(group.group)}>
+            {list(group.items)}
+          </NavSection>
+        ),
       )}
-    </nav>
+    </NavPane>
   )
 }

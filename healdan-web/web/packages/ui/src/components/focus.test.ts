@@ -22,6 +22,7 @@ describe('focus style', () => {
       './GroupChip.module.css',
       './IconButton.module.css',
       './Menu.module.css',
+      './NavPane.module.css',
       './Overlay.module.css',
       './ProgressBar.module.css',
       './SandboxedHtml.module.css',
@@ -43,6 +44,8 @@ describe('focus style', () => {
     it(`${file} uses the shared focus outline on focus-visible`, () => {
       // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
       const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
+      // The left pane's entries are the apps' router links, not React Aria's parts, so they take :focus-visible
+      if (file === './NavPane.module.css') rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
       // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus, as CopyButton lays one out
       const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {

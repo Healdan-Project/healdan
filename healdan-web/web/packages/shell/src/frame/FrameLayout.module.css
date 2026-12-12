@@ -1,0 +1,53 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The top bar across, then the left pane and the main area. --left-width is the pane's: the User app's divider sets it
+   (PaneWidths.tsx), the Admin app fixes it at 232 pixels (frame A of its mockups), and 248 pixels is the default. The top
+   bar's brand is as wide, so the search starts where the main area does (TopBar.module.css). */
+.frameLayout {
+  display: grid;
+  grid-template-rows: 52px 1fr;
+  grid-template-columns: var(--left-width, 248px) minmax(0, 1fr);
+  height: 100vh;
+}
+
+.frameLayout > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* The pane's cell, which a divider names as what it resizes; the pane (a nav) fills it */
+.framePane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.framePane > nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.frameMain {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* A narrow window: the main area has the width, and the left pane opens over it, below the top bar */
+.frameNarrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.frameOver {
+  position: fixed;
+  inset-block: 52px 0;
+  inset-inline-start: 0;
+  z-index: 20;
+  display: flex;
+  width: min(300px, 100%);
+  box-shadow: var(--hd-shadow-popup);
+}
+
+.frameOver > nav {
+  flex: 1;
+}

@@ -6,20 +6,33 @@ import { describe, expect, it } from 'vitest'
 // jsdom draws no style, and axe can't check contrast in it, so the app's stylesheets are read instead: every colour is
 // one of @healdan/ui's tokens, in pairs that packages/ui's tokens.test.ts checks at AA in the light theme and the dark one.
 // Each text colour here reaches AA on every plain surface, so any of them may sit on any of those. The surfaces that hold
-// --hd-text only (tokens.css) may be used where the same rule sets that colour, and the open entry's face where it sets
-// its own; a bar's track and fill, the mark's tile and a pseudo-element's bar hold no text. The top bar's words are white,
-// on the bar alone (web polish spec 4.3).
+// --hd-text only (tokens.css) may be used where the same rule sets that colour, and a surface with words of its own (the
+// open entry's face, the accent fill, the top bar) where it sets them; a bar's track and fill, the mark's tile and a
+// pseudo-element's bar hold no text. The top bar's words are white, on the bar alone (web polish spec 4.3).
 const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required', 'section-text'].map((name) => `--hd-${name}`)
 const PLAIN = ['window', 'bar', 'sidebar', 'row-alt', 'field', 'field-readonly', 'hover', 'header-tint'].map((name) => `--hd-${name}`)
 const TEXT_ONLY = ['pill', 'selection-inactive', 'button-secondary', 'line'].map((name) => `--hd-${name}`)
-// A surface with text colours of its own: the open entry's face holds --hd-current-text and --hd-text
-const OWN_TEXT: Record<string, string[]> = { '--hd-current': ['--hd-current-text', '--hd-text'] }
-const BAR = '../frame/TopBar.module.css'
+// A surface with text colours of its own: the open entry's face holds --hd-current-text and --hd-text, the accent fill
+// (the left pane's count) --hd-accent-on-fill, and the top bar --hd-on-topbar
+const OWN_TEXT: Record<string, string[]> = {
+  '--hd-current': ['--hd-current-text', '--hd-text'],
+  '--hd-accent-fill': ['--hd-accent-on-fill'],
+  '--hd-topbar': ['--hd-on-topbar'],
+}
+// The frame the app draws from the packages (shared UI audit §3.1): its top bar, its layout and its left pane
+const SHARED = ['../../../../packages/shell/src/frame/TopBar.module.css', '../../../../packages/shell/src/frame/FrameLayout.module.css', '../../../../packages/ui/src/components/NavPane.module.css']
+const BAR = SHARED[0]
 const ON_BAR = '--hd-on-topbar'
 // What draws no text: a bar's track and fill, the chart's bars, the mark's tile and a pseudo-element's bar
-const NO_TEXT = /^\.(track|fill|bar|baseline|markTile)\b|::(before|after)$/
+const NO_TEXT = /^\.(track|fill|bar|baseline|topBarMark)\b|::(before|after)$/
 
-const sheets = import.meta.glob<string>('../**/*.module.css', { query: '?raw', import: 'default', eager: true })
+const sheets = {
+  ...import.meta.glob<string>('../**/*.module.css', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>(
+    ['../../../../packages/shell/src/frame/TopBar.module.css', '../../../../packages/shell/src/frame/FrameLayout.module.css', '../../../../packages/ui/src/components/NavPane.module.css'],
+    { query: '?raw', import: 'default', eager: true },
+  ),
+}
 
 interface Rule {
   file: string
@@ -38,6 +51,7 @@ const token = (body: string, property: string) => new RegExp(`(?:^|;|\\s)${prope
 describe("The Admin app's stylesheets", () => {
   it('are there to read', () => {
     expect(Object.keys(sheets).length).toBeGreaterThanOrEqual(5)
+    for (const file of SHARED) expect(Object.keys(sheets)).toContain(file)
   })
 
   it('name no colour of their own, only tokens', () => {

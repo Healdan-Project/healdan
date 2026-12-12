@@ -18,9 +18,9 @@ Router and TanStack Query do the work, and every package version in `package.jso
 | Folder | What's in it |
 |---|---|
 | `packages/api` | `@healdan/api`: the client for `/api/v1`, with its types generated from `healdan-api`'s `openapi.yaml` by `npm run generate`, and the admin API's from `openapi-admin.yaml`, exported as `adminPaths` and `adminComponents` (the generated files aren't committed). A change to a contract that breaks an app fails the type check |
-| `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the colour, type and spacing settings, the icons, and the string catalogue |
-| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters, and in `access/` who can use a folder or a document, which both apps draw (the levels, `AccessRows` with its level picker, a `labelledBy` for a table its heading names, and an `AccessLimit` that greys what the parent doesn't allow, and Add Person or Group, whose two `Search`es take `(q, signal)` so a search nobody waits for is called off, and its pause, `TYPING_DELAY_MS`). It registers no router |
-| `apps/user` | the User app: its frame (top bar, left pane), its router and its views |
+| `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the left pane's parts (`NavPane`, `NavSection`, `NavList`, `NavEntry` and `NavNote`, which take the app's link, so the package needs no router), the colour, type and spacing settings, the icons, and the string catalogue |
+| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the frame every app draws (`FrameLayout`, with the narrow window's folding pane, and `TopBar`, which takes the app's brand link, search and controls), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters, and in `access/` who can use a folder or a document, which both apps draw (the levels, `AccessRows` with its level picker, a `labelledBy` for a table its heading names, and an `AccessLimit` that greys what the parent doesn't allow, and Add Person or Group, whose two `Search`es take `(q, signal)` so a search nobody waits for is called off, and its pause, `TYPING_DELAY_MS`). It registers no router |
+| `apps/user` | the User app: what its frame holds (its search, its left pane's sections), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
 | `apps/signin` | `@healdan/signin`, the sign-in page (see [The Sign-In Page](#the-sign-in-page)) |
 | `scripts` | the build's checks, with their own tests, run by Node's test runner |
@@ -173,8 +173,9 @@ catalogue's (`reindex.*`), and its toast's **View Progress** opens `/admin/searc
 
 ### The Frame
 
-`frame/Frame.tsx` is the root route's component: the top bar (`TopBar.tsx`), the left pane (`LeftPane.tsx`) and
-`<main>` with the route's view. Below 1,024 pixels (`useNarrow()`) the pane folds away behind the top bar's
+`frame/Frame.tsx` is the root route's component: `@healdan/shell`'s `FrameLayout` with the top bar (`TopBar.tsx`, on
+the shell's `TopBar`), the left pane (`LeftPane.tsx`, on `@healdan/ui`'s `NavPane`) and `<main>` with the route's view,
+the pane fixed at 232 pixels (`--left-width`, in `Frame.module.css`). Below 1,024 pixels (`useNarrow()`) the pane folds away behind the top bar's
 **Navigation** button, as the User app's does: it opens over the main area, and following a link in it closes it, as
 does Esc, which puts the focus back on the button (the shell's `openLayer` and `isInnermost`, so a menu in the pane
 takes Esc first).
@@ -1220,7 +1221,7 @@ right region fold away behind buttons in the top bar, **Navigation** and **Detai
 `aria-expanded` whether it's open. The app is designed for 1,280 pixels and works at a tablet's 768; phones aren't a goal.
 
 - **The left pane** isn't drawn while it's folded, so it isn't in the tab order. Opened, it covers the list's left edge
-  (`Frame.module.css`), and following a link in it, or Esc, closes it. Esc puts the focus back on the button.
+  (`@healdan/shell`'s `FrameLayout`, which both apps draw), and following a link in it, or Esc, closes it. Esc puts the focus back on the button.
 - **The right region** keeps its content (Filters, the details or the docked reading pane), shown by
   `RightRegionView` over the list from the right edge while `narrowOpen` is true, and `useRegionKind` gives a list no
   narrower columns for it. `RightRegion.open()` opens it, so the funnel, **Preview** and the tray's **Edit** show it, but a
@@ -1252,7 +1253,8 @@ the list takes the rest.
   the region and 20 of the list's gutter.
 - **The widths** are `frame/PaneWidths.tsx`'s. `PaneFrame` is the frame's element: it holds each pane's width as a
   custom property, `--left-width`, `--right-width` (the details and Filters) and `--preview-width` (the docked reading
-  pane), which `Frame.module.css`, `RightRegion.module.css` and the top bar's brand read, each with its old width as the
+  pane), which the frame's grid (`@healdan/shell`'s `FrameLayout.module.css`), the left divider (`Frame.module.css`),
+  `RightRegion.module.css` and the top bar's brand read, each with its old width as the
   fallback. A drag sets them on the element as it goes, so neither the frame nor a view renders again, and React Aria's
   virtualiser measures the list's new width itself (its scroll view watches its own size). Only the drag's end changes
   state. In a narrow window it sets none, and `PaneSplitter` draws nothing. The left pane's divider sits in `<main>`,
@@ -1321,14 +1323,16 @@ asks an app's catalogue for a problem's message before the shared one.
 They are CSS custom properties, prefixed `--hd-`, in `packages/ui/src/tokens.css`, and every component's CSS uses
 them, never a colour of its own. Light and dark are both defined there, and follow the browser's setting. A test
 checks the contrast of every text colour on every background it may sit on, so a new colour goes into that test's
-lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules.
+lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules, and the frame's it
+draws from the packages (`@healdan/shell`'s `TopBar.module.css` and `FrameLayout.module.css`, `@healdan/ui`'s
+`NavPane.module.css`).
 
 The palette began as the Healdan Helper's and adds the frame's, the selection's, the hover's and the tooltips' colours
 (the web polish design, `docs/superpowers/specs/2026-12-05-web-polish-design.md`):
 
 - **The top bar** is `--hd-topbar`, its words and icons `--hd-on-topbar`. Its buttons take white faces and edges at
   `--hd-topbar-control` and `--hd-topbar-control-line`, and a hover of `--hd-topbar-hover` and
-  `--hd-topbar-hover-edge`: each app's `TopBar.module.css` sets the shared tokens to these inside its `.controls`, so
+  `--hd-topbar-hover-edge`: `@healdan/shell`'s `TopBar.module.css` sets the shared tokens to these inside `.topBarControls`, so
   `Button` and `Menu` need no variant of their own. Anything that takes the focus on the bar draws its edge in
   `--hd-topbar-focus`, as `--hd-focus-edge` is 1.3:1 on the blue: the bar sets `--hd-focus-outline` again, as that
   token is made of the edge on `:root`. The search box keeps `--hd-field`, edged in `--hd-topbar-field-line` (none in

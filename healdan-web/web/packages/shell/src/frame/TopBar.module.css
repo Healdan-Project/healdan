@@ -1,10 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 The Healdan Project
    SPDX-License-Identifier: LGPL-3.0-only */
 
+/* The top bar every app draws (TopBar.tsx). */
 /* In the mark's blue (web polish spec 4.3). Whatever takes the focus on it draws its edge in white, as the usual edge is
    1.3:1 on the blue; the outline is a token made of the edge on :root, so it is set again here too. The search box keeps
    its own face, with an edge of its own where that face is too close to the bar. */
-.bar {
+.topBar {
   display: flex;
   align-items: center;
   gap: var(--hd-space-5);
@@ -15,10 +16,11 @@
   --hd-focus-outline: 2px solid var(--hd-topbar-focus);
 }
 
-/* As wide as the left pane, less the bar's padding and the gap after it, so the search box starts where the main area does
-   (--left-width is the pane's, 248 pixels unless its divider moved it) */
-.brand {
+/* As wide as the left pane, less the bar's padding and the gap after it, so the search starts where the main area does
+   (--left-width is the pane's, which the frame sets: FrameLayout.module.css) */
+.topBarBrand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--hd-space-3);
   width: calc(var(--left-width, 248px) - 2 * var(--hd-space-5));
@@ -28,16 +30,27 @@
   text-decoration: none;
 }
 
-.brand:focus-visible {
+.topBarBrand:focus-visible {
   outline: var(--hd-focus-outline);
   outline-offset: var(--hd-focus-offset);
   box-shadow: 0 0 0 5px var(--hd-focus-ring);
 }
 
+/* An app's tag, as the Admin app's Admin: white words in a white edge, no face (web polish spec 4.3) */
+.topBarTag {
+  padding: 0 var(--hd-space-2);
+  border: 1px solid var(--hd-topbar-tag-line);
+  border-radius: var(--hd-radius-small);
+  background: transparent;
+  color: var(--hd-on-topbar);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-medium);
+}
+
 /* The buttons on the bar (the narrow window's two, Help and the person's menu), and they alone: white words and icons on a
    white face and edge at the bar's opacities, a hover of the same, and the person's avatar a white circle with the bar's
    blue initials. Their menus open outside the bar, in their own colours. */
-.controls {
+.topBarControls {
   display: flex;
   align-items: center;
   color: var(--hd-on-topbar);
@@ -52,7 +65,7 @@
 }
 
 /* The mark on a white tile, white in both themes, as its own blue is the bar's */
-.markTile {
+.topBarMark {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -63,25 +76,25 @@
   background: var(--hd-on-topbar);
 }
 
-.right {
+.topBarEnd {
   display: flex;
   align-items: center;
   gap: var(--hd-space-4);
   margin-inline-start: auto;
 }
 
-/* A narrow window: the brand takes only what it needs, so the search box keeps room beside the folding buttons */
+/* A narrow window: the brand takes only what it needs, so the search keeps room beside the folding buttons */
 @media (max-width: 1023px) {
-  .bar {
+  .topBar {
     gap: var(--hd-space-3);
     padding: 0 var(--hd-space-3);
   }
 
-  .brand {
+  .topBarBrand {
     width: auto;
   }
 
-  .right {
+  .topBarEnd {
     gap: var(--hd-space-2);
   }
 }

@@ -3,9 +3,9 @@
 
 import { useQueries } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { Icon, IconButton, ItemContextMenu, Menu, MenuItem, plural, t, toast, Tree, VisuallyHidden, type ItemMenu, type TreeNode } from '@healdan/ui'
+import { Icon, IconButton, ItemContextMenu, Menu, MenuItem, NavEntry, NavList, NavNote, NavPane, NavSection, plural, t, toast, Tree, type ItemMenu, type TreeNode } from '@healdan/ui'
 import { favoriteTooltip } from '../actions/favoriteName'
 import { movingFolder, whyNotDelete } from '../actions/folders'
 import { useMyMattersChange } from '../actions/myMatters'
@@ -32,15 +32,8 @@ type S = components['schemas']
  * (changed after M6: the owner's dogfooding punch list, 2026-11-14).
  */
 function Section({ title, action, menu, children }: { title: string; action?: ReactNode; menu?: ItemMenu; children: ReactNode }) {
-  const id = useId()
   return (
-    <section aria-labelledby={id} className={styles.section}>
-      <div className={styles.headingRow}>
-        <h2 id={id} className={styles.heading}>
-          {title}
-        </h2>
-        {action}
-      </div>
+    <NavSection title={title} action={action}>
       {menu ? (
         <ItemContextMenu attribute="data-menu-key" menu={menu}>
           {children}
@@ -48,7 +41,7 @@ function Section({ title, action, menu, children }: { title: string; action?: Re
       ) : (
         children
       )}
-    </section>
+    </NavSection>
   )
 }
 
@@ -56,8 +49,8 @@ function Section({ title, action, menu, children }: { title: string; action?: Re
 // it's on its way the section says so, rather than draw an empty list or tree.
 function stateOf(query: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }, empty: boolean): ReactNode {
   if (query.isError) return <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-  if (query.isPending) return <p className={styles.none}>{t('common.loading')}</p>
-  return empty ? <p className={styles.none}>{t('common.none')}</p> : undefined
+  if (query.isPending) return <NavNote>{t('common.loading')}</NavNote>
+  return empty ? <NavNote>{t('common.none')}</NavNote> : undefined
 }
 
 // "1001.1 – Charter Dispute", then the client smaller and muted (M1's format).
@@ -83,27 +76,18 @@ function useCurrentFolder() {
 function CheckedOutEntry() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const total = useCheckouts().data?.total ?? 0
-  const here = pathname === '/checked-out'
   return (
-    <Link to="/checked-out" className={`${styles.entry} ${styles.checkedOut}`} aria-current={here ? 'page' : undefined}>
-      <Icon name="pencil" />
-      {total >= 1 ? (
-        <>
-          <span className={styles.text} aria-hidden="true">
-            {t('checkedOut.title')}
-          </span>
-          <VisuallyHidden>{`${t('checkedOut.title')}${plural('checkedOutCount', total)}`}</VisuallyHidden>
-        </>
-      ) : (
-        <span className={styles.text}>{t('checkedOut.title')}</span>
-      )}
-      {/* With a count the name is one string, "Checked Out to Me, 2 documents", read in place of the drawn words and number */}
-      {total >= 1 && (
-        <span className={styles.badgeCount} aria-hidden="true">
-          {total}
-        </span>
-      )}
-    </Link>
+    <NavEntry
+      link={(props) => <Link to="/checked-out" {...props} />}
+      icon={<Icon name="pencil" />}
+      current={pathname === '/checked-out'}
+      count={total}
+      // With a count the name is one string, "Checked Out to Me, 2 documents", read in place of the drawn words and number
+      countLabel={`${t('checkedOut.title')}${plural('checkedOutCount', total)}`}
+      className={styles.checkedOut}
+    >
+      {t('checkedOut.title')}
+    </NavEntry>
   )
 }
 
@@ -111,20 +95,20 @@ function RecentSection() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   return (
     <Section title={t('recent.title')}>
-      <ul className={styles.list}>
-        {recentKinds.map((kind) => {
-          const here = pathname === `/recent/${kind}` || (kind === 'documents' && pathname === '/')
-          return (
-            <li key={kind}>
-              <Link to="/recent/$kind" params={{ kind }} className={styles.entry} aria-current={here ? 'page' : undefined}>
-                {/* Each entry is also a scope, so it has the scope's icon */}
-                <Icon {...scopeIcons[kind]} />
-                {t(`recent.${kind}`)}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+      <NavList>
+        {recentKinds.map((kind) => (
+          <li key={kind}>
+            <NavEntry
+              link={(props) => <Link to="/recent/$kind" params={{ kind }} {...props} />}
+              // Each entry is also a scope, so it has the scope's icon
+              icon={<Icon {...scopeIcons[kind]} />}
+              current={pathname === `/recent/${kind}` || (kind === 'documents' && pathname === '/')}
+            >
+              {t(`recent.${kind}`)}
+            </NavEntry>
+          </li>
+        ))}
+      </NavList>
     </Section>
   )
 }
@@ -145,24 +129,19 @@ function RecentMattersSection() {
   return (
     <Section title={t('recentMatters.title')} menu={menu}>
       {stateOf(recent, recent.isSuccess && items.length === 0) ?? (
-        <ul className={styles.list}>
+        <NavList>
           {items.map((matter) => (
             <li key={matter.id}>
-              <Link
-                to="/folders/$id"
-                params={{ id: String(matter.folderId) }}
-                data-menu-key={String(matter.folderId)}
-                className={styles.entry}
-                aria-current={currentFolder(pathname) === String(matter.folderId) ? 'page' : undefined}
+              <NavEntry
+                link={(props) => <Link to="/folders/$id" params={{ id: String(matter.folderId) }} data-menu-key={String(matter.folderId)} {...props} />}
+                icon={<Icon {...matterIcon} />}
+                current={currentFolder(pathname) === String(matter.folderId)}
               >
-                <Icon {...matterIcon} />
-                <span className={styles.text}>
-                  <MatterLabel matter={matter} />
-                </span>
-              </Link>
+                <MatterLabel matter={matter} />
+              </NavEntry>
             </li>
           ))}
-        </ul>
+        </NavList>
       )}
     </Section>
   )
@@ -385,7 +364,6 @@ function FavoritesSection() {
   }
   const list = useRef<HTMLUListElement>(null)
   const entry = (favorite: S['FavoriteView']) => ({
-    className: styles.entry,
     title: favoriteTooltip(favorite),
     'data-menu-key': String(favorite.id),
     onKeyDown: (event: KeyboardEvent) => {
@@ -411,25 +389,31 @@ function FavoritesSection() {
   return (
     <Section title={t('favorites.mine')} menu={menu}>
       {stateOf(favorites, favorites.isSuccess && items.length === 0) ?? (
-        <ul ref={list} className={styles.list}>
-          {items.map((favorite) => (
-            <li key={favorite.id}>
-              {renaming === favorite.id ? (
-                <FavoriteNameField favorite={favorite} icon={favoriteIcon(favorite)} onDone={(focusLink) => renamed(favorite.id, focusLink)} />
-              ) : favorite.item.type === 'document' ? (
-                <Link to="/doc/$ref" params={{ ref: String(favorite.item.docNumber) }} {...entry(favorite)}>
-                  {favoriteIcon(favorite)}
-                  <span className={styles.text}>{favorite.name}</span>
-                </Link>
-              ) : (
-                <Link to="/folders/$id" params={{ id: String(favorite.item.id) }} {...entry(favorite)}>
-                  {favoriteIcon(favorite)}
-                  <span className={styles.text}>{favorite.name}</span>
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
+        <NavList ref={list}>
+          {items.map((favorite) => {
+            const item = favorite.item
+            return (
+              <li key={favorite.id}>
+                {renaming === favorite.id ? (
+                  <FavoriteNameField favorite={favorite} icon={favoriteIcon(favorite)} onDone={(focusLink) => renamed(favorite.id, focusLink)} />
+                ) : (
+                  <NavEntry
+                    link={(props) =>
+                      item.type === 'document' ? (
+                        <Link to="/doc/$ref" params={{ ref: String(item.docNumber) }} {...entry(favorite)} {...props} />
+                      ) : (
+                        <Link to="/folders/$id" params={{ id: String(item.id) }} {...entry(favorite)} {...props} />
+                      )
+                    }
+                    icon={favoriteIcon(favorite)}
+                  >
+                    {favorite.name}
+                  </NavEntry>
+                )}
+              </li>
+            )
+          })}
+        </NavList>
       )}
     </Section>
   )
@@ -442,28 +426,21 @@ function FavoritesSection() {
 function TrashEntry() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   return (
-    <div className={styles.foot}>
-      <Link to="/trash" className={styles.entry} aria-current={pathname === '/trash' ? 'page' : undefined}>
-        <Icon name="trash" />
-        {t('trash.title')}
-      </Link>
-    </div>
+    <NavEntry link={(props) => <Link to="/trash" {...props} />} icon={<Icon name="trash" />} current={pathname === '/trash'}>
+      {t('trash.title')}
+    </NavEntry>
   )
 }
 
 export function LeftPane() {
   return (
-    <nav className={styles.pane} aria-label={t('pane.label')}>
-      {/* In a box of their own, so the sections' spacing is as it was, and the Trash sits below them; Checked Out to Me
-          stays above them, as it isn't one */}
-      <div className={styles.sections}>
-        <CheckedOutEntry />
-        <RecentSection />
-        <RecentMattersSection />
-        <MyMattersSection />
-        <FavoritesSection />
-      </div>
-      <TrashEntry />
-    </nav>
+    // Checked Out to Me stays above the sections, as it isn't one, and the Trash is the pane's foot
+    <NavPane label={t('pane.label')} foot={<TrashEntry />}>
+      <CheckedOutEntry />
+      <RecentSection />
+      <RecentMattersSection />
+      <MyMattersSection />
+      <FavoritesSection />
+    </NavPane>
   )
 }
