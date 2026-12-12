@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
 import type { components } from '@healdan/api'
-import { Icon, t, type ComboBoxSection } from '@healdan/ui'
-import { fileIcon, matterIcon } from '../kindIcons'
+import { useDebounced } from '@healdan/shell'
+import { fileIcon, Icon, matterIcon, t, type ComboBoxSection } from '@healdan/ui'
 import { matterParts } from '../matterDisplay'
 import { keys } from '../queries'
 import { useApi } from '../services'
@@ -20,16 +19,6 @@ export const SUGGEST_DELAY_MS = 150
 
 /** What a suggestion's option id says it is: `m11` a matter, `d10392` a document, `search` the search itself. */
 export const SEARCH_ID = 'search'
-
-/** The value once it has stayed the same for `delay` milliseconds */
-export function useDebounced<T>(value: T, delay: number): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
-  return settled
-}
 
 /** What the text asks the server to suggest, or nothing: too short, or a # (which goes straight to its document). */
 export function suggestable(text: string): string | undefined {

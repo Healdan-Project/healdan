@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, downloadBy, signIn } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, downloadBy, sessionApi, signIn } from './helpers'
 
 // Healdan Admin's Phase 4 screens end to end (Stage 2 spec 6.1, 7.8, 7.9, 7.13 and 14.1), as the stack's admin. The
 // left pane's Settings group lists Indexing and About after Properties. About shows the version the Dashboard's Server
@@ -67,18 +67,7 @@ const save = () => main().getByRole('button', { name: 'Save', exact: true })
 const toast = (text: string) => expect(admin.getByText(text, { exact: true }).first()).toBeVisible()
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-async function adminApi<T>(method: 'GET' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
-  return admin.evaluate(
-    async ({ method, path, body }) => {
-      const headers: Record<string, string> = method === 'GET' ? {} : { 'X-Healdan-Client': 'web' }
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
-      const answer = await fetch(`/api/v1/admin${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      const text = await answer.text()
-      return { status: answer.status, body: text === '' ? null : JSON.parse(text) }
-    },
-    { method, path, body },
-  )
-}
+const adminApi = <T>(method: 'GET' | 'PUT' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1/admin${path}`, body)
 
 /** The part's level as the run found it: put back at it, or reset when it was at its shipped level then */
 async function putLevelBack() {

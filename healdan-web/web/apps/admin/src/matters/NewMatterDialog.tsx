@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi, useMessageFor } from '@healdan/shell'
-import { Button, Dialog, Icon, SelectField, TextField, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, Dialog, folderIcon, Icon, matterIcon, SelectField, TextField, toast, VisuallyHidden } from '@healdan/ui'
 import { matterHref } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { Problems } from '../forms/Problems'
@@ -357,7 +357,7 @@ function WillContain({ templateId, folderName }: { templateId: number | undefine
         <ul className={styles.tree}>
           <li>
             <span data-node className={styles.node}>
-              <Icon name="briefcase" kind="matter" />
+              <Icon {...matterIcon} />
               <span className={styles.nodeName}>{folderName}</span>
             </span>
             {tree.data.children.length === 0 ? <p className={formStyles.note}>{t('admin.newMatter.emptyTemplate')}</p> : <Nodes nodes={tree.data.children} />}
@@ -374,7 +374,7 @@ function Nodes({ nodes }: { nodes: A['WorkspaceNode'][] }) {
       {nodes.map((node) => (
         <li key={node.id}>
           <span data-node className={styles.node}>
-            <Icon name={node.kind === 'search-folder' ? 'folderSearch' : 'folder'} kind="folder" />
+            <Icon {...folderIcon(node.kind === 'search-folder' ? 'searchFolder' : 'folder')} />
             <span className={styles.nodeName}>
               {node.name}
               {node.kind === 'search-folder' && <VisuallyHidden>{t('admin.newMatter.searchFolder')}</VisuallyHidden>}

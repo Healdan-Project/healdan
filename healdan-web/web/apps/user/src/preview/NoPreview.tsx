@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { Icon, t } from '@healdan/ui'
+import { fileIcon, Icon, t } from '@healdan/ui'
 import { OpenDownload } from '../actions/OpenDownload'
-import { fileIcon } from '../kindIcons'
 import type { components } from '@healdan/api'
 import styles from './preview.module.css'
 

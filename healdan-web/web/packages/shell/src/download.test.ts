@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@healdan/api'
+import { answerFrame, downloadFrames, removeDownloadFrames } from './test/frames'
 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock('@healdan/ui', async (original) => ({ ...(await original<typeof import('@healdan/ui')>()), toast }))
@@ -16,17 +17,10 @@ const FILE = '/api/v1/admin/logs/DMS/file'
 
 beforeEach(() => toast.mockClear())
 
-afterEach(() => {
-  for (const frame of window.document.querySelectorAll('iframe')) frame.remove()
-})
+afterEach(removeDownloadFrames)
 
 /** The frame as it is once the server has answered a page, not a file */
-function answer(text: string): void {
-  const frame = window.document.querySelector('iframe')!
-  Object.defineProperty(frame, 'contentWindow', { configurable: true, value: { location: { href: `http://localhost${FILE}` } } })
-  Object.defineProperty(frame, 'contentDocument', { configurable: true, value: { body: { textContent: text } } })
-  frame.dispatchEvent(new Event('load'))
-}
+const answer = (text: string) => answerFrame(downloadFrames()[0]!, text)
 
 describe('launchDownload, for an app that says refusals its own way', () => {
   it('gives it the problem the server answered in place of the file, and shows no toast', () => {

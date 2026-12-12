@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
-import { createRootRoute, createRoute, createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router'
-import { ErrorPanel, parseSearch, stringifySearch } from '@healdan/shell'
+import { createRootRoute, createRoute, createRouter, type RouterHistory } from '@tanstack/react-router'
+import { parseSearch, RouteError, stringifySearch } from '@healdan/shell'
 import { aboutSearch, ADMIN_BASE, propertiesSearch, routes, searchIndexSearch } from './addresses'
 import { Frame } from './frame/Frame'
 import { AuditView, auditSearch } from './views/AuditView'
@@ -333,23 +332,6 @@ const routeTree = rootRoute.addChildren([
   settingsIndexingRoute,
   settingsAboutRoute,
 ])
-
-/**
- * A view that failed as it drew: the catalogue's short message and Try Again, which asks the server again for what the
- * views show and draws the view anew. Never the error's own text.
- */
-export function RouteError({ error, reset }: ErrorComponentProps) {
-  const queryClient = useQueryClient()
-  return (
-    <ErrorPanel
-      error={error}
-      onRetry={() => {
-        void queryClient.invalidateQueries()
-        reset()
-      }}
-    />
-  )
-}
 
 // The parameters that can repeat, so they come as lists: the Audit Trail's kinds (?kind=document&kind=folder)
 const REPEATED = ['kind']

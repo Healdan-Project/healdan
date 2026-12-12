@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { clientIcon, documentIcon, emailIcon, folderIcon, matterIcon, type KindIcon } from '../kindIcons'
+import { clientIcon, documentIcon, emailIcon, folderIcon, matterIcon, type KindIcon } from '@healdan/ui'
 import { sortColumns, type SortColumn } from '../views/useListing'
 
 /** What the scope picker offers, in the API's own words for `scope` (spec section 4). */

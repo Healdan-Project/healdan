@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { formatCount, formatDate, Icon, type TableColumn, type TableRow } from '@healdan/ui'
+import { clientIcon, formatCount, formatDate, Icon, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
 import type { ClientSort } from './useClientList'
 import styles from './Clients.module.css'
@@ -34,7 +34,7 @@ export function clientColumns(): TableColumn<ClientTableRow>[] {
       width: 104,
       cell: ({ client }) => (
         <span className={styles.number}>
-          <Icon name="building" kind="client" />
+          <Icon {...clientIcon} />
           {client.number}
         </span>
       ),

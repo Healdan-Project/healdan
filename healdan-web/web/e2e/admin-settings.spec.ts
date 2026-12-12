@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, escaped, matterFolders, signIn, specsFolder } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, escaped, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
 
 // Healdan Admin's first Settings pages end to end (Stage 2 spec 6.1, 6.2, 7.3 to 7.6 and 14.1), as the stack's admin.
 // The left pane's Settings group lists Firm, Passwords and Sessions, Email and Documents, and each opens its page. Each
@@ -96,18 +96,7 @@ const toast = (page: Page, text: string) => expect(page.getByText(text, { exact:
 const save = (page: Page) => main(page).getByRole('button', { name: 'Save', exact: true })
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-async function adminApi<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
-  return admin.evaluate(
-    async ({ method, path, body }) => {
-      const headers: Record<string, string> = method === 'GET' ? {} : { 'X-Healdan-Client': 'web' }
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
-      const answer = await fetch(`/api/v1/admin${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      const text = await answer.text()
-      return { status: answer.status, body: text === '' ? null : JSON.parse(text) }
-    },
-    { method, path, body },
-  )
-}
+const adminApi = <T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1/admin${path}`, body)
 
 /** A page's stored settings, as the admin API answers them */
 async function read<T>(page: 'firm' | 'access' | 'documents'): Promise<T> {

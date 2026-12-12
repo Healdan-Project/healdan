@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents, type components } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, toast, toastWithAction, type ToastAction } from '@healdan/ui'
+import { Button, folderIcon, Icon, matterIcon, toast, toastWithAction, type ToastAction } from '@healdan/ui'
 import { reindexHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { ServerLink, useFollow } from '../frame/ServerLink'
@@ -221,11 +221,11 @@ function Editor({ root, kind, matterId, problems }: { root: WorkspaceNode; kind:
           <div className={styles.panelHead}>
             <h2 className={styles.folderName}>
               {isTop && kind === 'matter' ? (
-                <Icon name="briefcase" kind="matter" />
+                <Icon {...matterIcon} />
               ) : isTop ? (
                 <Icon name="template" />
               ) : (
-                <Icon name={node.kind === 'search-folder' ? 'folderSearch' : 'folder'} kind="folder" />
+                <Icon {...folderIcon(node.kind === 'search-folder' ? 'searchFolder' : 'folder')} />
               )}
               <span>{node.name}</span>
             </h2>

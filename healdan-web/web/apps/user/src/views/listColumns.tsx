@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { formatDate, formatDateTime, formatSize, formatVersion, Icon, t, VisuallyHidden, type TableColumn, type TableRow } from '@healdan/ui'
+import { formatDate, formatDateTime, formatSize, formatVersion, Icon, itemIcon, t, VisuallyHidden, type TableColumn, type TableRow } from '@healdan/ui'
 import { computerLabel } from '../actions/checkout'
 import { HoldMarker } from '../actions/HoldMarker'
 import { scopeSorts, type OtherScope } from '../search/scopes'
 import { typeLabel } from '../filters/FiltersPanel'
-import { itemIcon } from '../kindIcons'
 import { DocumentTitle, FolderName } from '../organising/RenameField'
 import type { DocumentListKind, ListKind } from './columnLayouts'
 import { childKey, selectable, sortColumns, type Hit } from './useListing'

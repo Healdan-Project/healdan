@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueryClient } from '@tanstack/react-query'
-import { createRootRoute, createRoute, createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router'
-import { parseSearch, stringifySearch } from '@healdan/shell'
+import { createRootRoute, createRoute, createRouter, type RouterHistory } from '@tanstack/react-router'
+import { parseSearch, RouteError, stringifySearch } from '@healdan/shell'
 import { APP_BASE } from './addresses'
-import { ErrorPanel } from './frame/ErrorPanel'
 import { Frame } from './frame/Frame'
 import { filterSearch, multiFilters, type Filters } from './filters/useFilters'
 import { idFrom } from './queries'
@@ -134,23 +132,6 @@ const trashRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, searchRoute, docRoute, trashRoute])
-
-/**
- * A view that failed as it drew (spec 10.7): the catalogue's short message and Try Again, which asks the server again
- * for what the views show and draws the view anew. Never the error's own text.
- */
-export function RouteError({ error, reset }: ErrorComponentProps) {
-  const queryClient = useQueryClient()
-  return (
-    <ErrorPanel
-      error={error}
-      onRetry={() => {
-        void queryClient.invalidateQueries()
-        reset()
-      }}
-    />
-  )
-}
 
 // The app lives under /app (APP_BASE), served by AppServlet. Only the root context is supported in M6. Addresses carry
 // plain strings (@healdan/shell's parseSearch), and a filter can repeat (?type=pdf&type=word), so those come as lists.

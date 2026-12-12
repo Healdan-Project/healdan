@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, signIn } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, escaped, sessionApi, signIn } from './helpers'
 
 // Healdan Admin's Sign-In end to end (Stage 2 spec 7.1, 7.2 and 14.1), on the sign-in overlay's Keycloak, as the stack's
 // admin. Sign-In is under People in the left pane. Add Provider makes a provider of this run's own from the Authentik
@@ -61,18 +61,7 @@ const fact = (page: Page, term: string) => main(page).locator('dt').filter({ has
 const meStatus = (page: Page) => page.evaluate(() => fetch('/api/v1/me').then((answer) => answer.status))
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-async function adminApi<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
-  return admin.evaluate(
-    async ({ method, path, body }) => {
-      const headers: Record<string, string> = method === 'GET' ? {} : { 'X-Healdan-Client': 'web' }
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
-      const answer = await fetch(`/api/v1/admin${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      const text = await answer.text()
-      return { status: answer.status, body: text === '' ? null : JSON.parse(text) }
-    },
-    { method, path, body },
-  )
-}
+const adminApi = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1/admin${path}`, body)
 
 /**
  * Fetches a routed request, from `url` when given, and gives back the answer. Its cookies stay in the browser context, as

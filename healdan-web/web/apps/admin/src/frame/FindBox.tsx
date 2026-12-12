@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useMessageFor } from '@healdan/shell'
-import { ComboBox, Icon, type ComboBoxSection } from '@healdan/ui'
+import { clientIcon, ComboBox, Icon, matterIcon, type ComboBoxSection } from '@healdan/ui'
 import { clientHref, matterHref, userHref } from '../addresses'
 import { useDebounced } from '../pickers/typing'
 import { useAdminQuery } from '../queries'
@@ -55,7 +55,7 @@ function sectionsOf(answer: A['Found']): { sections: ComboBoxSection[]; byId: Ma
       options: clients.map((client) => {
         byId.set(`c${client.id}`, { kind: 'client', client })
         const label = t('admin.find.client', { number: client.number, name: client.name })
-        return { id: `c${client.id}`, textValue: label, icon: <Icon name="building" kind="client" />, label }
+        return { id: `c${client.id}`, textValue: label, icon: <Icon {...clientIcon} />, label }
       }),
     })
   }
@@ -66,7 +66,7 @@ function sectionsOf(answer: A['Found']): { sections: ComboBoxSection[]; byId: Ma
       options: matters.map((matter) => {
         byId.set(`m${matter.id}`, { kind: 'matter', matter })
         const label = t('matter.label', { number: matter.number, name: matter.name })
-        return { id: `m${matter.id}`, textValue: label, icon: <Icon name="briefcase" kind="matter" />, label, meta: matter.client.name }
+        return { id: `m${matter.id}`, textValue: label, icon: <Icon {...matterIcon} />, label, meta: matter.client.name }
       }),
     })
   }

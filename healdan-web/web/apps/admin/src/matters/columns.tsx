@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
-import { formatCount, formatDate, formatSize, Icon, type TableColumn, type TableRow } from '@healdan/ui'
+import { formatCount, formatDate, formatSize, Icon, matterIcon, type TableColumn, type TableRow } from '@healdan/ui'
 import { t } from '../strings'
 import type { MatterSort } from './useMatterList'
 import styles from './Matters.module.css'
@@ -41,7 +41,7 @@ export function matterColumns(leaveOut: readonly MatterSort[] = []): TableColumn
       width: 104,
       cell: ({ matter }) => (
         <span className={styles.number}>
-          <Icon name="briefcase" kind="matter" />
+          <Icon {...matterIcon} />
           {matter.number}
         </span>
       ),

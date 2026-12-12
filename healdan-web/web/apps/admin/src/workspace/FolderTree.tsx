@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { Icon, MenuItem, Tree, type ItemMenu, type TreeNode } from '@healdan/ui'
+import { folderIcon, Icon, matterIcon, MenuItem, Tree, type ItemMenu, type TreeNode } from '@healdan/ui'
 import { t } from '../strings'
 import { findNode, type WorkspaceNode } from './tree'
 import styles from './Workspace.module.css'
@@ -29,14 +29,14 @@ function NodeLabel({ node, top, kind }: { node: WorkspaceNode; top: boolean; kin
     <>
       {top ? (
         kind === 'matter' ? (
-          <Icon name="briefcase" kind="matter" />
+          <Icon {...matterIcon} />
         ) : (
           <Icon name="template" />
         )
       ) : node.kind === 'search-folder' ? (
-        <Icon name="folderSearch" kind="folder" />
+        <Icon {...folderIcon('searchFolder')} />
       ) : (
-        <Icon name="folder" kind="folder" />
+        <Icon {...folderIcon()} />
       )}
       <span className={styles.nodeName}>{node.name}</span>
       {/* The row's name says so too (its textValue); the lock is what's drawn, as the mockup has it */}

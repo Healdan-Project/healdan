@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useId, type ReactNode } from 'react'
-import { Button, Dialog, formatDateTime, Icon, plural, t } from '@healdan/ui'
-import { fileIcon } from '../kindIcons'
+import { Button, Dialog, fileIcon, formatDateTime, Icon, plural, t } from '@healdan/ui'
 import { computerLabel, type ReleaseTarget } from './checkout'
 import styles from './actions.module.css'
 

@@ -4,17 +4,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { components } from '@healdan/api'
+import { typed, useDebounced } from '@healdan/shell'
 import { PickField } from '@healdan/ui'
 import type { PageOf } from '../pages'
 import { keys } from '../queries'
-import { useDebounced } from '../search/Suggestions'
 import { useApi } from '../services'
 
 type S = components['schemas']
-
-/** People are looked for once the typing pauses, for at most this many characters */
-export const PEOPLE_DELAY_MS = 150
-const PEOPLE_MAX = 100
 
 export interface UserFieldProps {
   label: string
@@ -33,8 +29,9 @@ export interface UserFieldProps {
 export function UserField({ label, required, error, value, onChange }: UserFieldProps) {
   const api = useApi()
   const [text, setText] = useState('')
-  const q = text.trim().slice(0, PEOPLE_MAX).trim()
-  const settled = useDebounced(q, PEOPLE_DELAY_MS)
+  // Once the typing pauses, for at most TYPED_MAX characters, as every people search is (@healdan/shell's typing.ts)
+  const q = typed(text)
+  const settled = useDebounced(q)
   const people = useQuery({
     queryKey: keys.users(settled),
     queryFn: ({ signal }) => api.get<PageOf<S['UserHit']>>('/v1/users', { q: settled }, { signal }),
