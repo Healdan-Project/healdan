@@ -83,7 +83,7 @@ that none is missing. The removal follows those lists:
 |---|---|---|
 | `REDIRECTED`: `/frontend.jsp`, `/mobile.jsp`, `/mobile/*` | the Classic Interface for an administrator; `302` to `/app/` for anyone else | `302` to `/app/` for everyone, signed in or not (the app sends a signed-out person to sign in) (call) |
 | `CLOSED`: `/frontend/*`, `/data/*`, `/wk-event`, `/upload`, `/uploadresource`, `/thumbnail`, `/convertpdf/*`, `/download-attachment`, `/zip-export`, `/stat`, `/log`, `/avatar`, `/legal`, `/dashletcontent`, `/echo`, `/sessions/*`, the JSP fragments | served to an administrator; `403` for anyone else | `404` for everyone, signed in or not |
-| `/setup`, `/setup.jsp`, `/setup/*` | `403` (the container never runs the wizard) | `404` |
+| `/setup`, `/setup.jsp`, `/setup/*` | `403`, from Tomcat's rewrite valve (`docker/rewrite.config`), before the web app | `404`: the valve's rule goes and the filter answers |
 | `/download-ticket`, `/prev/*` (the shared link's page and the viewer) | open: a ticket's download and its page | `404`. Tickets were dropped for good (owner, 2026-12-11) |
 | `/login.jsp`, `/index.jsp`, `/` | redirect to `/signin/` or on to the landing page | the same redirects, from Healdan's code, as the JSP files no longer ship (§6.4) |
 | `/display`, `/display/*`, `/download`, `/download/*` | old links and the downloads LogicalDOC's emails link to | unchanged |
@@ -153,8 +153,8 @@ Decided before this design, and listed so nothing is a surprise:
 - With the zip unused, the module's antrun step, which fails without GWT output, has to be skipped or made harmless
   for the module in every build. Today CI skips antrun for every module and so can't build plugin zips; the builder
   finds the least upstream edit that lets the other modules' antrun steps run.
-- `gwt-servlet` and anything else only the GWT services needed at runtime leave the WAR too. They stay on the
-  compile classpath (`provided`).
+- `gwt-servlet` and `gwt-servlet-jakarta`, which `logicaldoc-webapp/pom.xml` holds at compile scope, leave the WAR
+  too, by becoming `provided` there.
 - `logicaldoc-gui`'s `plugin.xml` declared `Feature` extensions (`f5`, `f11`, `f22`, `f24`, `f25` and more). The
   builder checks nothing on the server reads `Feature_<n>` for them (Healdan's rules never rely on features), and
   names any that does in the plan.
@@ -180,8 +180,9 @@ Upstream's Java in `logicaldoc-webapp` is not deleted or excluded: it compiles a
   hold until the `404`s are proven on a running stack, and then go: each edited file returns to upstream's, and
   Healdan's added files (`HealdanRpcChecks`, `HealdanImports`, `HealdanEventDelivery` and the fourth) are deleted
   with their tests. An edit that protects data on a route that still exists (`/download`, `/display`) stays. The
-  one exception to the timing is an edit that pairs with a GUI file §6.5 reverts (`SystemServiceImpl.searchApiCalls`
-  with the `SystemService` interface), which reverts with it so the module still compiles.
+  one exception to the timing is an edit that pairs with a GUI file §6.5 reverts (`SystemServiceImpl`'s `startTask`
+  and `stopTask`, which match the `throws ServerException` Healdan added to the `SystemService` interface), which
+  reverts with it so the module still compiles.
 - Spring Security's configuration and `urlrewrite.xml` lose their entries for addresses that no longer exist, only
   where leaving them would break a start or a redirect. Otherwise they stay as upstream's.
 
@@ -199,9 +200,10 @@ Upstream's Java in `logicaldoc-webapp` is not deleted or excluded: it compiles a
   API already maps.
 - `healdan-core`, `healdan-api`, `healdan-storage` and `healdan-web` drop their Maven dependency on
   `logicaldoc-gui`. A source check (§8.3) keeps it that way.
-- `ClassicGateFilter` and its test go: there is nothing left to gate. `ClassicAddresses` becomes the list §5.1's
-  filter and test read.
-- `RetiredSignInRoutesFilter` and `LoginLandingFilter` stay, widened as §6.4 needs.
+- `ClassicGateFilter`, `ClassicAddresses` and their tests go: there is nothing left to gate, and
+  `GoneServicesFilter` and its test hold §5.1's list.
+- `LoginLandingFilter` stays, widened as §6.4 needs. `RetiredSignInRoutesFilter` goes if `GoneServicesFilter`'s
+  list covers its four addresses.
 - Seed steps that only arranged the Classic Interface's menus (`DashboardMenusSeed`, `DetailsMenuSeed`,
   `hide-dropbox` and the like) are unchanged, as a shipped step never changes. They keep running on a fresh
   database and change rows nothing reads.
@@ -230,16 +232,18 @@ The zip supplied a few files Healdan still relies on. Each gets a replacement in
 - `docs/reference/upstream-edits.md` and each spec's list of GUI edits are marked as reverted by this work, and the
   `UPSTREAM_TESTS` entries that cover only reverted edits leave the workflow.
 - `check-fontawesome-icons.py` only guards the GUI. It leaves `build` and the repository, with its mentions in the
-  `CLAUDE.md` files and the Developer Guide.
+  `CLAUDE.md` files, the `upstream-sync` skill, the Developer Guide and `test_site_build.py`.
+- Restoring upstream's files brings back what Healdan took out of them: LogicalDOC's hosts (`GUIBranding`,
+  `releasecheck.jsp`), links to its docs, and Font Awesome Pro icons. None of it ships or runs any more, so
+  `check-logicaldoc-hosts.py` and `check-logicaldoc-doc-links.py` skip `logicaldoc-gui`, as they skip the other
+  folders the build leaves out, and §8.1's WAR test is what proves the folder doesn't ship.
 
 ## 7. Existing installs
 
 - **Nothing to do by hand.** Taking the new image is the whole upgrade.
-- The repository volume keeps what the GUI plugin left: its folder and install marker under the plugins folder, and
-  any keys and loggers it wrote. Nothing removes them and nothing reads them, as after #385.
-- The start-up tool installs CE's plugins found in the WAR. With the GUI's `plugin.xml` gone it plans one plugin
-  fewer; the builder checks `PluginRegistry` starts cleanly when an installed plugin's jar is missing, and that no
-  warning repeats.
+- The GUI plugin has no plugin class, so it never had an install marker, and the start-up tool only installs the
+  `*-plugin.jar` files it finds in the WAR. An install keeps at most a leftover folder under the repository
+  volume's plugins folder, which nothing reads and nothing warns about.
 - `ConfigPlan.REPLACED_DEFAULTS`' `cachecontrol` entry existed for the GWT loaders. It stays, as existing installs
   still carry the old value, unless the builder finds the key itself is now unread.
 - `ui.start`, the Classic Interface's menu rows and ACLs, saved grid layouts and other per-user GUI settings stay in
