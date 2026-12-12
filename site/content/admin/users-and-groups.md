@@ -5,8 +5,7 @@ weight: 5
 
 The people who sign in to Healdan, and the groups that give them access, are managed in
 [the Admin app](../the-admin-app/): **Users** and **Groups** are under **People** in its left pane, at `/admin/users`
-and `/admin/groups`. Only administrators see them. A few things are still done in the Classic Interface: see
-[In the Classic Interface](#in-the-classic-interface).
+and `/admin/groups`. Only administrators see them.
 
 A *person* here is an account that signs in: an ordinary account or a read-only one, enabled or disabled. System
 accounts, such as `_system`, which runs Healdan's own jobs, aren't people: they aren't listed or counted, and nothing
@@ -37,7 +36,7 @@ there are beside the title, such as "12 People". **New User**, beside the title,
 | Username | what they sign in with, which never changes |
 | Groups | the groups they're in, but Everyone, which every account but a read-only one is in, and their [personal group](#personal-groups) |
 | Signs In With | **Password**, or the name of the [sign-in provider](../sign-in/) their account is linked to |
-| Status | **Active**; **Disabled**, an account that can't sign in until it's enabled; or **Blocked**, an account whose username [the sign-in throttle](../healdan-settings/#the-sign-in-throttle) has blocked after too many wrong passwords. A disabled account is **Disabled**, blocked or not. Their page says when a block ends |
+| Status | **Active**; **Disabled**, an account that can't sign in until it's enabled; or **Blocked**, an account whose username [the sign-in throttle](../settings/passwords-and-sessions/#the-sign-in-throttle) has blocked after too many wrong passwords. A disabled account is **Disabled**, blocked or not. Their page says when a block ends |
 | Last Sign-In | when Healdan last opened a session for them, or **Never** |
 | Devices | how many [devices](#devices) are signed in as them |
 
@@ -157,7 +156,8 @@ person signs it in again whenever they're ready. Their other devices stay signed
 - **Their check-outs:** each document they have checked out, the latest first, with its **Doc #**, its title, its
   **Version** and its matter, which opens the matter's page, **Since** when, and, when one of their computers holds it,
   that **Computer** and its **App**, so you can tell them where to check it in. Documents they've only locked aren't
-  listed: the Classic Interface's **Locked documents** report has those (see [Reports](../system/reports/)).
+  listed: such a document shows a padlock in the User app, where you unlock it (see the User Guide's
+  [Locking a Document](../../user/documents/locking-a-document/#unlocking)).
   **Release**, beside one, asks first, saying that what they haven't saved to Healdan is lost, and that the computer
   holding it can't save to it again, then ends the check-out, as the person's own **Release** in the User app does.
   The release is recorded in the document's history. Everyone's check-outs are on
@@ -284,7 +284,7 @@ Sign-In page's [Unlinking](../sign-in/#unlinking).
 
 **Sign Out Everywhere** signs the person out of everything at once, after asking, "Sign Ann Lee Out Everywhere?":
 every device signed in as them is signed out, and every session they opened is closed, however it was opened: the web
-page's, the Classic Interface's or a device's, and one they opened in another account's name,
+page's or a device's, and one they opened in another account's name,
 as an [allowed impersonator](../../user/getting-started/your-profile-and-password/#allowed-impersonators). Each app and
 device is signed out at its next request. Healdan then says what it did, as "Signed Ann Lee out: 2 sessions closed, 1
 device signed out", or "Ann Lee was signed in nowhere".
@@ -304,7 +304,7 @@ While a person is **Blocked**, after too many wrong passwords under their userna
 sign in again now, rather than when the block ends of itself, and asks nothing first. It clears only the wrong
 passwords counted against their username: a network address blocked for too many failed sign-ins stays blocked, as
 others may share it. A new password, by [Reset Password](#reset-password) or any other way, lifts the block too. See
-[The Sign-In Throttle](../healdan-settings/#the-sign-in-throttle).
+[The Sign-In Throttle](../settings/passwords-and-sessions/#the-sign-in-throttle).
 
 ## Disable and Enable
 
@@ -509,8 +509,8 @@ LogicalDOC has no group of every user, so Healdan adds one, **Everyone**, on its
 
 A read-only account can read documents but never change one. It's always in its own group and `guest`, and in no
 other: Healdan keeps it in `guest`, refuses to take it out, and refuses to add it to any other group, Everyone
-included. The Admin app makes no read-only account, and doesn't change an account's kind: the Classic Interface makes
-them. In a matter or a template, `guest` and read-only people can't be given more than Read Only: see
+included. Healdan makes no read-only account, and doesn't change an account's kind: an install may have some that
+LogicalDOC made. In a matter or a template, `guest` and read-only people can't be given more than Read Only: see
 [Permissions](../permissions/#the-rules-it-keeps).
 
 ### Personal Groups
@@ -546,18 +546,3 @@ Healdan records each change made here, with who made it, when and from where:
 A change that changes nothing, such as saving someone's groups as they were, isn't recorded. The
 [Audit Trail](../monitoring/audit-trail/) lists these changes, and a person's **Activity** tab those about them and
 those they made.
-
-## In the Classic Interface
-
-The Classic Interface's **Administration → Access Control** still has:
-
-- **Security:** the password rules, the session and cookie options, **Alert login from new device**, and the **Menus**
-  tab, which gives each group its menus in the Classic Interface (see
-  [Giving a Settings Screen to Others](../system/#giving-a-settings-screen-to-others)).
-- **Read-only accounts:** they're made in its **Users**. The Admin app makes ordinary accounts only.
-- **Deleting an account:** its **Users** still deletes one, LogicalDOC's way, which signs out its devices but leaves
-  their check-outs held and their matters owned by an account that's gone. Use [Delete](#delete) instead.
-- **A password of your choosing:** its user editor sets one. The Admin app gives only temporary ones.
-
-Everyone signed in to the web page is listed on the **Sessions** tab of
-[System Information](../system/system-information/).

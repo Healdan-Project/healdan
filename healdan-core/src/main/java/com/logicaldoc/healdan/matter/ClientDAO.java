@@ -41,10 +41,4 @@ public interface ClientDAO extends PersistentObjectDAO<Client> {
 	 * @throws PersistenceException error at data layer
 	 */
 	public long maxNumber() throws PersistenceException;
-
-	/**
-	 * @return all the clients, lowest number first
-	 * @throws PersistenceException error at data layer
-	 */
-	public List<Client> findAllByNumber() throws PersistenceException;
 }

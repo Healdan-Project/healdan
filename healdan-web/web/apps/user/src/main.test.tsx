@@ -105,7 +105,8 @@ describe('Starting the app', () => {
       })
     }
 
-    const classic = () => screen.getByRole('link', { name: 'Classic Interface (for administrators)' })
+    /** The page's links, by their words: the secure address's at most, as the Classic Interface's is gone */
+    const links = () => screen.queryAllByRole('link').map((link) => link.textContent)
 
     it('offers the same page at the secure address, which it shows, asking only the public GET /v1/server, without the session', async () => {
       const fetch = server(info('https://healdan.example'))
@@ -116,7 +117,7 @@ describe('Starting the app', () => {
       expect(open.getAttribute('href')).toBe('https://healdan.example/app/doc/48?sel=48#versions')
       expect(screen.getByText('https://healdan.example/app/doc/48?sel=48#versions')).toBeTruthy()
       expect(screen.queryByText(/Contact your administrator/)).toBeNull()
-      expect(classic().getAttribute('href')).toBe('/frontend.jsp')
+      expect(links()).toEqual(['Open the Secure Address'])
       expect(screen.queryByRole('banner')).toBeNull()
       expect(fetch).toHaveBeenCalled()
       for (const [input, init] of fetch.mock.calls) {
@@ -143,8 +144,7 @@ describe('Starting the app', () => {
         server(answer)
         await startInsecure()
         expect(await screen.findByText("Contact your administrator for Healdan's secure address, which starts with https://.")).toBeTruthy()
-        expect(screen.queryByRole('link', { name: 'Open the Secure Address' })).toBeNull()
-        expect(classic().getAttribute('href')).toBe('/frontend.jsp')
+        expect(links()).toEqual([])
         await expectNoAxeViolations(root!)
       })
     }
@@ -155,7 +155,7 @@ describe('Starting the app', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
       expect(screen.queryByRole('link', { name: 'Open the Secure Address' })).toBeNull()
       expect(screen.queryByText(/Contact your administrator/)).toBeNull()
-      expect(classic()).toBeTruthy()
+      expect(links()).toEqual([])
     })
   })
 })

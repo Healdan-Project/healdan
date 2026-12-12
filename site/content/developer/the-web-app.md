@@ -49,7 +49,8 @@ cookie belongs to a host name, not a port, so the dev server's page on the same 
 `localhost` isn't, as that's another host name. The dev server sends `/api` and `/signin` to the stack. The API's web-session route refuses a request whose `Origin` isn't the
 server's own, so the dev server rewrites `Origin` to the stack's address. The app's own **Sign In**, after a sign-out,
 reloads the dev server's page, which only the stack's `AppServlet` would send to the sign-in page: sign in at the stack
-again. Pages the app links to that the proxy doesn't pass, such as the Classic Interface, are on the stack's address.
+again. Pages the app links to that the proxy doesn't pass, such as the Admin app from the User app's dev server, are on
+the stack's address.
 
 The Admin app's dev server works the same way: run `npm run dev` in `apps/admin` and open `/admin/` at the address it
 prints. It sends `/app` and `/signin` to the stack too. The sign-in page's own, in `apps/signin`, serves `/signin/` and
@@ -80,16 +81,15 @@ web-session route needs it, so at a plain `http://` address off the machine ever
 itself, with a plain `fetch` and no credentials (a public route, which the web-session rule never reaches), for
 `secureAddress`, and with an `https://` one (`secureAddressOf` checks the scheme) offers **Open the Secure Address**,
 that address with the page's path, query and fragment, shown under the button; with none, a failure or anything but
-`https://`, it asks the person to get the address from their administrator. A small link, **Classic Interface (for
-administrators)**, goes to `/frontend.jsp`. The Admin app's `main.tsx` does the same. Nothing that runs as the app loads may need a secure context either: a
-drag's page token (`organising/rows.ts`) is made with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at
-a secure address.
+`https://`, it asks the person to get the address from their administrator. The Admin app's `main.tsx` does the same.
+Nothing that runs as the app loads may need a secure context either: a drag's page token (`organising/rows.ts`) is made
+with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at a secure address.
 
 ## The Sign-In Page
 
 `apps/signin` (`@healdan/signin`) is Healdan's own sign-in page, a third app beside the User app and the Admin app, at
-`/signin/`. Every way into Healdan comes to it: the two apps when signed out, the Classic Interface while
-administrators still use it, old links, M4's refused provider sign-ins and the link in a reset email. The design is
+`/signin/`. Every way into Healdan comes to it: the two apps when signed out, old links, M4's refused provider sign-ins
+and the link in a reset email. The design is
 `docs/superpowers/specs/2026-12-06-sign-in-page-design.md`.
 
 - **Its source** is Vite and React, with `@healdan/ui`'s components, tokens and catalogue, `@healdan/api`'s types and
@@ -115,8 +115,8 @@ administrators still use it, old links, M4's refused provider sign-ins and the l
   when the password has to change, and forgets it on **Cancel**, on leaving and once signed in. Nothing goes to the
   browser's storage, and a link's token, which is in the address's `#` fragment, is cleaned from the address once
   read.
-- **An address that isn't secure** draws only `InsecureAddress`, with no form and no link to the Classic Interface,
-  as the apps do (see [A Secure Address Only](#a-secure-address-only)).
+- **An address that isn't secure** draws only `InsecureAddress`, with no form, as the apps do (see [A Secure Address
+  Only](#a-secure-address-only)).
 
 ## The Admin App
 
@@ -160,8 +160,8 @@ At an `/admin` address the server answers someone who isn't an administrator wit
 `NoAdminAccess` there, "You don't have access to Healdan Admin.", with **Open Healdan**, a link to `/app/`: it asks the
 server nothing, at a secure address or not.
 
-The way in is the User app's person menu (`apps/user/src/frame/PersonMenu.tsx`): **Admin**, a link to `/admin/` just
-before **Classic Interface**, offered when `useMe()` says `admin`. It's a link and no more, so none of the Admin app's
+The way in is the User app's person menu (`apps/user/src/frame/PersonMenu.tsx`): **Admin**, a link to `/admin/`, just
+before **Sign Out**, offered when `useMe()` says `admin`. It's a link and no more, so none of the Admin app's
 code is in the User app's build, and only the server decides who gets in.
 
 An administrator's **Reindex**, on the User app's right-click menus, is the one place the User app calls admin routes
@@ -182,7 +182,7 @@ takes Esc first).
 - **The top bar** has the mark, **Healdan** and the **Admin** tag, which link to the Dashboard; the find; the shell's
   `HelpMenu`, whose guide is `ADMIN_GUIDE`, the Admin Guide's [The Admin App](../../admin/the-admin-app/) (moving
   that page breaks Help's link); and the shell's `PersonMenu`, with one item of the Admin app's own, **Open
-  Healdan**, a link to `/app/`, just before **Classic Interface**, as the User app's has **Admin** there. The shell's
+  Healdan**, a link to `/app/`, just before **Sign Out**, as the User app's has **Admin** there. The shell's
   menu has **Change Password…** in both apps, after the app's own first items, for an account with `hasPassword`: the
   shell's `ChangePassword` dialog (`POST /v1/me/password`), whose field refusals go under their fields in the
   server's words and anything else, a `429` included, at its top; on success it makes `shellKeys.devices` stale, as
@@ -203,8 +203,7 @@ takes Esc first).
 Storage, Search and Monitoring), each a heading from the catalogue and its `NavItem`s. A group with no items isn't
 drawn, so the pane shows only the groups a shipped screen is in: Firm, with Clients, Matters and Workspace Templates;
 People, with Users and Groups; Storage, with Stores and Backends; Search, with Search Index; and Monitoring, with
-Errors, Server Log, Audit Trail and Background Jobs, so far. **Classic Interface** is at the pane's foot, apart from
-`NAV`. A screen joins when its phase ships:
+Errors, Server Log, Audit Trail and Background Jobs, so far. A screen joins when its phase ships:
 
 1. Write the view in `views/`. Take its data through `useAdminQuery` (below), and its pieces from `@healdan/ui`.
 2. Give it a route in `router.tsx`, a child of the root, at its path in `addresses.ts`' `routes`.
@@ -219,19 +218,13 @@ Errors, Server Log, Audit Trail and Background Jobs, so far. **Classic Interface
    Errors). `aria-current="page"` marks
    the open entry:
    the Dashboard at `/` only, and any other at its address and the pages under it.
-4. Point what led to the Classic Interface at it: the Dashboard's links, which the server gives (`AttentionItem.link`
-   and `HealthTile.link`, from `healdan-core`'s `DashboardService.Screen`, `/frontend.jsp` until the screen ships; Phase
-   2 gave Clients, Matters and Workspace Templates theirs, which no row or tile links to yet, Phase 3 Stores, which
-   stuck files link to, and Backends, which a backend that can't be reached, a disk nearly full and the Storage Backends
-   and Disk tiles link to, Phase 4 Users, which none links to yet, and Phase 5 Errors, which the unresolved errors link
-   to, Server Log, which the Server, Database and Memory tiles link to, Audit Trail, and Background Jobs, which the
-   previews given up on, a job that failed or is overdue, and the Previews and Background Jobs tiles link to), and the
-   find's `DESTINATIONS`. The Dashboard's
-   rows and tiles draw their links with `frame/ServerLink.tsx`: a plain click on a link to one of the app's own
-   addresses (`appAddressOf`) opens it with the router, without a page load, and the Classic Interface, another origin,
-   a click with a modifier or another button and a link with a `target` stay the browser's. An attention row's link
-   takes its label from `NAV` by its path (`linkLabel`, through `screenAt`: the screen's name, **Classic Interface** for
-   `/frontend.jsp`, or **Open**), so it follows by itself.
+4. Point what should lead to it at it: the Dashboard's links, which the server gives (`AttentionItem.link` and
+   `HealthTile.link`, from `healdan-core`'s `DashboardService.Screen`, null for an item or tile with no screen, as
+   the disk's while storage backends are off), and the find's `DESTINATIONS`. The Dashboard's rows and tiles draw
+   their links with `frame/ServerLink.tsx`: a plain click on a link to one of the app's own addresses
+   (`appAddressOf`) opens it with the router, without a page load, and another of the server's pages, a click with a
+   modifier or another button and a link with a `target` stay the browser's. An attention row's link takes its label
+   from `NAV` by its path (`linkLabel`, through `screenAt`: the screen's name, or **Open**), so it follows by itself.
 5. Add its words to the app's catalogue, and test it with `renderApp`, the fake API and `expectNoAxeViolations`.
 
 ### Asking the Server
@@ -281,8 +274,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   `message` of a problem a check found, `MatterProblem` or `TemplateProblem`), drawn as text; otherwise the catalogue's
   message for the problem's code. A `422 validation` names its fields, which the form shows beside them, in the
   catalogue's words for each code (the shell's `fieldErrors`). The one exception is a Settings page's `422` and
-  **Raise…**'s: each field's `detail` is a rule's sentence Healdan's settings services write to be shown beside it, as
-  the Classic Interface's tab shows them, so it's shown there, as text (`settings/checks.ts`' `fieldSentences`); a
+  **Raise…**'s: each field's `detail` is a rule's sentence Healdan's settings services write to be shown beside it,
+  so it's shown there, as text (`settings/checks.ts`' `fieldSentences`); a
   field the page draws no place for (one `SettingsPage` never asks `error` of while it draws) has its sentence above
   **Save**, as an alert, and a live region says the save was refused. Nothing
   else the server says is shown, and an ordinary `Error`'s message never is. `forms/Refusal.tsx`

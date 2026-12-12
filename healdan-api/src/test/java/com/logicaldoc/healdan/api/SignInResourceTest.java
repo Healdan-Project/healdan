@@ -63,8 +63,6 @@ public class SignInResourceTest extends ApiTestCase {
 
 	private static final String CALLBACK = BASE + "/api/signin/fake/callback";
 
-	private static final String FRONTEND = BASE + "/frontend.jsp";
-
 	private static final String APP = BASE + "/app/";
 
 	private static final String SERVER_URL = "server.url";
@@ -298,20 +296,21 @@ public class SignInResourceTest extends ApiTestCase {
 			assertEquals(requested, APP, landing(requested));
 	}
 
+	// Start In went with the Classic Interface (its removal spec section 5.3): a value an install still has is unread,
+	// so everyone lands in the app, an administrator too
 	@Test
-	public void testLandsWhereStartInSays() throws Exception {
+	public void testLandsInTheApp() throws Exception {
 		ApiResponse plain = signIn("fake", new MockHttpSession());
 		assertEquals(APP, plain.header("Location"));
 
-		// The Classic Interface is for administrators only (user app gaps spec 10.4): jane isn't one
-		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
+		HealdanSettings.get().set("ui.start", "classic");
 		assertEquals(APP, signIn("fake", new MockHttpSession()).header("Location"));
 		assertEquals(BASE + "/app/doc/5", landing("/app/doc/5"));
 
 		User admin = UserDAO.get().findById(jane.getId(), true);
 		admin.addGroup(GroupDAO.get().findByName(Group.GROUP_ADMIN, Tenant.DEFAULT_ID));
 		UserDAO.get().store(admin);
-		assertEquals(FRONTEND, signIn("fake", new MockHttpSession()).header("Location"));
+		assertEquals(APP, signIn("fake", new MockHttpSession()).header("Location"));
 	}
 
 	/*

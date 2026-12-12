@@ -56,7 +56,7 @@ recreating the containers and rebuilding the image.
 ## Settings Without a Screen
 
 A few settings have no screen. They're in the configuration volume's `context.properties`. The pages that need one
-say so, such as [the sign-in throttle](../../admin/healdan-settings/#changing-the-limits).
+say so, such as [the sign-in throttle](../../admin/settings/passwords-and-sessions/#changing-the-limits).
 
 Stop the app before you change the file, and start it again afterwards: while the app runs, a settings screen that
 saves rewrites the whole file from what the app read when it started. From the folder with Healdan's

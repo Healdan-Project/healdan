@@ -23,9 +23,9 @@ export interface NavigationButton {
 
 /**
  * The top bar (spec 7.1): Healdan's mark, Healdan and an Admin tag, which go to the Dashboard; the find; Help and the
- * person's menu, which has Open Healdan, the way back to the User app, just before Classic Interface, as the User app's
- * has Admin there (changed after the first version: #342), and the shell's Change Password…, after which the person's own
- * page and its devices are asked for again, as the change signed those out. In a narrow window it starts with the button
+ * person's menu, which has Open Healdan, the way back to the User app, just before Sign Out, as the User app's has Admin
+ * there (changed after the first version: #342), and the shell's Change Password…, after which the person's own page and
+ * its devices are asked for again, as the change signed those out. In a narrow window it starts with the button
  * behind which the left pane folds away.
  */
 export function TopBar({ navigation }: { navigation?: NavigationButton }) {
@@ -48,7 +48,6 @@ export function TopBar({ navigation }: { navigation?: NavigationButton }) {
       <div className={`${styles.right} ${styles.controls}`}>
         <HelpMenu guide={ADMIN_GUIDE} label={t('admin.help.guide')} />
         <PersonMenu
-          admin
           otherApp={
             <MenuItem id="openHealdan" icon="arrowUpRight" href="/app/">
               {t('admin.frame.openHealdan')}

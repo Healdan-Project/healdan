@@ -223,7 +223,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 		options.addSubclass("Pleadings", " Briefs ", admin);
 
-		assertEquals(List.of("Motions", "Briefs"), ProfileSchema.get().subclassOptions("Pleadings"));
+		assertEquals(List.of("Motions", "Briefs"), subclassOptions("Pleadings"));
 		assertEquals(List.of("subclass.added subclass Briefs {\"class\":{\"before\":null,\"after\":\"Pleadings\"},"
 				+ "\"name\":{\"before\":null,\"after\":\"Briefs\"}}"), events());
 	}
@@ -234,7 +234,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		NameTaken added = assertThrows(NameTaken.class, () -> options.addSubclass("Pleadings", " sub1 ", admin));
 		assertTrue(added.getMessage(), added.getMessage().contains("Letters"));
 		assertThrows(NameTaken.class, () -> options.renameSubclass("Pleadings", "Motions", "SUB2", admin));
-		assertEquals(List.of("Motions"), ProfileSchema.get().subclassOptions("Pleadings"));
+		assertEquals(List.of("Motions"), subclassOptions("Pleadings"));
 		assertEquals(List.of(), events());
 	}
 
@@ -253,7 +253,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 		options.renameClass("Letters", "LETTERS", admin);
 		assertEquals(List.of("Docs", "LETTERS", "Pleadings"), ProfileSchema.get().classOptions());
-		assertEquals(List.of("Sub1", "Sub2"), ProfileSchema.get().subclassOptions("LETTERS"));
+		assertEquals(List.of("Sub1", "Sub2"), subclassOptions("LETTERS"));
 		assertEquals(1, events().size());
 	}
 
@@ -278,14 +278,14 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals("Letters", text(reload(filed), CLASS));
 		assertEquals("Letters", text(reload(lettersFolder), CLASS));
 		assertTrue(ProfileSchema.get().classOptions().contains("Letters"));
-		assertEquals(List.of("Sub1", "Sub2"), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Sub1", "Sub2"), subclassOptions("Letters"));
 
 		options.renameClass("Letters", " Mail ", admin);
 
 		// Read as the User app's lists read them, straight after
 		assertEquals(List.of("Docs", "Mail", "Pleadings"), ProfileSchema.get().classOptions());
-		assertEquals(List.of("Sub1", "Sub2"), ProfileSchema.get().subclassOptions("Mail"));
-		assertEquals(List.of(), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Sub1", "Sub2"), subclassOptions("Mail"));
+		assertEquals(List.of(), subclassOptions("Letters"));
 		assertEquals("Mail", text(reload(filed), CLASS));
 		assertEquals("Mail", text(reload(local), CLASS));
 		assertEquals("Sub1", text(reload(local), SUBCLASS));
@@ -385,7 +385,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 				"select ld_stringvalue from ld_document_ext where ld_docid = ? and ld_name = 'docsubclass'",
 				String.class, doc.getId()));
 		assertEquals("Replies", SearchFolderRuleDAO.get().find(search.getId()).orElseThrow().docSubclass());
-		assertEquals(List.of("Replies", "Sub2"), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Replies", "Sub2"), subclassOptions("Letters"));
 		assertEquals(List.of("subclass.renamed subclass Replies {\"class\":{\"before\":null,\"after\":\"Letters\"},"
 				+ "\"documents\":{\"before\":null,\"after\":\"1\"},\"folders\":{\"before\":null,\"after\":\"0\"},"
 				+ "\"inTrash\":{\"before\":null,\"after\":\"0\"},\"name\":{\"before\":\"Sub1\",\"after\":\"Replies\"},"
@@ -407,7 +407,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 		ClassOptions.beforeCommit = null;
 		assertEquals(List.of("Docs", "Letters", "Pleadings"), ProfileSchema.get().classOptions());
-		assertEquals(List.of("Sub1", "Sub2"), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Sub1", "Sub2"), subclassOptions("Letters"));
 		assertEquals("Letters", text(reload(local), CLASS));
 		assertEquals("Letters", text(reload(template), CLASS));
 		assertEquals("Letters", SearchFolderRuleDAO.get().find(search.getId()).orElseThrow().docClass());
@@ -842,7 +842,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(new WordUse(0, 0, 0, 1), refused.use());
 		assertEquals("Subclass Sub2 of Class Letters can't be removed: 1 item in the Trash holds it.",
 				refused.getMessage());
-		assertEquals(List.of("Sub1", "Sub2"), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Sub1", "Sub2"), subclassOptions("Letters"));
 
 		options.renameSubclass("Letters", "Sub2", "Replies", admin);
 		documentDao.restore(trashed.getId(), correspondence.getId(), documentHistory(admin));
@@ -857,7 +857,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		options.removeClass("Pleadings", admin);
 
 		assertEquals(List.of("Docs", "Letters"), ProfileSchema.get().classOptions());
-		assertEquals(List.of(), ProfileSchema.get().subclassOptions("Pleadings"));
+		assertEquals(List.of(), subclassOptions("Pleadings"));
 		assertEquals(Long.valueOf(0), jdbc.queryForObject(
 				"select count(*) from ld_extoption where ld_deleted = 0 and (ld_value = 'Pleadings' or ld_category = 'Pleadings')",
 				Long.class));
@@ -867,7 +867,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		// The name can be added again
 		options.addClass("Pleadings", admin);
 		options.removeSubclass("Letters", "Sub2", admin);
-		assertEquals(List.of("Sub1"), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Sub1"), subclassOptions("Letters"));
 		assertEquals(3, events().size());
 	}
 
@@ -879,7 +879,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		options.orderSubclasses("Letters", List.of("Sub2", "Sub1"), admin);
 
 		assertEquals(List.of("Pleadings", "Docs", "Letters"), ProfileSchema.get().classOptions());
-		assertEquals(List.of("Sub2", "Sub1"), ProfileSchema.get().subclassOptions("Letters"));
+		assertEquals(List.of("Sub2", "Sub1"), subclassOptions("Letters"));
 		assertEquals(List.of(0, 1, 2), options.classes().stream().map(ClassRow::position).toList());
 		assertEquals(List.of(
 				"class.reordered class null {\"order\":{\"before\":\"Docs, Letters, Pleadings\",\"after\":\"Pleadings, Docs, Letters\"}}",
@@ -922,6 +922,14 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 	 *
 	 * @return what the write returned
 	 */
+	/** @return the Subclass options that belong to that Class, in their order */
+	private static List<String> subclassOptions(String docClass) throws Exception {
+		Attribute attribute = ProfileSchema.get().template().getAttribute(HealdanConstants.ATTR_DOCSUBCLASS);
+		return AttributeOptionDAO.get()
+				.findByAttributeAndCategory(attribute.getSetId(), HealdanConstants.ATTR_DOCSUBCLASS, docClass).stream()
+				.map(AttributeOption::getValue).toList();
+	}
+
 	private <T> T behindARename(java.util.concurrent.Callable<T> write) throws Exception {
 		CountDownLatch held = new CountDownLatch(1);
 		CountDownLatch go = new CountDownLatch(1);

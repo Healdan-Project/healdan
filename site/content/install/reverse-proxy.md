@@ -25,18 +25,17 @@ Whichever proxy you use:
   removes `Sec-Fetch-Site` makes Healdan answer each request as if no one were signed in, so the app says "You've been
   signed out." and does it again after every sign-in. A proxy that rewrites `Origin`, so it isn't `LOGICALDOC_PUBLIC_URL`
   or the address the browser used, makes the app say "Healdan refused that from this page", and signs nobody out.
-- **HTTPS for the User and Admin apps.** Browsers send `Sec-Fetch-Site` only to an `https://` address, or to the
-  machine they run on, so the User app and the Admin app need the proxy's HTTPS. Opened at a plain `http://` address
-  from another machine, the User app, and the Admin app for an administrator opening `/admin/`, show a page saying
-  they need a secure address, with a link to the Classic Interface for administrators, and nothing else. Someone who isn't an
-  administrator gets the Admin app's no-access page there, as anywhere. `/admin/` needs nothing more of the proxy
-  than `/app/` does.
+- **HTTPS for the User and Admin apps.** Browsers send `Sec-Fetch-Site` only to an `https://` address, or to the machine
+  they run on, so the User app and the Admin app need the proxy's HTTPS. Opened at a plain `http://` address from
+  another machine, the User app, and the Admin app for an administrator opening `/admin/`, show a page saying they need
+  a secure address, and nothing else. Someone who isn't an administrator gets the Admin app's no-access page there, as
+  anywhere. `/admin/` needs nothing more of the proxy than `/app/` does.
 - **The root of the host name.** The User app works only at the root of its address, such as
   `https://docs.example.org/app/`, not under a path such as `https://example.org/healdan/app/`, and so does the Admin
   app at `/admin/`. Give Healdan a host name of its own: see [Known Limitations](../known-limitations/#the-user-app).
 
-- **WebSockets and large uploads.** The proxy must forward WebSockets (Healdan pushes live updates at
-  `/wk-event`) and allow large uploads and long requests.
+- **Large uploads and long requests.** The proxy must allow both. Healdan uses no WebSockets, so the proxy needn't
+  forward them.
 - **The Healdan Helper needs HTTPS.** The helper that brings Healdan into LibreOffice refuses a server at a plain
   `http://` address, apart from `localhost`, and checks the certificate as the Mac does. So it needs Healdan behind
   the proxy, with a certificate the Macs trust. Give people the address in `LOGICALDOC_PUBLIC_URL` for both the web
@@ -68,7 +67,7 @@ a shared Docker network rather than a port on the host.
    networks.
 3. **Add a proxy host in NPM** (Hosts → Proxy Hosts → Add Proxy Host):
    - **Details:** Domain Names `docs.example.org`, Scheme `http`, Forward Hostname `logicaldoc`, Forward Port
-     `8080`. Turn on **Block Common Exploits** and **Websockets Support**.
+     `8080`. Turn on **Block Common Exploits**. **Websockets Support** isn't needed.
    - **SSL:** request a new Let's Encrypt certificate, and turn on **Force SSL** and **HTTP/2 Support**.
    - **Advanced**, under Custom Nginx Configuration, so large uploads and long conversions aren't cut off:
 
@@ -85,7 +84,6 @@ a shared Docker network rather than a port on the host.
 |---|---|
 | `network npm_default declared as external, but could not be found` | `PROXY_NETWORK` doesn't match NPM's network |
 | 502 Bad Gateway | NPM isn't on that network, or the app isn't healthy. Check `docker compose ps`; `docker network inspect <network>` should list both containers |
-| The app loads but live updates fail | Turn on Websockets Support |
 | 413 Request Entity Too Large | Add the Advanced snippet |
 | Every user shows the same IP address | `LOGICALDOC_TRUSTED_PROXIES` is set, and NPM's address on that network isn't in it. Leave it unset |
 
@@ -121,7 +119,7 @@ app publishes its port on the Healdan host's LAN address, and NPM forwards to th
    the port, and any firewall between the two machines.
 4. **Add a proxy host in NPM** as in the same-host steps, but on the Details tab set Forward Hostname / IP
    `192.168.1.20` and Forward Port `8080` (or your `LOGICALDOC_PORT`). Everything else is the same: Block Common
-   Exploits, Websockets Support, the SSL tab and the Advanced snippet.
+   Exploits, the SSL tab and the Advanced snippet.
 5. **Save, then open** `https://docs.example.org`.
 6. **Let only NPM's machine reach the port.** Until you do, anything on your LAN can bypass NPM and talk plain HTTP
    to `192.168.1.20:8080`, sending passwords unencrypted. Healdan ignores the forwarded headers such a request
@@ -158,13 +156,13 @@ app publishes its port on the Healdan host's LAN address, and NPM forwards to th
 | Every user shows the same IP address | `LOGICALDOC_TRUSTED_PROXIES` doesn't hold the address NPM reaches the Healdan host from, which is the address every user shows (see above) |
 | `LOGICALDOC_TRUSTED_PROXIES: '…' is not an IP address` and the app keeps restarting | An entry isn't an address or a range. Host names can't be used |
 
-The WebSocket and 413 rows of the same-host table apply here too.
+The 413 row of the same-host table applies here too.
 
 {{< /tab >}}
 
 {{< tab name="Caddy" >}}
 
-Run Caddy on the same host. It handles WebSockets and forwarded headers itself, and Healdan believes them with
+Run Caddy on the same host. It handles forwarded headers itself, and Healdan believes them with
 `LOGICALDOC_TRUSTED_PROXIES` unset: Caddy reaches the app through Docker's network.
 
 ```text {filename="Caddyfile"}
@@ -181,9 +179,6 @@ Run nginx on the same host. Healdan believes its forwarded headers with `LOGICAL
 reaches the app through Docker's network.
 
 ```nginx
-# In the http block:
-map $http_upgrade $connection_upgrade { default upgrade; '' close; }
-
 server {
     listen 443 ssl;
     http2 on;
@@ -201,8 +196,6 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 ```
@@ -222,8 +215,8 @@ Machine tab applies to any proxy: the fixed addresses, the firewall rule, and th
 ## The Sign-In Throttle Behind a Proxy
 
 Healdan blocks a network address for 15 minutes after 20 failed sign-ins in a row from it, and a username after five
-wrong passwords ([Healdan Settings](../../admin/healdan-settings/#the-sign-in-throttle) has the details). The
-address is the one Tomcat works out from `X-Forwarded-For`, so:
+wrong passwords ([Passwords and Sessions](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle) has the
+details). The address is the one Tomcat works out from `X-Forwarded-For`, so:
 
 - **Each person needs their own address.** Behind a proxy that reaches Healdan from a public address, everyone has
   the proxy's, and one person's mistyped passwords block everyone. Have the proxy reach Healdan over a private

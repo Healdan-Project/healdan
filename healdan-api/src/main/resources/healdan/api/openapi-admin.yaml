@@ -98,9 +98,8 @@ tags:
     description: |
       The Storage area (`AdminArea.STORAGE`): the storage backends, the
       backend each Store keeps its files on, the files the mover gave up on,
-      and the storage settings, everything the Classic Interface's Storage
-      tab does (Admin app spec sections 8.6 and 9.7). Only members of
-      `admin`, on the web session, reach these routes: no session is
+      and the storage settings (Admin app spec sections 8.6 and 9.7). Only
+      members of `admin`, on the web session, reach these routes: no session is
       `401 unauthenticated`, a device token `403 web-session-only`, and
       anyone else `403 admins-only`.
 
@@ -116,7 +115,7 @@ tags:
         every other route, Test before saving included, is `409 refused`,
         with a sentence that says storage backends are off, in the check
         order's step 4.
-      - The refusals are the Storage tab's, each `409 refused` with its
+      - The refusals are the storage module's, each `409 refused` with its
         sentence in `detail`, which the app shows as it is, and two of the
         Admin app's own, each with a sentence of its own: storage backends
         off, and a Store in the Trash that keeps its files on a backend
@@ -302,10 +301,8 @@ tags:
       session is `401 unauthenticated`, a device token
       `403 web-session-only`, and anyone else `403 admins-only`.
 
-      - Every rule and sentence is the one the Classic Interface's Sign-In
-        tab gives, so the two can't disagree while both exist. A refusal
-        that has no code below is `409 refused`, with its sentence in
-        `detail`, which the app shows as it is.
+      - A refusal that has no code below is `409 refused`, with its
+        sentence in `detail`, which the app shows as it is.
       - A provider is named by its id, which is in its redirect address and
         never changes: lower-case letters, digits and hyphens, at most 32
         characters. `done`, `password` and `recheck` are Healdan's own.
@@ -337,12 +334,10 @@ tags:
       device token `403 web-session-only`, and anyone else
       `403 admins-only`.
 
-      - Every rule and sentence is the one the Classic Interface's Healdan
-        Settings and LogicalDOC's own settings give, through the classes
-        that own them, so the two can't disagree while both exist. Each
-        page reads and saves the settings where they're kept: Healdan's in
-        its own table, LogicalDOC's in its configuration file,
-        `context.properties`.
+      - Every rule and sentence comes from the classes that own the
+        settings, Healdan's or LogicalDOC's. Each page reads and saves the
+        settings where they're kept: Healdan's in its own table,
+        LogicalDOC's in its configuration file, `context.properties`.
       - A page's Save is all or none. Its checks come in the general
         order: `400 bad-request` for a body that isn't the page's JSON
         object, holds a member the page doesn't take or of the wrong type,
@@ -1002,7 +997,7 @@ paths:
       summary: The number to suggest for a client's next matter
       description: |
         The highest matter number in use plus 1, the client's or, when
-        numbers are system-wide (Healdan Settings), the whole install's,
+        numbers are firm-wide (Settings › Firm), the whole install's,
         deleted matters included, as a number is never used again
         (`MatterNumbering.suggest`); 1 with none. New Matter fills it in as
         the next free number. It reserves nothing: of two administrators
@@ -1581,9 +1576,8 @@ paths:
       summary: Give the folders below a folder its permissions
       description: |
         **Apply to Subfolders** (Admin app spec section 8.4), through
-        LogicalDOC's `applySecurityToTree`, as the Classic Interface's Apply
-        to Subfolders does: every folder and search folder below this one, at
-        every level, those in the Trash too, loses its own rows and follows
+        LogicalDOC's `applySecurityToTree`: every folder and search folder
+        below this one, at every level, those in the Trash too, loses its own rows and follows
         what this folder follows (this folder, when it has its own; when it
         follows, the folder it follows). Nothing below is skipped and nothing
         is moved or deleted: a restricted folder below stays where it is,
@@ -2598,7 +2592,7 @@ paths:
 
         With `backendId`, `switchPreview` also says how many of its files,
         and their bytes, would move were it given that backend, the files not
-        on it now, as the Storage tab says before a switch. It changes
+        on it now, as Change Backend says before a switch. It changes
         nothing.
 
         While storage backends are off, `on` is false, `backend` null and the
@@ -2641,9 +2635,8 @@ paths:
       operationId: adminSetStoreBackend
       summary: Give a Store another storage backend
       description: |
-        Gives the Store the backend `backendId` names, from then on, as the
-        Storage tab's change of a Store's backend does, and answers its
-        backend and its files after (Admin app spec section 8.6). Its files
+        Gives the Store the backend `backendId` names, from then on, and
+        answers its backend and its files after (Admin app spec section 8.6). Its files
         move there in the background, `pending` falling as they do, and until
         each has moved it's read from where it is. Original brings them back
         to the server's own folder. The Store's own backend changes nothing.
@@ -2652,7 +2645,7 @@ paths:
           module.
         - `404 not-found` for anything but a live Store.
         - `422 validation` for a missing `backendId` (`required`).
-        - `409 refused`, with the Storage tab's sentence: while storage
+        - `409 refused`, with the storage module's sentence: while storage
           backends are off; for a `backendId` that names no backend; for one
           not offered to Stores, an encrypted backend whose recovery key
           isn't confirmed; for one still being added; and for what Healdan's
@@ -2773,8 +2766,8 @@ paths:
         Whether this server keeps its files through storage backends (`on`),
         every backend as its page shows it, and the files with no Store that
         haven't reached a backend or that the mover gave up on, such as a
-        document's saved before it had a folder, the Storage tab's Other
-        Files (Admin app spec section 8.6). Original first, then the others
+        document's saved before it had a folder (Admin app spec section
+        8.6). Original first, then the others
         in the order they were added. A short list, so not a page.
 
         While storage backends are off, `on` is false, with no backends and
@@ -2802,8 +2795,7 @@ paths:
       operationId: adminAddBackend
       summary: Add a storage backend
       description: |
-        Adds a backend, a local folder or an S3 bucket, as the Storage tab's
-        Add does, and answers `201` with it as its page shows it, its address
+        Adds a backend, a local folder or an S3 bucket, and answers `201` with it as its page shows it, its address
         as `Location` (Admin app spec section 8.6). In order: Test on the
         settings as sent, which must pass; the settings saved; its marker
         written in its place, which refuses a place whose marker names
@@ -2831,7 +2823,7 @@ paths:
         - `409 secret-key-missing`, with `sealed`, for an S3 bucket while
           Healdan's secret key file is missing and values are sealed with it,
           unless `newKey` is true; nothing is written.
-        - `409 refused`, with the Storage tab's sentence: while storage
+        - `409 refused`, with the storage module's sentence: while storage
           backends are off; for a name another backend has, in any case, or
           over 100 characters; for a setting too long, or that isn't what it
           must be (a path that isn't a folder's whole path from `/`; an
@@ -2975,8 +2967,7 @@ paths:
       operationId: adminEditBackend
       summary: Change a storage backend
       description: |
-        Saves the backend's settings, as the Storage tab's Edit does, and
-        answers it as saved (Admin app spec section 8.6). A member left out
+        Saves the backend's settings, and answers it as saved (Admin app spec section 8.6). A member left out
         stays as it is, and `secret` only replaces the stored one: null,
         blank or left out keeps it. The app tests the settings first
         (`POST /v1/admin/backends/test` with `id`), as the tab does, and saves
@@ -3007,12 +2998,12 @@ paths:
         - `409 secret-key-missing`, with `sealed`, for a new `secret` while
           Healdan's secret key file is missing and values are sealed with it,
           unless `newKey` is true; nothing is saved.
-        - `409 refused`, before the Storage tab's refusals, for a new bucket,
+        - `409 refused`, before the storage module's refusals, for a new bucket,
           prefix or path while a Store in the Trash keeps its files there,
           naming each such Store, as `storesInTrash` lists them: its files
           stay there while it's in the Trash, so it's restored, given another
           backend and deleted again.
-        - `409 refused`, with the Storage tab's sentence: for a name another
+        - `409 refused`, with the storage module's sentence: for a name another
           backend has, in any case, or a setting refused as the add refuses
           it; for a new bucket, prefix or path once a file is recorded or a
           copy held on the backend, or while a Store keeps its files there;
@@ -3061,8 +3052,7 @@ paths:
       operationId: adminRemoveBackend
       summary: Remove a storage backend
       description: |
-        Removes an empty backend, as the Storage tab's Remove does (Admin app
-        spec section 8.6): one no Store keeps its files on, live or in the
+        Removes an empty backend (Admin app spec section 8.6): one no Store keeps its files on, live or in the
         Trash, with no file recorded on it and no copy held there. Its
         settings leave the database, its sealed S3 secret among them; an
         encrypted backend's key file is deleted; and its marker and check
@@ -3073,12 +3063,12 @@ paths:
           module.
         - `404 not-found` for a backend that doesn't exist or was removed,
           and for any while storage backends are off.
-        - `409 refused`, before the Storage tab's refusals but Original's,
+        - `409 refused`, before the storage module's refusals but Original's,
           while a Store in the Trash keeps its files on it, naming each such
           Store, as `storesInTrash` lists them: its files stay there while
           it's in the Trash, so it's restored, given another backend and
           deleted again.
-        - `409 refused`, with the Storage tab's sentence: for Original, which
+        - `409 refused`, with the storage module's sentence: for Original, which
           keeps the files of every Store with no other backend; while a Store
           keeps its files on it, until it's given another; while files are
           recorded on it, until they've moved off; while copies are held on
@@ -3161,7 +3151,7 @@ paths:
           module.
         - `404 not-found` for a backend that doesn't exist or was removed,
           and for any while storage backends are off.
-        - `409 refused`, with the Storage tab's sentence: for a backend that
+        - `409 refused`, with the storage module's sentence: for a backend that
           isn't encrypted, which has no recovery key; for one whose key file
           is missing or can't be read, whose recovery key is entered to put
           it back; and for one still being added.
@@ -3205,7 +3195,7 @@ paths:
         - `404 not-found` for a backend that doesn't exist or was removed,
           and for any while storage backends are off.
         - `422 validation` for a missing or blank `lastGroup` (`required`).
-        - `409 refused`, with the Storage tab's sentence: for a backend that
+        - `409 refused`, with the storage module's sentence: for a backend that
           isn't encrypted; for one whose key file is missing, whose recovery
           key is entered to put it back; for a group that isn't its recovery
           key's last; and for a backend still being added.
@@ -3262,7 +3252,7 @@ paths:
           and for any while storage backends are off.
         - `422 validation` for a missing or blank `recoveryKey`
           (`required`).
-        - `409 refused`, with the Storage tab's sentence: for a backend that
+        - `409 refused`, with the storage module's sentence: for a backend that
           isn't encrypted; for what isn't a recovery key, by its length, its
           last character or a character a recovery key can't hold; for a key
           that isn't the backend's, so nothing was written; for a backend that
@@ -5382,8 +5372,9 @@ paths:
           client and matter change made elsewhere, with the fields it
           changed (`changes`); and each showing and entering of a storage
           backend's recovery key. One made through this app is one row, the
-          administration record's; one made in the Classic Interface's
-          Storage tab is listed from that tab's own record.
+          administration record's; one made in the Storage tab Healdan had
+          in LogicalDOC's old interface, before this app had its screen, is
+          listed from that tab's own record.
 
         The filters all apply together:
 
@@ -5760,8 +5751,7 @@ paths:
       summary: Change a task's schedule
       description: |
         Saves a LogicalDOC task's schedule in the server's configuration, as
-        the Classic Interface's Scheduled Tasks screen saves it, and answers
-        the job with its next run (Admin app spec section 8.8). `simple`
+        LogicalDOC saves it, and answers the job with its next run (Admin app spec section 8.8). `simple`
         runs the task every `intervalSeconds`; `cron` when the cron
         expression `cron` says, in Quartz's form (seconds, minutes, hours,
         day of month, month, day of week, and a year if wanted, such as
@@ -5969,7 +5959,7 @@ paths:
         The **History** tab's events (Admin app spec section 8.9): each time
         a document was indexed or couldn't be, newest first, from
         LogicalDOC's document history, whoever did it: LogicalDOC's
-        Indexer, a reindex, **Try Again**, or the Classic Interface. The tab
+        Indexer, a reindex or **Try Again**. The tab
         lists the reindexes first, from `GET /v1/admin/reindex`, then these.
         Rows are kept as the Audit Trail's are: a document destroyed for
         good takes its rows with it.
@@ -6673,7 +6663,7 @@ paths:
           Healdan's secret key file is missing and stored values are sealed
           with it, unless `newKey` is true, which makes a new key, leaving
           those values to be entered again.
-        - `409 refused` for the rest of the Sign-In tab's rules, such as an
+        - `409 refused` for the rest of the sign-in rules, such as an
           identity claim people can change, an issuer address that isn't
           `https://`, a value too long, or a group map row naming a group
           that doesn't exist or is a person's own, or a provider removed
@@ -6791,7 +6781,7 @@ paths:
         - `422 validation` for `enabled` missing (`required`).
         - `409 refused` for a provider removed while the change waited; and,
           turning it on, for a stored value that no longer passes the
-          Sign-In tab's rules, as a Save of the page would be refused, such
+          sign-in rules, as a Save of the page would be refused, such
           as a plain `http://` issuer the server no longer takes.
 
         Recorded as `sign-in-provider.changed`, with `enabled` before and
@@ -7298,7 +7288,7 @@ paths:
         Settings > Email > Messages (issue 373): the emails Healdan sends
         from one of LogicalDOC's message templates, in the page's order,
         each with whether its text differs from what it shipped with. The
-        templates only the Classic Interface sends from aren't listed.
+        templates Healdan never sends from aren't listed.
       tags: [Settings]
       responses:
         '200':
@@ -7332,7 +7322,7 @@ paths:
         default tenant's template, which every sender falls back to), the
         values its text can use, and its preview with sample values.
 
-        Text written elsewhere, such as in the Classic Interface, that
+        Text written elsewhere, as before Healdan had this page, that
         Healdan wouldn't keep is answered as it is, with why in
         `subjectProblems` and `bodyProblems` and no `preview`. LogicalDOC
         goes on sending from it until it is saved or restored here.
@@ -7643,9 +7633,8 @@ paths:
         request: Healdan (its version, its build where the image records
         one, its licence, the credit to what it's based on and its docs),
         this server (its public address, database, Java, memory, system and
-        time zone), each part (plugin) and its version, and the environment
-        as the Classic Interface's Environment tab lists it: each
-        environment variable (`system`), Java system property (`java`) and
+        time zone), each part (plugin) and its version, and the environment:
+        each environment variable (`system`), Java system property (`java`) and
         fact the database's driver gives (`database`), by scope then name.
         Read-only, and not recorded.
 
@@ -8768,12 +8757,14 @@ components:
           description: A line in English that says more, such as which Store or since when
           examples: ['Client Work, moving to Wasabi EU']
         link:
-          type: string
+          type: [string, 'null']
           description: |
-            Where it's fixed: the Admin app's address of that screen once it
-            has shipped, such as `/admin/search-index`, and the Classic
-            Interface, `/frontend.jsp`, until then.
-          examples: [/admin/search-index, /frontend.jsp]
+            Where it's fixed: the Admin app's address of that screen, such as
+            `/admin/search-index`. Null where the Admin app has no screen for
+            it: a full disk while storage backends are off, whose `detail`
+            then ends with what to do, such as "Free space on that disk, or
+            give the server a larger one."
+          examples: [/admin/search-index]
     HealthTile:
       type: object
       description: One of the Server Health tiles
@@ -8820,11 +8811,12 @@ components:
           minimum: 0
           description: Bytes, the Disk's and the Memory's total; null for the other tiles, and when `problem` is set
         link:
-          type: string
+          type: [string, 'null']
           description: |
-            The screen behind the tile: the Admin app's address once it has
-            shipped, and the Classic Interface, `/frontend.jsp`, until then
-          examples: [/admin/search-index, /frontend.jsp]
+            The screen behind the tile: the Admin app's address. Null where
+            the Admin app has no screen for it: the Disk while storage
+            backends are off
+          examples: [/admin/search-index]
         problem:
           type: [string, 'null']
           description: |
@@ -10449,8 +10441,7 @@ components:
           $ref: '#/components/schemas/PendingFiles'
           description: |
             The files with no Store, such as a document's saved before it had
-            a folder, the Storage tab's Other Files, which have no backend to
-            choose; all 0 while storage backends are off
+            a folder, which have no backend to choose; all 0 while storage backends are off
     Backend:
       type: object
       description: |
@@ -10510,7 +10501,7 @@ components:
             rather than its host name; false for a folder
         accessKey:
           type: [string, 'null']
-          description: S3's access key ID, as the Storage tab shows it; null for a folder. The secret is never answered
+          description: S3's access key ID, as its page shows it; null for a folder. The secret is never answered
         hasSecret:
           type: boolean
           description: |
@@ -10909,7 +10900,7 @@ components:
       properties:
         id:
           type: string
-          description: Its id, as the Classic Interface's Sign-In tab and `/api/signin/<id>` name it
+          description: Its id, as `/api/signin/<id>` names it
           examples: [entra]
         label:
           type: string
@@ -13564,8 +13555,7 @@ components:
             The folder a copy of each email sent is kept in, as a document
             (LogicalDOC's `smtp.save.folderId`); null when none is kept.
             Every email is kept but Healdan's temporary passwords and
-            reset links; the Classic Interface's Notify credentials email,
-            which holds a password, is kept too
+            reset links
         sentFolder:
           description: That folder, as it is now; null when none is kept
           oneOf:
@@ -14083,7 +14073,7 @@ components:
           type: array
           description: |
             The languages, other than English, the template also has text
-            in, written in the Classic Interface (`it`, `de`), in order. A
+            in, written before Healdan had this page (`it`, `de`), in order. A
             person whose language is one of them is sent that text, not this
             one, and these routes neither read nor change it. Empty for none.
           items:

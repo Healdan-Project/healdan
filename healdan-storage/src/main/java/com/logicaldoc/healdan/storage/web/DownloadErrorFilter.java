@@ -32,23 +32,22 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 
 /**
- * Answers a download of a file whose storage can't be reached with {@code 503} and a small page that says so
- * (spec section 6.5). CE's download servlets open the response's stream and send {@code 200} before they read the file,
- * and when the read fails they log it and send an error of their own, which Tomcat shows as a bare page, or, for
- * shared links, after an empty {@code 200} was committed. So the servlets get a response that commits nothing until
- * more than its first 1,024 bytes are written: the status, the headers, those bytes and the stream's
- * closing are kept in order, and sent when more is written or the servlet is done. The bytes held cover what CE writes
- * before it reads the file, a gzip header when {@code download.gzip} is on and a multipart range's boundaries. If a
- * read failed with a {@link StorageUnreachableException} before anything was sent, whatever the servlet then did is
- * dropped and the {@code 503} is sent; otherwise what the servlet did is sent as it did it, byte for byte. A read that
- * fails after the file's first bytes were sent is cut off, as before.
+ * Answers a download of a file whose storage can't be reached with {@code 503} and a small page that says so (spec
+ * section 6.5). CE's download servlet opens the response's stream and sends {@code 200} before it reads the file, and
+ * when the read fails it logs it and sends an error of its own, which Tomcat shows as a bare page. So the servlet gets
+ * a response that commits nothing until more than its first 1,024 bytes are written: the status, the headers, those
+ * bytes and the stream's closing are kept in order, and sent when more is written or the servlet is done. The bytes
+ * held cover what CE writes before it reads the file, a gzip header when {@code download.gzip} is on and a multipart
+ * range's boundaries. If a read failed with a {@link StorageUnreachableException} before anything was sent, whatever
+ * the servlet then did is dropped and the {@code 503} is sent; otherwise what the servlet did is sent as it did it,
+ * byte for byte. A read that fails after the file's first bytes were sent is cut off, as before.
  * <p>
  * Everything passes through untouched unless the Store is a {@link HealdanStorage}, so a WAR still on CE's
- * {@code FSStore} is unchanged. The filter covers the routes that open a document's file and send it ({@code /download},
- * {@code /convertpdf} and shared links, {@code /download-ticket}), and not the others the plan leaves out: they don't
- * commit a {@code 200} before they read.
+ * {@code FSStore} is unchanged. The filter covers {@code /download}, the one route left that opens a document's file
+ * and sends it: {@code /convertpdf} and shared links' {@code /download-ticket} went with the Classic Interface, and
+ * {@code GoneServicesFilter} answers them {@code 404}.
  */
-@WebFilter(urlPatterns = { "/download", "/download/*", "/convertpdf/*", "/download-ticket" })
+@WebFilter(urlPatterns = { "/download", "/download/*" })
 public class DownloadErrorFilter implements Filter {
 
 	private static final Logger log = LoggerFactory.getLogger(DownloadErrorFilter.class);
@@ -154,12 +153,9 @@ public class DownloadErrorFilter implements Filter {
 			void run() throws IOException;
 		}
 
-		/** A held step, with the name of the header it sets, or null */
-		private record Held(String header, Step step) {
+		/** A held step */
+		private record Held(Step step) {
 		}
-
-		/** How many steps were held when the servlet closed its stream before any byte, the close among them; else -1 */
-		private int closedAt = -1;
 
 		/** Whether the servlet asked for a writer */
 		private boolean writerTaken;
@@ -188,42 +184,21 @@ public class DownloadErrorFilter implements Filter {
 		/** Forgets what is held */
 		void drop() {
 			held.clear();
-			closedAt = -1;
 			heldBytes = 0;
 		}
 
-		/**
-		 * Forgets what a failed attempt to send the file held up to its close (status, error, headers and the close
-		 * itself) when the servlet goes on to write other bytes, as {@code /convertpdf} does with its placeholder,
-		 * which sets the headers it needs itself after the close. Only the content type stays: the attempt was for a
-		 * file of the type the fallback replaces.
-		 */
-		void dropFailedAttempt() {
-			List<Held> attempt = held.subList(0, closedAt);
-			attempt.removeIf(h -> !"Content-Type".equalsIgnoreCase(h.header()));
-			closedAt = -1;
-		}
-
 		private void hold(Step step) throws IOException {
-			hold(null, step);
-		}
-
-		private void hold(String header, Step step) throws IOException {
 			if (started)
 				step.run();
 			else
-				held.add(new Held(header, step));
+				held.add(new Held(step));
 		}
 
 		private void holdQuietly(Runnable step) {
-			holdQuietly(null, step);
-		}
-
-		private void holdQuietly(String header, Runnable step) {
 			if (started)
 				step.run();
 			else
-				held.add(new Held(header, step::run));
+				held.add(new Held(step::run));
 		}
 
 		@Override
@@ -249,7 +224,7 @@ public class DownloadErrorFilter implements Filter {
 
 		@Override
 		public void setHeader(String name, String value) {
-			holdQuietly(name, () -> real.setHeader(name, value));
+			holdQuietly(() -> real.setHeader(name, value));
 		}
 
 		@Override
@@ -284,7 +259,7 @@ public class DownloadErrorFilter implements Filter {
 
 		@Override
 		public void setContentType(String type) {
-			holdQuietly("Content-Type", () -> real.setContentType(type));
+			holdQuietly(() -> real.setContentType(type));
 		}
 
 		@Override
@@ -318,8 +293,8 @@ public class DownloadErrorFilter implements Filter {
 
 		@Override
 		public PrintWriter getWriter() throws IOException {
-			// As Tomcat does: CE's TicketDownload relies on it to find that its stream was taken, and then sends
-			// nothing, where it would send a 401 for a file that is only out of reach
+			// As Tomcat does, so a servlet that took the stream and then asks for a writer to send an error is refused,
+			// and sends nothing over the 503
 			if (stream != null)
 				throw new IllegalStateException("getOutputStream() has already been called for this response");
 			writerTaken = true;
@@ -359,28 +334,14 @@ public class DownloadErrorFilter implements Filter {
 				return real.getOutputStream();
 			}
 
-			/** @return whether the file couldn't be read and the servlet now writes something else after closing */
-			private boolean afterFailedAttempt() {
-				return closedAt >= 0 && ReadOutages.noted() != null;
-			}
-
 			private void start() throws IOException {
-				if (started)
-					return;
-				if (afterFailedAttempt())
-					// The file could not be read and the servlet wrote something else (CE's /convertpdf, its
-					// placeholder), to the stream it had closed: that starts the response afresh
-					dropFailedAttempt();
-				release();
+				if (!started)
+					release();
 			}
 
-			/**
-			 * @return whether these bytes are held, counted: before anything is sent, and up to
-			 *         1,024 bytes; never what the servlet writes after a failed attempt,
-			 *         which starts the response
-			 */
+			/** @return whether these bytes are held, counted: before anything is sent, and up to 1,024 bytes */
 			private boolean holds(int len) {
-				if (started || heldBytes + len > HELD_BYTES || afterFailedAttempt())
+				if (started || heldBytes + len > HELD_BYTES)
 					return false;
 				heldBytes += len;
 				return true;
@@ -389,7 +350,7 @@ public class DownloadErrorFilter implements Filter {
 			@Override
 			public void write(int b) throws IOException {
 				if (holds(1)) {
-					held.add(new Held(null, () -> out().write(b)));
+					held.add(new Held(() -> out().write(b)));
 					return;
 				}
 				start();
@@ -402,7 +363,7 @@ public class DownloadErrorFilter implements Filter {
 					return;
 				if (holds(len)) {
 					byte[] bytes = Arrays.copyOfRange(b, off, off + len);
-					held.add(new Held(null, () -> out().write(bytes)));
+					held.add(new Held(() -> out().write(bytes)));
 					return;
 				}
 				start();
@@ -416,8 +377,6 @@ public class DownloadErrorFilter implements Filter {
 
 			@Override
 			public void close() throws IOException {
-				if (!started && closedAt < 0)
-					closedAt = held.size() + 1;
 				hold(() -> out().close());
 			}
 

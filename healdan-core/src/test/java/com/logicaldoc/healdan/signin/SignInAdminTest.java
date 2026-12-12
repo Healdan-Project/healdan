@@ -267,7 +267,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		assertTrue(history > 0);
 		assertEquals(1, favourites);
 
-		String password = SignInAdmin.get().unlink(jane.getId(), admin);
+		String password = SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 
 		// Outgoing email isn't set up in the test's configuration, so the password comes back, and no email goes
 		assertNotNull(password);
@@ -315,7 +315,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 	public void testUnlinkEmailsWhenSetUp() throws Exception {
 		emailSetUp();
 
-		assertNull(SignInAdmin.get().unlink(jane.getId(), admin));
+		assertNull(SignInAdmin.get().unlinkAccount(jane.getId(), admin).password());
 
 		// CE's credentials email, from the psw.rec1 template, as its admin Change Password sends it
 		assertEquals(1, emails.size());
@@ -338,7 +338,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 			throw new jakarta.mail.MessagingException("550 Mailbox unavailable");
 		};
 
-		String password = SignInAdmin.get().unlink(jane.getId(), admin);
+		String password = SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 
 		assertNotNull(password);
 		assertTemporary("jane", password);
@@ -350,7 +350,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		jdbc().update("update ld_user set ld_email = '' where ld_id = ?", bob.getId());
 		UserDAO.get().evict(bob.getId());
 
-		String bobs = SignInAdmin.get().unlink(bob.getId(), admin);
+		String bobs = SignInAdmin.get().unlinkAccount(bob.getId(), admin).password();
 
 		assertNotNull(bobs);
 		assertEquals(List.of(), emails);
@@ -364,7 +364,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		OutgoingEmail.sender = OutgoingEmail.CE;
 		assertFalse(OutgoingEmail.isSetUp());
 
-		String password = SignInAdmin.get().unlink(jane.getId(), admin);
+		String password = SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 
 		assertNotNull(password);
 		assertTemporary("jane", password);
@@ -376,7 +376,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		User bob = local("bob", "bob@firm.example");
 		link(fake, "oid-bob", bob);
 
-		String bobs = SignInAdmin.get().unlink(bob.getId(), admin);
+		String bobs = SignInAdmin.get().unlinkAccount(bob.getId(), admin).password();
 
 		assertNotNull(bobs);
 		assertTemporary("bob", bobs);
@@ -415,8 +415,8 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		Unlinked unlinked = SignInAdmin.get().unlinkEveryone("fake", admin);
 
 		assertEquals(2, unlinked.count());
-		assertEquals(Set.of("bob", "jane"), unlinked.passwords().keySet());
-		for (Map.Entry<String, String> entry : unlinked.passwords().entrySet())
+		assertEquals(Set.of("bob", "jane"), passwords(unlinked).keySet());
+		for (Map.Entry<String, String> entry : passwords(unlinked).entrySet())
 			assertTemporary(entry.getKey(), entry.getValue());
 		assertEquals(List.of(), emails);
 	}
@@ -426,7 +426,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		emailSetUp();
 		ThreadPools.get().getPool("Email").shutdown();
 
-		String password = SignInAdmin.get().unlink(jane.getId(), admin);
+		String password = SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 
 		assertNotNull(password);
 		assertTemporary("jane", password);
@@ -438,7 +438,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		List<String> made = new ArrayList<>(List.of(WEAK, STRONG));
 		TemporaryPasswords.generator = tenant -> made.remove(0);
 
-		String password = SignInAdmin.get().unlink(jane.getId(), admin);
+		String password = SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 
 		assertEquals(STRONG, password);
 		assertTemporary("jane", password);
@@ -450,7 +450,8 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		TemporaryPasswords.generator = tenant -> WEAK;
 		String before = storedPassword(jane);
 
-		Exception e = assertThrows(PersistenceException.class, () -> SignInAdmin.get().unlink(jane.getId(), admin));
+		Exception e = assertThrows(PersistenceException.class,
+				() -> SignInAdmin.get().unlinkAccount(jane.getId(), admin).password());
 
 		// Never the password, nor the sequence the rules found in it
 		for (Throwable t = e; t != null; t = t.getCause()) {
@@ -465,7 +466,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testRelinkAfterUnlink() throws Exception {
-		SignInAdmin.get().unlink(jane.getId(), admin);
+		SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 		assertNotNull(storedPassword(jane));
 
 		Allowed allowed = (Allowed) SignInAccounts.get().decide(fake, claims("oid-jane", jane));
@@ -511,8 +512,8 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 
 		assertEquals(2, unlinked.count());
 		// Outgoing email isn't set up, so each password comes back
-		assertEquals(Set.of("bob", "jane"), unlinked.passwords().keySet());
-		for (Map.Entry<String, String> entry : unlinked.passwords().entrySet())
+		assertEquals(Set.of("bob", "jane"), passwords(unlinked).keySet());
+		for (Map.Entry<String, String> entry : passwords(unlinked).entrySet())
 			assertTemporary(entry.getKey(), entry.getValue());
 		assertEquals(UserSource.DEFAULT, reload(jane).getSource());
 		assertEquals(UserSource.DEFAULT, reload(bob).getSource());
@@ -538,7 +539,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		Unlinked unlinked = SignInAdmin.get().unlinkEveryone("fake", admin);
 
 		assertEquals(2, unlinked.count());
-		assertEquals(Map.of(), unlinked.passwords());
+		assertEquals(Map.of(), passwords(unlinked));
 		assertEquals(Set.of("bob@firm.example", "jane@firm.example"), emails.stream()
 				.map(e -> e.getRecipients().iterator().next().getAddress()).collect(Collectors.toSet()));
 	}
@@ -549,13 +550,13 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		String before = storedPassword(bob);
 
 		for (long id : new long[] { bob.getId(), User.USERID_ADMIN, 99999L })
-			assertThrows(HealdanRuleException.class, () -> SignInAdmin.get().unlink(id, admin));
+			assertThrows(HealdanRuleException.class, () -> SignInAdmin.get().unlinkAccount(id, admin).password());
 
 		assertEquals(before, storedPassword(bob));
 		assertEquals(UserSource.DEFAULT, reload(bob).getSource());
 		// Unlinked once, an account is refused a second time
-		SignInAdmin.get().unlink(jane.getId(), admin);
-		assertThrows(HealdanRuleException.class, () -> SignInAdmin.get().unlink(jane.getId(), admin));
+		SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
+		assertThrows(HealdanRuleException.class, () -> SignInAdmin.get().unlinkAccount(jane.getId(), admin).password());
 		assertEquals(1, identities(jane).size());
 	}
 
@@ -568,7 +569,7 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 		String made = key(jane, "Made while linked");
 		assertThrows(AuthenticationException.class, () -> SessionManager.get().newSession(made, client));
 
-		SignInAdmin.get().unlink(jane.getId(), admin);
+		SignInAdmin.get().unlinkAccount(jane.getId(), admin).password();
 
 		assertEquals(UserSource.DEFAULT, reload(jane).getSource());
 		assertEquals(1, keys(jane));
@@ -588,5 +589,14 @@ public class SignInAdminTest extends AbstractHealdanTestCase {
 				throw new AssertionError("Background version saves didn't finish");
 			Thread.sleep(50L);
 		}
+	}
+
+	/** @return the temporary passwords an Unlink Everyone didn't email, by username */
+	private static Map<String, String> passwords(Unlinked unlinked) {
+		Map<String, String> passwords = new java.util.LinkedHashMap<>();
+		for (SignInAdmin.UnlinkedAccount account : unlinked.accounts())
+			if (account.password() != null)
+				passwords.put(account.account().getUsername(), account.password());
+		return passwords;
 	}
 }

@@ -72,7 +72,7 @@ The stack's `db` service still starts, as the app waits for it, but holds none o
   `product.year`), which always come from the image, and an older image's default that the new image replaces (so
   far only `cachecontrol`), unless you changed it yourself. Non-breaking spaces in the Content-Security-Policy
   (`security.csp`) also become ordinary ones, in a policy you changed too.
-- **The setup wizard is switched off.** `/setup` answers with HTTP 403, because `.env` configures the database.
+- **The setup wizard is gone.** `/setup` answers with HTTP 404, because `.env` configures the database.
 
 ## External Programs
 

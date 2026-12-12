@@ -56,8 +56,7 @@ function useSecureAddress(): string | null | undefined {
  * What the app shows instead of itself at an address that isn't secure (R91), where browsers send no `Sec-Fetch-Site`
  * and the web session's route refuses every call: it says why it can't open here, and offers the same page at the
  * server's secure address, which it asks for first (#345). With none, it asks the person to get it from their
- * administrator. The Classic Interface, which works here, is a small link for administrators, as it will be theirs alone.
- * It's drawn before the app asks the server anything, and in the page's own colours.
+ * administrator. It's drawn before the app asks the server anything, and in the page's own colours.
  */
 export function InsecureAddress() {
   const secure = useSecureAddress()
@@ -76,9 +75,6 @@ export function InsecureAddress() {
           <span className={styles.address}>{target}</span>
         </div>
       )}
-      <a className={styles.quiet} href="/frontend.jsp">
-        {t('insecure.classic')}
-      </a>
     </main>
   )
 }

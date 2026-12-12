@@ -25,9 +25,9 @@ docker compose up -d --build
 ## Rebuilding and Starting Over
 
 - After a code change, rebuild with `docker compose up -d --build app`.
-- Maven's dependencies are cached between builds, but every source change runs the whole build again, the GWT
-  compile included. Changes only under `docker/` (but `docker/with-build-ca.sh` and `docker/maven-build.sh`, which the
-  Maven step mounts), to the `Dockerfile` or to top-level docs skip the Maven step.
+- Maven's dependencies are cached between builds, but every source change runs the whole build again. Changes
+  only under `docker/` (but `docker/with-build-ca.sh` and `docker/maven-build.sh`, which the Maven step mounts), to
+  the `Dockerfile` or to top-level docs skip the Maven step.
 - Where a proxy re-signs HTTPS with a CA of its own, as in a Claude Code cloud session, the build needs the proxy's
   CA certificates: add `docker/tests/compose.build-ca.yaml` to `COMPOSE_FILE` and name the file in
   `HEALDAN_BUILD_CA`, both in `.env` (`HEALDAN_BUILD_CA=/root/.ccr/ca-bundle.crt` in a cloud session). See

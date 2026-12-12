@@ -79,8 +79,6 @@ import com.logicaldoc.util.spring.Context;
  */
 public class DashboardServiceTest extends AbstractHealdanTestCase {
 
-	private static final String CLASSIC = "/frontend.jsp";
-
 	private static final String BACKENDS = "/admin/backends";
 
 	private static final String JOBS = "/admin/jobs";
@@ -89,7 +87,7 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 
 	private static final String SEARCH_INDEX = "/admin/search-index";
 
-	/** The links to the Admin app's screens, by attention code and tile name; every other is the Classic Interface */
+	/** The links to the Admin app's screens, by attention code and tile name: every row and tile has one here */
 	private static final Map<String, String> LINKS = Map.ofEntries(
 			Map.entry(AttentionItem.FILES_STUCK, "/admin/stores"), Map.entry(AttentionItem.BACKEND_UNREACHABLE, BACKENDS),
 			Map.entry(AttentionItem.DISK_LOW, BACKENDS), Map.entry(AttentionItem.ERRORS, "/admin/errors?unresolved=true"),
@@ -263,10 +261,9 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 		assertEquals("Repository 86% full", disk.detail());
 
 		// Stuck files are fixed on the Stores screen, the storage's on the Backends screen, errors on the Errors screen
-		// and the jobs' on Background Jobs, all the Admin app's; the rest on the Classic Interface's still. Every line
-		// says something
+		// and the jobs' on Background Jobs, each the Admin app's. Every line says something
 		for (AttentionItem item : dashboard.attention()) {
-			assertEquals(item.code(), LINKS.getOrDefault(item.code(), CLASSIC), item.link());
+			assertEquals(item.code(), LINKS.get(item.code()), item.link());
 			assertFalse(item.code(), item.detail().isBlank());
 		}
 	}
@@ -318,7 +315,7 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 			assertNull(tile.name() + ": " + tile.problem(), tile.problem());
 			assertNotNull(tile.name(), tile.detail());
 			assertTrue(tile.name(), Set.of(HealthTile.OK, HealthTile.ATTENTION, HealthTile.OFF).contains(tile.status()));
-			assertEquals(tile.name(), LINKS.getOrDefault(tile.name(), CLASSIC), tile.link());
+			assertEquals(tile.name(), LINKS.get(tile.name()), tile.link());
 		}
 
 		HealthTile server = tile(dashboard, HealthTile.SERVER);
@@ -497,8 +494,8 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 		HealthTile off = tile(noPort, HealthTile.STORAGE_BACKENDS);
 		assertEquals(HealthTile.OFF, off.status());
 		assertEquals("Not in use on this server", off.detail());
-		// With no backend to give a Store, a full disk leads to the Classic Interface, not to the Backends
-		assertEquals(CLASSIC, tile(noPort, HealthTile.DISK).link());
+		// With no backend to give a Store, a full disk leads nowhere: the Admin app has no screen for CE's storage
+		assertNull(tile(noPort, HealthTile.DISK).link());
 
 		set("store", DashboardService.HEALDAN_STORAGE);
 		Dashboard missing = read();
@@ -513,10 +510,22 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 		Dashboard portOff = read();
 		assertEquals(List.of(), portOff.unchecked());
 		assertEquals(HealthTile.OFF, tile(portOff, HealthTile.STORAGE_BACKENDS).status());
-		assertEquals(CLASSIC, tile(portOff, HealthTile.DISK).link());
-		// And the item of a disk that's low
+		assertNull(tile(portOff, HealthTile.DISK).link());
+		// And the item of a disk that's low: no link, as the Admin app has no screen for CE's storage, so it says in words
+		// what to do (the Classic Interface's removal spec section 5.3)
 		spaces.put("store.1.dir", new Space("repository disk", 1000, 100));
-		assertEquals(CLASSIC, item(read(), AttentionItem.DISK_LOW).link());
+		AttentionItem low = item(read(), AttentionItem.DISK_LOW);
+		assertNull(low.link());
+		assertEquals("Repository 90% full. Free space on that disk, or give the server a larger one.", low.detail());
+		// Two disks low say it of both
+		spaces.put("index.dir", new Space("index disk", 1000, 50));
+		AttentionItem both = item(read(), AttentionItem.DISK_LOW);
+		assertEquals(2, both.count());
+		assertEquals("Repository 90% full; index 95% full. Free space on those disks, or give the server larger ones.",
+				both.detail());
+		// The tile keeps its own line, the bytes used
+		String tileLine = tile(read(), HealthTile.DISK).detail();
+		assertFalse(tileLine, tileLine.contains("Free space"));
 	}
 
 	@Test

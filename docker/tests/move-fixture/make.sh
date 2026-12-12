@@ -7,6 +7,9 @@
 # test expects of them (expected.env), written beside this script. The fixture is frozen: README.md says when it's
 # made again.
 #
+# The script is frozen too, as it drives the last MariaDB release, which still had the Classic Interface: the GUI
+# packages and RPC servlets it names below are that release's, and Healdan's own build no longer has them.
+#
 # This checkout runs on PostgreSQL, so the install comes from the last release that runs on MariaDB:
 #   MOVE_FIXTURE_CHECKOUT=<a checkout of that release> MOVE_FIXTURE_IMAGE=<its image> docker/tests/move-fixture/make.sh
 # The image is the checkout's own, built with docker build -t <name> <checkout>. MOVE_FIXTURE_PROJECT names the Compose

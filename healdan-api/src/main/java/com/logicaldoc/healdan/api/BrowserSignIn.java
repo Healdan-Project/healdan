@@ -12,7 +12,6 @@ import java.util.Optional;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.spring.LDDeferredSecurityContext;
-import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.healdan.web.PublicAddress.Address;
@@ -103,8 +102,8 @@ public final class BrowserSignIn {
 
 	/**
 	 * Ends a sign-in on the web page: works out where it lands ({@link #landingPath}), then hands the browser the
-	 * session ({@link #handOver}). The landing comes first, so a failure to work it out, such as a database that
-	 * doesn't answer, closes the session before the browser holds it, as a failed handover does.
+	 * session ({@link #handOver}). The landing comes first, so a failure to work it out closes the session before the
+	 * browser holds it, as a failed handover does.
 	 *
 	 * @param session the CE session the sign-in opened
 	 * @param request the request
@@ -115,7 +114,7 @@ public final class BrowserSignIn {
 	static String signIn(Session session, HttpServletRequest request, HttpServletResponse response) {
 		String landing;
 		try {
-			landing = landingPath(request, session.getUser());
+			landing = landingPath(request);
 		} catch (RuntimeException e) {
 			SessionManager.get().kill(session.getSid());
 			throw e;
@@ -128,19 +127,17 @@ public final class BrowserSignIn {
 	 * Where a sign-in lands, as a path: the context path and the page the
 	 * HTTP session's {@code RequestedUrl} waits with, with its query, if that
 	 * is a page on this server under {@code login.jsp}'s conditions; otherwise
-	 * the context path and {@link Landing#page(User)}, the app for anyone
-	 * outside the {@code admin} group. A path, so a person stays on the host
-	 * name they used.
+	 * the context path and {@link Landing#APP}, the app, for everyone. A path,
+	 * so a person stays on the host name they used.
 	 *
 	 * @param request the request
-	 * @param user who signed in, the account the session is of
 	 * @return a path that starts with one {@code /}, never {@code //} and
 	 *         never a scheme
 	 */
-	public static String landingPath(HttpServletRequest request, User user) {
+	public static String landingPath(HttpServletRequest request) {
 		String context = request.getContextPath() == null ? "" : request.getContextPath();
 		String page = onThisServer(requested(request), context, origins(request));
-		return page != null ? page : context + Landing.page(user);
+		return page != null ? page : context + Landing.APP;
 	}
 
 	/**
@@ -148,14 +145,13 @@ public final class BrowserSignIn {
 	 *
 	 * @param request the callback's request
 	 * @param address the server's public address
-	 * @param user who signed in, the account the session is of
 	 * @return an absolute address: the waiting page if it's on this server,
-	 *         else the start page ({@link Landing#page(User)})
+	 *         else the app ({@link Landing#APP})
 	 */
-	static String landingAddress(HttpServletRequest request, Address address, User user) {
+	static String landingAddress(HttpServletRequest request, Address address) {
 		String root = address.base().substring(address.origin().length());
 		String page = onThisServer(requested(request), root, List.of(address.origin()));
-		return page != null ? address.origin() + page : address.base() + Landing.page(user);
+		return page != null ? address.origin() + page : address.base() + Landing.APP;
 	}
 
 	/** The page the HTTP session waits with, or null for none, as for an HTTP session that has ended */

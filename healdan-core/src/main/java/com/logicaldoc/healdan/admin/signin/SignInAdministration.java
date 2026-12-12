@@ -73,11 +73,11 @@ import com.logicaldoc.util.spring.Context;
  * The last Check is kept per provider in {@code hd_setting}, as {@code signin.<id>.checked} (its time, ISO-8601) and
  * {@code signin.<id>.checked.ok} ({@link SignInProviders#checkedKey}); only Check writes them. A save that changes the
  * issuer, the client id or the secret deletes them, as they were for other values: {@link SignInProviders#save} does,
- * so that a save on the Classic Interface's Sign-In tab does too. Removing the provider removes them with its other
+ * as a save on the Classic Interface's Sign-In tab did. Removing the provider removes them with its other
  * settings.
  * <p>
  * A provider's page and its Check take a {@link RedirectBase}, the route's from its request, so the redirect address
- * they show and send is the sign-in pages', or a guess that says it is one, as on the Sign-In tab.
+ * they show and send is the sign-in pages', or a guess that says it is one, as the old Sign-In tab had it.
  */
 @Service
 public class SignInAdministration {
@@ -98,7 +98,7 @@ public class SignInAdministration {
 
 	static final String MISSING = "The provider is missing.";
 
-	/** A stored provider's page saved after the provider was removed, in the Sign-In tab's words */
+	/** A stored provider's page saved after the provider was removed, in the old Sign-In tab's words */
 	static final String REMOVED = "That provider doesn't exist. Someone may have removed it meanwhile.";
 
 	/**
@@ -159,8 +159,8 @@ public class SignInAdministration {
 	}
 
 	/**
-	 * An unlink refused because the account isn't linked to a provider, as {@link SignInAdmin#unlink} refuses it, in
-	 * its words.
+	 * An unlink refused because the account isn't linked to a provider, as {@link SignInAdmin#unlinkAccount} refuses it,
+	 * in its words.
 	 */
 	public static final class NotLinked extends HealdanRuleException {
 
@@ -354,7 +354,7 @@ public class SignInAdministration {
 
 	/**
 	 * Saves a provider's page, adding the provider if no provider has the id ({@link SignInProviders#checkNewId}),
-	 * with its group map, in one transaction, as the Sign-In tab's Save does: every value is checked before any is
+	 * with its group map, in one transaction, as the old Sign-In tab's Save did: every value is checked before any is
 	 * written, and a refusal changes nothing. A row of the map whose Healdan group was deleted, and which the stored
 	 * map holds, is dropped; any other row naming no group is refused. A save that adds records every field it set; an
 	 * edit records only what changed, and one that changes nothing isn't recorded. An edit that changes the issuer, the
@@ -407,7 +407,7 @@ public class SignInAdministration {
 					try {
 						providers.save(p, draft.secret(), newKey, map);
 					} catch (SignInProviders.LinkedChange e) {
-						// After every value's own check, as on the Sign-In tab
+						// After every value's own check, as the old Sign-In tab had it
 						throw new ProviderLinked(e);
 					}
 
@@ -522,8 +522,8 @@ public class SignInAdministration {
 	 * Check: asks the provider, with the saved values, whether a sign-in through it would work
 	 * ({@link ProviderClient#check}), with the redirect address the sign-in pages send, and keeps when it ran and
 	 * whether it found a problem, for the list. With no address Healdan can use it says so first, and doesn't test the
-	 * client secret, as the Sign-In tab's Check does. A save of the issuer, the client id or the secret while it ran
-	 * leaves its answer kept nowhere and unrecorded, as it was of the values that save replaced.
+	 * client secret, as the old Sign-In tab's Check did. A save of the issuer, the client id or the secret while it
+	 * ran leaves its answer kept nowhere and unrecorded, as it was of the values that save replaced.
 	 *
 	 * @param id the provider's id
 	 * @param base where the redirect address starts, for the request
@@ -601,7 +601,7 @@ public class SignInAdministration {
 	}
 
 	/**
-	 * Unlinks one person from their provider, as {@link SignInAdmin#unlink} does: they sign in with a temporary
+	 * Unlinks one person from their provider, as {@link SignInAdmin#unlinkAccount} does: they sign in with a temporary
 	 * password from now on, emailed when outgoing email is set up. Call it outside a transaction: the unlinking
 	 * commits before the email goes, and it's recorded straight after.
 	 *
@@ -609,7 +609,7 @@ public class SignInAdministration {
 	 * @param actor who unlinks them
 	 * @return the person, and their temporary password when it wasn't emailed
 	 * @throws PersistenceException error at data layer
-	 * @throws HealdanRuleException as {@link SignInAdmin#unlink} refuses: the account doesn't exist, or, a
+	 * @throws HealdanRuleException as {@link SignInAdmin#unlinkAccount} refuses: the account doesn't exist, or, a
 	 *         {@link NotLinked}, it isn't linked
 	 */
 	public UnlinkResult unlink(long userId, User actor) throws PersistenceException {
@@ -690,8 +690,9 @@ public class SignInAdministration {
 	}
 
 	/**
-	 * @return the draft's rows, but empty ones, as the Sign-In tab's are, and those the stored map holds whose Healdan
-	 *         group was deleted; a missing list stays missing, for {@link SignInProviders#checkGroups} to refuse
+	 * @return the draft's rows, but empty ones, as the old Sign-In tab's were, and those the stored map holds whose
+	 *         Healdan group was deleted; a missing list stays missing, for {@link SignInProviders#checkGroups} to
+	 *         refuse
 	 */
 	private static List<GroupMapping> withoutDeleted(List<GroupMapping> rows, List<GroupMapping> stored)
 			throws PersistenceException {

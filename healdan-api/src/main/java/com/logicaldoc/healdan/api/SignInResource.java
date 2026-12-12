@@ -486,7 +486,7 @@ public class SignInResource {
 
 		String landing;
 		try {
-			landing = BrowserSignIn.landingAddress(request, address, session.getUser());
+			landing = BrowserSignIn.landingAddress(request, address);
 			BrowserSignIn.handOver(session, request, response);
 		} catch (RuntimeException e) {
 			// The session opened, but the browser couldn't be given it: handOver closed it, or the landing failed first

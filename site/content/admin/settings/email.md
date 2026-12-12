@@ -45,9 +45,7 @@ in a folder you choose. It's off to begin with.
 | **Who Can Open Them** | the groups and people who can read the folder, as it's saved. **Change Who Can Open It…** opens the matter's Workspace, where its folders' permissions are |
 
 - **What's kept.** Every email Healdan sends: the sign-in throttle's alert, a new device's, the `admin` alert,
-  storage alerts, test emails, and the notices and **Send by email** of the Classic Interface. Temporary passwords and
-  the link **Forgot Your Password?** sends are never kept. The Classic Interface's **Notify credentials** email, which
-  holds a new person's password, is: don't use it while copies are kept.
+  storage alerts and test emails. Temporary passwords and the link **Forgot Your Password?** sends are never kept.
 - **Who can read them.** Anyone who can open the folder can read every copy, so choose one that only the people who
   should read them can open. The page lists them, with a link to change them.
 - **Where the folder can be.** Inside a matter, below the matter's own folder, as any document must be: not a matter's
@@ -85,7 +83,7 @@ first." and sends nothing. A test isn't recorded in the Audit Trail.
 
 ## What Isn't Here
 
-The Classic Interface's **Settings → Outgoing Email** has two more options that Healdan doesn't offer: sending as the
-person who sends rather than the From address (**Use user's email as sender**), which only the Classic Interface's own
-emails could do, and **Use secure authentication**. They keep the values they have. The wording of
-each email, its **Message Templates** tab, is on [Email Messages](../email-messages/).
+LogicalDOC has two more mail settings that Healdan doesn't offer: sending as the person who sends rather than the From
+address (`default.smtp.userasfrom`), which none of the emails Healdan sends uses, and secure authentication
+(`default.smtp.authEncrypted`). They keep the values they have. The wording of each email is on
+[Email Messages](../email-messages/).

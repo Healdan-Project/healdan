@@ -67,7 +67,6 @@ import com.logicaldoc.healdan.signin.OutgoingEmail;
 import com.logicaldoc.healdan.signin.ProviderClient;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
-import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -87,7 +86,8 @@ import com.logicaldoc.util.spring.Context;
  * twice. A job switched off is neither.</li>
  * <li><b>Disks</b> ({@code disk-low}, the Disk tile): the volumes of the repository ({@code store.1.dir}), the index
  * ({@code index.dir}) and the logs ({@code conf.logdir}), each once, and one more than {@value #DISK_LOW_PERCENT}%
- * used, of its total, is low. Used is the total less what the server can still write.</li>
+ * used, of its total, is low. Used is the total less what the server can still write. Where storage backends are off,
+ * the item has no link and its line ends with what to do ({@link #FREE_A_DISK}).</li>
  * <li><b>The tiles</b>: the Server's time up from the JVM and Healdan's version from CE's {@code product.release},
  * which {@code SystemInfo} reports (without its host name lookup); the Database's product and version from JDBC and
  * its size by its own query (PostgreSQL's {@code pg_database_size}, MariaDB's tables of the connection's catalog);
@@ -124,6 +124,16 @@ public class DashboardService {
 	/** A disk more used than this, in percent of its total, is low */
 	public static final int DISK_LOW_PERCENT = 85;
 
+	/**
+	 * What to do about a low disk, after its line, where the item has no screen to link to: storage backends are off,
+	 * so no Store can be given another backend, and the Admin app has no screen for CE's storage (the Classic
+	 * Interface's removal spec section 5.3)
+	 */
+	static final String FREE_A_DISK = "Free space on that disk, or give the server a larger one.";
+
+	/** {@link #FREE_A_DISK}, for more than one disk */
+	static final String FREE_DISKS = "Free space on those disks, or give the server larger ones.";
+
 	/** CE's {@code store} with Healdan's storage backends ({@code healdan-storage}'s {@code HealdanStorage}) */
 	static final String HEALDAN_STORAGE = "com.logicaldoc.healdan.storage.HealdanStorage";
 
@@ -140,14 +150,13 @@ public class DashboardService {
 	static final String STILL_WORKING = "Still being worked out. It shows at the next refresh.";
 
 	/**
-	 * The screens the Dashboard links to (spec section 8.1): the Admin app's address once a screen has shipped, and
-	 * the Classic Interface until then. Each phase that ships a screen changes its row; Phase 2 shipped Clients, Matters
-	 * and Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the Server Log, the
-	 * Audit Trail and Background Jobs (ruling P5-R19), and Phase 6 the Search Index (ruling P6-R15); Stage 2 Sign-In
-	 * and Settings &gt; Email (the Outgoing Email tile). {@link #SETTINGS}, where a full disk leads while storage
-	 * backends are off, stays the Classic Interface's: the Admin app has no screen for CE's storage. The unresolved
-	 * errors' item opens Errors with Unresolved Only set, as the Errors screen's address takes it, since it counts
-	 * those alone (ruling P5-R37).
+	 * The screens the Dashboard links to (spec section 8.1), each at its address in the Admin app: Phase 2 shipped
+	 * Clients, Matters and Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the
+	 * Server Log, the Audit Trail and Background Jobs (ruling P5-R19), and Phase 6 the Search Index (ruling P6-R15);
+	 * Stage 2 Sign-In and Settings &gt; Email (the Outgoing Email tile). A full disk while storage backends are off
+	 * links nowhere: the Admin app has no screen for CE's storage, and the Classic Interface, where it led, is gone
+	 * (its removal spec section 5.3). The unresolved errors' item opens Errors with Unresolved Only set, as the Errors
+	 * screen's address takes it, since it counts those alone (ruling P5-R37).
 	 */
 	enum Screen {
 		DASHBOARD("/admin/"),
@@ -159,7 +168,6 @@ public class DashboardService {
 		USERS("/admin/users"),
 		SIGN_IN_PROVIDERS("/admin/sign-in"),
 		EMAIL("/admin/settings/email"),
-		SETTINGS(Landing.CLASSIC),
 		UNRESOLVED_ERRORS("/admin/errors?unresolved=true"),
 		SERVER_LOG("/admin/server-log"),
 		AUDIT_TRAIL("/admin/audit"),
@@ -400,8 +408,9 @@ public class DashboardService {
 		Instant now = clock.instant();
 
 		// A full disk leads to the Backends, where giving a Store another backend frees it; where storage backends are
-		// off there's none to give and that screen says nothing applies, so it leads to the Classic Interface
-		Screen disk = storageNow.ok() && !storageNow.value().on() ? Screen.SETTINGS : Screen.BACKENDS;
+		// off there's none to give and that screen says nothing applies, and the Admin app has no screen for CE's
+		// storage, so it leads nowhere
+		Screen disk = storageNow.ok() && !storageNow.value().on() ? null : Screen.BACKENDS;
 
 		List<AttentionItem> attention = new ArrayList<>();
 		List<String> unchecked = new ArrayList<>();
@@ -422,7 +431,7 @@ public class DashboardService {
 				unchecked);
 		attend(AttentionItem.JOB_OVERDUE, Screen.BACKGROUND_JOBS, jobsNow, all -> named(overdue(all, now)),
 				attention, unchecked);
-		attend(AttentionItem.DISK_LOW, disk, volumesNow, DashboardService::disksLow, attention, unchecked);
+		attend(AttentionItem.DISK_LOW, disk, volumesNow, all -> disksLow(all, disk == null), attention, unchecked);
 		attend(AttentionItem.SENT_EMAIL_NOT_KEPT, Screen.EMAIL, sentNow, DashboardService::sentNotKept, attention,
 				unchecked);
 
@@ -512,6 +521,8 @@ public class DashboardService {
 	/**
 	 * Adds a code's item if its check finds something, or the code to the unchecked if its source couldn't be read or
 	 * the check fails
+	 *
+	 * @param screen where the item links to, unless what's found names another; null for nowhere
 	 */
 	private <T> void attend(String code, Screen screen, Outcome<T> source, Function<T, Found> check,
 			List<AttentionItem> attention, List<String> unchecked) {
@@ -523,7 +534,7 @@ public class DashboardService {
 			Found found = check.apply(source.value());
 			if (found != null)
 				attention.add(new AttentionItem(code, (int) Math.min(Integer.MAX_VALUE, found.count()),
-						found.detail(), (found.screen() != null ? found.screen() : screen).link));
+						found.detail(), link(found.screen() != null ? found.screen() : screen)));
 		} catch (RuntimeException e) {
 			log.warn("The Dashboard couldn't check {}: {}", code, e.getClass().getName());
 			log.debug("The Dashboard couldn't check {}", code, e);
@@ -531,23 +542,29 @@ public class DashboardService {
 		}
 	}
 
+	/** @return the screen's address, or null for none */
+	private static String link(Screen screen) {
+		return screen != null ? screen.link : null;
+	}
+
 	/**
+	 * @param screen the screen behind the tile; null for none
 	 * @return the tile as made, or with {@code problem} if its source couldn't be read or making it fails; a tile with
 	 *         no source has none
 	 */
 	private static HealthTile tile(String name, Screen screen, Outcome<?> source, Callable<HealthTile> make) {
+		String link = link(screen);
 		if (source != null && !source.ok())
-			return HealthTile.unreadable(name, screen.link,
-					source.failure() instanceof StillWorking ? STILL_WORKING : UNREADABLE);
+			return HealthTile.unreadable(name, link, source.failure() instanceof StillWorking ? STILL_WORKING : UNREADABLE);
 		try {
 			HealthTile tile = make.call();
-			return new HealthTile(name, tile.status(), tile.detail(), tile.used(), tile.total(), screen.link, null);
+			return new HealthTile(name, tile.status(), tile.detail(), tile.used(), tile.total(), link, null);
 		} catch (VirtualMachineError e) {
 			throw e;
 		} catch (Exception | LinkageError e) {
 			log.warn("The Dashboard couldn't make its {} tile: {}", name, e.getClass().getName());
 			log.debug("The Dashboard couldn't make its {} tile", name, e);
-			return HealthTile.unreadable(name, screen.link, UNREADABLE);
+			return HealthTile.unreadable(name, link, UNREADABLE);
 		}
 	}
 
@@ -788,12 +805,18 @@ public class DashboardService {
 		return found(jobs.size(), Words.list(jobs.stream().map(JobView::label).toList()));
 	}
 
-	private static Found disksLow(List<Volume> all) {
+	/**
+	 * @param noScreen whether the item has no screen to link to (storage backends off), so its line says what to do
+	 */
+	private static Found disksLow(List<Volume> all, boolean noScreen) {
 		List<String> low = new ArrayList<>();
 		for (Volume volume : all)
 			if (volume.low())
 				low.add(roles(volume) + " " + volume.percent() + "% full");
-		return found(low.size(), Words.capitalised(String.join("; ", low)));
+		String detail = Words.capitalised(String.join("; ", low));
+		if (noScreen && !low.isEmpty())
+			detail += low.size() == 1 ? ". " + FREE_A_DISK : ". " + FREE_DISKS;
+		return found(low.size(), detail);
 	}
 
 	/** @return what the server keeps on the volume, as {@code repository and logs} */

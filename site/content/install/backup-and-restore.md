@@ -93,7 +93,7 @@ counts as off, as its client secret can't be read, and the log, `repository/logs
 already signed in keep working, and so do S3 storage backends until Healdan restarts or a backend is saved or tested:
 then a backend whose secret can't be read is failing, and its status says to enter its secret again. If someone types
 a provider's client secret on its page under the Admin app's **Sign-In**, or a backend's secret in the Admin app's
-**Add Backend** or **Edit** (or on the Classic Interface's Sign-In or Storage tab), meanwhile, Healdan says the key
+**Add Backend** or **Edit** meanwhile, Healdan says the key
 file is missing and asks before it makes a new key: say no, and restore the file.
 
 Restore the file from the backup, and everything works again with no restart: providers at once, and an S3 storage

@@ -29,7 +29,7 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * The accounts linked to a sign-in provider, and unlinking them (M4 spec
- * section 7.7), for the Sign-In tab.
+ * section 7.7), for the Admin app's Sign-In screens.
  * <p>
  * A link is a record beside the CE account, so unlinking loses nothing: the
  * user id stays, and with it the documents, check-outs, history, My Matters,
@@ -59,7 +59,7 @@ public class SignInAdmin {
 	private final SignInIdentityDAO identities;
 
 	/**
-	 * An account linked to a provider, as the Sign-In tab lists it
+	 * An account linked to a provider, as Linked People lists it
 	 *
 	 * @param userId the account's id
 	 * @param username its username
@@ -75,17 +75,10 @@ public class SignInAdmin {
 	 * What Unlink Everyone did
 	 *
 	 * @param count how many accounts were unlinked
-	 * @param passwords the temporary passwords that weren't emailed, by
-	 *        username, for the admin to pass on
-	 * @param accounts each account it unlinked, in the order it unlinked them
+	 * @param accounts each account it unlinked, in the order it unlinked them,
+	 *        with its temporary password when it wasn't emailed
 	 */
-	public record Unlinked(int count, Map<String, String> passwords, List<UnlinkedAccount> accounts) {
-
-		@Override
-		public String toString() {
-			// Never the passwords
-			return "Unlinked[count=%d, notEmailed=%d]".formatted(count, passwords.size());
-		}
+	public record Unlinked(int count, List<UnlinkedAccount> accounts) {
 	}
 
 	/**
@@ -156,26 +149,12 @@ public class SignInAdmin {
 	 *
 	 * @param userId the account's id
 	 * @param by the admin who unlinks it
-	 * @return the temporary password when it wasn't emailed: outgoing email
+	 * @return the account as unlinked, the provider it was linked to then, and
+	 *         its temporary password when it wasn't emailed: outgoing email
 	 *         isn't set up or LogicalDOC doesn't send
 	 *         ({@link OutgoingEmail#isSetUp}), the account has no email, the
 	 *         email couldn't be started, or the mail server didn't take it
 	 *         within {@link TemporaryPasswords#EMAIL_WAIT_MILLIS}; else null
-	 * @throws PersistenceException error at data layer
-	 * @throws HealdanRuleException if the account isn't linked, or doesn't exist
-	 */
-	public String unlink(long userId, User by) throws PersistenceException {
-		return unlinkAccount(userId, by).password();
-	}
-
-	/**
-	 * Unlinks one account, as {@link #unlink} does
-	 *
-	 * @param userId the account's id
-	 * @param by the admin who unlinks it
-	 * @return the account as unlinked, the provider it was linked to then, and
-	 *         its temporary password when it wasn't emailed (see
-	 *         {@link #unlink})
 	 * @throws PersistenceException error at data layer
 	 * @throws HealdanRuleException if the account isn't linked, or doesn't exist
 	 */
@@ -186,15 +165,15 @@ public class SignInAdmin {
 	}
 
 	/**
-	 * Unlinks every account linked to a provider, each as {@link #unlink} does,
+	 * Unlinks every account linked to a provider, each as {@link #unlinkAccount} does,
 	 * so the provider can then be removed. An account that can't be unlinked is
 	 * logged and left linked, and the others are unlinked all the same, so that
 	 * their passwords aren't lost.
 	 *
 	 * @param provider the provider's id
 	 * @param by the admin who unlinks them
-	 * @return how many were unlinked, the temporary passwords that weren't
-	 *         emailed, by username, and each account it unlinked
+	 * @return how many were unlinked, and each account it unlinked, with its
+	 *         temporary password when it wasn't emailed
 	 * @throws PersistenceException error at data layer, listing the accounts
 	 */
 	public Unlinked unlinkEveryone(String provider, User by) throws PersistenceException {
@@ -218,7 +197,7 @@ public class SignInAdmin {
 				unlinked.size() == 1 ? "account" : "accounts", provider, SignInAccounts.printable(by.getUsername()));
 		List<UnlinkedAccount> accounts = unlinked.stream().map(temporary -> new UnlinkedAccount(temporary.user(),
 				temporary.provider(), passwords.get(temporary.user().getUsername()))).toList();
-		return new Unlinked(unlinked.size(), passwords, accounts);
+		return new Unlinked(unlinked.size(), accounts);
 	}
 
 	private Temporary unlinkOne(long userId, User by) throws PersistenceException {

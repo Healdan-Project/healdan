@@ -11,7 +11,7 @@ import { t as shared } from '@healdan/ui'
 /**
  * The page at an address that isn't secure, where the web session's routes refuse every call (R91): it takes no
  * password, offers this page at the server's secure address (from `GET /v1/server`, which is public) and, with none,
- * asks the person to contact their administrator. No form, and no link to the Classic Interface, which would take one.
+ * asks the person to contact their administrator. No form, and no link that would take one.
  */
 export function Insecure() {
   const { info, failed } = useServerInfo()

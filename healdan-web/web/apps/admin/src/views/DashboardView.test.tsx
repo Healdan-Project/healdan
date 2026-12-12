@@ -53,10 +53,10 @@ describe('Needs Attention', () => {
       '14 unresolved errors in the last 24 hours',
     ])
     expect(items.map((item) => marked(item, 'detail').textContent)).toEqual(attention.map((item) => item.detail))
-    // Each row's link is the server's: the Classic Interface until its screen ships, said as such
+    // Each row's link is the server's, said by the screen it opens
     const links = items.map((item) => within(item).getByRole('link'))
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/frontend.jsp', '/admin/search-index', '/frontend.jsp'])
-    expect(links.map((link) => link.textContent)).toEqual(['Classic Interface', 'Search Index', 'Classic Interface'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/admin/stores', '/admin/search-index', '/admin/errors?unresolved=true'])
+    expect(links.map((link) => link.textContent)).toEqual(['Stores', 'Search Index', 'Errors'])
     // And the link says what it's for, from its row
     expect(links[0]!.getAttribute('aria-describedby')).toBe(marked(items[0]!, 'message').id)
   })
@@ -112,9 +112,22 @@ describe('Needs Attention', () => {
   })
 
   it('says one thing in the singular', async () => {
-    await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [{ code: 'disk-low', count: 1, detail: '/opt/logicaldoc/repository, 91% full', link: '/frontend.jsp' }] } })
+    await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [{ code: 'disk-low', count: 1, detail: '/opt/logicaldoc/repository, 91% full', link: '/admin/backends' }] } })
     const box = await region('Needs Attention')
     expect(await within(box).findByText('1 disk is more than 85% full')).toBeTruthy()
+  })
+
+  // A full disk while storage backends are off: the Admin app has no screen for CE's storage, so the server gives no link
+  const DISK_DETAIL = 'Repository 91% full. Free space on that disk, or give the server a larger one.'
+  it('draws a row the server gives no link without one', async () => {
+    const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [{ code: 'disk-low', count: 1, detail: DISK_DETAIL, link: null }] } })
+    const box = await region('Needs Attention')
+    const item = (await within(box).findAllByRole('listitem'))[0]!
+    expect(marked(item, 'message').textContent).toBe('1 disk is more than 85% full')
+    // The server's line says what to do, as there's no screen to go to
+    expect(marked(item, 'detail').textContent).toBe(DISK_DETAIL)
+    expect(within(item).queryByRole('link')).toBeNull()
+    await expectNoAxeViolations(view.container)
   })
 
   it('says copies of sent email are not being kept, with the reason, linking to Email', async () => {
@@ -191,6 +204,19 @@ describe('Server Health', () => {
     await expectNoAxeViolations(view.container)
   })
 
+  // The Disk while storage backends are off: the Admin app has no screen for CE's storage, so the server gives no link
+  it('draws a tile the server gives no link as its name alone', async () => {
+    const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, health: health.map((one) => (one.name === 'disk' ? { ...one, link: null } : one)) } })
+    const section = await region('Server Health')
+    const tiles = await within(section).findAllByRole('listitem')
+    const disk = tiles[2]!
+    expect(within(disk).getByRole('heading', { level: 3, name: 'Disk' })).toBeTruthy()
+    expect(within(disk).queryByRole('link')).toBeNull()
+    expect(marked(disk, 'detail').textContent).toBe('195 of 500 GB used')
+    expect(within(tiles[0]!).getByRole('link', { name: 'Server' })).toBeTruthy()
+    await expectNoAxeViolations(view.container)
+  })
+
   it("says a status this app doesn't know yet, a newer server's, as the server names it", async () => {
     const newer = { ...tile('server'), status: 'degraded' } as unknown as (typeof health)[number]
     await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, health: [newer, ...health.slice(1)] } })
@@ -248,16 +274,16 @@ describe("The server's links", () => {
   const atScreens: A['AttentionItem'][] = [
     { code: 'index-failed', count: 2, detail: '# 10412, # 10398', link: '/admin/matters?sort=name' },
     { code: 'errors', count: 14, detail: 'Latest 10:41', link: '/admin/clients' },
-    { code: 'files-stuck', count: 3, detail: 'Client Work', link: '/frontend.jsp?x=1' },
+    { code: 'files-stuck', count: 3, detail: 'Client Work', link: '/app/doc/48?x=1' },
   ]
 
   it("say the screen they open by its path, whatever the link's query", async () => {
     await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: atScreens } })
     const items = await within(await region('Needs Attention')).findAllByRole('listitem')
-    expect(items.map((item) => within(item).getByRole('link').textContent)).toEqual(['Matters', 'Clients', 'Classic Interface'])
+    expect(items.map((item) => within(item).getByRole('link').textContent)).toEqual(['Matters', 'Clients', 'Open'])
   })
 
-  it('open a screen of the app inside it, with the router, and leave the Classic Interface to the browser', async () => {
+  it("open a screen of the app inside it, with the router, and leave another of the server's pages to the browser", async () => {
     const { router } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: atScreens } })
     const items = await within(await region('Needs Attention')).findAllByRole('listitem')
     const link = (index: number) => within(items[index]!).getByRole('link')
@@ -287,7 +313,7 @@ describe("The server's links", () => {
   })
 
   it("open a tile's screen of the app inside it too", async () => {
-    const tiles = health.map((one) => (one.name === 'server' ? { ...one, link: '/admin/templates' } : one))
+    const tiles = health.map((one) => (one.name === 'server' ? { ...one, link: '/admin/templates' } : one.name === 'database' ? { ...one, link: '/app/' } : one))
     const { router } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, health: tiles } })
     const section = await region('Server Health')
     const server = await within(section).findByRole('link', { name: 'Server' })

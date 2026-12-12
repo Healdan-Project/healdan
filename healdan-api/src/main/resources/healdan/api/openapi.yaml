@@ -537,8 +537,7 @@ paths:
       summary: Give a favorite a name of its own
       description: |
         Sets the favorite's `name`, which only the caller sees: the
-        bookmark's title, which the Classic Interface's Bookmarks section
-        shows and edits too. The folder or document keeps its own name. A
+        bookmark's title. The folder or document keeps its own name. A
         `name` that is null, empty or only spaces puts back the item's own
         name as it is now; spaces around a name are dropped.
 
@@ -1332,9 +1331,7 @@ paths:
         1. `400 bad-request` for a body that isn't the JSON expected.
         2. `404 not-found` for a document the caller can't read.
         3. `403 forbidden` without the Rename permission, and for a document
-           protected by a password, which is always refused with a device
-           token, and on the web session unless that session unlocked it in
-           the Classic Interface.
+           protected by a password, which is always refused.
         4. `409 checked-out` when someone else has it checked out, and
            `409 locked` when it's locked, by anyone, the caller included;
            both add the `hold`. `409 held-elsewhere` when the caller has it
@@ -1381,8 +1378,7 @@ paths:
         Delete permission in place of Rename: `404`, `403`, the holds
         (`409 checked-out`, `locked` and `held-elsewhere`), then `409
         refused`. A checked-out document is `409 checked-out` for everyone,
-        the caller too, as the Classic Interface greys Delete out: release it
-        first. The document is deleted before its shortcuts, so a rule that
+        the caller too: release it first. The document is deleted before its shortcuts, so a rule that
         refuses it leaves them. Once the document is in the Trash the answer
         is `200`: a shortcut that can't follow it is left, and logged.
       tags: [Documents]
@@ -1529,10 +1525,11 @@ paths:
         is `404`. The download is recorded in the document's history, as the
         old web page records it, once per 30 seconds.
 
-        A document protected by a password is `403 forbidden`: always with a
-        device token, and on the web session unless that session unlocked it
-        in the Classic Interface. Healdan no longer protects documents with a
-        password: an administrator removes one. A document whose file is
+        A document protected by a password is always `403 forbidden`. Healdan
+        no longer protects documents with a password and took every one off,
+        so this is only a document that still has one, such as one restored
+        from an older backup: nothing in Healdan opens it or takes its
+        password off. A document whose file is
         missing from storage is `500 server-error`, as is one that exists
         but can't be read.
 
@@ -1591,14 +1588,14 @@ paths:
         own content type (`image/*`); and for any other file the PDF made of
         it: Word, Excel, PowerPoint and OpenDocument files, among others, are
         converted in the background, and a TIFF or a HEIC has the conversion
-        the Classic Interface's preview made, if it made one. With `version` it is
-        the file of that version, as for `getDocumentContent`.
+        LogicalDOC's own preview made, if it made one: Healdan makes none.
+        With `version` it is the file of that version, as for
+        `getDocumentContent`.
 
         It needs the Preview permission on top of reading, and not the
         Download permission: without Preview the answer is `403 forbidden`,
-        and so it is for a document protected by a password (always refused
-        with a device token, and on the web session unless that session
-        unlocked it in the Classic Interface). A document the caller can't read, or a version it
+        and so it is for a document protected by a password, which is always
+        refused. A document the caller can't read, or a version it
         doesn't have, is `404 not-found`. Viewing a preview isn't recorded
         as a download, for a picture as for a PDF. Served, it is recorded in
         the document's history as the caller's view of it (`event.viewed`),
@@ -1961,10 +1958,9 @@ paths:
            The body is optional.
         2. `404 not-found` for a document the caller can't read.
         3. `403 forbidden` without the Write permission, and for a document
-           protected by a password, which is always refused with a device
-           token, and on the web session unless that session unlocked it in
-           the Classic Interface. Healdan no longer
-           protects documents with a password: an administrator removes one.
+           protected by a password, which is always refused. Healdan no longer
+           protects documents with a password, and nothing in Healdan takes
+           one off.
         4. `409 held-elsewhere` when the caller has it checked out on another
            device, without `move: true`, with the `hold` and `lastSaved`.
         5. `409 checked-out` when someone else has it checked out, with or
@@ -2114,10 +2110,9 @@ paths:
            the newer content has the `fileVersion` the save had, as CE
            numbers it once the save's version is deleted.
         4. `403 forbidden` without the Write permission, and for a document
-           protected by a password, which is always refused with a device
-           token, and on the web session unless that session unlocked it in
-           the Classic Interface. Healdan no longer
-           protects documents with a password: an administrator removes one.
+           protected by a password, which is always refused. Healdan no longer
+           protects documents with a password, and nothing in Healdan takes
+           one off.
         5. `409 checked-out` when someone else has it checked out,
            administrators included: nobody saves over another person's open
            edit. An administrator releases the hold first
@@ -2485,10 +2480,9 @@ paths:
 
         1. `404 not-found` for a document the caller can't read.
         2. `403 forbidden` without the Write permission, and for a document
-           protected by a password, which is always refused with a device
-           token, and on the web session unless that session unlocked it in
-           the Classic Interface. Healdan no longer
-           protects documents with a password: an administrator removes one.
+           protected by a password, which is always refused. Healdan no longer
+           protects documents with a password, and nothing in Healdan takes
+           one off.
         3. `409 checked-out` when someone else has it checked out, and
            `409 locked` when it's locked with the web page's Lock action, by
            anyone, the caller included. Both add the `hold`.
@@ -3433,8 +3427,7 @@ paths:
         3. `403 forbidden` without the Delete permission on the item, unless
            the caller is an administrator.
         4. `409 refused` for a Store, with or without `folderId`: a Store
-           is restored from Deleted Stores on the Admin app's Stores page,
-           or in the Classic Interface.
+           is restored from Deleted Stores on the Admin app's Stores page.
         5. Without `folderId`: `409 place-gone` when the folder it was
            deleted from isn't there for it: deleted, the caller can't read
            it, or Healdan's rules or the caller's permissions no longer let
@@ -4670,8 +4663,7 @@ components:
           description: |
             Whether the caller may check the document out and save to it: the
             Write permission, not immutable, not archived, not protected by a
-            password (unless the web session unlocked it in the Classic
-            Interface; never with a device token), and no hold but the
+            password, and no hold but the
             caller's own check-out (a lock is a hold even for the user who
             took it), and that not held on another of the caller's devices.
             It isn't the test for changing the properties, which an
@@ -4682,9 +4674,8 @@ components:
           description: |
             Whether the caller may download the document's file, as
             `getDocumentContent` and `getDocumentThumbnail` decide: the
-            Download permission, and not protected by a password (unless the
-            web session unlocked it in the Classic Interface; never with a
-            device token). A document the caller can read but not
+            Download permission, and not protected by a password. A document
+            the caller can read but not
             open still has its properties and versions, and a client can say
             so before asking for the file rather than finding out from a
             `403`.

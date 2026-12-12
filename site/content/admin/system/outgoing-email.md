@@ -4,18 +4,17 @@ weight: 4
 ---
 
 Healdan sends email through your firm's mail server, which you set in the Admin app, on **Email** under **Settings**
-in its left pane: see [Email](../../settings/email/). Until you do, nothing it tries to send goes out. The Classic
-Interface's **Administration → Settings → Outgoing Email** changes the same settings while administrators can open
-it, and whichever saves later wins. The wording of each email is on the Admin app's
-[Email Messages](../../settings/email-messages/).
+in its left pane: see [Email](../../settings/email/). Until you do, nothing it tries to send goes out. The wording of
+each email is on the Admin app's [Email Messages](../../settings/email-messages/).
 
 ## What Healdan Sends
 
 - **The sign-in throttle's alert.** When a username or an address is blocked, the people in
   `throttle.alert.recipients` get an email, the only notice of it, so each needs an email address on their account. See
-  [the sign-in throttle](../../healdan-settings/#the-sign-in-throttle).
+  [the sign-in throttle](../../settings/passwords-and-sessions/#the-sign-in-throttle).
 - **A new device.** When someone signs in from a browser or device Healdan hasn't seen them use, they get an email
-  saying so. **Alert login from new device**, under **Administration → Access Control → Security**, turns it off.
+  saying so. It has no switch on a screen: `default.alertnewdevice=false` in `context.properties` turns it off (see the
+  Install manual's [Configuration](../../../install/configuration/#settings-without-a-screen)).
 - **A sign-in with `admin`'s password.** If you tick **Email When admin Signs In with Its Password** under the Admin
   app's **Sign-In**, the people you name get an email each time `admin` signs in with its password while a sign-in
   provider is on. It's off to begin with, and Healdan sends it only once outgoing email [counts as set
@@ -23,8 +22,7 @@ it, and whichever saves later wins. The wording of each email is on the Admin ap
   [Break Glass](../../../install/sign-in/#break-glass).
 - **Passwords.** A new person's username and temporary password, when whoever adds them in the Admin app asks for
   it to be emailed, and a temporary password from the Admin app's **Reset Password** in the same way: see
-  [The Temporary Password](../../users-and-groups/#the-temporary-password). A new person's username and password,
-  when whoever adds them in the Classic Interface ticks **Notify credentials**. And when someone uses
+  [The Temporary Password](../../users-and-groups/#the-temporary-password). And when someone uses
   **Forgot Your Password?** on the sign-in page, a link to choose a new password, which works once, for 15 minutes.
   It's sent only with outgoing email set up and Healdan's public address set (see the Install manual's
   [Configuration](../../../install/configuration/#forgot-your-password)); they choose their own password on the page,
@@ -33,9 +31,6 @@ it, and whichever saves later wins. The wording of each email is on the Admin ap
   and Healdan emails it to them if outgoing email [counts as set up](#when-email-counts-as-set-up) and the account
   has an email address. Otherwise you see it, to pass on. They change it when they next sign in. See
   [Unlinking](../../sign-in/#unlinking).
-- **Documents and notices.** **Send by email** on a document's menu, and the notice people chosen on the **Notify
-  users** tab get when someone uploads or checks in documents. Send by email needs the Download and Email
-  permissions on every document sent.
 
 ## The Mail Server
 
@@ -46,7 +41,7 @@ address, and how its password and client secret are kept.
 
 Healdan can keep a copy of each email it sends, as a document in a folder of a matter you choose: see
 [Copies of Sent Email](../../settings/email/#copies-of-sent-email). Temporary passwords and the link to choose a new
-password are never kept, but the Classic Interface's **Notify credentials** email, which holds a password, is.
+password are never kept.
 
 ## When Email Counts as Set Up
 
@@ -54,8 +49,8 @@ The `admin` alert and the email of a temporary password go only once outgoing em
 
 - the server isn't empty or this computer (`localhost`, `127.0.0.1` or `::1`), and the **From Address** isn't empty
   or `logicaldoc@acme.com`;
-- **Sending messages** is on for the **Default** run level, on the **Run level** tab of **Administration → System →
-  General**. It's on to begin with;
+- `aspect.sendingmessages.default`, LogicalDOC's switch for sending at its **Default** run level, isn't `false` in
+  `context.properties`. It's `true` to begin with;
 - `smtp.nosend` isn't `true` in `context.properties`, in the configuration volume. It isn't set to begin with.
 
 With either switch off, LogicalDOC drops every email as if it had sent it, so Healdan doesn't count on it: the
@@ -70,7 +65,4 @@ the saved settings, and says what the mail server answered.
 ## Message Templates
 
 The subject and text of each email Healdan sends are on the Admin app's
-[Email Messages](../../settings/email-messages/), under **Settings → Email**. The **Message Templates** tab of the
-Classic Interface's **Administration → Settings → Outgoing Email** changes the same text while administrators can
-open it, without Healdan's check of what a message holds, and also holds the templates only the Classic Interface
-sends from: `newdoc` and `checkin`, the notice to people chosen on **Notify users**.
+[Email Messages](../../settings/email-messages/), under **Settings → Email**.

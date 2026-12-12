@@ -26,11 +26,12 @@ export interface SwitchBackendDialogProps {
 }
 
 /**
- * Change Backend (spec 8.6), as the Storage tab changes a Store's backend: every backend, Original first, the one it's on
- * now said so, and one no Store can be given yet (an encrypted backend whose recovery key isn't confirmed) greyed out
- * with why. Choosing another counts first what would move there, every file not on it now, and says so before the change
- * (`GET /stores/{id}/backend?backendId=`); none means the change takes effect at once. The change then says the files move
- * in the background. Its refusals are said in the dialog in the rule's words, and while it's on its way the dialog holds.
+ * Change Backend (spec 8.6), as the old Storage tab changed a Store's backend: every backend, Original first, the one
+ * it's on now said so, and one no Store can be given yet (an encrypted backend whose recovery key isn't confirmed)
+ * greyed out with why. Choosing another counts first what would move there, every file not on it now, and says so
+ * before the change (`GET /stores/{id}/backend?backendId=`); none means the change takes effect at once. The change
+ * then says the files move in the background. Its refusals are said in the dialog in the rule's words, and while it's
+ * on its way the dialog holds.
  */
 export function SwitchBackendDialog({ store, current, onClose }: SwitchBackendDialogProps) {
   const api = useApi()

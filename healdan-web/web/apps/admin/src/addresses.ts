@@ -218,7 +218,7 @@ export function pathOf(link: string): string | undefined {
 
 /**
  * The address in this app a link names (ADMIN_BASE, or under it, on this origin) with its query and hash, as the router's
- * `href` takes it; undefined for any other: the Classic Interface, another of the server's pages or another origin.
+ * `href` takes it; undefined for any other: another of the server's pages or another origin.
  */
 export function appAddressOf(link: string): string | undefined {
   const url = sameOrigin(link)

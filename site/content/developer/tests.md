@@ -191,8 +191,8 @@ in `UPSTREAM_TESTS` (see [Continuous Integration](../continuous-integration/)). 
 
 - **`TrashStoreTest`** checks the record's DAO: items, members, their states and the Trash's lists, and that an item of
   thousands of members changes state or moves in a few statements. It counts them on a data source of its own.
-- **`TrashRecordingTest`** deletes a document and a folder by each route, the API's, the Classic Interface's RPC,
-  a merge's emptied source and `FolderTool`'s, and checks that each makes one item with the right
+- **`TrashRecordingTest`** deletes a document and a folder by each route, LogicalDOC's DAO, a merge's emptied source
+  and `FolderTool`'s, and checks that each makes one item with the right
   members, that a matter's own folder's item names its matter, that a folder delete leaves a colleague's deleted document
   where it was, and that a delete whose item can't be written is refused.
 - **`TrashRulesTest`** checks the rules on a whole tree: Delete or Move needed on everything inside, hidden items
@@ -216,8 +216,8 @@ in `UPSTREAM_TESTS` (see [Continuous Integration](../continuous-integration/)). 
 - **`FolderChangesTest` and `TrashResourceTest`** in `healdan-api` check the folder delete, move and contents, a move into
   another client's matter re-stamping its Client and Matter, the Trash's three views and who may read them, restore,
   remove and empty, each answer against `openapi.yaml`.
-- **`HealdanTrashHooksTest`**, in `logicaldoc-webapp`, checks the Classic Interface's removals through the hooks, and
-  that its delete takes a document before its shortcuts. Its folder moves are `RpcPermissionGapsTest`'s.
+- **`HealdanTrashHooksTest`**, in `logicaldoc-webapp`, checks the GWT RPC services' removals through the hooks, and
+  that their delete takes a document before its shortcuts. Its folder moves are `RpcPermissionGapsTest`'s.
   `CeFlowsTest`, in `healdan-storage`, checks that a document the Trash destroys is held, and that a failed destroy
   strands no held file.
 
@@ -271,20 +271,20 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   LogicalDOC's Store isn't `HealdanStorage`, and that the mover, the purge and the retests report under their names, a
   purge that fails saying why.
 - **`DashboardServiceTest`** checks Needs Attention and Server Health over fakes of each source: each attention code,
-  several backends and Stores, the ten tiles in order and those that need attention, a part that fails leaving the
-  rest whole, a source that can't be read unchecked, a slow one still being worked out, storage backends off, the
-  database's tile on PostgreSQL, Sign-In and Outgoing Email, a fault marked resolved, or unresolved again, counted at
-  the next read with no `forget()` (`testAFaultMarkedResolvedIsCountedAtTheNextRead`), and so a job action or a run
-  that ends otherwise than the one before (`testAJobActionOrARunThatEndsIsCountedAtTheNextRead`), and a second read
-  coming from what's kept. `DashboardScreensTest` pins where the links go: each shipped screen's Admin address, the
-  Dashboard, Clients, Matters, Workspace Templates, Stores, Backends, Users, Errors (the unresolved errors' link with
-  `?unresolved=true`), Server Log, Audit Trail and Background Jobs, the Classic Interface for every other, and stuck
-  files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest` does too.
-  `CachedTest` checks what's kept: one ask per period however many read, the last answer while it's asked again, none
-  older than two periods, a read still running after a period answered at once as stuck (`Cached.Stuck`) and given up
-  on and read again after ten, a failure kept like an answer, `forget()`, a change it's told of read at the next ask,
-  and a clock set back. `WordsTest` checks the tiles' words, and `ProviderClientTest` that `answers` fetches a provider's
-  discovery document afresh and remembers a failure for 30 seconds.
+  several backends and Stores, the ten tiles in order and those that need attention, a part that fails leaving the rest
+  whole, a source that can't be read unchecked, a slow one still being worked out, storage backends off, the database's
+  tile on PostgreSQL, Sign-In and Outgoing Email, a fault marked resolved, or unresolved again, counted at the next read
+  with no `forget()` (`testAFaultMarkedResolvedIsCountedAtTheNextRead`), and so a job action or a run that ends
+  otherwise than the one before (`testAJobActionOrARunThatEndsIsCountedAtTheNextRead`), and a second read coming from
+  what's kept. `DashboardScreensTest` pins where the links go: each shipped screen's Admin address, the Dashboard,
+  Clients, Matters, Workspace Templates, Stores, Backends, Users, Errors (the unresolved errors' link with
+  `?unresolved=true`), Server Log, Audit Trail and Background Jobs, no link for the disk while storage backends are off,
+  and stuck files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest`
+  does too. `CachedTest` checks what's kept: one ask per period however many read, the last answer while it's asked
+  again, none older than two periods, a read still running after a period answered at once as stuck (`Cached.Stuck`) and
+  given up on and read again after ten, a failure kept like an answer, `forget()`, a change it's told of read at the
+  next ask, and a clock set back. `WordsTest` checks the tiles' words, and `ProviderClientTest` that `answers` fetches a
+  provider's discovery document afresh and remembers a failure for 30 seconds.
 - **`UsageSummaryTest`** checks the Usage: nothing before the first summary, the totals, 30 days of documents,
   storage by Store with the backends the storage port names and a port that fails, the busiest matters, each matter's
   figures, the stamps read trimmed, the people signed in, reading the summary running no query (counted on a
@@ -340,7 +340,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   rename and a restore each made to wait for the lock while the test gives their name to another Store, then refused as
   a name taken (`testTheRootsLock`). Each also checks the refusals of a non-administrator and of a device token.
 - **`AdminBackendsResourceTest`**, in `healdan-api`, checks the Storage routes through `FakeStoragePort`, a storage port
-  in the tests that keeps its backends, Stores and settings in memory, refuses as the Storage tab does with sentences
+  in the tests that keeps its backends, Stores and settings in memory, refuses as `StorageAdmin` does with sentences
   of its own, and keeps what each write was given, never a secret or a recovery key. The tests set `StoragePort`'s
   seam to it and put the real one back after. It checks every route `503 storage-unavailable` without the port, after
   a body that isn't the JSON expected, while the Stores' own routes answer; storage backends off; each route's answer,
@@ -464,7 +464,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **`NormalEventsLogTest`** checks that signing in and out, a session that expires, the sign-in chain's set-up and the
   index's upkeep are logged as info, naming a session by the end of its id and never by the whole, that killing a
   session that already ended logs nothing and records no second sign-out, and that the server's own `log.xml` lets the
-  sign-in lines through. `SessionIdLogTest`, in `logicaldoc-webapp`, checks the same naming in the Classic Interface's
+  sign-in lines through. `SessionIdLogTest`, in `logicaldoc-webapp`, checks the same naming in the GWT services'
   sign-out and the clean-up of a session's upload folder. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a
   folder's delete and a file with no parser of its own, which is read through its PDF conversion, are logged as info,
   with nothing at warn or above, that a sign-in as another account is logged as info when it's allowed and as a
@@ -653,7 +653,7 @@ CI's runners have no S3 service, and the test shards don't run Docker, so storag
 
 | Layer | Where | What it proves |
 |---|---|---|
-| `MemoryBackend`, and `LocalBackend` under `target/` | most of the module's tests | `HealdanStorage`, the mover, held deletes, the read cache, Store tracking and the Storage tab's server side. `MemoryBackend` keeps bytes in a map and takes faults on demand: a refused call, a failure after so many bytes, an outage, a slow call. `MemoryBackend.s3Like` behaves as a bucket does: a staged copy is at its key at once, and a hold sends nothing. `GatedBackend` wraps another and holds its calls at a gate, so a test acts at a known point of a transfer without sleeping. `LocalBackend` writes real files: the marker, `.held`, syncs and renames, and encryption at rest |
+| `MemoryBackend`, and `LocalBackend` under `target/` | most of the module's tests | `HealdanStorage`, the mover, held deletes, the read cache, Store tracking and `StorageAdmin`. `MemoryBackend` keeps bytes in a map and takes faults on demand: a refused call, a failure after so many bytes, an outage, a slow call. `MemoryBackend.s3Like` behaves as a bucket does: a staged copy is at its key at once, and a hold sends nothing. `GatedBackend` wraps another and holds its calls at a gate, so a test acts at a known point of a transfer without sleeping. `LocalBackend` writes real files: the marker, `.held`, syncs and renames, and encryption at rest |
 | `FakeS3`, an S3 server inside the test (below) | `S3BackendTest` | the S3 client's requests as they leave Healdan, and its answers to every failure |
 | Garage, a real S3 server | the smoke test's step 5f (see [The Stand-In S3 Server](#the-stand-in-s3-server)) | the whole flow through the image: uploads, moves, reads, an outage and a restart |
 
@@ -668,7 +668,7 @@ rather than purge it, and a hold whose row can't be written. `TinkClasspathTest`
 
 `StorageAdministrationImplTest` checks the storage port the Admin app reads and changes storage through (see
 [How Healdan Extends LogicalDOC](../how-healdan-extends-logicaldoc/#healdans-code)): that `healdan-core` finds one by
-type, and that it answers what the Storage tab's overview does, field for field, with no secret in it. Through the
+type, and that it answers what `StorageAdmin`'s overview does, field for field, with no secret in it. Through the
 port, it adds, tests, saves and removes a local backend, renames Original and is refused its removal, shows,
 confirms and enters an encrypted one's recovery key, switches a Store with its count first, retries stuck files, a
 Store's and those with no Store, and saves the settings within their limits, checking each record exactly, and that
@@ -716,8 +716,7 @@ uploads in parts (create, upload a part, complete, abort).
 ### The Web Module's Tests
 
 `healdan-web`'s Java tests check the servlets that send the apps, against small fixture builds under
-`src/test/resources/healdan/app/`, one for each app, and the gate that closes the Classic Interface to everyone
-outside `admin`. Run them with `-Dhealdan.web.skip=true`, which leaves the Node
+`src/test/resources/healdan/app/`, one for each app. Run them with `-Dhealdan.web.skip=true`, which leaves the Node
 build out (see [Building from Source](../building-from-source/#commands)).
 
 - **`AppServletTest`** drives `AppServlet` through Spring's servlet mocks, with no database: the files and their
@@ -734,22 +733,10 @@ build out (see [Building from Source](../building-from-source/#commands)).
   worker taken away, `frame-src 'self'` kept for the downloads' frame), the caching, `GET` and `HEAD`
   only, an administrator taken out of `admin` refused at the next load, a check that fails answering `503` to try
   again with the return path kept, and a server built without the apps.
-- **`ClassicGateFilterTest`** extends `AbstractHealdanTestCase` too, signing real people in to real CE sessions, and
-  drives `ClassicGateFilter` through the mocks: someone outside `admin` sent from `/frontend.jsp` to `/app/`, and
-  refused every address of `ClassicAddresses.CLOSED` with a `no-store` `403`, by `GET` and by `POST`, whether the
-  session comes in the web session, a `sid` header or the `ldoc-sid` cookie; an administrator let through each; a
-  request with no session let through, with no HTTP session made for it; an old link at `/frontend.jsp` still going
-  to its document; the viewer with a ticket let through and without one refused; the groups read afresh, so someone
-  taken out of `admin` is refused at their next request; a session opened as another account judged as that account;
-  and the session's renewal time left as it was.
-- **`ClassicAddressesTest`** needs no database. It reads every address the WAR can serve from the sources:
-  `web.xml`'s servlet mappings, every JSP the WAR serves (the GWT module's `war` folder and each `logicaldoc-*`
-  module's webapp), the `addServlet` and `addServletMapping` calls of LogicalDOC's plugins, which must name their
-  paths as literals, `@ServerEndpoint` values, every module's `@WebServlet` and `@WebFilter`, and `urlrewrite.xml`,
-  whose rules may only redirect. It fails on an address in none of `CLOSED`, `REDIRECTED`, `OPEN` and its own
-  `ALREADY_REFUSED`, or in two, and when the filter's own mapping isn't exactly `REDIRECTED` and `CLOSED`. So an
-  address an upstream sync adds fails here until it's classified: one that serves the Classic Interface and nothing
-  else is closed, any other stays open, and the spec's tables name it either way.
+- **`SiteFilesServletTest`** needs no database: `/favicon.ico` and `/robots.txt` answer `200` with the files' bytes
+  and content types, kept a day, `HEAD` with no body, and any other method `405`. Which addresses are gone, and the
+  redirect from `/frontend.jsp`, `/mobile.jsp` and `/mobile/`, is `healdan-core`'s `GoneServicesFilterTest`, address by
+  address.
 - Like the API's tests, they take `healdan-core`'s test `context.properties`, which the build copies in, and
   `healdan-core`'s Spring scan finds the API's beans, so the module's test class path is `healdan-api`'s. The build
   sets `healdan.secretKey` under `target/`.
@@ -758,19 +745,19 @@ build out (see [Building from Source](../building-from-source/#commands)).
 
 | Command | What it checks |
 |---|---|
-| `docker build --target tools .` | the init tool's unit tests, among them `DbInitPlanTest`, which reads the tables and columns of the WAR's own DbInit scripts, `ld_tenant`'s 14 quota thresholds among them, and `PluginInstallTest`, which installs LogicalDOC's plugins as the init tool does, checks that each one started and that the installs edited a copy of `web.xml`, which the image then ships, then starts them again as Tomcat does after it, which must find them all installed and ask for no restart. Then three checks on the WAR's own libraries, which Maven's tests can't do: a module's tests have every library's dependencies but only that module's libraries, and the WAR has only what the plugin zips ship, from every plugin. `WarParsersTest` parses a `.pptx`, an `.xlsx` in Excel's Accounting format and an `.xls` with the server's parsers. `WarStorageTest` sends one request to a closed loopback port with the S3 client, and puts 3 MiB through Tink's streaming AEAD. `WarHibernateTest` checks that the libraries hold one `hibernate.properties`, `healdan-core`'s, with `hibernate.type.preferred_boolean_jdbc_type=INTEGER`: Hibernate reads the first it finds, so a jar that brought its own would drop the setting |
+| `docker build --target tools .` | the init tool's unit tests, among them `DbInitPlanTest`, which reads the tables and columns of the WAR's own DbInit scripts, `ld_tenant`'s 14 quota thresholds among them, and `PluginInstallTest`, which installs LogicalDOC's plugins as the init tool does, checks that each one started, that none of the removed ones (LogicalDOC's webservice, WebDAV, CMIS, Android, iOS and Dropbox plugins, and the Classic Interface's `logicaldoc-gui`) is among them, and that the installs edited a copy of `web.xml`, which the image then ships, then starts them again as Tomcat does after it, which must find them all installed and ask for no restart. `WarGoneServicesTest` checks that copy puts `GoneServicesFilter` first; that the WAR has nothing of the removed services or of the Classic Interface (no class of the GUI, SmartGWT or GWT's servlet, none of their jars, none of its pages or folders, and nothing at the WAR's top but `WEB-INF`, `META-INF` and `error.jsp`, the test's short list of kept entries, each with its reason), naming the jar or file it finds; and that every address the WAR maps, each servlet mapping in that `web.xml` and each JSP it serves, is one the filter answers (its `GONE` and `MOVED` lists, read from the filter's class in the WAR) or on the test's short list of kept ones (`/download`, `/display`, each with `/*`, and `/error.jsp`), so an address an upstream sync adds fails the build, naming it, until it joins one list or the other. Then three checks on the WAR's own libraries, which Maven's tests can't do: a module's tests have every library's dependencies but only that module's libraries, and the WAR has only what the plugin zips ship, from every plugin. `WarParsersTest` parses a `.pptx`, an `.xlsx` in Excel's Accounting format and an `.xls` with the server's parsers. `WarStorageTest` sends one request to a closed loopback port with the S3 client, and puts 3 MiB through Tink's streaming AEAD. `WarHibernateTest` checks that the libraries hold one `hibernate.properties`, `healdan-core`'s, with `hibernate.type.preferred_boolean_jdbc_type=INTEGER`: Hibernate reads the first it finds, so a jar that brought its own would drop the setting |
 | `docker/tests/test-init.sh` | run by hand: the init tool against a throwaway PostgreSQL, started as `compose.yaml`'s `db` service is, its role script included. The checks of the server and the database, the role's 50-second `lock_timeout` set and read back on a new connection, LogicalDOC's plugins installed on the first run and not again, and a start refused while LogicalDOC's tables lack what the scripts create: `ld_tenant` without the 14 quota thresholds upstream sync #215 brought, then with them put back and the SQL of each change Upgrading's [Changes to LogicalDOC's Tables](../../install/upgrading/#changes-to-logicaldocs-tables) lists run as the page gives it (none yet, so it says it skipped that), and `ld_bookmark` renamed away. Section 7 refuses a database that isn't UTF-8 and a role that can't create tables, making nothing in either, and starts one that doesn't sort by code point, with a warning. Section 8 is the guard against starting an install empty: a conf volume that names MariaDB, with PostgreSQL not answering (it gives up after 15 seconds, whatever `DB_WAIT_SECONDS` says) or answering with no move; a move that didn't finish; a finished one, where the start goes on and puts the conf volume's database settings right; and an empty database beside a repository that holds an install's files. Each refusal leaves the conf file as it was, byte for byte, and the database's tables and the role's settings too. `TEST_INIT_TOOLS` names the tools image it builds, and `TEST_INIT_PREFIX` its network, container and volumes, so two runs can share a machine |
-| `docker/tests/test-image.sh` | run by hand: the image. `move-from-mariadb` runs before the entrypoint touches a volume, and leaves all three empty; then a prompt stop during init, file ownership, the `/setup` block, Admin > Restart, settings that persist. `TEST_IMAGE` names the image it builds, and `TEST_IMAGE_PREFIX` its network, containers and volumes |
+| `docker/tests/test-image.sh` | run by hand: the image. `move-from-mariadb` runs before the entrypoint touches a volume, and leaves all three empty; then a prompt stop during init, file ownership, `/setup` and `/setup.jsp` answering `404`, settings that persist. `TEST_IMAGE` names the image it builds, and `TEST_IMAGE_PREFIX` its network, containers and volumes |
 | `docker/tests/test-overlays.sh` | run by hand: the dev and proxy overlays, the dev overlay's PostgreSQL port answering as PostgreSQL does before any sign-in. `OVERLAYS_PROJECT`, `OVERLAYS_NETWORK`, `OVERLAYS_PORT` and `OVERLAYS_DB_PORT` name its project, the proxy's network and the two ports, and `LOGICALDOC_IMAGE` the image it builds |
 | `docker/tests/test-move.sh` | the move from MariaDB (see [The Move's Test](#the-moves-test)): the frozen fixture moved with `move-from-mariadb` in each way that matters, then the app started on the result. CI runs it on amd64 after the smoke test: `docker/tests/test-move.sh`, with `LOGICALDOC_IMAGE` naming a built image |
 | `docker/tests/test-fulltext.sh` | full-text search: a `.docx` and an `.eml` are filed in a matter, reindexed through the Admin API and found by their words |
-| `docker/tests/test-previews.sh` | Office and drawing previews, read through the API (`GET /api/v1/documents/{docNumber}/preview` and `/thumbnail`): converted ahead of time, text, markup and thumbnails, no fetching or macros while converting, a broken file failing cleanly, its preview answering `202` while its job waits for another try and `404 no-preview` once the worker has given up on it (the script removes its job, which reads as one the worker gave up on, as it would an hour later), leftover processes cleaned up |
+| `docker/tests/test-previews.sh` | Office and drawing previews, read through the API (`GET /api/v1/documents/{docNumber}/preview` and `/thumbnail`): converted ahead of time, text, markup and thumbnails, no fetching or macros while converting, a broken file failing cleanly, its preview answering `202` while its job waits for another try and `404 no-preview` once the worker has given up on it (the script gives up for it, as the worker would an hour later), leftover processes cleaned up |
 | `docker/tests/test-proxies.sh` | which forwarded addresses Tomcat believes with `LOGICALDOC_TRUSTED_PROXIES` unset: a header from the Docker host, but not a private address in the chain or a header sent from inside the app's container. It reads the sign-in throttle's per-address counters, so it needs a running stack: `BASE=http://127.0.0.1:8080 APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-proxies.sh` |
-| `docker/tests/test-api.sh` | the API through the image's real filter chain, as the non-admin `apiuser` that the `smoke-api-user` setup step makes (`test-web.sh` signs in as `webuser`, made by `smoke-web-user`, since this script leaves `apiuser` blocked by the throttle for 15 minutes): LogicalDOC's SOAP services answering 404, then WebDAV, CMIS and LogicalDOC's REST service answering 404 with no `WWW-Authenticate` header, by several spellings, signed out, to a Basic sign-in, on the admin's web session, to an `ldoc-sid` and to a device token, an old `/frontend.jsp?anonymous=login` link ending at `/signin/` with no session, M2's client flow (sign in, find the smoke matter, file a `.docx`, check it out, save twice, download two versions, sign out), the docs page, a session cookie refused without a token, and the sign-in throttle. Then M3's additions: searching inside the matter, a new folder and a favourite, a stamped `.docx`, a second device refused with `held-elsewhere`, moving the check-out, `ifVersion` and a repeated `saveId`, and the `#1234 v2.1` lookup. Then M5's: an `.eml` inspected, filed with its attachment and found by its Message-ID, and `already-filed` for filing it again and for uploading it into the matter. And a device token isn't a LogicalDOC API key: as the secret key of LogicalDOC's sign-in form it opens no session, and as `X-API-KEY` it doesn't open `/download` (LogicalDOC answers `500`, so the check is that the answer isn't `200` and carries no file). Run it against a fresh stack with the smoke overlay: `BASE=http://127.0.0.1:8080 docker/tests/test-api.sh` |
+| `docker/tests/test-api.sh` | the API through the image's real filter chain, as the non-admin `apiuser` that the `smoke-api-user` setup step makes (`test-web.sh` signs in as `webuser`, made by `smoke-web-user`, since this script leaves `apiuser` blocked by the throttle for 15 minutes): LogicalDOC's SOAP services answering 404, then WebDAV, CMIS and LogicalDOC's REST service answering 404 with no `WWW-Authenticate` header, by several spellings, signed out, to a Basic sign-in, on the admin's web session, to an `ldoc-sid` and to a device token, an old `/login.jsp?anonymous=login` link ending at `/signin/` with no session, M2's client flow (sign in, find the smoke matter, file a `.docx`, check it out, save twice, download two versions, sign out), the docs page, a session cookie refused without a token, and the sign-in throttle. Then M3's additions: searching inside the matter, a new folder and a favourite, a stamped `.docx`, a second device refused with `held-elsewhere`, moving the check-out, `ifVersion` and a repeated `saveId`, and the `#1234 v2.1` lookup. Then M5's: an `.eml` inspected, filed with its attachment and found by its Message-ID, and `already-filed` for filing it again and for uploading it into the matter. And a device token isn't a LogicalDOC API key: as the secret key of LogicalDOC's sign-in form it opens no session, and as `X-API-KEY` it doesn't open `/download` (LogicalDOC answers `500`, so the check is that the answer isn't `200` and carries no file). Run it against a fresh stack with the smoke overlay: `BASE=http://127.0.0.1:8080 docker/tests/test-api.sh` |
 | `docker/tests/test-web.sh` | the User app and the Admin app in a browser, against a stack with the smoke overlay (see [The Web Apps' Tests](#the-web-apps-tests)): Playwright's specs in Chromium and WebKit, or in the one `WEB_BROWSERS` names (`chromium` or `webkit`), all but the accessibility specs with `WEB_SKIP_A11Y=1`, then `curl` checks of the web session's forgery refusals and the Admin app's refusals. Needs Docker, curl and Python 3: `BASE=http://127.0.0.1:18080 docker/tests/test-web.sh`, which `docker/smoke-test.sh` runs as step 9, the last. It needs the Indexer set to every few seconds (see [The Web Apps' Tests](#the-web-apps-tests)). With `WEB_RESULTS=<folder>` it keeps each failed test's trace and screenshot (see [What a Failed Run Keeps](#what-a-failed-run-keeps)) |
 | `docker/tests/test-signin.sh` | provider sign-in through the stand-in Keycloak (see below), with `curl` and a cookie jar: the web page's sign-in ending at the User app, signed in, a local account linked by email losing its password and its device token, the gate refusing someone in none of the mapped groups, the helper's sign-in handing a code to a pretend loopback address and the code exchanged for a device token, and a person disabled at Keycloak losing that token at its next re-check. Run it against a fresh stack with the sign-in overlay: `BASE=http://127.0.0.1:8080 KEYCLOAK=127.0.0.1:18180 docker/tests/test-signin.sh` |
-| `docker/tests/test-storage.sh` | storage backends against the stand-in Garage (see below): a file filed in Smoke Cloud reaching Garage encrypted, files moved in from Smoke moving up and not cached, reads through Garage and from the read cache, then with Garage stopped a save waiting in staging, an uncached file answering `503` through the API, `/download` and a shared link (its ticket written to the database, as no route of Healdan's makes one, while links made before still open), and the API's preview of an uncached PDF answering `503`, and a matter moved to Smoke through the Admin API bringing its files home while Garage keeps them held. With `after-restart` it checks the same rows after a restart, a first read through Garage, and a read from the cache rebuilt from its folder with Garage stopped. It stops and starts Garage itself, and needs curl 8.0.0 or later, jq, sha256sum and docker: `docker/smoke-test.sh` runs it, passing it the stack's containers, as step 5f and again in step 8 |
-| `docker/smoke-test.sh` | end to end: build, start, admin's web session, the API answering, the forwarded addresses Tomcat believes (`test-proxies.sh`, step 2b), `/login.jsp` answering `302` to `/signin/`, `/signin/` `200` and `/pswrecovery` `404`, the sign-in page showing no restart band on the first start (`GET /api/v1/server` saying `restartNeeded` false, which is what puts "Healdan has to be restarted. Contact an administrator." above the form), LogicalDOC's `security.csp`, which `/login.jsp`'s redirect carries, with `object-src 'none'` (step 2, and again after step 8's restart), the image's health check address answering in the container with no HTTP session, and `404` from outside it (step 2), uploads into a seeded matter, a `.docx`'s thumbnail, which the background worker makes through LibreOffice, Poppler and ImageMagick, the programs `allowed-commands.txt` lists, served by the API within 120 seconds, the PNG's want of a parser of its own logged as info (step 4), Healdan's schema, doc #s and filing rule, the stack running on Healdan's storage (its setup steps recorded and Original's marker written, step 5), the first start setting the settings Healdan fixes (`dms.log` saying so once and the conf volume's `context.properties` holding `webservice.enabled=false`, step 5, and the restart setting none, step 8), PostgreSQL itself in step 5 (the app's role waiting 50 seconds for a lock; an email's subject and file name, a new matter's name and a document's name keeping their emoji, the matter made through the Admin API's New Matter route (`POST /api/v1/admin/matters`) as client 1's next free number, 1.5 on today's stack, which stays for the later steps; a NUL in a query parameter answered `400 bad-request`; and `apiuser` disabled and enabled again through the Admin API (`POST /api/v1/admin/users/{id}/disable` and `/enable`), each edit read back from the database and the API, as LogicalDOC's typed reads lost such an edit on PostgreSQL without Healdan's fix), PostgreSQL's own log after steps 7 and 9 (see [PostgreSQL's Log](#postgresqls-log)), M2's client flow through the API (`test-api.sh`, step 5c), the User app in Chromium and WebKit (`test-web.sh`, step 9, the last, after which, when its specs passed, `dms.log` holds their folder deletes as info, never as warnings; `SMOKE_BROWSERS=chromium` or `webkit` runs one, and `SMOKE_SKIP_A11Y=1` leaves out the accessibility specs), the helper's open-save-close cycle and its sign-in through the stand-in Keycloak (step 5d, only with `SMOKE_HELPER_TEST=1` and the .NET SDK), provider sign-in through the stand-in Keycloak (`test-signin.sh`, step 5e), storage backends against a stand-in S3 server, Garage (`test-storage.sh`, step 5f, and again after step 8's restart), the Office add-in's manifest naming the stack (step 2), the search engine starting with no warning that Solr's HTTP clients trust any certificate or check no server's name (step 2), and data surviving a restart, which checks LogicalDOC's tables, replaces an older image's `cachecontrol` default and makes a non-breaking space in `security.csp` plain, adds the sign-in loggers to an older `log.xml`, and checks that `dms.log` holds shutdowns and sign-ins as info, and none of those or step 4's PNG lines as warnings, checks that the first container's Tomcat stopped to its end leaving no thread or `ThreadLocal` of the web app's behind, and checks that the restarted Tomcat has the two options `docker/setenv.sh` adds and that its search engine started, then that the app's output has neither Java's warning of the search library's call to `sun.misc.Unsafe` nor ESAPI's lines, which `docker/setenv.sh` quiets (step 8). Its stack's Tomcat writes an access log, which the image doesn't have (see [The Access Log](#the-access-log)): step 2 checks it's written, and step 8 that the restart kept it. With `SMOKE_BUILD=0 LOGICALDOC_IMAGE=<image>` it tests an existing image instead of building one. With `SMOKE_RESULTS=<folder>` a run that fails keeps its logs and its failed browser tests' traces there (see [What a Failed Run Keeps](#what-a-failed-run-keeps)). Two can run on one machine at once (see [Two Smoke Tests at Once](#two-smoke-tests-at-once)) |
+| `docker/tests/test-storage.sh` | storage backends against the stand-in Garage (see below): a file filed in Smoke Cloud reaching Garage encrypted, files moved in from Smoke moving up and not cached, reads through Garage and from the read cache, then with Garage stopped a save waiting in staging, an uncached file answering `503` through the API and `/download`, and the API's preview of an uncached PDF answering `503`, and a matter moved to Smoke through the Admin API bringing its files home while Garage keeps them held. With `after-restart` it checks the same rows after a restart, a first read through Garage, and a read from the cache rebuilt from its folder with Garage stopped. It stops and starts Garage itself, and needs curl 8.0.0 or later, jq, sha256sum and docker: `docker/smoke-test.sh` runs it, passing it the stack's containers, as step 5f and again in step 8 |
+| `docker/smoke-test.sh` | end to end: build, start, admin's web session, the API answering, the forwarded addresses Tomcat believes (`test-proxies.sh`, step 2b), `/login.jsp` answering `302` to `/signin/`, `/signin/` `200` and `/pswrecovery` `404`, the sign-in page showing no restart band on the first start (`GET /api/v1/server` saying `restartNeeded` false, which is what puts "Healdan has to be restarted. Contact an administrator." above the form), LogicalDOC's `security.csp`, which `/login.jsp`'s redirect carries, with `object-src 'none'` (step 2, and again after step 8's restart), the image's health check address answering in the container with no HTTP session, and `404` from outside it (step 2), uploads into a seeded matter, a `.docx`'s thumbnail, which the background worker makes through LibreOffice, Poppler and ImageMagick, the programs `allowed-commands.txt` lists, served by the API within 120 seconds, the PNG's want of a parser of its own logged as info (step 4), Healdan's schema, doc #s and filing rule, the stack running on Healdan's storage (its setup steps recorded, Original's marker written and the storage alert's email naming the Admin app's **Backends**, step 5), the first start setting the settings Healdan fixes (`dms.log` saying so once and the conf volume's `context.properties` holding `webservice.enabled=false`, step 5, and the restart setting none, step 8), PostgreSQL itself in step 5 (the app's role waiting 50 seconds for a lock; an email's subject and file name, a new matter's name and a document's name keeping their emoji, the matter made through the Admin API's New Matter route (`POST /api/v1/admin/matters`) as client 1's next free number, 1.5 on today's stack, which stays for the later steps; a NUL in a query parameter answered `400 bad-request`; and `apiuser` disabled and enabled again through the Admin API (`POST /api/v1/admin/users/{id}/disable` and `/enable`), each edit read back from the database and the API, as LogicalDOC's typed reads lost such an edit on PostgreSQL without Healdan's fix), PostgreSQL's own log after steps 7 and 9 (see [PostgreSQL's Log](#postgresqls-log)), M2's client flow through the API (`test-api.sh`, step 5c), the User app in Chromium and WebKit (`test-web.sh`, step 9, the last, after which, when its specs passed, `dms.log` holds their folder deletes as info, never as warnings; `SMOKE_BROWSERS=chromium` or `webkit` runs one, and `SMOKE_SKIP_A11Y=1` leaves out the accessibility specs), the helper's open-save-close cycle and its sign-in through the stand-in Keycloak (step 5d, only with `SMOKE_HELPER_TEST=1` and the .NET SDK), provider sign-in through the stand-in Keycloak (`test-signin.sh`, step 5e), storage backends against a stand-in S3 server, Garage (`test-storage.sh`, step 5f, and again after step 8's restart), the Office add-in's manifest naming the stack (step 2), the search engine starting with no warning that Solr's HTTP clients trust any certificate or check no server's name (step 2), and data surviving a restart, which checks LogicalDOC's tables, replaces an older image's `cachecontrol` default and makes a non-breaking space in `security.csp` plain, adds the sign-in loggers to an older `log.xml`, and checks that `dms.log` holds shutdowns and sign-ins as info, and none of those or step 4's PNG lines as warnings, checks that the first container's Tomcat stopped to its end leaving no thread or `ThreadLocal` of the web app's behind, and checks that the restarted Tomcat has the two options `docker/setenv.sh` adds and that its search engine started, then that the app's output has neither Java's warning of the search library's call to `sun.misc.Unsafe` nor ESAPI's lines, which `docker/setenv.sh` quiets (step 8), and, after every step, that the Classic Interface is gone: the app's output and `dms.log` were read (each holds a line every start writes), and neither names a missing class of `com.logicaldoc.gui`, `com.google.gwt` or `com.smartgwt` in a `NoClassDefFoundError` or `ClassNotFoundException`, `/frontend.jsp` answers `302` to `/app/`, `/frontend/info` `404`, `/data/folders.xml` `404` to admin signed in, `/favicon.ico` `200`, and `/` ends at `/signin/`. Its stack's Tomcat writes an access log, which the image doesn't have (see [The Access Log](#the-access-log)): step 2 checks it's written, and step 8 that the restart kept it. With `SMOKE_BUILD=0 LOGICALDOC_IMAGE=<image>` it tests an existing image instead of building one. With `SMOKE_RESULTS=<folder>` a run that fails keeps its logs and its failed browser tests' traces there (see [What a Failed Run Keeps](#what-a-failed-run-keeps)). Two can run on one machine at once (see [Two Smoke Tests at Once](#two-smoke-tests-at-once)) |
 
 `docker/tests/bulk-documents.sh` isn't a test: it fills a folder on a throwaway stack with generated `.docx`, `.pdf`,
 `.xlsx`, `.eml` and `.odt` files, five uploads at a time, to measure big folders and searches. Give it the stack's
@@ -784,10 +771,10 @@ file, for a search that finds them all.
 The scripts call Healdan's own API, never LogicalDOC's REST service. Those that sign in as `admin` open a web session
 as the sign-in page does, with `POST /api/v1/session`, through `docker/tests/lib/api-session.sh`, which keeps the
 session in a cookie jar and gives them `api_sign_in`, `api_get`, `api_post_json`, `api_upload` (a file filed with
-`POST /api/v1/documents`, its doc # back), `api_search` and `api_sign_out`. The same jar opens LogicalDOC's own
-servlets the scripts still read: `/download`, and the Classic Interface's Restart in `test-image.sh`. What the API
-doesn't give, such as LogicalDOC's id of a document or a folder outside the Stores, or a history date's milliseconds,
-which the API's dates leave out, the scripts read from the database. Only `docker/tests/move-fixture/make.sh` calls REST, as it drives the last MariaDB release, which has it:
+`POST /api/v1/documents`, its doc # back), `api_search` and `api_sign_out`. The same jar opens the one LogicalDOC
+servlet the scripts still read: `/download`. What the API doesn't give, such as LogicalDOC's id of a document or a
+folder outside the Stores, or a history date's milliseconds, which the API's dates leave out, the scripts read from
+the database. Only `docker/tests/move-fixture/make.sh` calls REST, as it drives the last MariaDB release, which has it:
 Healdan's own image answers every address under `/services` `404`, which `test-api.sh` checks.
 
 ### Building Behind a Proxy That Re-Signs HTTPS
@@ -867,12 +854,12 @@ The smoke stack keeps a Store's files in a real S3 server, a throwaway Garage, a
 - **publishes Garage's S3 API on `127.0.0.1:13900` only** (`SMOKE_GARAGE_PORT` changes the port), for
   `test-storage.sh`'s `curl`, which reads the bucket with `--aws-sigv4`. The app reaches Garage at
   `http://garage:3900` on the stack's network, an address the endpoint rule allows, as it's private.
-- **sets Healdan up to use it.** It sets `HEALDAN_SMOKE_STORAGE=true`, and Garage's endpoint, region, bucket, access
-  key and secret in `HEALDAN_SMOKE_S3_ENDPOINT`, `HEALDAN_SMOKE_S3_REGION`, `HEALDAN_SMOKE_S3_BUCKET`,
+- **sets Healdan up to use it.** It sets `HEALDAN_SMOKE_STORAGE=true`, and Garage's endpoint, region, bucket, access key
+  and secret in `HEALDAN_SMOKE_S3_ENDPOINT`, `HEALDAN_SMOKE_S3_REGION`, `HEALDAN_SMOKE_S3_BUCKET`,
   `HEALDAN_SMOKE_S3_ACCESS_KEY` and `HEALDAN_SMOKE_S3_SECRET`. With them, and the smoke overlay's
   `HEALDAN_SMOKE_FIXTURE=true`, the `smoke-storage` setup step adds the encrypted S3 backend `Smoke Garage`, with the
-  prefix `healdan/`, through the same add the Storage tab uses, and confirms its recovery key. It then makes the
-  Store `Smoke Cloud` on it, readable by Everyone as `Smoke` is, with matters 1.2 and 1.3, and sets
+  prefix `healdan/`, through the same add the Admin app's Backends uses, and confirms its recovery key. It then makes
+  the Store `Smoke Cloud` on it, readable by Everyone as `Smoke` is, with matters 1.2 and 1.3, and sets
   `storage.sweepSeconds` and `storage.retestSeconds`, which have no screen, to 5, so the checks wait seconds, not
   minutes. Production never sets these variables.
 
@@ -1093,7 +1080,7 @@ moves a frozen install, the fixture in `docker/tests/move-fixture/`.
   sequence going on from MariaDB's and the Admin app's identity columns past the ids moved); MariaDB untouched
   by every run, its sequences included; PostgreSQL's log with no `ERROR` line; and the app on the moved database,
   where `apiuser` and `admin` sign in, a file reads back from Original's folder and one through the encrypted backend's
-  key and marker, the sign-in provider's sealed secret opens, a new document takes the next doc # and ids after the fixture's,
+  key and marker, the sign-in provider's sealed secret opens, a document's history dates keep their milliseconds, a new document takes the next doc # and ids after the fixture's,
   and its delete makes a Trash item after the fixture's.
 - **Its settings:** `LOGICALDOC_IMAGE` names the image (`logicaldoc-community:local`, which `docker compose build`
   tags), `MOVE_PROJECT` the Compose project (`healdan-move`) and `MOVE_PORT` the app's port on `127.0.0.1` (18090). It
@@ -1262,19 +1249,18 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
   - `admin-access.spec.ts` checks the way into the Admin app (Admin app spec §6.1, §6.2 and §6.4). It follows
     `/admin/?x=1` signed out, signs in as the smoke stack's `admin` (`ADMIN_PASSWORD`) and checks it comes back to that
     address, with the Dashboard; reads the build's entry script from that page, under `/admin/assets/`, and checks
-    the administrator gets it with `Cache-Control: private`; finds **Admin** just above **Classic Interface** in
-    `admin`'s person menu in the User app, which opens the Dashboard, and not in `webuser`'s; finds **Open Healdan**
-    just above **Classic Interface** in `admin`'s person menu in the Admin app, which opens the User app; checks that
+    the administrator gets it with `Cache-Control: private`; finds **Admin** just before **Sign Out** in `admin`'s
+    person menu in the User app, which opens the Dashboard, and not in `webuser`'s; finds **Open Healdan** in `admin`'s
+    person menu in the Admin app, which opens the User app; checks that
     `webuser` gets `403` at `/admin/` and the no-access page, with **Open Healdan** to `/app/`, passing axe, and for
     the real script, asked with `webuser`'s own session (`page.request`), a `403`, `no-store`, without the file's
     bytes; and that a request for it with no session isn't `200`, and holds none of its bytes either. It changes
     nothing on the stack.
-  - `classic-block.spec.ts` checks the Classic Interface's block (user app gaps spec §10) from both sides. `webuser`,
-    who isn't an administrator, has no **Classic Interface** in the person menu, is sent from `/frontend.jsp` to the
-    User app, and gets a `403` with `Cache-Control: no-store` for a data servlet and a GWT service, asked with the
-    page's own session. The stack's `admin` has **Classic Interface** in the menu, the Classic Interface loads, and
-    its **Open in Healdan** comes back to the User app. It only signs in and reads, so it depends on nothing an earlier
-    step left. It's the one place a browser spec goes to the Classic Interface, and it goes there as `admin`.
+  - `classic-gone.spec.ts` checks the Classic Interface is gone (its removal spec §5.1 to §5.3), for the stack's
+    `admin`: neither app's person menu has it, `/frontend.jsp` lands in the User app, a data servlet and a GWT service
+    answer `404` with `Cache-Control: no-store`, asked with the page's own session, and an old link at
+    `/frontend.jsp` still opens its document in the User app. The document is the run's own, filed through the API,
+    so it depends on nothing an earlier step left.
   - `admin-matters.spec.ts` takes a matter from nothing to the User app (Admin app spec §17.1). As `admin`, with names
     of its own run, it makes a Store that Everyone can see, a workspace template with a folder and a restricted
     subfolder, a client, and a matter from the template; edits the matter; and changes a folder's access in the
@@ -1540,8 +1526,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opens the document in the app); a refusal says "The username or password is wrong.", for a person of the run's own
     that the spec makes through the Admin API, so the throttle never blocks `webuser`; a temporary password (that
     person's, from the same call) asks for a new one and signs in; Sign Out
-    shows "You've signed out."; and the Classic Interface's `frontend.jsp`, followed signed out, comes to the page.
-    Where a signed-in person lands from it is `classic-block.spec.ts`'s. The smoke stack
+    shows "You've signed out."; and `/frontend.jsp`, followed signed out, comes to the page, and lands the stack's
+    `admin` in the app. The smoke stack
     sets no public address and has no mail server, so **Forgot Your Password?** isn't drawn there, its address `/signin/forgot` opened by hand says "Contact an
     administrator to reset your password.", and the reset's
     steps are covered by the Java tests (`PasswordResetResourceTest`, `PasswordResetsTest`), the app's Vitest tests

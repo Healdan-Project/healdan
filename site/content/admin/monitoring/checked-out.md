@@ -6,8 +6,8 @@ weight: 5
 **Checked Out**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/checked-out`,
 lists every document checked out now, everyone's, the oldest check-out first. It's where you find a check-out left
 behind, by someone who's away or on a computer they no longer use, and release it. Documents that are only locked,
-without a check-out, aren't listed: the Classic Interface's **Locked documents** report has those (see
-[Reports](../../system/reports/)).
+without a check-out, aren't listed: such a document shows a padlock in the User app, where an administrator unlocks
+it (see the User Guide's [Locking a Document](../../../user/documents/locking-a-document/#unlocking)).
 
 ## The List
 

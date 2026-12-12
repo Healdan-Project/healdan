@@ -13,8 +13,8 @@ health and how Healdan is used, and where [clients and matters](clients-and-matt
 [workspace templates](workspace-templates/) and the [Stores](stores/) are made and managed, the [storage
 backends](storage-backends/) set up, the [people and groups](users-and-groups/) added and looked after, the [sign-in
 providers](sign-in/) set up, the server [monitored](monitoring/): its errors, its log, the Audit Trail and the
-background jobs, and the firm's [settings](settings/) kept. Everything else is still done in the Classic Interface, under **Administration** and in the Documents
-tab's folder tree, and the rest of this guide describes those screens.
+background jobs, and the firm's [settings](settings/) kept. [System](system/) describes the server underneath: its
+search index, its outgoing email, what it runs on, and LogicalDOC's services that Healdan doesn't have.
 
 {{< cards >}}
   {{< card link="the-admin-app/" title="The Admin App" icon="presentation-chart-bar" >}}
@@ -26,10 +26,8 @@ tab's folder tree, and the rest of this guide describes those screens.
   {{< card link="sign-in/" title="Sign-In" icon="login" >}}
   {{< card link="permissions/" title="Permissions" icon="shield-check" >}}
   {{< card link="settings/" title="Settings" icon="cog" >}}
-  {{< card link="healdan-settings/" title="Healdan Settings" icon="cog" >}}
   {{< card link="storage-backends/" title="Storage Backends" icon="database" >}}
   {{< card link="monitoring/" title="Monitoring" icon="status-online" >}}
   {{< card link="office-previews/" title="Office Previews" icon="eye" >}}
   {{< card link="system/" title="System" icon="adjustments" >}}
-  {{< card link="the-classic-interface/" title="The Classic Interface" icon="template" >}}
 {{< /cards >}}

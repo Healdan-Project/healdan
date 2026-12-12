@@ -570,9 +570,18 @@ check "smoke-storage seed recorded" test \
   "$(db_query "select count(*) from hd_setting where name = 'seed.smoke-storage'")" = 1
 # The image sets store= to HealdanStorage on every start (ConfigPlan.HEALDAN_KEYS), and healdan-storage's seeds run
 # only when it's CE's store. storage-record-original writes Original's marker, into an empty folder on a fresh stack.
-storage_seeds="'seed.storage-settings', 'seed.storage-record-original', 'seed.storage-hide-stores'"
+storage_seeds="'seed.storage-settings', 'seed.storage-record-original', 'seed.storage-hide-stores',
+  'seed.storage-alert-backends-page'"
 check "the storage seeds recorded, so HealdanStorage is CE's store" test \
-  "$(db_query "select count(*) from hd_setting where name in ($storage_seeds)")" = 3
+  "$(db_query "select count(*) from hd_setting where name in ($storage_seeds)")" = 4
+# storage-alert-backends-page put a body naming the Admin app's Backends in place of the one storage-settings wrote
+alert_names_backends() {
+  local body
+  body=$(db_query "select ld_body from ld_messagetemplate where ld_name = 'storage.alert' and ld_language = 'en'") \
+    || return 1
+  grep -qF 'Open Backends, under Storage in the Admin app' <<<"$body" && lacks 'Storage tab' "$body"
+}
+check "the storage alert's email sends the admin to Backends, not the Storage tab" alert_names_backends
 check "Original's marker in its folder" compose exec -T app test -s /opt/logicaldoc/repository/docs/.healdan-backend
 # The settings Healdan fixes at every start (healdan-core's FixedSettings, Admin app Stage 2 spec section 9.3): the
 # plugins' installs switch the web services on again, so the first start sets them, says so once in dms.log and writes
@@ -785,8 +794,8 @@ echo "== 6. LogicalDOC's web services plugin isn't installed"
 check "ld_document exists" test "$(db_query "select to_regclass('ld_document') is not null")" = t
 check "ld_webservicecall doesn't" test "$(db_query "select to_regclass('ld_webservicecall') is null")" = t
 
-echo "== 7. setup wizard blocked"
-check "GET /setup is 403" test "$(http_code "$BASE/setup")" = 403
+echo "== 7. setup wizard gone"
+check "GET /setup is 404" test "$(http_code "$BASE/setup")" = 404
 # Before step 8's down, which removes the db container and its log
 check "PostgreSQL's log, steps 1 to 7, has no ERROR line but those $DB_LOG_EXPECTED expects" \
   check_db_log "steps 1 to 7"
@@ -884,7 +893,8 @@ echo "== 9. the User app in the browser (M6 spec §15.1)"
 # Last, because it makes the Indexer run every 5 seconds: CE's Indexer reads new documents into the search index every 30
 # minutes, which no browser test can wait for. The new setting stays in the conf volume and the app restarts to read it,
 # so anything after this step would run with a fast Indexer, which reads storage document C through Garage and fills the
-# read cache that step 8 checks it never did. Nothing runs after it.
+# read cache that step 8 checks it never did. Only the last checks, which read the logs and the Classic Interface's old
+# addresses and no stored file, run after it.
 fast_indexer() {
   compose exec -T app sed -i -e 's/^schedule\.delay\.IndexerTask=.*/schedule.delay.IndexerTask=5000/' \
     -e 's/^schedule\.interval\.IndexerTask=.*/schedule.interval.IndexerTask=5000/' /opt/logicaldoc/conf/context.properties \
@@ -927,6 +937,37 @@ if [ "$FAILED" = "$failed_before_web" ]; then
 else
   echo "the browser tests failed, so their folder deletes' log lines aren't checked"
 fi
+
+echo "== the Classic Interface is gone (its removal's spec, sections 5.1 and 8.1)"
+# After every other step, so the logs hold every route the run used. The app's output since step 8's start, and dms.log
+# and the files it rolled over into, which cover the first container too. A missing class is written with dots in a
+# ClassNotFoundException and with slashes in a NoClassDefFoundError, and grep -E reads the |, where lacks' grep doesn't.
+# Each read must hold a line every start writes (Tomcat's "Server startup in", the search engine's start in dms.log), so
+# a log that couldn't be read fails rather than passing as empty.
+gui_app_log=$(compose logs app 2>&1 || true)
+gui_dms_log=$(compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log*' 2>&1 || true)
+check "the app's output was read: it has Tomcat's start" grep -qF 'Server startup in' <<<"$gui_app_log"
+check "... and dms.log was read: it has the search engine's start" \
+  grep -qF 'The full-text search engine has been initialized' <<<"$gui_dms_log"
+gui_class_missing() {
+  printf '%s\n%s\n' "$gui_app_log" "$gui_dms_log" \
+    | grep -aE '(NoClassDefFoundError|ClassNotFoundException).*com[./](logicaldoc[./]gui|google[./]gwt|smartgwt)' || true
+}
+check "the server log names no missing GUI or GWT class" test -z "$(gui_class_missing)"
+# redirect_of <url>: the status and the redirect's target, not followed. final_url <url>: where the redirects end.
+redirect_of() { curl -s -o /dev/null --max-time 30 -w '%{http_code} %{redirect_url}' "$1"; }
+final_url() { curl -s -L --max-redirs 10 --max-time 30 -o /dev/null -w '%{url_effective}' "$1"; }
+check "GET /frontend.jsp is 302 to /app/" test "$(redirect_of "$BASE/frontend.jsp")" = "302 $BASE/app/"
+check "GET /frontend/info is 404" test "$(http_code "$BASE/frontend/info")" = 404
+# Step 9's restart ended step 8's session: admin's own, as an administrator was the one the Classic Interface served
+jar=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in once more" test -n "$jar"
+check "GET /data/folders.xml is 404, signed in" \
+  test "$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" "$BASE/data/folders.xml")" = 404
+check "... and the session is still signed in after it" test "$(api_curl "$jar" GET /api/v1/me -o /dev/null \
+  -w '%{http_code}' || true)" = 200
+check "GET /favicon.ico is 200" test "$(http_code "$BASE/favicon.ico")" = 200
+check "GET / ends at /signin/" test "$(final_url "$BASE/")" = "$BASE/signin/"
 # The db container step 8 made: its log holds steps 8 and 9
 check "PostgreSQL's log, steps 8 and 9, has no ERROR line but those $DB_LOG_EXPECTED expects" \
   check_db_log "steps 8 and 9"

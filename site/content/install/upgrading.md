@@ -9,8 +9,14 @@ describe features or settings it doesn't have yet.
 {{< /callout >}}
 
 {{< callout type="warning" >}}
+**Since December 2026, the Classic Interface, LogicalDOC's own screens, is gone, for administrators too.** Its
+addresses answer `404`, Restart is done on the host, and what only it did, such as notes, goes with it. See
+[The Classic Interface, Gone](#the-classic-interface-gone) before you upgrade.
+{{< /callout >}}
+
+{{< callout type="warning" >}}
 **Since December 2026, WebDAV drives, CMIS clients, scripts written for LogicalDOC's REST web services and links that
-signed in anonymously stop working,** and only administrators can read or write notes on documents. See
+signed in anonymously stop working.** See
 [WebDAV, CMIS and LogicalDOC's Web Services, Gone](#webdav-cmis-and-logicaldocs-web-services-gone) before you
 upgrade.
 {{< /callout >}}
@@ -66,19 +72,14 @@ major version of PostgreSQL is another matter: see
 - **Browsers load the new interface** the next time they open Healdan. A tab left open during the upgrade keeps the
   old one until it's reloaded.
 - **The User app arrives,** Healdan's browser app at `/app/`. Signing in lands there from now on, by password or
-  through a provider, and a link into the app followed while signed out comes back to that page after signing in. To
-  keep administrators landing in LogicalDOC's screens, an administrator sets **Start In** to **Classic Interface**
-  under **Administration → Healdan → Settings** (see [Healdan Settings](../../admin/healdan-settings/)). The setting is
-  `ui.start`, and anything but `classic` means the app. Everyone else lands in the app whatever it says: see
-  [The Classic Interface, for Administrators Only](#the-classic-interface-for-administrators-only).
+  through a provider, and a link into the app followed while signed out comes back to that page after signing in.
 - **Healdan's own sign-in page arrives,** at `/signin/`, in place of LogicalDOC's. Every way into Healdan comes to
   it, and a bookmark of `login.jsp` still works: it redirects there, and signing in lands where it always did. It
   has no **Remember me** and no language picker, so what people saved with Remember me in their browsers is no
   longer used, and nothing needs clearing. **Forgot Your Password?** replaces **Lost your password?**: it emails a
   link to choose a new password instead of a new password, and it needs `LOGICALDOC_PUBLIC_URL` and outgoing email
   (see [Configuration](../configuration/#forgot-your-password)). LogicalDOC's `/pswrecovery` and the old sign-in
-  page's own services (`/login/login`, `/login/security` and `/login/info`) answer `404`. The form address
-  `j_spring_security_check` still works until LogicalDOC's old screens retire. A reset link is a new table of
+  page's own services (`/login/login`, `/login/security` and `/login/info`) answer `404`. A reset link is a new table of
   Healdan's own, `hd_password_reset`, which the first start makes.
 - **Healdan's own tables are upgraded** when the app starts. If an upgrade step fails, PostgreSQL undoes it, and the
   app stops instead of running on a half-upgraded database, and the log says which step failed. See
@@ -86,6 +87,32 @@ major version of PostgreSQL is another matter: see
 - **LogicalDOC's tables aren't.** A change to them is made by hand, before the new version's first start: see
   [Changes to LogicalDOC's Tables](#changes-to-logicaldocs-tables). If one is missing, the app stops as it starts,
   and its log names the tables and columns the database lacks.
+
+## The Classic Interface, Gone
+
+Since December 2026, Healdan has no Classic Interface, LogicalDOC's own screens, which only administrators could open
+by then. The User app and the Admin app do what administrators did there, and nothing of it is installed with
+Healdan, with no setting to bring it back. From the first start after the upgrade:
+
+- **Its addresses answer `404`,** signed in or not, administrators included: its services, the data its screens
+  read, its pages' files and the setup wizard's `/setup`. A Classic Interface page left open during the upgrade gets
+  `404`s from its next call, and reloading it opens the User app.
+- **`/frontend.jsp` opens the User app,** for everyone, so a bookmark of it still lands somewhere. Someone signed out
+  signs in first. `/mobile.jsp` and `/mobile/` do the same.
+- **Old links still work.** A link to a document or a folder from the Classic Interface, such as a **Permalink**
+  someone sent, or the Outlook pane's link to a filed email, opens it in the User app, at its doc #, as before.
+- **Start In is gone.** Signing in lands everyone in the User app, administrators too. An install that had it set to
+  the Classic Interface keeps the setting, `ui.start`, which nothing reads.
+- **Restart is done on the host.** The apps have no **Restart**: from the folder with Healdan's `compose.yaml`, run
+  `docker compose restart app`. An existing configuration volume keeps a line for the old restart script in its
+  `allowed-commands.txt`, which is harmless, and nothing needs doing about it.
+- **LogicalDOC's form sign-in address, `/j_spring_security_check`, answers `404`.** People sign in on Healdan's
+  sign-in page, and scripts through Healdan's [API](../../developer/api/).
+- **What only the Classic Interface did goes with it,** such as notes, messages, tags, shared links, sending a document
+  by email from the server, making a lock, read-only accounts and its reports. [Known
+  Limitations](../known-limitations/#not-in-healdan) lists what people might look for.
+
+Tell your administrators before you upgrade. Nothing changes in the database, so there's nothing to do by hand.
 
 ## WebDAV, CMIS and LogicalDOC's Web Services, Gone
 
@@ -100,9 +127,10 @@ them back. From the first start after the upgrade:
   they signed in: a password, a LogicalDOC API key or a session. Write them again for Healdan's
   [API](../../developer/api/).
 - **Links that signed in anonymously go to the sign-in page.** Healdan turns LogicalDOC's anonymous sign-in off at every
-  start. Shared links still work.
-- **Notes on documents are for administrators only.** They're read and written only in the Classic Interface, which
-  only administrators can open: the REST web services were the last way anyone else had.
+  start. Shared links went later, with the Classic Interface: see
+  [The Classic Interface, Gone](#the-classic-interface-gone).
+- **Nobody reads or writes notes on documents,** as the REST web services were the last way to, but for the Classic
+  Interface, which went later too.
 
 Every address under `/webdav`, `/service/cmis` and `/services` answers `404`, signed in or not, without asking for a
 password. Tell the people who use them before you upgrade. Nothing changes in the database, so there's nothing to do
@@ -279,8 +307,8 @@ own storage, as above. Its first start does a few things once:
 - **It writes a marker, `.healdan-backend`,** in Original's folder, `/opt/logicaldoc/repository/docs`. If that folder
   has neither a marker nor any file while the database has documents, as when a [host folder](../host-folders/)
   didn't mount, the app stops instead of marking an empty folder: see [Troubleshooting](../troubleshooting/).
-- **It hides LogicalDOC's own Stores screen** under **Administration → Settings**, as Healdan's own storage screens
-  take its place: the Admin app's **Backends** and **Stores**, and the **Storage** tab of Healdan Settings.
+- **Healdan's own storage screens take the place of LogicalDOC's Stores screen:** the Admin app's **Backends** and
+  **Stores**. LogicalDOC's screen went with the [Classic Interface](#the-classic-interface-gone).
 - **Nothing moves.** Every Store stays on Original, the repository's own folder, until you give it another backend.
 
 ## Presentations and Spreadsheets Whose Text Wasn't Read
@@ -294,12 +322,10 @@ names, and only a search by their properties did. The log showed
 After the upgrade, the Indexer reads them at its next run, as it kept trying them, unless one of two settings on
 [Search and Indexing](../../admin/system/search-and-indexing/) was on:
 
-- **On error, mark unindexable** gave up on them. On its **Indexing History** tab, click the **Result** column's
-  header to bring the failures together, select those documents, and choose **Mark indexable** from the right-click
-  menu. **Reschedule all for indexing** doesn't reach documents marked unindexable.
+- **On error, mark unindexable** gave up on them, and set them to Skip, which stays: nothing in Healdan marks a
+  document to be indexed again.
 - **Ignore content error** indexed them without their text, so a full-text search found them by their names but not
-  their words. [Reschedule all for indexing](../../admin/system/search-and-indexing/#indexing-again) to have them
-  read.
+  their words. A [reindex](../../admin/system/search-and-indexing/#indexing-again) has them read.
 
 ## Words Indexed Under a Wrong Stem
 
@@ -312,38 +338,19 @@ often.
 
 The fix gives each thread its own copy, so no new damage is done. Documents indexed before it may hold a few words
 under a wrong stem, and a search for those words won't find them. If **On error, mark unindexable** was on (see
-[above](#presentations-and-spreadsheets-whose-text-wasnt-read)), a document the fault made fail was given up on and
-isn't in the index at all. After the upgrade, rebuild the index once:
+[above](#presentations-and-spreadsheets-whose-text-wasnt-read)), a document the fault made fail was set to Skip, and
+isn't in the index at all, which nothing in Healdan undoes. After the upgrade, rebuild the index once: on the Admin
+app's Search Index, choose **Reindex…**, then **Everything**, and leave **Empty the Index First** unticked. It indexes
+every document again straight through, without waiting for the Indexer's runs, and each one's new entry replaces its
+old. See [Indexing Again](../../admin/system/search-and-indexing/#indexing-again).
 
-1. Open **Administration → Settings → Search and Indexing**, the
-   [page's Indexing Again section](../../admin/system/search-and-indexing/#indexing-again).
-2. Click **Reschedule all for indexing** and answer **Yes** to "Do you want to reindex all documents?". It marks every
-   indexed document to be indexed again.
-3. If **On error, mark unindexable** was on, also bring back the documents it gave up on: on the **Indexing History**
-   tab, click the **Result** column's header to bring the failures together, select those documents, and choose
-   **Mark indexable** from the right-click menu. **Reschedule all for indexing** doesn't reach them.
-4. Leave the server running. The Indexer works through the documents on its next runs, and each one's new entry
-   replaces its old.
-
-From a version with the Admin app's Search Index, steps 2 and 4 can be one reindex instead: choose **Reindex…** there,
-then **Everything**, and leave **Empty the Index First** unticked. It indexes every document again straight through,
-without waiting for the Indexer's runs, while searches keep working. Do step 3 first, as a reindex leaves out the
-documents set not to be indexed. See [Reindex](../../admin/system/search-and-indexing/#reindex).
-
-This costs the Indexer's time. Its **Batch** is 500 documents to begin with, taken every 30 minutes, about 1,000
-documents an hour, so 50,000 documents take about two days. [Finding New Documents
-Sooner](../../admin/system/scheduled-tasks/#finding-new-documents-sooner) says how to run it more often, and **Batch** is
-on [Search and Indexing](../../admin/system/search-and-indexing/). Also:
-
-- Searches keep working meanwhile, but until the Indexer has reached a document, a search may still miss it. Choose a
-  quiet time. The **Indexing queue** tab lists what is still waiting. **Drop index** would do the same after emptying
-  the index, which makes searches find less than they should for longer, so it isn't needed.
-- The Indexer reads each file again. On a Store kept on an S3 backend, every file is read back from its bucket, which
+- Searches keep working meanwhile, but until the reindex has reached a document, a search may still miss it. Choose
+  a quiet time. The Search Index shows how far it has got. **Empty the Index First** isn't needed, and makes searches
+  find less than they should for longer.
+- The reindex reads each file again. On a Store kept on an S3 backend, every file is read back from its bucket, which
   costs the bucket's downloads and fills and turns over the [read cache](../../admin/storage-backends/).
-- The **Indexing History** tab gets a row for each document.
 
-Rebuilding the index doesn't change the User app's **Edit Date**, which is when a document's file last changed. It does
-change the Classic Interface's **Last modified** for every document, as the Indexer stores each one it indexes again.
+Rebuilding the index doesn't change the User app's **Edit Date**, which is when a document's file last changed.
 
 ## Emails Filed Before the Outlook Add-in
 
@@ -379,14 +386,14 @@ The first start after the upgrade deletes the rows of that kind already there, o
 it goes, with its document's id and doc # and its group's id and name, in a line beginning `Removing a document
 permission row that granted nothing:`, then says how many, in a line beginning `Document permission rows that granted
 nothing, removed:`. A person's own group is named `_user_` and the person's user id. Who can open each document
-doesn't change. A document those rows hid shows in the Classic Interface's folder list and in searches to the people
-who could already open it. If one of them should be kept from someone, move it to a folder they can't read.
+doesn't change. A document those rows hid shows in folder lists and in searches to the people who could already open
+it. If one of them should be kept from someone, move it to a folder they can't read.
 
 ## What Was Already in the Trash
 
 The upgrade that brings the Trash's three places (In the Trash, Removed and destroyed) makes an item of everything
-already deleted, once, on its first start, so that the Trash, restores and removal all see it. It reads the
-Classic Interface's two deleted states, which Healdan's Trash view and the nightly job didn't know before:
+already deleted, once, on its first start, so that the Trash, restores and removal all see it. It reads LogicalDOC's
+two deleted states, which Healdan's Trash view and the nightly job didn't know before:
 
 - **What is in LogicalDOC's Trash becomes In the Trash.** Each folder deleted from a live folder, with what it held,
   is one item, and so is each document deleted from a live folder. Each item shows the person LogicalDOC recorded as
@@ -398,7 +405,8 @@ Classic Interface's two deleted states, which Healdan's Trash view and the night
   Nobody is shown as having removed those items, as LogicalDOC didn't record who did.
 - **Rows LogicalDOC left in the Trash under a folder that was removed** go to Removed with that folder.
 
-To give yourself longer, raise **Removed Items Kept** (1 to 365 days) on the **Healdan Settings** page before the
+To give yourself longer, raise **Removed Items Kept** (1 to 365 days) on the Admin app's
+[Documents](../../admin/settings/documents/) settings before the
 upgrade's first night. The setting arrives with the upgrade, so open it as soon as the new version has started, before
 2:47 in the morning, when the job first runs. Take a [backup](../backup-and-restore/) first, as destroying is for
 good.
@@ -411,41 +419,6 @@ The upgrade that brings the Admin app's [Search Index](../../admin/system/search
 Healdan's own, which keep the reindexes started there. The app's first start makes them, as it upgrades Healdan's own
 tables on every start, so there's nothing to do by hand. LogicalDOC's tables don't change.
 
-## The Details Panels' Menu
-
-Since LogicalDOC's update of 30 November 2026, an administrator can take the Classic Interface's details panels away from
-a group: the tabs under a folder's documents and under search results that show a document's or a folder's properties.
-People whose groups can see the **Details** menu have them. Anyone else doesn't: the panels aren't there, and the list
-fills the space. Administrators always have them.
-
-The first start after the upgrade adds the menu where the database lacks it, once, and gives it to every group that
-can see **Documents**, so nobody loses the panels. To take them away from a group, go to
-**Administration → Access Control → Security**, open the **Menus** tab, select **Details** under **Documents** in the
-tree, and take away that group's read. Only rows are added, never a column, so there's nothing to do by hand.
-
-## The Classic Interface, for Administrators Only
-
-Since December 2026, once the User app copies, zips, restores versions and changes permissions, only members of the
-`admin` group can open the Classic Interface. There's no setting to turn it off. For anyone else:
-
-- **Signing in lands in the User app,** whatever **Start In** says (see
-  [Healdan Settings](../../admin/healdan-settings/)), and an address of the Classic Interface, such as a bookmark of
-  `/frontend.jsp`, opens the User app instead. So does LogicalDOC's mobile page, `/mobile.jsp`.
-- **The Classic Interface's services refuse them,** with the servlets only it uses, so a Classic Interface page left
-  open during the upgrade stops working. Reloading it opens the User app.
-- **What only the Classic Interface did is gone for them:** a document's history, notes, sharing, their profile and
-  messages, search folders, locking, and tags. The Admin Guide's
-  [The Classic Interface](../../admin/the-classic-interface/#what-isnt-in-the-app) lists them.
-- **Everything else stays:** the User app, Healdan Helper and the Office add-ins, shared links, and the links in
-  notification emails. WebDAV, CMIS and LogicalDOC's web services stayed too, until they went later in December 2026:
-  see [WebDAV, CMIS and LogicalDOC's Web Services, Gone](#webdav-cmis-and-logicaldocs-web-services-gone).
-
-It changes something only for people outside `admin` who used the Classic Interface: those in LogicalDOC's own
-groups (`author`, `guest`, `poweruser` and `publisher`), `poweruser`'s Administration screens included, and
-LogicalDOC's anonymous sign-in, if it was turned on. People made in the Admin app found it empty already, as their
-groups have none of its menus. Tell those who used it before you upgrade. Nothing changes in the database, so there's
-nothing to do by hand.
-
 ## LogicalDOC's API Keys, Gone
 
 Healdan has no API keys. LogicalDOC's, made under **Security → API Keys**, signed an account in with no password and
@@ -453,11 +426,10 @@ outlasted a password change. They opened LogicalDOC's web services, which went i
 session on LogicalDOC's own pages. From this upgrade:
 
 - **No key signs in,** on any route, whoever's account it was made for. A request that carries one is refused, and
-  isn't counted by the [sign-in throttle](../../admin/healdan-settings/#the-sign-in-throttle).
+  isn't counted by the [sign-in throttle](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle).
 - **The keys there were are deleted,** at the first start.
 - **A script that used one** signs in to Healdan's [API](../../developer/api/) with a password instead, and keeps the
   device token it's given.
-- **The Classic Interface still shows its API Keys screen** to administrators. A key made there never signs in.
 - **The sign-in throttle's alert no longer has a line for a key.** If you changed the email's wording on the Admin
   app's [Email Messages](../../admin/settings/email-messages/), yours is kept as it is.
 

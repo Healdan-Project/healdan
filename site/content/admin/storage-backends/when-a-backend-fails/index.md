@@ -37,7 +37,7 @@ into a Store on S3 don't notice, as they land on the server first.
 |---|---|
 | Saves into its Stores | work as usual. They wait on the server, and go up once the backend is back |
 | Files in the [read cache](../the-read-cache/), recent saves among them | open as usual |
-| Other files | fail with a message that names the Store, such as "This file is in Client Work's cloud storage, which can't be reached right now." The web page's downloads and shared links show it, the Healdan Helper shows it, and the API answers `503 storage-unreachable` with it. A document's preview shows LogicalDOC's "not available" page instead |
+| Other files | fail with a message that names the Store, such as "This file is in Client Work's cloud storage, which can't be reached right now." The web page's downloads show it, the Healdan Helper shows it, and the API answers `503 storage-unreachable` with it. A document's preview says the storage can't be reached and offers **Try Again** |
 | Searching, browsing and properties | work as usual: they never touch a backend |
 | Moves to and from it | pause, without using up any tries, and carry on once it's back |
 | Previews and thumbnails still to be made | wait for it, rather than being given up |
@@ -48,8 +48,8 @@ is known, reads of files that aren't in the read cache fail at once with the mes
 read refused more than five seconds after the outage was found starts a check of the backend at once, so a backend
 that's back is found within seconds of someone asking for a file, and otherwise at the next minute's check.
 
-A few of LogicalDOC's screens don't show the message during an outage: see the Install manual's
-[Known Limitations](../../../install/known-limitations/).
+Not every download shows the message during an outage, and thumbnails show as broken images: see the Install
+manual's [Known Limitations](../../../install/known-limitations/#storage-backends).
 
 ## A Local Folder That Fails
 
@@ -68,13 +68,14 @@ minute, finds the backend.
 
 If a file has waited more than 24 hours to reach its Store's backend, or a backend has been failing for more than 24
 hours, Healdan emails the members of the `admin` group that have an email address. The email says that storage needs
-attention and sends them to the Classic Interface's **Storage** tab. It names no file or backend. The Admin app's
-**Backends** shows which backend is failing, and a Store's page its files waiting to move.
+attention, and to open **Backends**, under **Storage** in the Admin app's left pane, which shows which backend is
+failing; a Store's page shows its files waiting to move. The email names no file or backend. If an administrator
+edited its text in an earlier release's Classic Interface, it says what they wrote instead.
 
 - **It goes at most once a day,** and every day until the cause clears. Healdan looks every hour, so the first email
   comes within 25 hours.
 - **A file's 24 hours start** when its place stopped matching its Store's backend: a Store given another backend an
   hour ago raises nothing, however old its files are.
 - **It needs [outgoing email](../../system/outgoing-email/#when-email-counts-as-set-up).** Without it nothing is
-  sent, and nothing takes its place in Healdan, but the Admin app's storage screens, its Dashboard and the Storage
-  tab still show what's waiting and what's failing.
+  sent, and nothing takes its place in Healdan, but the Admin app's storage screens and its Dashboard still show
+  what's waiting and what's failing.

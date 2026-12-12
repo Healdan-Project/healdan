@@ -29,7 +29,7 @@ COPY --exclude=docker --exclude=Dockerfile --exclude=.dockerignore --exclude=.gi
 # Give transient HTTP failures two retries. Maven Resolver skips a retry if the delay would exceed five seconds,
 # including when a repository sends a long Retry-After header (#302).
 # docker/maven-build.sh runs the install as three Mavens, so that healdan-web's Node build, the web apps, runs beside
-# the other modules, not after them: about a minute less in CI.
+# the other modules, not after them: about 50 seconds less (its comments give the timings).
 RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
     --mount=type=cache,target=/root/.npm \
     --mount=type=secret,id=build_ca \
@@ -79,7 +79,6 @@ COPY docker/rewrite.config "$CATALINA_HOME/conf/Catalina/localhost/rewrite.confi
 COPY --chmod=0755 docker/setenv.sh "$CATALINA_HOME/bin/setenv.sh"
 # Root runs the entrypoint, so it lives root-owned outside anything uid 1000 can write.
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/logicaldoc-entrypoint.sh
-COPY --chmod=0755 --chown=1000:1000 docker/restart.sh /opt/logicaldoc/bin/restart.sh
 # LogicalDOC only runs external commands listed in a classpath allowed-commands.txt; seeded into conf/.
 COPY docker/allowed-commands.txt /opt/logicaldoc/defaults/allowed-commands.txt
 

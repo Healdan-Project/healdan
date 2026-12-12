@@ -38,8 +38,7 @@ import com.logicaldoc.util.spring.Context;
  * which CE reads over this file, can't be changed here: it's a warning, naming the key and that file.
  * <p>
  * The services' own switches don't decide whether they answer: {@link GoneServicesFilter} answers them {@code 404}
- * whatever these hold. Turning them off keeps the Classic Interface's settings, and CE's code that reads them, telling
- * the truth.
+ * whatever these hold. Turning them off keeps CE's code that reads them telling the truth.
  */
 public final class FixedSettings {
 

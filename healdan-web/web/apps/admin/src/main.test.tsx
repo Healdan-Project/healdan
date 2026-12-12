@@ -58,7 +58,8 @@ describe('Starting the Admin app', () => {
       })
       expect(screen.getByRole('heading', { level: 1, name: 'Healdan needs a secure address.' })).toBeTruthy()
       expect((await screen.findByRole('link', { name: 'Open the Secure Address' })).getAttribute('href')).toBe('https://healdan.example/admin/users/7?tab=activity')
-      expect(screen.getByRole('link', { name: 'Classic Interface (for administrators)' }).getAttribute('href')).toBe('/frontend.jsp')
+      // The one way on: there's no other link, as the Classic Interface's once was
+      expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Open the Secure Address'])
       expect(screen.queryByRole('banner')).toBeNull()
       expect(fetch.mock.calls.map(([input, init]) => [input, init?.credentials])).toEqual(fetch.mock.calls.map(() => ['/api/v1/server', 'omit']))
       await expectNoAxeViolations(root)

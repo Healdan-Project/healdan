@@ -12,9 +12,10 @@ what happens when it can't be, and how hard the Indexer works (see [Indexing Set
 
 ## How a Document Gets Indexed
 
-The [Indexer](../scheduled-tasks/) reads the text of new and changed documents into the index every 30 minutes to
-begin with, so a document's words can be searched for after its first run since the document was filed.
-[Finding New Documents Sooner](../scheduled-tasks/#finding-new-documents-sooner) says how to run it more often.
+The [Indexer](../../monitoring/background-jobs/#logicaldocs-tasks) reads the text of new and changed documents into
+the index every 30 minutes to begin with, so a document's words can be searched for after its first run since the
+document was filed. [Finding New Documents Sooner](../../monitoring/background-jobs/#finding-new-documents-sooner)
+says how to run it more often.
 
 | Files | How their text is read |
 |---|---|
@@ -122,8 +123,8 @@ matter, the **Reason** and **When** it was last tried.
   [While It Runs](#while-it-runs)). Try again once the backend, or the index, is back.
 - **Skip** asks first, then sets the document not to be indexed, so the Indexer stops trying it, and it leaves the
   list. It's then counted in none of the three. Its entry in the index, if it has one, stays, and every reindex leaves
-  it out from then on. Skip lasts until someone chooses **Mark indexable** for it on the Classic Interface's
-  **Indexing History** tab (see [Indexing Again](#indexing-again)).
+  it out from then on. Skip lasts: nothing in Healdan marks the document to be indexed again (see
+  [Indexing Again](#indexing-again)).
 
 If the document has been indexed or set to Skip since the list was read, Healdan says "This document is no longer
 waiting after an error." in its row, and the row goes at the list's next read.
@@ -331,8 +332,8 @@ The choices for a file whose text can't be read:
   [Couldn't Be Indexed](#couldnt-be-indexed), and the Indexer tries it again at each run, until it's indexed or set to
   Skip.
 - **Set It to Skip:** the document is set not to be indexed, so the Indexer stops trying it, and it leaves Couldn't Be
-  Indexed. It stays so until someone marks it indexable again (see [Indexing Again](#indexing-again)). A document the
-  index itself couldn't take is set to Skip too.
+  Indexed. It stays so: nothing in Healdan marks it to be indexed again (see [Indexing Again](#indexing-again)). A
+  document the index itself couldn't take is set to Skip too.
 - **Index It by Its Properties Alone:** the document is indexed by its properties, without its text, so a search finds
   it by its name, Class and the rest. LogicalDOC's Indexer indexes a file whose storage it can't reach the same way
   under this choice; a reindex and **Try Again** don't, and leave such a document as it was.
@@ -349,50 +350,23 @@ readers can't read is indexed with what they could read, whatever it says, and l
 | **Text Kept from One File** | the most of one file's text the index keeps, in characters, not bytes or megabytes. The rest is left out, so a search doesn't find the words past it. 0 means all of it, as to begin with |
 | **Files Read at Once** | how many files are read at once, from 1 to 8. 2 to begin with. A reindex reads that many at once. LogicalDOC's Indexer splits each run into that many parts, but reads 5 at once at most, whatever the number, so 6 to 8 speed up only a reindex. More is faster, and takes more memory |
 
-## In the Classic Interface
+## What Isn't on the Indexing Page
 
-The Classic Interface's **Administration → Settings → Search and Indexing** changes the same settings while
-administrators can still open it, and whichever saves later wins; the Indexing page shows the other's change once it
-reads its settings again. Its own buttons and tabs still work beside the Admin app's Search Index.
+LogicalDOC's other index settings have no screen in Healdan, and keep the values they have. They're keys in the
+configuration volume's `context.properties`, changed with the app stopped: see the Install manual's
+[Settings Without a Screen](../../../install/configuration/#settings-without-a-screen).
 
-![The Search and Indexing tab: the entries count and status, the index's folder, the include and exclude patterns, the sorting, threads, batch and timeouts, and the Save, Unlock, Purge, Reschedule all for indexing, Drop index and Check buttons](search-and-indexing.png)
-
-### What Isn't on the Indexing Page
-
-These settings of the Classic tab aren't in the Admin app, and keep the values they have:
-
-| Setting | What it does |
+| Keys | What they do |
 |---|---|
-| Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
-| Sorting | which documents the Indexer takes first, such as the most recent. **none** to begin with |
-| Batch | how many documents one run of the Indexer takes. 500 to begin with |
-| Filters, Languages, Parsers' aliases | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to (see [The Other Tabs](#the-other-tabs)) |
+| `default.index.includes.metadata`, `default.index.excludes.metadata` | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
+| `index.sorting` | which documents the Indexer takes first: `oldestfirst`, `mostrecentfirst`, `smallestfirst`, or the largest first for any other value. Empty, as to begin with, takes them in no set order |
+| `index.batch` | how many documents one run of the Indexer takes. 500 to begin with |
+| `index.tokenfilter.*`, `default.lang.*`, `parser.alias.*` | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to |
 
-### Indexing Again
+## Indexing Again
 
-The Admin app's [Reindex](#reindex) runs straight through, so a large reindex doesn't wait for the Indexer's runs, 500
-documents every 30 minutes to begin with. These buttons mark documents for the Indexer instead:
+To have documents indexed again, use [Reindex](#reindex). **Everything**, with **Empty the Index First** unticked,
+indexes every document again straight through, while searches keep working, without waiting for the Indexer's runs,
+500 documents every 30 minutes to begin with. [Empty the Index First](#empty-the-index-first) is for a damaged index.
 
-- **Reschedule all for indexing** marks every indexed document to be indexed again, which the Indexer's next runs
-  do. Use it after changing the patterns or the [languages](#the-other-tabs). It leaves documents marked
-  unindexable as they are: select them on the **Indexing History** tab and choose **Mark indexable** from the
-  right-click menu.
-- **Drop index** empties the index and marks the same documents again. Until the Indexer has worked through them, a
-  search finds less than it should.
-- **Purge** removes deleted documents from the index, those in the Trash included.
-- **Check** checks the index for damage, and **Unlock** frees an index left locked after a crash.
-
-**Entries count** shows how many documents are in the index; click its icon to count them. The Search Index shows how
-many entries the index holds too.
-
-### The Other Tabs
-
-| Tab | What it holds |
-|---|---|
-| Filters | the steps each word goes through before it's indexed |
-| Languages | the languages whose word rules the index uses, so that "leases" finds "lease" |
-| Parsers | which reader each kind of file goes to, Healdan's among them. A kind with no reader of its own can be sent to another kind's in **Aliases**: `tex` in `txt`'s Aliases would read `.tex` files as plain text |
-| Indexing queue | the documents waiting to be indexed, which the Search Index's **Waiting** tab lists too |
-| Entries | the index's entries, one per document |
-| Indexing History | when each document was indexed, or failed to be, with the start of its text. The Search Index's **History** tab lists the same events, without the text |
-| Search History | who searched for what, and when |
+A document set to Skip stays so: every reindex leaves it out, and nothing in Healdan marks it to be indexed again.

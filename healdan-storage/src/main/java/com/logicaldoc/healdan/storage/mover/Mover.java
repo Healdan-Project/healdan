@@ -322,7 +322,7 @@ public class Mover extends StorageJob {
 	}
 
 	/**
-	 * Puts a Store's stuck files back to waiting, for the Storage tab's Retry, and wakes the mover.
+	 * Puts a Store's stuck files back to waiting, for Retry on the Admin app's storage pages, and wakes the mover.
 	 *
 	 * @param storeId the Store's folder id; 0 for the files with no Store, as a staged file saved before its document
 	 *        had a folder

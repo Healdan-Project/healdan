@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * The address people reach Healdan at, which the Office add-in's manifest
  * (M3.5 spec section 7) and the sign-in pages' redirect address (M4 spec
- * section 5.2) are built from, and which the Sign-In tab shows (M4 ruling
+ * section 5.2) are built from, and which the Admin app's Sign-In screens show (M4 ruling
  * R2).
  * <p>
  * It's the public address when the install has one, {@code server.url}, which
@@ -120,8 +120,8 @@ public final class PublicAddress {
 	 * @param request the request being answered
 	 * @return the address the request was made to, with the install's path and
 	 *         no slash at the end: what {@link #of} and {@link #forLinks} fall
-	 *         back to when no public address is set, and the Sign-In tab's
-	 *         and the Admin app's Sign-In screens' best guess at the redirect
+	 *         back to when no public address is set, and the Admin app's
+	 *         Sign-In screens' best guess at the redirect
 	 *         address when there is no address Healdan can use
 	 */
 	public static String requested(HttpServletRequest request) {

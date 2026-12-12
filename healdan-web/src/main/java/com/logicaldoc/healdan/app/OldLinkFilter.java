@@ -27,9 +27,11 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Opens the Classic Interface's old links ({@link OldLink}: <code>/display?docId=N</code>,
  * <code>/display/docId/N</code>, <code>/frontend.jsp?docId=N</code>, and the same with <code>folderId</code>) in the
- * User app, for everyone, administrators too (issue #345), in front of CE's <code>DisplayServlet</code> and
- * <code>frontend.jsp</code>, which it never changes. Anything else passes to CE as it was, as does any method but
- * <code>GET</code> and <code>HEAD</code>.
+ * User app, for everyone, administrators too (issue #345), in front of CE's <code>DisplayServlet</code>, which it never
+ * changes. Anything else passes to CE as it was, as does any method but <code>GET</code> and <code>HEAD</code>.
+ * <code>/frontend.jsp</code> has no page behind it any more: <code>healdan-core</code>'s
+ * <code>GoneServicesFilter</code> sends everything else there to the app, or answers it <code>404</code>, and lets
+ * only an old link through to this filter.
  * <ul>
  * <li>A document the person may read, in a Store, with a doc # and no shortcut (what the API shows): <code>302</code>
  * to <code>/app/doc/&lt;doc #&gt;</code>.</li>
@@ -44,8 +46,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * </ul>
  * Registered by annotation, as the Docker image rebuilds <code>web.xml</code>, so it runs after the filters
  * <code>web.xml</code> names, Spring Security's among them: a signed-out link with a query is sent to the sign-in page
- * there, and the path form, which <code>/display/*</code> lets anyone reach, here. Its patterns are literals, which
- * <code>ClassicAddressesTest</code> reads ({@link OldLink#DISPLAY} is <code>/display</code>).
+ * there, and the path form, which <code>/display/*</code> lets anyone reach, here.
  */
 @WebFilter(urlPatterns = { "/display", "/display/*", "/frontend.jsp" })
 public class OldLinkFilter implements Filter {
@@ -79,18 +80,6 @@ public class OldLinkFilter implements Filter {
 		String context = request.getServletContext().getContextPath();
 		User user = WebSessionRoute.session(request).map(WebSessionRoute::user).orElse(null);
 		response.sendRedirect(context + (user == null ? link.get().signInPath() : destination(link.get(), user)));
-	}
-
-	/**
-	 * Whether this filter answers the request, whoever asks: a <code>GET</code> or a <code>HEAD</code> that is an
-	 * {@link OldLink}. {@link ClassicGateFilter}, also on <code>/frontend.jsp</code>, leaves exactly these to it, so the
-	 * two never both answer one, in either order.
-	 *
-	 * @param request a request to one of this filter's addresses
-	 * @return whether it is an old link this filter sends on
-	 */
-	static boolean answers(HttpServletRequest request) {
-		return followed(request).isPresent();
 	}
 
 	/** @return the old link a <code>GET</code> or a <code>HEAD</code> follows; empty for anything else */

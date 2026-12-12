@@ -19,8 +19,8 @@ account has none.
 
 - **Healdan's own sign-in page shows a button** for each provider that's on, such as **Sign In with Microsoft**. The
   password form is behind a link under the buttons, **Sign In with a Password** to begin with, and **Forgot Your
-  Password?** is inside it. The page is at `/signin/`, and every way into Healdan comes to it: both apps, the
-  Classic Interface and old links.
+  Password?** is inside it. The page is at `/signin/`, and every way into Healdan comes to it: both apps and old
+  links.
 - **The person signs in at the provider,** in their browser, and the provider sends the browser back to Healdan.
   Healdan never sees their password. Only the person's browser goes between the two, so the provider never calls
   Healdan, and Healdan can stay on your network or VPN as long as people's browsers reach both. Healdan itself calls
@@ -59,9 +59,7 @@ account has none.
   [Day-to-Day Accounts Shouldn't Be Admins](../../admin/users-and-groups/#day-to-day-accounts-shouldnt-be-admins).
   Make any Healdan group you need first, with **New Group** under **Groups** in the Admin app (see
   [New Group](../../admin/users-and-groups/#new-group)). A group a map names can't be deleted there while it does.
-- **No menus to give.** The User app, where every sign-in lands but an administrator's when **Start In** in
-  [Healdan Settings](../../admin/healdan-settings/) says otherwise, needs nothing more. The Classic Interface is for
-  members of `admin` only, who see every menu there, so a mapped group needs none of its menus. Don't map to
+- **No menus to give.** The User app, where every sign-in lands, needs nothing more of a mapped group. Don't map to
   LogicalDOC's `author` group: it brings `author`'s folder permissions, and `author` is then the provider's to decide
   (see [The Group Map and Its Gate](../../admin/sign-in/#the-group-map-and-its-gate)).
 - **A plan for existing accounts.** If people already have Healdan accounts, the easiest way to keep their history,
@@ -138,8 +136,8 @@ that's down never stops Healdan starting.
 `admin` skips every permission check, and its password is a single factor. Give it a long random password that isn't
 used anywhere else, and keep that password offline, such as printed and locked away, or in a safe your firm already
 uses for such things. Use `admin` only to put things right. The
-[sign-in throttle](../../admin/healdan-settings/#the-sign-in-throttle), and keeping Healdan on your network or VPN,
-limit who can try it.
+[sign-in throttle](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle), and keeping Healdan on your
+network or VPN, limit who can try it.
 {{< /callout >}}
 
 **An alert when `admin` signs in.** If you'd like to know whenever `admin` is used, tick **Email When admin Signs In

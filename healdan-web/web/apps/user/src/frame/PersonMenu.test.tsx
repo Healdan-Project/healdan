@@ -32,27 +32,24 @@ describe('the person menu', () => {
   })
 
   // Admin spec 6.4: the way to Healdan Admin, for administrators only. The server decides who gets in; this only offers it.
-  // The Classic Interface is closed to everyone else (user app gaps spec 10.5), so it's an administrator's alone too.
-  it('offers an administrator Admin, a link to Healdan Admin, just before Classic Interface', async () => {
+  it('offers an administrator Admin, a link to Healdan Admin, just before Sign Out', async () => {
     await renderApp('/', { 'GET /v1/me': { ...me, admin: true } })
     const menu = await openMenu('Priya Nair')
     const items = await within(menu).findAllByRole('menuitem')
     const names = items.map((item) => item.textContent)
-    expect(names).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Admin', 'Classic Interface', 'Sign Out'])
+    expect(names).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Admin', 'Sign Out'])
     const admin = screen.getByRole('menuitem', { name: 'Admin' })
     expect(admin.getAttribute('href')).toBe('/admin/')
-    // In the same window, as Classic Interface is
+    // In the same window
     expect(admin.getAttribute('target')).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Classic Interface' }).getAttribute('href')).toBe('/frontend.jsp')
     await expectNoAxeViolations(document.body)
   })
 
-  it('offers neither Admin nor Classic Interface to anyone else', async () => {
+  it('offers no Admin to anyone else', async () => {
     await renderApp()
     const menu = await openMenu('Priya Nair')
     await within(menu).findByRole('menuitem', { name: 'Sign Out' })
     expect(within(menu).queryByRole('menuitem', { name: 'Admin' })).toBeNull()
-    expect(within(menu).queryByRole('menuitem', { name: 'Classic Interface' })).toBeNull()
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Priya Nair', 'Signed-in Devices', 'Change Password…', 'Sign Out'])
   })
 

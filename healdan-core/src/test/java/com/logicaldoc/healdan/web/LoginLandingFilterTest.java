@@ -6,6 +6,8 @@ package com.logicaldoc.healdan.web;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
+import java.util.Set;
+
 import org.junit.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -15,6 +17,8 @@ import org.springframework.mock.web.MockServletContext;
 
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+
+import jakarta.servlet.annotation.WebFilter;
 
 public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 
@@ -78,9 +82,9 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 	public void testSetsLanding() throws Exception {
 		assertEquals("/app/", run(null, null).getSession().getAttribute(ReturnPath.ATTRIBUTE));
 
-		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
-		assertEquals("/frontend.jsp",
-				run(new MockHttpSession(), null).getSession().getAttribute(ReturnPath.ATTRIBUTE));
+		// Start In went with the Classic Interface: a value an install still has is unread
+		HealdanSettings.get().set("ui.start", "classic");
+		assertEquals("/app/", run(new MockHttpSession(), null).getSession().getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
 	@Test
@@ -91,8 +95,8 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		assertEquals("/app/doc/1", session.getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
-	// Nothing clears an earlier landing after its sign-in, so it's set again: the next sign-in lands where ui.start
-	// says now
+	// Nothing clears an earlier landing after its sign-in, so it's set again: the next sign-in lands in the app, even
+	// after one an old Start In sent to the Classic Interface
 	@Test
 	public void testReplacesAnEarlierLanding() throws Exception {
 		MockHttpSession session = new MockHttpSession();
@@ -100,10 +104,10 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		run(session, null);
 		assertEquals("/app/", session.getAttribute(ReturnPath.ATTRIBUTE));
 
-		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
+		HealdanSettings.get().set("ui.start", "classic");
 		session.setAttribute(ReturnPath.ATTRIBUTE, "/elsewhere");
 		run(session, null);
-		assertEquals("/frontend.jsp", session.getAttribute(ReturnPath.ATTRIBUTE));
+		assertEquals("/app/", session.getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
 	@Test
@@ -170,6 +174,53 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		nested.setParameter("docId", "5");
 		filter.doFilter(nested, new MockHttpServletResponse(), new MockFilterChain());
 		assertEquals("/healdan/display/docId/5", nested.getSession().getAttribute(ReturnPath.ATTRIBUTE));
+	}
+
+	// The context root and index.jsp, whose page no longer ships, are answered as login.jsp is, query and all
+	@Test
+	public void testTheRootAndIndexEndWhereLoginDoes() throws Exception {
+		for (String query : new String[] { null, "docId=3", "folderId=7", "signin=no-group", "switch=1" }) {
+			MockHttpServletRequest login = landing("/login.jsp", query);
+			for (String path : new String[] { "/", "/index.jsp" }) {
+				String what = path + (query == null ? "" : "?" + query);
+				MockHttpServletRequest request = landing(path, query);
+				assertEquals(what, redirect(login), redirect(request));
+				assertEquals(what, returnPath(login), returnPath(request));
+			}
+		}
+	}
+
+	// "" is the context root alone, which Tomcat 11 honours under a context path too (checked 2026-12-12)
+	@Test
+	public void testTheAddresses() {
+		assertEquals(Set.of("", "/login.jsp", "/index.jsp"),
+				Set.of(LoginLandingFilter.class.getAnnotation(WebFilter.class).value()));
+	}
+
+	/** @return a request to the path with the query, after the filter, with its answer as the attribute {@code answer} */
+	private MockHttpServletRequest landing(String path, String query) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+		request.setContextPath("");
+		if (query != null) {
+			request.setQueryString(query);
+			String[] pair = query.split("=", 2);
+			request.setParameter(pair[0], pair[1]);
+		}
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+		filter.doFilter(request, response, chain);
+		assertNull(path + " reached the chain", chain.getRequest());
+		assertEquals(path, 302, response.getStatus());
+		request.setAttribute("answer", response);
+		return request;
+	}
+
+	private static String redirect(MockHttpServletRequest request) {
+		return ((MockHttpServletResponse) request.getAttribute("answer")).getRedirectedUrl();
+	}
+
+	private static Object returnPath(MockHttpServletRequest request) {
+		return request.getSession(false) == null ? null : request.getSession(false).getAttribute(ReturnPath.ATTRIBUTE);
 	}
 
 	@Test

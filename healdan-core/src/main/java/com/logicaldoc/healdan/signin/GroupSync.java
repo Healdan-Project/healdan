@@ -25,7 +25,7 @@ import com.logicaldoc.healdan.HealdanConstants;
  * {@code EveryoneUserListener} keep.
  * <p>
  * A row whose Healdan group was deleted is ignored, and so is one that names a
- * person's own group, which the Sign-In tab refuses to save: it would put one
+ * person's own group, which a provider's page refuses to save: it would put one
  * person in another's group.
  */
 public final class GroupSync {

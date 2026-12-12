@@ -467,8 +467,8 @@ public class TrashResourceTest extends ApiTestCase {
 		// where it's restored
 		ApiResponse refused = restore(item, bossToken);
 		assertProblem(refused, 409, "refused");
-		assertEquals("A Store is restored from Deleted Stores on the Admin app's Stores page, or in the Classic "
-				+ "Interface.", refused.json().path("detail").textValue());
+		assertEquals("A Store is restored from Deleted Stores on the Admin app's Stores page.",
+				refused.json().path("detail").textValue());
 		assertProblem(restore(item, documents.getId(), bossToken), 409, "refused");
 		before.assertUnchanged();
 		assertEquals(TrashState.DELETED, TrashStore.get().state(item));

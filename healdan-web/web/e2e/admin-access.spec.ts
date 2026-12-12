@@ -63,18 +63,18 @@ test('a link into Healdan Admin, followed signed out, signs an administrator in 
   expect(assetBytes.length, 'the script has more bytes than the check reads').toBeGreaterThan(256)
 })
 
-test("an administrator has Admin in the User app's person menu, before Classic Interface, and it opens the Dashboard", async ({ page }) => {
+test("an administrator has Admin in the User app's person menu, just before Sign Out, and it opens the Dashboard", async ({ page }) => {
   await intoTheUserApp(page, ADMIN)
   await personMenu(page)
   const items = await page.getByRole('menuitem').allTextContents()
-  expect(items.indexOf('Admin'), `Admin before Classic Interface in ${items.join(', ')}`).toBe(items.indexOf('Classic Interface') - 1)
+  expect(items.slice(-2), `the last two of ${items.join(', ')}`).toEqual(['Admin', 'Sign Out'])
   await page.getByRole('menuitem', { name: 'Admin', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/$/)
   await expect(dashboard(page)).toBeVisible()
 })
 
 // The way back mirrors it (#342): Open Healdan in the Admin app's person menu, a React Aria menu link, followed in a real browser
-test("an administrator has Open Healdan in the Admin app's person menu, before Classic Interface, and it opens the User app", async ({ page }) => {
+test("an administrator has Open Healdan in the Admin app's person menu, just before Sign Out, and it opens the User app", async ({ page }) => {
   await page.goto('/admin/')
   await expect(page).toHaveURL(/\/signin\//)
   await signIn(page, ADMIN)
@@ -82,7 +82,7 @@ test("an administrator has Open Healdan in the Admin app's person menu, before C
   await expect(dashboard(page)).toBeVisible()
   await personMenu(page)
   const items = await page.getByRole('menuitem').allTextContents()
-  expect(items.indexOf('Open Healdan'), `Open Healdan before Classic Interface in ${items.join(', ')}`).toBe(items.indexOf('Classic Interface') - 1)
+  expect(items.slice(-2), `the last two of ${items.join(', ')}`).toEqual(['Open Healdan', 'Sign Out'])
   await page.getByRole('menuitem', { name: 'Open Healdan', exact: true }).click()
   await expect(page).toHaveURL(/\/app\/$/)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()

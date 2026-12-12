@@ -5,8 +5,7 @@ weight: 7
 
 **About**, under **Settings** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/settings/about`, shows
 what Healdan is and what it runs on. Give its report when you ask for help, as in
-[Healdan's issues](https://github.com/Healdan-Project/healdan/issues). The Classic Interface's
-**Administration → System → General** still shows the rest, below.
+[Healdan's issues](https://github.com/Healdan-Project/healdan/issues).
 
 ## About
 
@@ -20,10 +19,10 @@ About only reads: nothing on it changes anything. Its two cards:
 Under them, three tabs, the one that's open in the page's address, as `/admin/settings/about?tab=environment`:
 
 - **Parts**, with how many in its name: each part (plugin) the server runs, by its name, with its version.
-- **Environment**: the settings the server runs with, as the Classic Interface's Environment tab lists them, each with
-  its kind: **Environment Variable**, the container's environment; **Java Property**, Java's own settings; and
-  **Database**, what the database's driver says of it. A value that looks secret shows as `********` (see
-  [Secrets](#secrets)), and an empty one as empty, so you can see whether it's set.
+- **Environment**: the settings the server runs with, each with its kind: **Environment Variable**, the container's
+  environment; **Java Property**, Java's own settings; and **Database**, what the database's driver says of it. A value
+  that looks secret shows as `********` (see [Secrets](#secrets)), and an empty one as empty, so you can see whether
+  it's set.
 - **Open-Source Notices**: the licences of the open-source packages in Healdan's apps, as the apps serve them, with
   **Open in a New Tab**. The **?** menu's **Open-Source Notices** opens the same file.
 
@@ -66,67 +65,13 @@ A secret the server doesn't hold, under a name without those words, still shows 
 you send it.
 {{< /callout >}}
 
-## In the Classic Interface
-
-The Classic Interface's **Administration → System → General** has these tabs. Beside it, under the System menu, are
-Healdan's version and the installation ID.
-
-| Tab | What it shows |
-|---|---|
-| General | how much disk space each part of the repository takes, how many documents and pages are indexed, waiting or in the Trash, and how many folders there are. The [Statistics Collector](../scheduled-tasks/) counts them every 12 hours: **Last update** says when, and a new install shows nothing until it has first run |
-| Sessions | everyone signed in, in a browser or on a device, with when they signed in. The Admin app's [Signed In](../../monitoring/signed-in/) lists them too |
-| Plugins | the parts Healdan is built from, with their versions, as About's **Parts** tab lists them |
-| Run level | which of LogicalDOC's features run, such as saving history and running tasks. Leave it on **Default** |
-| Log | the server's log, `dms.log`, with **Download the logs**, and the level each part of the server logs at |
-| Environment | the settings the server runs with, as About's **Environment** tab lists them, with fewer secrets masked: only names with *password*, *secret*, *token*, *credential* or a kind of key in them, options so named and an address's password. Use About's |
-
-The Admin app's [Server Log](../../monitoring/server-log/) shows the log the **Log** tab shows, and the tasks' logs,
-follows them live and goes back through the files they rolled over to. Its **Detail Levels** tab is where a part of the
-server is turned up while you chase a fault: a level the **Log** tab sets doesn't change one set there (see [Detail Levels](../../monitoring/server-log/#detail-levels)). Its [Errors](../../monitoring/errors/)
-lists the errors the server logged, one row for each kind of fault, kept until you resolve them. Start there when
-something goes wrong.
-
-## Downloading the Logs
-
-**Download the logs**, on the **Log** tab, makes a zip for whoever helps you with a problem. For one log's files
-alone, as the server wrote them, use **Download** on the Admin app's
-[Server Log](../../monitoring/server-log/#download), and for the server's details without its logs, About's
-[Download as a Report](#download-as-a-report). This zip holds more:
-
-- the server's logs and Tomcat's
-- the server's settings, as it runs with them and as `context.properties` and the other files in its
-  configuration folder hold them, and Tomcat's settings
-- the environment, as the **Environment** tab lists it
-- the database's details, the updates and patches applied, the statistics, and the legal notices people have
-  confirmed
-
-The zip masks what the Classic **Environment** tab masks, in the environment and in every `.properties` file, such as
-the database, email and proxy passwords in `context.properties`. Those files go in rewritten with their settings in
-alphabetical order and without their comments.
-
-{{< callout type="warning" >}}
-The logs and the other settings files, Tomcat's `server.xml` among them, go in as they are, and so does a secret
-under some other name. Look through the zip before you send it.
-{{< /callout >}}
-
 ## Signing Someone Out
 
 To sign someone out of everything, use **Sign Out Everywhere** on their page in the Admin app, under **Users**. It
-closes every session they have open, those on the **Sessions** tab among them, and signs out every device signed in
+closes every session they have open, and signs out every device signed in
 through Healdan's API, such as their Healdan Helper. They can sign in again straight away: to keep them out, disable
 them there. See [Sign Out Everywhere](../../users-and-groups/#sign-out-everywhere).
 
 To end one session alone, use **Sign Out** on its row of the Admin app's [Signed In](../../monitoring/signed-in/),
 under **Monitoring**. For a device signed in through Healdan's API, such as a Healdan Helper, it revokes the device's
-sign-in too, so it doesn't open a new session at its next call. The **Sessions** tab's **Kill**, on a session's
-right-click menu, still ends a session, but doesn't sign out a device.
-
-## Updates and Patches
-
-**Updates and Patches**, under the System menu, isn't used in Healdan. To upgrade, follow
-[Upgrading](../../../install/upgrading/).
-
-## About Healdan
-
-**About Healdan**, on the Classic Interface's **?** menu in the top bar, shows the version, and credits LogicalDOC
-Community Edition, which Healdan is based on, as the Admin app's About does.
+sign-in too, so it doesn't open a new session at its next call.

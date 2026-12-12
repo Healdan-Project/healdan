@@ -208,7 +208,7 @@ apart; a blank name is "Unnamed device".
   and the 365 on [Passwords and Sessions](../../admin/settings/passwords-and-sessions/).
 - **Changing your password signs out every device.** For a lost device, do that, or ask an administrator to use
   **Sign Out Everywhere** on your page in the Admin app, which signs out every device and closes every session you
-  opened (see [Healdan Settings](../../admin/healdan-settings/#device-sign-ins)).
+  opened (see [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#device-sign-ins)).
 - **An account that signs in through a provider** has no password to change. For
   a lost device, ask an administrator to use **Sign Out Everywhere** on your page in the Admin app, which signs out
   every device and closes every session you opened.
@@ -559,8 +559,8 @@ Every folder carries `canRename`, which says whether the call would rename it fo
 
 `POST /api/v1/folders/{id}/move` with `{ "folderId": n }` moves a folder, and everything in it, into another folder, and
 answers `200` with the folder in its new place. `DELETE /api/v1/folders/{id}` moves it, and everything live in it, to the
-caller's Trash, and answers `200` with the `TrashItem`, whose `id` undoes the delete. Both go through the calls the
-Classic Interface uses, so the rules decide as they do on every route. The moves and deletes need the permission on the
+caller's Trash, and answers `200` with the `TrashItem`, whose `id` undoes the delete. Both go through LogicalDOC's
+own calls, so the rules decide as they do on every route. The moves and deletes need the permission on the
 folder **and on every live folder and document inside it**, hidden ones included, and a move needs Add on the
 destination too. Moving into the folder it's already in changes nothing and answers `200`.
 
@@ -647,7 +647,7 @@ The calls:
   doesn't exist, is restored or destroyed already, is someone else's, or is removed (for anyone but an administrator) is
   `404`. A Store's item, which only an administrator makes, is `409 refused`, with or without `folderId`, before
   anything is written, as no folder a client could send would change where it goes: "A Store is restored from Deleted
-  Stores on the Admin app's Stores page, or in the Classic Interface." (`POST /v1/admin/stores/{id}/restore`, see
+  Stores on the Admin app's Stores page." (`POST /v1/admin/stores/{id}/restore`, see
   [Stores](#stores)).
   A restore brings back only what that delete took, queues the documents for indexing, and never brings back what was
   removed since.
@@ -666,8 +666,8 @@ takes exactly one of `folderId` and `docNumber`, and answers `201`; adding a fav
 existing one. `DELETE /me/favorites/{id}` takes the bookmark's `id` from the list. A matter's workspace is `400`,
 and what the user can't read is `404`.
 
-- **A favourite's name.** Each favourite has a `name` beside its `item`: the bookmark's title, which the Classic
-  Interface's Bookmarks section shows and edits too, and which only its owner sees. It's the item's own name
+- **A favourite's name.** Each favourite has a `name` beside its `item`: the bookmark's title, which only its owner
+  sees. It's the item's own name
   (`item.name`) until the user gives it one of its own, and differs from `item.name` once they have.
 - **`PATCH /me/favorites/{id}`** with `{ "name": "Smith Real Estate Docs" }` gives it one and answers `200` with the
   favourite. A `name` that is `null`, empty or only spaces puts back the item's own name; a body without `name` is
@@ -675,7 +675,7 @@ and what the user can't read is `404`.
   A name over 255 characters is `422 validation` with `too-long`, and one with a control character is `invalid`. A
   `/` is fine: it's a label, not a file name, and so is an emoji.
 - **Renames follow.** A favourite whose name is still its item's takes the item's new name when the folder or
-  document is renamed, by any route: the API, the Classic Interface or a check-in under another file name. Every one
+  document is renamed, by any route: the API, a check-in under another file name or LogicalDOC's own code. Every one
   of them stores the folder or document through LogicalDOC's DAO, whose listeners
   `FavoriteNamesDocumentListener` and `FavoriteNamesFolderListener` (in `healdan-core`, last of Healdan's) compare the
   name before the store with each bookmark's title, exactly, and give the new name to those that match once the
@@ -953,8 +953,8 @@ each folder named gets LogicalDOC's folder event `EXPORTED`. Nothing is recorded
 ## Links Between Documents
 
 A link joins two documents: an email and an attachment filed with it, a copy and the document it was copied from
-(when the copy asked for it, see [Copying a Document](#copying-a-document)), or two documents someone linked in the
-Classic Interface. `GET /documents/{docNumber}/links` lists the document's links,
+(when the copy asked for it, see [Copying a Document](#copying-a-document)), or two documents linked in LogicalDOC
+before. `GET /documents/{docNumber}/links` lists the document's links,
 oldest first, as a page with `canRemove` beside the usual page fields. Each link has its `id`, the other document as a
 list shows it (`document`), and its `kind`, what the other document is to this one:
 
@@ -983,7 +983,7 @@ same way elsewhere doesn't count as one. The Admin app's Audit Trail shows it as
 document itself gets one entry. Nothing is recorded when the link was already gone, or already deleted by LogicalDOC's
 own routes, and a failure to record it is logged and leaves the removal and its `204` as they are.
 
-Only this route records a removal. A link removed in the Classic Interface leaves no history entry.
+Only this route records a removal.
 
 ## Permissions
 
@@ -1280,7 +1280,7 @@ it has no list of types that convert.
 
 Healdan limits wrong passwords on every way in, the API included: five in a row block a username for 15 minutes,
 and 20 in a row from one network address block that address for 15 minutes. An administrator can change the
-limits ([Healdan Settings](../../admin/healdan-settings/#the-sign-in-throttle)).
+limits ([Passwords and Sessions](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle)).
 
 - **A blocked sign-in** gets `429 too-many-attempts`, even with the right password. The detail says when to try
   again, such as "Too many failed sign-ins. Try again in 15 minutes.", so show it to the person.
@@ -1312,7 +1312,7 @@ it's `403 web-session-only`, so a stolen token can't take the account over. The 
 - **Every device token of the account is revoked,** so the Healdan Helper and other clients ask for the new
   password, and the account's other open sessions on the server are closed. The page that changed it stays
   signed in.
-- **The change is in the account's history,** as a change in the Classic Interface is.
+- **The change is in the account's history,** as any change of password is.
 
 A refusal changes nothing. The checks run in this order:
 
@@ -1353,7 +1353,7 @@ cookie they were given. M4's callback is the one that keeps an absolute address,
   well-formed one whose `b` is no account gets the answer one gets whose `b` is an account `a` may not act as, after the
   throttle and `a`'s own checks, so the answer never tells which usernames exist. It gives the browser its session as a
   provider's sign-in does: a new HTTP session id against fixation, the `ldoc-sid` cookie, and the session bound to the
-  HTTP session, so the Classic Interface takes it too. A second sign-in on the same browser closes the first.
+  HTTP session. A second sign-in on the same browser closes the first.
 - **Nothing is said about an account until its password is right.** A wrong password, an unknown username, a provider
   account and a disabled account with a wrong password all get the same `401 sign-in-failed`: "The username or
   password is wrong." Only the right password hears `403 account-refused` ("This account can't sign in now. Contact an
@@ -1510,8 +1510,8 @@ that changes nothing isn't recorded.
   whose source couldn't be read this time; and `health`, the ten tiles, each `ok`, `attention` or `off`, with a
   `detail` line, `used` and `total` bytes for the disk and the memory (`used` alone, the size, for the database),
   its `link`, and `problem` in place of the detail when its source couldn't be read; and `readAt`, when the oldest
-  answer it gives was read. Each link is the Admin app's
-  screen once it has shipped, and `/frontend.jsp` until then. The server keeps each source's answer for a minute
+  answer it gives was read. Each link is the Admin app's screen that fixes it, and null where there's none, as for the
+  disk while storage backends are off. The server keeps each source's answer for a minute
   (the database's for five), so asking again within that costs almost nothing, and a source with no recent answer
   makes the request wait for it, 5 seconds at most, after which its codes are `unchecked` and its tiles say it's
   still being worked out. A read of a source still running after its minute isn't waited for: its tiles say it
@@ -1625,8 +1625,8 @@ path from the workspace's top folder, as `1001.1 – Charter Dispute/Documents`.
   Trash, as the public folder delete does, and answers the Trash item, `DeletedFolder`,
   `{ "trashItemId", "folders", "documents" }`, as a matter's delete does. `POST /v1/trash/{id}/restore` brings a
   matter's folder back where it was, and answers a template's, or a folder of one, `409 place-gone`, as it restores
-  into a Store only; an administrator restores those in the Classic Interface (see
-  [The Trash and Removed Items](../../admin/the-trash-and-removed-items/#in-the-classic-interface)). A document in it
+  into a Store only; nothing in Healdan puts those back (see
+  [The Trash and Removed Items](../../admin/the-trash-and-removed-items/#restoring)). A document in it
   checked out, by anyone, or an immutable one, is `409 refused`, with the sentence the public routes' `checked-out`
   and `immutable` give. Recorded as `folder.deleted`, straight after.
 - **`GET /v1/admin/folders/{id}/access`** is who can use the folder: `ownPermissions`, true when it has its own, or
@@ -1810,20 +1810,19 @@ as a name taken, `409 refused` with the same sentence.
 
 ### Storage
 
-The Storage area's routes do what the Classic Interface's Storage tab does, with its rules and its sentences: the
-backends, a Store's backend, the files the mover gave up on, and the storage settings. Each reads and changes storage
-through `healdan-core`'s storage port, which `healdan-storage` implements (see
-[How Healdan Extends LogicalDOC](../how-healdan-extends-logicaldoc/#healdans-code)).
+The Storage area's routes hold the storage screens' rules and sentences: the backends, a Store's backend, the files the
+mover gave up on, and the storage settings. Each reads and changes storage through `healdan-core`'s storage port, which
+`healdan-storage` implements (see [How Healdan Extends LogicalDOC](../how-healdan-extends-logicaldoc/#healdans-code)).
 
 - **Without the storage module,** every route here is `503 storage-unavailable`, after a body that isn't the JSON
   expected (`400`) and before anything else. The Stores routes answer all the same, with a Store's storage parts null.
 - **While storage backends are off,** on a server that keeps its files in LogicalDOC's own store,
   `GET /v1/admin/backends`, `GET /v1/admin/storage/settings` and `GET /v1/admin/stores/{id}/backend` answer `on: false`,
   with no backends; a backend named in the path is `404`, as none is listed; the two lists of stuck files answer what's
-  recorded; and every other route, Test before saving included, is `409 refused`, with a sentence of the Admin app's
-  own, as it has no Storage tab: "Storage backends are off: this server keeps its files in LogicalDOC's own store, so
+  recorded; and every other route, Test before saving included, is `409 refused`, with a sentence of its own:
+  "Storage backends are off: this server keeps its files in LogicalDOC's own store, so
   its storage backends, its Stores' backends and its storage settings can't be changed."
-- **The refusals** are the Storage tab's, each `409 refused` with its sentence in `detail`, and two of the Admin
+- **The refusals** are `StorageAdmin`'s, each `409 refused` with its sentence in `detail`, and two of the Admin
   app's own: storage backends off (above), and a Store in the Trash that keeps its files on a backend being removed,
   or whose bucket, prefix or path would change, which names each such Store, says it's in the Trash and how to free
   the backend, as "Store Archive is in the Trash, and its files stay on this backend while it's there, so the backend
@@ -1869,7 +1868,7 @@ The routes:
   bucket, prefix or path is refused once files are recorded or copies held on the backend, or while a Store keeps its
   files there, live or in the Trash, a Store in the Trash refused first, by name. `DELETE` answers `204`, and removes
   only an empty backend, never Original: one no Store keeps its files on, live or in the Trash, a Store in the Trash
-  again refused first, by name, before the Storage tab's refusals but Original's.
+  again refused first, by name, before `StorageAdmin`'s refusals but Original's.
 - **`POST /v1/admin/backends/{id}/test`** tests the saved backend in full, and answers its `problems`.
 - **`POST /v1/admin/backends/{id}/recovery-key/show`**, **`/confirm`** with `{ "lastGroup" }`, and **`/enter`** with
   `{ "recoveryKey" }` show, confirm and enter an encrypted backend's recovery key; `confirm` and `enter` answer the
@@ -2062,8 +2061,8 @@ The routes:
 ### Sign-In
 
 The Sign-In area's routes, for the Sign-In screen and a provider's page (see the Admin Guide's
-[Sign-In](../../admin/sign-in/)). Every rule and sentence is the one the Classic Interface's Sign-In tab gives, through
-the same classes, so the two can't disagree while both exist. A provider is named by its id, which is in its redirect
+[Sign-In](../../admin/sign-in/)). Every rule is made by the class that owns it, as `healdan-core`'s
+`SignInProviders`. A provider is named by its id, which is in its redirect
 address and never changes: lower-case letters, digits and hyphens, at most 32 characters, and not `done`, `password`
 or `recheck`.
 
@@ -2113,7 +2112,7 @@ The routes:
   `409 secret-key-missing`, and `adding`. A null map row or one with no `groupId` is `400`; a save that doesn't add,
   of an id no provider has, `404`; each member missing or blank but those four `422 required`, `secret` too when the
   save adds the provider, and, when it does, the id's codes, `id-taken` for an id a provider has meanwhile;
-  `409 provider-linked` and `secret-key-missing` as above; and the Sign-In tab's
+  `409 provider-linked` and `secret-key-missing` as above; and `SignInProviders`'
   other rules, such as an identity claim people can change, an issuer that isn't `https://` (unless `httpAllowed`), a
   value too long or a map row naming a person's own group, `409 refused`. A save that changes the issuer, the client
   id or the secret forgets the last Check.
@@ -2123,7 +2122,7 @@ The routes:
   `enabled` alone, from the provider as stored, so a page read before another administrator's save can't undo it, and
   answers the page. The secret and the last Check stay, and nobody is unlinked. `enabled` missing is `422 required`.
   Turn Off always works, checking none of the stored values; turning a provider on with a stored value that no longer
-  passes the Sign-In tab's rules, such as a plain `http://` issuer the server no longer takes, is `409 refused`, as a
+  passes `SignInProviders`' rules, such as a plain `http://` issuer the server no longer takes, is `409 refused`, as a
   Save of the page would be. It's recorded as `sign-in-provider.changed`, with
   `enabled` alone; turning on a provider that's on changes nothing.
 - **`POST /v1/admin/sign-in/providers/{id}/check`**, with no body, is Check: it asks the provider, with the saved
@@ -2142,8 +2141,7 @@ The routes:
 
 The Settings area's routes, for the Admin app's [Settings](../../admin/settings/) pages Firm, Passwords and
 Sessions, Documents, Email and Indexing, and About, which only reads.
-Every rule and sentence is the one the Classic Interface's Healdan
-Settings and LogicalDOC's own settings give, through the same classes, so the two can't disagree while both exist.
+Every rule is made by the class that owns it, as `healdan-core`'s `SettingRules` and LogicalDOC's own settings.
 Each page has a `GET`, which answers the page as stored, and a `PUT`, its Save, which takes the whole page and answers
 it as saved.
 
@@ -2227,10 +2225,10 @@ The routes:
     (`email-message.restored`).
   - **`POST …/messages/{key}/test`** sends the message made from the text sent to the administrator's own address and
     answers as `POST /v1/admin/settings/email/test` does, sharing its one test in flight. No copy of it is kept.
-  - Text written in the Classic Interface that Healdan wouldn't keep is answered as it is, with `subjectProblems` and
-    `bodyProblems` and a null `preview`; LogicalDOC sends from it until it's saved or restored here. `otherLanguages`
-    names the other languages the template has text in, which their people are sent in place of this text and these
-    routes don't read or change.
+  - Text written elsewhere, before Healdan had this page, that Healdan wouldn't keep is answered as it is, with
+    `subjectProblems` and `bodyProblems` and a null `preview`; LogicalDOC sends from it until it's saved or restored
+    here. `otherLanguages` names the other languages the template has text in, which their people are sent in place of
+    this text and these routes don't read or change.
 - **`GET`, `PUT /v1/admin/settings/indexing`** is Indexing (`IndexingSettings`): `includes` and `excludes`, the
   patterns of the file names whose text is read and never read, each list joined by `, ` (empty `includes` for every
   file; LogicalDOC's Indexer sets a file `excludes` names to Skip at its next run, and a reindex or Try Again that
@@ -2448,8 +2446,8 @@ changes nothing, and anything that only reads, a log's download and the export i
   task runs on its schedule, so they last across a restart. None of Healdan's jobs is stopped, enabled or disabled
   here. What a job doesn't allow now is `409 refused`, with a sentence that says why, and a name the list doesn't have
   is `404`, whose sentence doesn't repeat the name.
-- **`PUT /v1/admin/jobs/{name}/schedule`** with `{ "mode", "intervalSeconds", "cron" }` saves a task's schedule, as the
-  Classic Interface's Scheduled Tasks saves it, and answers the job with its next run: `simple`, every 1 to 31,536,000
+- **`PUT /v1/admin/jobs/{name}/schedule`** with `{ "mode", "intervalSeconds", "cron" }` saves a task's schedule in
+  the server's configuration, and answers the job with its next run: `simple`, every 1 to 31,536,000
   seconds, or `cron`, an expression in Quartz's form, in the server's time zone. Its other settings stay, and so does
   whether it's enabled. A body that isn't the object, a member it doesn't take, an `intervalSeconds` that isn't a whole
   number, and a `cron` that isn't text are `400`; then the job's `404`; then `422 validation`, naming `mode`,
@@ -2613,8 +2611,7 @@ in or not and whatever `context.properties` says (see the Admin Guide's
 LogicalDOC's API keys are gone too. A key starts `ld-`, and LogicalDOC took one as the `X-API-KEY` header or as the
 secret key of its sign-in form (`j_secretkey` or `key`), with no password. Healdan refuses every one at sign-in, on
 every route and for every account, without counting it against the address (`HealdanThrottle`, in `logicaldoc-core`),
-and the `remove-apikeys` seed step deleted the keys there were. The Classic Interface's **Security → API Keys** can
-still store one while administrators can open it, and that key never signs in either.
+and the `remove-apikeys` seed step deleted the keys there were.
 
 **A device token isn't LogicalDOC's to take.** It works only under `/api`. LogicalDOC's own addresses refuse it
 however it's sent: as `X-API-KEY`, as the secret key of LogicalDOC's sign-in form, or as the password or key of a

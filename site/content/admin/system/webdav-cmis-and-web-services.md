@@ -32,16 +32,7 @@ says.
 | Ran a script or a program against `/services/rest` | Healdan's [API](../../../developer/api/), under `/api/v1`. It speaks Healdan's words, not LogicalDOC's, so a script written for the REST web services is written again for it |
 | Saved scans from a scanner over WebDAV | nothing in Healdan takes its place: save the scans on a computer, then file them in the User app |
 
-Notes on documents have no way in but the Classic Interface now, so only administrators read or write them. The REST
-web services were the last way anyone else had.
-
-## In the Classic Interface
-
-**Administration → Settings → Protocols** is still there while administrators can open the Classic Interface, but it
-has no switch for any of the three: its web services panel says the feature is disabled, and it shows no WebDAV or
-CMIS tab. The **API Calls** report, under **Administration → Reports**, lists only the
-calls recorded before the web services went. A server installed since they went has no such record, so the report
-has nothing to list there.
+Healdan has no notes on documents: neither app shows or makes them.
 
 ## Settings Healdan Sets at Every Start
 
@@ -52,12 +43,9 @@ Healdan sets these of LogicalDOC's settings at every start, whatever `context.pr
 | `webservice.enabled`, `webdav.enabled` and `cmis.enabled` | `false` | LogicalDOC's code that reads them finds what's true |
 | `default.anonymous.enabled`, any other tenant's `anonymous.enabled`, and a bare `anonymous.enabled` | `false` | nobody signs in anonymously. An old link that signed in anonymously goes to the sign-in page |
 | `security.geolocation.enabled` | `false` | LogicalDOC doesn't look up where a sign-in came from |
-| `default.history.events` | `all` | LogicalDOC's history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it. The Classic Interface's **Administration → Settings → Auditing** can still narrow it, until the next start puts it back, and the Audit Trail misses what isn't recorded meanwhile |
+| `default.history.events` | `all` | LogicalDOC's history records every kind of event at the **Default** run level, and the [Audit Trail](../../monitoring/audit-trail/) reads it |
 
 A start that changes any of them logs one line, beginning `Set the settings Healdan fixes:`, that names them. A start
 with nothing to change logs nothing. A setting that `context-override.properties` sets otherwise is logged as a
 warning, naming it, as Healdan can't change that file: remove it there. If Healdan can't write `context.properties`,
 the app stops as it starts.
-
-Anonymous sign-in switched back on in the Classic Interface, on the **Anonymous** tab of **Administration → Access
-Control → Security**, lasts only until the next restart.

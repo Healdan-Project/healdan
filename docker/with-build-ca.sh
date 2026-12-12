@@ -9,8 +9,8 @@
 # is, which is how CI builds.
 # With it, Maven's JVM, which downloads the artifacts and frontend-maven-plugin's Node, gets a copy of the JDK's trust
 # store with the certificates added, which goes when the command ends, and npm gets them through NODE_EXTRA_CA_CERTS. The
-# JVMs Maven starts (the GWT compile, javadoc with the JDK's links offline) fetch nothing. Nothing of the secret stays in
-# the layer, and a secret isn't in BuildKit's cache key, so a build with it and one without share the layer.
+# JVM Maven starts for javadoc, with the JDK's links offline, fetches nothing. Nothing of the secret stays in the layer,
+# and a secret isn't in BuildKit's cache key, so a build with it and one without share the layer.
 # The Dockerfile bind-mounts this file into the step, so a change to it runs Maven again, as a change to the sources does.
 # Usage: with-build-ca.sh <command...>
 set -eu

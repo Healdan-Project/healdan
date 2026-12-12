@@ -61,7 +61,7 @@ import jakarta.ws.rs.core.Response;
 
 /**
  * {@code /v1/admin/sign-in}: the Sign-In screens (Admin app Stage 2 spec sections 7.1, 7.2 and 8.1), through
- * {@link SignInAdministration}, which makes every change as the Classic Interface's Sign-In tab does, with
+ * {@link SignInAdministration}, which makes every change as the Classic Interface's Sign-In tab did, with
  * {@code SignInProviders}' and {@code SignInAdmin}'s rules and messages, and records it: the screen, the options and
  * the buttons' order, Add Provider, a provider's page, its Save, Turn On and Turn Off, and Remove, Check, Linked People
  * and Unlink Everyone. A person's Unlink is {@link AdminUsersResource#unlink}, beside their other actions.

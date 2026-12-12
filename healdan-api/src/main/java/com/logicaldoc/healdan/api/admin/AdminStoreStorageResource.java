@@ -77,7 +77,7 @@ public class AdminStoreStorageResource {
 	}
 
 	/**
-	 * Gives a Store another backend, as the Storage tab does; its files move in the background. Its own backend
+	 * Gives a Store another backend; its files move in the background. Its own backend
 	 * changes nothing.
 	 *
 	 * @param id a Store

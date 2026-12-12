@@ -14,14 +14,9 @@ move, and the page shows the lists as they are afterwards. Each is one row in th
 **Administration** rows, such as "Renamed a Subclass" with the old and new names and how many documents, folders,
 search folders and items in the Trash followed, or "Added a custom property". See [Audit Trail](../../monitoring/audit-trail/).
 
-{{< callout type="warning" >}}
 Properties is the one place to change the Class and Subclass lists and the firm's properties. LogicalDOC keeps them
 as a *template* and an *attribute set*, both called **Healdan profile** (a LogicalDOC template has nothing to do with a
-matter's [workspace template](../../workspace-templates/)), and the Classic Interface's **Administration → Document
-metadata → Templates** edits the same ones without Healdan's rules. A save there can undo a change made here, as it
-holds its own copy of the template, and a rename there leaves documents holding the old word. Don't use it for the
-Healdan profile.
-{{< /callout >}}
+matter's [workspace template](../../workspace-templates/)).
 
 ## Class and Subclass
 
@@ -102,13 +97,7 @@ The properties your firm adds, with their **Kind**, a List's **Choices** and how
   included. Its choices go with it.
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
-  Healdan profile: the later waits for the earlier to finish. The Classic Interface's **Healdan Settings** save of the
-  word for a matter doesn't take turns, so it can meet either midway, and whichever finds the other at work waits up to
-  3 seconds. A property's change then changes nothing and says "Settings are being saved just now, so the property
-  wasn't changed. Try again in a moment.". A settings save says "The properties are being changed just now, so the
-  settings weren't saved. Try again in a moment.": from **Firm** nothing is saved, but the Classic Interface's save has
-  kept its new words for a matter, and only the Matter property's label keeps the old one. Save it again once the
-  change is done, and the label follows.
+  Healdan profile: the later waits for the earlier to finish.
 
 A custom property isn't among the search's filters or the document lists' columns, and search folders' rules choose
 only by Class and Subclass.
@@ -129,15 +118,8 @@ lists are the first tab's.
   Message-ID property it was created with, if it has one. Any other document never goes into it, whatever its
   property says.
 - **Emails filed before Message-ID was added** get it in the background after the upgrade, starting a minute after
-  Healdan starts. An email Healdan can't read stays without it. Their Message-ID can be searched for once they've been
-  indexed again: see [Search and Indexing](../../system/search-and-indexing/#indexing-again).
+  Healdan starts. An email Healdan can't read stays without it. Their Message-ID reaches the search index once
+  they've been indexed again: see [Search and Indexing](../../system/search-and-indexing/#indexing-again).
 - **Healdan puts the profile on every document and folder in a matter** each time one is saved, so one given another
   LogicalDOC template there gets the Healdan profile back at its next save. Healdan refuses deleting the profile's
   attribute set, or taking Class or Subclass out of it, to everyone, administrators included.
-
-## Which Classic Screens It Replaces
-
-| In the Classic Interface | Now |
-|---|---|
-| **Document metadata → Templates**: the **Healdan profile** template's attributes | **Custom Properties** and **Built In** |
-| **Document metadata → Templates**, **Attribute sets** tab: the **docclass** and **docsubclass** options | **Class and Subclass** |

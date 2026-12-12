@@ -66,7 +66,7 @@ class CheckLogicalDocHostsTest(unittest.TestCase):
     def test_skipped_paths(self):
         for name in ("docs/x.txt", "site/layouts/x.html", "README.md", "a/b/NOTES.md", "a/src/test/java/X.java",
                      "a/src/test/resources/mail.eml", "ReleaseNotes.txt", "logicaldoc-webservicesamples/x.java",
-                     ".github/scripts/tests/x.py"):
+                     ".github/scripts/tests/x.py", "logicaldoc-gui/src/main/java/com/logicaldoc/gui/X.java"):
             self.write(name, "http://www.logicaldoc.com\n")
         self.assertEqual([], self.hosts())
         self.write("a/src/main/resources/x.txt", "http://www.logicaldoc.com\n")

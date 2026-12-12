@@ -23,8 +23,8 @@ public class Busy extends HealdanRuleException {
 			+ "changed. Try again in a moment.";
 
 	/**
-	 * What the administrator reads when another save of the profile's template held it throughout: the Classic
-	 * Interface's Healdan Settings saving the matter's label
+	 * What the administrator reads when another save of the profile's template held it throughout: Settings &gt; Firm
+	 * saving the matter's label
 	 */
 	public static final String SAVING = "Settings are being saved just now, so the property wasn't changed. Try again "
 			+ "in a moment.";

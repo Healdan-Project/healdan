@@ -370,8 +370,10 @@ describe('Settings > Email > Messages', () => {
     expect(within(main()).queryByTitle('Message Preview')).toBeNull()
     expect(main().textContent).toContain("There's no preview of this text.")
     expect(main().textContent).toContain("Healdan still sends it as it is until you save a change to it here or restore the default.")
-    // Text in other languages, which those people are sent in place of this one
-    expect(main().textContent).toContain('This message also has text in other languages (de, it), written in the Classic Interface.')
+    // Text in other languages, which those people are sent in place of this one, and which can't be changed here
+    expect(main().textContent).toContain(
+      "This message also has text in other languages (de, it), written before Healdan had this page. People whose language is one of those are sent that text, not this one. Healdan doesn't check it, and it can't be changed here.",
+    )
     expect(button('Restore Default')).toBeTruthy()
     expect(api.callsTo(`POST ${BASE}/reset-link/preview`)).toHaveLength(0)
     await expectNoAxeViolations(view.container)

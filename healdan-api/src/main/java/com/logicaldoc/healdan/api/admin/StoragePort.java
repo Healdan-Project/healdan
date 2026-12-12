@@ -64,7 +64,7 @@ public class StoragePort {
 	/**
 	 * Runs a call of the port's, answering what it refuses as the routes do: a missing secret key file as
 	 * {@code 409 secret-key-missing}, with the sentence and how many stored values are sealed with it, and any other
-	 * refusal, a {@code HealdanRuleException} with the Storage tab's sentence, as {@code 409 refused}, which the
+	 * refusal, a {@code HealdanRuleException} with the port's own sentence, as {@code 409 refused}, which the
 	 * ProblemMapper answers from the cause.
 	 *
 	 * @param <T> what it returns

@@ -25,9 +25,10 @@ import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
 
 /**
- * The rules of Healdan's own settings that the Admin app's Settings pages ({@code admin.settings}) apply, with the
- * words the Classic Interface's Healdan Settings used (Admin app Stage 2 spec section 8). Each check gives its
- * {@link Problem}, or null when the value is fine, and a page collects them all. The device sign-in days and the API's origins are Passwords and Sessions' too. The numbering mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
+ * The rules of Healdan's own settings that the Admin app's Settings pages ({@code admin.settings}) apply, with their
+ * words (Admin app Stage 2 spec section 8). Each check gives its {@link Problem}, or null when the value is fine, and a
+ * page collects them all. The device sign-in days and the API's origins are Passwords and Sessions' too. The numbering
+ * mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
  * {@code DocNumberCounter.raiseNext}'s.
  */
 public final class SettingRules {
@@ -138,13 +139,11 @@ public final class SettingRules {
 
 	/**
 	 * @param next the next doc # wanted
-	 * @param current the next doc # now
-	 * @param sameTaken whether the number now is taken, as the Classic save took it, leaving the counter as it is;
-	 *        the Admin app's Raise asks for a higher one
+	 * @param current the next doc # now, which a raise must pass
 	 * @return why it is refused, or null
 	 */
-	public static Problem nextDocNumber(long next, long current, boolean sameTaken) {
-		if (next < current || (!sameTaken && next == current))
+	public static Problem nextDocNumber(long next, long current) {
+		if (next <= current)
 			return new Problem(FieldRefusal.OUT_OF_RANGE,
 					"The next doc # can only be raised. The next document gets #%d.".formatted(current));
 		if (next > MAX_NEXT_DOC_NUMBER)
@@ -217,8 +216,7 @@ public final class SettingRules {
 	 * character above U+00FF comes back as another; Java's {@code Properties.load} drops a value's leading spaces,
 	 * tabs and form feeds; and CE's reads put an environment variable's value for {@code ${NAME}} and decode a value
 	 * starting {@code _b64_} ({@code AdvancedProperties}), so a password or a username holding either would be read
-	 * as something else, a username of {@code ${DB_PASSWORD}} as the database's password. The Classic Interface's
-	 * Healdan Settings writes nothing to the file, so only the Admin app's pages call this. The sentence never quotes
+	 * as something else, a username of {@code ${DB_PASSWORD}} as the database's password. The sentence never quotes
 	 * the text, which may be a secret.
 	 *
 	 * @param text the text as it will be written; null or empty is fine

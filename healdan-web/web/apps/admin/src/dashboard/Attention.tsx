@@ -6,7 +6,7 @@ import { useId } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { Icon, StatusDot, formatList } from '@healdan/ui'
 import { pathOf } from '../addresses'
-import { CLASSIC, screenAt } from '../frame/LeftPane'
+import { screenAt } from '../frame/LeftPane'
 import { ServerLink } from '../frame/ServerLink'
 import type { AttentionCode, DashboardAnswer } from '../queries'
 import { plural, t } from '../strings'
@@ -23,13 +23,12 @@ function messageOf(item: Item): string | undefined {
 }
 
 /**
- * What a row's link says: the screen it opens, the Classic Interface until that screen ships, or Open elsewhere. Its path
- * decides, so a query or a hash on it changes nothing.
+ * What a row's link says: the screen it opens, or Open elsewhere. Its path decides, so a query or a hash on it changes
+ * nothing.
  */
 export function linkLabel(link: string): string {
   const path = pathOf(link)
   if (path === undefined) return t('admin.attention.open')
-  if (path === CLASSIC) return t('person.classic')
   return screenAt(path) ?? t('admin.attention.open')
 }
 
@@ -54,17 +53,20 @@ function Row({ item }: { item: Item }) {
           {item.detail}
         </span>
       </span>
-      <ServerLink className={styles.go} href={item.link} aria-describedby={message ? id : undefined}>
-        {linkLabel(item.link)}
-        <Icon name="chevronRight" size={14} />
-      </ServerLink>
+      {/* None where the Admin app has no screen for it: a full disk while storage backends are off */}
+      {item.link != null && (
+        <ServerLink className={styles.go} href={item.link} aria-describedby={message ? id : undefined}>
+          {linkLabel(item.link)}
+          <Icon name="chevronRight" size={14} />
+        </ServerLink>
+      )}
     </li>
   )
 }
 
 /**
  * Needs Attention, first on the Dashboard (spec 8.1): what an administrator should act on, in the server's order, each
- * linking to where it's fixed. With nothing to report it's a quiet line with the healthy dot, its heading kept for
+ * linking to where it's fixed, where the Admin app has a screen for it. With nothing to report it's a quiet line with the healthy dot, its heading kept for
  * screen readers only, so the caution box stands out whenever it appears (the owner's walkthrough); but never while a
  * source couldn't be checked, which it names instead, nor while the Dashboard can't be read. While the first answer is
  * on its way it has the quiet look too, so the caution box never shows only to go.

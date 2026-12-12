@@ -144,7 +144,7 @@ public class SignInProviders {
 
 	/**
 	 * A recipient a refusal may quote: what a username usually is, and nothing
-	 * the Sign-In tab, which shows a refusal as HTML, could read as markup
+	 * a page that shows a refusal as HTML could read as markup
 	 */
 	private static final Pattern QUOTABLE_RECIPIENT = Pattern.compile("[A-Za-z0-9._@+-]{1,100}");
 
@@ -272,7 +272,7 @@ public class SignInProviders {
 
 	/**
 	 * Checks an id a new provider could be added under, as {@link #save} does
-	 * when it adds one. The Sign-In tab's Add calls it, so that it refuses an id
+	 * when it adds one. Add Provider calls it, so that it refuses an id
 	 * before the form is filled in, and refuses an id a provider already has
 	 * rather than change that provider.
 	 *
@@ -332,8 +332,8 @@ public class SignInProviders {
 	 *         claim or the issuer would change while accounts are linked
 	 *         (rulings R21 and R33, a {@link LinkedChange}, checked after the
 	 *         values themselves); the message names the field, for the
-	 *         person who typed it, and never quotes the label, which the
-	 *         Sign-In tab would show as HTML; a {@link SecretKeyMissing} if a
+	 *         person who typed it, and never quotes the label, which a
+	 *         page could show as HTML; a {@link SecretKeyMissing} if a
 	 *         new secret can't be sealed with no key while stored values are
 	 *         sealed
 	 */
@@ -440,7 +440,7 @@ public class SignInProviders {
 	 * boolean)} does, and replaces its group map, as {@link #saveGroups} does,
 	 * in one transaction: if either fails, neither is saved, so a failed add
 	 * leaves no settings under the id to refuse it as in use, and a failed
-	 * change leaves the provider as it was. The Sign-In tab's Save calls it.
+	 * change leaves the provider as it was. A provider page's Save calls it.
 	 *
 	 * @param p the provider; {@code hasSecret} is ignored
 	 * @param newSecret the client secret to keep, sealed; null or blank keeps
@@ -690,7 +690,7 @@ public class SignInProviders {
 				continue;
 			User user = UserDAO.get().getUser(name);
 			if (user == null)
-				// Shown as HTML in the Sign-In tab: quoted only if nothing in it could be markup
+				// A page may show it as HTML: quoted only if nothing in it could be markup
 				throw refuse(QUOTABLE_RECIPIENT.matcher(name).matches()
 						? "'%s' isn't a user, so it can't get the alert.".formatted(name)
 						: "A recipient isn't a user, so it can't get the alert. Check the recipients' usernames.");

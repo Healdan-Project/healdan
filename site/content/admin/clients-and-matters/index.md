@@ -95,11 +95,6 @@ and its page opens. If it was refused, the dialog stays, saying why.
 1001, can't be changed."), and **Rename** stays greyed out until the name differs from the one it has. The client's
 matters keep their folders' names, which are made of their numbers and their own names.
 
-### Clients in the Classic Interface
-
-The client list on the Classic Interface's [Healdan Settings](../healdan-settings/), and **New client…** in its New
-Matter dialog, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan. Make and rename clients here.
-
 ## Matters
 
 ### The Matters List
@@ -196,11 +191,6 @@ Healdan records the new matter, with every field it set and who made it.
 
 If the template's folders or permissions aren't right for this matter, change them on its page's
 [Workspace tab](#the-workspace-tab).
-
-#### New Matter in the Classic Interface
-
-**New Matter…**, on a Store's right-click menu in the Classic Interface's folder tree, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan. Make matters
-here.
 
 ### A Matter's Page
 
@@ -321,12 +311,6 @@ matter chosen, showing how many of its documents it will try and about how long 
 again every document in the matter's workspace, straight through, and search keeps finding them meanwhile. A
 reindex of the matter, or of a folder in it, shows on its **Activity** tab. Back from the dialog comes back to the
 matter's page, and **Cancel** or starting the reindex leaves you on the Search Index.
-
-#### Matters in the Classic Interface
-
-**Edit Matter…**, on the workspace's right-click menu in the Classic Interface's folder tree, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan.
-Change a matter's name, description and owner on its page here. A matter's folder can still be deleted there too, as any folder: it goes to the Trash, and restoring it brings the
-matter back.
 
 ## Matter Numbers
 

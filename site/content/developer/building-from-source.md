@@ -63,22 +63,21 @@ healdan_maven_cache=$(mktemp -d)
 mvn -B -itr -s docker/maven-settings.xml -Dmaven.repo.local="$healdan_maven_cache" -DskipTests install
 ```
 
-## Skipping the GWT Compile
+## LogicalDOC's GUI Module
 
-`logicaldoc-gui` runs a GWT compile for each GWT module (frontend, login and setup), which is slow. When you
-aren't changing the UI, skip it with `-Dgwt.skipCompilation=true`. The module's Java still compiles. Healdan's
-modules don't need it.
+`logicaldoc-gui` is LogicalDOC's GWT web client, which Healdan doesn't ship. It stays in the build, so that merges
+from upstream don't conflict, and its Java compiles, but no build runs its GWT compile or its package step: the root
+POM sets `gwt.skipCompilation`, and the module's own POM `maven.antrun.skip`, so no command needs a flag for it.
+Nothing of it reaches the WAR, which the image's build checks (`docker/tools`' `WarGoneServicesTest`), and Healdan's
+modules don't use it. See
+[The Classic Interface, Removed](../how-healdan-extends-logicaldoc/#the-classic-interface-removed).
 
-- Up to `test`, that's enough.
-- For `package` or `install`, also add `-Dmaven.antrun.skip=true` and `-pl '!logicaldoc-webapp'`, as CI's
-  `build` check does. The GUI's antrun step fails without the GWT output, and skipping it leaves every plugin zip
-  unfinished, so a WAR built from them is broken.
-- After changing `logicaldoc-core` or `logicaldoc-webapp`, re-install that module before running
-  `healdan-core`'s, `healdan-api`'s, `healdan-storage`'s or `healdan-web`'s tests:
+After changing `logicaldoc-core` or `logicaldoc-webapp`, re-install that module before running `healdan-core`'s,
+`healdan-api`'s, `healdan-storage`'s or `healdan-web`'s tests:
 
-  ```bash
-  mvn -pl logicaldoc-core -DskipTests install
-  ```
+```bash
+mvn -pl logicaldoc-core -DskipTests install
+```
 
 ## The Web Apps
 
@@ -94,13 +93,14 @@ of your own: `frontend-maven-plugin` downloads the Node version that `healdan-we
 - **`-Dhealdan.web.skip=true`** skips all of that. The jar then holds none of the three, and `/app/` and `/signin/`
   answer `503`, as `/admin/` does an administrator. Use it when you aren't working on the apps, as CI's `build` check does.
 - **The Docker image's build** runs Maven through `docker/maven-build.sh`, which builds the apps beside the other
-  modules, not after the GWT compile: a Maven of their own runs `healdan-web`'s three `frontend-maven-plugin`
+  modules, not after them: a Maven of their own runs `healdan-web`'s three `frontend-maven-plugin`
   executions, by their ids in `healdan-web/pom.xml` (`install-node-and-npm`, `npm-ci` and `npm-run-build`), while a
   second installs every module but `healdan-web` and `logicaldoc-webapp`, then a third builds those two with
-  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. That saved about a minute in CI. The script
-  first checks the POM has exactly those three executions, so one added or renamed there fails the image's build. On a
-  machine with less than 12 GB of memory it runs the apps' build first, on its own, as beside the GWT compile it could
-  run out.
+  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. On a 12-core Mac in December 2026 the image's
+  Maven step took about a minute when only the source had changed and the Mac was quiet (the apps' build, about 27
+  seconds, beside the rest, about 43), and about two minutes when the build stage ran afresh on the Mac while it was
+  busy; the script's comments have the figures. The script first checks the POM has exactly those three executions,
+  so one added or renamed there fails the image's build.
 - **`npm ci --ignore-scripts`** installs the packages exactly as the lockfile records them, and runs none of their
   install scripts. The build tools' binaries come from platform packages, so nothing needs a script. The
   workspace's `.npmrc` sets `ignore-scripts` and `save-exact`, so your own `npm install` runs none either and pins
@@ -205,7 +205,7 @@ jdbc.url=jdbc:postgresql://localhost:5432/logicaldoc?logServerErrorDetail=false
 ## Good to Know
 
 - `logicaldoc-parent` is a module of the build, and the root POM inherits from it, so dependency and plugin
-  versions live there. Its `source.level` sets the Java language level. The GWT client compiles at level 17.
+  versions live there. Its `source.level` sets the Java language level.
 - `logicaldoc-webservicesamples` and `logicaldoc-webserviceclient` aren't part of the build. Nor are
   `logicaldoc-webservice`, `logicaldoc-webservicedoc`, `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android`
   and `logicaldoc-ios`: Healdan has no WebDAV, CMIS or LogicalDOC web services, and their folders stay only so that

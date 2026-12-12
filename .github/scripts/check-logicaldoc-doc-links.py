@@ -3,14 +3,17 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 #
 # Checks that nothing in the repository links to LogicalDOC's docs (docs, wiki, help or forums.logicaldoc.com).
-# Healdan's docs are https://docs.healdan.com, and an upstream sync can bring LogicalDOC's links back, as it can Font
-# Awesome Pro icons. Run by .github/workflows/build-logicaldoc.yml.
+# Healdan's docs are https://docs.healdan.com, and an upstream sync can bring LogicalDOC's links back. Run by
+# .github/workflows/build-logicaldoc.yml.
 #
 # Checks every file git tracks, except:
 #   - docs/, whose specs and plans discuss these links;
 #   - site/content/, which check-site-sources.py checks, and the vendored theme in site/_vendor/. The rest of site/
 #     is checked here;
 #   - .github/scripts/tests/, whose tests hold example links;
+#   - logicaldoc-gui/, the Classic Interface, which compiles but goes into no WAR, so nobody sees its links (its
+#     removal spec, docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md section 6.5; docker/tools'
+#     WarGoneServicesTest proves it doesn't ship). Its files are upstream's, links to LogicalDOC's docs included;
 #   - upstream's release history, two test fixtures, and check-logicaldoc-hosts.py, whose allow-list quotes the
 #     lines below (SKIPPED_FILES);
 #   - lines in ALLOWED, each with its reason. A line that changes no longer matches, and is flagged again.
@@ -28,7 +31,7 @@ import sys
 # The optional backslash matches a properties file's escaped colon (https\://), as the English message bundles write it
 LOGICALDOC_DOCS = re.compile(r"https?\\?://(docs|wiki|help|forums)\.logicaldoc\.com")
 
-SKIPPED_PREFIXES = ("docs/", "site/content/", "site/_vendor/", ".github/scripts/tests/")
+SKIPPED_PREFIXES = ("docs/", "site/content/", "site/_vendor/", ".github/scripts/tests/", "logicaldoc-gui/")
 
 SKIPPED_FILES = {
     "ReleaseNotes.md",  # upstream's release history

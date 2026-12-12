@@ -3,8 +3,8 @@ title: Stores
 weight: 1
 ---
 
-A **Store** is a top-level container for matters: Personal and Client Work, say, or one per region. In LogicalDOC's
-screens a Store is a *workspace*, and they show at the top of the Documents tab's folder tree.
+A **Store** is a top-level container for matters: Personal and Client Work, say, or one per region. LogicalDOC calls a
+Store a *workspace*.
 
 Stores are made and managed in [the Admin app](../the-admin-app/): **Stores** is under **Storage** in its left pane, at
 `/admin/stores`. Only administrators see it.
@@ -141,8 +141,7 @@ in "Everyone can't read the Store Regional Office.", with a button that lets the
 **Let Everyone Read the Store**: see
 [Letting a Group Read the Store](../clients-and-matters/#letting-a-group-read-the-store). It keeps everyone who could
 see the Store already, with whatever else their rows give them, and takes away a row that doesn't give Read, which
-lets nobody see a Store. The Classic Interface's New Matter refuses it when you click **Create**: "Everyone can read
-this matter but not its Store".
+lets nobody see a Store.
 
 ## Where Files Are Kept
 
@@ -159,8 +158,6 @@ before the change, and the files then move in the background, each read from whe
   When the other Store keeps its files on another backend, the matter's files then follow it there in the background,
   and until each has moved it's read from where it is. See
   [Choosing a Store's Backend](../storage-backends/choosing-a-stores-backend/#matters-moving-between-stores).
-- **LogicalDOC's own Stores screen,** under **Administration → Settings**, is hidden, as Healdan's storage backends
-  take its place. There, a *store* meant a place for files, not a Store.
 
 ## Deleting a Store
 
@@ -181,7 +178,8 @@ question, deletes it, says "Moved Client Work to the Trash" and goes back to the
   path changed, until the Store is restored, given another backend and deleted again: see
   [Removing a Backend](../storage-backends/removing-a-backend/).
 - **The nightly job never destroys a Store, or a matter's own folder.** Once the Store is removed from the Trash, the
-  job destroys what's inside its matters after the days set in Healdan Settings, and keeps the Store and its matters'
+  job destroys what's inside its matters after the days set as **Removed Items Kept** on
+  [Documents](../settings/documents/), and keeps the Store and its matters'
   own folders: see [The Trash and Removed Items](../the-trash-and-removed-items/#what-it-never-destroys).
 
 ## Deleted Stores
@@ -210,8 +208,7 @@ next Store's **Restore**, or to the **Deleted Stores** heading when it was the l
 - **Healdan's rules hold,** as on every restore: see [The Trash and Removed Items](../the-trash-and-removed-items/).
 
 The User app's Trash lists a deleted Store's item for whoever deleted it, and for administrators under
-**Everyone's**, but can't restore it: Restore says it can't be restored from there. Restore it here, or in the Classic
-Interface's Trash.
+**Everyone's**, but can't restore it: Restore says it can't be restored from there. Restore it here.
 
 ## Stores Healdan Treats Differently
 
@@ -227,9 +224,3 @@ Healdan records each change made to a Store in the Admin app, with who made it, 
 with who could see it; renamed, with its name before and after; deleted; restored; who can see it changed, with each
 row before and after; and its backend changed, with the backend before and after. A change that changes nothing, such
 as a save of who can see it with nothing changed, isn't recorded.
-
-## In the Classic Interface
-
-Right-click a Store in the Classic Interface's folder tree and choose **New workspace** to make one, then name it, or
-**Rename** to rename it. Give a Store made there the groups that should see it in **Who Can See It**, on its page
-here, before matters are made in it.

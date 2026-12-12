@@ -8,7 +8,7 @@ import { messageFor } from '../frame/errors'
 type S = components['schemas']
 
 // A favorite's own name (spec 6.1, changed after M6: the owner's dogfooding punch list, 2026-11-14). It is the bookmark's
-// title, which the Classic Interface's Bookmarks shows too, and only its owner sees it. The server sorts My Favorites by it.
+// title, and only its owner sees it. The server sorts My Favorites by it.
 
 /** Gives the favorite a name of its own, or with null puts back its item's own name */
 export function renameFavorite(api: Api, id: number, name: string | null): Promise<S['FavoriteView']> {

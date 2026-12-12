@@ -519,9 +519,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
     }
 
     @Override
-    public void startTask(String taskName) throws ServerException {
-        checkMenu(SYSTEM_MENU);
-
+    public void startTask(String taskName) {
         TaskManager manager = Context.get(TaskManager.class);
 
         for (Task task : manager.getTasks()) {
@@ -534,9 +532,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
     }
 
     @Override
-    public void stopTask(String taskName) throws ServerException {
-        checkMenu(SYSTEM_MENU);
-
+    public void stopTask(String taskName) {
         TaskManager manager = Context.get(TaskManager.class);
         for (Task task : manager.getTasks()) {
             if (task.getName().equals(taskName)) {

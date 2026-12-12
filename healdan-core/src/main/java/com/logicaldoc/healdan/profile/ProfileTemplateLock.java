@@ -19,8 +19,8 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * The profile's template row, which every Healdan writer of the template takes before it reads the template to store it
- * (Settings &gt; Properties' custom properties, the matter's label from Settings &gt; Firm and the Classic Interface's
- * Healdan Settings): CE's DAO stores the whole template as read, so two stores of one read lose the first's change,
+ * (Settings &gt; Properties' custom properties, the matter's label from Settings &gt; Firm): CE's
+ * DAO stores the whole template as read, so two stores of one read lose the first's change,
  * silently (Task 12's review findings M7 and 2). Taken, the row is evicted from the second-level cache, so the writer
  * reads the template as stored.
  * <p>

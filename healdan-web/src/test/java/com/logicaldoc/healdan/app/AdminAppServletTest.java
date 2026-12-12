@@ -194,7 +194,7 @@ public class AdminAppServletTest extends AbstractHealdanTestCase {
 			assertFalse(path, response.getContentAsString().contains(ADMIN_PAGE));
 			assertEquals(path, resource(AppServlet.ROOT + "index.html").length, response.getContentLength());
 			assertHeaders(response);
-			// A later sign-in lands where ui.start says, not back here
+			// A later sign-in lands in the User app, not back here
 			assertNull(path, clerk.getAttribute("RequestedUrl"));
 		}
 		assertEquals(403, get(null, clerk).getStatus());

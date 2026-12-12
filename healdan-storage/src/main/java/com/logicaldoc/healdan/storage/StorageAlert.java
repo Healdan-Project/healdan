@@ -38,7 +38,7 @@ import com.logicaldoc.util.spring.Context;
  * other admins get an email every hour. The first alert comes within 25 hours of the condition. Nothing goes while
  * outgoing email isn't set up ({@link OutgoingEmail#isSetUp}).
  * <p>
- * It names no file, backend or address: the email sends the admin to the Storage tab, and nothing logged says who was
+ * It names no file, backend or address: the email sends the admin to Backends, and nothing logged says who was
  * emailed. A refused email is logged by its exception's class alone, as a mail server's refusal can quote the address.
  */
 @Component

@@ -82,10 +82,9 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * The storage port (Admin app spec section 9.7): {@code healdan-core} finds it by type; its reading side answers what
- * {@link StorageAdmin#overview()} answers the Storage tab, field for field, with nothing secret in it; and its writing
- * side does what the tab does, through {@link StorageAdmin}, recording each change that succeeded, once, in the
- * administration record straight after it ({@link AdminEvents#recordAfter}), with no value of a secret, an access key
- * or a recovery key.
+ * {@link StorageAdmin#overview()} answers, field for field, with nothing secret in it; and its writing side does what
+ * {@link StorageAdmin} does, through it, recording each change that succeeded, once, in the administration record
+ * straight after it ({@link AdminEvents#recordAfter}), with no value of a secret, an access key or a recovery key.
  */
 public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 
@@ -278,9 +277,9 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 				.contains("endpoint=null"));
 	}
 
-	/** P3-R6: the port's problem says what the Storage tab's says, with the count */
+	/** P3-R6: the port's problem says what {@code StorageAdmin}'s says, with the count */
 	@Test
-	public void testSecretKeyMissingProblemSaysWhatTheTabSays() {
+	public void testSecretKeyMissingProblemSaysWhatStorageAdminSays() {
 		for (long sealed : new long[] { 1, 3 }) {
 			SecretKeyMissingProblem problem = new SecretKeyMissingProblem(sealed);
 			assertEquals(new StorageAdmin.SecretKeyMissing(sealed, null).getMessage(), problem.getMessage());

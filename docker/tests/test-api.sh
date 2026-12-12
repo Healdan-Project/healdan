@@ -204,8 +204,9 @@ check "setup: they answer 404 on the admin's web session" gone_all "web session"
 check "setup: they answer 404 to the admin's ldoc-sid" gone_all "ldoc-sid" -H "Cookie: ldoc-sid=$admin_sid"
 
 # An old anonymous link signs no one in: Healdan turns CE's anonymous sign-in off at every start (healdan-core's
-# FixedSettings), so CE's security sends the link to sign in like any other, and LogicalDOC's page sends it on to
-# Healdan's. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
+# FixedSettings), so CE's AnonymousLoginFilter, in Spring Security's chain on every path, signs no one in, and
+# LoginLandingFilter sends LogicalDOC's sign-in page on to Healdan's. It asks /login.jsp, not /frontend.jsp, whose
+# link GoneServicesFilter sends to /app/ before Spring Security's chain sees it. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
 # no one signed in. (CE's anonymous sign-in would keep its session in the HTTP session, not in an ldoc-sid cookie, so
 # the jar's cookies alone couldn't tell.) A regression guard only: the smoke stack never turns anonymous sign-in on
 # (CE's default is off, with no anonymous user), so this passes without FixedSettings too. What proves FixedSettings
@@ -215,7 +216,7 @@ anonymous_link() {
   local jar=$WORK/anonymous.jar url code
   : >"$jar"
   url=$(curl -s -L --max-redirs 10 --max-time 30 -c "$jar" -b "$jar" -o /dev/null -w '%{url_effective}' \
-    "$BASE/frontend.jsp?anonymous=login") || true
+    "$BASE/login.jsp?anonymous=login") || true
   case $url in
     "$BASE/signin/"*) ;;
     *) echo "  it ended at ${url:-nothing}, not $BASE/signin/"; return 1 ;;
@@ -224,7 +225,7 @@ anonymous_link() {
     -H 'X-Healdan-Client: web' "$BASE/api/v1/me") || code=000
   [ "$code" = 401 ] || { echo "  GET /api/v1/me with its cookies: HTTP $code, expected 401"; return 1; }
 }
-check "setup: /frontend.jsp?anonymous=login signed out ends at /signin/ with no session" anonymous_link
+check "setup: /login.jsp?anonymous=login signed out ends at /signin/ with no session" anonymous_link
 
 # Each step is a function, so that `check` reports it as one line. They run in the current shell and share state.
 JSON=(-H 'Content-Type: application/json')
@@ -318,24 +319,18 @@ step16() {
   req "$BASE/api/v1/documents/$doc/content?version=1.0"; expect 200 "GET /content?version=1.0" || return 1
   cmp "$OUT" "$WORK/api-first.docx" || { echo "  version 1.0 is not the first upload"; return 1; }
 }
-# A device token is no LogicalDOC API key (healdan-core's HealdanTokenAuthenticator refuses a key in Healdan's form
-# outside the API). CE's form sign-in, with the token as its key and no password, opens no session: CE answers with
-# its redirect to the failure address the form names (j_failureurl), not the success one (j_successurl), and a cookie
-# jar of its own gets no ldoc-sid.
+# CE's form sign-in is gone with the Classic Interface (healdan-core's GoneServicesFilter answers
+# /j_spring_security_check 404 before Spring Security sees it), so a device token posted there as its key, with no
+# password, gets a 404 with no body, and a cookie jar of its own gets no ldoc-sid.
 step32() {
-  local jar=$WORK/key.jar answer code location
+  local jar=$WORK/key.jar body=$WORK/key.body code
   : >"$jar"
-  answer=$(curl -s -o /dev/null --max-time 30 -c "$jar" -b "$jar" -w '%{http_code} %{redirect_url}' \
+  code=$(curl -s -o "$body" --max-time 30 -c "$jar" -b "$jar" -w '%{http_code}' \
     --data-urlencode "j_username=$USER_NAME" --data-urlencode 'j_password=' --data-urlencode "j_secretkey=$TOKEN" \
     --data-urlencode 'j_failureurl=smoke-key-refused' --data-urlencode 'j_successurl=smoke-key-accepted' \
-    "$BASE/j_spring_security_check") || answer=000
-  code=${answer%% *}
-  location=${answer#* }
-  case "$code $location" in
-    "302 "*/smoke-key-refused) ;;
-    *) echo "  the form sign-in with the token as its key: HTTP $code to '$location', expected 302 to the failure"
-      return 1 ;;
-  esac
+    "$BASE/j_spring_security_check") || code=000
+  [ "$code" = 404 ] || { echo "  the form sign-in with the token as its key: HTTP $code, expected 404"; return 1; }
+  [ ! -s "$body" ] || { echo "  the 404 has a body"; return 1; }
   if grep -q 'ldoc-sid' "$jar"; then echo "  the form sign-in with the token as its key set ldoc-sid"; return 1; fi
 }
 # Nor does the token as an X-API-KEY header, with no session, open CE's /download of a real document: CE finds a
@@ -513,7 +508,7 @@ check "13. a snapshot save keeps it checked out as 1.1" step13
 check "14. Save as new version checks it in as 2.0" step14
 check "15. Recent Documents lists the document" step15
 check "16. content and content?version=1.0 return the right files" step16
-check "32. the token as CE's form sign-in's key opens no session" step32
+check "32. CE's form sign-in is gone: the token posted there gets 404 and opens no session" step32
 check "33. the token as X-API-KEY doesn't open CE's /download" step33
 # M3's additions run before the throttle step and the sign-outs, on the first token.
 check "20. search finds Documents inside the matter's workspace" step20

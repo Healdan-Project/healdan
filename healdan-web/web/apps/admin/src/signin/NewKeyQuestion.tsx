@@ -14,9 +14,8 @@ export interface NewKeyQuestionProps extends KeyMissing {
 
 /**
  * Whether to make a new secret key (spec 7.1), asked when a typed client secret was refused because Healdan's secret key
- * file is missing while stored values are sealed with it, and nothing was saved. In the words of the Classic Interface's
- * NewKeyQuestion: what's lost (each value sealed with the missing key, to be entered again), and that restoring the file
- * loses nothing. Only a yes, Make a New Key, saves again with `newKey`.
+ * file is missing while stored values are sealed with it, and nothing was saved. It says what's lost (each value sealed
+ * with the missing key, to be entered again), and that restoring the file loses nothing. Only a yes, Make a New Key, saves again with `newKey`.
  */
 export function NewKeyQuestion({ sentence, sealed, run, onClose }: NewKeyQuestionProps) {
   return (

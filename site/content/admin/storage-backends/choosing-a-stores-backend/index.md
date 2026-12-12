@@ -77,8 +77,3 @@ file whose record says another Store, and logs each one it fixes, so no file sta
 Give the Store **Original**, with **Change Backend**. Its files come back to the server in the background, and their
 copies on the old backend are held for the holding period, then deleted. A matter moved from a Store in the cloud to one
 on the server does the same.
-
-## In the Classic Interface
-
-The Classic Interface's **Storage** tab, which gave a Store its backend from its **Stores** list, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan.
-Use **Change Backend**, as above.

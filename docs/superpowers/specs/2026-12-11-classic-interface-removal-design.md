@@ -167,10 +167,14 @@ Upstream's Java in `logicaldoc-webapp` is not deleted or excluded: it compiles a
   `/frontend/*` services, the `/data/*.xml` servlets, `/login/*`, `/setup/*`, `/sessions/*`, `/upload`,
   `/uploadresource`, `/thumbnail`, `/convertpdf/*`, `/download-attachment`, `/download-ticket`, `/zip-export`,
   `/stat`, `/log`, `/avatar`, `/legal`, `/dashletcontent`, `/echo`, and the welcome files that name JSPs. Each
-  removal is named in `web.xml`'s existing Healdan comment, as #385 and #397 did.
+  removal is named in `web.xml`'s existing Healdan comment, as #385 and #397 did. It is made in upstream's file,
+  not in the image's rewrite of it (`docker/tools`' `GoneServicesWebXml`), because every WAR the build makes, not
+  only the image's, must name no class it no longer ships. The cost is a conflict when a sync edits those lines,
+  which the `upstream-sync` skill resolves by keeping Healdan's side and sorting each address upstream's adds.
 - `/wk-event` is registered by annotation (`@ServerEndpoint` on `EventEndpoint`), so taking it out of `web.xml`
   isn't enough, and its class loads GUI classes. The builder stops the container deploying it, with the smallest
-  edit that survives a sync, and `HealdanEventDelivery`, Healdan's hook there, goes with its test.
+  edit that survives a sync. `HealdanEventDelivery`, Healdan's hook there, stays until the fourth pull request
+  deletes it with its test, as the bullet on Healdan's edits below and §10 give it.
 - Thirty of the module's files import GUI or GWT classes. Apart from `EventEndpoint`, none is registered by
   annotation or as a Spring bean, so once `web.xml` stops naming them nothing loads them. The builder confirms this
   for all thirty (§8.1 is the check that would catch a miss).
@@ -355,9 +359,9 @@ Listed here as the roadmap asks, to be completed in the plan with exact lines:
 | `logicaldoc-webapp/pom.xml` | the GUI plugin zip's `artifactItem` removed | nothing of the GUI ships |
 | `logicaldoc-webapp/src/main/webapp/WEB-INF/web.xml` | the Classic servlets, mappings and welcome files removed | §6.2 |
 | `logicaldoc-webapp/.../websockets/EventEndpoint.java` (or a deployment setting, if one avoids the edit) | not deployed | it loads GUI classes at start |
-| `pom.xml` or `logicaldoc-parent/pom.xml`, if needed | the GWT compile and the GUI's antrun step off | §6.1 |
-| every Healdan-edited file in `logicaldoc-gui` | **reverted** to upstream's | §6.5 |
-| Healdan's edits in `logicaldoc-webapp` to routes that are gone (30 files) | **reverted** to upstream's, in the fourth pull request | §6.2 |
+| `pom.xml` (the root) and `logicaldoc-gui/pom.xml` | the GWT compile and the GUI's antrun step off | §6.1 |
+| every other Healdan-edited file in `logicaldoc-gui` | **reverted** to upstream's | §6.5 |
+| Healdan's edits in `logicaldoc-webapp` to routes that are gone (30 files) | **reverted** to upstream's, in the fourth pull request, but for `SystemServiceImpl`'s `startTask` and `stopTask`, reverted with the GUI | §6.2 |
 
 ## 12. Left to the builder
 

@@ -68,7 +68,7 @@ import com.logicaldoc.healdan.storage.crypto.FileCipher;
  * The file's lock is taken only for the commit, and never while a transaction still open wrote the row: that one's
  * row lock lasts until it ends, and it may want the lock again, so the commit waits for nothing a CE transaction holds.
  * A failure counts an attempt and sets the next try ({@link RetrySchedule}); a backend that can't be reached or used
- * counts none and pauses its transfers until its retest; and once the Storage tab dropped a backend the transfer used
+ * counts none and pauses its transfers until its retest; and once a save or Test dropped a backend the transfer used
  * ({@code Backends.forget}), as its settings changed, the transfer commits nothing, and a failure counts none and
  * pauses nothing. A refusal of one object ({@code BackendFailingException}, as S3's access denied) is checked at once
  * against the backend: if it still passes its check the refusal is the file's and counts an attempt, and otherwise the
@@ -93,7 +93,7 @@ final class Transfer {
 		PAUSED(false),
 		/** It failed, which its row records for the retry */
 		FAILED(false),
-		/** The mover stopped during it, or the Storage tab changed a backend it used, which counts nothing */
+		/** The mover stopped during it, or a save changed a backend it used, which counts nothing */
 		STOPPED(false);
 
 		private final boolean progress;
@@ -226,7 +226,7 @@ final class Transfer {
 	}
 
 	/**
-	 * @return whether the Storage tab dropped either backend the transfer used ({@code Backends.forget}) while it ran,
+	 * @return whether a save or Test dropped either backend the transfer used ({@code Backends.forget}) while it ran,
 	 *         as their settings changed: the transfer then commits nothing, a failure is the edit's, not the file's or
 	 *         the backend's, so it counts no try and pauses nothing, and the next pass tries again
 	 */

@@ -39,10 +39,15 @@ function Tile({ tile }: { tile: HealthTile }) {
     <li className={styles.tile}>
       <div className={styles.tileTop}>
         <h3 className={styles.tileName}>
-          {/* The name is the tile's link, which covers the tile, so the whole of it opens the screen behind it */}
-          <ServerLink className={styles.tileLink} href={tile.link}>
-            {nameOf(tile)}
-          </ServerLink>
+          {/* The name is the tile's link, which covers the tile, so the whole of it opens the screen behind it; a tile with
+              no screen (the Disk while storage backends are off) is its name alone */}
+          {tile.link != null ? (
+            <ServerLink className={styles.tileLink} href={tile.link}>
+              {nameOf(tile)}
+            </ServerLink>
+          ) : (
+            nameOf(tile)
+          )}
         </h3>
         <span data-status>
           <StatusDot status={tile.status}>{unreadable ? t('admin.status.unavailable') : statusOf(tile)}</StatusDot>
@@ -62,7 +67,7 @@ function Tile({ tile }: { tile: HealthTile }) {
 
 /**
  * Server Health (spec 8.1): the ten tiles, in the server's order, each with its status in words and a line of detail, and
- * opening the screen behind it. A tile whose part couldn't be read shows why, and the other tiles are whole.
+ * opening the screen behind it, where there is one. A tile whose part couldn't be read shows why, and the other tiles are whole.
  */
 export function HealthTiles({ dashboard }: { dashboard: UseQueryResult<DashboardAnswer> }) {
   const id = useId()

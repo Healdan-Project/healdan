@@ -1,7 +1,7 @@
 name: Docker image
 
-# Builds the Docker image (Dockerfile) natively on amd64 and arm64 runners; no QEMU, so the GWT compile runs at
-# full speed on both. Hosted runners give it 16 GB of memory, enough for the Maven build's two GWT workers.
+# Builds the Docker image (Dockerfile) natively on amd64 and arm64 runners, with no QEMU, so the build runs at full
+# speed on both.
 #
 # - Every pull request and push that changes more than docs: per architecture, the init tool's unit tests and
 #   WarParsersTest (target "tools"), then the image, then docker/smoke-test.sh against that image through

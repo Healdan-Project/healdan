@@ -581,11 +581,14 @@ public class DocumentResource {
 
 	/**
 	 * The refusal's sentence, with the doc #: Healdan no longer gives documents
-	 * a password (issue #345), and the Classic Interface is closing to all but
-	 * administrators, so it's an administrator who takes one off
+	 * a password, and the {@code ClearDocumentPasswordsSeed} step took off,
+	 * once, every one a document had (issue #345), so this is a guard for one
+	 * that still has one, such as one restored from an older backup. Nothing
+	 * in Healdan takes a password off since the Classic Interface went, so it
+	 * sends nobody to an administrator.
 	 */
-	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens. "
-			+ "Ask an administrator to remove it.";
+	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens, so it "
+			+ "can't be opened here.";
 
 	/**
 	 * The one refusal of a password-protected document, for content,
@@ -594,9 +597,8 @@ public class DocumentResource {
 	 * @throws ApiProblem {@code 403} if the document is protected by a password
 	 *         that the caller's session hasn't given ({@link ApiViews#opens}).
 	 *         No API request gives one: a device token's session never has
-	 *         one, so such a document is always refused to it, and the web
-	 *         session has one only for a document it unlocked in the Classic
-	 *         Interface, which CE keeps in the session.
+	 *         one, and nothing left in Healdan unlocks a document in the web
+	 *         session, so such a document is always refused.
 	 */
 	static void refuseProtected(Document document, Session session, long docNumber) {
 		if (!ApiViews.opens(document, session))

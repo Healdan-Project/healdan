@@ -104,7 +104,7 @@ export interface BackendDialogProps {
 }
 
 /**
- * Add a Storage Backend, and a backend's Edit (spec 8.6), with the Storage tab's rules. The add chooses the kind, a
+ * Add a Storage Backend, and a backend's Edit (spec 8.6), with the old Storage tab's rules. The add chooses the kind, a
  * local folder or an S3 bucket, and whether its files are encrypted, on for S3 to begin with; neither changes after.
  * Original takes only its name, and a bucket, prefix or path shows as text once files are there or a Store, live or in
  * the Trash, keeps its files on the backend. The S3 secret is never shown: its field starts empty, and only a secret typed in it replaces
@@ -130,8 +130,8 @@ export function BackendDialog({ backend, onAdded, onClose }: BackendDialogProps)
   const [busy, setBusy] = useState(false)
 
   const s3 = draft.kind === 's3'
-  // Why the bucket, prefix and path can't change here, as the Storage tab says it, and while a Store in the Trash keeps its
-  // files here, as the server refuses the change then too (P3-R38); none when they can
+  // Why the bucket, prefix and path can't change here, as the old Storage tab said it, and while a Store in the Trash
+  // keeps its files here, as the server refuses the change then too (P3-R38); none when they can
   const placeFixed =
     backend === undefined || original
       ? undefined
@@ -146,7 +146,7 @@ export function BackendDialog({ backend, onAdded, onClose }: BackendDialogProps)
   function set<K extends keyof Draft>(field: K, value: Draft[K]) {
     setDraft((before) => {
       const next = { ...before, [field]: value }
-      // A kind chosen takes its own encryption, as the Storage tab's does
+      // A kind chosen takes its own encryption, as the old Storage tab's did
       if (field === 'kind') next.encrypted = value === 's3'
       return next
     })

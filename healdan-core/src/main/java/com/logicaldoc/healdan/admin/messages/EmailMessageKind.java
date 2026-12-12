@@ -23,13 +23,14 @@ import com.logicaldoc.healdan.seed.ThrottleAlertSeed;
  * The emails Healdan still sends from one of LogicalDOC's message templates, which Settings &gt; Email &gt; Messages
  * lists (issue #373): for each, the template's name, the words the page shows, the values its text can use, and the
  * subject and body it shipped with, which Restore Default puts back. LogicalDOC's other templates ({@code newdoc},
- * {@code checkin} and {@code empty}) are sent only from the Classic Interface, so they have no entry.
+ * {@code checkin} and {@code empty}) were sent only from the Classic Interface, so nothing sends them now, and they
+ * have no entry.
  * <p>
  * A template is in English alone: LogicalDOC ships no other, and every sender falls back to English.
  */
 public enum EmailMessageKind {
 
-	/** {@code TemporaryPasswords}' email, and the Classic Interface's Notify credentials */
+	/** {@code TemporaryPasswords}' email */
 	TEMPORARY_PASSWORD("temporary-password", "psw.rec1", "Temporary password",
 			"Sent to a person with their temporary password, when an administrator adds them, resets their "
 					+ "password or unlinks their account from a sign-in provider.",

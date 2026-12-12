@@ -365,7 +365,7 @@ class SiteBuild(unittest.TestCase):
     ADMIN_LAUNCH_PAGES = {"stores": "Stores", "clients-and-matters": "Clients and Matters",
                           "workspace-templates": "Workspace Templates", "top-level-folders": "Top-Level Folders",
                           "users-and-groups": "Users and Groups", "permissions": "Permissions",
-                          "healdan-settings": "Healdan Settings", "office-previews": "Office Previews"}
+                          "office-previews": "Office Previews"}
 
     def test_admin_launch_pages_written(self):
         for slug, title in self.ADMIN_LAUNCH_PAGES.items():
@@ -374,11 +374,9 @@ class SiteBuild(unittest.TestCase):
 
     # The demo stack and docs gaps, PR 4
 
-    ADMIN_SYSTEM_PAGES = {"interface-settings": "Interface Settings",
-                          "search-and-indexing": "Search and Indexing", "outgoing-email": "Outgoing Email",
+    ADMIN_SYSTEM_PAGES = {"search-and-indexing": "Search and Indexing", "outgoing-email": "Outgoing Email",
                           "webdav-cmis-and-web-services": "WebDAV, CMIS and Web Services",
-                          "scheduled-tasks": "Scheduled Tasks", "system-information": "System Information",
-                          "reports": "Reports"}
+                          "system-information": "System Information"}
 
     def test_admin_system_pages_written(self):
         for slug, title in self.ADMIN_SYSTEM_PAGES.items():
@@ -403,7 +401,7 @@ class SiteBuild(unittest.TestCase):
         checks = {name for workflow in workflows
                   for name in re.findall(r"\.github/scripts/(check-[\w-]+\.py)", workflow.read_text(encoding="utf-8"))}
         page = self.html("/developer/continuous-integration/")
-        self.assertIn("check-fontawesome-icons.py", checks)
+        self.assertIn("check-gui-imports.py", checks)
         self.assertEqual([], sorted(name for name in checks if name not in page))
 
     # M3
@@ -445,6 +443,17 @@ class SiteBuild(unittest.TestCase):
             section = f"/user/{old.split('/')[0]}/"
             self.assertNotIn(f"/user/{old}/", [link.href for link in self.links(self.html(section), page=section)])
 
+    def test_retired_admin_pages_redirect(self):
+        # The Classic Interface's removal took its pages out of the Admin Guide, and old links to them land on the
+        # page that replaces each, which no longer links to them
+        for old, new in (("the-classic-interface", "the-admin-app"), ("system/interface-settings", "settings"),
+                         ("system/scheduled-tasks", "monitoring/background-jobs"), ("system/reports", "monitoring"),
+                         ("healdan-settings", "settings")):
+            self.assertIn(f"url={BASE_URL}admin/{new}/", self.html(f"/admin/{old}/"), old)
+            self.assertNotIn(f"/admin/{old}/", [link.href for link in self.links(self.html(f"/admin/{new}/"),
+                                                                                  page=f"/admin/{new}/")], old)
+        self.assertIn(f"url={BASE_URL}admin/the-admin-app/", self.html("/user/the-classic-interface/"))
+
     def test_property_templates_page_redirects_to_properties(self):
         # The Admin app's Properties replaced LogicalDOC's template editor for the Healdan profile (Admin app Stage 2),
         # and old links to the page that described that editor land on Properties
@@ -461,10 +470,9 @@ class SiteBuild(unittest.TestCase):
                          [link.href for link in self.links(self.html("/user/documents/"), page="/user/documents/")])
 
     def test_open_in_apps_notice_links_to_the_install_page(self):
-        # The web page's Open in App notice links here, so the page must keep its address
-        opener = _scripts.REPO / ("logicaldoc-gui/src/main/java/com/logicaldoc/gui/frontend/client/healdan/"
-                                  "HealdanDocumentOpener.java")
-        url = re.search(r'INSTALL_URL = "([^"]+)"', opener.read_text(encoding="utf-8")).group(1)
+        # The User app's Open in App notice links here, so the page must keep its address
+        opener = _scripts.REPO / "healdan-web/web/apps/user/src/actions/openInApp.ts"
+        url = re.search(r"HELPER_DOCS = '([^']+)'", opener.read_text(encoding="utf-8")).group(1)
         self.assertEqual(BASE_URL + "user/office/installing-the-helper/", url)
         self.assertIn("Installing the Healdan Helper", self.text(self.html(url[len(BASE_URL) - 1:]), "title"))
 

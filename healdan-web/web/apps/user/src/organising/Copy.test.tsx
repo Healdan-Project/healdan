@@ -227,7 +227,7 @@ describe('Copy To…, for documents', () => {
     await userEvent.click(await copyToPleadings('Copy "Lease.docx" to…'))
     const dialog = await screen.findByRole('dialog', { name: "Some Documents Weren't Copied" })
     expect(within(dialog).getByRole('listitem').textContent).toBe(
-      "Lease.docx: It's protected by a password, which Healdan doesn't open. Ask an administrator to remove it.",
+      "Lease.docx: It's protected by a password, which Healdan doesn't open.",
     )
   })
 

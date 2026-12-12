@@ -103,10 +103,8 @@ session have ended, or you no longer be an administrator, the Admin app says so 
 doesn't tell the page that Healdan answered in the file's place, so there nothing is saved and the page says nothing
 of it: try again, or reload the page, which asks you to sign in if you've been signed out.
 
-For a zip of the logs with the server's settings and environment, for whoever helps you with a problem, use
-**Download the logs** on the Classic Interface's
-[System Information](../../system/system-information/#downloading-the-logs), and for the server's details alone,
-About's [Download as a Report](../../system/system-information/#download-as-a-report).
+For the server's details, for whoever helps you with a problem, add About's
+[Download as a Report](../../system/system-information/#download-as-a-report).
 
 ## A User Name and Password in a URL
 
@@ -144,8 +142,7 @@ While a change is on its way, every part's level, **Reset** and **Add a Part…*
 
 A change applies at once, to every line written from then on, and lasts across restarts until it's reset. Nothing can
 be set quieter than Error, so the [Errors](../errors/) screen always hears of a part's errors, and the server as a
-whole (its root) can't be set here. A level set here is kept by Healdan, not in the server's logging file, so the
-Classic Interface's **Log** tab neither shows it nor changes it, and setting a level there doesn't undo one set here.
+whole (its root) can't be set here. A level set here is kept by Healdan, not in the server's logging file.
 
 Debug and Trace write far more to the log, and can slow the server: the log rolls over sooner, so its older lines go
 sooner (see [Choosing a Log](#choosing-a-log)). Reset each part when you're done.

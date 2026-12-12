@@ -7,8 +7,8 @@ import { goTo } from '@healdan/shell'
 import { appAddressOf } from '../addresses'
 
 /**
- * Opens a link: a screen of this app inside it, with the router, so the page isn't loaded again; anything else, the Classic
- * Interface for one, with a full page load.
+ * Opens a link: a screen of this app inside it, with the router, so the page isn't loaded again; anything else, such as
+ * another of the server's pages, with a full page load.
  */
 export function useFollow(): (link: string) => void {
   const navigate = useNavigate()
@@ -28,8 +28,8 @@ function browsersOwn(event: MouseEvent<HTMLAnchorElement>, target: string | unde
 }
 
 /**
- * A link a server answer gives (spec 8.1: the Dashboard's rows and tiles), which can name a screen of this app or the Classic
- * Interface. Its address stays the link's, so a new tab or a copied link opens it; a plain click on a screen of the app
+ * A link a server answer gives (spec 8.1: the Dashboard's rows and tiles), which can name a screen of this app or another
+ * of the server's pages. Its address stays the link's, so a new tab or a copied link opens it; a plain click on a screen of the app
  * opens it with the router, as the left pane's links do, and on anything else is the browser's.
  */
 export function ServerLink({ href, onClick, target, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {

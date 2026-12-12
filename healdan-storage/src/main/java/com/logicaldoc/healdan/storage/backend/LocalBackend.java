@@ -200,7 +200,7 @@ public class LocalBackend implements Backend {
 	}
 
 	/**
-	 * Deletes the marker, so another backend may have the folder: for the Storage tab, once a backend is removed, or an
+	 * Deletes the marker, so another backend may have the folder: for StorageAdmin, once a backend is removed, or an
 	 * add is undone. A marker that names another backend or install is left as it is.
 	 *
 	 * @return whether this backend's marker was there, and is gone

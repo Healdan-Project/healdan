@@ -320,6 +320,7 @@ public class ItemFactory {
 
         PasswordItem passwordItem = new PasswordItem();
         passwordItem.setHintStyle("hint");
+        spinnerItem.setWidth(150);
         passwordItem.setRequiredMessage(I18N.message(FIELDREQUIRED));
         passwordItem.setIconHeight(ITEM_ICON_SIZE);
         passwordItem.setIconWidth(ITEM_ICON_SIZE);
@@ -961,10 +962,6 @@ public class ItemFactory {
         group.setPickListWidth(300);
         ListGridField n = new ListGridField("name", I18N.message("name"));
         ListGridField description = new ListGridField(DESCRIPTION, I18N.message(DESCRIPTION));
-        // Healdan: a group's name and description are text, not HTML, in the list and once chosen
-        n.setEscapeHTML(true);
-        description.setEscapeHTML(true);
-        group.setEscapeHTML(true);
         group.setPickListFields(n, description);
         group.setOptionDataSource(new GroupsDS());
         return group;
@@ -1693,7 +1690,6 @@ public class ItemFactory {
 
     public static PasswordItem newPasswordItem(String name, String title, String value) {
         PasswordItem password = new PasswordItem();
-        password.setWidth(150);
         password.setTitle(I18N.message(title));
         password.setName(originalItemName(name));
         if (value != null)

@@ -32,7 +32,7 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * Settings &gt; Firm (Admin app Stage 2 spec section 7.3): what a matter is called, matter numbers, the default Class,
- * the next doc # and the Recent lists' window. Its checks and words are the Classic Interface's Healdan Settings', from
+ * the next doc # and the Recent lists' window. Its checks and words are the old Healdan Settings', from
  * the classes that own them ({@link SettingRules}, {@link MatterNumbering#checkMode}, {@link ProfileSchema}), and its
  * reads and writes go through {@link HealdanSettings}, {@link MatterNumbering} and {@link DocNumberCounter}, so the two
  * can't disagree. A save collects every field's refusal before it throws.
@@ -204,12 +204,12 @@ public class FirmSettingsService {
 		Objects.requireNonNull(actor, "actor");
 		synchronized (raising) {
 			long current = counter.peekNext();
-			refuse(SettingRules.nextDocNumber(to, current, false));
+			refuse(SettingRules.nextDocNumber(to, current));
 			try {
 				counter.raiseNext(to);
 			} catch (HealdanRuleException e) {
 				// Documents took numbers past it meanwhile
-				refuse(SettingRules.nextDocNumber(to, counter.peekNext(), false));
+				refuse(SettingRules.nextDocNumber(to, counter.peekNext()));
 				throw new FieldRefusal(List.of(new FieldRefusal.Field("nextDocumentNumber",
 						FieldRefusal.OUT_OF_RANGE, e.getMessage())));
 			}
