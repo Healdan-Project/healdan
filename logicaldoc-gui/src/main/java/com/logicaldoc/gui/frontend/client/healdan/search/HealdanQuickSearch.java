@@ -102,6 +102,12 @@ public final class HealdanQuickSearch {
 
 	private static void lookup(String value) {
 		HealdanLookupService.Instance.get().lookup(value, new DefaultAsyncCallback<>() {
+			// The lookup's servlet is gone (removal spec section 6.3): the doc # search still runs
+			@Override
+			public void onFailure(Throwable caught) {
+				search(HealdanGuiConstants.SEARCH_DOC_NUMBER, value);
+			}
+
 			@Override
 			public void handleSuccess(GUIDocNumberResult result) {
 				if (!result.isFound()) {
@@ -124,6 +130,12 @@ public final class HealdanQuickSearch {
 		}
 
 		HealdanMatterService.Instance.get().resolve(value, new DefaultAsyncCallback<>() {
+			// The matter service's servlet is gone (removal spec section 6.3): the Matters search still runs
+			@Override
+			public void onFailure(Throwable caught) {
+				search(HealdanGuiConstants.SEARCH_MATTERS, value);
+			}
+
 			@Override
 			public void handleSuccess(List<GUIMatter> matters) {
 				if (matters != null && matters.size() == 1)

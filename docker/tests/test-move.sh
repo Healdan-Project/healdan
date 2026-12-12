@@ -526,10 +526,12 @@ check "provider smoke is listed, so its sealed client secret opens with the conf
 # The fixture's admin, on the web session, as the sign-in page opens it
 jar=$(api_sign_in "$BASE" admin admin || true)
 check "admin signs in through POST /api/v1/session" test -n "$jar"
-# The document's history, read by its document after the app's start, with the milliseconds the API's dates leave out
+# The document's history as ld_history holds it once the app has started on the moved tables. Only the table: every
+# route of the app's gives a date to the second (ApiJson), and the Classic Interface's /data servlets, which gave the
+# milliseconds, are no longer read.
 pg "select to_char(ld_date, 'YYYY-MM-DD HH24:MI:SS.MS') from ld_history where ld_docid = $DOC_ID" \
   > "$WORK/history" || true
-check "doc # $DOC_NUMBER's history dates keep their milliseconds" sh -c 'for d in "$@"; do
+check "ld_history keeps doc # $DOC_NUMBER's history dates to the millisecond" sh -c 'for d in "$@"; do
     grep -qxF "$d" "'"$WORK/history"'" || exit 1; done' sh \
   '2026-11-19 10:15:30.069' '2026-11-19 10:15:31.760' '2026-11-19 10:15:32.000'
 check "and its version 1.0's date" is 2026-11-19T10:15:33Z "$(curl -fsS "${AUTH[@]}" \

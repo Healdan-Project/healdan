@@ -4,10 +4,11 @@ weight: 10
 ---
 
 Healdan's settings for the whole firm are in the Admin app now, under **Settings** in its left pane: see
-[Settings](../settings/). The Classic Interface's **Administration → Healdan → Settings** still holds the same
-settings, through the same rules, while administrators can open it, and whichever saves later wins:
+[Settings](../settings/). The Classic Interface's **Administration → Healdan → Settings** no longer works: the server
+side behind it is gone, as the Classic Interface is leaving Healdan, so opening it shows an error. Each of its parts is
+in the Admin app:
 
-| In the Classic Interface's panel | In the Admin app |
+| Was in the Classic Interface's panel | In the Admin app |
 |---|---|
 | Matter label, Plural label, Numbering, Default Class, Recent Matters window, Next doc # | [Firm](../settings/firm/) |
 | Device sign-in expires after (unused days), Device sign-in lasts at most (days), API origins allowed (CORS) | [Passwords and Sessions](../settings/passwords-and-sessions/) |
@@ -16,15 +17,11 @@ settings, through the same rules, while administrators can open it, and whicheve
 | The **Storage** tab | **Backends** and **Stores**, under **Storage** (see [The Storage Tab](#the-storage-tab)) |
 | The client list | **Clients**, under **Firm** (see [Clients and Matters](../clients-and-matters/#clients)) |
 
-![The Healdan settings panel, with the Sign-In and Storage tabs beside it: matter labels, numbering, default Class, the Recent Matters window, the next doc #, Start In set to User App, the two device sign-in limits, Removed Items Kept, API origins allowed (CORS), and the client list with Add client and Edit, holding seven clients from 998 Ashcombe Reeve LLP to 1006 Oliver and Grace Pemberton](healdan-settings.png)
-
-Click **Save** after changing the panel's settings. The client list there saves each client from its own window,
-without Save, and Healdan records each client made and each rename, from either app, with who made it and when.
-
 ## Start In
 
-One setting is only here: **Start In**, where signing in takes administrators. **User App**, Healdan's browser app at
-`/app/`, or **Classic Interface**, LogicalDOC's own screens. **User App** to begin with. Anyone who isn't in the
+**Start In** was the one setting only this panel had: where signing in takes administrators. **User App**, Healdan's
+browser app at `/app/`, or **Classic Interface**, LogicalDOC's own screens. **User App** to begin with. With the panel
+gone it can't be changed, and keeps the value it had. Anyone who isn't in the
 `admin` group lands in the User app whatever it says, as the Classic Interface is for administrators only (see
 [The Classic Interface](../the-classic-interface/)). It applies to a plain sign-in, by password or
 through a provider. A link into the User app followed while signed out still comes back to that page after signing
@@ -133,7 +130,7 @@ afterwards stay.
 Signing in through a provider, such as Microsoft Entra ID or Authentik, is set up in the Admin app: **Sign-In**, under
 **People** in its left pane, adds providers, checks them, maps their groups, orders their buttons, unlinks people and
 holds the password link's words and the `admin` alert. [Sign-In](../sign-in/) describes it, with the rules a provider
-follows. The **Sign-In** tab here does the same, with the same rules, and stays for now.
+follows. The Classic Interface's **Sign-In** tab, which did the same, no longer works.
 
 ## The Storage Tab
 
@@ -141,6 +138,5 @@ The **Storage** tab sets up the storage backends, the places where Healdan keeps
 server, or a bucket at an S3 service such as Wasabi. The Admin app does the same, and is where
 [Storage Backends](../storage-backends/) describes it: **Backends**, under **Storage** in its left pane, adds, tests,
 changes and removes backends, shows and confirms their recovery keys, and holds the storage settings, and each Store's
-page in **Storage → Stores** gives the Store its backend and shows its files waiting and stuck, with **Retry**. The tab
-stays for now, with the same rules: see
-[The Storage Tab in the Classic Interface](../storage-backends/#the-storage-tab-in-the-classic-interface).
+page in **Storage → Stores** gives the Store its backend and shows its files waiting and stuck, with **Retry**. The
+Classic Interface's tab no longer works.

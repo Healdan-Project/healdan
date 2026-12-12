@@ -58,7 +58,7 @@ class CheckGuiImportsTest(unittest.TestCase):
     def test_comments_and_strings_pass(self):
         self.write("healdan-core/src/main/java/D.java",
                    f"// import {GUI};\n/* see com.logicaldoc.gui */\n"
-                   f"class D {{ String s = \"import {GWT};\"; }}\n * import {GUI};\n")
+                   f"class D {{ String s = \"import {GWT};\"; }}\n/**\n * import {GUI};\n */\n")
         self.assertEqual([], self.problems())
 
     def test_other_imports_pass(self):
@@ -70,6 +70,41 @@ class CheckGuiImportsTest(unittest.TestCase):
     def test_files_outside_healdan_modules_pass(self):
         self.write("logicaldoc-webapp/src/main/java/F.java", f"import {GUI};\n")
         self.write("logicaldoc-gui/src/main/java/G.java", f"import {GWT};\n")
+        self.assertEqual([], self.problems())
+
+    def test_qualified_names_in_code_reported(self):
+        name = "healdan-core/src/main/java/M.java"
+        self.write(name, "package m;\nclass M {\n  void f() {\n"
+                         f"    try {{ }} catch ({GUI} e) {{ }}\n"
+                         "    Object o = com.google.gwt.core.client.GWT.create(null);\n"
+                         "    Object p = com.logicaldoc.gui\n        .common.client.Session.get();\n  }\n}\n")
+        self.assertEqual([f"{name}:4: names {GUI}",
+                          f"{name}:5: names com.google.gwt.core.client.GWT.create",
+                          f"{name}:6: names com.logicaldoc.gui"], self.problems())
+
+    def test_strings_text_blocks_and_chars_pass(self):
+        self.write("healdan-core/src/main/java/N.java",
+                   "class N {\n"
+                   f"  Class<?> c = Class.forName(\"{GUI}\");\n"
+                   f"  String s = \"a \\\" {GWT}\";\n"
+                   f"  String t = \"\"\"\n    {GUI}\n    \"\"\";\n"
+                   f"  char q = '\"'; String u = \"// {GUI}\";\n"
+                   "  /* com.logicaldoc.gui.X\n     com.google.gwt.Y */\n}\n")
+        self.assertEqual([], self.problems())
+
+    def test_lines_counted_at_line_feeds_only(self):
+        # U+0085, form feed and \x1c to \x1e aren't line breaks in Java; 0x85 is inside UTF-8's "Å" (C3 85)
+        name = "healdan-core/src/main/java/O.java"
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes("// Å import com.logicaldoc.gui.X;\n\f\x1c\n".encode("utf-8")
+                         + f"import {GUI};\n".encode("utf-8"))
+        subprocess.run(["git", "add", name], cwd=self.repo, check=True)
+        self.assertEqual([f"{name}:3: imports {GUI}"], self.problems())
+
+    def test_names_of_lookalike_packages_pass(self):
+        self.write("healdan-core/src/main/java/P.java",
+                   "class P { Object a = com.logicaldoc.guidance.X.Y; Object b = org.com.logicaldoc.gui.Z; }\n")
         self.assertEqual([], self.problems())
 
     def test_non_java_and_untracked_files_ignored(self):

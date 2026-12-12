@@ -3,8 +3,8 @@
 
 package com.logicaldoc.gui.frontend.client.healdan;
 
+import com.google.gwt.core.client.GWT;
 import com.google.gwt.user.client.rpc.AsyncCallback;
-import com.logicaldoc.gui.common.client.log.GuiLog;
 import com.logicaldoc.gui.frontend.client.healdan.services.HealdanSettingsService;
 
 /**
@@ -37,7 +37,13 @@ public final class HealdanLabels {
 		HealdanSettingsService.Instance.get().labels(new AsyncCallback<String[]>() {
 			@Override
 			public void onFailure(Throwable caught) {
-				GuiLog.serverError(caught);
+				/*
+				 * Healdan's RPC servlets are gone (the Classic Interface's
+				 * removal spec, section 6.3): keep "Matter" and "Matters",
+				 * asking once and showing no error at every load and menu
+				 */
+				GWT.log("Healdan's labels couldn't be loaded", caught);
+				loaded = true;
 				run(then);
 			}
 

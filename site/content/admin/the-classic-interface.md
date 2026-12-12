@@ -5,7 +5,8 @@ aliases: [/user/the-classic-interface/]
 ---
 
 The Classic Interface is Healdan's first web page, which is LogicalDOC's screens with Healdan's changes: its name and
-logo, the doc #, matters and the search box. It's for administrators only. Everyone else works in Healdan's web app,
+logo, the doc #, matters and the search box. It's for administrators only, and it's leaving Healdan: Healdan's own
+panels and dialogs in it, such as Healdan Settings and New Matter, no longer work, as their server side is gone. Everyone else works in Healdan's web app,
 at `/app/`, which is where signing in takes them.
 
 ## For Administrators Only
@@ -31,7 +32,6 @@ app, and so are open only to administrators now:
 - notes;
 - sharing: shared links, and emailing a document from the server;
 - a person's own profile, and their messages;
-- making and editing search folders;
 - locking documents;
 - tags, and a bookmark's description (the app's My Favorites adds, removes and renames bookmarks).
 
@@ -71,6 +71,6 @@ so you can't sign in to the Classic Interface there either: use the secure addre
 
 ## If Signing In Takes You Here
 
-You can set Healdan to open the Classic Interface after signing in, with **Start In** in
-[Healdan Settings](../healdan-settings/). It applies to administrators only: everyone else lands in the app
+Healdan opens the Classic Interface after signing in when **Start In** says so (see
+[Healdan Settings](../healdan-settings/#start-in), whose panel no longer works, so the setting keeps the value it had). It applies to administrators only: everyone else lands in the app
 whatever it says. **Open in Healdan** takes you to the app whenever you want it.
