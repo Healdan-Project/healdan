@@ -195,8 +195,10 @@ test("Signed In's Sign Out ends one browser session of webuser's, whose page the
 
     await admin.getByRole('navigation', { name: 'Navigation' }).getByRole('region', { name: 'Monitoring' }).getByRole('link', { name: 'Signed In', exact: true }).click()
     await expect(main(admin).getByRole('heading', { level: 1, name: 'Signed In' })).toBeVisible()
-    // The admin's own session, the one this page uses, is marked You and has no Sign Out
-    await admin.goto(`/admin/signed-in?user=${adminId}&through=browser`)
+    // The admin's own session, the one this page uses, is marked You and has no Sign Out. Newest first, as the list
+    // breaks a tie by the sign-in, oldest first: the other specs' admin sessions stay open, and with more of them than
+    // the list's first rows (as in a run of both browsers) the person order put this one out of sight
+    await admin.goto(`/admin/signed-in?user=${adminId}&through=browser&sort=signedIn&order=desc`)
     const own = main(admin).getByRole('grid', { name: 'Signed In' }).getByRole('row').filter({ has: admin.getByText('You', { exact: true }) })
     await expect(own).toHaveCount(1)
     await expect(own.getByRole('button')).toHaveCount(0)
