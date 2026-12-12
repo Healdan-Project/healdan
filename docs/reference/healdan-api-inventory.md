@@ -303,7 +303,7 @@ Phase 1 built the first three endpoints in this table, for the Admin app's Dashb
 
 ## 1. GWT-RPC services
 
-Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`; `web.xml` maps the full URL (`/frontend/<path>`, plus `/login/...`, `/setup/...`, `/sessions/...` aliases for a few). All are GWT-serialized (not JSON), session from the `ldoc-sid`/JSESSIONID cookie. `*Impl` classes are in `logicaldoc-webapp/.../web/service/` unless stated. Healdan impls extend `HealdanRemoteService` and register with `@WebServlet`. `HealdanRpcChecks` (webapp) adds Healdan permission checks inside CE's DocumentService/FolderService/SearchService/SecurityService impls.
+Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`; `web.xml` maps the full URL (`/frontend/<path>`, plus `/login/...`, `/setup/...`, `/sessions/...` aliases for a few). All are GWT-serialized (not JSON), session from the `ldoc-sid`/JSESSIONID cookie. `*Impl` classes are in `logicaldoc-webapp/.../web/service/` unless stated. Healdan impls extend `HealdanRemoteService` and register with `@WebServlet`. `HealdanRpcChecks` (webapp) added Healdan permission checks inside CE's DocumentService/FolderService/SearchService/SecurityService impls, until the Classic Interface's removal deleted it and returned those impls to upstream's.
 
 ### InfoService
 

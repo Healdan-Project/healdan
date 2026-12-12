@@ -463,13 +463,15 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **`NormalEventsLogTest`** checks that signing in and out, a session that expires, the sign-in chain's set-up and the
   index's upkeep are logged as info, naming a session by the end of its id and never by the whole, that killing a
   session that already ended logs nothing and records no second sign-out, and that the server's own `log.xml` lets the
-  sign-in lines through. `ApplicationListenerTest`, in `logicaldoc-webapp`, checks that the end of a session that
-  never signed in logs nothing, where LogicalDOC warned that it found no upload folder. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a
-  folder's delete and a file with no parser of its own, which is read through its PDF conversion, are logged as info,
-  with nothing at warn or above, that a sign-in as another account is logged as info when it's allowed and as a
-  warning, with nothing at error, when it's refused, as it is for an account that doesn't exist or is disabled, that
-  the form sign-in answers a refused one as bad credentials, that the server's `log.xml` lets all three through to
-  `dms.log`, and that applying a folder's rights to its subfolders logs how many rights it removed.
+  sign-in lines through. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a folder's delete and a file with
+  no parser of its own, which is read through its PDF conversion, are logged as info, with nothing at warn or above,
+  that a sign-in as another account is logged as info when it's allowed and as a warning, with nothing at error, when
+  it's refused, as it is for an account that doesn't exist or is disabled, that the form sign-in answers a refused one
+  as bad credentials, that the server's `log.xml` lets all three through to `dms.log`, and that applying a folder's
+  rights to its subfolders logs how many rights it removed.
+- **`ApplicationListenerTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks that an HTTP session that
+  never signed in, with no session id or a blank one, ends with no warning. LogicalDOC asked for its upload folder to
+  be cleared at the end of every session, and warned many times a day that a session with no id had none.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a
