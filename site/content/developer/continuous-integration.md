@@ -20,7 +20,7 @@ weight: 4
 
 | Check | Workflow | What it does |
 |---|---|---|
-| `build` | `build-logicaldoc.yml` | Checks the GUI's Font Awesome icons (`check-fontawesome-icons.py`), for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for Oracle's and SQL Server's drivers (`check-database-drivers.py`) and for the licences of the User app's npm packages (`check-web-licences.py`), compiles every module except the WAR without the GWT compile, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
+| `build` | `build-logicaldoc.yml` | Checks the GUI's Font Awesome icons (`check-fontawesome-icons.py`), for links to LogicalDOC's docs (`check-logicaldoc-doc-links.py`), for LogicalDOC's servers (`check-logicaldoc-hosts.py`), for approved Maven repositories (`check-maven-repositories.py`), for Oracle's and SQL Server's drivers (`check-database-drivers.py`), for the licences of the User app's npm packages (`check-web-licences.py`) and for the Classic Interface's classes or GWT in Healdan's modules (`check-gui-imports.py`), compiles every module except the WAR without the GWT compile, and runs Healdan's tests in parallel shards, each with a PostgreSQL of its own (see below) |
 | `Test (amd64)`, `Test (arm64)` | `docker-image.yml` | Builds the image natively on each architecture, runs the init tool's unit tests, `WarParsersTest`, `WarStorageTest` and `WarHibernateTest`, and runs `docker/smoke-test.sh` against the image, M2's client flow through the API (`test-api.sh`), the helper's open-save-close cycle (its stack test), provider sign-in through a stand-in Keycloak (`test-signin.sh`) and storage backends against a stand-in Garage (`test-storage.sh`) included, all on PostgreSQL 18, with its browser tests in one browser on each architecture for a pull request, and its accessibility specs in Chromium alone unless it changes the web apps (see [Step 9's Browsers in the Image CI](#step-9s-browsers-in-the-image-ci)), then on amd64 the move from MariaDB (`test-move.sh`). The smoke test fails on an `ERROR` line in PostgreSQL's own log that its list doesn't expect (see [PostgreSQL's Log](../tests/#postgresqls-log)). A smoke test that fails uploads its logs and its failed browser tests' traces as an artifact (see [The Smoke Test's Results in the Image CI](#the-smoke-tests-results-in-the-image-ci)) |
 | `Clients` | `clients.yml` | Builds and tests the desktop clients in `clients/`: the helper on Ubuntu and macOS, the LibreOffice extension's Python tests and the Office add-in's Node tests on Ubuntu (see below) |
 | `Web` | `web.yml` | Builds and tests the User app and the Admin app in `healdan-web/web`: generates the APIs' types, typechecks, lints, runs the tests and builds (see below) |
@@ -30,7 +30,7 @@ weight: 4
 
 `build` is the last of several jobs, so that the tests can run side by side:
 
-1. **`checks`** runs the icon, doc-link, hosts, Maven repository, database driver and web licence checks, reads the JDK from
+1. **`checks`** runs the icon, doc-link, hosts, Maven repository, database driver, web licence and GUI import checks, reads the JDK from
    the `Dockerfile`, and plans the test shards with `.github/scripts/test-shards.py`.
 2. **`Tests (1 of N)` … `Tests (N of N)`** each compile every module except the WAR, without the GWT compile, the
    javadoc or the plugin zips (the Docker build makes all of those), then run their share of the tests. They skip
@@ -359,6 +359,13 @@ says how much it found and deletes nothing. The arm64 runner hasn't run short, s
   one of their driver classes, as the wizard's database list did, naming the file and line. It skips tests, prose
   and the docs site. When a sync brings one in, take it out in the sync PR. CE's `isOracle()` and `isSQLServer()`
   code paths and upstream's `.oracle` and `.mssql` SQL variants stay, and the check leaves them alone.
+- **The Classic Interface's classes.** Healdan's modules and `docker/tools` don't use the Classic Interface's classes
+  or GWT, which are leaving the build. (Three of Healdan's classes in `logicaldoc-webapp` still do, as they hook the
+  Classic Interface's own services, and go with it.) `.github/scripts/check-gui-imports.py` runs after the licences
+  check and fails `build` on an import of `com.logicaldoc.gui` or `com.google.gwt`, or a fully qualified name in either
+  written in the code, in a `.java` file under a `healdan-*` module or `docker/tools`, naming the file and line. A
+  comment, a string or a character literal naming them passes. Its `EXEMPT` list, of exact paths with their reasons, is
+  empty, and an entry whose file is gone or no longer names them fails.
 - **Broken POMs.** Upstream sometimes ships a POM that fails Maven's validation, such as a duplicate dependency. If
   CI fails within a minute, check the POMs, the icon check, the doc-links check, the hosts check, the Maven
   repository check and the database driver check first.

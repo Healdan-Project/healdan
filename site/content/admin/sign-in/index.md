@@ -337,5 +337,5 @@ from it. The Audit Trail also records changes to the order of the buttons and to
 
 ## The Sign-In Tab in the Classic Interface
 
-Healdan Settings' **Sign-In** tab, in the Classic Interface, still sets providers up for administrators, with the same
-rules: what it saves, the Admin app shows, and the other way round.
+Healdan Settings' **Sign-In** tab, in the Classic Interface, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan. Set providers up on the Admin app's
+**Sign-In**, as above.

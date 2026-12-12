@@ -1,5 +1,6 @@
 # Healdan API inventory
 
+- **Healdan's own GWT-RPC servlets are gone** (2026-12-11, the [Classic Interface's removal](../superpowers/specs/2026-12-11-classic-interface-removal-design.md) §6.3): `HealdanLookupServiceImpl`, `HealdanSearchFolderServiceImpl`, `HealdanSettingsServiceImpl`, `HealdanMatterServiceImpl` and `HealdanStorageServiceImpl`, with `HealdanRemoteService`. §1 still lists them as the old UI called them, for the mapping.
 - **What:** every server call the old GWT UI makes, with the milestone that first needs it in the new JSON API, and where it lands there.
 - **Written:** 2026-10-23, for the [M2 design](../superpowers/specs/2026-10-23-m2-api-foundation-design.md) (§12), from the code at `808d5395b`.
 - **Kept current:** each milestone that adds endpoints updates its entries' tags and endpoints in the same pull request.

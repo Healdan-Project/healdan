@@ -78,6 +78,12 @@ public class MatterListPanel extends VLayout {
 	 */
 	public void refresh() {
 		source.load(new DefaultAsyncCallback<>() {
+			// The matter service's servlet is gone (removal spec section 6.3): the list stays empty, with no error
+			@Override
+			public void onFailure(Throwable caught) {
+				list.setData(new ListGridRecord[0]);
+			}
+
 			@Override
 			public void handleSuccess(List<GUIMatter> matters) {
 				ListGridRecord[] records = new ListGridRecord[matters.size()];

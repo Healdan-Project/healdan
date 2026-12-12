@@ -88,7 +88,7 @@
 <!ELEMENT value (#PCDATA)>
 ]>
 
-<!-- Healdan's storage backends (S3) and encryption; the servlet registers itself with @WebServlet -->
+<!-- Healdan's storage backends (S3) and encryption; its download filter registers itself with @WebFilter -->
 <plugin id="healdan-storage" version="9.3.2" class="com.logicaldoc.healdan.storage.HealdanStoragePlugin">
 	<requires>
 		<import plugin-id="logicaldoc-core" />

@@ -97,9 +97,8 @@ matters keep their folders' names, which are made of their numbers and their own
 
 ### Clients in the Classic Interface
 
-The client list on the Classic Interface's [Healdan Settings](../healdan-settings/), with **Add client** and **Edit**,
-still works, and so does **New client…** in its New Matter dialog. Healdan records every client made and every rename,
-whichever screen it's made from, with who made it and when.
+The client list on the Classic Interface's [Healdan Settings](../healdan-settings/), and **New client…** in its New
+Matter dialog, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan. Make and rename clients here.
 
 ## Matters
 
@@ -200,10 +199,8 @@ If the template's folders or permissions aren't right for this matter, change th
 
 #### New Matter in the Classic Interface
 
-Right-click a Store in the Classic Interface's folder tree and choose **New Matter…** to make a matter there. It has
-the same fields, the Store you right-clicked chosen, and Healdan applies the same rules when you click **Create**.
-
-![The Classic Interface's New Matter dialog, filled in: client 1004 – Marsh Lane Community Trust, number 2, name Community Hall Lease, a description, Store Client Work, owner hashcombe and template Transactional](new-matter.png)
+**New Matter…**, on a Store's right-click menu in the Classic Interface's folder tree, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan. Make matters
+here.
 
 ### A Matter's Page
 
@@ -327,9 +324,8 @@ matter's page, and **Cancel** or starting the reindex leaves you on the Search I
 
 #### Matters in the Classic Interface
 
-**Edit Matter…**, on the workspace's right-click menu in the Classic Interface's folder tree, still changes a matter's
-name, description and owner, with the same rules, and Healdan records each edit as it does one made in the Admin app.
-A matter's folder can still be deleted there too, as any folder: it goes to the Trash, and restoring it brings the
+**Edit Matter…**, on the workspace's right-click menu in the Classic Interface's folder tree, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan.
+Change a matter's name, description and owner on its page here. A matter's folder can still be deleted there too, as any folder: it goes to the Trash, and restoring it brings the
 matter back.
 
 ## Matter Numbers

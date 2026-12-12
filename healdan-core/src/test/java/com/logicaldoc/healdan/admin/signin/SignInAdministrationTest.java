@@ -775,6 +775,39 @@ public class SignInAdministrationTest extends AbstractHealdanTestCase {
 		assertEquals(0, eventCount());
 	}
 
+	/** The stored provider's page sent back as it is but for its label and group map, with no secret typed */
+	private static ProviderDraft resent(ProviderDetail page, String label, List<GroupMapping> groups) {
+		return new ProviderDraft(label, page.enabled(), page.issuer(), page.clientId(), null, page.identityClaim(),
+				page.usernameClaim(), page.emailClaim(), page.groupsClaim(), page.linkByEmail(), groups, page.preset());
+	}
+
+	/** Each save and remove makes the next sign-in fetch the discovery document again, for the provider as it now is */
+	@Test
+	public void testSavesForgetTheDiscoveryDocument() throws Exception {
+		try (FakeProvider fake = FakeProvider.start()) {
+			SignInProvider p = fake.asProvider("fake");
+			URI redirect = SignInProviders.callback(BASE.base(), "fake");
+			ProviderClient.get().start(p, redirect, false);
+			ProviderClient.get().start(p, redirect, false);
+			assertEquals(1, fake.discoveryRequests());
+
+			ProviderDetail page = service().provider("fake", BASE);
+			service().save("fake", resent(page, "Sign In with Fake", List.of()), false, BASE, admin);
+			ProviderClient.get().start(SignInProviders.get().find("fake").orElseThrow(), redirect, false);
+			assertEquals(2, fake.discoveryRequests());
+
+			// Only the group map changing
+			service().save("fake", resent(page, "Sign In with Fake", List.of(new GroupMapping("Staff",
+					litigation.getId()))), false, BASE, admin);
+			ProviderClient.get().start(p, redirect, false);
+			assertEquals(3, fake.discoveryRequests());
+
+			service().remove("fake", admin);
+			ProviderClient.get().start(p, redirect, false);
+			assertEquals(4, fake.discoveryRequests());
+		}
+	}
+
 	@Test
 	public void testRemoveIsRefusedWithSomeoneLinked() throws Exception {
 		service().save("entra", entra(SECRET), false, BASE, admin);

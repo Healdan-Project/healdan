@@ -153,6 +153,10 @@ public class FirmSettingsServiceTest extends AbstractHealdanTestCase {
 		assertRefused("matterLabelPlural", FieldRefusal.INVALID,
 				"The plural label cannot contain characters Healdan can't keep.",
 				with("Matter", "Mat\u0000ters", "PER_CLIENT", "Docs", 30));
+		// A lone surrogate isn't a character (PostgreSQL spec section 7.5)
+		assertRefused("matterLabel", FieldRefusal.INVALID,
+				"The singular label cannot contain characters Healdan can't keep.",
+				with("Matter \uD83C", "Matters", "PER_CLIENT", "Docs", 30));
 		assertRefused("numbering", FieldRefusal.REQUIRED, "Choose a numbering mode.",
 				with("Matter", "Matters", " ", "Docs", 30));
 		assertRefused("defaultClass", FieldRefusal.REQUIRED, "The default Class cannot be empty.",
@@ -160,6 +164,13 @@ public class FirmSettingsServiceTest extends AbstractHealdanTestCase {
 		assertRefused("recentDays", FieldRefusal.OUT_OF_RANGE,
 				"The Recent Matters window must be between 1 and 3650 days.",
 				with("Matter", "Matters", "PER_CLIENT", "Docs", 3651));
+	}
+
+	@Test
+	public void testAnEmojiIsKept() throws Exception {
+		service().save(with("Matter", "Matters \ud83c\udf89", "PER_CLIENT", "Docs", 30), admin);
+		assertEquals("Matters \ud83c\udf89", service().read().matterLabelPlural());
+		assertEquals("Matters \ud83c\udf89", HealdanSettings.get().matterLabelPlural());
 	}
 
 	private static void assertRefused(String field, String code, String message, FirmSettings page)

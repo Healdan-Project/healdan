@@ -172,7 +172,7 @@ and its search folders with their rules, and stamps every folder with the matter
 ## Templates in the Classic Interface
 
 In the Classic Interface's folder tree, the Templates Store shows the templates, and a template can still be built
-there with its usual tools: right-click a folder for a new folder or **New search folder…**, and use a folder's
-**Security** tab for its permissions.
+there with its usual tools: right-click a folder for a new folder, and use a folder's **Security** tab for its
+permissions. Its **New search folder…** dialog no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan: make search folders in the Admin app.
 
 ![The Classic Interface's folder tree, with the Templates Store holding the templates Firm, Litigation and Transactional, and Litigation open at its six folders and its two search folders, My Recent Docs Here and Emails in This Matter](templates-store.png)

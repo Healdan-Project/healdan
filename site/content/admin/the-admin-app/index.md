@@ -218,12 +218,10 @@ Log, Signed In, Audit Trail and Checked Out (see [What's Still in the Classic
 Interface](../monitoring/#whats-still-in-the-classic-interface)), and so do the Search and Indexing screen's buttons
 and tabs, beside the Search Index and Indexing (see [In the Classic
 Interface](../system/search-and-indexing/#in-the-classic-interface)). **Classic Interface**, in your menu or at the
-foot of the left pane, opens it, on the same sign-in. Its own ways of making and changing clients, matters, templates,
-users and groups still work there too, and so do Healdan Settings' **Sign-In** tab, which does what the Admin app's
-**Sign-In** does (see [The Sign-In Tab in the Classic
-Interface](../sign-in/#the-sign-in-tab-in-the-classic-interface)), and its **Storage** tab, which does what the Admin
-app's storage screens do (see [The Storage Tab in the Classic
-Interface](../storage-backends/#the-storage-tab-in-the-classic-interface)), and so does its Trash, which can restore a
+foot of the left pane, opens it, on the same sign-in. LogicalDOC's own ways of changing templates, users and groups still
+work there too. Healdan's own screens there, for clients, matters and search folders, Healdan Settings and its
+**Sign-In** and **Storage** tabs, no longer work: their server side is gone, as the Classic Interface is leaving
+Healdan (see [Healdan Settings](../healdan-settings/)). Its Trash still works, which can restore a
 deleted Store too (see [Deleted Stores](../stores/#deleted-stores)).
 
 ## When Something Goes Wrong

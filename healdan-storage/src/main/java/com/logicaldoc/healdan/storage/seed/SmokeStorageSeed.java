@@ -29,7 +29,6 @@ import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.Store;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.matter.Client;
 import com.logicaldoc.healdan.matter.ClientDAO;
@@ -42,6 +41,7 @@ import com.logicaldoc.healdan.storage.StorageBackendDAO;
 import com.logicaldoc.healdan.storage.StorageSettings;
 import com.logicaldoc.healdan.storage.crypto.BackendKeys;
 import com.logicaldoc.healdan.storage.crypto.RecoveryKey;
+import com.logicaldoc.healdan.storage.web.BackendState;
 import com.logicaldoc.healdan.storage.web.StorageAdmin;
 import com.logicaldoc.util.spring.Context;
 
@@ -51,9 +51,9 @@ import com.logicaldoc.util.spring.Context;
  * {@code docker/tests/compose.smoke.yaml} sets it, sets up storage on the stand-in S3 server, Garage, that the storage
  * overlay runs (S3 spec section 16.1):
  * <ul>
- * <li>the encrypted S3 backend {@value #BACKEND}, added as an administrator adds one on the Storage tab, through
+ * <li>the encrypted S3 backend {@value #BACKEND}, added as an administrator adds one in the Admin app, through
  * {@link StorageAdmin#add}: Test, the row, its marker object, its key file, its check object and the full Test; then
- * its recovery key confirmed, as the tab asks;</li>
+ * its recovery key confirmed, as the Admin app asks;</li>
  * <li>the Store {@value #STORE}, which Everyone reads as they read the smoke fixture's {@code Smoke}, keeping its
  * files on that backend;</li>
  * <li>matters 1.2 and 1.3 (call 19) in it, under the smoke fixture's client 1, from its {@code Smoke template};</li>
@@ -189,8 +189,8 @@ public class SmokeStorageSeed implements SeedStep {
 					"Storage backend " + BACKEND + " has no key file: remove the smoke stack's volumes and start again"));
 			recoveryKey = RecoveryKey.format(key);
 		} else {
-			GUIStorageBackend draft = new GUIStorageBackend();
-			draft.setKind(GUIStorageBackend.S3);
+			BackendState draft = new BackendState();
+			draft.setKind(StorageBackend.S3);
 			draft.setName(BACKEND);
 			draft.setEndpoint(env.get(ENDPOINT).strip());
 			draft.setRegion(env.get(REGION).strip());
@@ -200,7 +200,7 @@ public class SmokeStorageSeed implements SeedStep {
 			draft.setPathStyle(true);
 			draft.setAccessKey(env.get(ACCESS_KEY).strip());
 			draft.setEncrypted(true);
-			GUIStorageBackend added = storage.add(draft, env.get(SECRET).strip(), admin);
+			BackendState added = storage.add(draft, env.get(SECRET).strip(), admin);
 			id = added.getId();
 			recoveryKey = added.getRecoveryKey();
 		}

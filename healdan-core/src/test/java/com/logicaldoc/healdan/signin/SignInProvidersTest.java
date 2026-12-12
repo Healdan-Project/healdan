@@ -971,6 +971,43 @@ public class SignInProvidersTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(), providers().groups("nobody"));
 	}
 
+	/*
+	 * A provider and its group map are saved in one transaction: when the map can't be written, an added provider
+	 * leaves nothing under its id, which would refuse it as in use, and an edited one stays as it was
+	 */
+	@Test
+	public void testAFailedGroupMapSavesNothing() throws Exception {
+		Group staff = fx.group("Staff");
+		SignInProviders failing = new SignInProviders(HealdanSettings.get(), SecretBox.get(), SignInIdentityDAO.get(),
+				SignInGroupDAO.get()) {
+			@Override
+			public synchronized void saveGroups(String id, List<GroupMapping> mappings)
+					throws com.logicaldoc.core.PersistenceException {
+				throw new com.logicaldoc.core.PersistenceException("The group map couldn't be written");
+			}
+		};
+		List<GroupMapping> map = List.of(new GroupMapping("g-staff", staff.getId()));
+
+		// Added: nothing is left under its id, so it can be added once the map can be written
+		assertThrows(com.logicaldoc.core.PersistenceException.class,
+				() -> failing.save(entra(), SECRET_ONE, false, map));
+		assertEquals(List.of(), settings().names("signin.entra."));
+		assertEquals("", settings().get("signin.providers"));
+		assertTrue(providers().all().isEmpty());
+		providers().save(entra(), SECRET_ONE, false, map);
+
+		// Edited: the label, the secret and the map stay as they were
+		SignInProvider stored = providers().find("entra").orElseThrow();
+		SignInProvider relabelled = new SignInProvider("entra", Preset.ENTRA, "Sign In with Entra", true,
+				stored.issuer(), stored.clientId(), false, stored.identityClaim(), stored.usernameClaim(),
+				stored.emailClaim(), stored.groupsClaim(), stored.linkByEmail());
+		assertThrows(com.logicaldoc.core.PersistenceException.class,
+				() -> failing.save(relabelled, SECRET_TWO, false, List.of()));
+		assertEquals(stored.label(), providers().find("entra").orElseThrow().label());
+		assertEquals(SECRET_ONE, providers().secret("entra"));
+		assertEquals(map, providers().groups("entra"));
+	}
+
 	@Test
 	public void testGroupRefusals() throws Exception {
 		Group staff = fx.group("Staff");

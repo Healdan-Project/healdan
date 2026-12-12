@@ -13,8 +13,8 @@ import java.net.URI;
 
 import org.junit.Test;
 
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
 import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.storage.StorageBackend;
 import com.logicaldoc.healdan.storage.web.BackendDrafts.Draft;
 
 /**
@@ -27,8 +27,8 @@ public class BackendDraftsTest {
 
 	@Test
 	public void testToStringOmitsTheSecret() throws Exception {
-		GUIStorageBackend typed = new GUIStorageBackend();
-		typed.setKind(GUIStorageBackend.S3);
+		BackendState typed = new BackendState();
+		typed.setKind(StorageBackend.S3);
 		typed.setName("Cloud");
 		typed.setEndpoint("https://s3.example.test");
 		typed.setRegion("test-1");
@@ -55,8 +55,8 @@ public class BackendDraftsTest {
 		assertEquals("The name can't contain characters Healdan can't keep.",
 				assertThrows(HealdanRuleException.class, () -> BackendDrafts.name("Cloud \uD83C")).getMessage());
 
-		GUIStorageBackend typed = new GUIStorageBackend();
-		typed.setKind(GUIStorageBackend.S3);
+		BackendState typed = new BackendState();
+		typed.setKind(StorageBackend.S3);
 		typed.setName("Cloud");
 		typed.setEndpoint("https://s3.example.test");
 		typed.setRegion("test-1");

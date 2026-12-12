@@ -25,11 +25,9 @@ import com.logicaldoc.healdan.util.Transactions;
 import com.logicaldoc.util.spring.Context;
 
 /**
- * The rules of Healdan's own settings that both the Classic Interface's Healdan Settings
- * ({@code web.HealdanSettingsServiceImpl}) and the Admin app's Settings pages ({@code admin.settings}) apply, with
- * their words, so that the two can't disagree while both exist (Admin app Stage 2 spec section 8). Each check gives
- * its {@link Problem}, or null when the value is fine; the Classic save throws the first, and a page collects them
- * all. The device sign-in days and the API's origins are Passwords and Sessions' too. The numbering mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
+ * The rules of Healdan's own settings that the Admin app's Settings pages ({@code admin.settings}) apply, with the
+ * words the Classic Interface's Healdan Settings used (Admin app Stage 2 spec section 8). Each check gives its
+ * {@link Problem}, or null when the value is fine, and a page collects them all. The device sign-in days and the API's origins are Passwords and Sessions' too. The numbering mode's clash rule is {@code MatterNumbering.checkMode}'s, and the next doc #'s lock is
  * {@code DocNumberCounter.raiseNext}'s.
  */
 public final class SettingRules {
@@ -141,7 +139,7 @@ public final class SettingRules {
 	/**
 	 * @param next the next doc # wanted
 	 * @param current the next doc # now
-	 * @param sameTaken whether the number now is taken, as the Classic save takes it, leaving the counter as it is;
+	 * @param sameTaken whether the number now is taken, as the Classic save took it, leaving the counter as it is;
 	 *        the Admin app's Raise asks for a higher one
 	 * @return why it is refused, or null
 	 */

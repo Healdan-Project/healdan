@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.storage.web;
 import static com.logicaldoc.healdan.storage.StorageFixtures.freshFolder;
 import static com.logicaldoc.healdan.storage.StorageFixtures.jdbc;
 import static com.logicaldoc.healdan.storage.StorageFixtures.row;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -13,6 +14,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -36,9 +39,6 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageOverview;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStoreBackend;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.storage.SecretKeyMissingProblem;
@@ -59,6 +59,7 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.SecretBox;
 import com.logicaldoc.healdan.storage.AbstractStorageTestCase;
 import com.logicaldoc.healdan.storage.BackendHealth;
+import com.logicaldoc.healdan.storage.Backends;
 import com.logicaldoc.healdan.storage.Staging;
 import com.logicaldoc.healdan.storage.StorageBackend;
 import com.logicaldoc.healdan.storage.StorageBackendDAO;
@@ -69,7 +70,11 @@ import com.logicaldoc.healdan.storage.StoreTracking;
 import com.logicaldoc.healdan.storage.StoredFile;
 import com.logicaldoc.healdan.storage.StoredFiles;
 import com.logicaldoc.healdan.storage.backend.FakeS3;
+import com.logicaldoc.healdan.storage.backend.LocalBackend;
 import com.logicaldoc.healdan.storage.backend.MemoryBackend;
+import com.logicaldoc.healdan.storage.backend.S3Backend;
+import com.logicaldoc.healdan.storage.crypto.BackendKeys;
+import com.logicaldoc.healdan.storage.crypto.FileCipher;
 import com.logicaldoc.healdan.storage.crypto.RecoveryKey;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
@@ -153,7 +158,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals("one storage port", 1, ports.size());
 		StorageAdministration port = ports.get(0);
 
-		GUIStorageOverview gui = admin.overview();
+		OverviewState gui = admin.overview();
 		StorageOverview overview = port.overview();
 		assertTrue(overview.on());
 
@@ -182,14 +187,14 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertTrue(s3.encrypted());
 		assertEquals(0, s3.files());
 		// The tab has it failing, unreachable
-		GUIStorageBackend cloudGui = HealdanStorageServiceTest.find(gui, cloud.id());
+		BackendState cloudGui = StorageAdminTest.find(gui, cloud.id());
 		assertEquals("failing", cloudGui.getStatus());
 		assertTrue(cloudGui.isUnreachable());
 		assertEquals(BackendInfo.UNREACHABLE, s3.status());
 		// Without truncation
 		assertEquals(Instant.parse("2026-11-19T10:15:30.123456Z"), s3.keyLastShown());
 
-		GUIStorageBackend refusedGui = HealdanStorageServiceTest.find(gui, refused.id());
+		BackendState refusedGui = StorageAdminTest.find(gui, refused.id());
 		assertEquals("failing", refusedGui.getStatus());
 		assertFalse(refusedGui.isUnreachable());
 		assertEquals(BackendInfo.FAILING, backend(overview, refused.id()).status());
@@ -199,10 +204,9 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals("healdan-tests/odd/ at https://s3.example.test:9000", oddInfo.where());
 		assertEquals("healdan-tests/unreadable/", backend(overview, unreadable).where());
 
-		// Every Store, by name, each field as the tab has it
+		// Every Store, by name: the port passes StorageAdmin's rows on as they are, so a second read gives equal ones
 		assertEquals(gui.getStores().length, overview.stores().size());
-		for (int i = 0; i < gui.getStores().length; i++)
-			assertMatches(gui.getStores()[i], overview.stores().get(i));
+		assertEquals(List.of(gui.getStores()), overview.stores());
 		StoreBackendInfo store = overview.stores().stream().filter(s -> s.storeId() == storeId).findFirst()
 				.orElseThrow();
 		assertEquals("Folder Store", store.storeName());
@@ -249,8 +253,8 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 	/** P3-R20: an S3 row with no bucket shows its prefix and endpoint, never "null/" */
 	@Test
 	public void testWhereWithoutABucket() {
-		GUIStorageBackend gui = new GUIStorageBackend();
-		gui.setKind(GUIStorageBackend.S3);
+		BackendState gui = new BackendState();
+		gui.setKind(StorageBackend.S3);
 		gui.setEndpoint("https://s3.example.test:9000");
 		gui.setPrefix("odd/");
 		assertEquals("odd/ at https://s3.example.test:9000", StorageAdministrationImpl.where(gui));
@@ -333,7 +337,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals(detail.name(), read.name());
 		assertEquals(detail.path(), read.path());
 		assertEquals(BackendInfo.OK, read.status());
-		assertMatches(HealdanStorageServiceTest.find(admin.overview(), id), read);
+		assertMatches(StorageAdminTest.find(admin.overview(), id), read);
 		assertTrue(port.backend(999_999L).isEmpty());
 		assertEquals(1, events().size());
 
@@ -443,6 +447,9 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		String key = added.recoveryKey();
 		assertNotNull("the add shows an encrypted backend's recovery key", key);
 		long id = added.backend().id();
+		// 52 characters, in groups, the backend's key file itself
+		assertEquals(52, key.replace(" ", "").length());
+		assertArrayEquals(Context.get(BackendKeys.class).read(id).orElseThrow(), RecoveryKey.parse(key));
 		assertTrue(added.backend().encrypted());
 		assertFalse(added.backend().keyConfirmed());
 		assertFalse("not offered before its key is confirmed", added.backend().offered());
@@ -506,6 +513,85 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 	}
 
 	/**
+	 * Test before the add probes a local folder and writes no marker; the add writes one naming this install and the
+	 * backend; a folder that isn't there fails Test and isn't added
+	 */
+	@Test
+	public void testAFolderGetsItsMarkerAtTheAdd() throws Exception {
+		User boss = sf.fx.user("boss", "admin");
+		StorageAdministration port = port();
+		Path root = freshFolder("port-marker");
+
+		assertEquals(List.of(), port.testNew(0, local("Archive", root, null), null));
+		assertFalse(Files.exists(root.resolve(LocalBackend.MARKER)));
+
+		long id = port.add(local("Archive", root, null), null, false, boss).backend().id();
+		assertEquals(StorageSettings.get().installId() + " " + id + "\n",
+				Files.readString(root.resolve(LocalBackend.MARKER)));
+
+		long count = port.backends().backends().size();
+		BackendDraft missing = local("Missing", root.resolveSibling("port-marker-missing"), null);
+		List<String> problems = port.testNew(0, missing, null);
+		assertEquals(problems.toString(), 1, problems.size());
+		assertTrue(problems.get(0), problems.get(0).contains("doesn't exist"));
+		refused("a missing folder", "doesn't exist", () -> port.add(missing, null, false, boss));
+		assertEquals(count, port.backends().backends().size());
+	}
+
+	/**
+	 * An encrypted backend whose key file is lost fails Test, and the recovery key, typed in any case, writes the
+	 * file back: then the next write is encrypted under it, and what was written before reads. Nothing typed wrong is
+	 * written or recorded.
+	 */
+	@Test
+	public void testEnteringTheRecoveryKeyBringsBackALostKeyFile() throws Exception {
+		User boss = sf.fx.user("boss", "admin");
+		StorageAdministration port = port();
+		Path root = freshFolder("port-lost");
+		AddedBackend added = port.add(local("Vault", root, true), null, false, boss);
+		long id = added.backend().id();
+		String key = added.recoveryKey();
+		port.confirmRecoveryKey(id, key.substring(key.length() - 4), boss);
+		Side side = sf.side("Vault Store", id, root, null);
+		Document before = sf.fx.upload(side.folder(), "before.txt", "written before the loss", sf.fx.admin());
+
+		// The key file goes. The key kept in memory works until Test, which reads the file as it now is
+		Path keyFile = Context.get(BackendKeys.class).file(id);
+		Files.delete(keyFile);
+		List<String> problems = port.test(id);
+		assertEquals(problems.toString(), 1, problems.size());
+		assertTrue(problems.get(0), problems.get(0).contains("key file"));
+		assertEquals(BackendInfo.FAILING, port.backend(id).orElseThrow().status());
+
+		// Not a key, or another backend's: refused, nothing written, nothing in the key's history
+		refused("not a key", "recovery key", () -> port.enterRecoveryKey(id, "not a key", boss));
+		byte[] other = new byte[32];
+		new SecureRandom().nextBytes(other);
+		refused("another backend's key", "isn't this backend's",
+				() -> port.enterRecoveryKey(id, RecoveryKey.format(other), boss));
+		assertFalse(Files.exists(keyFile));
+		assertEquals(List.of(KeyEvent.SHOWN), port.keyEvents(id).stream().map(KeyEvent::event).toList());
+
+		// The right one, in any case
+		port.enterRecoveryKey(id, key.toLowerCase(), boss);
+		assertArrayEquals(RecoveryKey.parse(key), Files.readAllBytes(keyFile));
+		assertEquals(BackendInfo.OK, port.backend(id).orElseThrow().status());
+		assertEquals(List.of(KeyEvent.ENTERED, KeyEvent.SHOWN),
+				port.keyEvents(id).stream().map(KeyEvent::event).toList());
+
+		// The next write is encrypted under it, and what was there reads
+		Document after = sf.fx.upload(side.folder(), "after.txt", "written after the key came back", sf.fx.admin());
+		Path stored = StorageFixtures.local(root, after.getId(), "1.0");
+		assertFalse(Files.readString(stored, StandardCharsets.ISO_8859_1).contains("after the key"));
+		try (InputStream in = new FileCipher(RecoveryKey.parse(key)).decrypting(Files.newInputStream(stored),
+				FileCipher.associated(after.getId(), "1.0"))) {
+			assertEquals("written after the key came back", new String(in.readAllBytes(), StandardCharsets.UTF_8));
+		}
+		assertEquals("written before the loss",
+				StorageFixtures.text(StorageFixtures.resource(before, "1.0")));
+	}
+
+	/**
 	 * Review Focus 3: an S3 backend's secret, access key and recovery key reach no record, log line or message; a
 	 * change of the secret or the access key is recorded as changed, with no value
 	 */
@@ -516,7 +602,10 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		try (FakeS3 fake = FakeS3.start().createBucket(BUCKET);
 				LogCapture portLog = LogCapture.of(StorageAdministrationImpl.class, Level.DEBUG);
 				LogCapture recordLog = LogCapture.of(AdminEvents.class, Level.DEBUG);
-				LogCapture tabLog = LogCapture.of(StorageAdmin.class)) {
+				LogCapture tabLog = LogCapture.of(StorageAdmin.class);
+				LogCapture s3Log = LogCapture.of(S3Backend.class);
+				LogCapture builtLog = LogCapture.of(Backends.class);
+				LogCapture healthLog = LogCapture.of(BackendHealth.class)) {
 			String endpoint = fake.endpoint().toString();
 			BackendDraft draft = s3(fake, "Cloud", FakeS3.ACCESS_KEY, true);
 			assertEquals(List.of(), port.testNew(0, draft, SECRET));
@@ -599,7 +688,8 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 				assertFalse(read.toString(), read.toString().contains(value));
 				assertFalse(added.toString(), added.toString().contains(value));
 				assertFalse(draft.toString(), draft.toString().contains(value));
-				for (List<String> lines : List.of(portLog.lines(), recordLog.lines(), tabLog.lines()))
+				for (List<String> lines : List.of(portLog.lines(), recordLog.lines(), tabLog.lines(), s3Log.lines(),
+						builtLog.lines(), healthLog.lines()))
 					assertFalse(lines.toString(), lines.toString().contains(value));
 			}
 		}
@@ -1017,7 +1107,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 	}
 
 	/** The detail's fields as the tab's backend has them */
-	private static void assertMatches(GUIStorageBackend gui, BackendDetail detail) {
+	private static void assertMatches(BackendState gui, BackendDetail detail) {
 		String at = "backend " + gui.getId();
 		assertEquals(at, gui.getId(), detail.id());
 		assertEquals(at, gui.getName(), detail.name());
@@ -1044,7 +1134,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertNotNull(at, detail.stores());
 	}
 
-	private static void assertMatches(GUIStorageBackend gui, BackendInfo info) {
+	private static void assertMatches(BackendState gui, BackendInfo info) {
 		String at = "backend " + gui.getId();
 		assertEquals(at, gui.getId(), info.id());
 		assertEquals(at, gui.getName(), info.name());
@@ -1060,19 +1150,6 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals(at, "failing".equals(gui.getStatus()) && gui.isUnreachable() ? BackendInfo.UNREACHABLE
 				: gui.getStatus(), info.status());
 		assertEquals(at, instant(gui.getKeyShown()), info.keyLastShown());
-	}
-
-	private static void assertMatches(GUIStoreBackend gui, StoreBackendInfo info) {
-		String at = "Store " + gui.getStoreId();
-		assertEquals(at, gui.getStoreId(), info.storeId());
-		assertEquals(at, gui.getName(), info.storeName());
-		assertEquals(at, gui.getBackendId(), info.backendId());
-		assertEquals(at, gui.getBackendName(), info.backendName());
-		assertEquals(at, gui.getWaiting(), info.waiting());
-		assertEquals(at, gui.getWaitingSize(), info.waitingBytes());
-		assertEquals(at, gui.getStuck(), info.stuck());
-		assertEquals(at, gui.getFiles(), info.files());
-		assertEquals(at, gui.getSize(), info.bytes());
 	}
 
 	/** The records' own text holds every field, the lists' included */

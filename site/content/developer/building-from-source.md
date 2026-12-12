@@ -66,18 +66,18 @@ mvn -B -itr -s docker/maven-settings.xml -Dmaven.repo.local="$healdan_maven_cach
 ## Skipping the GWT Compile
 
 `logicaldoc-gui` runs a GWT compile for each GWT module (frontend, login and setup), which is slow. When you
-aren't changing the UI, skip it with `-Dgwt.skipCompilation=true`. The module's Java still compiles, which
-Healdan's modules need.
+aren't changing the UI, skip it with `-Dgwt.skipCompilation=true`. The module's Java still compiles. Healdan's
+modules don't need it.
 
 - Up to `test`, that's enough.
 - For `package` or `install`, also add `-Dmaven.antrun.skip=true` and `-pl '!logicaldoc-webapp'`, as CI's
   `build` check does. The GUI's antrun step fails without the GWT output, and skipping it leaves every plugin zip
   unfinished, so a WAR built from them is broken.
-- After changing `logicaldoc-core`, `logicaldoc-webapp` or `logicaldoc-gui`, re-install that module before running
+- After changing `logicaldoc-core` or `logicaldoc-webapp`, re-install that module before running
   `healdan-core`'s, `healdan-api`'s, `healdan-storage`'s or `healdan-web`'s tests:
 
   ```bash
-  mvn -pl logicaldoc-gui -DskipTests -Dgwt.skipCompilation=true -Dmaven.antrun.skip=true install
+  mvn -pl logicaldoc-core -DskipTests install
   ```
 
 ## The Web Apps

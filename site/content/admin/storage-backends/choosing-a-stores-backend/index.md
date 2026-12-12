@@ -80,12 +80,5 @@ on the server does the same.
 
 ## In the Classic Interface
 
-The Classic Interface's **Storage** tab does the same: click a Store's **Backend** in its **Stores** list, and choose
-one. It offers the same backends, and asks first, saying how many files will move:
-
-![The Storage tab's Change the Backend of Client Work question: 188 files (11.3 MB) will move to Cloud Storage in the background. Until each has moved, it's read from where it is now. Give Client Work this backend? With Yes and No](change-backend.png)
-
-Choose **Yes**, and its files move in the background, as above. **Waiting to Move**, in the tab's **Stores** list,
-shows how many are left, and their size. The tab doesn't update by itself: press **Refresh**.
-
-![The Storage tab's Stores list just after the change: Client Work on Cloud Storage with 188 files (11.3 MB) waiting to move, and Firm and Templates on Original with nothing waiting and nothing stuck](stores-waiting.png)
+The Classic Interface's **Storage** tab, which gave a Store its backend from its **Stores** list, no longer works: the server side behind it is gone, as the Classic Interface is leaving Healdan.
+Use **Change Backend**, as above.

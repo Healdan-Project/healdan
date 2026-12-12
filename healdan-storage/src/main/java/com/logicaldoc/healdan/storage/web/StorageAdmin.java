@@ -37,12 +37,9 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageEvent;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageOverview;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStoreBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStuckFile;
 import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.storage.StorageRecords.StoreBackendInfo;
+import com.logicaldoc.healdan.admin.storage.StorageRecords.StuckFile;
 import com.logicaldoc.healdan.signin.SecretBox;
 import com.logicaldoc.healdan.storage.BackendHealth;
 import com.logicaldoc.healdan.storage.BackendTest;
@@ -75,8 +72,8 @@ import com.logicaldoc.healdan.storage.web.BackendDrafts.Draft;
 import com.logicaldoc.util.spring.Context;
 
 /**
- * The Storage tab's operations (spec sections 8 to 11), apart from its servlet, which checks the administrator, and
- * from {@link BackendDrafts}, which checks what the tab sends:
+ * The Storage tab's operations (spec sections 8 to 11), apart from {@link StorageAdministrationImpl}, the Admin app's
+ * port, which checks the administrator, and from {@link BackendDrafts}, which checks what the tab sends:
  * <ul>
  * <li>an add tests the settings, saves the row, writes the marker (refusing another backend's or install's), makes an
  * encrypted backend's key file and check object, tests the backend in full, and records the showing of the recovery
@@ -207,21 +204,21 @@ public class StorageAdmin {
 	 *         keeps its files through Healdan's storage at all
 	 * @throws PersistenceException error at data layer
 	 */
-	public GUIStorageOverview overview() throws PersistenceException {
-		GUIStorageOverview overview = new GUIStorageOverview();
+	public OverviewState overview() throws PersistenceException {
+		OverviewState overview = new OverviewState();
 		overview.setOn(on.getAsBoolean());
 
 		List<StorageBackend> rows = rows();
 		Map<Long, Usage> usage = files.usageByBackend();
 		Map<Long, Long> heldOn = held.countByBackend();
 		Map<Long, StorageEvent> shown = events.lastShown();
-		List<GUIStorageBackend> list = new ArrayList<>();
+		List<BackendState> list = new ArrayList<>();
 		Map<Long, String> names = new HashMap<>();
 		for (StorageBackend row : rows) {
-			list.add(toGUI(row, usage, heldOn, shown));
+			list.add(toState(row, usage, heldOn, shown));
 			names.put(row.getId(), row.getName());
 		}
-		overview.setBackends(list.toArray(GUIStorageBackend[]::new));
+		overview.setBackends(list.toArray(BackendState[]::new));
 
 		Map<Long, StoreStats> stats = new HashMap<>();
 		for (StoreStats store : files.statsByStore())
@@ -230,27 +227,16 @@ public class StorageAdmin {
 		for (StoreBackend row : stores.findAll())
 			if (row.getDeleted() == 0)
 				mapped.put(row.getStoreId(), row.getBackendId());
-		List<GUIStoreBackend> storeList = new ArrayList<>();
+		List<StoreBackendInfo> storeList = new ArrayList<>();
 		for (Folder store : FolderDAO.get().findWorkspaces(Tenant.DEFAULT_ID)) {
 			if (store.getId() == Folder.DEFAULTWORKSPACEID)
 				continue;
-			GUIStoreBackend gui = new GUIStoreBackend();
-			gui.setStoreId(store.getId());
-			gui.setName(store.getName());
 			long backendId = mapped.getOrDefault(store.getId(), StorageBackend.ORIGINAL);
-			gui.setBackendId(backendId);
-			gui.setBackendName(names.get(backendId));
-			StoreStats counts = stats.get(store.getId());
-			if (counts != null) {
-				gui.setFiles(counts.files());
-				gui.setSize(counts.size());
-				gui.setWaiting(counts.waiting());
-				gui.setWaitingSize(counts.waitingSize());
-				gui.setStuck(counts.stuck());
-			}
-			storeList.add(gui);
+			StoreStats counts = stats.getOrDefault(store.getId(), new StoreStats(store.getId(), 0, 0, 0, 0, 0));
+			storeList.add(new StoreBackendInfo(store.getId(), store.getName(), backendId, names.get(backendId),
+					counts.waiting(), counts.waitingSize(), counts.stuck(), counts.files(), counts.size()));
 		}
-		overview.setStores(storeList.toArray(GUIStoreBackend[]::new));
+		overview.setStores(storeList.toArray(StoreBackendInfo[]::new));
 
 		StoreStats other = stats.get(null);
 		if (other != null) {
@@ -274,7 +260,7 @@ public class StorageAdmin {
 	 * @return empty if the test passed; otherwise the problems, a refused setting included
 	 * @throws PersistenceException error at data layer
 	 */
-	public List<String> testNew(GUIStorageBackend backend, String secret) throws PersistenceException {
+	public List<String> testNew(BackendState backend, String secret) throws PersistenceException {
 		requireOn();
 		if (backend == null)
 			throw refuse("The backend is missing.");
@@ -306,7 +292,7 @@ public class StorageAdmin {
 	 * @throws PersistenceException a {@link HealdanRuleException} saying why it was refused; a {@link SecretKeyMissing},
 	 *         with nothing written, if the secret can't be sealed for want of the secret key file
 	 */
-	public GUIStorageBackend add(GUIStorageBackend backend, String secret, User by) throws PersistenceException {
+	public BackendState add(BackendState backend, String secret, User by) throws PersistenceException {
 		requireOn();
 		if (backend == null)
 			throw refuse("The backend is missing.");
@@ -364,7 +350,7 @@ public class StorageAdmin {
 			log.info("The recovery key of storage backend {} ({}) was shown to {}, as it was added", id, row.getName(),
 					by.getUsername());
 
-		GUIStorageBackend answer = toGUI(row);
+		BackendState answer = toState(row);
 		if (key != null)
 			answer.setRecoveryKey(RecoveryKey.format(key));
 		return answer;
@@ -436,7 +422,7 @@ public class StorageAdmin {
 	 * @throws PersistenceException a {@link HealdanRuleException} saying why it was refused; a {@link SecretKeyMissing},
 	 *         with nothing saved, as for {@link #add}
 	 */
-	public GUIStorageBackend save(GUIStorageBackend backend, String secret, User by) throws PersistenceException {
+	public BackendState save(BackendState backend, String secret, User by) throws PersistenceException {
 		requireOn();
 		if (backend == null)
 			throw refuse("The backend is missing.");
@@ -511,7 +497,7 @@ public class StorageAdmin {
 		health.check(id);
 		log.info("Storage backend {} ({}) was saved by {}{}", id, row.getName(), by.getUsername(),
 				changes.isEmpty() ? ", unchanged" : ": " + String.join(", ", changes) + " changed");
-		return toGUI(row);
+		return toState(row);
 	}
 
 	/**
@@ -540,7 +526,7 @@ public class StorageAdmin {
 		return moves;
 	}
 
-	private GUIStorageBackend renameOriginal(String typed, User by) throws PersistenceException {
+	private BackendState renameOriginal(String typed, User by) throws PersistenceException {
 		String name = BackendDrafts.name(typed);
 		StorageBackend row;
 		synchronized (writing) {
@@ -554,7 +540,7 @@ public class StorageAdmin {
 			}
 		}
 		health.check(row.getId());
-		return toGUI(row);
+		return toState(row);
 	}
 
 	/** @return the backend's place before a move, to clear once the row points elsewhere; null if it can't be built */
@@ -681,16 +667,16 @@ public class StorageAdmin {
 	 * @return every showing and entering of its recovery key, newest first
 	 * @throws PersistenceException error at data layer
 	 */
-	public List<GUIStorageEvent> keyEvents(long backendId) throws PersistenceException {
-		List<GUIStorageEvent> list = new ArrayList<>();
+	public List<KeyEventState> keyEvents(long backendId) throws PersistenceException {
+		List<KeyEventState> list = new ArrayList<>();
 		for (StorageEvent event : events.findByBackend(backendId)) {
-			GUIStorageEvent gui = new GUIStorageEvent();
-			gui.setBackendId(event.getBackendId());
-			gui.setEvent(event.getEvent());
-			gui.setDate(event.getDate());
-			gui.setUserId(event.getUserId());
-			gui.setUserName(event.getUserName());
-			list.add(gui);
+			KeyEventState state = new KeyEventState();
+			state.setBackendId(event.getBackendId());
+			state.setEvent(event.getEvent());
+			state.setDate(event.getDate());
+			state.setUserId(event.getUserId());
+			state.setUserName(event.getUserName());
+			list.add(state);
 		}
 		Collections.reverse(list);
 		return list;
@@ -858,7 +844,7 @@ public class StorageAdmin {
 	 * @return its files the mover gave up on, the newest documents first, at most {@value #MAX_STUCK}
 	 * @throws PersistenceException error at data layer
 	 */
-	public List<GUIStuckFile> stuck(long storeId) throws PersistenceException {
+	public List<StuckFile> stuck(long storeId) throws PersistenceException {
 		List<StoredFile> rows = files.stuck(storeId == 0 ? null : storeId, MAX_STUCK);
 		Set<Long> ids = new HashSet<>();
 		for (StoredFile row : rows)
@@ -866,16 +852,10 @@ public class StorageAdmin {
 		Map<Long, String> names = new HashMap<>();
 		for (Document document : DocumentDAO.get().findByIds(ids, null))
 			names.put(document.getId(), document.getFileName());
-		List<GUIStuckFile> list = new ArrayList<>();
-		for (StoredFile row : rows) {
-			GUIStuckFile gui = new GUIStuckFile();
-			gui.setDocId(row.docId());
-			gui.setFileName(names.get(row.docId()));
-			gui.setResource(row.resource());
-			gui.setAttempts(row.attempts());
-			gui.setLastError(row.lastError());
-			list.add(gui);
-		}
+		List<StuckFile> list = new ArrayList<>();
+		for (StoredFile row : rows)
+			list.add(new StuckFile(row.docId(), names.get(row.docId()), row.resource(), row.attempts(),
+					row.lastError()));
 		return list;
 	}
 
@@ -1149,48 +1129,48 @@ public class StorageAdmin {
 	}
 
 	/** @return the backend for the tab, from its own counts alone */
-	private GUIStorageBackend toGUI(StorageBackend row) throws PersistenceException {
+	private BackendState toState(StorageBackend row) throws PersistenceException {
 		long id = row.getId();
-		return toGUI(row, Map.of(id, files.usageOn(id)), Map.of(id, held.countOn(id)), events.lastShown());
+		return toState(row, Map.of(id, files.usageOn(id)), Map.of(id, held.countOn(id)), events.lastShown());
 	}
 
-	private GUIStorageBackend toGUI(StorageBackend row, Map<Long, Usage> usage, Map<Long, Long> heldOn,
+	private BackendState toState(StorageBackend row, Map<Long, Usage> usage, Map<Long, Long> heldOn,
 			Map<Long, StorageEvent> lastShown) {
 		long id = row.getId();
-		GUIStorageBackend gui = new GUIStorageBackend();
-		gui.setId(id);
-		gui.setKind(row.getKind());
-		gui.setName(row.getName());
-		gui.setOriginal(id == StorageBackend.ORIGINAL);
-		gui.setPath(id == StorageBackend.ORIGINAL ? Staging.original().toString() : row.getPath());
-		gui.setEndpoint(row.getEndpoint());
-		gui.setRegion(row.getRegion());
-		gui.setBucket(row.getBucket());
-		gui.setPrefix(row.getPrefix());
-		gui.setPathStyle(row.isPathStyleOn());
-		gui.setAccessKey(row.getAccessKey());
-		gui.setHasSecret(StorageBackend.S3.equals(row.getKind()) && box.opens(row.getSecret()));
-		gui.setEncrypted(row.isEncryptedOn());
-		gui.setKeyConfirmed(row.isKeyConfirmedOn());
-		gui.setOffered(!row.isEncryptedOn() || row.isKeyConfirmedOn());
+		BackendState state = new BackendState();
+		state.setId(id);
+		state.setKind(row.getKind());
+		state.setName(row.getName());
+		state.setOriginal(id == StorageBackend.ORIGINAL);
+		state.setPath(id == StorageBackend.ORIGINAL ? Staging.original().toString() : row.getPath());
+		state.setEndpoint(row.getEndpoint());
+		state.setRegion(row.getRegion());
+		state.setBucket(row.getBucket());
+		state.setPrefix(row.getPrefix());
+		state.setPathStyle(row.isPathStyleOn());
+		state.setAccessKey(row.getAccessKey());
+		state.setHasSecret(StorageBackend.S3.equals(row.getKind()) && box.opens(row.getSecret()));
+		state.setEncrypted(row.isEncryptedOn());
+		state.setKeyConfirmed(row.isKeyConfirmedOn());
+		state.setOffered(!row.isEncryptedOn() || row.isKeyConfirmedOn());
 
 		Usage on = usage.getOrDefault(id, new Usage(0, 0));
-		gui.setFiles(on.files());
-		gui.setSize(on.size());
-		gui.setInUse(on.files() > 0 || heldOn.getOrDefault(id, 0L) > 0);
+		state.setFiles(on.files());
+		state.setSize(on.size());
+		state.setInUse(on.files() > 0 || heldOn.getOrDefault(id, 0L) > 0);
 
 		BackendHealth.Status status = health.status(id);
-		gui.setStatus(status.state().name().toLowerCase(Locale.ROOT));
-		gui.setError(named(status.error(), id));
-		gui.setSince(status.since());
-		gui.setUnreachable(status.unreachable());
+		state.setStatus(status.state().name().toLowerCase(Locale.ROOT));
+		state.setError(named(status.error(), id));
+		state.setSince(status.since());
+		state.setUnreachable(status.unreachable());
 
 		StorageEvent shown = lastShown.get(id);
 		if (shown != null) {
-			gui.setKeyShown(shown.getDate());
-			gui.setKeyShownBy(shown.getUserName());
+			state.setKeyShown(shown.getDate());
+			state.setKeyShownBy(shown.getUserName());
 		}
-		return gui;
+		return state;
 	}
 
 	private static String message(Exception e) {
