@@ -9,179 +9,139 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://HealdanHelper/Windows/HelperIcons.axaml" />
+        <ResourceInclude Source="avares://HealdanHelper/Windows/HelperTokens.axaml" />
       </ResourceDictionary.MergedDictionaries>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <!-- Healdan's tokens (polish spec §4.1). -->
-          <SolidColorBrush x:Key="HdWindowBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="HdBarBrush" Color="#F6F6F6" />
-          <SolidColorBrush x:Key="HdSidebarBrush" Color="#F5F5F7" />
+          <!-- Healdan's tokens are the web apps', in HelperTokens.axaml (issue #383). These are the helper's own, which the
+               web apps have no token for (polish spec §4.1). -->
           <SolidColorBrush x:Key="HdGroupedBrush" Color="#F2F2F4" />
           <SolidColorBrush x:Key="HdGroupBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="HdLineBrush" Color="#E5E5EA" />
-          <SolidColorBrush x:Key="HdAltRowBrush" Color="#F4F5F5" />
-          <SolidColorBrush x:Key="HdPillBrush" Color="#E1E1E6" />
           <SolidColorBrush x:Key="HdSegmentBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="HdInactiveSelectionBrush" Color="#DCDCDC" />
-          <SolidColorBrush x:Key="HdTextBrush" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="HdSecondaryBrush" Color="#6E6E73" />
-          <SolidColorBrush x:Key="HdMutedBrush" Color="#8E8E93" />
-          <SolidColorBrush x:Key="HdAccentBrush" Color="#0C69C0" />
-          <SolidColorBrush x:Key="HdAccentTextBrush" Color="#0C69C0" />
-          <SolidColorBrush x:Key="HdOnAccentBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="HdFieldBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="HdFieldLineBrush" Color="#C7C7CC" />
-          <SolidColorBrush x:Key="HdYoursBrush" Color="#1E7B34" />
           <!-- Settings' status dot: on, and off (detail the spec's §4.1 table leaves to the builder). -->
           <SolidColorBrush x:Key="HdOnBrush" Color="#28A745" />
           <SolidColorBrush x:Key="HdOffBrush" Color="#8E8E93" />
-          <SolidColorBrush x:Key="HdTheirsBrush" Color="#B3261E" />
-          <SolidColorBrush x:Key="HdCautionBrush" Color="#C77700" />
-          <SolidColorBrush x:Key="HdCautionTextBrush" Color="#9A5B00" />
           <SolidColorBrush x:Key="HdWarnBrush" Color="#FFF6E5" />
           <SolidColorBrush x:Key="HdWarnLineBrush" Color="#F2C26B" />
           <SolidColorBrush x:Key="HdWarnTextBrush" Color="#6B3D00" />
-          <SolidColorBrush x:Key="HdRequiredBrush" Color="#D70015" />
           <SolidColorBrush x:Key="HdProblemBrush" Color="#C42B1C" />
-          <SolidColorBrush x:Key="HdStarBrush" Color="#F59F00" />
           <SolidColorBrush x:Key="HdChipBrush" Color="#EEF3FC" />
           <SolidColorBrush x:Key="HdChipTextBrush" Color="#3B5BDB" />
           <BoxShadows x:Key="HdFocusRing">0 0 0 3 #6622A2E0</BoxShadows>
-          <!-- Fluent's own, set to them (polish spec §4.3). -->
-          <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+          <!-- Fluent's own, set to them (polish spec §4.3): a token by name where there is one, so it follows the web apps'. -->
+          <StaticResource x:Key="ButtonBackground" ResourceKey="HdButtonSecondaryBrush" />
           <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F2F2F4" />
           <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E5E5EA" />
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#C7C7CC" />
+          <StaticResource x:Key="ButtonBorderBrush" ResourceKey="HdButtonSecondaryLineBrush" />
           <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#AEAEB2" />
           <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="ButtonForeground" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="AccentButtonBackground" Color="#0C69C0" />
+          <StaticResource x:Key="ButtonForeground" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="AccentButtonBackground" ResourceKey="HdAccentFillBrush" />
           <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#0B5FAE" />
           <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#0A5499" />
           <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#800C69C0" />
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
+          <StaticResource x:Key="AccentButtonForeground" ResourceKey="HdAccentOnFillBrush" />
+          <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="HdAccentOnFillBrush" />
+          <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="HdAccentOnFillBrush" />
           <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#CCFFFFFF" />
-          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#C7C7CC" />
+          <StaticResource x:Key="TextControlBackground" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="TextControlBorderBrush" ResourceKey="HdFieldLineBrush" />
           <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#0C69C0" />
-          <SolidColorBrush x:Key="TextControlForeground" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8E8E93" />
-          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+          <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="HdAccentFillBrush" />
+          <StaticResource x:Key="TextControlForeground" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="HdTextMutedBrush" />
+          <StaticResource x:Key="ComboBoxBackground" ResourceKey="HdButtonSecondaryBrush" />
           <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F2F2F4" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#C7C7CC" />
+          <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="HdButtonSecondaryLineBrush" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#6E6E73" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#0C69C0" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#0C69C0" />
+          <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="HdTextSecondaryBrush" />
+          <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="HdAccentFillBrush" />
+          <StaticResource x:Key="CheckBoxCheckBackgroundStrokeChecked" ResourceKey="HdAccentFillBrush" />
           <!-- The date picker's field, as a text box's; its glyph Secondary. TextForeground is the "Choose a date" text. -->
-          <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPressed" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackgroundFocused" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#C7C7CC" />
+          <StaticResource x:Key="CalendarDatePickerBackground" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackgroundPointerOver" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackgroundPressed" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackgroundFocused" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBorderBrush" ResourceKey="HdFieldLineBrush" />
           <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#AEAEB2" />
           <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPressed" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="CalendarDatePickerForeground" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="CalendarDatePickerTextForeground" Color="#8E8E93" />
-          <SolidColorBrush x:Key="CalendarDatePickerTextForegroundSelected" Color="#1D1D1F" />
-          <SolidColorBrush x:Key="CalendarDatePickerCalendarGlyphForeground" Color="#6E6E73" />
+          <StaticResource x:Key="CalendarDatePickerForeground" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="CalendarDatePickerTextForeground" ResourceKey="HdTextMutedBrush" />
+          <StaticResource x:Key="CalendarDatePickerTextForegroundSelected" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="CalendarDatePickerCalendarGlyphForeground" ResourceKey="HdTextSecondaryBrush" />
           <!-- Links are Accent text, not the accent (polish spec §4.1); a disabled one is Muted. -->
-          <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#0C69C0" />
-          <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#0C69C0" />
-          <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#0C69C0" />
-          <SolidColorBrush x:Key="HyperlinkButtonForegroundDisabled" Color="#8E8E93" />
+          <StaticResource x:Key="HyperlinkButtonForeground" ResourceKey="HdAccentTextBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundPointerOver" ResourceKey="HdAccentTextBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundPressed" ResourceKey="HdAccentTextBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundDisabled" ResourceKey="HdTextMutedBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="HdWindowBrush" Color="#1E1E1E" />
-          <SolidColorBrush x:Key="HdBarBrush" Color="#2A2A2C" />
-          <SolidColorBrush x:Key="HdSidebarBrush" Color="#262628" />
           <SolidColorBrush x:Key="HdGroupedBrush" Color="#1E1E1E" />
           <SolidColorBrush x:Key="HdGroupBrush" Color="#2A2A2C" />
-          <SolidColorBrush x:Key="HdLineBrush" Color="#38383A" />
-          <SolidColorBrush x:Key="HdAltRowBrush" Color="#232325" />
-          <SolidColorBrush x:Key="HdPillBrush" Color="#3A3A3C" />
           <SolidColorBrush x:Key="HdSegmentBrush" Color="#636366" />
-          <SolidColorBrush x:Key="HdInactiveSelectionBrush" Color="#464646" />
-          <SolidColorBrush x:Key="HdTextBrush" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="HdSecondaryBrush" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="HdMutedBrush" Color="#8E8E93" />
-          <SolidColorBrush x:Key="HdAccentBrush" Color="#1A74C4" />
-          <SolidColorBrush x:Key="HdAccentTextBrush" Color="#5CB3F0" />
-          <SolidColorBrush x:Key="HdOnAccentBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="HdFieldBrush" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="HdFieldLineBrush" Color="#48484A" />
-          <SolidColorBrush x:Key="HdYoursBrush" Color="#69DB7C" />
           <SolidColorBrush x:Key="HdOnBrush" Color="#30D158" />
           <SolidColorBrush x:Key="HdOffBrush" Color="#8E8E93" />
-          <SolidColorBrush x:Key="HdTheirsBrush" Color="#FF8A80" />
-          <SolidColorBrush x:Key="HdCautionBrush" Color="#F5A623" />
-          <SolidColorBrush x:Key="HdCautionTextBrush" Color="#F5A623" />
           <SolidColorBrush x:Key="HdWarnBrush" Color="#3B2A14" />
           <SolidColorBrush x:Key="HdWarnLineBrush" Color="#A0611B" />
           <SolidColorBrush x:Key="HdWarnTextBrush" Color="#FFD8A8" />
-          <SolidColorBrush x:Key="HdRequiredBrush" Color="#FF6961" />
           <SolidColorBrush x:Key="HdProblemBrush" Color="#FF6961" />
-          <SolidColorBrush x:Key="HdStarBrush" Color="#FCC419" />
           <SolidColorBrush x:Key="HdChipBrush" Color="#23314F" />
           <SolidColorBrush x:Key="HdChipTextBrush" Color="#91A7FF" />
           <BoxShadows x:Key="HdFocusRing">0 0 0 3 #6622A2E0</BoxShadows>
-          <SolidColorBrush x:Key="ButtonBackground" Color="#4A4A4D" />
+          <StaticResource x:Key="ButtonBackground" ResourceKey="HdButtonSecondaryBrush" />
           <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#545457" />
           <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#5E5E62" />
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#4A4A4D" />
+          <StaticResource x:Key="ButtonBorderBrush" ResourceKey="HdButtonSecondaryLineBrush" />
           <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#545457" />
           <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5E5E62" />
-          <SolidColorBrush x:Key="ButtonForeground" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="AccentButtonBackground" Color="#1A74C4" />
+          <StaticResource x:Key="ButtonForeground" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="AccentButtonBackground" ResourceKey="HdAccentFillBrush" />
           <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1F7BCC" />
           <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#2383D6" />
           <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#801A74C4" />
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
+          <StaticResource x:Key="AccentButtonForeground" ResourceKey="HdAccentOnFillBrush" />
+          <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="HdAccentOnFillBrush" />
+          <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="HdAccentOnFillBrush" />
           <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#CCFFFFFF" />
-          <SolidColorBrush x:Key="TextControlBackground" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#48484A" />
+          <StaticResource x:Key="TextControlBackground" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="TextControlBorderBrush" ResourceKey="HdFieldLineBrush" />
           <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#5A5A5E" />
-          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#1A74C4" />
-          <SolidColorBrush x:Key="TextControlForeground" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8E8E93" />
-          <SolidColorBrush x:Key="ComboBoxBackground" Color="#4A4A4D" />
+          <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="HdAccentFillBrush" />
+          <StaticResource x:Key="TextControlForeground" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="HdTextMutedBrush" />
+          <StaticResource x:Key="ComboBoxBackground" ResourceKey="HdButtonSecondaryBrush" />
           <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#545457" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#4A4A4D" />
+          <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="HdButtonSecondaryLineBrush" />
           <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#545457" />
-          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#1A74C4" />
-          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#1A74C4" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackground" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPointerOver" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackgroundPressed" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="CalendarDatePickerBackgroundFocused" Color="#2C2C2E" />
-          <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#48484A" />
+          <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="HdTextSecondaryBrush" />
+          <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="HdAccentFillBrush" />
+          <StaticResource x:Key="CheckBoxCheckBackgroundStrokeChecked" ResourceKey="HdAccentFillBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackground" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackgroundPointerOver" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackgroundPressed" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBackgroundFocused" ResourceKey="HdFieldBrush" />
+          <StaticResource x:Key="CalendarDatePickerBorderBrush" ResourceKey="HdFieldLineBrush" />
           <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#5A5A5E" />
           <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPressed" Color="#5A5A5E" />
-          <SolidColorBrush x:Key="CalendarDatePickerForeground" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="CalendarDatePickerTextForeground" Color="#8E8E93" />
-          <SolidColorBrush x:Key="CalendarDatePickerTextForegroundSelected" Color="#F2F2F7" />
-          <SolidColorBrush x:Key="CalendarDatePickerCalendarGlyphForeground" Color="#AEAEB2" />
-          <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#5CB3F0" />
-          <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#5CB3F0" />
-          <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#5CB3F0" />
-          <SolidColorBrush x:Key="HyperlinkButtonForegroundDisabled" Color="#8E8E93" />
+          <StaticResource x:Key="CalendarDatePickerForeground" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="CalendarDatePickerTextForeground" ResourceKey="HdTextMutedBrush" />
+          <StaticResource x:Key="CalendarDatePickerTextForegroundSelected" ResourceKey="HdTextBrush" />
+          <StaticResource x:Key="CalendarDatePickerCalendarGlyphForeground" ResourceKey="HdTextSecondaryBrush" />
+          <StaticResource x:Key="HyperlinkButtonForeground" ResourceKey="HdAccentTextBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundPointerOver" ResourceKey="HdAccentTextBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundPressed" ResourceKey="HdAccentTextBrush" />
+          <StaticResource x:Key="HyperlinkButtonForegroundDisabled" ResourceKey="HdTextMutedBrush" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
-      <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+      <StaticResource x:Key="ControlCornerRadius" ResourceKey="HdRadius" />
       <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
       <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
     </ResourceDictionary>
@@ -313,11 +273,11 @@
 
   <!-- Text (polish spec §4.2). "muted" is Secondary, as the windows use it for text people read (call 8). -->
   <Style Selector="TextBlock.muted">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
   </Style>
   <!-- A Run too: a matter's client after it in a list row (owner, 2026-10-28). -->
   <Style Selector="TextBlock.label, Run.label">
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
     <Setter Property="TextElement.FontSize" Value="11" />
   </Style>
   <Style Selector="TextBlock.heading, TextBlock.headline">
@@ -329,17 +289,17 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="TextBlock.column">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
     <Setter Property="FontSize" Value="11" />
   </Style>
   <Style Selector="TextBlock.group-header">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Margin" Value="4,14,4,5" />
   </Style>
   <Style Selector="TextBlock.footnote">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="4,5,4,0" />
@@ -407,13 +367,13 @@
 
   <!-- Icons (polish spec §4.4). -->
   <Style Selector="local|IconView.row-icon">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
   </Style>
   <Style Selector="local|IconView.folder">
     <Setter Property="Foreground" Value="{DynamicResource HdAccentTextBrush}" />
   </Style>
   <Style Selector="local|IconView.star">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
   </Style>
   <Style Selector="local|IconView.star.on">
     <Setter Property="Foreground" Value="{DynamicResource HdStarBrush}" />
@@ -437,7 +397,7 @@
     <Setter Property="Foreground" Value="{DynamicResource HdYoursBrush}" />
   </Style>
 
-  <!-- The lists: alternating rows; the Mac's selection, grey when the list isn't focused (polish spec §4.3). -->
+  <!-- The lists: alternating rows; the Mac's selection, the web apps' pale blue when the list isn't focused (polish spec §4.3). -->
   <Style Selector="ListBox.rows, ListBox.places, ListBox.versions, ListBox.segmented">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -447,23 +407,23 @@
     <Setter Property="MinHeight" Value="24" />
   </Style>
   <Style Selector="ListBox.rows ListBoxItem:nth-child(2n)">
-    <Setter Property="Background" Value="{DynamicResource HdAltRowBrush}" />
+    <Setter Property="Background" Value="{DynamicResource HdRowAltBrush}" />
   </Style>
   <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource HdInactiveSelectionBrush}" />
+    <Setter Property="Background" Value="{DynamicResource HdSelectionInactiveBrush}" />
   </Style>
   <Style Selector="ListBox.rows:focus-within ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows:focus-within ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource HdAccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource HdAccentFillBrush}" />
   </Style>
   <Style Selector="ListBox.rows:focus-within ListBoxItem:selected TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource HdOnAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdAccentOnFillBrush}" />
   </Style>
   <!-- A matter's client sets its own colour, so it needs saying too. -->
   <Style Selector="ListBox.rows:focus-within ListBoxItem:selected Run.label">
-    <Setter Property="Foreground" Value="{DynamicResource HdOnAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdAccentOnFillBrush}" />
   </Style>
   <Style Selector="ListBox.rows:focus-within ListBoxItem:selected local|IconView">
-    <Setter Property="Foreground" Value="{DynamicResource HdOnAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdAccentOnFillBrush}" />
   </Style>
 
   <!-- The places: Finder's sidebar, a pill for the one shown (polish spec §6.2). -->
@@ -487,7 +447,7 @@
   <Style Selector="ListBox.places ListBoxItem.group TextBlock">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
   </Style>
 
   <!-- Versions: the pill, as the places (polish spec §6.2). -->
@@ -518,7 +478,7 @@
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
-  <!-- Text on a grey selection is the Text colour, whatever class it has: Secondary, and Yours green, fall below AA on the
+  <!-- Text on a pale selection is the Text colour, whatever class it has: Secondary, and Yours green, fall below AA on the
        pill and on the inactive selection. Icons keep their own colours. A focused list's accent selection is not here:
        its white text rule above stays. These come after the class rules, so they win over them. -->
   <Style Selector="ListBox.places ListBoxItem:selected TextBlock, ListBox.versions ListBoxItem:selected TextBlock, ListBox.rows:not(:focus-within) ListBoxItem:selected TextBlock">
@@ -539,11 +499,11 @@
     <Setter Property="Foreground" Value="{DynamicResource HdTextBrush}" />
   </Style>
   <Style Selector="Button.tool:disabled local|IconView">
-    <Setter Property="Foreground" Value="{DynamicResource HdMutedBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextMutedBrush}" />
   </Style>
   <!-- A star in a tool button keeps its own colours: Avalonia has no specificity, so these come after the two rules above. -->
   <Style Selector="Button.tool local|IconView.star">
-    <Setter Property="Foreground" Value="{DynamicResource HdSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
   </Style>
   <Style Selector="Button.tool local|IconView.star.on">
     <Setter Property="Foreground" Value="{DynamicResource HdStarBrush}" />

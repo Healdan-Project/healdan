@@ -47,8 +47,13 @@ for every app.
   (`LSUIElement`), and is in the Dock and ⌘Tab only while one of its windows is open (`MacPlatform.ShowInDock`), with
   its own app menu (`AppMenu`; Avalonia's default items are off). It hands the focus back once the last window
   closes. Each window waiting for an answer has a line in the menu bar icon's menu (`OpenWindows.WaitingWindows`).
-  - **The look** (polish spec, `docs/superpowers/specs/2026-10-27-helper-ui-polish-design.md`): the tokens and
-    control styles are in `Windows/HelperStyles.axaml`, over Fluent. The icons are Tabler's, in
+  - **The look** (polish spec, `docs/superpowers/specs/2026-10-27-helper-ui-polish-design.md`): the control
+    styles are in `Windows/HelperStyles.axaml`, over Fluent. The colours are the web apps' tokens, in
+    `Windows/HelperTokens.axaml`, which `python3 clients/helper/tools/write-helper-tokens.py` writes from
+    `healdan-web/web/packages/ui/src/tokens.css`: each token under its own name, `--hd-text-secondary` as
+    `HdTextSecondaryBrush` (`TokensTests` fails until it's run). The few colours the web apps have no token for stay
+    in `HelperStyles.axaml`. The web apps' spacing, type sizes, weights and radii are in the file too, though the
+    windows keep the Mac's control sizes. The icons are Tabler's, in
     `Windows/HelperIcons.axaml`, which `python3 clients/icons/write-helper-icons.py` writes from
     `clients/icons/tabler/` (`IconsTests` fails until it's run, and until a new icon is in its `SpecNames`). The menu
     bar icon is drawn at run time from `HealdanMark`'s shapes (`Tray/TrayIcons.cs`).
@@ -904,6 +909,9 @@ Release builds have none of the variables. For links, notifications and the exte
 - **`IconsTests`** fail when `Windows/HelperIcons.axaml` and the SVGs in `clients/icons/tabler/` draw different
   shapes, or when the SVGs aren't the spec's list, `SpecNames`. After adding or changing an icon, run
   `python3 clients/icons/write-helper-icons.py`, and add a new one to `SpecNames`.
+- **`TokensTests`** fail when `Windows/HelperTokens.axaml` and the web apps' `tokens.css` differ, in either theme.
+  After a token changes, run `python3 clients/helper/tools/write-helper-tokens.py`. `HelperTokensTests` checks that
+  the styles find the tokens, and that each of Fluent's colours `HelperStyles.axaml` names a token for follows it.
 - **`AttentionTests`** pin when the menu bar icon shows its dot, and the reason its tooltip gives.
 - **Dates and times** follow the computer's region (`CultureInfo.CurrentCulture`, which .NET reads from macOS), so a
   test of `When`, `DocumentDetails`, `Browser` or `Warnings` names its culture as it names its time zone, en-GB or

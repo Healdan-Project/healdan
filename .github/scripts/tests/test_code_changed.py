@@ -98,6 +98,14 @@ class CodeChangedTest(unittest.TestCase):
         self.change("healdan-api/src/main/resources/healdan/api/openapi.yaml")
         self.assertEqual(["code=true", "clients=true"], self.outputs())
 
+    def test_the_web_apps_tokens_run_the_clients(self):
+        # The helper's TokensTests read tokens.css, so a web change to it must run them (#383)
+        self.change("healdan-web/web/packages/ui/src/tokens.css")
+        self.assertEqual(["code=true", "clients=true"], self.outputs())
+        self.assertEqual("web=true", self.web())
+        self.change("healdan-web/web/packages/ui/src/icons.module.css")
+        self.assertEqual(["code=true", "clients=false"], self.outputs())
+
     def test_other_api_files_dont_run_the_clients(self):
         self.change("healdan-api/src/main/java/com/logicaldoc/healdan/api/ApiServlet.java",
                     "healdan-api/src/main/resources/healdan/api/other.yaml")
