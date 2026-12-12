@@ -36,9 +36,6 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageOverview;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStoreBackend;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.storage.SecretKeyMissingProblem;
@@ -153,7 +150,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals("one storage port", 1, ports.size());
 		StorageAdministration port = ports.get(0);
 
-		GUIStorageOverview gui = admin.overview();
+		OverviewState gui = admin.overview();
 		StorageOverview overview = port.overview();
 		assertTrue(overview.on());
 
@@ -182,14 +179,14 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertTrue(s3.encrypted());
 		assertEquals(0, s3.files());
 		// The tab has it failing, unreachable
-		GUIStorageBackend cloudGui = HealdanStorageServiceTest.find(gui, cloud.id());
+		BackendState cloudGui = StorageAdminTest.find(gui, cloud.id());
 		assertEquals("failing", cloudGui.getStatus());
 		assertTrue(cloudGui.isUnreachable());
 		assertEquals(BackendInfo.UNREACHABLE, s3.status());
 		// Without truncation
 		assertEquals(Instant.parse("2026-11-19T10:15:30.123456Z"), s3.keyLastShown());
 
-		GUIStorageBackend refusedGui = HealdanStorageServiceTest.find(gui, refused.id());
+		BackendState refusedGui = StorageAdminTest.find(gui, refused.id());
 		assertEquals("failing", refusedGui.getStatus());
 		assertFalse(refusedGui.isUnreachable());
 		assertEquals(BackendInfo.FAILING, backend(overview, refused.id()).status());
@@ -249,8 +246,8 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 	/** P3-R20: an S3 row with no bucket shows its prefix and endpoint, never "null/" */
 	@Test
 	public void testWhereWithoutABucket() {
-		GUIStorageBackend gui = new GUIStorageBackend();
-		gui.setKind(GUIStorageBackend.S3);
+		BackendState gui = new BackendState();
+		gui.setKind(StorageBackend.S3);
 		gui.setEndpoint("https://s3.example.test:9000");
 		gui.setPrefix("odd/");
 		assertEquals("odd/ at https://s3.example.test:9000", StorageAdministrationImpl.where(gui));
@@ -333,7 +330,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals(detail.name(), read.name());
 		assertEquals(detail.path(), read.path());
 		assertEquals(BackendInfo.OK, read.status());
-		assertMatches(HealdanStorageServiceTest.find(admin.overview(), id), read);
+		assertMatches(StorageAdminTest.find(admin.overview(), id), read);
 		assertTrue(port.backend(999_999L).isEmpty());
 		assertEquals(1, events().size());
 
@@ -1017,7 +1014,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 	}
 
 	/** The detail's fields as the tab's backend has them */
-	private static void assertMatches(GUIStorageBackend gui, BackendDetail detail) {
+	private static void assertMatches(BackendState gui, BackendDetail detail) {
 		String at = "backend " + gui.getId();
 		assertEquals(at, gui.getId(), detail.id());
 		assertEquals(at, gui.getName(), detail.name());
@@ -1044,7 +1041,7 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertNotNull(at, detail.stores());
 	}
 
-	private static void assertMatches(GUIStorageBackend gui, BackendInfo info) {
+	private static void assertMatches(BackendState gui, BackendInfo info) {
 		String at = "backend " + gui.getId();
 		assertEquals(at, gui.getId(), info.id());
 		assertEquals(at, gui.getName(), info.name());
@@ -1062,17 +1059,17 @@ public class StorageAdministrationImplTest extends AbstractStorageTestCase {
 		assertEquals(at, instant(gui.getKeyShown()), info.keyLastShown());
 	}
 
-	private static void assertMatches(GUIStoreBackend gui, StoreBackendInfo info) {
-		String at = "Store " + gui.getStoreId();
-		assertEquals(at, gui.getStoreId(), info.storeId());
-		assertEquals(at, gui.getName(), info.storeName());
-		assertEquals(at, gui.getBackendId(), info.backendId());
-		assertEquals(at, gui.getBackendName(), info.backendName());
-		assertEquals(at, gui.getWaiting(), info.waiting());
-		assertEquals(at, gui.getWaitingSize(), info.waitingBytes());
-		assertEquals(at, gui.getStuck(), info.stuck());
-		assertEquals(at, gui.getFiles(), info.files());
-		assertEquals(at, gui.getSize(), info.bytes());
+	private static void assertMatches(StoreBackendInfo gui, StoreBackendInfo info) {
+		String at = "Store " + gui.storeId();
+		assertEquals(at, gui.storeId(), info.storeId());
+		assertEquals(at, gui.storeName(), info.storeName());
+		assertEquals(at, gui.backendId(), info.backendId());
+		assertEquals(at, gui.backendName(), info.backendName());
+		assertEquals(at, gui.waiting(), info.waiting());
+		assertEquals(at, gui.waitingBytes(), info.waitingBytes());
+		assertEquals(at, gui.stuck(), info.stuck());
+		assertEquals(at, gui.files(), info.files());
+		assertEquals(at, gui.bytes(), info.bytes());
 	}
 
 	/** The records' own text holds every field, the lists' included */

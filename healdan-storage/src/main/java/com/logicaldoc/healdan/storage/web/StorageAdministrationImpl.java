@@ -32,11 +32,6 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageEvent;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageOverview;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStoreBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStuckFile;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.admin.AdminArea;
 import com.logicaldoc.healdan.admin.AdminEvent;
@@ -163,7 +158,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 
 	@Override
 	public StorageOverview overview() throws PersistenceException {
-		GUIStorageOverview gui = admin.overview();
+		OverviewState gui = admin.overview();
 		StorageSettingsInfo settings = new StorageSettingsInfo(gui.getHoldDays(), gui.getCacheGb(),
 				gui.getTransfers());
 		// The tab shows nothing else while CE keeps its files in its own store
@@ -171,19 +166,13 @@ public class StorageAdministrationImpl implements StorageAdministration {
 			return new StorageOverview(false, List.of(), List.of(), settings, 0, 0, 0);
 
 		List<BackendInfo> backends = new ArrayList<>();
-		for (GUIStorageBackend backend : gui.getBackends())
+		for (BackendState backend : gui.getBackends())
 			backends.add(new BackendInfo(backend.getId(), backend.getName(), backend.getKind(), where(backend),
 					encrypted(backend), backend.getFiles(), backend.getSize(), status(backend),
 					instant(backend.getKeyShown())));
 
-		List<StoreBackendInfo> stores = new ArrayList<>();
-		for (GUIStoreBackend store : gui.getStores())
-			stores.add(new StoreBackendInfo(store.getStoreId(), store.getName(), store.getBackendId(),
-					store.getBackendName(), store.getWaiting(), store.getWaitingSize(), store.getStuck(),
-					store.getFiles(), store.getSize()));
-
-		return new StorageOverview(true, backends, stores, settings, gui.getOtherWaiting(), gui.getOtherWaitingSize(),
-				gui.getOtherStuck());
+		return new StorageOverview(true, backends, List.of(gui.getStores()), settings, gui.getOtherWaiting(),
+				gui.getOtherWaitingSize(), gui.getOtherStuck());
 	}
 
 	@Override
@@ -200,11 +189,11 @@ public class StorageAdministrationImpl implements StorageAdministration {
 
 	@Override
 	public Optional<BackendDetail> backend(long id) throws PersistenceException {
-		GUIStorageOverview gui = admin.overview();
+		OverviewState gui = admin.overview();
 		// As the overview: nothing to show while CE keeps its files in its own store
 		if (!gui.isOn())
 			return Optional.empty();
-		for (GUIStorageBackend backend : gui.getBackends())
+		for (BackendState backend : gui.getBackends())
 			if (backend.getId() == id)
 				return Optional.of(detail(backend, storesOn(gui, id), storesInTrash(id)));
 		return Optional.empty();
@@ -212,12 +201,12 @@ public class StorageAdministrationImpl implements StorageAdministration {
 
 	@Override
 	public BackendList backends() throws PersistenceException {
-		GUIStorageOverview gui = admin.overview();
+		OverviewState gui = admin.overview();
 		if (!gui.isOn())
 			return new BackendList(false, List.of(), 0, 0, 0);
 		List<BackendDetail> details = new ArrayList<>();
 		Map<Long, List<String>> inTrash = storesInTrash();
-		for (GUIStorageBackend backend : gui.getBackends())
+		for (BackendState backend : gui.getBackends())
 			details.add(detail(backend, storesOn(gui, backend.getId()),
 					inTrash.getOrDefault(backend.getId(), List.of())));
 		return new BackendList(true, details, gui.getOtherWaiting(), gui.getOtherWaitingSize(), gui.getOtherStuck());
@@ -233,15 +222,15 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	 * @return the names of the Stores the tab's overview has on the backend, by name: not the Templates Store, which
 	 *         the tab lists among the workspaces, on Original, as it holds templates, not files
 	 */
-	private static List<String> storesOn(GUIStorageOverview gui, long id) {
+	private static List<String> storesOn(OverviewState gui, long id) {
 		Long templates = HealdanSettings.get().templatesStoreId();
 		return Arrays.stream(gui.getStores())
-				.filter(store -> store.getBackendId() == id && !Long.valueOf(store.getStoreId()).equals(templates))
-				.map(GUIStoreBackend::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+				.filter(store -> store.backendId() == id && !Long.valueOf(store.storeId()).equals(templates))
+				.map(StoreBackendInfo::storeName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
 	}
 
 	/**
-	 * @return the names of the Stores on the backend, by name, as {@link #storesOn(GUIStorageOverview, long)} gives
+	 * @return the names of the Stores on the backend, by name, as {@link #storesOn(OverviewState, long)} gives
 	 *         them, read from the Stores' backends without the overview's counts: a Store with none of its own is on
 	 *         Original
 	 */
@@ -297,7 +286,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	@Override
 	public List<String> testNew(long id, BackendDraft draft, String secret) throws PersistenceException {
 		requireOn();
-		return admin.testNew(gui(id, draft, false), secret);
+		return admin.testNew(state(id, draft, false), secret);
 	}
 
 	@Override
@@ -309,7 +298,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	@Override
 	public List<KeyEvent> keyEvents(long id) throws PersistenceException {
 		List<KeyEvent> list = new ArrayList<>();
-		for (GUIStorageEvent event : admin.keyEvents(id))
+		for (KeyEventState event : admin.keyEvents(id))
 			list.add(new KeyEvent(keyEvent(event.getEvent()), instant(event.getDate()), event.getUserId(),
 					event.getUserName()));
 		return list;
@@ -323,11 +312,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 
 	@Override
 	public List<StuckFile> stuck(long storeId) throws PersistenceException {
-		List<StuckFile> list = new ArrayList<>();
-		for (GUIStuckFile file : admin.stuck(storeId))
-			list.add(new StuckFile(file.getDocId(), file.getFileName(), file.getResource(), file.getAttempts(),
-					file.getLastError()));
-		return list;
+		return admin.stuck(storeId);
 	}
 
 	// Writing, each recorded once it has succeeded
@@ -336,7 +321,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	public AddedBackend add(BackendDraft draft, String secret, boolean newKey, User by) throws PersistenceException {
 		requireAdmin(by);
 		requireOn();
-		GUIStorageBackend added = sealing(() -> admin.add(gui(0, draft, newKey), secret, by));
+		BackendState added = sealing(() -> admin.add(state(0, draft, newKey), secret, by));
 		long id = added.getId();
 		events.recordAfter(new AdminEvent(AdminArea.STORAGE, "backend.added", BACKEND, id, added.getName(),
 				Settings.of(added).added()), by);
@@ -360,7 +345,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 			refuseMoveWhileInTrash(row, draft, secret, newKey);
 		// A snapshot: the row may be the instance the save goes on to change
 		Settings before = row != null ? Settings.of(row) : null;
-		GUIStorageBackend saved = sealing(() -> admin.save(gui(id, draft, newKey), secret, by));
+		BackendState saved = sealing(() -> admin.save(state(id, draft, newKey), secret, by));
 		if (before != null) {
 			StorageBackend stored = backends.findById(id);
 			// Removed straight after its save, the answer says what was saved
@@ -397,7 +382,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 			return;
 		Draft typed;
 		try {
-			typed = BackendDrafts.draft(gui(row.getId(), draft, newKey), secret, row);
+			typed = BackendDrafts.draft(state(row.getId(), draft, newKey), secret, row);
 		} catch (HealdanRuleException e) {
 			return;
 		}
@@ -620,7 +605,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 					row.getAccessKey(), row.isEncryptedOn(), row.getSecret());
 		}
 
-		static Settings of(GUIStorageBackend gui) {
+		static Settings of(BackendState gui) {
 			return new Settings(gui.getName(), gui.getKind(), gui.getPath(), gui.getEndpoint(), gui.getRegion(),
 					gui.getBucket(), gui.getPrefix(), gui.isPathStyle(), gui.getAccessKey(),
 					StorageAdministrationImpl.encrypted(gui), null);
@@ -695,24 +680,24 @@ public class StorageAdministrationImpl implements StorageAdministration {
 
 	// The records
 
-	/** @return the tab's form, as the port's draft fills it; null for none, which the tab's service refuses */
-	static GUIStorageBackend gui(long id, BackendDraft draft, boolean newKey) {
+	/** @return the tab's form, as the port's draft fills it; null for none, which {@link StorageAdmin} refuses */
+	static BackendState state(long id, BackendDraft draft, boolean newKey) {
 		if (draft == null)
 			return null;
-		GUIStorageBackend gui = new GUIStorageBackend();
-		gui.setId(id);
-		gui.setKind(draft.kind());
-		gui.setName(draft.name());
-		gui.setPath(draft.path());
-		gui.setEndpoint(draft.endpoint());
-		gui.setRegion(draft.region());
-		gui.setBucket(draft.bucket());
-		gui.setPrefix(draft.prefix());
-		gui.setPathStyle(draft.pathStyle());
-		gui.setAccessKey(draft.accessKey());
-		gui.setEncrypted(draft.encrypted());
-		gui.setNewKey(newKey);
-		return gui;
+		BackendState state = new BackendState();
+		state.setId(id);
+		state.setKind(draft.kind());
+		state.setName(draft.name());
+		state.setPath(draft.path());
+		state.setEndpoint(draft.endpoint());
+		state.setRegion(draft.region());
+		state.setBucket(draft.bucket());
+		state.setPrefix(draft.prefix());
+		state.setPathStyle(draft.pathStyle());
+		state.setAccessKey(draft.accessKey());
+		state.setEncrypted(draft.encrypted());
+		state.setNewKey(newKey);
+		return state;
 	}
 
 	/**
@@ -720,7 +705,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	 * @param storesInTrash the names of the Stores in the Trash on it
 	 * @return what the edit form shows of the tab's backend: never its recovery key, which the add answers beside it
 	 */
-	static BackendDetail detail(GUIStorageBackend backend, List<String> stores, List<String> storesInTrash) {
+	static BackendDetail detail(BackendState backend, List<String> stores, List<String> storesInTrash) {
 		return new BackendDetail(backend.getId(), backend.getName(), backend.getKind(), backend.isOriginal(),
 				backend.getPath(), backend.isS3() ? endpoint(backend.getEndpoint()) : null, backend.getRegion(),
 				backend.getBucket(), backend.getPrefix(), backend.isPathStyle(), backend.getAccessKey(),
@@ -743,7 +728,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	 * @return the tab's status, but {@link BackendInfo#UNREACHABLE} for a backend failing because it can't be reached,
 	 *         an outage, apart from one {@link BackendInfo#FAILING} for any other reason
 	 */
-	static String status(GUIStorageBackend backend) {
+	static String status(BackendState backend) {
 		if (BackendInfo.FAILING.equals(backend.getStatus()) && backend.isUnreachable())
 			return BackendInfo.UNREACHABLE;
 		return backend.getStatus();
@@ -754,7 +739,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	 *         the endpoint's scheme, host and port alone; what it lacks left out, a bucket or an endpoint that can't be
 	 *         read among them
 	 */
-	static String where(GUIStorageBackend backend) {
+	static String where(BackendState backend) {
 		if (!backend.isS3())
 			return backend.getPath();
 		String place = (StringUtils.isNotBlank(backend.getBucket()) ? backend.getBucket() + "/" : "")
@@ -784,7 +769,7 @@ public class StorageAdministrationImpl implements StorageAdministration {
 	}
 
 	/** @return whether its files are encrypted: as the tab reads it, the kind's default when unset */
-	private static boolean encrypted(GUIStorageBackend backend) {
+	private static boolean encrypted(BackendState backend) {
 		return backend.getEncrypted() != null ? backend.getEncrypted() : backend.isS3();
 	}
 

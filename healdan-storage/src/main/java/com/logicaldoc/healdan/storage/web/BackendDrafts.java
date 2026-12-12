@@ -16,7 +16,6 @@ import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
 import com.logicaldoc.healdan.HealdanRuleException;
 import com.logicaldoc.healdan.storage.Backends;
 import com.logicaldoc.healdan.storage.ReadCache;
@@ -118,7 +117,7 @@ final class BackendDrafts {
 	 * @return the settings, each checked: S3's against the endpoint rule (Global Constraints)
 	 * @throws HealdanRuleException saying what is refused
 	 */
-	static Draft draft(GUIStorageBackend backend, String secret, StorageBackend existing) throws HealdanRuleException {
+	static Draft draft(BackendState backend, String secret, StorageBackend existing) throws HealdanRuleException {
 		String kind = StringUtils.strip(backend.getKind());
 		if (!StorageBackend.LOCAL.equals(kind) && !StorageBackend.S3.equals(kind))
 			throw refuse("Choose the kind of backend: a local folder or S3.");
@@ -183,7 +182,7 @@ final class BackendDrafts {
 	}
 
 	/** @return an S3 backend's place, checked as {@link S3Backend} checks it when it is built */
-	private static S3Settings s3Settings(GUIStorageBackend backend) throws HealdanRuleException {
+	private static S3Settings s3Settings(BackendState backend) throws HealdanRuleException {
 		String endpoint = text(backend.getEndpoint(), "endpoint", MAX_ENDPOINT);
 		String region = text(backend.getRegion(), "region", MAX_REGION);
 		String bucket = text(backend.getBucket(), "bucket", MAX_BUCKET);

@@ -6,8 +6,6 @@ package com.logicaldoc.healdan.storage.web;
 import static com.logicaldoc.healdan.storage.StorageFixtures.freshFolder;
 import static com.logicaldoc.healdan.storage.StorageFixtures.jdbc;
 import static com.logicaldoc.healdan.storage.StorageFixtures.row;
-import static com.logicaldoc.healdan.storage.web.HealdanStorageServiceTest.find;
-import static com.logicaldoc.healdan.storage.web.HealdanStorageServiceTest.local;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -52,15 +50,10 @@ import org.junit.function.ThrowingRunnable;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.folder.Folder;
-import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStorageOverview;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStoreBackend;
-import com.logicaldoc.gui.frontend.client.healdan.beans.GUIStuckFile;
-import com.logicaldoc.gui.frontend.client.healdan.services.SecretKeyMissingException;
 import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.storage.StorageRecords.StoreBackendInfo;
+import com.logicaldoc.healdan.admin.storage.StorageRecords.StuckFile;
 import com.logicaldoc.healdan.signin.SecretBox;
 import com.logicaldoc.healdan.storage.AbstractStorageTestCase;
 import com.logicaldoc.healdan.storage.BackendHealth;
@@ -135,9 +128,9 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	}
 
 	/** An S3 backend on the fake, as the tab's form fills it in */
-	private GUIStorageBackend s3(String name, String prefix) {
-		GUIStorageBackend backend = new GUIStorageBackend();
-		backend.setKind(GUIStorageBackend.S3);
+	private BackendState s3(String name, String prefix) {
+		BackendState backend = new BackendState();
+		backend.setKind(StorageBackend.S3);
 		backend.setName(name);
 		backend.setEndpoint(fake.endpoint().toString());
 		backend.setRegion(FakeS3.REGION);
@@ -147,6 +140,21 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		backend.setAccessKey(FakeS3.ACCESS_KEY);
 		backend.setEncrypted(false);
 		return backend;
+	}
+
+	/** A local folder, as the tab's form fills it in */
+	static BackendState local(String name, Path path, Boolean encrypted) {
+		BackendState backend = new BackendState();
+		backend.setKind(StorageBackend.LOCAL);
+		backend.setName(name);
+		backend.setPath(path.toString());
+		backend.setEncrypted(encrypted);
+		return backend;
+	}
+
+	static BackendState find(OverviewState overview, long id) {
+		return Arrays.stream(overview.getBackends()).filter(b -> b.getId() == id).findFirst()
+				.orElseThrow(() -> new AssertionError("No backend " + id));
 	}
 
 	private static long backends() {
@@ -302,7 +310,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		for (String prefix : List.of("vault/", "vault", "/vault/", " vault/ ", "", "vault/inner/"))
 			refused("prefix '" + prefix + "'", "share their place", () -> admin.add(s3("Second", prefix), "secret", boss));
 		// However the endpoint is typed
-		GUIStorageBackend upper = s3("Second", "vault/");
+		BackendState upper = s3("Second", "vault/");
 		upper.setEndpoint(fake.endpoint().toString().replace("http://", "HTTP://"));
 		refused("the endpoint in capitals", "share their place", () -> admin.add(upper, "secret", boss));
 		assertEquals(count, backends());
@@ -335,7 +343,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 			assertEquals(fake.endpoint().getHost(), second.endpoint().getHost());
 			assertNotEquals(fake.endpoint().getPort(), second.endpoint().getPort());
 
-			GUIStorageBackend there = s3("Second", "vault/");
+			BackendState there = s3("Second", "vault/");
 			there.setEndpoint(second.endpoint().toString());
 			assertNotNull(admin.add(there, "secret", boss));
 			assertEquals(count + 1, backends());
@@ -354,7 +362,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		long localId = sf.localBackend("fixed", false);
 		Path root = StorageFixtures.root(localId);
 		recordOn(localId, 999_002L, null);
-		GUIStorageBackend folder = find(admin.overview(), localId);
+		BackendState folder = find(admin.overview(), localId);
 		assertTrue(folder.isInUse());
 
 		folder.setPath(freshFolder("elsewhere").toString());
@@ -373,7 +381,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		long s3Id = cloud.id();
 		HeldCopies.get().hold(s3Id, "healdan/999/002/doc/1.0", 999_002L, "1.0",
 				new Date(System.currentTimeMillis() + 86_400_000L));
-		GUIStorageBackend bucket = find(admin.overview(), s3Id);
+		BackendState bucket = find(admin.overview(), s3Id);
 		assertTrue(bucket.isInUse());
 		bucket.setBucket("another-bucket");
 		refused("the bucket", "bucket", () -> admin.save(bucket, "new-secret", boss));
@@ -409,7 +417,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		// An empty folder may move: its marker goes with it
 		long freeId = sf.localBackend("free", false);
 		Path was = StorageFixtures.root(freeId);
-		GUIStorageBackend free = find(admin.overview(), freeId);
+		BackendState free = find(admin.overview(), freeId);
 		assertFalse(free.isInUse());
 		Path moved = freshFolder("moved");
 		free.setPath(moved.toString());
@@ -425,7 +433,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 
 	@Test
 	public void testEditRebuildsBackend() throws Exception {
-		GUIStorageBackend added = admin.add(s3("Cloud", "healdan/"), "secret", boss);
+		BackendState added = admin.add(s3("Cloud", "healdan/"), "secret", boss);
 		long id = added.getId();
 		S3Backend built = (S3Backend) Backends.get().entry(id).backend();
 		assertEquals(fake.endpoint(), built.settings().endpoint());
@@ -468,7 +476,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	@Test
 	public void testRenamingOriginalKeepsItsEntry() throws Exception {
 		Backend before = Backends.get().entry(StorageBackend.ORIGINAL).backend();
-		GUIStorageBackend original = find(admin.overview(), StorageBackend.ORIGINAL);
+		BackendState original = find(admin.overview(), StorageBackend.ORIGINAL);
 		original.setName("Original Renamed");
 
 		admin.save(original, null, boss);
@@ -486,14 +494,14 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		recordOn(StorageBackend.ORIGINAL, 999_011L, null);
 		recordOn(StorageBackend.ORIGINAL, 999_012L, null);
 		recordOn(sf.localBackend("elsewhere", false), 999_013L, null);
-		GUIStorageBackend original = find(admin.overview(), StorageBackend.ORIGINAL);
+		BackendState original = find(admin.overview(), StorageBackend.ORIGINAL);
 		assertTrue(original.getFiles() + " files of " + original.getSize() + " bytes",
 				original.getFiles() >= 2 && original.getSize() >= 10);
 		original.setName("Original Counted");
 
-		GUIStorageBackend saved = admin.save(original, null, boss);
+		BackendState saved = admin.save(original, null, boss);
 
-		GUIStorageBackend listed = find(admin.overview(), StorageBackend.ORIGINAL);
+		BackendState listed = find(admin.overview(), StorageBackend.ORIGINAL);
 		assertEquals("Original Counted", saved.getName());
 		assertEquals(listed.getFiles(), saved.getFiles());
 		assertEquals(listed.getSize(), saved.getSize());
@@ -503,21 +511,21 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	@Test
 	public void testStoreList() throws Exception {
 		Folder fresh = fx.store("Fresh");
-		GUIStorageOverview overview = admin.overview();
+		OverviewState overview = admin.overview();
 		assertTrue(overview.isOn());
 
-		List<String> names = Arrays.stream(overview.getStores()).map(GUIStoreBackend::getName).toList();
+		List<String> names = Arrays.stream(overview.getStores()).map(StoreBackendInfo::storeName).toList();
 		assertTrue(names.toString(), names.contains("Templates"));
 		assertTrue(names.toString(), names.contains("Fresh"));
 		assertFalse(names.toString(), Arrays.stream(overview.getStores())
-				.anyMatch(s -> s.getStoreId() == Folder.DEFAULTWORKSPACEID || s.getStoreId() == Folder.ROOTID));
+				.anyMatch(s -> s.storeId() == Folder.DEFAULTWORKSPACEID || s.storeId() == Folder.ROOTID));
 
 		// A new Store starts on Original
-		GUIStoreBackend store = Arrays.stream(overview.getStores()).filter(s -> s.getStoreId() == fresh.getId())
+		StoreBackendInfo store = Arrays.stream(overview.getStores()).filter(s -> s.storeId() == fresh.getId())
 				.findFirst().orElseThrow();
-		assertEquals(StorageBackend.ORIGINAL, store.getBackendId());
-		assertEquals("Original", store.getBackendName());
-		assertEquals(0, store.getFiles());
+		assertEquals(StorageBackend.ORIGINAL, store.backendId());
+		assertEquals("Original", store.backendName());
+		assertEquals(0, store.files());
 		assertEquals(StorageBackend.ORIGINAL, overview.getBackends()[0].getId());
 		assertTrue(overview.getBackends()[0].isOriginal());
 	}
@@ -570,7 +578,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		// Kept with its slash, 255 typed without one is 256
 		refused("255 and its slash", "255", () -> admin.add(s3("Long", "p".repeat(255)), "secret", boss));
 		assertEquals(count, backends());
-		GUIStorageBackend prefix = admin.add(s3("Long", "p".repeat(254) + "/"), "secret", boss);
+		BackendState prefix = admin.add(s3("Long", "p".repeat(254) + "/"), "secret", boss);
 		assertEquals(255, StorageBackendDAO.get().findById(prefix.getId()).getPrefix().length());
 
 		String base = freshFolder("long").toString() + "/";
@@ -580,13 +588,13 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		refused("a 256-character path", "255", () -> admin.add(local("Long Folder", Path.of(path255 + "d"), null),
 				null, boss));
 		assertEquals(count, backends());
-		GUIStorageBackend path = admin.add(local("Long Folder", Path.of(path255), null), null, boss);
+		BackendState path = admin.add(local("Long Folder", Path.of(path255), null), null, boss);
 		assertEquals(path255, StorageBackendDAO.get().findById(path.getId()).getPath());
 	}
 
 	@Test
 	public void testNewRunsBackendTest() throws Exception {
-		GUIStorageBackend fresh = s3("New", "fresh/");
+		BackendState fresh = s3("New", "fresh/");
 
 		// Nothing is there, not even a marker, and it passes: the add writes the marker
 		assertEquals(List.of(), admin.testNew(fresh, "secret"));
@@ -612,7 +620,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		fake.putObject(BUCKET, "taken/" + LocalBackend.MARKER, marker);
 		long count = backends();
 
-		GUIStorageBackend taken = s3("Taken", "taken/");
+		BackendState taken = s3("Taken", "taken/");
 		taken.setEncrypted(true);
 		refused("another install's marker", "another backend or install", () -> admin.add(taken, "secret", boss));
 
@@ -627,7 +635,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	@Test
 	public void testEndpointRule() throws Exception {
 		long count = backends();
-		GUIStorageBackend open = s3("Public", "x/");
+		BackendState open = s3("Public", "x/");
 		open.setEndpoint("http://203.0.113.10:9000");
 		refused("http to a public address", "private network", () -> admin.add(open, "secret", boss));
 		List<String> problems = admin.testNew(open, "secret");
@@ -635,22 +643,22 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		assertTrue(problems.get(0), problems.get(0).contains("private network"));
 
 		// Over http the host checked must be the one connected to
-		GUIStorageBackend virtual = s3("Virtual", "x/");
+		BackendState virtual = s3("Virtual", "x/");
 		virtual.setPathStyle(false);
 		refused("http without path style", "path style", () -> admin.add(virtual, "secret", boss));
 
 		try (FakeDns dns = FakeDns.of(Map.of("files.example.test", "198.51.100.7"))) {
-			GUIStorageBackend named = s3("Named", "x/");
+			BackendState named = s3("Named", "x/");
 			named.setEndpoint("http://files.example.test:9000");
 			refused("a name of a public address", "private network", () -> admin.add(named, "secret", boss));
 		}
-		GUIStorageBackend path = s3("Path", "x/");
+		BackendState path = s3("Path", "x/");
 		path.setEndpoint(fake.endpoint() + "/" + BUCKET);
 		refused("a path in the endpoint", "a host and a port only", () -> admin.add(path, "secret", boss));
 		assertEquals(count, backends());
 
 		// An edit is held to it too
-		GUIStorageBackend fine = admin.add(s3("Fine", "fine/"), "secret", boss);
+		BackendState fine = admin.add(s3("Fine", "fine/"), "secret", boss);
 		fine.setEndpoint("http://203.0.113.10:9000");
 		refused("an edit to a public address", "private network", () -> admin.save(fine, null, boss));
 		assertEquals(fake.endpoint().toString(), StorageBackendDAO.get().findById(fine.getId()).getEndpoint());
@@ -666,30 +674,27 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		// Only the build's own key file, never the one in the home folder of whoever runs it
 		Assume.assumeNotNull(property);
 		Path keyFile = Path.of(property.trim());
-		GUIStorageBackend added = admin.add(s3("Cloud", "healdan/"), "first-secret", boss);
+		BackendState added = admin.add(s3("Cloud", "healdan/"), "first-secret", boss);
 		String sealed = StorageBackendDAO.get().findById(added.getId()).getSecret();
 		long count = backends();
-		Session session = SessionManager.get().newSession(boss.getUsername(), HealdanFixtures.PASSWORD,
-				(com.logicaldoc.core.security.Client) null);
-		HealdanStorageServiceImpl service = HealdanStorageServiceTest.as(session);
 		byte[] key = Files.readAllBytes(keyFile);
 		Files.delete(keyFile);
 		try {
 			added.setName("Renamed");
-			SecretKeyMissingException e = assertThrows(SecretKeyMissingException.class,
-					() -> service.saveBackend(added, "second-secret"));
-			assertEquals(1L, e.getSealed());
+			StorageAdmin.SecretKeyMissing e = assertThrows(StorageAdmin.SecretKeyMissing.class,
+					() -> admin.save(added, "second-secret", boss));
+			assertEquals(1L, e.sealed());
 			assertFalse(e.getMessage(), e.getMessage().contains("second-secret"));
 			assertFalse(Files.exists(keyFile));
 			StorageBackend row = StorageBackendDAO.get().findById(added.getId());
 			assertEquals("Cloud", row.getName());
 			assertEquals(sealed, row.getSecret());
 			// A new backend's secret too, which adds nothing
-			assertThrows(SecretKeyMissingException.class, () -> service.addBackend(s3("Other", "other/"), "third"));
+			assertThrows(StorageAdmin.SecretKeyMissing.class, () -> admin.add(s3("Other", "other/"), "third", boss));
 			assertEquals(count, backends());
 			assertFalse(Files.exists(keyFile));
 			// Nor does the new key the admin confirmed, for an add that Test then refuses
-			GUIStorageBackend typo = s3("Typo", "typo/");
+			BackendState typo = s3("Typo", "typo/");
 			typo.setBucket("no-such-bucket");
 			typo.setNewKey(true);
 			refused("an add Test refuses", "Test failed", () -> admin.add(typo, "third", boss));
@@ -698,7 +703,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 
 			// The tab asks, and the admin makes a new key
 			added.setNewKey(true);
-			GUIStorageBackend saved = service.saveBackend(added, "second-secret");
+			BackendState saved = admin.save(added, "second-secret", boss);
 			assertTrue(saved.isHasSecret());
 			assertFalse(saved.isNewKey());
 			assertTrue(Files.exists(keyFile));
@@ -706,7 +711,6 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 			assertEquals("Renamed", row.getName());
 			assertEquals("second-secret", SecretBox.get().open(row.getSecret()));
 		} finally {
-			SessionManager.get().kill(session.getSid());
 			// The build's key, for the tests after this one
 			Files.write(keyFile, key);
 		}
@@ -725,26 +729,26 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 				+ "10, 'no Store', 1)", new Timestamp(System.currentTimeMillis()),
 				new Timestamp(System.currentTimeMillis()));
 
-		GUIStorageOverview overview = admin.overview();
-		GUIStoreBackend store = Arrays.stream(overview.getStores())
-				.filter(s -> s.getStoreId() == cloud.store().getId()).findFirst().orElseThrow();
-		assertEquals(1, store.getStuck());
-		assertEquals(1, store.getWaiting());
+		OverviewState overview = admin.overview();
+		StoreBackendInfo store = Arrays.stream(overview.getStores())
+				.filter(s -> s.storeId() == cloud.store().getId()).findFirst().orElseThrow();
+		assertEquals(1, store.stuck());
+		assertEquals(1, store.waiting());
 		assertEquals(1, overview.getOtherStuck());
 		assertEquals(1, overview.getOtherWaiting());
 		assertEquals(4, overview.getOtherWaitingSize());
 
-		List<GUIStuckFile> stuck = admin.stuck(cloud.store().getId());
+		List<StuckFile> stuck = admin.stuck(cloud.store().getId());
 		assertEquals(1, stuck.size());
-		assertEquals(doc.getId(), stuck.get(0).getDocId());
-		assertEquals("refused.txt", stuck.get(0).getFileName());
-		assertEquals("1.0", stuck.get(0).getResource());
-		assertEquals(10, stuck.get(0).getAttempts());
-		assertEquals("refused", stuck.get(0).getLastError());
-		List<GUIStuckFile> loose = admin.stuck(0);
+		assertEquals(doc.getId(), stuck.get(0).docId());
+		assertEquals("refused.txt", stuck.get(0).fileName());
+		assertEquals("1.0", stuck.get(0).resource());
+		assertEquals(10, stuck.get(0).attempts());
+		assertEquals("refused", stuck.get(0).lastError());
+		List<StuckFile> loose = admin.stuck(0);
 		assertEquals(1, loose.size());
-		assertEquals(999_003L, loose.get(0).getDocId());
-		assertNull(loose.get(0).getFileName());
+		assertEquals(999_003L, loose.get(0).docId());
+		assertNull(loose.get(0).fileName());
 
 		admin.retry(cloud.store().getId(), boss);
 		assertFalse(row(doc.getId(), "1.0").stuck());
@@ -760,7 +764,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	@Test
 	public void testSaveSettings() throws Exception {
 		admin.saveSettings(10, 5, 2, boss);
-		GUIStorageOverview overview = admin.overview();
+		OverviewState overview = admin.overview();
 		assertEquals(10, overview.getHoldDays());
 		assertEquals(5, overview.getCacheGb());
 		assertEquals(2, overview.getTransfers());
@@ -802,7 +806,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	@Test
 	public void testPlaceFixedWhileAStoreUsesIt() throws Exception {
 		Path root = freshFolder("mapped");
-		GUIStorageBackend folder = admin.add(local("Mapped", root, null), null, boss);
+		BackendState folder = admin.add(local("Mapped", root, null), null, boss);
 		Folder local = fx.store("Mapped Store");
 		admin.setStoreBackend(local.getId(), folder.getId(), boss);
 		assertFalse(find(admin.overview(), folder.getId()).isInUse());
@@ -816,9 +820,9 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 
 		// An encrypted S3 backend's prefix too: its marker and check object stay where they are, and nothing is written
 		// at the prefix it would have moved to
-		GUIStorageBackend vault = s3("Vault", "vault/");
+		BackendState vault = s3("Vault", "vault/");
 		vault.setEncrypted(true);
-		GUIStorageBackend added = admin.add(vault, "secret", boss);
+		BackendState added = admin.add(vault, "secret", boss);
 		String key = added.getRecoveryKey();
 		S3Backend vaultBuilt = (S3Backend) Backends.get().entry(added.getId()).backend();
 		admin.confirmRecoveryKey(added.getId(), key.substring(key.length() - 4), boss);
@@ -868,16 +872,16 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	 */
 	@Test
 	public void testWritesRefusedWhileOff() throws Exception {
-		GUIStorageBackend added = admin.add(local("Spare", freshFolder("spare"), null), null, boss);
+		BackendState added = admin.add(local("Spare", freshFolder("spare"), null), null, boss);
 		Folder store = fx.store("Spare Store");
 		long count = backends();
 		admin.on = () -> false;
 		try {
-			GUIStorageOverview overview = admin.overview();
+			OverviewState overview = admin.overview();
 			assertFalse(overview.isOn());
 			assertEquals(count, overview.getBackends().length);
 
-			GUIStorageBackend renamed = find(overview, added.getId());
+			BackendState renamed = find(overview, added.getId());
 			renamed.setName("Renamed");
 			long id = added.getId();
 			List<ThrowingRunnable> writes = List.of(
@@ -914,21 +918,21 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		long count = backends();
 		long events = events();
 		Folder store = fx.store("Waiting Store");
-		GUIStorageBackend plain = s3("Plain", "plain/");
-		GUIStorageBackend vault = s3("Vault", "vault/");
+		BackendState plain = s3("Plain", "plain/");
+		BackendState vault = s3("Vault", "vault/");
 		vault.setEncrypted(true);
 		fake.holdPut("plain/" + LocalBackend.MARKER).holdPut("vault/" + LocalBackend.MARKER);
 		ExecutorService threads = Executors.newFixedThreadPool(2);
 		try {
-			Future<GUIStorageBackend> plainAdd = threads.submit(() -> admin.add(plain, "secret", boss));
-			Future<GUIStorageBackend> vaultAdd = threads.submit(() -> admin.add(vault, "secret", boss));
+			Future<BackendState> plainAdd = threads.submit(() -> admin.add(plain, "secret", boss));
+			Future<BackendState> vaultAdd = threads.submit(() -> admin.add(vault, "secret", boss));
 			// Each add has saved its row and stopped at its marker
 			await("both adds at their markers", () -> fake.held().size() == 2);
 			long plainId = idOf("Plain");
 			long vaultId = idOf("Vault");
-			GUIStorageBackend renamedPlain = s3("Plain Renamed", "plain/");
+			BackendState renamedPlain = s3("Plain Renamed", "plain/");
 			renamedPlain.setId(plainId);
-			GUIStorageBackend renamedVault = s3("Vault Renamed", "vault/");
+			BackendState renamedVault = s3("Vault Renamed", "vault/");
 			renamedVault.setEncrypted(true);
 			renamedVault.setId(vaultId);
 			byte[] another = new byte[32];
@@ -984,16 +988,16 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 	@Test
 	public void testRacingPlaceChanges() throws Exception {
 		long id = admin.add(s3("Moving", "first/"), "secret", boss).getId();
-		GUIStorageBackend toThird = s3("Moving", "third/");
+		BackendState toThird = s3("Moving", "third/");
 		toThird.setId(id);
-		GUIStorageBackend toSecond = s3("Moving", "second/");
+		BackendState toSecond = s3("Moving", "second/");
 		toSecond.setId(id);
 
 		fake.holdPut("third/" + LocalBackend.MARKER);
 		ExecutorService threads = Executors.newSingleThreadExecutor();
 		try {
 			// One save stops at its new place's marker, outside the lock
-			Future<GUIStorageBackend> slow = threads.submit(() -> admin.save(toThird, null, boss));
+			Future<BackendState> slow = threads.submit(() -> admin.save(toThird, null, boss));
 			await("the slow save at its marker", () -> fake.held().size() == 1);
 			// Another moves the backend meanwhile
 			admin.save(toSecond, null, boss);
@@ -1020,13 +1024,13 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 		long events = events();
 
 		// The full Test, after the marker, key file and check object, fails
-		GUIStorageBackend vault = s3("Vault", "vault/");
+		BackendState vault = s3("Vault", "vault/");
 		vault.setEncrypted(true);
 		fake.holdPut("vault/" + LocalBackend.MARKER);
 		ExecutorService threads = Executors.newSingleThreadExecutor();
 		long id = 0;
 		try {
-			Future<GUIStorageBackend> add = threads.submit(() -> admin.add(vault, "secret", boss));
+			Future<BackendState> add = threads.submit(() -> admin.add(vault, "secret", boss));
 			await("the add at its marker", () -> fake.held().size() == 1);
 			id = idOf("Vault");
 			// What the full Test checks then refuses its marker
@@ -1095,7 +1099,7 @@ public class StorageAdminTest extends AbstractStorageTestCase {
 				List<String> problems = admin.test(id);
 				assertEquals(problems.toString(), 1, problems.size());
 				assertNamed(problems.get(0), id);
-				GUIStorageBackend shown = find(admin.overview(), id);
+				BackendState shown = find(admin.overview(), id);
 				assertEquals("failing", shown.getStatus());
 				assertNamed(shown.getError(), id);
 				assertTrue(log.lines().toString(), log.lines().stream().anyMatch(l -> l.contains("backend " + id)));
