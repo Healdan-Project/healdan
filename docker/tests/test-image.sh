@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Image-level checks with plain docker (spec §4, §6, §9): entrypoint guard, the move-from-mariadb command before
-# anything else, prompt stop during init, ownership repair, uid, /setup block, Admin > Restart, settings persistence
-# and config-loss handling. TEST_IMAGE names the image it builds (logicaldoc-community:test), and TEST_IMAGE_PREFIX its
+# anything else, prompt stop during init, ownership repair, uid, /setup and /setup.jsp answering 404, Admin > Restart,
+# settings persistence and config-loss handling. TEST_IMAGE names the image it builds (logicaldoc-community:test), and TEST_IMAGE_PREFIX its
 # network, containers and volumes (ldtest-image, so ldtest-image-db, ldtest-image-app and so on), so that two runs can
 # share a machine. Usage: docker/tests/test-image.sh
 set -euo pipefail
@@ -115,8 +115,8 @@ check "schema created on first boot" app_logs_have 'schema created'
 
 echo "== pages"
 check "sign-in page 200" test "$(http_code "$base/signin/")" = 200
-check "/setup is 403" test "$(http_code "$base/setup")" = 403
-check "/setup.jsp is 403" test "$(http_code "$base/setup.jsp")" = 403
+check "/setup is 404" test "$(http_code "$base/setup")" = 404
+check "/setup.jsp is 404" test "$(http_code "$base/setup.jsp")" = 404
 check "app generated its encryption key in the conf volume" \
   docker exec "$APP" grep -qE '^encryption\.key *= *[^ ]' /opt/logicaldoc/conf/context.properties
 check "gs is not an allowed command" lacks '^gs$' "$(docker exec "$APP" cat /opt/logicaldoc/conf/allowed-commands.txt)"

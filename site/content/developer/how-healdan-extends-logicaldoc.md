@@ -444,7 +444,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     pieces of `healdan-core`'s `web` package fill it. `ReturnPath` is the return path the two servlets store: a path under `/app/` or `/admin/` of letters,
     digits and `/ . _ ~ % - ? & = + *` only, with no `//` and at most 2,000 characters, or else `/admin/` for one
     under `/admin` and `/app/` for any other, so nothing that could end the script's string gets in.
-    `LoginLandingFilter` (`@WebFilter("/login.jsp")`) sets it, when no return path is waiting (one into either app),
+    `LoginLandingFilter` (`@WebFilter`, on `/login.jsp`, `/index.jsp` and the context root, none of whose pages
+    ships any more) sets it, when no return path is waiting (one into either app),
     to where Start In (`ui.start`) says, `Landing.page()`: `/app/` or `/frontend.jsp`. With `?switch` it does
     nothing. It then redirects to `/signin/`, passing on only a `signin` parameter that is a short code (the
     refusal M4 sends), so `login.jsp` is never drawn and a bookmark or the Classic Interface's own Sign Out comes to
@@ -453,27 +454,26 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     `Landing.page(User)`: where Start In says for an administrator, and `/app/` for anyone else, as the Classic
     Interface is for administrators only. The routes land as a path, on the name the person used, and the provider's
     callback as an address at the public address, where its sign-in always happens. Where the person isn't known yet,
-    as in `LoginLandingFilter`, the start page is Start In's, and `healdan-web`'s `ClassicGateFilter` sends anyone
-    outside `admin` from `/frontend.jsp` on to `/app/`.
+    as in `LoginLandingFilter`, the start page is Start In's, and `/frontend.jsp` now sends everyone on to `/app/`
+    (`GoneServicesFilter`, below).
   - **The Classic Interface's old links.** Its Permalinks (`OldLink`: `/display?docId=N`, `/display/docId/N`,
     `/frontend.jsp?docId=N`, and the same with `folderId`, `N` being LogicalDOC's id) land in the User app, for
-    everyone, with no edit to LogicalDOC's `DisplayServlet` or `frontend.jsp`. `OldLinkFilter` (`@WebFilter`, so it
+    everyone, with no edit to LogicalDOC's `DisplayServlet`. `OldLinkFilter` (`@WebFilter`, so it
     runs after the filters `web.xml` names, Spring Security's among them) answers a `GET` or `HEAD` with a `no-store`
     `302`: a document the person may read and the API shows to `/app/doc/<doc #>`, any other to `/app/not-found`,
     where the app says "Not found, or you can't see it." and never which; a folder to `/app/folders/<id>`, where the
     app checks it; and, with no web session, to `login.jsp?docId=N`, as LogicalDOC's `QueryStringFilter` sends a
     signed-out link with a query. `LoginLandingFilter` gives the sign-in page, for such an id, the return path
     `/display/docId/N`, over anything waiting, so the sign-in, with a password or a provider, comes back to the
-    link. `anonymous`, an id that isn't digits, and anything else pass to LogicalDOC as before.
-  - **The GWT sign-in page's routes that are switched off.** `RetiredSignInRoutesFilter` (`@WebFilter`, so it runs
-    after Spring Security's chain, which passes these paths on as it passes `/login.jsp`) answers `404`, with no body,
-    for `/pswrecovery` and the GWT login module's `/login/login`, `/login/security` and `/login/info`. LogicalDOC's
-    `/pswrecovery` reset the password and emailed a new one to a `GET`, which an email scanner that follows links
-    triggers; its `LoginService` told anyone whether a username exists, and what that account's name, email and last
-    refusal were, and checked a password that has to change without the throttle. The module's static files stay, as
-    the image still builds them. `j_spring_security_check` stays too, until GWT retires: Spring Security answers it
-    before any filter of Healdan's could, it signs in through `SessionManager` so the throttle counts it, and nothing
-    in Healdan posts to it. Closing it takes an edit to `context-security.xml`, left to GWT's retirement.
+    link. `anonymous`, an id that isn't digits, and anything else pass to LogicalDOC as before; at `/frontend.jsp`,
+    which no page is behind any more, `GoneServicesFilter` sends those to `/app/` first, and lets only an old link
+    through.
+  - **The GWT sign-in page's routes are gone.** `/pswrecovery`, everything under `/login/` and Spring Security's form
+    sign-in, `/j_spring_security_check`, answer `404`, with no body, from `GoneServicesFilter`, which runs before
+    Spring Security. LogicalDOC's `/pswrecovery` reset the password and emailed a new one to a `GET`, which an email
+    scanner that follows links triggers; its `LoginService` told anyone whether a username exists, and what that
+    account's name, email and last refusal were, and checked a password that has to change without the throttle.
+    Nothing in Healdan posts to the form sign-in.
   - **Reset links.** `PasswordResets` in `healdan-core` (`signin` package) keeps the links in `hd_password_reset`
     (a Flyway migration, as the other `hd_` tables): the link's token's SHA-256 in hex, never the token, and who it's
     for, when it was made, when it expires (15 minutes later) and when it was used or replaced. A request for an
@@ -1361,10 +1361,16 @@ whatever `context.properties` says, and no setting brings them back.
     (`SystemServiceImpl.searchApiCalls` looks for the table first, a fourth upstream edit).
 - **`GoneServicesFilter`** (`@WebFilter`, on `/*` for `REQUEST` and `FORWARD`, in `healdan-core`'s `web` package)
   answers those addresses. Without it, a signed-in person would get the User app's page there, and a signed-out one
-  `401` from Spring Security, whose configuration still has WebDAV's and CMIS's chains.
+  `401` from Spring Security, whose configuration still has WebDAV's and CMIS's chains. It answers the Classic
+  Interface's addresses too, now that nothing of it ships: everything it served is `404` (its `GONE` list, among
+  them `/frontend`, `/data`, `/setup`, `/prev`, `/login`, `/j_spring_security_check` and the GUI's static folders),
+  and its pages (`/frontend.jsp`, `/mobile.jsp` and `/mobile`, its `MOVED` list) send a `GET` or `HEAD` to `/app/`
+  with a `no-store` `302`, and any other method `404`. An old link at `/frontend.jsp` passes, to `OldLinkFilter`.
+  Every `404` is `no-store` with no body, set directly, never through `sendError`. `healdan-web`'s
+  `SiteFilesServlet` serves `/favicon.ico` and `robots.txt`, which the Classic Interface's folder used to.
   An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the
   container's servlet path, which Tomcat has decoded already and the filter doesn't decode again, each without `;`
-  parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the three or under one, so
+  parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the list or under one, so
   `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
   above debug, and its debug line names the normalised path, never the address sent, which can carry a session id,
   with each control character and Unicode line separator as `?`, so a decoded `%0a` or `%C2%85` can't forge a line.

@@ -13,7 +13,8 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * Where a plain sign-in lands, by the <code>ui.start</code> setting (M6 spec 8.4). The Classic Interface is for
  * administrators only (user app gaps spec 10.4), so where the person is known, anyone else lands in the app whatever the
- * setting says; where they aren't, <code>healdan-web</code>'s <code>ClassicGateFilter</code> sends them on.
+ * setting says. The Classic Interface's page itself, <code>/frontend.jsp</code>, now sends everyone to the app
+ * (<code>GoneServicesFilter</code>).
  */
 public final class Landing {
 

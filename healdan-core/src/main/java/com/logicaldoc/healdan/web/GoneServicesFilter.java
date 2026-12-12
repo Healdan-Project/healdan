@@ -25,34 +25,55 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Answers every address under WebDAV ({@code /webdav}), CMIS ({@code /service/cmis}) and LogicalDOC's web services
- * ({@code /services}) {@code 404}, with no body, signed in or not, whatever {@code context.properties} says (Admin app
- * Stage 2 spec section 9.1). There's no setting to bring them back. The build leaves their plugins out of the WAR
- * (Healdan-Project/healdan#385), so nothing is there to serve them; this keeps the answer {@code 404} for everyone,
- * where the User app would answer a signed-in person with its page and Spring Security a signed-out one
- * {@code 401}.
+ * Answers every address that is gone {@code 404}, with no body and {@code no-store}, signed in or not, whatever
+ * {@code context.properties} says, and sends the Classic Interface's pages to the User app. There's no setting to bring
+ * any of them back.
+ * <ul>
+ * <li>WebDAV ({@code /webdav}), CMIS ({@code /service/cmis}) and LogicalDOC's web services ({@code /services}), whose
+ * plugins the build leaves out of the WAR (Admin app Stage 2 spec section 9.1, Healdan-Project/healdan#385).</li>
+ * <li>Everything the Classic Interface served, which no longer ships: its services, data, servlets, module files,
+ * skins, JSP fragments, viewer, setup wizard, GWT sign-in page and Spring Security's form sign-in (the Classic
+ * Interface's removal spec section 5.1). All of {@link #GONE}.</li>
+ * <li>Its pages, {@link #MOVED}: a {@code GET} or {@code HEAD} there is a {@code no-store} {@code 302} to the User
+ * app, which sends a signed-out person to sign in; any other method is {@code 404}. An old link to a document or a
+ * folder at {@code /frontend.jsp} ({@link OldLink}, by {@code GET} or {@code HEAD}) passes untouched, so Spring
+ * Security sends a signed-out one to sign in, and {@code healdan-web}'s {@code OldLinkFilter} a signed-in one to the
+ * app.</li>
+ * </ul>
+ * Without it, the User app would answer a signed-in person with its page, and Spring Security would answer a
+ * signed-out one {@code 401}, or send them to sign in, or let them through to {@code j_spring_security_check}.
  * <p>
  * It runs before every other filter in the image, as the image's build puts it first in {@code web.xml}
- * ({@code docker/tools}' {@code GoneServicesWebXml}, checked by {@code WarGoneServicesTest}). Spring Security, one of
- * {@code web.xml}'s filters, would otherwise answer a signed-out request {@code 401} and ask for a password. Outside
- * the image, its annotation registers it after {@code web.xml}'s filters: still {@code 404} to anyone Spring Security
- * lets through.
+ * ({@code docker/tools}' {@code GoneServicesWebXml}, checked by {@code WarGoneServicesTest}). Outside the image, its
+ * annotation registers it after {@code web.xml}'s filters: still {@code 404} to anyone Spring Security lets through.
  * <p>
- * An address counts by every spelling that could reach those servlets, and nothing else: the path as sent, decoded
- * once, and the container's own (servlet path and path info), which the container has decoded once already and which
- * isn't decoded again, each without {@code ;} parameters, its {@code //} collapsed, its {@code .} and {@code ..}
- * resolved and in lower case, must be one of {@link #GONE} or under one. So {@code /servicesX} and {@code /webdavx}
- * pass, and so does {@code /%2577ebdav/x}, which the container decodes to {@code /%77ebdav/x}, a path no service
- * has. Nothing is logged above debug, and that line gives the path as normalised, never the address sent, which can
- * carry a session id, with any control character as a {@code ?}, so a decoded {@code %0a} forges no line: whoever
- * probes them learns nothing and fills no log.
+ * An address counts by every spelling that could reach a servlet, and nothing else: the path as sent, decoded once, and
+ * the container's own (servlet path and path info), which the container has decoded once already and which isn't
+ * decoded again, each without {@code ;} parameters, its {@code //} collapsed, its {@code .} and {@code ..} resolved
+ * and in lower case, must be one of {@link #GONE} or under one. So {@code /servicesX} and {@code /webdavx} pass, and
+ * so does {@code /%2577ebdav/x}, which the container decodes to {@code /%77ebdav/x}, a path no service has.
+ * {@link #MOVED} counts the same way. Each answer is set directly, never through {@code sendError}, which could reach
+ * LogicalDOC's error page. Nothing is logged above debug, and that line gives the path as normalised, never the
+ * address sent, which can carry a session id, with any control character as a {@code ?}, so a decoded {@code %0a}
+ * forges no line: whoever probes them learns nothing and fills no log.
  */
 @WebFilter(urlPatterns = "/*", dispatcherTypes = { DispatcherType.REQUEST,
 		DispatcherType.FORWARD }, asyncSupported = true)
 public class GoneServicesFilter implements Filter {
 
-	/** The addresses that are gone, each with everything under it */
-	static final List<String> GONE = List.of("/webdav", "/service/cmis", "/services");
+	/** The addresses that are gone, each with everything under it, in lower case */
+	static final List<String> GONE = List.of("/webdav", "/service/cmis", "/services", "/frontend", "/data",
+			"/wk-event", "/upload", "/uploadresource", "/thumbnail", "/convertpdf", "/download-attachment",
+			"/download-ticket", "/zip-export", "/stat", "/log", "/avatar", "/legal", "/dashletcontent", "/echo",
+			"/sessions", "/setup", "/setup.jsp", "/prev", "/body.jsp", "/header.jsp", "/footer.jsp", "/detectmobile.jsp",
+			"/releasecheck.jsp", "/login", "/pswrecovery", "/j_spring_security_check", "/skin", "/skin-tahoe",
+			"/skin-shiva", "/fontawesome", "/js", "/sc", "/license", "/webform", "/view");
+
+	/** The Classic Interface's pages, each with everything under it, in lower case, which send a person to the app */
+	static final List<String> MOVED = List.of("/frontend.jsp", "/mobile.jsp", "/mobile");
+
+	/** The page of {@link #MOVED} where an old link ({@link OldLink}) arrives */
+	private static final String OLD_LINK_PAGE = "/frontend.jsp";
 
 	private static final Logger log = LoggerFactory.getLogger(GoneServicesFilter.class);
 
@@ -60,15 +81,48 @@ public class GoneServicesFilter implements Filter {
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
 			throws IOException, ServletException {
 		if (request instanceof HttpServletRequest http && response instanceof HttpServletResponse reply) {
-			String refused = refused(http);
+			String refused = matched(http, GONE);
 			if (refused != null) {
 				if (log.isDebugEnabled())
-					log.debug("Answered 404 to {} {}: the service is gone", http.getMethod(), printable(refused));
-				reply.setStatus(HttpServletResponse.SC_NOT_FOUND);
+					log.debug("Answered 404 to {} {}: the address is gone", http.getMethod(), printable(refused));
+				notFound(reply);
+				return;
+			}
+			String moved = matched(http, MOVED);
+			if (moved != null && !oldLink(http, moved)) {
+				reply.setHeader("Cache-Control", "no-store");
+				if (readOnly(http)) {
+					// The deployed context path, never the request's spelling of it
+					reply.sendRedirect(http.getServletContext().getContextPath() + Landing.APP);
+				} else {
+					if (log.isDebugEnabled())
+						log.debug("Answered 404 to {} {}: the page moved", http.getMethod(), printable(moved));
+					notFound(reply);
+				}
 				return;
 			}
 		}
 		chain.doFilter(request, response);
+	}
+
+	/** A {@code 404} with no body that nothing caches, set directly */
+	private static void notFound(HttpServletResponse reply) {
+		reply.setHeader("Cache-Control", "no-store");
+		reply.setStatus(HttpServletResponse.SC_NOT_FOUND);
+	}
+
+	/** @return whether it's a {@code GET} or a {@code HEAD} */
+	private static boolean readOnly(HttpServletRequest request) {
+		return "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
+	}
+
+	/**
+	 * @param moved the request's path in {@link #MOVED}, normalised
+	 * @return whether it is an old link at {@code /frontend.jsp} that {@code healdan-web}'s {@code OldLinkFilter}
+	 *         follows: a {@code GET} or a {@code HEAD} that is an {@link OldLink}
+	 */
+	private static boolean oldLink(HttpServletRequest request, String moved) {
+		return OLD_LINK_PAGE.equals(moved) && readOnly(request) && OldLink.of(request).isPresent();
 	}
 
 	/**
@@ -86,17 +140,18 @@ public class GoneServicesFilter implements Filter {
 	}
 
 	/**
-	 * @return the address as sent or as the container maps it, normalised, when it is gone; {@code null} when neither
-	 *         is
+	 * @param addresses {@link #GONE} or {@link #MOVED}
+	 * @return the address as sent or as the container maps it, normalised, when it is one of the addresses or under
+	 *         one; {@code null} when neither is
 	 */
-	private static String refused(HttpServletRequest request) {
+	private static String matched(HttpServletRequest request, List<String> addresses) {
 		String uri = request.getRequestURI();
 		String context = request.getContextPath();
 		if (uri != null && context != null && !context.isEmpty() && uri.startsWith(context))
 			uri = uri.substring(context.length());
 		if (uri != null && !uri.isEmpty()) {
 			String sent = normalised(uri);
-			if (under(sent))
+			if (under(sent, addresses))
 				return sent;
 		}
 
@@ -105,7 +160,7 @@ public class GoneServicesFilter implements Filter {
 		String mapped = (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
 		if (!mapped.isEmpty()) {
 			String normalised = normalised(mapped, false);
-			if (under(normalised))
+			if (under(normalised, addresses))
 				return normalised;
 		}
 		return null;
@@ -117,16 +172,18 @@ public class GoneServicesFilter implements Filter {
 	 * @return whether it is one of {@link #GONE}, or under one, once normalised
 	 */
 	static boolean gone(String pathWithinContext) {
-		return pathWithinContext != null && !pathWithinContext.isEmpty() && under(normalised(pathWithinContext));
+		return pathWithinContext != null && !pathWithinContext.isEmpty()
+				&& under(normalised(pathWithinContext), GONE);
 	}
 
 	/**
 	 * @param normalised a path as {@link #normalised(String, boolean)} gives it
-	 * @return whether it is one of {@link #GONE}, or under one
+	 * @param addresses {@link #GONE} or {@link #MOVED}
+	 * @return whether it is one of the addresses, or under one
 	 */
-	private static boolean under(String normalised) {
-		for (String gone : GONE)
-			if (normalised.equals(gone) || normalised.startsWith(gone + "/"))
+	private static boolean under(String normalised, List<String> addresses) {
+		for (String address : addresses)
+			if (normalised.equals(address) || normalised.startsWith(address + "/"))
 				return true;
 		return false;
 	}

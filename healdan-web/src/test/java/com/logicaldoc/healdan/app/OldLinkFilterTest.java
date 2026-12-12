@@ -287,7 +287,7 @@ public class OldLinkFilterTest extends AbstractHealdanTestCase {
 		assertEquals("/healdan/app/doc/" + number(doc), response.getRedirectedUrl());
 	}
 
-	// Written as literals, which ClassicAddressesTest reads
+	// The old links' addresses
 	@Test
 	public void testPatternsAreTheOldLinksAddresses() {
 		assertEquals(List.of(OldLink.DISPLAY, OldLink.DISPLAY + "/*", "/frontend.jsp"),

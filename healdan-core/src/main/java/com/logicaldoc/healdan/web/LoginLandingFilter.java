@@ -18,10 +18,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Sends <code>login.jsp</code> to Healdan's own sign-in page, <code>/signin/</code>, after giving it a
- * <code>RequestedUrl</code> when the HTTP session has none waiting, so a plain sign-in
- * lands where <code>ui.start</code> says. Only a return path into the User app or the Admin app, or to an old link,
- * waits ({@link ReturnPath#waiting}); an earlier landing, which nothing clears after its sign-in, is replaced. With
+ * Sends <code>login.jsp</code>, and with it the context root and <code>index.jsp</code>, whose pages no longer ship (the
+ * Classic Interface's removal spec section 5.1), to Healdan's own sign-in page, <code>/signin/</code>, after giving it
+ * a <code>RequestedUrl</code> when the HTTP session has none waiting, so a plain sign-in lands where
+ * <code>ui.start</code> says. Only a return path into the User app or the Admin app, or to an old link, waits
+ * ({@link ReturnPath#waiting}); an earlier landing, which nothing clears after its sign-in, is replaced. With
  * <code>?switch</code>, which only the retired GWT page's link to its other layout sent, it leaves the HTTP session as it
  * is and only redirects (M6 spec 8.4, admin spec 6.2).
  * <p>
@@ -31,10 +32,10 @@ import jakarta.servlet.http.HttpSession;
  * and a provider's sign-in land on it as it is.
  * <p>
  * The page is never <code>login.jsp</code>'s own: the request is always answered with a redirect, and the chain is never
- * called. The <code>signin</code> parameter M4 sends with a refused provider sign-in is passed on when it is a short
- * code ({@link #CODE}).
+ * called. Its pattern <code>""</code> is the context root alone, under any context path. The <code>signin</code>
+ * parameter M4 sends with a refused provider sign-in is passed on when it is a short code ({@link #CODE}).
  */
-@WebFilter("/login.jsp")
+@WebFilter({ "", "/login.jsp", "/index.jsp" })
 public class LoginLandingFilter implements Filter {
 
 	/** What a refusal's code may be to be passed on to the sign-in page */

@@ -783,8 +783,8 @@ echo "== 6. LogicalDOC's web services plugin isn't installed"
 check "ld_document exists" test "$(db_query "select to_regclass('ld_document') is not null")" = t
 check "ld_webservicecall doesn't" test "$(db_query "select to_regclass('ld_webservicecall') is null")" = t
 
-echo "== 7. setup wizard blocked"
-check "GET /setup is 403" test "$(http_code "$BASE/setup")" = 403
+echo "== 7. setup wizard gone"
+check "GET /setup is 404" test "$(http_code "$BASE/setup")" = 404
 # Before step 8's down, which removes the db container and its log
 check "PostgreSQL's log, steps 1 to 7, has no ERROR line but those $DB_LOG_EXPECTED expects" \
   check_db_log "steps 1 to 7"

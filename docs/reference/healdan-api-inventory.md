@@ -889,7 +889,7 @@ Transport: each interface is bound to a servlet by `@RemoteServiceRelativePath`;
 - Interface: `gui/login/client/services/LoginService.java`; RPC URL `/login/login` (`@RemoteServiceRelativePath("login")`)
 - Server impl: **LoginServiceImpl**
 - Methods: 7 (Later 7)
-- Lands in: the sign-in page's routes, `POST /session`, `POST /session/password` and `/password-reset` (sign-in page spec §8). **Retired:** Healdan's own page at `/signin/` replaces the GWT login page, and `/login/login` answers `404` (`RetiredSignInRoutesFilter`). Legal notices are dropped, as nothing in Healdan can create one
+- Lands in: the sign-in page's routes, `POST /session`, `POST /session/password` and `/password-reset` (sign-in page spec §8). **Retired:** Healdan's own page at `/signin/` replaces the GWT login page, and `/login/login` answers `404` (`GoneServicesFilter`). Legal notices are dropped, as nothing in Healdan can create one
 
 | Method(s) | Purpose | First needed by |
 |---|---|---|
@@ -1002,7 +1002,7 @@ All extend `AbstractDataServlet`: GET only, require a session (`isAuthenticated(
 | `/zip-export` | ExportZip | folderId, level (and doc ids); GET/POST | Zip a folder tree or selected docs for download. | Later | `/folders/{id}/zip` |
 | `/avatar` | AvatarServlet | userId | User picture image. | Later | `/users/{id}/avatar` |
 | `/legal` | LegalServlet | legal, user | Legal-document text/PDF to accept at login (unauthenticated). | Later | `/auth/legal` |
-| `/pswrecovery` | PswRecovery | ticketId, userId, tenant | Completes password recovery from the emailed link. A `GET` changed the password and emailed a new one in plain text. **Answers `404`** (`RetiredSignInRoutesFilter`). | none | `POST /password-reset/complete`, from the link `/signin/new-password#<token>` |
+| `/pswrecovery` | PswRecovery | ticketId, userId, tenant | Completes password recovery from the emailed link. A `GET` changed the password and emailed a new one in plain text. **Answers `404`** (`GoneServicesFilter`). | none | `POST /password-reset/complete`, from the link `/signin/new-password#<token>` |
 | `/dashletcontent` | com.logicaldoc.core.dashlet.DashletContent (core) | dashletId etc. | Renders a content dashlet. | none | – (the User app has no dashlets, M6 spec §4) |
 | `/display, /display/*` | DisplayServlet | query string or /type/id | Redirects deep links to `frontend.jsp?...` (GUI deep links). Replaced by the new UI's own routing. | none | – (the new UI routes its own links) |
 | `/stat` | StatChartServlet (stat package; abstract ChartServlet base) | objectId, tenantId, width, height, locale | Chart images of repository stats for the Admin screens. | Admin | `/admin/system` |

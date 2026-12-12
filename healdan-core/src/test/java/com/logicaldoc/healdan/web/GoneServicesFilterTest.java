@@ -20,6 +20,7 @@ import org.junit.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 
 import com.logicaldoc.healdan.support.LogCapture;
 
@@ -28,10 +29,11 @@ import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.Cookie;
 
 /**
- * WebDAV, CMIS and LogicalDOC's web services answer 404 by every spelling, signed in or not, and nothing else is
- * touched (Admin app Stage 2 spec section 9.1, the plan's Review Focus 5). The filter's place before every other
- * filter, which a signed-out request needs to get 404 and not Spring Security's 401, is the image's web.xml's:
- * docker/tools' WarGoneServicesTest checks it.
+ * WebDAV, CMIS, LogicalDOC's web services and the Classic Interface's addresses answer 404 by every spelling, signed in
+ * or not, its pages redirect to the User app, and nothing else is touched (Admin app Stage 2 spec section 9.1, the
+ * Classic Interface's removal spec section 5.1). The filter's place before every other filter, which a signed-out
+ * request needs to get 404 and not Spring Security's 401 or its sign-in page, is the image's web.xml's: docker/tools'
+ * WarGoneServicesTest checks it.
  */
 public class GoneServicesFilterTest {
 
@@ -39,13 +41,15 @@ public class GoneServicesFilterTest {
 	private static final List<String> GONE = List.of("/webdav", "/webdav/", "/webdav/x/y", "/WebDAV/x",
 			"/webdav;x=1", "/service/cmis/atom", "/services", "/services/rest/auth/login", "/services/Auth?wsdl",
 			"/app/../webdav/x", "//webdav/x", "/%77ebdav/x", "/SERVICES/rest/auth/login",
-			"/service/cmis;jsessionid=1/atom", "/app/%2e%2e/service/cmis/atom", "/./webdav/x", "/webdav/../webdav/x");
+			"/service/cmis;jsessionid=1/atom", "/app/%2e%2e/service/cmis/atom", "/./webdav/x", "/webdav/../webdav/x",
+			"/download-ticket", "/thumbnail", "/convertpdf", "/data/x.xml", "/frontend/x");
 
 	/** Each passed through untouched */
 	private static final List<String> KEPT = List.of("/servicesX", "/service/other", "/webdavx", "/api/v1/server",
-			"/api/signin/authentik/callback", "/app/", "/admin/", "/signin/", "/download-ticket", "/",
-			"/app/webdav", "/api/v1/services", "/service", "/service/cmisx", "/webdav/../app/", "/%2577ebdav/x",
-			"/thumbnail", "/convertpdf", "/download", "/data/x.xml", "/frontend/x");
+			"/api/signin/authentik/callback", "/app/", "/admin/", "/signin/", "/", "/app/webdav", "/api/v1/services",
+			"/service", "/service/cmisx", "/webdav/../app/", "/%2577ebdav/x", "/download", "/download/x", "/display",
+			"/display/docId/7", "/error.jsp", "/login.jsp", "/index.jsp", "/favicon.ico", "/robots.txt", "/datax",
+			"/frontendx", "/logs");
 
 	/**
 	 * The servlet path Tomcat gives a row of {@link #KEPT} whose address it decodes into something else, under its
@@ -139,7 +143,7 @@ public class GoneServicesFilterTest {
 		try (LogCapture log = LogCapture.of(GoneServicesFilter.class, Level.DEBUG)) {
 			assertGone("jsessionid", request("/WebDAV;jsessionid=0123456789ABCDEF/x"));
 
-			assertEquals(List.of("DEBUG Answered 404 to GET /webdav/x: the service is gone"), log.lines());
+			assertEquals(List.of("DEBUG Answered 404 to GET /webdav/x: the address is gone"), log.lines());
 		}
 	}
 
@@ -149,7 +153,7 @@ public class GoneServicesFilterTest {
 		try (LogCapture log = LogCapture.of(GoneServicesFilter.class, Level.DEBUG)) {
 			assertGone("%0a", request("/webdav/x%0a2026.12.10%2012:00:00,000%20ERROR%20forged%09%7f%0d"));
 
-			assertEquals(List.of("DEBUG Answered 404 to GET /webdav/x?2026.12.10 12:00:00,000 error forged???: the service"
+			assertEquals(List.of("DEBUG Answered 404 to GET /webdav/x?2026.12.10 12:00:00,000 error forged???: the address"
 					+ " is gone"), log.lines());
 		}
 		assertEquals("/webdav/a?b?c?d", GoneServicesFilter.printable("/webdav/a\u0000b\u001fc\u007fd"));
@@ -184,16 +188,175 @@ public class GoneServicesFilterTest {
 		assertEquals(List.of(DispatcherType.REQUEST, DispatcherType.FORWARD),
 				Arrays.asList(annotation.dispatcherTypes()));
 		assertTrue(annotation.asyncSupported());
-		assertEquals(List.of("/webdav", "/service/cmis", "/services"), GoneServicesFilter.GONE);
+	}
+
+	/** The Classic Interface's removal spec section 5.1, address by address */
+	@Test
+	public void testTheLists() {
+		assertEquals(List.of("/webdav", "/service/cmis", "/services", "/frontend", "/data", "/wk-event", "/upload",
+				"/uploadresource", "/thumbnail", "/convertpdf", "/download-attachment", "/download-ticket",
+				"/zip-export", "/stat", "/log", "/avatar", "/legal", "/dashletcontent", "/echo", "/sessions", "/setup",
+				"/setup.jsp", "/prev", "/body.jsp", "/header.jsp", "/footer.jsp", "/detectmobile.jsp",
+				"/releasecheck.jsp", "/login", "/pswrecovery", "/j_spring_security_check", "/skin", "/skin-tahoe",
+				"/skin-shiva", "/fontawesome", "/js", "/sc", "/license", "/webform", "/view"), GoneServicesFilter.GONE);
+		assertEquals(List.of("/frontend.jsp", "/mobile.jsp", "/mobile"), GoneServicesFilter.MOVED);
+	}
+
+	/** Each of GONE, and anything under it, whoever asks and however */
+	@Test
+	public void testEveryGoneAddress() throws Exception {
+		for (String gone : GoneServicesFilter.GONE)
+			assertGone(gone, gone + "/", gone + "/x/y.js");
+	}
+
+	@Test
+	public void testTheClassicInterfaceIsGone() throws Exception {
+		// Every gone address, signed out, with a web session, with Basic and with a token, on GET and POST
+		assertGone("/frontend/document", "/data/folders.xml", "/wk-event", "/setup", "/setup.jsp", "/setup/setup",
+				"/sessions/info", "/login/login", "/j_spring_security_check", "/prev/index.jsp", "/download-ticket",
+				"/sc/skins/Tahoe/skin_styles.css", "/skin/style-login.css", "/fontawesome/css/all.css");
+		// Spellings that mean the same address
+		assertGone("/Frontend/document", "//frontend/document", "/data/..;/data/folders.xml",
+				"/frontend/document;jsessionid=1", "/x/../frontend/document");
+		// The pages that moved
+		assertRedirects("GET", "/frontend.jsp", "/app/");
+		assertRedirects("HEAD", "/mobile.jsp", "/app/");
+		assertRedirects("GET", "/mobile/index.html", "/app/");
+		assertStatus("POST", "/frontend.jsp", 404);
+		// An old link is left to the filters after this one
+		assertPasses("GET", "/frontend.jsp?docId=12");
+		assertPasses("GET", "/frontend.jsp?folderId=5");
+		assertRedirects("GET", "/frontend.jsp?docId=abc", "/app/");
+	}
+
+	/** The pages that moved, by other spellings and methods */
+	@Test
+	public void testThePagesThatMoved() throws Exception {
+		assertRedirects("HEAD", "/frontend.jsp", "/app/");
+		assertRedirects("GET", "/Frontend.JSP;jsessionid=1", "/app/");
+		assertRedirects("GET", "/mobile", "/app/");
+		assertRedirects("GET", "/mobile/", "/app/");
+		assertRedirects("GET", "/x/../mobile.jsp", "/app/");
+		// CE's anonymous sign-in is no old link: it goes to the app, which sends a signed-out person to sign in
+		assertRedirects("GET", "/frontend.jsp?anonymous=login&docId=12", "/app/");
+		// Only /frontend.jsp had old links
+		assertRedirects("GET", "/mobile.jsp?docId=12", "/app/");
+		for (String method : List.of("POST", "PUT", "DELETE", "OPTIONS"))
+			assertStatus(method, "/mobile/index.html", 404);
+		// An old link is followed by GET and HEAD alone, as OldLinkFilter follows it
+		assertPasses("HEAD", "/frontend.jsp?docId=12");
+		assertStatus("POST", "/frontend.jsp?docId=12", 404);
+		// Neither /mobile.jspx nor /frontend.jspx is one of them
+		assertPasses("GET", "/frontend.jspx");
+		assertPasses("GET", "/mobilex");
+	}
+
+	/** The redirect goes to the deployed context path, never the request's spelling of it */
+	@Test
+	public void testRedirectsUnderTheContextPath() throws Exception {
+		MockServletContext context = new MockServletContext();
+		context.setContextPath("/healdan");
+		MockHttpServletRequest request = new MockHttpServletRequest(context, "GET", "/healdan/frontend.jsp");
+		request.setContextPath("/heal%64an");
+		request.setServletPath("/frontend.jsp");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		new GoneServicesFilter().doFilter(request, response, chain);
+
+		assertNull(chain.getRequest());
+		assertEquals(302, response.getStatus());
+		assertEquals("/healdan/app/", response.getRedirectedUrl());
+		assertEquals("no-store", response.getHeader("Cache-Control"));
 	}
 
 	private static MockHttpServletRequest request(String sent) {
+		return request("GET", sent);
+	}
+
+	/** @return a request to the address as sent, its query's parameters set as the container would */
+	private static MockHttpServletRequest request(String method, String sent) {
 		int query = sent.indexOf('?');
-		MockHttpServletRequest request = new MockHttpServletRequest("GET",
+		MockHttpServletRequest request = new MockHttpServletRequest(method,
 				query < 0 ? sent : sent.substring(0, query));
-		if (query >= 0)
+		if (query >= 0) {
 			request.setQueryString(sent.substring(query + 1));
+			for (String pair : sent.substring(query + 1).split("&")) {
+				int equals = pair.indexOf('=');
+				request.addParameter(equals < 0 ? pair : pair.substring(0, equals),
+						equals < 0 ? "" : pair.substring(equals + 1));
+			}
+		}
 		return request;
+	}
+
+	/** Each answered 404, signed out, with a web session, with Basic and with a token, on GET and POST */
+	private static void assertGone(String... paths) throws Exception {
+		for (String path : paths)
+			for (String method : List.of("GET", "POST")) {
+				String what = method + " " + path;
+				assertGone(what, request(method, path));
+
+				MockHttpServletRequest withCookie = request(method, path);
+				withCookie.setCookies(new Cookie("ldoc-sid", "1b0e5c8e-0a6b-4d5e-9a64-0c1d2e3f4a5b"),
+						new Cookie("JSESSIONID", "0123456789ABCDEF"));
+				assertGone(what + " with a web session", withCookie);
+
+				MockHttpServletRequest withBasic = request(method, path);
+				withBasic.addHeader("Authorization", "Basic "
+						+ Base64.getEncoder().encodeToString("admin:admin".getBytes(StandardCharsets.UTF_8)));
+				assertGone(what + " with Basic", withBasic);
+
+				MockHttpServletRequest withToken = request(method, path);
+				withToken.addHeader("Authorization", "Bearer hd_" + "a".repeat(43));
+				assertGone(what + " with a token", withToken);
+			}
+	}
+
+	/** A no-store redirect to the context path and the target, never the chain */
+	private static void assertRedirects(String method, String sent, String target) throws Exception {
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		new GoneServicesFilter().doFilter(request(method, sent), response, chain);
+
+		String what = method + " " + sent;
+		assertNull(what + " reached the chain", chain.getRequest());
+		assertEquals(what, 302, response.getStatus());
+		assertEquals(what, target, response.getRedirectedUrl());
+		assertEquals(what, "no-store", response.getHeader("Cache-Control"));
+		assertEquals(what, 0, response.getContentAsByteArray().length);
+	}
+
+	/** The status, never the chain; a 404 with no body */
+	private static void assertStatus(String method, String sent, int status) throws Exception {
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		new GoneServicesFilter().doFilter(request(method, sent), response, chain);
+
+		String what = method + " " + sent;
+		assertNull(what + " reached the chain", chain.getRequest());
+		assertEquals(what, status, response.getStatus());
+		assertEquals(what, "no-store", response.getHeader("Cache-Control"));
+		if (status == 404) {
+			assertEquals(what, 0, response.getContentAsByteArray().length);
+			assertNull(what, response.getErrorMessage());
+		}
+	}
+
+	/** The request goes down the chain as it came, with nothing set on the answer */
+	private static void assertPasses(String method, String sent) throws Exception {
+		MockHttpServletRequest request = request(method, sent);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		new GoneServicesFilter().doFilter(request, response, chain);
+
+		String what = method + " " + sent;
+		assertSame(what, request, chain.getRequest());
+		assertEquals(what, 200, response.getStatus());
+		assertNull(what, response.getHeader("Cache-Control"));
 	}
 
 	private static void assertGone(String what, MockHttpServletRequest request) throws Exception {
@@ -204,8 +367,9 @@ public class GoneServicesFilterTest {
 
 		assertNull(what + " reached the chain", chain.getRequest());
 		assertEquals(what, 404, response.getStatus());
+		assertEquals(what, "no-store", response.getHeader("Cache-Control"));
 		assertNull(what, response.getHeader("WWW-Authenticate"));
 		assertEquals(what, 0, response.getContentAsByteArray().length);
-		assertFalse(what, response.isCommitted() && response.getErrorMessage() != null);
+		assertNull(what, response.getErrorMessage());
 	}
 }

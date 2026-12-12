@@ -119,8 +119,7 @@ public class SignInPageServlet extends BuiltAppServlet {
 
 	/**
 	 * Where a signed-in visitor goes: {@link #landing} for the web session's person, or, when that fails (as when the
-	 * database doesn't answer while it reads their groups), for nobody known, the setting's start page, which
-	 * <code>ClassicGateFilter</code> then judges, with a warn
+	 * database doesn't answer while it reads their groups), for nobody known, the setting's start page, with a warn
 	 */
 	private String landingOrSetting(HttpServletRequest request) {
 		User user = person(request);
@@ -141,8 +140,7 @@ public class SignInPageServlet extends BuiltAppServlet {
 
 	/**
 	 * The web session's person, for the start page, or null when that can't be told: the start page is then the
-	 * setting's, and <code>ClassicGateFilter</code> sends anyone outside the <code>admin</code> group on from the
-	 * Classic Interface
+	 * setting's
 	 */
 	private static User person(HttpServletRequest request) {
 		try {

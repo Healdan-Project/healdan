@@ -100,7 +100,7 @@ public class SignInPageServletSessionTest extends AbstractHealdanTestCase {
 		assertEquals("/frontend.jsp", boss.getRedirectedUrl());
 	}
 
-	// A start page that can't be worked out for the person is the setting's, which ClassicGateFilter judges
+	// A start page that can't be worked out for the person is the setting's
 	@Test
 	public void testALandingThatFailsFallsBackToTheSetting() throws Exception {
 		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
