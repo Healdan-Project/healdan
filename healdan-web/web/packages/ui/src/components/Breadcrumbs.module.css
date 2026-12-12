@@ -1,0 +1,74 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* A trail of crumbs above a page's title (Breadcrumbs.tsx), small and secondary. `back`, the default: a page's way back
+   to its list, a › between crumbs, its links underlined, the page's own crumb in the trail's colour. */
+.breadcrumbs {
+  margin-bottom: var(--hd-space-3);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A separator a screen reader doesn't read, where the browser takes the alternative text */
+.breadcrumbs li + li::before {
+  content: '\203A';
+  content: '\203A' / '';
+  padding-inline-end: var(--hd-space-2);
+}
+
+.breadcrumbsLink {
+  border-radius: var(--hd-radius-small);
+  color: var(--hd-accent-text);
+  font-weight: var(--hd-weight-medium);
+}
+
+.breadcrumbsLink:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
+/* `path`: where an item is, a chevron between crumbs, links underlined only when pointed at, and the place you're in in
+   the text's colour, so nothing blue is unclickable (web polish spec 4.3) */
+.breadcrumbsPath {
+  margin-bottom: var(--hd-space-2);
+}
+
+.breadcrumbsPath ol {
+  align-items: center;
+  gap: 0;
+}
+
+.breadcrumbsPath li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+  margin-inline-end: var(--hd-space-2);
+}
+
+/* The chevron, an icon in the crumb, stands in for the › */
+.breadcrumbsPath li + li::before {
+  content: none;
+}
+
+.breadcrumbsPath .breadcrumbsLink {
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+.breadcrumbsPath .breadcrumbsLink:hover {
+  text-decoration: underline;
+}
+
+.breadcrumbsHere {
+  color: var(--hd-text);
+  font-weight: var(--hd-weight-medium);
+}

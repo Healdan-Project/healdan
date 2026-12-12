@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { apiPath, type components } from '@healdan/api'
-import { Button, Dialog, formatDateTime, t, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatDateTime, Notice, PlainTable, t, toast } from '@healdan/ui'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { messageFor } from '../frame/errors'
 import type { PageOf } from '../pages'
@@ -67,14 +67,9 @@ export function SignedInDevices({ onClose }: { onClose: () => void }) {
           <>
             <p className={styles.text}>{t('devices.revokeNote')}</p>
             {refusal && (
-              <p role="alert" className={styles.refusal}>
-                {refusal}
-              </p>
+              <Notice className={styles.refusal}>{refusal}</Notice>
             )}
-            <div className={styles.actions}>
-              <Button variant="default" autoFocus isDisabled={working} onPress={() => void revoke(asking)}>
-                {t('devices.revoke')}
-              </Button>
+            <DialogButtons>
               <Button
                 onPress={() => {
                   focusNext.current = asking.id
@@ -84,7 +79,10 @@ export function SignedInDevices({ onClose }: { onClose: () => void }) {
               >
                 {t('common.cancel')}
               </Button>
-            </div>
+              <Button variant="default" autoFocus isDisabled={working} onPress={() => void revoke(asking)}>
+                {t('devices.revoke')}
+              </Button>
+            </DialogButtons>
           </>
         ) : (
           <>
@@ -97,7 +95,7 @@ export function SignedInDevices({ onClose }: { onClose: () => void }) {
               <p className={styles.text}>{t('devices.none')}</p>
             ) : (
               <div className={styles.scroll}>
-                <table className={styles.table} aria-label={t('devices.list')}>
+                <PlainTable className={styles.table} aria-label={t('devices.list')} density="roomy" wrap="headings">
                   <thead>
                     <tr>
                       <th scope="col">{t('devices.name')}</th>
@@ -133,14 +131,14 @@ export function SignedInDevices({ onClose }: { onClose: () => void }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PlainTable>
               </div>
             )}
-            <div className={styles.actions}>
+            <DialogButtons>
               <Button onPress={close} {...{ 'data-close': true }}>
                 {t('devices.close')}
               </Button>
-            </div>
+            </DialogButtons>
           </>
         )
       }

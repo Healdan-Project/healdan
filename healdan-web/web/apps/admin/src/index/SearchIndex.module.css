@@ -10,20 +10,6 @@
   padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-6);
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--hd-space-3) var(--hd-space-4);
-  margin-bottom: var(--hd-space-4);
-}
-
-.title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: var(--hd-weight-bold);
-}
-
 .title:focus-visible,
 .cardTitle:focus-visible,
 .sectionTitle:focus-visible,
@@ -169,37 +155,9 @@
   margin-bottom: var(--hd-space-4);
 }
 
-/* The table scrolls sideways in a narrow window, never the page */
+/* A table's box (TableBox), as wide as the page */
 .tableBox {
   width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-/* A Tab stop while it scrolls sideways (SidewaysBox), the outline inside it, as the box is as wide as the page */
-.tableBox:focus-visible {
-  outline: var(--hd-focus-outline);
-  outline-offset: calc(var(--hd-focus-offset) * -1);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.table th,
-.table td {
-  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
-  border-bottom: 1px solid var(--hd-line);
-  text-align: start;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-.table thead th {
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-  font-weight: var(--hd-weight-bold);
 }
 
 .table .name {

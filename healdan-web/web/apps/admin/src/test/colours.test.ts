@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 // --hd-text only (tokens.css) may be used where the same rule sets that colour, and a surface with words of its own (the
 // open entry's face, the accent fill, the top bar) where it sets them; a bar's track and fill, the mark's tile and a
 // pseudo-element's bar hold no text. The top bar's words are white, on the bar alone (web polish spec 4.3).
-const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required', 'section-text'].map((name) => `--hd-${name}`)
+const TEXT = ['text', 'text-secondary', 'accent-text', 'yours', 'theirs', 'caution-text', 'required', 'section-text', 'danger-text'].map((name) => `--hd-${name}`)
 const PLAIN = ['window', 'bar', 'sidebar', 'row-alt', 'field', 'field-readonly', 'hover', 'header-tint'].map((name) => `--hd-${name}`)
 const TEXT_ONLY = ['pill', 'selection-inactive', 'button-secondary', 'line'].map((name) => `--hd-${name}`)
 // A surface with text colours of its own: the open entry's face holds --hd-current-text and --hd-text, the accent fill
@@ -19,8 +19,9 @@ const OWN_TEXT: Record<string, string[]> = {
   '--hd-accent-fill': ['--hd-accent-on-fill'],
   '--hd-topbar': ['--hd-on-topbar'],
 }
-// The frame the app draws from the packages (shared UI audit §3.1): its top bar, its layout and its left pane
-const SHARED = ['../../../../packages/shell/src/frame/TopBar.module.css', '../../../../packages/shell/src/frame/FrameLayout.module.css', '../../../../packages/ui/src/components/NavPane.module.css']
+// What the app draws from the packages (shared UI audit): the frame's top bar, layout and left pane (§3.1), and its pages'
+// plain tables, headings and breadcrumbs (§3.2)
+const SHARED = ['../../../../packages/shell/src/frame/TopBar.module.css', '../../../../packages/shell/src/frame/FrameLayout.module.css', '../../../../packages/ui/src/components/NavPane.module.css', '../../../../packages/ui/src/components/PlainTable.module.css', '../../../../packages/ui/src/components/PageHead.module.css', '../../../../packages/ui/src/components/Breadcrumbs.module.css', '../../../../packages/ui/src/components/Notice.module.css']
 const BAR = SHARED[0]
 const ON_BAR = '--hd-on-topbar'
 // What draws no text: a bar's track and fill, the chart's bars, the mark's tile and a pseudo-element's bar
@@ -29,7 +30,7 @@ const NO_TEXT = /^\.(track|fill|bar|baseline|topBarMark)\b|::(before|after)$/
 const sheets = {
   ...import.meta.glob<string>('../**/*.module.css', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob<string>(
-    ['../../../../packages/shell/src/frame/TopBar.module.css', '../../../../packages/shell/src/frame/FrameLayout.module.css', '../../../../packages/ui/src/components/NavPane.module.css'],
+    ['../../../../packages/shell/src/frame/TopBar.module.css', '../../../../packages/shell/src/frame/FrameLayout.module.css', '../../../../packages/ui/src/components/NavPane.module.css', '../../../../packages/ui/src/components/PlainTable.module.css', '../../../../packages/ui/src/components/PageHead.module.css', '../../../../packages/ui/src/components/Breadcrumbs.module.css', '../../../../packages/ui/src/components/Notice.module.css'],
     { query: '?raw', import: 'default', eager: true },
   ),
 }

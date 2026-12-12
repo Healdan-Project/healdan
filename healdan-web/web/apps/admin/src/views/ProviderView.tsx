@@ -6,7 +6,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
-import { Button, formatDateTime, Icon, StatusDot, Tabs, toast, type IconName } from '@healdan/ui'
+import { Button, formatDateTime, Icon, type IconName, PageHead, StatusDot, Tabs, toast } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { providerIdFrom, routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Problems, type Problem } from '../forms/Problems'
@@ -24,7 +25,6 @@ import { providerName } from '../signin/text'
 import { plural, t } from '../strings'
 import { keyMissingOf, useRefusalFor, type KeyMissing } from '../strings/refusals'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
-import clientStyles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
 import styles from '../signin/SignIn.module.css'
 import pageStyles from './views.module.css'
@@ -285,55 +285,49 @@ function Provider({ provider, tab, isNew, stale, onRetry }: ProviderProps) {
 
   return (
     <div className={styles.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={clientStyles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.signIn} className={clientStyles.crumbLink}>
-              {t('admin.signIn.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{name}</li>
-        </ol>
-      </nav>
-      <div className={clientStyles.head}>
-        <h1 className={clientStyles.title}>{provider.label}</h1>
+      <Crumbs crumbs={[{ text: t('admin.signIn.title'), to: routes.signIn }, { text: name }]} />
+      <PageHead
+        title={provider.label}
+        actions={
+          !isNew && (
+            <>
+              <Button isDisabled={dirty} aria-describedby={dirty ? why.unsaved : undefined} isPending={checking} onPress={() => void check()}>
+                <Action icon="check">{t('admin.provider.check')}</Action>
+              </Button>
+              {provider.enabled ? (
+                <Button
+                  isDisabled={dirty}
+                  aria-describedby={dirty ? why.unsaved : undefined}
+                  isPending={toggling}
+                  onPress={() => {
+                    setActionFailure(undefined)
+                    if (provider.linked > 0) setOpen('turnOff')
+                    else void turnNow(false)
+                  }}
+                >
+                  <Action icon="userOff">{t('admin.provider.turnOff')}</Action>
+                </Button>
+              ) : (
+                <Button isDisabled={dirty} aria-describedby={dirty ? why.unsaved : undefined} isPending={toggling} onPress={() => void turnNow(true)}>
+                  <Action icon="userCheck">{t('admin.provider.turnOn')}</Action>
+                </Button>
+              )}
+              {provider.linked === 0 && (
+                <Button
+                  onPress={() => {
+                    setActionFailure(undefined)
+                    setOpen('remove')
+                  }}
+                >
+                  <Action icon="trash">{t('admin.provider.remove')}</Action>
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
         <StatusDot status={!isNew && provider.enabled ? 'ok' : 'off'}>{t(isNew ? 'admin.provider.notSaved' : provider.enabled ? 'admin.provider.on' : 'admin.provider.off')}</StatusDot>
-        {!isNew && (
-          <div className={clientStyles.actions}>
-            <Button isDisabled={dirty} aria-describedby={dirty ? why.unsaved : undefined} isPending={checking} onPress={() => void check()}>
-              <Action icon="check">{t('admin.provider.check')}</Action>
-            </Button>
-            {provider.enabled ? (
-              <Button
-                isDisabled={dirty}
-                aria-describedby={dirty ? why.unsaved : undefined}
-                isPending={toggling}
-                onPress={() => {
-                  setActionFailure(undefined)
-                  if (provider.linked > 0) setOpen('turnOff')
-                  else void turnNow(false)
-                }}
-              >
-                <Action icon="userOff">{t('admin.provider.turnOff')}</Action>
-              </Button>
-            ) : (
-              <Button isDisabled={dirty} aria-describedby={dirty ? why.unsaved : undefined} isPending={toggling} onPress={() => void turnNow(true)}>
-                <Action icon="userCheck">{t('admin.provider.turnOn')}</Action>
-              </Button>
-            )}
-            {provider.linked === 0 && (
-              <Button
-                onPress={() => {
-                  setActionFailure(undefined)
-                  setOpen('remove')
-                }}
-              >
-                <Action icon="trash">{t('admin.provider.remove')}</Action>
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
+      </PageHead>
       <StaleNote failed={stale} onRetry={onRetry} />
       {refused.length > 0 && (
         <div className={styles.refused}>

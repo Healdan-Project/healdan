@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, Icon, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
@@ -78,8 +78,8 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
         {classes.length === 0 ? (
           <p className={styles.hint}>{t('admin.settings.properties.classes.none')}</p>
         ) : (
-          <div className={styles.tableBox}>
-            <table className={styles.table} aria-labelledby={classesId}>
+          <TableBox>
+            <PlainTable className={styles.table} aria-labelledby={classesId} wrap="never">
               <thead>
                 <tr>
                   <th scope="col">{t('admin.settings.properties.classes.class')}</th>
@@ -125,8 +125,8 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </PlainTable>
+          </TableBox>
         )}
         <Refusal failure={classOrder.failure} />
       </section>
@@ -153,8 +153,8 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
           {subclasses.length === 0 ? (
             <p className={styles.hint}>{t('admin.settings.properties.subclasses.none', { name: current.name })}</p>
           ) : (
-            <div className={styles.tableBox}>
-              <table className={styles.table} aria-labelledby={subclassesId}>
+            <TableBox>
+              <PlainTable className={styles.table} aria-labelledby={subclassesId} wrap="never">
                 <thead>
                   <tr>
                     <th scope="col">{t('admin.settings.properties.subclasses.subclass')}</th>
@@ -196,8 +196,8 @@ export function ClassLists({ page }: { page: A['PropertiesPage'] }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </PlainTable>
+            </TableBox>
           )}
           <Refusal failure={subclassOrder.failure} />
         </section>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useEffect, useRef } from 'react'
-import { Icon, IconButton, t, VisuallyHidden } from '@healdan/ui'
+import { Icon, IconButton, PlainTable, t, VisuallyHidden } from '@healdan/ui'
 import type { Grant } from './grants'
 import { LevelPicker, levelLabel } from './LevelPicker'
 import { levelOf, type AccessKind, type NamedLevel } from './levels'
@@ -68,7 +68,7 @@ export function AccessRows({ name, labelledBy, kind, rows, editable, locked, lim
   }
 
   return (
-    <table className={styles.table} aria-label={labelledBy === undefined ? t('access.title', { name }) : undefined} aria-labelledby={labelledBy}>
+    <PlainTable className={styles.table} aria-label={labelledBy === undefined ? t('access.title', { name }) : undefined} aria-labelledby={labelledBy} inset headings="medium">
       <thead>
         <tr>
           <th scope="col">{t('access.who')}</th>
@@ -135,6 +135,6 @@ export function AccessRows({ name, labelledBy, kind, rows, editable, locked, lim
           )
         })}
       </tbody>
-    </table>
+    </PlainTable>
   )
 }

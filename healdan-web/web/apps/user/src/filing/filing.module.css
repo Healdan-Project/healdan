@@ -26,12 +26,6 @@
   margin: 0 0 var(--hd-space-4);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hd-space-3);
-}
-
 /* A folder's list while files are over it */
 .zone[data-dropping='true'] {
   outline: 2px solid var(--hd-accent-fill);

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, Icon, IconButton, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Icon, IconButton, Notice, SelectField, TextField, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { fieldSentences } from '../settings/checks'
@@ -239,9 +239,7 @@ export function PropertyDialog({ property, onClose, onRemove }: PropertyDialogPr
                   </Button>
                 </div>
                 {fields.get('choices') !== undefined && (
-                  <p className={formStyles.refusal} role="alert">
-                    {fields.get('choices')}
-                  </p>
+                  <Notice>{fields.get('choices')}</Notice>
                 )}
                 <Problems problems={problems} />
               </fieldset>
@@ -251,7 +249,7 @@ export function PropertyDialog({ property, onClose, onRemove }: PropertyDialogPr
             {busy && renames ? t('admin.settings.properties.property.saving') : ''}
           </p>
           {!said && <Refusal failure={failure} />}
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             {editing && !property.held && onRemove !== undefined && (
               <Button variant="danger" isDisabled={busy} onPress={onRemove}>
                 {t('admin.settings.properties.property.remove')}
@@ -263,7 +261,7 @@ export function PropertyDialog({ property, onClose, onRemove }: PropertyDialogPr
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {editing ? t('admin.settings.properties.property.save') : t('admin.settings.properties.custom.add')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

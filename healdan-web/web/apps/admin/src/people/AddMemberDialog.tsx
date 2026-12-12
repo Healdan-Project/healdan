@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { plural, t } from '../strings'
@@ -118,14 +118,14 @@ export function AddMemberDialog({ group, onClose }: AddMemberDialogProps) {
               )}
             </fieldset>
             <Refusal failure={failure} />
-            <div className={formStyles.buttons}>
+            <DialogButtons>
               <Button onPress={close} isDisabled={busy}>
                 {t('common.cancel')}
               </Button>
               <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
                 {t('admin.addMember.add')}
               </Button>
-            </div>
+            </DialogButtons>
           </form>
           {/* Outside the form, so its Confirm never submits Add Member's (React's events follow the tree into portals) */}
           {asking && person !== null && <AddAdminQuestion name={person.name} onConfirm={() => add(person)} onClose={() => setAsking(false)} />}

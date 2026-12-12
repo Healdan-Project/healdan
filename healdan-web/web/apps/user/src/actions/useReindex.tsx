@@ -4,7 +4,7 @@
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
-import { Button, Dialog, plural, t, toast, toastWithLink } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, plural, t, toast, toastWithLink } from '@healdan/ui'
 import { ADMIN_SEARCH_INDEX } from '../addresses'
 import { adminPost } from '../adminApi'
 import { messageFor } from '../frame/errors'
@@ -151,7 +151,10 @@ function ReindexQuestion({ scope, asked, onConfirm, onCancel }: ReindexQuestionP
           <div id={textId} aria-live="polite" className={styles.reindexText}>
             {text}
           </div>
-          <div className={styles.releaseActions}>
+          <DialogButtons>
+            <Button ref={cancel} onPress={close}>
+              {t('common.cancel')}
+            </Button>
             {!refused && (
               <Button
                 variant="default"
@@ -165,10 +168,7 @@ function ReindexQuestion({ scope, asked, onConfirm, onCancel }: ReindexQuestionP
                 {offered ? plural('reindex.confirm', answer.count) : t('reindex.menu')}
               </Button>
             )}
-            <Button ref={cancel} onPress={close}>
-              {t('common.cancel')}
-            </Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

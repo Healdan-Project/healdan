@@ -4,7 +4,7 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiPath, type components } from '@healdan/api'
-import { Button, Dialog, t, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Notice, t, toast } from '@healdan/ui'
 import { messageFor } from '../frame/errors'
 import { keys, type LinksPage } from '../queries'
 import { useApi } from '../services'
@@ -86,18 +86,16 @@ export function ConfirmRemoveLink({ document, link, onClose }: ConfirmRemoveLink
             {t('links.removeLine', { name: document.name, other: link.document.name })}
           </p>
           {refusal && (
-            <p role="alert" className={styles.questionRefusal}>
-              {refusal}
-            </p>
+            <Notice className={styles.questionRefusal}>{refusal}</Notice>
           )}
-          <div className={styles.questionActions}>
-            <Button variant="default" autoFocus isPending={remove.isPending} onPress={confirm}>
-              {t('links.removeConfirm')}
-            </Button>
+          <DialogButtons>
             <Button isDisabled={remove.isPending} onPress={close}>
               {t('common.cancel')}
             </Button>
-          </div>
+            <Button variant="default" autoFocus isPending={remove.isPending} onPress={confirm}>
+              {t('links.removeConfirm')}
+            </Button>
+          </DialogButtons>
         </>
       )}
     </Dialog>

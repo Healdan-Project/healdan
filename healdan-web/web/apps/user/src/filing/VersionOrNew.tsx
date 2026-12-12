@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { Button, Dialog, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, t } from '@healdan/ui'
 import { holdSentence, holdState } from '../actions/checkout'
 import { useMe } from '../queries'
 import styles from './filing.module.css'
@@ -38,7 +38,8 @@ export function VersionOrNew({ document, file, onVersion, onNew, onCancel }: Ver
         <>
           <p className={styles.file}>{file.name}</p>
           {sentence && <p className={styles.hold}>{sentence}</p>}
-          <div className={styles.actions}>
+          <DialogButtons>
+            <Button onPress={close}>{t('common.cancel')}</Button>
             <Button
               isDisabled={!may}
               onPress={() => {
@@ -59,8 +60,7 @@ export function VersionOrNew({ document, file, onVersion, onNew, onCancel }: Ver
             >
               {t('filing.fileNew')}
             </Button>
-            <Button onPress={close}>{t('common.cancel')}</Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

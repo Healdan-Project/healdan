@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, Icon, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
@@ -47,8 +47,8 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
       {custom.length === 0 ? (
         <p className={styles.hint}>{t('admin.settings.properties.custom.none')}</p>
       ) : (
-        <div className={styles.tableBox}>
-          <table className={styles.table} aria-label={t('admin.settings.properties.tab.custom')}>
+        <TableBox>
+          <PlainTable className={styles.table} aria-label={t('admin.settings.properties.tab.custom')} wrap="never">
             <thead>
               <tr>
                 <th scope="col">{t('admin.settings.properties.custom.name')}</th>
@@ -81,8 +81,8 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </PlainTable>
+        </TableBox>
       )}
       <Refusal failure={ordering.failure} />
       {custom.length > 1 && <p className={styles.hint}>{t('admin.settings.properties.dragHint')}</p>}

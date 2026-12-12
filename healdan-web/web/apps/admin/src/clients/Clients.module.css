@@ -27,19 +27,9 @@
   font-weight: var(--hd-weight-bold);
 }
 
-/* A page's actions, and the list's New Client, at the end of its heading's line */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: center;
-  gap: var(--hd-space-3);
-  margin-inline-start: auto;
-}
-
 .count,
 .figures,
-.muted,
-.crumbs {
+.muted {
   color: var(--hd-text-secondary);
 }
 
@@ -81,39 +71,6 @@
 .empty {
   margin: 0;
   color: var(--hd-text-secondary);
-}
-
-/* A page's way back to its list, above its title, as 02-matters.html's B draws a matter's */
-.crumbs {
-  margin-bottom: var(--hd-space-3);
-  font-size: var(--hd-font-size-small);
-}
-
-.crumbs ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hd-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A separator a screen reader doesn't read, where the browser takes the alternative text */
-.crumbs li + li::before {
-  content: '\203A';
-  content: '\203A' / '';
-  padding-inline-end: var(--hd-space-2);
-}
-
-.crumbLink {
-  color: var(--hd-accent-text);
-  font-weight: var(--hd-weight-medium);
-}
-
-.crumbLink:focus-visible {
-  outline: var(--hd-focus-outline);
-  outline-offset: var(--hd-focus-offset);
-  border-radius: var(--hd-radius-small);
 }
 
 /* The client's facts, in a row under its title: each name small and muted above what it says */

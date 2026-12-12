@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, Dialog, ToggleButtons } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, ToggleButtons } from '@healdan/ui'
 import type { ReindexKind } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
@@ -251,14 +251,14 @@ export function ReindexDialog({ kind: opening, id, matter: matterParam, onStarte
           {scope !== undefined && refusal !== null && <Problems problems={[{ key: 'refusal', id: refusalId, sentence: refusal }]} />}
           <Refusal failure={previewFailure} />
           <Refusal failure={failure !== undefined && !fieldShown ? failure : undefined} />
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy} aria-describedby={scope !== undefined && refusal !== null ? refusalId : undefined}>
               {label}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

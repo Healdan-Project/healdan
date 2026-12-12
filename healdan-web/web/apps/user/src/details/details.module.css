@@ -364,14 +364,7 @@
 }
 
 .questionRefusal {
-  margin: 0 0 var(--hd-space-4);
-  color: var(--hd-danger-text);
-}
-
-.questionActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hd-space-3);
+  margin-bottom: var(--hd-space-4);
 }
 
 /* The Links section at the foot of the Properties tab (user app gaps spec 6.3): each row the other document's icon, its

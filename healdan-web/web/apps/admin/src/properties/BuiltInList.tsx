@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { adminComponents } from '@healdan/api'
+import { PlainTable, TableBox } from '@healdan/ui'
 import { t } from '../strings'
 import styles from './Properties.module.css'
 
@@ -16,8 +17,8 @@ export function BuiltInList({ page }: { page: A['PropertiesPage'] }) {
   return (
     <div>
       <p className={styles.about}>{t('admin.settings.properties.builtIn.about')}</p>
-      <div className={styles.tableBox}>
-        <table className={styles.table} aria-label={t('admin.settings.properties.tab.builtIn')}>
+      <TableBox>
+        <PlainTable className={styles.table} aria-label={t('admin.settings.properties.tab.builtIn')} wrap="never">
           <thead>
             <tr>
               <th scope="col">{t('admin.settings.properties.builtIn.name')}</th>
@@ -33,8 +34,8 @@ export function BuiltInList({ page }: { page: A['PropertiesPage'] }) {
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </PlainTable>
+      </TableBox>
     </div>
   )
 }

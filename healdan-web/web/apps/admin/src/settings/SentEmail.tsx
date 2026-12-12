@@ -4,7 +4,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, Dialog, GroupChip } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, GroupChip } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Problems } from '../forms/Problems'
 import { FolderChoice } from '../index/ReindexChoices'
@@ -208,7 +208,7 @@ export function SentFolderDialog({ matter: opening, folderId: openingFolder, onC
             hint={t('admin.settings.email.sentFolderHint')}
             noFolders={t('admin.settings.email.sentNoFolders')}
           />
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close}>{t('common.cancel')}</Button>
             <Button
               variant="default"
@@ -221,7 +221,7 @@ export function SentFolderDialog({ matter: opening, folderId: openingFolder, onC
             >
               {t('admin.settings.email.sentDialogChoose')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

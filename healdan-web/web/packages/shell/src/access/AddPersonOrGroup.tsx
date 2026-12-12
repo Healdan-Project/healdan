@@ -3,7 +3,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button, ComboBox, Dialog, Icon, t, type ComboBoxSection } from '@healdan/ui'
+import { Button, ComboBox, Dialog, DialogButtons, Icon, t, type ComboBoxSection } from '@healdan/ui'
 import type { Grant } from './grants'
 import { permissionsOf } from './levels'
 import { typed, useDebounced } from './typing'
@@ -101,9 +101,9 @@ export function AddPersonOrGroup({ searchGroups, searchPeople, exclude, disabled
             onSubmit={() => {}}
           />
           <p className={styles.note}>{t('access.findHint')}</p>
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close}>{t('common.cancel')}</Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

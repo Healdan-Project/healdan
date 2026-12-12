@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, SelectField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, SelectField, toast } from '@healdan/ui'
 import { useStores } from '../queries'
 import { t } from '../strings'
 import { matterChanged } from './changed'
@@ -81,14 +81,14 @@ export function MoveMatterDialog({ matter, onClose }: MoveMatterDialogProps) {
           />
           <p className={styles.note}>{t('admin.moveMatter.note')}</p>
           <Refusal failure={failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('admin.moveMatter.confirm')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

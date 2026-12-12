@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@healdan/api'
-import { Button, Dialog, t, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Notice, t, TextField, toast } from '@healdan/ui'
 import { shellKeys } from '../queries'
 import { useApi } from '../services'
 import { useMessageFor } from './messages'
@@ -87,9 +87,7 @@ export function ChangePassword({ onClose, onChanged }: ChangePasswordProps) {
           }}
         >
           {refusal?.line && (
-            <p className={styles.refusal} role="alert">
-              {refusal.line}
-            </p>
+            <Notice>{refusal.line}</Notice>
           )}
           <TextField
             label={t('password.current')}
@@ -119,14 +117,14 @@ export function ChangePassword({ onClose, onChanged }: ChangePasswordProps) {
             onChange={edited(undefined, setConfirm)}
           />
           <p className={styles.note}>{t('password.note')}</p>
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('password.change')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

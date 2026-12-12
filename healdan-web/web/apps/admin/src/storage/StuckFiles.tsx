@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, sortByKeys, useApi } from '@healdan/shell'
-import { Button, Dialog, formatCount, Table, toast, type TableSort } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatCount, Table, toast, type TableSort } from '@healdan/ui'
 import { useListWidths } from '../lists/useListColumns'
 import { useRowsHeight } from '../lists/useRowsHeight'
 import { adminKeys } from '../queries'
@@ -163,7 +163,7 @@ export function StuckFilesDialog({ title, onClose, ...props }: StuckFilesDialogP
           <p className={styles.line}>{t('admin.stuck.about')}</p>
           <StuckFiles list={props.list} stuck={props.stuck} />
           <Refusal failure={retrying.failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={retrying.busy}>
               {t('admin.recoveryKey.close')}
             </Button>
@@ -180,7 +180,7 @@ export function StuckFilesDialog({ title, onClose, ...props }: StuckFilesDialogP
                 {t('admin.stuck.retry')}
               </Button>
             )}
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

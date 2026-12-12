@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type RefObject } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatDate, formatDateTime, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatDate, formatDateTime, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
 import { t } from '../strings'
@@ -48,8 +48,8 @@ export function DevicesPanel({ person, heading }: { person: A['User']; heading: 
       {devices.length === 0 ? (
         <p className={styles.line}>{t('admin.userDevices.none')}</p>
       ) : (
-        <div className={styles.tableBox}>
-          <table className={styles.table} aria-label={t('admin.userDevices.list', { name: person.name })}>
+        <TableBox>
+          <PlainTable className={styles.table} aria-label={t('admin.userDevices.list', { name: person.name })} wrap="headings">
             <thead>
               <tr>
                 <th scope="col">{t('admin.userDevices.name')}</th>
@@ -82,8 +82,8 @@ export function DevicesPanel({ person, heading }: { person: A['User']; heading: 
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </PlainTable>
+        </TableBox>
       )}
       {revoking !== undefined && (
         <Confirm title={t('admin.userDevices.revokeTitle', { name: revoking.name })} confirm={t('admin.userDevices.revoke')} run={() => revoke(revoking)} onClose={() => setRevoking(undefined)}>

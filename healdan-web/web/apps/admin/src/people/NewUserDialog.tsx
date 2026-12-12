@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, CheckField, Dialog, formatList, TextField } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons, formatList, TextField } from '@healdan/ui'
 import { useFocusWhenGone } from '../focus'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
@@ -171,12 +171,12 @@ export function NewUserDialog({ onCreated, onClose }: NewUserDialogProps) {
       <Dialog title={t('admin.newUser.created', { name: user.name })} isOpen onOpenChange={() => undefined}>
         <div className={formStyles.form}>
           <PasswordShown person={user} answer={made.answer} asked={made.asked} />
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             {/* The form went as this came, so the focus is put inside: on Copy, or here when nothing is shown */}
             <Button variant="default" autoFocus={made.answer.temporaryPassword === null} onPress={finish}>
               {t('admin.password.done')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       </Dialog>
     )
@@ -266,14 +266,14 @@ export function NewUserDialog({ onCreated, onClose }: NewUserDialogProps) {
               )}
             </div>
             <Refusal>{refusal}</Refusal>
-            <div className={formStyles.buttons}>
+            <DialogButtons>
               <Button onPress={close} isDisabled={busy}>
                 {t('common.cancel')}
               </Button>
               <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
                 {t('admin.newUser.create')}
               </Button>
-            </div>
+            </DialogButtons>
           </form>
           {/* Outside the form, so its Confirm never submits New User's (React's events follow the tree into portals) */}
           {asking && <AddAdminQuestion name={name} onConfirm={() => void create()} onClose={() => setAsking(false)} />}

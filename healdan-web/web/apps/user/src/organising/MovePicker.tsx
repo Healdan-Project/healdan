@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { apiPath, type components } from '@healdan/api'
-import { Button, CheckField, Dialog, folderIcon, Icon, matterIcon, plural, t, TextField, toast, type StringKey } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons, folderIcon, Icon, matterIcon, plural, t, TextField, toast, type StringKey } from '@healdan/ui'
 import type { OrganisingItems } from '../actions/batch'
 import { planCopy } from '../actions/copy'
 import { planMove } from '../actions/move'
@@ -91,9 +91,9 @@ export function MovePicker({ items, mode = 'move', title, onChoose, onCancel }: 
               }}
             />
           )}
-          <div className={styles.actions}>
+          <DialogButtons>
             <Button onPress={close}>{t('common.cancel')}</Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom } from '@healdan/shell'
-import { Button, Dialog, SelectField, TextField } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, SelectField, TextField } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -102,14 +102,14 @@ export function FolderNameDialog({ title, submit, initial = '', taken, rule, sen
             />
           )}
           <Refusal>{refusal}</Refusal>
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {submit}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>
@@ -179,14 +179,14 @@ export function MoveFolderDialog({ node, parent, root, send, onClose }: MoveFold
             }}
           />
           <Refusal failure={failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('admin.moveFolder.confirm')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

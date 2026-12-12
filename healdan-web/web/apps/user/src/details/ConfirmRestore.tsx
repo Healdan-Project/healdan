@@ -3,7 +3,7 @@
 
 import { useId, useRef, useState } from 'react'
 import { ApiError, type components } from '@healdan/api'
-import { Button, Dialog, formatDateAndTime, formatVersion, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatDateAndTime, formatVersion, Notice, t } from '@healdan/ui'
 import { messageFor } from '../frame/errors'
 import { useRestoreVersion } from './useRestoreVersion'
 import styles from './details.module.css'
@@ -61,18 +61,16 @@ export function ConfirmRestore({ document, row, onClose }: ConfirmRestoreProps) 
             {line}
           </p>
           {refusal && (
-            <p role="alert" className={styles.questionRefusal}>
-              {refusal}
-            </p>
+            <Notice className={styles.questionRefusal}>{refusal}</Notice>
           )}
-          <div className={styles.questionActions}>
-            <Button variant="default" autoFocus isPending={restore.isPending} onPress={confirm}>
-              {t('restore.confirm')}
-            </Button>
+          <DialogButtons>
             <Button isDisabled={restore.isPending} onPress={close}>
               {t('common.cancel')}
             </Button>
-          </div>
+            <Button variant="default" autoFocus isPending={restore.isPending} onPress={confirm}>
+              {t('restore.confirm')}
+            </Button>
+          </DialogButtons>
         </>
       )}
     </Dialog>

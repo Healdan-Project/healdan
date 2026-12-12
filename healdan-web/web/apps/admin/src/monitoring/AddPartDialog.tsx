@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { fieldErrors } from '@healdan/shell'
-import { Button, Dialog, formatCount, SelectField, TextField } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatCount, SelectField, TextField } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import formStyles from '../forms/Form.module.css'
@@ -101,14 +101,14 @@ export function AddPartDialog({ levels, suggestions, submit, onClose }: AddPartD
             />
           </fieldset>
           {beside === undefined && levelBeside === undefined && <Refusal failure={failure} />}
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('admin.addPart.add')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

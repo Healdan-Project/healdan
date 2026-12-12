@@ -91,7 +91,7 @@ describe('Release', () => {
       "Changes to your copy that you haven't checked in to Healdan will be lost.To keep them, upload your copy as a new version of the document once it's released.",
     )
     // The red button first, naming what it does; Cancel has the focus, so Enter releases nothing
-    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Release Document', 'Cancel'])
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Release Document'])
     expect(globalThis.document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
     await expectNoAxeViolations(dialog)
     await userEvent.keyboard('{Enter}')

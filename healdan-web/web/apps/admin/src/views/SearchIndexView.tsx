@@ -6,7 +6,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, StatusDot, Tabs, toast } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Tabs, toast } from '@healdan/ui'
 import { routes, type IndexTab, type SearchIndexSearch } from '../addresses'
 import { focusLost } from '../focus'
 import { Problems } from '../forms/Problems'
@@ -192,10 +192,7 @@ export function SearchIndexView({ search }: { search: SearchIndexSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 ref={heading} tabIndex={-1} className={styles.title}>
-          {t('admin.searchIndex.title')}
-        </h1>
+      <PageHead title={t('admin.searchIndex.title')} titleRef={heading} titleClassName={styles.title} align="center" gap="medium" below="large">
         <div className={styles.headActions}>
           <Button isDisabled={data === undefined || refusal !== null} aria-describedby={refusal === null ? undefined : refusalId} isPending={busy} onPress={() => void run()}>
             <span className={styles.withIcon}>
@@ -216,7 +213,7 @@ export function SearchIndexView({ search }: { search: SearchIndexSearch }) {
             </span>
           </Button>
         </div>
-      </div>
+      </PageHead>
       {refusal !== null && (
         <div className={styles.refused}>
           <Problems problems={[{ key: 'run', id: refusalId, sentence: refusal }]} />

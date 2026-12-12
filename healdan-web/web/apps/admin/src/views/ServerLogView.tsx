@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef } from 'react'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
+import { Button, Icon, PageHead, SelectField, StatusDot, Tabs, TextField, ToggleButtons } from '@healdan/ui'
 import { routes } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -107,22 +107,23 @@ export function ServerLogView({ search }: { search: ServerLogSearch }) {
 
   return (
     <div className={listStyles.view}>
-      <div className={listStyles.head}>
-        <h1 id={headingId} className={listStyles.title}>
-          {t('admin.serverLog.title')}
-        </h1>
-        {shown !== undefined && !onLevels && (
-          <div className={listStyles.actions}>
-            <Button onPress={lines.following ? lines.pause : lines.follow}>{t(lines.following ? 'admin.serverLog.pause' : 'admin.serverLog.follow')}</Button>
-            <Button isPending={download.checking} onPress={() => void download.start(() => api.get('/v1/admin/logs'))}>
-              <span className={styles.row}>
-                <Icon name="download" size={14} />
-                {t('admin.serverLog.download')}
-              </span>
-            </Button>
-          </div>
-        )}
-      </div>
+      <PageHead
+        title={t('admin.serverLog.title')}
+        titleId={headingId}
+        actions={
+          shown !== undefined && !onLevels && (
+            <>
+              <Button onPress={lines.following ? lines.pause : lines.follow}>{t(lines.following ? 'admin.serverLog.pause' : 'admin.serverLog.follow')}</Button>
+              <Button isPending={download.checking} onPress={() => void download.start(() => api.get('/v1/admin/logs'))}>
+                <span className={styles.row}>
+                  <Icon name="download" size={14} />
+                  {t('admin.serverLog.download')}
+                </span>
+              </Button>
+            </>
+          )
+        }
+      />
       <Tabs
         label={t('admin.serverLog.tabs')}
         // The box of lines fills the rest of the page and scrolls inside, as it did before the tabs

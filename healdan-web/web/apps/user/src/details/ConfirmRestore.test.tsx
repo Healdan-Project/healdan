@@ -45,7 +45,7 @@ describe('ConfirmRestore', () => {
     const { date, time } = formatDateAndTime('2026-10-21T16:02:00Z')!
     expect(asked.textContent).toContain(`Version 2 of Lease – Engrossment.docx, saved by Chris Doyle on ${date} at ${time}, becomes Version 4.`)
     expect(asked.textContent).toContain('The other versions stay as they are.')
-    expect(within(asked).getAllByRole('button').map((button) => button.textContent)).toEqual(['Restore', 'Cancel'])
+    expect(within(asked).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Restore'])
     await expectNoAxeViolations(asked)
   })
 

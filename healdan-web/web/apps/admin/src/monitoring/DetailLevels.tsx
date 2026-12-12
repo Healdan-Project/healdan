@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, SelectField, toast } from '@healdan/ui'
+import { Button, PlainTable, SelectField, TableBox, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
 import { t } from '../strings'
@@ -105,8 +105,8 @@ export function DetailLevels() {
       {page.items.length === 0 ? (
         <p className={styles.none}>{t('admin.levels.none')}</p>
       ) : (
-        <div ref={list} className={styles.tableBox}>
-          <table className={styles.table} aria-label={t('admin.levels.list')}>
+        <TableBox ref={list}>
+          <PlainTable className={styles.table} aria-label={t('admin.levels.list')}>
             <thead>
               <tr>
                 <th scope="col">{t('admin.levels.part')}</th>
@@ -147,8 +147,8 @@ export function DetailLevels() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </PlainTable>
+        </TableBox>
       )}
       <Refusal failure={failure} />
       <p className={styles.caution}>{t('admin.levels.caution')}</p>

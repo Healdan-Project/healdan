@@ -15,28 +15,6 @@
   padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-4);
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--hd-space-2) var(--hd-space-4);
-  margin-bottom: var(--hd-space-2);
-}
-
-.title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: var(--hd-weight-bold);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: center;
-  gap: var(--hd-space-3);
-  margin-inline-start: auto;
-}
-
 /* A button's icon and words: Refresh and Export CSV */
 .label {
   display: inline-flex;

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatDateTime, StatusDot, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatDateTime, PlainTable, StatusDot, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
 import { jobAction, jobChanged, jobIn, jobsStale, useJobs, type JobAction } from '../monitoring/jobQueries'
@@ -229,8 +229,8 @@ export function JobsView() {
     body = <p className={styles.muted}>{t('admin.jobs.none')}</p>
   } else {
     body = (
-      <div className={styles.tableBox}>
-        <table ref={list} className={styles.table} aria-labelledby={headingId}>
+      <TableBox className={styles.tableBox}>
+        <PlainTable ref={list} className={styles.table} aria-labelledby={headingId} wrap="headings">
           <thead>
             <tr>
               <th scope="col">{t('admin.jobs.column.name')}</th>
@@ -246,8 +246,8 @@ export function JobsView() {
           </thead>
           <Group title={t('admin.jobs.healdan')} jobs={jobs.data.filter((job) => !job.logicalDocTask)} {...rows} />
           <Group title={t('admin.jobs.logicalDoc')} jobs={jobs.data.filter((job) => job.logicalDocTask)} {...rows} />
-        </table>
-      </div>
+        </PlainTable>
+      </TableBox>
     )
   }
 

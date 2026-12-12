@@ -3,7 +3,7 @@
 
 import { useId } from 'react'
 import type { components } from '@healdan/api'
-import { Button, Dialog, plural, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, plural, t } from '@healdan/ui'
 import styles from './organising.module.css'
 
 type S = components['schemas']
@@ -61,7 +61,7 @@ export function ConfirmRemove({ question, removedDays, onConfirm, onCancel }: Co
           )}
           {/* "it" for one item, "them" for several or all the person deleted, and the days counted as days are */}
           <p id={warningId}>{plural('remove.adminCan', empty ? question.empty : items.length, { days: plural('trash.days', removedDays) })}</p>
-          <div className={styles.actions}>
+          <DialogButtons>
             <Button autoFocus onPress={close}>
               {t('common.cancel')}
             </Button>
@@ -74,7 +74,7 @@ export function ConfirmRemove({ question, removedDays, onConfirm, onCancel }: Co
             >
               {empty ? t('remove.emptyConfirm') : t('remove.confirm')}
             </Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

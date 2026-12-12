@@ -74,46 +74,6 @@
   padding-bottom: 0;
 }
 
-.breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0 0 var(--hd-space-2);
-  padding: 0;
-  list-style: none;
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-}
-
-.breadcrumb li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--hd-space-2);
-  margin-inline-end: var(--hd-space-2);
-}
-
-/* A crumb that is a link (a matter, a folder) is the accent; the client, which has no page, stays secondary text, so nothing
-   blue is unclickable (web polish spec 4.3) */
-.breadcrumb a {
-  border-radius: var(--hd-radius-small);
-  color: var(--hd-accent-text);
-  text-decoration: none;
-}
-
-.breadcrumb a:hover {
-  text-decoration: underline;
-}
-
-.breadcrumb a:focus-visible {
-  outline: var(--hd-focus-outline);
-  outline-offset: var(--hd-focus-offset);
-}
-
-.breadcrumb .here {
-  color: var(--hd-text);
-  font-weight: var(--hd-weight-medium);
-}
-
 .heading {
   display: flex;
   align-items: center;

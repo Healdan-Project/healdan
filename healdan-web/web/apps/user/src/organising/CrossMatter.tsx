@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { Button, Dialog, plural, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, plural, t } from '@healdan/ui'
 import { matterParts } from '../matterDisplay'
-import styles from './organising.module.css'
 
 export interface CrossMatterProps {
   /** The folder leaving its matter */
@@ -30,7 +29,8 @@ export function CrossMatter({ name, matter, contents, onConfirm, onCancel }: Cro
       {(close) => (
         <>
           {documents > 0 && <p>{plural('crossMatter.line', documents, { number: matterParts(matter).number })}</p>}
-          <div className={styles.actions}>
+          <DialogButtons>
+            <Button onPress={close}>{t('common.cancel')}</Button>
             <Button
               variant="default"
               autoFocus
@@ -42,8 +42,7 @@ export function CrossMatter({ name, matter, contents, onConfirm, onCancel }: Cro
             >
               {t('crossMatter.confirm')}
             </Button>
-            <Button onPress={close}>{t('common.cancel')}</Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

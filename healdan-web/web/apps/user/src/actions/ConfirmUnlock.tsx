@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useId } from 'react'
-import { Button, Dialog, plural, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, plural, t } from '@healdan/ui'
 import { holdState, lockedSentence, type ReleaseTarget } from './checkout'
 import styles from './actions.module.css'
 
@@ -49,7 +49,10 @@ export function ConfirmUnlock({ documents, meId, onConfirm, onCancel }: ConfirmU
             )}
             <p className={styles.unlockText}>{one ? t('unlock.after') : t('unlock.afterMany')}</p>
           </div>
-          <div className={styles.releaseActions}>
+          <DialogButtons>
+            <Button autoFocus onPress={close}>
+              {t('common.cancel')}
+            </Button>
             <Button
               variant="default"
               onPress={() => {
@@ -59,10 +62,7 @@ export function ConfirmUnlock({ documents, meId, onConfirm, onCancel }: ConfirmU
             >
               {plural('unlockConfirm', documents.length)}
             </Button>
-            <Button autoFocus onPress={close}>
-              {t('common.cancel')}
-            </Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

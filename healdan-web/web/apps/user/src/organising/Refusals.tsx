@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { Button, Dialog, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, t } from '@healdan/ui'
 import type { RefusalLine } from '../actions/batch'
 import styles from './organising.module.css'
 
@@ -33,11 +33,11 @@ export function Refusals({ title, lines, onClose }: RefusalsProps) {
               </li>
             ))}
           </ul>
-          <div className={styles.actions}>
+          <DialogButtons>
             <Button variant="default" autoFocus onPress={close}>
               {t('organising.close')}
             </Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

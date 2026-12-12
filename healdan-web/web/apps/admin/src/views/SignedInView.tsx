@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, SelectField, Table, toast, type TableSort } from '@healdan/ui'
+import { Button, PageHead, SelectField, Table, type TableSort, toast } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
@@ -131,12 +131,7 @@ export function SignedInView({ search }: { search: SignedInSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} ref={heading} tabIndex={-1} className={styles.title}>
-          {t('admin.signedIn.title')}
-        </h1>
-        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.signedIn.count', listing.total)}</span>}
-      </div>
+      <PageHead title={t('admin.signedIn.title')} titleId={headingId} titleRef={heading} count={!listing.isStale && listing.total !== undefined && plural('admin.signedIn.count', listing.total)} />
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div role="group" aria-label={t('admin.signedIn.filters')} className={styles.filters}>
         <div ref={personBox} className={styles.filter}>

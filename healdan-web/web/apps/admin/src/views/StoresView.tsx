@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, useApi, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, StatusDot, Table, toast, VisuallyHidden, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDate, formatDateTime, formatSize, Icon, PageHead, PlainTable, StatusDot, Table, TableBox, type TableColumn, type TableRow, type TableSort, toast, VisuallyHidden } from '@healdan/ui'
 import { storeHref } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { focusLost } from '../focus'
@@ -122,20 +122,21 @@ export function StoresView({ search }: { search: AddressSort }) {
 
   return (
     <div className={styles.page}>
-      <div className={clientStyles.head}>
-        <h1 id={headingId} className={clientStyles.title}>
-          {t('admin.stores.title')}
-        </h1>
-        {stores.data !== undefined && <span className={clientStyles.count}>{plural('admin.stores.count', list.length)}</span>}
-        <div className={clientStyles.actions}>
-          <Button onPress={() => storesChanged(queryClient)}>
-            <Icon name="refresh" size={14} /> {t('admin.stores.refresh')}
-          </Button>
-          <Button variant="default" onPress={() => setMaking(true)}>
-            <Icon name="plus" size={14} /> {t('admin.stores.new')}
-          </Button>
-        </div>
-      </div>
+      <PageHead
+        title={t('admin.stores.title')}
+        titleId={headingId}
+        count={stores.data !== undefined && plural('admin.stores.count', list.length)}
+        actions={
+          <>
+            <Button onPress={() => storesChanged(queryClient)}>
+              <Icon name="refresh" size={14} /> {t('admin.stores.refresh')}
+            </Button>
+            <Button variant="default" onPress={() => setMaking(true)}>
+              <Icon name="plus" size={14} /> {t('admin.stores.new')}
+            </Button>
+          </>
+        }
+      />
       {stores.isError ? (
         <ErrorPanel error={stores.error} onRetry={() => void stores.refetch()} />
       ) : (
@@ -226,8 +227,8 @@ function DeletedStores() {
       ) : (
         <>
           <p className={styles.muted}>{t('admin.deletedStores.about')}</p>
-          <div className={styles.tableBox}>
-            <table className={styles.table} aria-labelledby={headingId}>
+          <TableBox framed>
+            <PlainTable className={styles.table} aria-labelledby={headingId} inset verticalAlign="top" headings="medium">
               <thead>
                 <tr>
                   <th scope="col">{t('admin.deletedStores.column.name')}</th>
@@ -265,8 +266,8 @@ function DeletedStores() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </PlainTable>
+          </TableBox>
         </>
       )}
       {restoring !== undefined && (

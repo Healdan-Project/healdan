@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatDateTime, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatDateTime, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { useKeptFocus } from '../monitoring/useKeptFocus'
 import { StaleNote } from '../people/StaleNote'
 import { t } from '../strings'
@@ -174,8 +174,8 @@ export function UnreadableList({ poll }: { poll: boolean }) {
   else {
     body = (
       <>
-        <div className={styles.tableBox}>
-          <table ref={table} className={styles.table} aria-label={t('admin.searchIndex.tab.unreadable')}>
+        <TableBox className={styles.tableBox}>
+          <PlainTable ref={table} className={styles.table} aria-label={t('admin.searchIndex.tab.unreadable')} wrap="never">
             <thead>
               <tr>
                 <th scope="col">{t('admin.searchIndex.column.docNumber')}</th>
@@ -193,8 +193,8 @@ export function UnreadableList({ poll }: { poll: boolean }) {
                 <UnreadableRow key={row.document.id} row={row} said={said[row.document.id]} busy={busy.has(row.document.id)} retry={(one) => void retry(one)} />
               ))}
             </tbody>
-          </table>
-        </div>
+          </PlainTable>
+        </TableBox>
         <ShowMore listing={listing} fallback={about} />
       </>
     )

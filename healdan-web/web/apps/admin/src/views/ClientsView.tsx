@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { ErrorPanel, idFrom, shownSort } from '@healdan/shell'
-import { Button, formatDateTime, Icon, Table, TextField, type TableSort } from '@healdan/ui'
+import { Button, formatDateTime, Icon, PageHead, Table, type TableSort, TextField } from '@healdan/ui'
 import { routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { clientColumns, clientRowOf } from '../clients/columns'
@@ -74,17 +74,16 @@ export function ClientsView({ search }: { search: ClientsSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
-          {t('admin.clients.title')}
-        </h1>
-        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.clients.count', listing.total)}</span>}
-        <div className={styles.actions}>
+      <PageHead
+        title={t('admin.clients.title')}
+        titleId={headingId}
+        count={!listing.isStale && listing.total !== undefined && plural('admin.clients.count', listing.total)}
+        actions={
           <Button variant="default" onPress={() => setAdding(true)}>
             <Icon name="plus" size={14} /> {t('admin.clients.new')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       {listing.figuresAt !== undefined && (
         <p className={styles.figures}>{listing.figuresAt === null ? t('admin.clients.figuresPending') : t('admin.clients.figuresAt', { when: formatDateTime(listing.figuresAt) })}</p>
       )}

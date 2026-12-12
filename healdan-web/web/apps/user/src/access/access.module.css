@@ -73,32 +73,17 @@
 }
 
 /* A line of what the rows mean, with the information sign */
-.line,
-.refusal {
+.line {
   display: flex;
   align-items: flex-start;
   gap: var(--hd-space-2);
   margin: 0;
-}
-
-.line {
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);
 }
 
-.line > svg,
-.refusal > svg {
+.line > svg {
   flex: none;
   margin-top: 1px;
 }
 
-.refusal {
-  color: var(--hd-danger-text);
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--hd-space-3);
-}

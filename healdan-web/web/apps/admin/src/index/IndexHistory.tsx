@@ -4,9 +4,8 @@
 import { useId, useRef } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, formatDateTime, formatCount } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, PlainTable, TableBox } from '@healdan/ui'
 import { useFocusWhenGone } from '../focus'
-import { SidewaysBox } from '../lists/SidewaysBox'
 import { StaleNote } from '../people/StaleNote'
 import { t } from '../strings'
 import { useIndexEvents, useReindexHistory } from './queries'
@@ -32,8 +31,8 @@ function Reindexes({ poll }: { poll: boolean }) {
   else {
     body = (
       <>
-        <SidewaysBox name={t('admin.searchIndex.sideways', { name: t('admin.searchIndex.history.reindexes') })} className={styles.tableBox}>
-          <table className={styles.table} aria-labelledby={headingId}>
+        <TableBox name={t('admin.searchIndex.sideways', { name: t('admin.searchIndex.history.reindexes') })} className={styles.tableBox}>
+          <PlainTable className={styles.table} aria-labelledby={headingId} wrap="never">
             <thead>
               <tr>
                 <th scope="col">{t('admin.searchIndex.column.reindex')}</th>
@@ -58,8 +57,8 @@ function Reindexes({ poll }: { poll: boolean }) {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </SidewaysBox>
+          </PlainTable>
+        </TableBox>
         <ShowMore listing={listing} fallback={heading} />
       </>
     )
@@ -99,8 +98,8 @@ function Events({ poll }: { poll: boolean }) {
     body = <p className={styles.muted}>{none}</p>
   } else {
     body = (
-      <SidewaysBox name={t('admin.searchIndex.sideways', { name: t('admin.searchIndex.history.events') })} className={styles.tableBox}>
-        <table className={styles.table} aria-labelledby={headingId}>
+      <TableBox name={t('admin.searchIndex.sideways', { name: t('admin.searchIndex.history.events') })} className={styles.tableBox}>
+        <PlainTable className={styles.table} aria-labelledby={headingId} wrap="never">
           <thead>
             <tr>
               <th scope="col">{t('admin.searchIndex.column.time')}</th>
@@ -127,8 +126,8 @@ function Events({ poll }: { poll: boolean }) {
               </tr>
             ))}
           </tbody>
-        </table>
-      </SidewaysBox>
+        </PlainTable>
+      </TableBox>
     )
   }
 

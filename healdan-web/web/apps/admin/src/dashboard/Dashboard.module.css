@@ -8,20 +8,6 @@
   padding: var(--hd-space-5) var(--hd-space-6) var(--hd-space-6);
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--hd-space-4);
-  margin-bottom: var(--hd-space-4);
-}
-
-.title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: var(--hd-weight-bold);
-}
-
 .updated,
 .secondary {
   color: var(--hd-text-secondary);

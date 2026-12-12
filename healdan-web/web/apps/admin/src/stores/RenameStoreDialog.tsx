@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, Dialog, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, TextField, toast } from '@healdan/ui'
 import { useStores } from '../queries'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -84,14 +84,14 @@ export function RenameStoreDialog({ store, onClose }: RenameStoreDialogProps) {
             }}
           />
           <Refusal>{refusal}</Refusal>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('admin.renameStore.rename')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

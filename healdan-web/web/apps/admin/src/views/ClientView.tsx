@@ -5,7 +5,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, Icon, Table, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, Icon, PageHead, Table, type TableSort } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { Fact } from '../facts/Fact'
@@ -99,28 +100,21 @@ function Client({ client, search }: { client: A['Client']; search: ClientSearch 
 
   return (
     <div className={styles.view}>
-      <nav aria-label={t('admin.crumbs.label')} className={styles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.clients} className={styles.crumbLink}>
-              {t('admin.clients.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{client.number}</li>
-        </ol>
-      </nav>
-      <div className={styles.head}>
-        <h1 className={styles.title}>{t('admin.client.label', { number: client.number, name: client.name })}</h1>
-        <div className={styles.actions}>
-          <Button onPress={() => setRenaming(true)}>
-            <Icon name="pencil" size={14} /> {t('admin.client.rename')}
-          </Button>
-          {/* Set to this client (spec 8.2) */}
-          <Button variant="default" onPress={() => setAdding(true)}>
-            <Icon name="plus" size={14} /> {t('admin.matters.new')}
-          </Button>
-        </div>
-      </div>
+      <Crumbs crumbs={[{ text: t('admin.clients.title'), to: routes.clients }, { text: client.number }]} />
+      <PageHead
+        title={t('admin.client.label', { number: client.number, name: client.name })}
+        actions={
+          <>
+            <Button onPress={() => setRenaming(true)}>
+              <Icon name="pencil" size={14} /> {t('admin.client.rename')}
+            </Button>
+            {/* Set to this client (spec 8.2) */}
+            <Button variant="default" onPress={() => setAdding(true)}>
+              <Icon name="plus" size={14} /> {t('admin.matters.new')}
+            </Button>
+          </>
+        }
+      />
       <dl className={styles.facts}>
         <Fact term="admin.client.number">{client.number}</Fact>
         <Fact term="admin.client.matters">{formatCount(client.matters)}</Fact>

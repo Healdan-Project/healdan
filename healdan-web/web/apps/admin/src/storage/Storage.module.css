@@ -72,15 +72,6 @@
   font-size: var(--hd-font-size-small);
 }
 
-/* A dialog's buttons, at its end */
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--hd-space-3);
-  margin-top: var(--hd-space-2);
-}
-
 /* A row of buttons in a section, at its start */
 .row {
   display: flex;
@@ -190,38 +181,9 @@
   white-space: nowrap;
 }
 
-/* A plain table in a dialog: the stuck files, and a key's history */
-.tableBox {
-  max-height: 50vh;
-  overflow: auto;
-  border: 1px solid var(--hd-line);
-  border-radius: var(--hd-radius);
-}
-
+/* A plain table in a framed box (PlainTable, TableBox): the stuck files, a key's history, the deleted Stores */
 .table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: var(--hd-font-size-small);
-}
-
-.table th,
-.table td {
-  padding: var(--hd-space-2) var(--hd-space-3);
-  border-bottom: 1px solid var(--hd-line);
-  text-align: start;
-  vertical-align: top;
-}
-
-.table th {
-  position: sticky;
-  top: 0;
-  background: var(--hd-window);
-  color: var(--hd-text-secondary);
-  font-weight: var(--hd-weight-medium);
-}
-
-.table tr:last-child td {
-  border-bottom: 0;
 }
 
 .number {

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, CheckField, Dialog } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import formStyles from '../forms/Form.module.css'
@@ -63,12 +63,12 @@ export function ResetPasswordDialog({ person, onClose }: { person: A['User']; on
       <Dialog title={t('admin.resetPassword.doneTitle', { name: person.name })} isOpen onOpenChange={() => undefined}>
         <div className={formStyles.form}>
           <PasswordShown person={person} answer={reset.answer} asked={reset.asked} />
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             {/* The question went as this came, so the focus is put inside: on Copy, or here when nothing is shown */}
             <Button variant="default" autoFocus={reset.answer.temporaryPassword === null} onPress={onClose}>
               {t('admin.password.done')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       </Dialog>
     )
@@ -89,14 +89,14 @@ export function ResetPasswordDialog({ person, onClose }: { person: A['User']; on
               <p className={formStyles.note}>{t(options.outgoingEmail ? 'admin.password.noEmail' : 'admin.password.notSetUp')}</p>
             ))}
           <Refusal failure={failure} />
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button variant="default" onPress={() => void run()} isPending={busy}>
               {t('admin.resetPassword.confirm')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

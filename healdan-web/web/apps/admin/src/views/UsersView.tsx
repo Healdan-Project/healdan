@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, shownSort, useApi } from '@healdan/shell'
-import { Button, Icon, SelectField, Table, TextField, type TableSort } from '@healdan/ui'
+import { Button, Icon, PageHead, SelectField, Table, type TableSort, TextField } from '@healdan/ui'
 import { groupIdFrom, routes, userHref } from '../addresses'
 import type { SortOrder } from '../lists/usePagedList'
 import { useChosen } from '../lists/useChosen'
@@ -109,17 +109,16 @@ export function UsersView({ search }: { search: UsersSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
-          {t('admin.users.title')}
-        </h1>
-        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.users.count', listing.total)}</span>}
-        <div className={styles.actions}>
+      <PageHead
+        title={t('admin.users.title')}
+        titleId={headingId}
+        count={!listing.isStale && listing.total !== undefined && plural('admin.users.count', listing.total)}
+        actions={
           <Button variant="default" onPress={() => setAdding(true)}>
             <Icon name="plus" size={14} /> {t('admin.users.new')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div role="group" aria-label={t('admin.users.filters')} className={styles.filters}>
         <div className={`${styles.filter} ${styles.words}`}>

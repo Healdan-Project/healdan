@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatSize, Icon, Tabs } from '@healdan/ui'
+import { Button, formatSize, Icon, PageHead, PlainTable, TableBox, Tabs } from '@healdan/ui'
 import { routes, type AboutSearch, type AboutTab } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -60,8 +60,8 @@ function systemLine(system: A['AboutSystem']): string {
 
 function PartsTable({ parts }: { parts: A['AboutPart'][] }) {
   return (
-    <div className={styles.tableBox}>
-      <table className={styles.table} aria-label={t('admin.about.partsList')}>
+    <TableBox>
+      <PlainTable className={styles.table} aria-label={t('admin.about.partsList')} verticalAlign="top" wrap="anywhere">
         <thead>
           <tr>
             <th scope="col">{t('admin.about.part')}</th>
@@ -76,8 +76,8 @@ function PartsTable({ parts }: { parts: A['AboutPart'][] }) {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </PlainTable>
+    </TableBox>
   )
 }
 
@@ -85,8 +85,8 @@ function EnvironmentTable({ rows }: { rows: A['AboutEnvironmentRow'][] }) {
   return (
     <>
       <p className={styles.about}>{t('admin.about.masked')}</p>
-      <div className={styles.tableBox}>
-        <table className={styles.table} aria-label={t('admin.about.tab.environment')}>
+      <TableBox>
+        <PlainTable className={styles.table} aria-label={t('admin.about.tab.environment')} verticalAlign="top" wrap="anywhere">
           <thead>
             <tr>
               <th scope="col">{t('admin.about.scope')}</th>
@@ -103,8 +103,8 @@ function EnvironmentTable({ rows }: { rows: A['AboutEnvironmentRow'][] }) {
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </PlainTable>
+      </TableBox>
     </>
   )
 }
@@ -152,8 +152,7 @@ export function AboutView({ search }: { search: AboutSearch }) {
   const about = asked.data
   return (
     <div className={settingsStyles.page}>
-      <div className={settingsStyles.head}>
-        <h1 className={settingsStyles.title}>{t('admin.about.title')}</h1>
+      <PageHead title={t('admin.about.title')} below="large">
         {about !== undefined && (
           <Button isPending={download.checking} onPress={() => void download.start(() => api.get('/v1/admin/about'))}>
             <span className={monitoringStyles.row}>
@@ -162,7 +161,7 @@ export function AboutView({ search }: { search: AboutSearch }) {
             </span>
           </Button>
         )}
-      </div>
+      </PageHead>
       <Refusal failure={download.failure} />
       {about === undefined ? (
         asked.isError ? (

@@ -3,6 +3,8 @@
 
 import { Link, Navigate } from '@tanstack/react-router'
 import { ErrorPanel } from '@healdan/shell'
+import { PageHead } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { StaleNote } from '../people/StaleNote'
 import { MessageEditor } from '../settings/MessageEditor'
@@ -10,7 +12,6 @@ import { useEmailMessage, useEmailMessages } from '../settings/messageQueries'
 import { t } from '../strings'
 import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
-import clientStyles from '../clients/Clients.module.css'
 import styles from '../settings/Messages.module.css'
 import settings from '../settings/Settings.module.css'
 
@@ -31,20 +32,8 @@ export function EmailMessagesView({ messageKey }: { messageKey?: string }) {
 
   return (
     <div className={settings.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={clientStyles.crumbs}>
-        <ol>
-          <li>{t('admin.nav.settings')}</li>
-          <li>
-            <Link to={routes.settingsEmail} className={clientStyles.crumbLink}>
-              {t('admin.settings.email.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{t('admin.settings.messages.title')}</li>
-        </ol>
-      </nav>
-      <div className={settings.head}>
-        <h1 className={settings.title}>{t('admin.settings.messages.title')}</h1>
-      </div>
+      <Crumbs crumbs={[{ text: t('admin.nav.settings') }, { text: t('admin.settings.email.title'), to: routes.settingsEmail }, { text: t('admin.settings.messages.title') }]} />
+      <PageHead title={t('admin.settings.messages.title')} below="large" />
       <p className={`${settings.note} ${styles.about}`}>{t('admin.settings.messages.about')}</p>
       {items === undefined ? (
         list.isError ? (

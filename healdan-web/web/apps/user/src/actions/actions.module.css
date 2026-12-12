@@ -139,12 +139,6 @@
   outline-offset: var(--hd-focus-offset);
 }
 
-.releaseActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hd-space-3);
-}
-
 /* Reindex's question: what it covers, then how many documents, above its buttons */
 .reindexText {
   margin-bottom: var(--hd-space-4);

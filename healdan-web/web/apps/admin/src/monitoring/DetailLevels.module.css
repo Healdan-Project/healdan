@@ -14,30 +14,9 @@
   margin-bottom: var(--hd-space-4);
 }
 
-/* The table scrolls sideways in a narrow window, never the page */
-.tableBox {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
+/* The table (PlainTable), no wider than 960 pixels */
 .table {
-  width: 100%;
   max-width: 960px;
-  border-collapse: collapse;
-}
-
-.table th,
-.table td {
-  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
-  border-bottom: 1px solid var(--hd-line);
-  text-align: start;
-  vertical-align: middle;
-}
-
-.table thead th {
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-  font-weight: var(--hd-weight-bold);
 }
 
 /* A row's level, held while its change is on its way: a fieldset that draws nothing of its own */
