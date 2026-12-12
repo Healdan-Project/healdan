@@ -882,7 +882,8 @@ echo "== 9. the User app in the browser (M6 spec §15.1)"
 # Last, because it makes the Indexer run every 5 seconds: CE's Indexer reads new documents into the search index every 30
 # minutes, which no browser test can wait for. The new setting stays in the conf volume and the app restarts to read it,
 # so anything after this step would run with a fast Indexer, which reads storage document C through Garage and fills the
-# read cache that step 8 checks it never did. Nothing runs after it.
+# read cache that step 8 checks it never did. Only the last checks, which read the logs and the Classic Interface's old
+# addresses and no stored file, run after it.
 fast_indexer() {
   compose exec -T app sed -i -e 's/^schedule\.delay\.IndexerTask=.*/schedule.delay.IndexerTask=5000/' \
     -e 's/^schedule\.interval\.IndexerTask=.*/schedule.interval.IndexerTask=5000/' /opt/logicaldoc/conf/context.properties \
@@ -925,6 +926,30 @@ if [ "$FAILED" = "$failed_before_web" ]; then
 else
   echo "the browser tests failed, so their folder deletes' log lines aren't checked"
 fi
+
+echo "== the Classic Interface is gone (its removal's spec, sections 5.1 and 8.1)"
+# After every other step, so the logs hold every route the run used. The app's output since step 8's start, and dms.log
+# and the files it rolled over into, which cover the first container too. A missing class is written with dots in a
+# ClassNotFoundException and with slashes in a NoClassDefFoundError, and grep -E reads the |, where lacks' grep doesn't.
+gui_class_missing() {
+  { compose logs app 2>&1; compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log*' 2>&1; } \
+    | grep -aE '(NoClassDefFoundError|ClassNotFoundException).*com[./](logicaldoc[./]gui|google[./]gwt|smartgwt)' || true
+}
+check "the server log names no missing GUI or GWT class" test -z "$(gui_class_missing)"
+# redirect_of <url>: the status and the redirect's target, not followed. final_url <url>: where the redirects end.
+redirect_of() { curl -s -o /dev/null --max-time 30 -w '%{http_code} %{redirect_url}' "$1"; }
+final_url() { curl -s -L --max-redirs 10 --max-time 30 -o /dev/null -w '%{url_effective}' "$1"; }
+check "GET /frontend.jsp is 302 to /app/" test "$(redirect_of "$BASE/frontend.jsp")" = "302 $BASE/app/"
+check "GET /frontend/info is 404" test "$(http_code "$BASE/frontend/info")" = 404
+# Step 9's restart ended step 8's session: admin's own, as an administrator was the one the Classic Interface served
+jar=$(api_sign_in "$BASE" admin admin || true)
+check "admin signs in once more" test -n "$jar"
+check "GET /data/folders.xml is 404, signed in" \
+  test "$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" "$BASE/data/folders.xml")" = 404
+check "... and the session is still signed in after it" test "$(api_curl "$jar" GET /api/v1/me -o /dev/null \
+  -w '%{http_code}' || true)" = 200
+check "GET /favicon.ico is 200" test "$(http_code "$BASE/favicon.ico")" = 200
+check "GET / ends at /signin/" test "$(final_url "$BASE/")" = "$BASE/signin/"
 # The db container step 8 made: its log holds steps 8 and 9
 check "PostgreSQL's log, steps 8 and 9, has no ERROR line but those $DB_LOG_EXPECTED expects" \
   check_db_log "steps 8 and 9"
