@@ -112,7 +112,7 @@ init_pid=$!
 wait "$init_pid"
 
 # tini becomes PID 1: it reaps orphans (soffice processes killed after a timeout) and forwards signals to Tomcat.
-# It runs as the app user, after the privilege drop, so that restart.sh (run by Tomcat) may signal PID 1.
+# It runs as the app user, after the privilege drop, like Tomcat.
 log "starting: $*"
 if [ "$(id -u)" = 0 ]; then
   exec "${app_prefix[@]}" /usr/bin/tini -- "$@"

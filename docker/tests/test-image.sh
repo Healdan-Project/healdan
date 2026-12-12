@@ -3,14 +3,13 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Image-level checks with plain docker (spec §4, §6, §9): entrypoint guard, the move-from-mariadb command before
-# anything else, prompt stop during init, ownership repair, uid, /setup and /setup.jsp answering 404, Admin > Restart,
+# anything else, prompt stop during init, ownership repair, uid, /setup and /setup.jsp answering 404,
 # settings persistence and config-loss handling. TEST_IMAGE names the image it builds (logicaldoc-community:test), and TEST_IMAGE_PREFIX its
 # network, containers and volumes (ldtest-image, so ldtest-image-db, ldtest-image-app and so on), so that two runs can
 # share a machine. Usage: docker/tests/test-image.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . docker/tests/lib.sh
-. docker/tests/lib/api-session.sh
 
 IMAGE=${TEST_IMAGE:-logicaldoc-community:test}
 NET=${TEST_IMAGE_PREFIX:-ldtest-image}
@@ -22,15 +21,13 @@ CACHE=$NET-cache
 NAS=$NET-nas
 FRESH=$NET-fresh
 PW='image test pw'
-# The web session's cookie jar (docker/tests/lib/api-session.sh), removed at the end
-API_SESSION_DIR=$(mktemp -d)
 
 cleanup() {
   docker rm -fv "$APP" "$DB" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   docker volume rm -f "$CONF" "$REPO" "$CACHE" "$NAS" "$FRESH-conf" "$FRESH-repo" "$FRESH-cache" >/dev/null 2>&1 || true
 }
-trap 'cleanup; rm -rf "$API_SESSION_DIR"' EXIT
+trap cleanup EXIT
 cleanup
 
 docker_build -t "$IMAGE" .
@@ -103,7 +100,7 @@ base="http://$(docker port "$APP" 8080/tcp | head -1)"
 check "repository content owned by uid 1000" test "$(docker exec "$APP" stat -c %u /opt/logicaldoc/repository/root-file)" = 1000
 check "cache content owned by uid 1000" test "$(docker exec "$APP" stat -c %u /opt/logicaldoc/cache/root-file)" = 1000
 check "context.properties owned by uid 1000" test "$(docker exec "$APP" stat -c %u /opt/logicaldoc/conf/context.properties)" = 1000
-# uid 1000 must own PID 1, or restart.sh may not signal it. Tomcat is the JVM running Catalina's Bootstrap; the
+# Tomcat is the JVM running Catalina's Bootstrap; the
 # brackets keep the scan from matching its own command line.
 check "PID 1 is tini, running as uid 1000" \
   docker exec "$APP" sh -c 'grep -q "^1 (tini) " /proc/1/stat && test "$(stat -c %u /proc/1)" = 1000'
@@ -120,22 +117,6 @@ check "/setup.jsp is 404" test "$(http_code "$base/setup.jsp")" = 404
 check "app generated its encryption key in the conf volume" \
   docker exec "$APP" grep -qE '^encryption\.key *= *[^ ]' /opt/logicaldoc/conf/context.properties
 check "gs is not an allowed command" lacks '^gs$' "$(docker exec "$APP" cat /opt/logicaldoc/conf/allowed-commands.txt)"
-
-echo "== Admin > Restart: the app runs restart.sh (allowed-commands.txt) and the restart policy brings it back"
-before=$(docker inspect -f '{{.RestartCount}}' "$APP")
-jar=$(api_sign_in "$base" admin admin || true)
-check "admin signs in through POST /api/v1/session" test -n "$jar"
-# The GWT-RPC request the Restart button sends (SystemService.restart, no arguments), on the web session (its cookie
-# jar). Tomcat may be shutting down as it answers, hence || true.
-reply=$(curl -sS -b "${jar:-/dev/null}" -X POST "$base/frontend/system" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' \
-  -H 'X-GWT-Permutation: 0' \
-  --data-binary "7|0|4|$base/frontend/|0|com.logicaldoc.gui.frontend.client.services.SystemService|restart|1|2|3|4|0|" \
-  2>&1 || true)
-check "restart call succeeds" grep -q '^//OK' <<<"$reply"
-deadline=$((SECONDS + 120))
-while [ "$(docker inspect -f '{{.RestartCount}}' "$APP")" = "$before" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 2; done
-check "container restarted" test "$(docker inspect -f '{{.RestartCount}}' "$APP")" -gt "$before"
-check "healthy after restart" wait_healthy "$APP" 900
 
 echo "== settings changed by the admin survive container recreation"
 remove_app

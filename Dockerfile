@@ -79,7 +79,6 @@ COPY docker/rewrite.config "$CATALINA_HOME/conf/Catalina/localhost/rewrite.confi
 COPY --chmod=0755 docker/setenv.sh "$CATALINA_HOME/bin/setenv.sh"
 # Root runs the entrypoint, so it lives root-owned outside anything uid 1000 can write.
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/logicaldoc-entrypoint.sh
-COPY --chmod=0755 --chown=1000:1000 docker/restart.sh /opt/logicaldoc/bin/restart.sh
 # LogicalDOC only runs external commands listed in a classpath allowed-commands.txt; seeded into conf/.
 COPY docker/allowed-commands.txt /opt/logicaldoc/defaults/allowed-commands.txt
 
