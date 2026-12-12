@@ -96,9 +96,11 @@ of your own: `frontend-maven-plugin` downloads the Node version that `healdan-we
   modules, not after them: a Maven of their own runs `healdan-web`'s three `frontend-maven-plugin`
   executions, by their ids in `healdan-web/pom.xml` (`install-node-and-npm`, `npm-ci` and `npm-run-build`), while a
   second installs every module but `healdan-web` and `logicaldoc-webapp`, then a third builds those two with
-  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. On a quiet 12-core Mac in December 2026 the
-  image's Maven step took about a minute: the apps' build, about 27 seconds, ran beside the rest, about 43. The script first checks the POM has exactly those three executions, so one added or renamed there
-  fails the image's build.
+  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. On a 12-core Mac in December 2026 the image's
+  Maven step took about a minute when only the source had changed and the Mac was quiet (the apps' build, about 27
+  seconds, beside the rest, about 43), and about two minutes when the build stage ran afresh on the Mac while it was
+  busy; the script's comments have the figures. The script first checks the POM has exactly those three executions,
+  so one added or renamed there fails the image's build.
 - **`npm ci --ignore-scripts`** installs the packages exactly as the lockfile records them, and runs none of their
   install scripts. The build tools' binaries come from platform packages, so nothing needs a script. The
   workspace's `.npmrc` sets `ignore-scripts` and `save-exact`, so your own `npm install` runs none either and pins

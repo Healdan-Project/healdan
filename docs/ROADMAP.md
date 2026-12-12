@@ -603,14 +603,14 @@ During the build, the owner also decided that a linked account can't use Logical
   - **Right side.** A panel for faceted filters (date presets, file type, author, client, matter) or for the selected item's details.
 - **Three separate units.** The new UI is split into **User**, **Admin** and **Walls**, the way iManage separates them. An average user never loads the Admin or Walls code.
 - **Its own design session.** The full UI design happens in a separate session, with mockups. (Held on 2026-11-10; see "Design" below.)
-- **Double-click opens a document in its app (2026-10-24),** through M3's helper. The old UI keeps double-click as preview, with Open in App beside it.
+- **Double-click opens a document in its app (2026-10-24),** through M3's helper. The old UI kept double-click as preview, with Open in App beside it, until it retired (2026-12-12).
 - **No full Store browsing (2026-10-23).** Users start from My Matters, Recent Matters or a search, never from a list of every matter in a Store, the way a big database starts from a query. A busy Store holds hundreds of matters in one flat list, and that's a non-issue because browsing it isn't offered. The M2 API lists a Store's matters only for admins, for the admin side (M2 spec §6.2).
 - **The Daily Driver, as a foundation (2026-11-10).** M6 is done when the owner does a whole working day in the User app. It's the base Healdan's UI is built on from then on: later phases move the remaining features over from the old UI, with the goal of retiring it completely.
 
 **Calls.**
 
 - **Stack:** React and TypeScript. (2026-11-10, owner: React Aria Components for the components, with Healdan's own styles.)
-- **Hosting.** Each unit is served from the Healdan server at its own path, next to the old UI. The server checks roles on every request; splitting the apps doesn't provide security on its own. (2026-11-10: the User app is at `/app/`, from a new `healdan-web` module.)
+- **Hosting.** Each unit is served from the Healdan server at its own path, next to the old UI until it retired (2026-12-12). The server checks roles on every request; splitting the apps doesn't provide security on its own. (2026-11-10: the User app is at `/app/`, from a new `healdan-web` module.)
 - **Order.** The User app comes first, in M6. Walls comes with M7. Admin is in the backlog. (changed on 2026-11-10, owner: the old UI retires once M6's later phases have moved the user features over and the Admin app exists, not on the Admin app alone.)
 - **Upload.** Dragging and dropping files and emails into folders. (2026-11-03: dragging an email in moved here from M5, owner. 2026-11-10: whether new Outlook for Mac can drag a message into a browser is the M6 trial's first row.)
 

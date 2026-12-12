@@ -25,11 +25,11 @@ Whichever proxy you use:
   removes `Sec-Fetch-Site` makes Healdan answer each request as if no one were signed in, so the app says "You've been
   signed out." and does it again after every sign-in. A proxy that rewrites `Origin`, so it isn't `LOGICALDOC_PUBLIC_URL`
   or the address the browser used, makes the app say "Healdan refused that from this page", and signs nobody out.
-- **HTTPS for the User and Admin apps.** Browsers send `Sec-Fetch-Site` only to an `https://` address, or to the
-  machine they run on, so the User app and the Admin app need the proxy's HTTPS. Opened at a plain `http://` address
-  from another machine, the User app, and the Admin app for an administrator opening `/admin/`, show a page saying
-  they need a secure address, and nothing else. Someone who isn't an administrator gets the Admin app's no-access page there, as anywhere. `/admin/` needs nothing more of the proxy
-  than `/app/` does.
+- **HTTPS for the User and Admin apps.** Browsers send `Sec-Fetch-Site` only to an `https://` address, or to the machine
+  they run on, so the User app and the Admin app need the proxy's HTTPS. Opened at a plain `http://` address from
+  another machine, the User app, and the Admin app for an administrator opening `/admin/`, show a page saying they need
+  a secure address, and nothing else. Someone who isn't an administrator gets the Admin app's no-access page there, as
+  anywhere. `/admin/` needs nothing more of the proxy than `/app/` does.
 - **The root of the host name.** The User app works only at the root of its address, such as
   `https://docs.example.org/app/`, not under a path such as `https://example.org/healdan/app/`, and so does the Admin
   app at `/admin/`. Give Healdan a host name of its own: see [Known Limitations](../known-limitations/#the-user-app).
@@ -215,8 +215,8 @@ Machine tab applies to any proxy: the fixed addresses, the firewall rule, and th
 ## The Sign-In Throttle Behind a Proxy
 
 Healdan blocks a network address for 15 minutes after 20 failed sign-ins in a row from it, and a username after five
-wrong passwords ([Passwords and Sessions](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle) has the details). The
-address is the one Tomcat works out from `X-Forwarded-For`, so:
+wrong passwords ([Passwords and Sessions](../../admin/settings/passwords-and-sessions/#the-sign-in-throttle) has the
+details). The address is the one Tomcat works out from `X-Forwarded-For`, so:
 
 - **Each person needs their own address.** Behind a proxy that reaches Healdan from a public address, everyone has
   the proxy's, and one person's mistyped passwords block everyone. Have the proxy reach Healdan over a private

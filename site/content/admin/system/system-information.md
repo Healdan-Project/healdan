@@ -19,9 +19,10 @@ About only reads: nothing on it changes anything. Its two cards:
 Under them, three tabs, the one that's open in the page's address, as `/admin/settings/about?tab=environment`:
 
 - **Parts**, with how many in its name: each part (plugin) the server runs, by its name, with its version.
-- **Environment**: the settings the server runs with, each with its kind: **Environment Variable**, the container's environment; **Java Property**, Java's own settings; and
-  **Database**, what the database's driver says of it. A value that looks secret shows as `********` (see
-  [Secrets](#secrets)), and an empty one as empty, so you can see whether it's set.
+- **Environment**: the settings the server runs with, each with its kind: **Environment Variable**, the container's
+  environment; **Java Property**, Java's own settings; and **Database**, what the database's driver says of it. A value
+  that looks secret shows as `********` (see [Secrets](#secrets)), and an empty one as empty, so you can see whether
+  it's set.
 - **Open-Source Notices**: the licences of the open-source packages in Healdan's apps, as the apps serve them, with
   **Open in a New Tab**. The **?** menu's **Open-Source Notices** opens the same file.
 

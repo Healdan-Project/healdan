@@ -352,14 +352,16 @@ readers can't read is indexed with what they could read, whatever it says, and l
 
 ## What Isn't on the Indexing Page
 
-LogicalDOC's other index settings have no screen in Healdan, and keep the values they have:
+LogicalDOC's other index settings have no screen in Healdan, and keep the values they have. They're keys in the
+configuration volume's `context.properties`, changed with the app stopped: see the Install manual's
+[Settings Without a Screen](../../../install/configuration/#settings-without-a-screen).
 
-| Setting | What it does |
+| Keys | What they do |
 |---|---|
-| Include patterns(metadata only), Exclude patterns(metadata only) | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
-| Sorting | which documents the Indexer takes first, such as the most recent. **none** to begin with |
-| Batch | how many documents one run of the Indexer takes. 500 to begin with |
-| Filters, Languages, Parsers' aliases | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to |
+| `default.index.includes.metadata`, `default.index.excludes.metadata` | which of the files the patterns above leave out are marked, as they're saved, to be indexed by their properties: empty, as to begin with, means all of them. Only a reindex and **Try Again** follow them. LogicalDOC's Indexer doesn't: at its next run it sets every file the patterns above leave out to Skip, these notwithstanding. A file these leave out too is set to Skip as it's saved |
+| `index.sorting` | which documents the Indexer takes first: `oldestfirst`, `mostrecentfirst`, `smallestfirst`, or the largest first for any other value. Empty, as to begin with, takes them in no set order |
+| `index.batch` | how many documents one run of the Indexer takes. 500 to begin with |
+| `index.tokenfilter.*`, `default.lang.*`, `parser.alias.*` | the steps each word goes through before it's indexed, the languages whose word rules the index uses (so that "leases" finds "lease"), and which reader a kind of file with none of its own goes to |
 
 ## Indexing Again
 

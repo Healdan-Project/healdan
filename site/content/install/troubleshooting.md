@@ -136,7 +136,8 @@ answer, which `docker compose logs app` explains.
 
 ## The App Signs People Out, or Says It Refused Something
 
-The User app at `/app/`, and the Admin app at `/admin/`, use Healdan's sign-in page, at `/signin/`. These are what people tell you they see, and where to look.
+The User app at `/app/`, and the Admin app at `/admin/`, use Healdan's sign-in page, at `/signin/`. These are what
+people tell you they see, and where to look.
 
 - **"Healdan Can't Open Here"** on the sign-in page. It was opened at a plain `http://` address, where it takes no
   password: it draws no form. It offers **Open the Secure Address**, which is

@@ -127,10 +127,10 @@ them back. From the first start after the upgrade:
   they signed in: a password, a LogicalDOC API key or a session. Write them again for Healdan's
   [API](../../developer/api/).
 - **Links that signed in anonymously go to the sign-in page.** Healdan turns LogicalDOC's anonymous sign-in off at every
-  start. Shared links still work.
-- **Notes on documents are for administrators only.** The REST web services were the last way anyone else had. The
-  Classic Interface, where administrators read and wrote them, went later: see
+  start. Shared links went later, with the Classic Interface: see
   [The Classic Interface, Gone](#the-classic-interface-gone).
+- **Nobody reads or writes notes on documents,** as the REST web services were the last way to, but for the Classic
+  Interface, which went later too.
 
 Every address under `/webdav`, `/service/cmis` and `/services` answers `404`, signed in or not, without asking for a
 password. Tell the people who use them before you upgrade. Nothing changes in the database, so there's nothing to do
@@ -307,8 +307,8 @@ own storage, as above. Its first start does a few things once:
 - **It writes a marker, `.healdan-backend`,** in Original's folder, `/opt/logicaldoc/repository/docs`. If that folder
   has neither a marker nor any file while the database has documents, as when a [host folder](../host-folders/)
   didn't mount, the app stops instead of marking an empty folder: see [Troubleshooting](../troubleshooting/).
-- **It hides LogicalDOC's own Stores screen** under **Administration → Settings**, as Healdan's own storage screens
-  take its place: the Admin app's **Backends** and **Stores**, and the **Storage** tab of Healdan Settings.
+- **Healdan's own storage screens take the place of LogicalDOC's Stores screen:** the Admin app's **Backends** and
+  **Stores**. LogicalDOC's screen went with the [Classic Interface](#the-classic-interface-gone).
 - **Nothing moves.** Every Store stays on Original, the repository's own folder, until you give it another backend.
 
 ## Presentations and Spreadsheets Whose Text Wasn't Read

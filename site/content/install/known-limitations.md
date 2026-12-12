@@ -20,15 +20,15 @@ weight: 13
   its data across once: see [Moving from MariaDB to PostgreSQL](../moving-from-mariadb/).
 - **No HTTPS on its own.** The app speaks plain HTTP, so anything beyond the machine running Docker goes through a
   [reverse proxy](../reverse-proxy/).
-- **Signed-in Devices lists device sign-ins only.** The app's **Signed-in Devices** shows a person the sign-ins of
-  their Healdan Helper on each Mac, and any program signed in through the API with a password, and revokes them one by
-  one. It doesn't list the web page's own sessions, which **Sign Out** ends. Changing a person's
-  password or disabling them signs every device out, and **Sign Out Everywhere**, on their page in the Admin app,
-  signs out every device and closes their open sessions too. See [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#device-sign-ins) and the User
-  Guide's [Signed-in Devices](../../user/getting-started/signed-in-devices/).
-- **No LogicalDOC API keys.** A key made in LogicalDOC never signs in, on any route, whoever's account it was made for, and an upgrade deletes the keys there were. Programs
-  sign in to Healdan's [API](../../developer/api/) with a password and keep a device token. See Upgrading's
-  [LogicalDOC's API Keys, Gone](../upgrading/#logicaldocs-api-keys-gone).
+- **Signed-in Devices lists device sign-ins only.** The app's **Signed-in Devices** shows a person the sign-ins of their
+  Healdan Helper on each Mac, and any program signed in through the API with a password, and revokes them one by one. It
+  doesn't list the web page's own sessions, which **Sign Out** ends. Changing a person's password or disabling them
+  signs every device out, and **Sign Out Everywhere**, on their page in the Admin app, signs out every device and closes
+  their open sessions too. See [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#device-sign-ins)
+  and the User Guide's [Signed-in Devices](../../user/getting-started/signed-in-devices/).
+- **No LogicalDOC API keys.** A key made in LogicalDOC never signs in, on any route, whoever's account it was made for,
+  and an upgrade deletes the keys there were. Programs sign in to Healdan's [API](../../developer/api/) with a password
+  and keep a device token. See Upgrading's [LogicalDOC's API Keys, Gone](../upgrading/#logicaldocs-api-keys-gone).
 - **Microsoft Entra ID is experimental.** Signing in through Entra ID hasn't been tried against a real Entra tenant
   yet, only through Authentik and a stand-in provider. See [Microsoft Entra ID](../sign-in/entra-id/).
 - **Provider accounts have no password.** An account that signs in through a provider, such as Microsoft Entra ID,
@@ -47,12 +47,12 @@ weight: 13
 - **The `admin` alert needs outgoing email.** The email Healdan can send when `admin` signs in with its password goes
   only by [outgoing email](../../admin/system/outgoing-email/). Until a mail server other than `localhost` and a
   Sender Email other than `logicaldoc@acme.com` are set, nothing is sent, and no message in Healdan takes its place.
-- **Providers are reached without LogicalDOC's proxy.** Healdan calls a sign-in provider directly, or through the
-  proxy that Java's own settings name (`-Dhttps.proxyHost`, `-Dhttps.proxyPort` and `-Dhttp.nonProxyHosts`, in
-  [`CATALINA_OPTS`](../configuration/)), not LogicalDOC's own (`proxy.host` and the rest in `context.properties`). Setting
-  `CATALINA_OPTS` replaces its default, `-Xmx2g`, so keep `-Xmx2g` beside the proxy's flags. It must be an HTTP
-  proxy, and only the first one Java's settings give is tried: a SOCKS proxy (`-DsocksProxyHost`) makes every call
-  to a provider fail, and `-Dhttps.protocols` isn't read (`-Djdk.tls.client.protocols` is).
+- **Providers are reached without LogicalDOC's proxy.** Healdan calls a sign-in provider directly, or through the proxy
+  that Java's own settings name (`-Dhttps.proxyHost`, `-Dhttps.proxyPort` and `-Dhttp.nonProxyHosts`, in
+  [`CATALINA_OPTS`](../configuration/)), not LogicalDOC's own (`proxy.host` and the rest in `context.properties`).
+  Setting `CATALINA_OPTS` replaces its default, `-Xmx2g`, so keep `-Xmx2g` beside the proxy's flags. It must be an HTTP
+  proxy, and only the first one Java's settings give is tried: a SOCKS proxy (`-DsocksProxyHost`) makes every call to a
+  provider fail, and `-Dhttps.protocols` isn't read (`-Djdk.tls.client.protocols` is).
 - **LibreOffice on macOS and Ubuntu, Microsoft Office on macOS only.** The [Healdan Helper](../office-integration/),
   which brings Healdan into LibreOffice and, on a Mac, with its add-in, into Word, Excel and PowerPoint, runs on Macs
   with Apple silicon and on Ubuntu 26.04. Microsoft Office isn't on Ubuntu, and Windows comes later.
@@ -150,6 +150,12 @@ LogicalDOC has some things Healdan doesn't, which someone who has used LogicalDO
   out instead. See [Locking a Document](../../user/documents/locking-a-document/).
 - **A person's own profile.** Their name, email address, language and time zone are changed by an administrator, on
   their page in the Admin app.
+- **Allowed impersonators.** No screen lists or sets them. An account given some in LogicalDOC keeps them: see the User
+  Guide's [Allowed Impersonators](../../user/getting-started/your-profile-and-password/#allowed-impersonators).
+- **Read-only accounts.** Healdan makes none: an install may have some that LogicalDOC made. See
+  [Read-Only Accounts and `guest`](../../admin/users-and-groups/#read-only-accounts-and-guest).
+- **Making your own search folders.** An administrator makes a matter's search folders in the Admin app: see the User
+  Guide's [Search Folders](../../user/finding-documents/search-folders/#creating-one).
 - **Indexing a document again once it's set to Skip.** Every reindex leaves it out: see
   [Search and Indexing](../../admin/system/search-and-indexing/#indexing-again).
 - **Putting a folder deleted from a workspace template back.** Make it again in the template: see
@@ -178,12 +184,12 @@ LogicalDOC has some things Healdan doesn't, which someone who has used LogicalDO
 - **A moved or created folder takes a number when a name is already there out of sight.** Moving a folder through
   the [API](../../developer/api/) into a folder that holds a same-named folder you can't read makes LogicalDOC name it
   `Letters(1)`, as creating one does, so that nothing tells you the other exists.
-- **A secure address.** The app works only at an `https://` address, or on the machine Healdan runs on (`localhost`
-  or `127.0.0.1`). At a plain `http://` address on the network, browsers don't send the `Sec-Fetch-Site` header the
-  web session needs, so the app shows a page that says it needs a secure address. When Healdan's public address
+- **A secure address.** The app works only at an `https://` address, or on the machine Healdan runs on (`localhost` or
+  `127.0.0.1`). At a plain `http://` address on the network, browsers don't send the `Sec-Fetch-Site` header the web
+  session needs, so the app shows a page that says it needs a secure address. When Healdan's public address
   (`LOGICALDOC_PUBLIC_URL`) starts with `https://`, the page offers **Open the Secure Address**, which opens the same
-  page there; otherwise it asks the person to get the secure address from their administrator. Put Healdan behind a proxy that handles
-  HTTPS: see [Reverse Proxy](../reverse-proxy/).
+  page there; otherwise it asks the person to get the secure address from their administrator. Put Healdan behind a
+  proxy that handles HTTPS: see [Reverse Proxy](../reverse-proxy/).
 - **Current browsers only.** The app is made for the current Safari, Chrome, Firefox and Edge, meaning the releases
   of the last two years, and is tested in Chromium and WebKit (Chrome and Edge, and Safari). An older browser may
   show it wrongly or not at all.
@@ -247,10 +253,11 @@ LogicalDOC has some things Healdan doesn't, which someone who has used LogicalDO
   as many as there were such documents, and each fault is marked resolved on its own. **Try Again** on one logs the
   same two: the first time they're two faults, unless the reindex made them already, and after that each Try Again
   counts them again, reopening one that was marked resolved. Reindex what was skipped once the backend is back.
-- **Some folders are set only in `context.properties`.** Original's folder (`store.1.dir`) and LogicalDOC's six other folders (`conf.dbdir`, `conf.exportdir`,
-  `conf.importdir`, `conf.logdir`, `conf.plugindir` and `conf.userdir`) have no screen: they're set in the
-  configuration volume's `context.properties`: see [Settings Without a Screen](../configuration/#settings-without-a-screen). In Healdan's
-  Docker image they're paths inside the container, which only break things when changed.
+- **Some folders are set only in `context.properties`.** Original's folder (`store.1.dir`) and LogicalDOC's six other
+  folders (`conf.dbdir`, `conf.exportdir`, `conf.importdir`, `conf.logdir`, `conf.plugindir` and `conf.userdir`) have no
+  screen: they're set in the configuration volume's `context.properties`: see [Settings Without a
+  Screen](../configuration/#settings-without-a-screen). In Healdan's Docker image they're paths inside the container,
+  which only break things when changed.
 
 ## Filing Email from Outlook
 

@@ -506,8 +506,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     from the file, or from the Message-ID property the document came with when the file gives none (an `.eml` or
     `.msg` only: another document's property counts for nothing). A check-in
     replaces it with the new version's, and takes it away when the new version is no message. `EmailIndex` answers
-    which documents are copies of a message, comparing the Message-ID exactly. The index, not the Message-ID property, is what Healdan trusts, as LogicalDOC's own screens can edit
-    the property.
+    which documents are copies of a message, comparing the Message-ID exactly. The index, not the Message-ID
+    property, is what Healdan trusts, as LogicalDOC's own screens could edit the property.
   - The row holds no matter. A message has few copies, so whoever asks finds each copy's matter afresh. A lookup
     joins `ld_document`, so it leaves out deleted documents. The row of a document deleted for good stays, and no
     lookup sees it.
@@ -568,15 +568,15 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **The setting** is `trash.removedDays` in `hd_setting`, 1 to 365 and 30 by default
     (`HealdanSettings.trashRemovedDays()`), set as **Removed Items Kept** on the Admin app's Settings › Documents.
   - **The hooks** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) are `folderRestoreScope`,
-    asked at the top of `HibernateFolderDAO.restore`; `removeFromTrash`, called by the two RPC services' `deleteFromTrash`
-    methods; and `emptyTrash`. Each has a default that keeps LogicalDOC's own SQL, so a build without `healdan-core`
-    behaves as before. `HealdanTreeChecks.movedTrees` and the webapp's `HealdanRpcChecks.movedTrees` check Move on
-    every live folder and document of a moved tree. The webapp's checked the Classic Interface's moves, and its RPC
-    services' hooks stay, unreached, until a later pull request returns the webapp to upstream's (the Classic
-    Interface's removal spec §6.2); WebDAV's and CMIS's moves reached the same check through `RulesFolderListener`. The build
-    leaves the web services, WebDAV and CMIS out now (see
-    [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only
-    in source that nothing compiles.
+    asked at the top of `HibernateFolderDAO.restore`; `removeFromTrash`, called by the two RPC services'
+    `deleteFromTrash` methods; and `emptyTrash`. Each has a default that keeps LogicalDOC's own SQL, so a build without
+    `healdan-core` behaves as before. `HealdanTreeChecks.movedTrees` and the webapp's `HealdanRpcChecks.movedTrees`
+    check Move on every live folder and document of a moved tree. The webapp's checked the Classic Interface's moves,
+    and its RPC services' hooks stay, unreached, until a later pull request returns the webapp to upstream's (the
+    Classic Interface's removal spec §6.2); WebDAV's and CMIS's moves reached the same check through
+    `RulesFolderListener`. The build leaves the web services, WebDAV and CMIS out now (see [WebDAV, CMIS and the Web
+    Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only in source that nothing
+    compiles.
   - **The upstream files it edits** are small hooks into this code, each marked `// Healdan:`, each with its test in
     `UPSTREAM_TESTS`, but for the two in modules the build leaves out:
     - `HibernateFolderDAO.deleteTree` takes only live rows (`ld_deleted = 0`) in its document, delete-user and alias
@@ -1048,30 +1048,28 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     | `sent-email-not-kept` | `SentEmailCopies.storedState()` (`admin.settings`): the folder `smtp.save.folderId` names, when it's in the Trash, no longer exists, or isn't a folder inside a matter below its own, where Healdan's filing rule lets a copy in. It links to Email, and an Email save that writes the folder is counted at the next read (`SentEmailCopies.changes()`) |
 
     Each source is kept for a minute, the database's for five (`Cached`): then the next read works it out again, once
-    however many ask, on a thread of its own, `healdan-admin-dashboard`, never a request's, and reads meanwhile get
-    the last answer while it's younger than twice that. A request waits for a source only when it has no answer that
-    young, at most 5 seconds for all of them, after which the source is still being worked out. A read still running
-    after its minute is stuck: it's logged once, and a request with no answer young enough gets a failure at once
-    rather than wait for it; one still running after ten is given up on, logged, and read again. The errors' source
-    and outgoing email's are also told of each fault marked resolved or unresolved (`ErrorStore.reviews()`, a count
-    each change adds to once it commits): the next read after it forgets what they keep, as `forget()` does, and works
-    them out afresh, so the Errors screen's ask straight after a resolve gets the new count. The jobs' source is told
-    the same way of each job action that changed something and each run that ends otherwise than the one before
-    (`Jobs.changes()`, below), and the index's source of Try Again, Skip and a reindex's end (`IndexCounts.changes()`,
-    above). `readAt` is when the
-    oldest answer a request is given was read. A source that fails, is stuck,
-    or is still being worked out, puts its codes in `unchecked` and gives its tiles `problem`, a fixed line, with
-    `attention` for status, and the rest are whole; the failure is logged at warn with its class only, its stack at
-    debug. Each item's and tile's link is the screen that fixes it, from `DashboardService.Screen`, a table of the
-    Admin app's addresses (`DashboardScreensTest`):
+    however many ask, on a thread of its own, `healdan-admin-dashboard`, never a request's, and reads meanwhile get the
+    last answer while it's younger than twice that. A request waits for a source only when it has no answer that young,
+    at most 5 seconds for all of them, after which the source is still being worked out. A read still running after its
+    minute is stuck: it's logged once, and a request with no answer young enough gets a failure at once rather than wait
+    for it; one still running after ten is given up on, logged, and read again. The errors' source and outgoing email's
+    are also told of each fault marked resolved or unresolved (`ErrorStore.reviews()`, a count each change adds to once
+    it commits): the next read after it forgets what they keep, as `forget()` does, and works them out afresh, so the
+    Errors screen's ask straight after a resolve gets the new count. The jobs' source is told the same way of each job
+    action that changed something and each run that ends otherwise than the one before (`Jobs.changes()`, below), and
+    the index's source of Try Again, Skip and a reindex's end (`IndexCounts.changes()`, above). `readAt` is when the
+    oldest answer a request is given was read. A source that fails, is stuck, or is still being worked out, puts its
+    codes in `unchecked` and gives its tiles `problem`, a fixed line, with `attention` for status, and the rest are
+    whole; the failure is logged at warn with its class only, its stack at debug. Each item's and tile's link is the
+    screen that fixes it, from `DashboardService.Screen`, a table of the Admin app's addresses (`DashboardScreensTest`):
     `files-stuck` links to Stores, or to Backends when only files with no Store are stuck (the item's own screen, in
     `Found`), and `backend-unreachable`, `disk-low`, the Storage Backends tile and the Disk tile to Backends; where
-    storage backends are off, `disk-low` and the Disk tile have no link, as Backends has nothing there and the Admin
-    app has no screen for LogicalDOC's storage, and `disk-low`'s line ends with what to do (`FREE_A_DISK`). `errors` links to Errors with Unresolved Only set (`UNRESOLVED_ERRORS`, `/admin/errors?unresolved=true`);
-    `previews-given-up`, `job-failed`, `job-overdue`, and the Previews and Background
-    Jobs tiles to Background Jobs; `index-failed` and the Search Index tile to Search Index; and the Server, Database
-    and Memory tiles to Server Log. Tests
-    call `read()` after `forget()`, which drops what's kept.
+    storage backends are off, `disk-low` and the Disk tile have no link, as Backends has nothing there and the Admin app
+    has no screen for LogicalDOC's storage, and `disk-low`'s line ends with what to do (`FREE_A_DISK`). `errors` links
+    to Errors with Unresolved Only set (`UNRESOLVED_ERRORS`, `/admin/errors?unresolved=true`); `previews-given-up`,
+    `job-failed`, `job-overdue`, and the Previews and Background Jobs tiles to Background Jobs; `index-failed` and the
+    Search Index tile to Search Index; and the Server, Database and Memory tiles to Server Log. Tests call `read()`
+    after `forget()`, which drops what's kept.
   - **Reading a document is recorded** (`DocumentViews`, `com.logicaldoc.healdan.admin`; Admin app spec §8.8), as
     LogicalDOC's `event.viewed` in the document's history, for the Audit Trail. `healdan-api`'s `/preview` calls
     `viewed` once it has opened the file's stream, as it's about to answer `200`, and `MessageResource` as it serves an
@@ -1272,29 +1270,30 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   (`DocumentManagerTest#testRenameWhoseWriteFailsKeepsNoVersion` and `#testRenameRecordsTheNameStored`, in
   `UPSTREAM_TESTS`, and `DocumentChangesTest`'s renames and moves past a background write). A write lost in its
   flush, which rolls back unseen, still keeps its record: the API waits for it and drops it before it asks again.
-- **An attachment's link is read back.** LogicalDOC's link DAO stores a link and then, in the same transaction,
-  reads each of its two documents, counts its links and writes the count to it. Another thread's write of either
-  document between that read and that write, as the Indexer's of an attachment it has just indexed, makes the
-  count's write fail in its flush, which LogicalDOC's DAO swallows: the transaction rolls back at its commit, the
-  link with it, unseen and unlogged. Save to Matter then answered `201` for a copy with no link, and the message
-  read next named no document for the attachment (the smoke test's step 9, whose Indexer runs every 5 seconds,
-  2026-11-21). So `DocumentLinks.link`, which `POST /emails` and Save to Matter both link with, asks the table
-  whether the link's row is there and stores a new link while it isn't, three times at most; a link still not
-  stored fails the filing, which takes back what it filed (`MessageResourceTest`'s saves past the Indexer's write
-  and `EmailFilingTest#testFilesTickedAttachmentsPastABackgroundWriteAtTheFlush`, with `BackgroundWrite`'s
+- **An attachment's link is read back.** LogicalDOC's link DAO stores a link and then, in the same transaction, reads
+  each of its two documents, counts its links and writes the count to it. Another thread's write of either document
+  between that read and that write, as the Indexer's of an attachment it has just indexed, makes the count's write fail
+  in its flush, which LogicalDOC's DAO swallows: the transaction rolls back at its commit, the link with it, unseen and
+  unlogged. Save to Matter then answered `201` for a copy with no link, and the message read next named no document for
+  the attachment (the smoke test's step 9, whose Indexer runs every 5 seconds, 2026-11-21). So `DocumentLinks.link`,
+  which `POST /emails` and Save to Matter both link with, asks the table whether the link's row is there and stores a
+  new link while it isn't, three times at most; a link still not stored fails the filing, which takes back what it filed
+  (`MessageResourceTest`'s saves past the Indexer's write and
+  `EmailFilingTest#testFilesTickedAttachmentsPastABackgroundWriteAtTheFlush`, with `BackgroundWrite`'s
   `overtakingLinkCount`). The delete of a link that a failed filing takes back is read back the same way, as
-  LogicalDOC's DAO counts the links again in that transaction: a lost delete left the email the count of a link it
-  no longer had (`MessageResourceTest#testAFailureAfterTheLinkTakesTheLinkBackPastABackgroundWrite`). `link` refuses
-  inside a transaction, where its read-back would count a row that isn't committed yet. Removing a link through the API (`DELETE /v1/documents/{docNumber}/links/{id}`,
-  `DocumentLinks.remove`) doesn't use LogicalDOC's delete, which only marks the row: its unique key on the two
-  documents and the type still counts a marked row, so the same two could never be linked again with that type
-  (`LinkResourceTest#removedPairCanBeLinkedAgain`). It deletes the row with JDBC and sets both documents' count of
-  links in one transaction of its own, then takes them out of Hibernate's cache. It says whether it deleted a live
-  row, and only then does `LinkResource` record the removal on both documents: LogicalDOC's `event.changed`, whose
-  comment names the other document, stored with its row in `hd_link_removal` (`V17__link_removal.sql`, the history
-  entry's id) in one transaction (`LinkRemovals`). LogicalDOC's routes store `event.changed` with a comment a person
-  types, so the row, which only Healdan writes, is what the Audit Trail's "Removed a link" and the change feeds,
-  which leave those entries out, go by. LogicalDOC's own delete of a link records nothing.
+  LogicalDOC's DAO counts the links again in that transaction: a lost delete left the email the count of a link it no
+  longer had (`MessageResourceTest#testAFailureAfterTheLinkTakesTheLinkBackPastABackgroundWrite`). `link` refuses inside
+  a transaction, where its read-back would count a row that isn't committed yet. Removing a link through the API
+  (`DELETE /v1/documents/{docNumber}/links/{id}`, `DocumentLinks.remove`) doesn't use LogicalDOC's delete, which only
+  marks the row: its unique key on the two documents and the type still counts a marked row, so the same two could never
+  be linked again with that type (`LinkResourceTest#removedPairCanBeLinkedAgain`). It deletes the row with JDBC and sets
+  both documents' count of links in one transaction of its own, then takes them out of Hibernate's cache. It says
+  whether it deleted a live row, and only then does `LinkResource` record the removal on both documents: LogicalDOC's
+  `event.changed`, whose comment names the other document, stored with its row in `hd_link_removal`
+  (`V17__link_removal.sql`, the history entry's id) in one transaction (`LinkRemovals`). LogicalDOC's routes stored
+  `event.changed` with a comment a person typed, so the row, which only Healdan writes, is what the Audit Trail's
+  "Removed a link" and the change feeds, which leave those entries out, go by. LogicalDOC's own delete of a link records
+  nothing.
 - **Licence headers.** Every source file Healdan writes opens with two SPDX lines in its own comment syntax, with
   the year the file was created:
 
@@ -1345,12 +1344,13 @@ whatever `context.properties` says, and no setting brings them back.
   answers those addresses. Without it, a signed-in person would get the User app's page there, and a signed-out one
   `401` from Spring Security, whose configuration still has WebDAV's and CMIS's chains. It answers the Classic
   Interface's addresses too: see [The Classic Interface, Removed](#the-classic-interface-removed). Every `404` is
-  `no-store` with no body, set directly, never through `sendError`. An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the
-  container's servlet path, which Tomcat has decoded already and the filter doesn't decode again, each without `;`
-  parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the list or under one, so
-  `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
-  above debug, and its debug line names the normalised path, never the address sent, which can carry a session id,
-  with each control character and Unicode line separator as `?`, so a decoded `%0a` or `%C2%85` can't forge a line.
+  `no-store` with no body, set directly, never through `sendError`. An address counts by every spelling that could reach
+  those servlets: the path as sent, decoded once, and the container's servlet path, which Tomcat has decoded already and
+  the filter doesn't decode again, each without `;` parameters, with `//` collapsed, `.` and `..` resolved and in lower
+  case, must be one of the list or under one, so `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes
+  to a path no service has. It logs nothing above debug, and its debug line names the normalised path, never the address
+  sent, which can carry a session id, with each control character and Unicode line separator as `?`, so a decoded `%0a`
+  or `%C2%85` can't forge a line.
 - **It runs first in the image.** A filter its annotation alone registers runs after every filter `web.xml` names,
   Spring Security's among them, which would answer a signed-out request `401` and ask for a password. So the image's
   build puts the filter's declaration and mapping first in the `web.xml` the image ships (`docker/tools`'

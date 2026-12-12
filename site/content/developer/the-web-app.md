@@ -81,9 +81,9 @@ web-session route needs it, so at a plain `http://` address off the machine ever
 itself, with a plain `fetch` and no credentials (a public route, which the web-session rule never reaches), for
 `secureAddress`, and with an `https://` one (`secureAddressOf` checks the scheme) offers **Open the Secure Address**,
 that address with the page's path, query and fragment, shown under the button; with none, a failure or anything but
-`https://`, it asks the person to get the address from their administrator. The Admin app's `main.tsx` does the same. Nothing that runs as the app loads may need a secure context either: a
-drag's page token (`organising/rows.ts`) is made with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at
-a secure address.
+`https://`, it asks the person to get the address from their administrator. The Admin app's `main.tsx` does the same.
+Nothing that runs as the app loads may need a secure context either: a drag's page token (`organising/rows.ts`) is made
+with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at a secure address.
 
 ## The Sign-In Page
 
@@ -115,7 +115,8 @@ and the link in a reset email. The design is
   when the password has to change, and forgets it on **Cancel**, on leaving and once signed in. Nothing goes to the
   browser's storage, and a link's token, which is in the address's `#` fragment, is cleaned from the address once
   read.
-- **An address that isn't secure** draws only `InsecureAddress`, with no form, as the apps do (see [A Secure Address Only](#a-secure-address-only)).
+- **An address that isn't secure** draws only `InsecureAddress`, with no form, as the apps do (see [A Secure Address
+  Only](#a-secure-address-only)).
 
 ## The Admin App
 

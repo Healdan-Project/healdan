@@ -6,8 +6,9 @@
 # beside the other modules instead of in its turn. In one Maven run it waits for every module before healdan-web, though
 # it needs none of them. With no GWT compile (since the Classic Interface's removal), those modules took 1:45 to 1:53
 # and the Node build about a minute, and the build stage's Maven step took 2:54 to 3:05 as one Maven and 2:03 to 2:12
-# as below, on a 12-core Mac giving Docker 16 GB (December 2026). So this runs three Mavens, in the one step, which
-# holds the cache mount's lock throughout:
+# as below, on a 12-core Mac giving Docker 16 GB (December 2026), with the build stage run afresh
+# (--no-cache-filter build) while the Mac was busy; on the same Mac quiet, with only the source changed, the step took
+# about a minute. So this runs three Mavens, in the one step, which holds the cache mount's lock throughout:
 #   1. in the background, healdan-web's three frontend-maven-plugin executions alone, as its POM configures them
 #      (Node's download, npm ci and npm run build), which write web/apps/*/dist/;
 #   2. meanwhile, every module but healdan-web and logicaldoc-webapp, whose WAR takes healdan-web's plugin zip;

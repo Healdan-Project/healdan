@@ -68,13 +68,13 @@ Like the User app, it needs a secure address: an `https://` address, or the mach
 
 ### The Left Pane
 
-The left pane has what the Admin app has so far: **Dashboard**; under **Firm**, **Clients**, **Matters**, which
-takes your install's word for matters, such as **Projects**, and **Workspace Templates**; under **People**, **Users**,
+The left pane has what the Admin app has so far: **Dashboard**; under **Firm**, **Clients**, **Matters**, which takes
+your install's word for matters, such as **Projects**, and **Workspace Templates**; under **People**, **Users**,
 **Groups** and **Sign-In**; under **Storage**, **Stores** and **Backends**; under **Search**, **Search Index**; under
 **Monitoring**, **Errors**, **Server Log**, **Audit Trail**, **Background Jobs**, **Checked Out** and **Signed In**;
-under **Settings**, **Firm**,
-**Passwords and Sessions**, **Email**, **Documents**, **Properties**, **Indexing** and **About**. The entry for the screen
-you're on is marked, and so is a list's entry while one of its pages is open, such as **Matters** for a matter's page.
+under **Settings**, **Firm**, **Passwords and Sessions**, **Email**, **Documents**, **Properties**, **Indexing** and
+**About**. The entry for the screen you're on is marked, and so is a list's entry while one of its pages is open, such
+as **Matters** for a matter's page.
 
 An entry shows a count where something there needs attention, as Needs Attention counts it (below): **Backends**, how
 many storage backends can't be reached or are failing; **Search Index**, how many documents couldn't be indexed;
@@ -149,10 +149,11 @@ Stuck Files, Errors.", and never says that nothing needs your attention while it
 
 ### Server Health
 
-Ten tiles, each with its status in words and a line of detail. A tile opens the screen behind it: **Storage
-Backends** and **Disk** open **Backends** (**Disk** opens nothing on a server that doesn't use storage backends); **Server**, **Database** and **Memory** open **Server Log**; **Previews** and **Background Jobs** open
-**Background Jobs**; **Search Index** opens **Search Index**; **Sign-In** opens **Sign-In**; and **Outgoing Email**
-opens **Email**, under **Settings**.
+Ten tiles, each with its status in words and a line of detail. A tile opens the screen behind it: **Storage Backends**
+and **Disk** open **Backends** (**Disk** opens nothing on a server that doesn't use storage backends); **Server**,
+**Database** and **Memory** open **Server Log**; **Previews** and **Background Jobs** open **Background Jobs**; **Search
+Index** opens **Search Index**; **Sign-In** opens **Sign-In**; and **Outgoing Email** opens **Email**, under
+**Settings**.
 
 The status is:
 

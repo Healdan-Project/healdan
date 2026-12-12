@@ -37,7 +37,7 @@ into a Store on S3 don't notice, as they land on the server first.
 |---|---|
 | Saves into its Stores | work as usual. They wait on the server, and go up once the backend is back |
 | Files in the [read cache](../the-read-cache/), recent saves among them | open as usual |
-| Other files | fail with a message that names the Store, such as "This file is in Client Work's cloud storage, which can't be reached right now." The web page's downloads and shared links show it, the Healdan Helper shows it, and the API answers `503 storage-unreachable` with it. A document's preview shows LogicalDOC's "not available" page instead |
+| Other files | fail with a message that names the Store, such as "This file is in Client Work's cloud storage, which can't be reached right now." The web page's downloads show it, the Healdan Helper shows it, and the API answers `503 storage-unreachable` with it. A document's preview says the storage can't be reached and offers **Try Again** |
 | Searching, browsing and properties | work as usual: they never touch a backend |
 | Moves to and from it | pause, without using up any tries, and carry on once it's back |
 | Previews and thumbnails still to be made | wait for it, rather than being given up |
@@ -48,8 +48,8 @@ is known, reads of files that aren't in the read cache fail at once with the mes
 read refused more than five seconds after the outage was found starts a check of the backend at once, so a backend
 that's back is found within seconds of someone asking for a file, and otherwise at the next minute's check.
 
-A few of LogicalDOC's screens don't show the message during an outage: see the Install manual's
-[Known Limitations](../../../install/known-limitations/).
+Not every download shows the message during an outage, and thumbnails show as broken images: see the Install
+manual's [Known Limitations](../../../install/known-limitations/#storage-backends).
 
 ## A Local Folder That Fails
 

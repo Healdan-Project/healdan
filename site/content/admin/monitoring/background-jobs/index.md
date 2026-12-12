@@ -4,10 +4,10 @@ weight: 4
 aliases: [/admin/system/scheduled-tasks/]
 ---
 
-**Background Jobs**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/jobs`,
-lists every job the server runs in the background, in one table, in two groups: **Healdan's Jobs**, then
-**LogicalDOC's Tasks**, the six [tasks LogicalDOC runs on schedules](#logicaldocs-tasks). Each shows when it last ran since the
-server started and how that went, when it runs next, and the buttons for what you can do with it now.
+**Background Jobs**, under **Monitoring** in [the Admin app](../../the-admin-app/)'s left pane, at `/admin/jobs`, lists
+every job the server runs in the background, in one table, in two groups: **Healdan's Jobs**, then **LogicalDOC's
+Tasks**, the six [tasks LogicalDOC runs on schedules](#logicaldocs-tasks). Each shows when it last ran since the server
+started and how that went, when it runs next, and the buttons for what you can do with it now.
 
 ## The List
 

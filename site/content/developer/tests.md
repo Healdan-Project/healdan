@@ -271,20 +271,20 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   LogicalDOC's Store isn't `HealdanStorage`, and that the mover, the purge and the retests report under their names, a
   purge that fails saying why.
 - **`DashboardServiceTest`** checks Needs Attention and Server Health over fakes of each source: each attention code,
-  several backends and Stores, the ten tiles in order and those that need attention, a part that fails leaving the
-  rest whole, a source that can't be read unchecked, a slow one still being worked out, storage backends off, the
-  database's tile on PostgreSQL, Sign-In and Outgoing Email, a fault marked resolved, or unresolved again, counted at
-  the next read with no `forget()` (`testAFaultMarkedResolvedIsCountedAtTheNextRead`), and so a job action or a run
-  that ends otherwise than the one before (`testAJobActionOrARunThatEndsIsCountedAtTheNextRead`), and a second read
-  coming from what's kept. `DashboardScreensTest` pins where the links go: each shipped screen's Admin address, the
-  Dashboard, Clients, Matters, Workspace Templates, Stores, Backends, Users, Errors (the unresolved errors' link with
-  `?unresolved=true`), Server Log, Audit Trail and Background Jobs, no link for the disk while storage backends are
-  off, and stuck files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest` does too.
-  `CachedTest` checks what's kept: one ask per period however many read, the last answer while it's asked again, none
-  older than two periods, a read still running after a period answered at once as stuck (`Cached.Stuck`) and given up
-  on and read again after ten, a failure kept like an answer, `forget()`, a change it's told of read at the next ask,
-  and a clock set back. `WordsTest` checks the tiles' words, and `ProviderClientTest` that `answers` fetches a provider's
-  discovery document afresh and remembers a failure for 30 seconds.
+  several backends and Stores, the ten tiles in order and those that need attention, a part that fails leaving the rest
+  whole, a source that can't be read unchecked, a slow one still being worked out, storage backends off, the database's
+  tile on PostgreSQL, Sign-In and Outgoing Email, a fault marked resolved, or unresolved again, counted at the next read
+  with no `forget()` (`testAFaultMarkedResolvedIsCountedAtTheNextRead`), and so a job action or a run that ends
+  otherwise than the one before (`testAJobActionOrARunThatEndsIsCountedAtTheNextRead`), and a second read coming from
+  what's kept. `DashboardScreensTest` pins where the links go: each shipped screen's Admin address, the Dashboard,
+  Clients, Matters, Workspace Templates, Stores, Backends, Users, Errors (the unresolved errors' link with
+  `?unresolved=true`), Server Log, Audit Trail and Background Jobs, no link for the disk while storage backends are off,
+  and stuck files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest`
+  does too. `CachedTest` checks what's kept: one ask per period however many read, the last answer while it's asked
+  again, none older than two periods, a read still running after a period answered at once as stuck (`Cached.Stuck`) and
+  given up on and read again after ten, a failure kept like an answer, `forget()`, a change it's told of read at the
+  next ask, and a clock set back. `WordsTest` checks the tiles' words, and `ProviderClientTest` that `answers` fetches a
+  provider's discovery document afresh and remembers a failure for 30 seconds.
 - **`UsageSummaryTest`** checks the Usage: nothing before the first summary, the totals, 30 days of documents,
   storage by Store with the backends the storage port names and a port that fails, the busiest matters, each matter's
   figures, the stamps read trimmed, the people signed in, reading the summary running no query (counted on a
@@ -854,12 +854,12 @@ The smoke stack keeps a Store's files in a real S3 server, a throwaway Garage, a
 - **publishes Garage's S3 API on `127.0.0.1:13900` only** (`SMOKE_GARAGE_PORT` changes the port), for
   `test-storage.sh`'s `curl`, which reads the bucket with `--aws-sigv4`. The app reaches Garage at
   `http://garage:3900` on the stack's network, an address the endpoint rule allows, as it's private.
-- **sets Healdan up to use it.** It sets `HEALDAN_SMOKE_STORAGE=true`, and Garage's endpoint, region, bucket, access
-  key and secret in `HEALDAN_SMOKE_S3_ENDPOINT`, `HEALDAN_SMOKE_S3_REGION`, `HEALDAN_SMOKE_S3_BUCKET`,
+- **sets Healdan up to use it.** It sets `HEALDAN_SMOKE_STORAGE=true`, and Garage's endpoint, region, bucket, access key
+  and secret in `HEALDAN_SMOKE_S3_ENDPOINT`, `HEALDAN_SMOKE_S3_REGION`, `HEALDAN_SMOKE_S3_BUCKET`,
   `HEALDAN_SMOKE_S3_ACCESS_KEY` and `HEALDAN_SMOKE_S3_SECRET`. With them, and the smoke overlay's
   `HEALDAN_SMOKE_FIXTURE=true`, the `smoke-storage` setup step adds the encrypted S3 backend `Smoke Garage`, with the
-  prefix `healdan/`, through the same add the Admin app's Backends uses, and confirms its recovery key. It then makes the
-  Store `Smoke Cloud` on it, readable by Everyone as `Smoke` is, with matters 1.2 and 1.3, and sets
+  prefix `healdan/`, through the same add the Admin app's Backends uses, and confirms its recovery key. It then makes
+  the Store `Smoke Cloud` on it, readable by Everyone as `Smoke` is, with matters 1.2 and 1.3, and sets
   `storage.sweepSeconds` and `storage.retestSeconds`, which have no screen, to 5, so the checks wait seconds, not
   minutes. Production never sets these variables.
 

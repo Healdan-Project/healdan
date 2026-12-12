@@ -55,17 +55,18 @@ Office add-ins and the LibreOffice extension hold no token: they work through th
 API: LogicalDOC's own addresses refuse it. A person's own **Signed-in Devices**, in their menu in the User app, lists
 their sign-ins and revokes each one. An administrator sees the same list on the person's page in the Admin app, under
 **Users**, and revokes any of them with **Revoke**: see [Devices](../../users-and-groups/#devices). How long a device's
-sign-in lasts, unused and at most, is set on [Passwords and Sessions](#sessions-and-devices).
+sign-in lasts, unused and at most, is set in [Sessions and Devices](#sessions-and-devices), above.
 
 To sign out every device a person has signed in on, use **Sign Out Everywhere** on their page, which also closes
 every session they opened: see [Sign Out Everywhere](../../users-and-groups/#sign-out-everywhere). **Reset Password**
-and **Disable** there sign them out everywhere too. A new password set any other way signs out every device too. Deleting a person stops their devices at once too.
+and **Disable** there sign them out everywhere too. A new password set any other way signs out every device too.
+Deleting a person stops their devices at once too.
 
-**A lost device.** If the person can still sign in, they can revoke its row in their **Signed-in Devices**, or you can revoke it on
-their page, which signs out that device alone. Otherwise, or to be sure, use **Sign Out Everywhere** on their page,
-which signs out every device and closes every session they opened, and leaves their password as it is. If whoever has
-the device may also know the password, use **Reset Password** instead, which does the same and gives them a temporary
-one.
+**A lost device.** If the person can still sign in, they can revoke its row in their **Signed-in Devices**, or you can
+revoke it on their page, which signs out that device alone. Otherwise, or to be sure, use **Sign Out Everywhere** on
+their page, which signs out every device and closes every session they opened, and leaves their password as it is. If
+whoever has the device may also know the password, use **Reset Password** instead, which does the same and gives them a
+temporary one.
 
 An account that [signs in through a provider](../../sign-in/) has no password in Healdan, so **Reset Password** is
 refused for it: use **Sign Out Everywhere**.
@@ -81,10 +82,9 @@ Healdan limits wrong passwords on every way into it: the web page and the API.
 - **A block lifts by itself** 15 minutes after the last failed attempt. Attempts during a block aren't counted, so
   they don't make it longer. A successful sign-in with the password clears the count for its username and its
   address.
-- **A password that has to change counts as right when it is.** After you set someone's password, or once a password has
-  expired, signing in with it asks for a new one. Typed right, that clears the count as a successful sign-in does. Typed
-  wrong, it counts like any other wrong password. The same goes for a sign-in that asks the person to confirm legal
-  documents first.
+- **A password that has to change counts as right when it is.** After you set someone's password, or once a password
+  has expired, signing in with it asks for a new one. Typed right, that clears the count as a successful sign-in does.
+  Typed wrong, it counts like any other wrong password.
 - **A new password lifts its username's block.** When an account gets a new password, by the Admin app's
   **Reset Password**, the person's own **Change Password…** in the apps, or
   **Forgot Your Password?**, its username's count is cleared, and a block it's in lifts at once. The wrong passwords

@@ -259,8 +259,8 @@ checks them again, as **Save** does. While it's off:
 - its button leaves the sign-in page, and the Healdan Helper stops offering it, so its linked people can't sign in;
 - Healdan stops contacting the provider;
 - nothing is unlinked, so **Turn On** lets everyone back in as before;
-- Healdan Helpers already signed in through it keep working, within the
-  [device sign-in](../settings/passwords-and-sessions/#device-sign-ins) limits, and web page sessions already open last until
+- Healdan Helpers already signed in through it keep working, within the [device
+  sign-in](../settings/passwords-and-sessions/#device-sign-ins) limits, and web page sessions already open last until
   they've been idle for 30 minutes.
 
 ## Taking a Provider Away
@@ -286,10 +286,10 @@ During a provider outage:
 | Web page sessions already open | they last until they've been idle for 30 minutes |
 | New sign-ins through the provider | they wait for it: until then, the button says the provider couldn't sign them in |
 
-`admin` skips every permission check, and its password is a single factor. Give it a long random password that
-isn't used anywhere else, keep it offline, and use `admin` only to put things right. The
-[sign-in throttle](../settings/passwords-and-sessions/#the-sign-in-throttle), and keeping Healdan on your network or VPN, limit who
-can try it.
+`admin` skips every permission check, and its password is a single factor. Give it a long random password that isn't
+used anywhere else, keep it offline, and use `admin` only to put things right. The [sign-in
+throttle](../settings/passwords-and-sessions/#the-sign-in-throttle), and keeping Healdan on your network or VPN, limit
+who can try it.
 
 ## The `admin` Alert
 

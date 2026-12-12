@@ -581,8 +581,9 @@ public class DocumentResource {
 
 	/**
 	 * The refusal's sentence, with the doc #: Healdan no longer gives documents
-	 * a password, and its start takes off every one a document had (issue
-	 * #345), so this is a guard for one that still has one
+	 * a password, and the {@code ClearDocumentPasswordsSeed} step took off,
+	 * once, every one a document had (issue #345), so this is a guard for one
+	 * that still has one
 	 */
 	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens. "
 			+ "Ask an administrator to remove it.";
