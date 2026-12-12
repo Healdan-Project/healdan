@@ -342,9 +342,9 @@ printf "DB_PASSWORD='%s'\nLOGICALDOC_IMAGE=%s\nLOGICALDOC_PORT=%s\nSMOKE_KEYCLOA
   "$PW" "$IMAGE" "$PORT" "$KEYCLOAK_PORT" "$GARAGE_PORT" > "$ENV_FILE"
 printf "SMOKE_SERVER_XML='%s'\n" "$SERVER_XML" >> "$ENV_FILE"
 
-# Fixtures: a 16x16 PNG and a one-page PDF with a correct xref table.
+# Fixtures: a 16x16 PNG, a one-page PDF with a correct xref table and a one-paragraph .docx.
 python3 - "$WORK" <<'PY'
-import pathlib, struct, sys, zlib
+import pathlib, struct, sys, zipfile, zlib
 out = pathlib.Path(sys.argv[1])
 def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
@@ -370,6 +370,24 @@ for offset in offsets:
     pdf += b"%010d 00000 n \n" % offset
 pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
 out.joinpath("smoke.pdf").write_bytes(bytes(pdf))
+with zipfile.ZipFile(out / "smoke.docx", "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("[Content_Types].xml",
+               '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+               '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+               '<Default Extension="xml" ContentType="application/xml"/>'
+               '<Override PartName="/word/document.xml" '
+               'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+               '</Types>')
+    z.writestr("_rels/.rels",
+               '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+               '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+               '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+               'Target="word/document.xml"/></Relationships>')
+    z.writestr("word/document.xml",
+               '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+               '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+               '<w:p><w:r><w:t>smoke test</w:t></w:r></w:p></w:body></w:document>')
 PY
 
 # Not grep -q: it exits at the first match and, under pipefail, the SIGPIPE'd compose logs fails the check.
@@ -391,9 +409,9 @@ header() {
   curl -fsS -o /dev/null -D - "$1" | LC_ALL=C tr -d '\r' | LC_ALL=C awk -v name="$2" \
     'tolower(substr($0, 1, length(name) + 1)) == tolower(name) ":" { sub(/^[^:]*: */, ""); print }'
 }
-# cache_control <url>: the Cache-Control header of a successful GET, empty for an error.
-cache_control() { header "$1" cache-control; }
-LOADER=$BASE/login/login.nocache.js
+# The page whose Content-Security-Policy steps 2 and 8 read: Healdan's sign-in page, every visitor's way in, which sends
+# a policy of its own (healdan-web's SignInPageServlet), not LogicalDOC's security.csp
+SIGNIN_PAGE=$BASE/signin/
 # csp_directives <url>: the Content-Security-Policy of a successful GET, one directive a line, trimmed of plain spaces
 # only, so a non-breaking space stays in its directive as browsers see it.
 csp_directives() {
@@ -470,14 +488,9 @@ check "GET /api/v1/server answers JSON naming Healdan" test "$(api_product)" = H
 # The Office add-in's manifest, made from healdan-api's jar, names the address it was fetched at: no public address is
 # set here, so it takes the request's, and http is fine for 127.0.0.1.
 check "GET /api/addin/manifest.xml names this server" grep -q "$BASE/api/addin/commands.html" <(curl -fsS "$BASE/api/addin/manifest.xml")
-# A GWT loader names its build's *.cache.js files, so the browser checks it on every load (Docker spec §13).
-check "login.nocache.js is revalidated on every load" test "$(cache_control "$LOADER")" = no-cache
-loader=$(curl -fsS "$LOADER" || true)
-build=
-[[ $loader =~ [0-9A-F]{32} ]] && build=${BASH_REMATCH[0]}
-check "its $build.cache.js keeps max-age=600" test "$(cache_control "$BASE/login/$build.cache.js")" = max-age=600
-# Upstream's policy had a non-breaking space after object-src, which browsers dropped as unrecognised (Docker spec §14).
-check "the Content-Security-Policy has object-src 'none'" grep -qx "object-src 'none'" <(csp_directives "$LOADER")
+# Upstream's security.csp had a non-breaking space after object-src, which browsers dropped as unrecognised (Docker spec
+# §14); step 8 checks the start-up tool makes it plain. The sign-in page's own policy, read here, has the directive too.
+check "the Content-Security-Policy has object-src 'none'" grep -qx "object-src 'none'" <(csp_directives "$SIGNIN_PAGE")
 
 echo "== 2b. forwarded addresses (docker/tests/test-proxies.sh)"
 # Fails three sign-ins with made-up X-Forwarded-For headers and checks which address the throttle counted; its
@@ -503,19 +516,34 @@ doc_folder=$(api_get "$jar" "/api/v1/folders/${matter_id:-0}/children?type=folde
 check "Smoke Matter's Documents folder resolved" grep -Eq '^[0-9]+$' <<<"$doc_folder"
 [ "$FAILED" = 0 ] || exit 1
 
-echo "== 4. upload a PDF and a PNG into the matter; thumbnails are generated"
-# Filed through POST /api/v1/documents. The thumbnails are LogicalDOC's /thumbnail servlet's, which makes a missing
-# one as it's asked, through the programs allowed-commands.txt lists: Healdan's background worker makes Office files'
-# alone. It names a document by LogicalDOC's id, from the database.
+echo "== 4. upload a PDF, a PNG and a .docx into the matter; the .docx's thumbnail is generated"
+# Filed through POST /api/v1/documents
 doc_ids=""
 for f in smoke.pdf smoke.png; do
   doc_number=$(api_upload "$jar" "$doc_folder" "$WORK/$f" || true)
   check "$f uploaded" grep -Eq '^[0-9]+$' <<<"$doc_number"
   doc_ids="$doc_ids $doc_number"
-  doc_id=$(db_query "select ld_id from ld_document where ld_customid = '${doc_number:-0}' and ld_deleted = 0" || true)
-  curl -fsS -b "$jar" -o "$WORK/$f.thumb" "$BASE/thumbnail?docId=${doc_id:-0}" || true
 done
-check "PNG thumbnail generated (ImageMagick via allowed-commands.txt)" is_png "$WORK/smoke.png.thumb"
+# The API serves only a thumbnail already made, and Healdan's background worker (PreviewWorker) makes Office files'
+# alone, as it converts them: LibreOffice makes the PDF, Poppler's pdftoppm renders its first page and ImageMagick's
+# convert scales it, each a program allowed-commands.txt must list. Uploaded after the two above, whose doc #s step 5
+# checks are 1 and 2.
+docx_number=$(api_upload "$jar" "$doc_folder" "$WORK/smoke.docx" || true)
+check "smoke.docx uploaded" grep -Eq '^[0-9]+$' <<<"$docx_number"
+office_thumbnail() { # <doc #>: waits up to 120 s for GET /api/v1/documents/{n}/thumbnail to answer 200 with a PNG
+  local code=000 until=$((SECONDS + 120))
+  while :; do
+    code=$(api_curl "$jar" GET "/api/v1/documents/$1/thumbnail" -o "$WORK/smoke.docx.thumb" -w '%{http_code}') \
+      || code=000
+    [ "$code" = 200 ] && is_png "$WORK/smoke.docx.thumb" && return 0
+    [ "$SECONDS" -lt "$until" ] || break
+    sleep 2
+  done
+  echo "  after 120 s, HTTP $code: $(head -c 300 "$WORK/smoke.docx.thumb" 2>/dev/null)"
+  return 1
+}
+check "Office thumbnail generated (LibreOffice and ImageMagick via allowed-commands.txt)" \
+  office_thumbnail "${docx_number:-0}"
 # A PNG has no parser of its own, so its pages were counted, and its text is read, through its PDF conversion: a normal
 # event, logged as info. Checked here, as step 8's restart comes after enough logging to roll this line out of dms.log
 check "dms.log has smoke.png's want of a parser of its own as info" \
@@ -523,7 +551,6 @@ check "dms.log has smoke.png's want of a parser of its own as info" \
 check "Poppler renders the PDF inside the container" compose exec -T app sh -c \
   'cat > /tmp/smoke.pdf && pdftoppm -png -r 50 -f 1 -l 1 /tmp/smoke.pdf /tmp/smoke-render && test -s /tmp/smoke-render-1.png' \
   < "$WORK/smoke.pdf"
-check "PDF thumbnail generated (Poppler via allowed-commands.txt)" is_png "$WORK/smoke.pdf.thumb"
 
 echo "== 5. Healdan schema, seeds, the settings it fixes, doc #s, the filing rule, the text Healdan keeps and a user's edit"
 check "hd_schema_history has version 1, successful" test \
@@ -608,74 +635,23 @@ api_token=$(jq -n '{username: "admin", password: "admin", name: "smoke step 5", 
 check "a device token for admin" grep -Eq '^hd_' <<<"$api_token"
 bearer() { curl -fsS -H "Authorization: Bearer $api_token" "$@"; }
 
-# gwt_long <number from 0>: a long as a GWT-RPC request writes it, in base 64 with GWT's digits, without leading zeros
-gwt_long() {
-  local n=$1 digits='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789$_' out=
-  while :; do
-    out=${digits:$((n % 64)):1}$out
-    n=$((n / 64))
-    [ "$n" -gt 0 ] || break
-  done
-  printf '%s' "$out"
-}
-# rpc_types <module> <class>...: the strong name of one of the GWT module's serialization policies that lets the server
-# read every class named, then each class's type signature in it (such as java.lang.Long/4227064769), a line each. A
-# policy's line for a class is "<class>, <whether the server reads it>, ..., <its type signature>, <its CRC>".
-rpc_types() {
-  local module=$1 class args=()
-  shift
-  for class in "$@"; do args+=(-e "$class, true,"); done
-  compose exec -T app sh -c 'cd "$CATALINA_HOME/webapps/ROOT/$1" && shift && grep -HF "$@" -- *.gwt.rpc' sh "$module" \
-    "${args[@]}" | LC_ALL=C sort | awk -v want="$*" '
-      BEGIN { n = split(want, classes, " ") }
-      { colon = index($0, ":"); file = substr($0, 1, colon - 1); split(substr($0, colon + 1), field, ", ")
-        if (field[2] != "true") next
-        if (!(file in seen)) { seen[file] = 1; files[++count] = file }
-        type[file, field[1]] = field[6] }
-      END {
-        for (f = 1; f <= count; f++) {
-          file = files[f]
-          all = 1
-          for (i = 1; i <= n; i++) if (!((file, classes[i]) in type)) all = 0
-          if (!all) continue
-          name = file; sub(/\.gwt\.rpc$/, "", name); print name
-          for (i = 1; i <= n; i++) print type[file, classes[i]]
-          exit 0
-        }
-        exit 1
-      }'
-}
-# rpc <servlet under frontend/> <policy> <the string table from the service on, | between> <the payload>: a GWT-RPC
-# call as the Classic Interface sends it, signed in as admin with step 3's session (its cookie jar). It prints the
-# answer, which starts //OK, or //EX for an exception. Strings 1 and 2 are the module's address and the policy.
-rpc() {
-  local strings="$BASE/frontend/|$2|$3" count
-  count=$(($(printf '%s' "$strings" | tr -cd '|' | wc -c) + 1))
-  curl -sS -b "$jar" -X POST "$BASE/frontend/$1" -H 'Content-Type: text/x-gwt-rpc; charset=utf-8' \
-    -H 'X-GWT-Permutation: 0' --data-binary "7|0|$count|$strings|$4|"
-}
-
-# A matter named with the emoji, through the New Matter dialog's call, HealdanMatterService.create(GUIMatter): matter
-# 1.1's client's next number (1.1 is the smoke fixture's, 1.2 and 1.3 the storage overlay's, 1.4 Second Matter) in the
-# Store Smoke, with matter 1.1's template and owner. GWT sends the GUIMatter's fields by name: clientId, clientName,
-# clientNumber, description, display, folderId, id, name, number, ownerId, ownerName, storeId, then templateId, a Long.
+# A matter named with the emoji, through New Matter's route, POST /api/v1/admin/matters, on admin's web session (step
+# 3's cookie jar), as the Admin app's New Matter makes one: matter 1.1's client's next number (1.1 is the smoke
+# fixture's, 1.2 and 1.3 the storage overlay's, 1.4 Second Matter) in the Store Smoke, with matter 1.1's template and
+# owner.
 MATTER_NAME="Smoke $EMOJI Matter"
 read -r client_id client_number template_id owner_id <<<"$(db_query "select m.hd_clientid, c.hd_number, m.hd_templateid,
   m.hd_ownerid from hd_matter m join hd_client c on c.ld_id = m.hd_clientid where m.hd_folderid = $matter_id")"
 MATTER_NUMBER=$(db_query "select coalesce(max(hd_number), 0) + 1 from hd_matter where hd_clientid = ${client_id:-0}")
-matter_types=$(rpc_types frontend com.logicaldoc.gui.frontend.client.healdan.beans.GUIMatter java.lang.Long || true)
-{ read -r policy; read -r matter_type; read -r long_type; } <<<"$matter_types" || true
 create_matter() {
-  local reply
-  reply=$(rpc healdanmatter "$policy" \
-    "com.logicaldoc.gui.frontend.client.healdan.services.HealdanMatterService|create|$matter_type|$MATTER_NAME|$long_type" \
-    "1|2|3|4|1|5|5|$(gwt_long "${client_id:-0}")|0|A|0|0|A|A|6|$(gwt_long "${MATTER_NUMBER:-0}")|$(gwt_long "${owner_id:-0}")|0|$(gwt_long "${store_id:-0}")|7|$(gwt_long "${template_id:-0}")")
-  case $reply in
-    //OK*) ;;
-    *) echo "  HealdanMatterService.create answered: ${reply:0:300}"; return 1 ;;
-  esac
+  local body
+  body=$(jq -n --argjson client "${client_id:-0}" --argjson number "${MATTER_NUMBER:-0}" --arg name "$MATTER_NAME" \
+    --argjson store "${store_id:-0}" --argjson owner "${owner_id:-0}" --argjson template "${template_id:-0}" \
+    '{clientId: $client, number: $number, name: $name, storeId: $store, ownerId: $owner, templateId: $template}') \
+    || return 1
+  api_post_json "$jar" /api/v1/admin/matters "$body" >/dev/null
 }
-check "matter $client_number.$MATTER_NUMBER, '$MATTER_NAME', created through the Classic Interface's service" create_matter
+check "matter $client_number.$MATTER_NUMBER, '$MATTER_NAME', created through the admin API" create_matter
 new_matter=$(db_query "select ld_id from hd_matter where hd_clientid = ${client_id:-0} and hd_number = ${MATTER_NUMBER:-0}")
 new_matter_json=$(bearer "$BASE/api/v1/matters/${new_matter:-0}" || true)
 check "the API reads its name back with the emoji" test "$(jq -r '.name // empty' <<<"$new_matter_json")" = "$MATTER_NAME"
@@ -705,21 +681,13 @@ nul_refused() {
 check "GET /api/v1/search?author=a%00b is 400 bad-request" nul_refused
 
 # An edit of an existing user is kept (PostgreSQL spec section 7.2): CE's user save reads ld_enabled, an int, as a Long,
-# which pgjdbc refuses, and without Healdan's typed reads the refusal rolled the save back with no error. Account >
-# Users' Disable and Enable, SecurityService.changeStatus(List<Long>, boolean), on apiuser, whose sign-ins step 5c
-# needs: enabled again before it.
+# which pgjdbc refuses, and without Healdan's typed reads the refusal rolled the save back with no error. The Admin
+# app's Disable and Enable, POST /api/v1/admin/users/{id}/disable and /enable on admin's web session, store through
+# CE's user save, on apiuser, whose sign-ins step 5c needs: enabled again before it. Disabling revokes apiuser's device
+# tokens and closes its sessions; it has none yet, as step 5c signs it in afresh.
 api_user=$(db_query "select ld_id from ld_user where ld_username = 'apiuser'")
-list_types=$(rpc_types frontend java.util.ArrayList java.lang.Long || true)
-{ read -r list_policy; read -r list_type; read -r list_long_type; } <<<"$list_types" || true
-change_status() { # <1 to enable, 0 to disable>
-  local reply
-  reply=$(rpc security "$list_policy" \
-    "com.logicaldoc.gui.common.client.services.SecurityService|changeStatus|java.util.List|Z|$list_type|$list_long_type" \
-    "1|2|3|4|2|5|6|7|1|8|$(gwt_long "${api_user:-0}")|$1")
-  case $reply in
-    //OK*) ;;
-    *) echo "  SecurityService.changeStatus answered: ${reply:0:300}"; return 1 ;;
-  esac
+change_status() { # <disable or enable>
+  api_call "$jar" POST "/api/v1/admin/users/${api_user:-0}/$1" >/dev/null
 }
 # active <username>: 0 when GET /v1/users, which finds the people who are active, lists the username, 1 when it doesn't,
 # and 2 when the API couldn't be asked
@@ -729,10 +697,10 @@ active() {
   [ "$listed" = true ]
 }
 inactive() { local status=0; active "$1" || status=$?; [ "$status" = 1 ]; }
-check "apiuser disabled through the Classic Interface's service" change_status 0
+check "apiuser disabled through the admin API" change_status disable
 check "the database keeps the edit" test "$(db_query "select ld_enabled from ld_user where ld_id = ${api_user:-0}")" = 0
 check "and the API no longer finds apiuser among the active" inactive apiuser
-check "apiuser enabled again" change_status 1
+check "apiuser enabled again" change_status enable
 check "the database keeps that edit too" test "$(db_query "select ld_enabled from ld_user where ld_id = ${api_user:-0}")" = 1
 check "and the API finds apiuser again" active apiuser
 check "admin's device token signed out" test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE \
@@ -905,9 +873,8 @@ check "... and its search engine started" test "$(compose exec -T app sh -c 'cd 
 app_output=$(compose logs app 2>&1)
 check "the start has no warning of sun.misc.Unsafe" lacks 'sun\.misc\.Unsafe' "$app_output"
 check "... and no lines of ESAPI's" lacks 'ESAPI: ' "$app_output"
-check "login.nocache.js is revalidated on every load again" test "$(cache_control "$LOADER")" = no-cache
 check "the Content-Security-Policy has object-src 'none' again" \
-  grep -qx "object-src 'none'" <(csp_directives "$LOADER")
+  grep -qx "object-src 'none'" <(csp_directives "$SIGNIN_PAGE")
 # The containers are new, so storage_test looks them up again
 check "storage backends after the restart" storage_test after-restart
 
