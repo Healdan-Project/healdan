@@ -149,8 +149,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   `com.logicaldoc.healdan`, where the scans find it with no edits.
   - Its GUI code is in `logicaldoc-gui`, under `com.logicaldoc.gui.frontend.client.healdan`, reached from one-line
     hooks in upstream's GUI classes.
-  - Its servlets register with `@WebServlet`. Its RPC paths are `/frontend/healdan*` and its data paths
-    `/data/healdan*`.
+  - Its servlets and filters register with `@WebServlet` and `@WebFilter`. It has no servlet for the Classic
+    Interface: the RPC servlets its GUI code called are gone, and no Healdan module depends on the GUI or GWT.
   - Its listeners enforce Healdan's rules on every route into the server: the Classic Interface, Healdan's API and
     whatever else stores through LogicalDOC's DAOs. Required properties are the exception: on the server, only
     Healdan's API checks them when a document is filed.
@@ -319,8 +319,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     before Flyway has run.
   - **Its plugin pieces.** `plugin.xml` declares two listeners, `StoreTrackingDocumentListener` and
     `StoreTrackingFolderListener` (position 120, after Healdan's rules), which keep each file's Store current as
-    documents and folders move. `HealdanStoragePlugin` does nothing at install, as the Storage tab's RPC servlet
-    (`/frontend/healdanstorage`) and the download filter register with `@WebServlet` and `@WebFilter`.
+    documents and folders move. `HealdanStoragePlugin` does nothing at install, as the download filter registers
+    with `@WebFilter`.
     `assemblyplugin.xml` ships the AWS SDK for Java's S3 client and Tink, which `WarStorageTest` checks on the WAR's
     own libraries. An `artifactItem` in `logicaldoc-webapp/pom.xml` puts the zip in the WAR. That and the root
     `pom.xml`'s `<module>` are the only upstream files it edits.

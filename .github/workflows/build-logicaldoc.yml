@@ -65,6 +65,10 @@ jobs:
       - name: Check the User app's licences
         run: python3 .github/scripts/check-web-licences.py
 
+      # Healdan's server code doesn't use the Classic Interface's classes or GWT, which are leaving the build
+      - name: Check for GUI and GWT imports in Healdan's code
+        run: python3 .github/scripts/check-gui-imports.py
+
       # The Dockerfile's images name the JDK, so this build and the Docker image's run the same one.
       - name: JDK version (from the Dockerfile)
         id: jdk

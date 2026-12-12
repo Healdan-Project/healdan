@@ -111,6 +111,10 @@ class CheckGuiImportsTest(unittest.TestCase):
     def test_exempt_starts_empty(self):
         self.assertEqual({}, self._exempt)
 
+    def test_current_repo_passes(self):
+        checker.EXEMPT = self._exempt
+        self.assertEqual([], checker.find_problems(_scripts.REPO))
+
 
 if __name__ == "__main__":
     unittest.main()
