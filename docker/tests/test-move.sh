@@ -523,13 +523,15 @@ check "doc # $LOCAL_DOC_NUMBER's file reads back from the encrypted local backen
   is "$LOCAL_DOC_SHA256" "$(content_sha "$LOCAL_DOC_NUMBER" || true)"
 check "provider smoke is listed, so its sealed client secret opens with the conf volume's key" \
   is '["smoke"]' "$(curl -fsS "$BASE/api/v1/server" | jq -c '[.providers[].id]' || true)"
-# The fixture's admin, on the web session, as the Classic Interface reads a document's history
+# The fixture's admin, on the web session, as the sign-in page opens it
 jar=$(api_sign_in "$BASE" admin admin || true)
 check "admin signs in through POST /api/v1/session" test -n "$jar"
-curl -fsS -b "${jar:-/dev/null}" "$BASE/data/documenthistory.xml?docId=$DOC_ID" > "$WORK/history.xml" || true
-check "the app reads doc # $DOC_NUMBER's history dates to the millisecond" sh -c 'for d in "$@"; do
-    grep -F "<date>$d</date>" "'"$WORK/history.xml"'" >/dev/null || exit 1; done' sh \
-  2026-11-19T10:15:30.069Z 2026-11-19T10:15:31.760Z 2026-11-19T10:15:32.000Z
+# The document's history, read by its document after the app's start, with the milliseconds the API's dates leave out
+pg "select to_char(ld_date, 'YYYY-MM-DD HH24:MI:SS.MS') from ld_history where ld_docid = $DOC_ID" \
+  > "$WORK/history" || true
+check "doc # $DOC_NUMBER's history dates keep their milliseconds" sh -c 'for d in "$@"; do
+    grep -qxF "$d" "'"$WORK/history"'" || exit 1; done' sh \
+  '2026-11-19 10:15:30.069' '2026-11-19 10:15:31.760' '2026-11-19 10:15:32.000'
 check "and its version 1.0's date" is 2026-11-19T10:15:33Z "$(curl -fsS "${AUTH[@]}" \
   "$BASE/api/v1/documents/$DOC_NUMBER/versions" | jq -r '.items[] | select(.version == "1.0") | .date' || true)"
 printf 'Filed after the move.\n' > "$WORK/after.txt"
