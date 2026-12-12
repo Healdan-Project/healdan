@@ -676,7 +676,7 @@ public class HealdanStorage extends AbstractStore {
 		}
 	}
 
-	// CE's store administration, which Healdan's Storage tab replaces
+	// CE's store administration, which the Admin app's Backends page replaces
 
 	/** @return the rows' plaintext sizes, summed */
 	@Override

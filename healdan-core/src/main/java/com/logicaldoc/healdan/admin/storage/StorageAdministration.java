@@ -23,7 +23,7 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * Storage backends as the Admin app reads and changes them (spec section 9.7). {@code healdan-storage} implements it
- * as a bean, over the Storage tab's own service, which doesn't change, so every rule the tab keeps holds here too;
+ * as a bean, over the old Storage tab's service, which doesn't change, so every rule it kept holds here too;
  * {@code healdan-core} and {@code healdan-api} find it by type ({@link #ports()}), as {@code HealdanStartListener}s
  * are found, since they can't depend on {@code healdan-storage}. With no bean, the storage port is absent.
  * <p>

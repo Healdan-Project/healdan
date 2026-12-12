@@ -43,11 +43,11 @@ import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 
 /**
- * {@code /v1/admin/backends}: the storage backends, everything the Classic Interface's Storage tab does with them
+ * {@code /v1/admin/backends}: the storage backends, everything the Classic Interface's Storage tab did with them
  * (Admin app spec section 8.6): add a local folder or an S3 bucket, Test before saving, edit, Test, remove, and an
  * encrypted backend's recovery key shown, confirmed and entered, with its history. The work and its rules are the
  * storage port's ({@link StoragePort}), which records each change itself; its refusals are {@code 409 refused} with
- * the tab's sentence, and a missing secret key file {@code 409 secret-key-missing}. Without the storage module, each
+ * its own sentence, and a missing secret key file {@code 409 secret-key-missing}. Without the storage module, each
  * route answers {@code 503 storage-unavailable}, after a body that isn't the JSON expected and before anything else;
  * then a backend named in the path that doesn't exist is {@code 404}, as is any while storage backends are off. What a
  * form sends is checked here first ({@code 422 validation}), as a draft of the kind it names.
@@ -151,7 +151,7 @@ public class AdminBackendsResource {
 	}
 
 	/**
-	 * Adds a backend, once Test passes on its settings, as the Storage tab's Add does. An encrypted backend's answer
+	 * Adds a backend, once Test passes on its settings. An encrypted backend's answer
 	 * carries its recovery key, a showing the port records.
 	 *
 	 * @param body the new backend
@@ -244,7 +244,7 @@ public class AdminBackendsResource {
 	}
 
 	/**
-	 * Saves a backend's settings, as the Storage tab's Edit does. A member left out stays as it is; the port is sent
+	 * Saves a backend's settings. A member left out stays as it is; the port is sent
 	 * the whole draft, the stored settings with the change, but for an endpoint left out, which the port keeps from
 	 * its row, as the answer this reads holds only its scheme, host and port. Checks, in order: the body's types; the storage module;
 	 * the backend; then each member ({@code 422}): {@code kind} and {@code encrypted}, which never change, sent with a
@@ -328,7 +328,7 @@ public class AdminBackendsResource {
 	}
 
 	/**
-	 * Removes an empty backend, as the Storage tab's Remove does: never Original.
+	 * Removes an empty backend: never Original.
 	 *
 	 * @param id a backend
 	 * @return {@code 204}

@@ -24,7 +24,7 @@ import com.logicaldoc.healdan.storage.crypto.FileCipher;
 import com.logicaldoc.healdan.storage.crypto.KeyCheck;
 
 /**
- * Test, the Storage tab's and {@code HealdanStorage.test()}'s check of a backend (spec section 10.1): its marker, then a
+ * Test, the Admin app's and {@code HealdanStorage.test()}'s check of a backend (spec section 10.1): its marker, then a
  * test object written, read back whole and by a range, (on S3) listed, and deleted, then, if the backend is encrypted,
  * its key (section 9). It records no row and holds nothing; the test object is deleted even when a step fails.
  * <p>

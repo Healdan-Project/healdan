@@ -210,7 +210,7 @@ public class Backends {
 	}
 
 	/**
-	 * Builds a backend from its row as it is now, without its cipher and without keeping it: for the Storage tab, which
+	 * Builds a backend from its row as it is now, without its cipher and without keeping it: for StorageAdmin, which
 	 * reads an encrypted backend's check object with a typed recovery key before its key file is written, and clears a
 	 * removed backend's place. Give it back with {@link #release}.
 	 *

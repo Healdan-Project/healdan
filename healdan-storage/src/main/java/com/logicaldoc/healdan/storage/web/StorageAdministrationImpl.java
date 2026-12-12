@@ -65,10 +65,10 @@ import com.logicaldoc.healdan.storage.StoredFiles;
 import com.logicaldoc.healdan.storage.web.BackendDrafts.Draft;
 
 /**
- * The storage port for the Admin app (spec section 9.7): {@link StorageAdmin}'s operations, the Storage tab's, with
- * {@code healdan-core}'s plain records. {@link StorageAdmin} doesn't change, so its rules, its locks and its
- * refusals, each a {@code HealdanRuleException} with the tab's sentence, are the port's; its missing secret key is
- * the port's {@link SecretKeyMissingProblem}, and the tab's question, a new key, is {@code newKey}.
+ * The storage port for the Admin app (spec section 9.7): {@link StorageAdmin}'s operations, the old Storage tab's,
+ * with {@code healdan-core}'s plain records. {@link StorageAdmin} doesn't change, so its rules, its locks and its
+ * refusals, each a {@code HealdanRuleException} with its sentence, are the port's; its missing secret key is
+ * the port's {@link SecretKeyMissingProblem}, and its question, a new key, is {@code newKey}.
  * <p>
  * Each method given the administrator ({@code by}), Show Recovery Key among them, refuses first anyone who isn't one,
  * whatever called it (Admin app ruling P3-R39); then every change, Test included, refuses while storage backends are

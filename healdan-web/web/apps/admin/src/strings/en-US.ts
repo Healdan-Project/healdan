@@ -469,7 +469,8 @@ export const adminEnUS = {
   'admin.deleteTemplate.confirm': 'Move to Trash',
   'admin.deleteTemplate.done': 'Moved the template {name} to the Trash',
 
-  // The Backends list (spec 8.6): each storage backend, as the Storage tab shows it, the files with no Store, and the settings
+  // The Backends list (spec 8.6): each storage backend, as the old Storage tab showed it, the files with no Store, and
+  // the settings
   'admin.nav.backends': 'Backends',
   'admin.backends.title': 'Backends',
   'admin.backends.add': 'Add Backend',
@@ -503,7 +504,7 @@ export const adminEnUS = {
   'admin.backends.where.s3': '{place} at {endpoint}',
   'admin.backends.keyShown': '{when} to {username}',
   'admin.backends.keyNever': 'Never',
-  // The files whose document isn't in a Store, the Storage tab's Other Files
+  // The files whose document isn't in a Store, the old Storage tab's Other Files
   'admin.backends.other.title': 'Files with No Store',
   'admin.backends.other.about': "Files whose document isn't in a Store, such as one saved before it had a folder. They have no backend to choose.",
   'admin.backends.other.waiting': 'Waiting to Move',

@@ -29,7 +29,7 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * The accounts linked to a sign-in provider, and unlinking them (M4 spec
- * section 7.7), for the Sign-In tab.
+ * section 7.7), for the Admin app's Sign-In screens.
  * <p>
  * A link is a record beside the CE account, so unlinking loses nothing: the
  * user id stays, and with it the documents, check-outs, history, My Matters,
@@ -59,7 +59,7 @@ public class SignInAdmin {
 	private final SignInIdentityDAO identities;
 
 	/**
-	 * An account linked to a provider, as the Sign-In tab lists it
+	 * An account linked to a provider, as Linked People lists it
 	 *
 	 * @param userId the account's id
 	 * @param username its username

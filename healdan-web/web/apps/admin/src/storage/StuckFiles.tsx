@@ -86,14 +86,14 @@ function StuckFileDetails({ file }: { file: A['StuckFile'] }) {
 }
 
 /**
- * The stuck files at a route (spec 8.6), the Storage tab's Stuck Files: each file the mover gave up on after ten failures
- * in a row, the newest documents first, with LogicalDOC's internal id of its document (not its doc #), its file name,
- * which of its files it is, its tries and why its last try failed, all drawn as text, which an author or an S3 service
- * fills. It's the shared Table: its columns resize, their widths kept in this browser, and sort, in the browser, as the
- * route sends the list whole; a sort orders only the files listed. Each row is one line, so selecting one shows it whole
- * below the list, its file name and error on as many lines as they take. It says how many it lists when there are more
- * than it holds. A Store's page can draw it as it is, with a Retry of its own from useStuckRetry; StuckFilesDialog draws
- * it in a dialog.
+ * The stuck files at a route (spec 8.6), the old Storage tab's Stuck Files: each file the mover gave up on after ten
+ * failures in a row, the newest documents first, with LogicalDOC's internal id of its document (not its doc #), its
+ * file name, which of its files it is, its tries and why its last try failed, all drawn as text, which an author or an
+ * S3 service fills. It's the shared Table: its columns resize, their widths kept in this browser, and sort, in the
+ * browser, as the route sends the list whole; a sort orders only the files listed. Each row is one line, so selecting
+ * one shows it whole below the list, its file name and error on as many lines as they take. It says how many it lists
+ * when there are more than it holds. A Store's page can draw it as it is, with a Retry of its own from useStuckRetry;
+ * StuckFilesDialog draws it in a dialog.
  */
 export function StuckFiles({ list, stuck }: Pick<StuckFilesProps, 'list' | 'stuck'>) {
   const files = useStuckFiles(list)
@@ -147,9 +147,9 @@ export interface StuckFilesDialogProps extends StuckFilesProps {
 }
 
 /**
- * The stuck files in a dialog, as the Storage tab opens them from a count, with Retry, which closes it once they wait
- * again, and stays to say why when it's refused. While a retry is on its way, Close is greyed out and Esc and a click
- * outside do nothing.
+ * The stuck files in a dialog, as the old Storage tab opened them from a count, with Retry, which closes it once they
+ * wait again, and stays to say why when it's refused. While a retry is on its way, Close is greyed out and Esc and a
+ * click outside do nothing.
  */
 export function StuckFilesDialog({ title, onClose, ...props }: StuckFilesDialogProps) {
   const retrying = useStuckRetry(props)

@@ -109,7 +109,7 @@ import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator;
  * Talks to the sign-in providers, through Nimbus's OAuth 2.0 and OpenID Connect
  * SDK (M4, spec sections 5, 9, 10.3 and 13): it starts a sign-in, exchanges
  * the code the provider sends back, refreshes a helper's sign-in, and checks a
- * provider's setup for the Sign-In tab.
+ * provider's setup for the Admin app's Sign-In screens.
  * <p>
  * <b>Nothing is fetched until it's needed.</b> A provider's discovery document
  * is fetched at its first use and kept, with its keys, until
@@ -316,7 +316,7 @@ public class ProviderClient {
 	}
 
 	/**
-	 * The Sign-In tab's Check of a provider (spec section 10.3).
+	 * A provider's Check, on the Admin app's Sign-In screens (spec section 10.3).
 	 *
 	 * @param ok true if there are no problems
 	 * @param problems what's wrong, each in a sentence for the admin
@@ -680,7 +680,7 @@ public class ProviderClient {
 	}
 
 	/**
-	 * The Sign-In tab's Check (spec section 10.3). It fetches the discovery
+	 * A provider's Check (spec section 10.3). It fetches the discovery
 	 * document and the keys afresh, leaving what {@link #start} keeps alone
 	 * (but a failed fetch it remembers, which it reports as it is),
 	 * and confirms the issuer matches, every endpoint is HTTPS, the provider

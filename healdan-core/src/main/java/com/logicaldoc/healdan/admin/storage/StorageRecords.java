@@ -22,7 +22,7 @@ public final class StorageRecords {
 	}
 
 	/**
-	 * What the Storage tab shows: the backends, the Stores, the settings, and the files with no Store.
+	 * Storage as a whole: the backends, the Stores, the settings, and the files with no Store.
 	 *
 	 * @param on whether CE keeps its files through Healdan's storage backends; if not, the lists are empty and the
 	 *        other files' counts 0, and the screens say storage backends are off

@@ -4,7 +4,7 @@
 package com.logicaldoc.healdan.signin;
 
 /**
- * The kinds of provider the Sign-In tab offers to add, each with the values
+ * The kinds of provider the Admin app's Add Provider offers, each with the values
  * that suit it (M4, spec section 10.2). A preset only fills in the form: once a
  * provider is saved its own settings rule, so a preset can change in a later
  * release without moving anyone's provider.

@@ -9,7 +9,7 @@ import com.logicaldoc.healdan.HealdanRuleException;
  * Healdan's secret key file is missing while stored values are sealed with it, so a typed S3 secret is refused and
  * nothing is written (M4 ruling R37), until the administrator confirms a new key: the add or the save again with
  * {@code newKey}. The key may be missing only for a while, and a new one leaves every other sealed value unreadable,
- * so it's the administrator's question. Its message is the Storage tab's sentence.
+ * so it's the administrator's question. Its message is the storage module's sentence.
  */
 public class SecretKeyMissingProblem extends HealdanRuleException {
 

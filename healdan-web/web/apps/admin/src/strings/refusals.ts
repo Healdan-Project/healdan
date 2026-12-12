@@ -43,7 +43,7 @@ export interface KeyMissing {
 }
 
 /**
- * The facts of a `409 secret-key-missing` (Healdan's secret key file is missing as a secret is typed: the Storage tab's
+ * The facts of a `409 secret-key-missing` (Healdan's secret key file is missing as a secret is typed: a backend's
  * S3 secret, a sign-in provider's client secret), which each screen's new-key question says in its own words: the
  * server's sentence, or the catalogue's when it gives none, and how many stored values it sealed, at least 1. Undefined
  * for any other refusal.

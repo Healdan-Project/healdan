@@ -30,10 +30,10 @@ export type RecoveryKeyDialogProps = {
 )
 
 /**
- * An encrypted backend's recovery key (spec 8.6), as the Storage tab's windows have it: shown at its add, asked for again
- * with Show Recovery Key, confirmed by its last group, entered to put a lost key file back, and its Key History. A key is
- * held only in this dialog's state while it's open: never in the query cache, the address, the browser's storage, a
- * toast or a log. Each change holds the dialog while it's on its way.
+ * An encrypted backend's recovery key (spec 8.6), as the old Storage tab's windows had it: shown at its add, asked for
+ * again with Show Recovery Key, confirmed by its last group, entered to put a lost key file back, and its Key History.
+ * A key is held only in this dialog's state while it's open: never in the query cache, the address, the browser's
+ * storage, a toast or a log. Each change holds the dialog while it's on its way.
  */
 export function RecoveryKeyDialog(props: RecoveryKeyDialogProps) {
   switch (props.mode) {
@@ -77,8 +77,8 @@ function useKeyChange(backend: A['Backend'], route: 'confirm' | 'enter', done: s
 }
 
 /**
- * The key in two lines of its groups, as the Storage tab draws it, with Copy. A copy the browser refuses (no permission,
- * or the page not in front) says so beside the key, which never goes into what it says.
+ * The key in two lines of its groups, as the old Storage tab drew it, with Copy. A copy the browser refuses (no
+ * permission, or the page not in front) says so beside the key, which never goes into what it says.
  */
 function KeyText({ recoveryKey }: { recoveryKey: string }) {
   const groups = recoveryKey.split(' ')

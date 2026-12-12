@@ -170,7 +170,8 @@ Upstream's Java in `logicaldoc-webapp` is not deleted or excluded: it compiles a
   removal is named in `web.xml`'s existing Healdan comment, as #385 and #397 did.
 - `/wk-event` is registered by annotation (`@ServerEndpoint` on `EventEndpoint`), so taking it out of `web.xml`
   isn't enough, and its class loads GUI classes. The builder stops the container deploying it, with the smallest
-  edit that survives a sync, and `HealdanEventDelivery`, Healdan's hook there, goes with its test.
+  edit that survives a sync. `HealdanEventDelivery`, Healdan's hook there, stays until the fourth pull request
+  deletes it with its test, as the bullet on Healdan's edits below and §10 give it.
 - Thirty of the module's files import GUI or GWT classes. Apart from `EventEndpoint`, none is registered by
   annotation or as a Spring bean, so once `web.xml` stops naming them nothing loads them. The builder confirms this
   for all thirty (§8.1 is the check that would catch a miss).

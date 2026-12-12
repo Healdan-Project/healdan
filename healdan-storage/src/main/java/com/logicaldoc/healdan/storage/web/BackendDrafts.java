@@ -28,7 +28,7 @@ import com.logicaldoc.healdan.storage.crypto.BackendKeys;
 import com.logicaldoc.healdan.util.StorableText;
 
 /**
- * A storage backend's settings as the Storage tab sends them, read into a {@link Draft} and checked before anything is
+ * A storage backend's settings as the Admin app sends them, read into a {@link Draft} and checked before anything is
  * written (spec sections 10 and 11): each field fits its column and the database's characters, an S3 endpoint keeps
  * the endpoint rule (Global Constraints), a name is the backend's own, and its place is shared with no other backend
  * nor with the server's own folders (call 23), a folder's links followed. Also what a draft changes of a backend's

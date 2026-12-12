@@ -33,10 +33,10 @@ function valueOf(text: string, range: A['SettingRange']): number | undefined {
 }
 
 /**
- * The storage settings (spec 8.6), as the Storage tab's Settings: the holding period, the read cache's size and parallel
- * transfers, each a whole number within the limits the server gives, said under it, and one Save for all three. A value
- * outside them is said before Save, which is greyed out until every value is within them and one has changed. What's
- * typed stays while the window comes back; once saved, the settings are as the server answered.
+ * The storage settings (spec 8.6), as the old Storage tab's Settings were: the holding period, the read cache's size
+ * and parallel transfers, each a whole number within the limits the server gives, said under it, and one Save for all
+ * three. A value outside them is said before Save, which is greyed out until every value is within them and one has
+ * changed. What's typed stays while the window comes back; once saved, the settings are as the server answered.
  */
 export function StorageSettingsForm({ settings }: { settings: A['StorageSettings'] }) {
   const api = useApi()

@@ -27,11 +27,11 @@ type A = adminComponents['schemas']
 /**
  * A backend's page, at /admin/backends/{id} (spec 8.6): its name and status, its facts (where it is, what it holds,
  * whether it's encrypted, its recovery key confirmed and last shown, the Stores on it, and those in the Trash on it) and
- * the Storage tab's actions: Test, Edit and Remove, and for an encrypted backend Show Recovery Key, Confirm Recovery Key
- * (while it isn't), Enter Recovery Key and Key History. Remove asks first; while something keeps the backend (a Store,
- * live or in the Trash, or files recorded or held there), it says what and how to free it instead, with no Remove (spec
- * 7.2, P3-R38). An address that names no backend, as every one does while storage backends are off, says so in the app's
- * words.
+ * the old Storage tab's actions: Test, Edit and Remove, and for an encrypted backend Show Recovery Key, Confirm
+ * Recovery Key (while it isn't), Enter Recovery Key and Key History. Remove asks first; while something keeps the
+ * backend (a Store, live or in the Trash, or files recorded or held there), it says what and how to free it instead,
+ * with no Remove (spec 7.2, P3-R38). An address that names no backend, as every one does while storage backends are
+ * off, says so in the app's words.
  */
 export function BackendView({ id }: { id: string }) {
   const backendId = idFrom(id)

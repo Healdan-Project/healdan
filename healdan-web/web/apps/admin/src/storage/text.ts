@@ -13,8 +13,9 @@ export function kindOf(backend: Pick<A['Backend'], 'kind'>): string {
 }
 
 /**
- * A folder's path, or an S3 bucket and its prefix at its endpoint, as the Storage tab says it: "ashcombe-reeve/healdan/ at
- * https://…", the bucket with no slash after it when it has no prefix, and the place alone when the endpoint can't be read
+ * A folder's path, or an S3 bucket and its prefix at its endpoint, as the old Storage tab said it:
+ * "ashcombe-reeve/healdan/ at https://…", the bucket with no slash after it when it has no prefix, and the place alone
+ * when the endpoint can't be read
  */
 export function whereOf(backend: A['Backend']): string {
   if (backend.kind !== 's3') return backend.path ?? ''
@@ -38,7 +39,7 @@ export function statusWords(backend: A['Backend']): string {
 
 /**
  * The status, and, for an encrypted backend whose recovery key isn't confirmed, that no Store can use it yet, as the
- * Storage tab's Status column says them
+ * old Storage tab's Status column said them
  */
 export function statusLine(backend: A['Backend']): string {
   const words = statusWords(backend)

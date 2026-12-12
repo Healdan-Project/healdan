@@ -61,7 +61,7 @@ const ROWS_SHOWN = 8
 const OTHER_LIST = '/v1/admin/storage/stuck-files'
 const OTHER_RETRY = '/v1/admin/storage/stuck-files/retry'
 
-/** The list's columns, as the Storage tab's: built when it first draws, and kept */
+/** The list's columns, as the old Storage tab's were: built when it first draws, and kept */
 function backendColumns(): TableColumn<BackendRow>[] {
   const columns: TableColumn<BackendRow>[] = [
     {
@@ -109,13 +109,14 @@ function Note({ children }: { children: ReactNode }) {
 }
 
 /**
- * The Backends list, at /admin/backends (spec 8.6): everything the Storage tab shows of the backends. Each backend with
- * its kind, where it is, whether it's encrypted, the files recorded on it, its status and when its recovery key was last
- * shown, Original first until a column is sorted by (the order in the address); Add Backend; Refresh; a row opens its
- * page. Under it, the files with no Store, waiting and stuck, with Stuck Files and Retry, and the storage settings. On a server that keeps its files in LogicalDOC's own
- * store, it says so and shows no controls; on one without Healdan's storage module, it says it can't be shown. The
- * recovery key of an encrypted backend just added is held here, above what the list's answer draws, so its window stays
- * when the list, asked again as it opens and at each return to the window, can't be read.
+ * The Backends list, at /admin/backends (spec 8.6): everything the old Storage tab showed of the backends. Each backend
+ * with its kind, where it is, whether it's encrypted, the files recorded on it, its status and when its recovery key
+ * was last shown, Original first until a column is sorted by (the order in the address); Add Backend; Refresh; a row
+ * opens its page. Under it, the files with no Store, waiting and stuck, with Stuck Files and Retry, and the storage
+ * settings. On a server that keeps its files in LogicalDOC's own store, it says so and shows no controls; on one
+ * without Healdan's storage module, it says it can't be shown. The recovery key of an encrypted backend just added is
+ * held here, above what the list's answer draws, so its window stays when the list, asked again as it opens and at each
+ * return to the window, can't be read.
  */
 export function BackendsView({ search }: { search: AddressSort }) {
   const navigate = useNavigate()
@@ -242,8 +243,8 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
 }
 
 /**
- * The files whose document isn't in a Store (the Storage tab's Other Files): waiting and stuck, with Stuck Files and Retry.
- * Once a Retry leaves none stuck, both buttons go, and the section's heading takes the focus they had.
+ * The files whose document isn't in a Store (the old Storage tab's Other Files): waiting and stuck, with Stuck Files
+ * and Retry. Once a Retry leaves none stuck, both buttons go, and the section's heading takes the focus they had.
  */
 function OtherFiles({ files }: { files: A['PendingFiles'] }) {
   const queryClient = useQueryClient()

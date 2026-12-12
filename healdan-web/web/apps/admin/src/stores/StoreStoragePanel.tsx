@@ -22,9 +22,9 @@ type A = adminComponents['schemas']
 
 /**
  * A Store's storage, on its page (spec 8.6): the backend it keeps its files on, what it holds there, what waits to move
- * there and what the mover gave up on, as the Storage tab's Stores list says them, and the stuck files listed, with Retry.
- * Once a Retry leaves none stuck, their section stays, saying so, and takes the focus Retry had. On a server that keeps
- * its files in LogicalDOC's own store, or has no storage module, it says so.
+ * there and what the mover gave up on, as the old Storage tab's Stores list said them, and the stuck files listed, with
+ * Retry. Once a Retry leaves none stuck, their section stays, saying so, and takes the focus Retry had. On a server
+ * that keeps its files in LogicalDOC's own store, or has no storage module, it says so.
  */
 export function StoreStoragePanel({ store }: { store: Pick<A['StoreInfo'], 'id' | 'name'> }) {
   const asked = useStoreStorage(store.id)

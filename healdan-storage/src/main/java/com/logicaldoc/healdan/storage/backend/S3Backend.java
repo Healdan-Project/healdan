@@ -86,7 +86,7 @@ import software.amazon.awssdk.services.s3.model.S3Object;
  *
  * <p>
  * {@link #close()} shuts the client once nothing uses it: each call under way, and each stream or channel still open,
- * keeps it open, so a backend that {@code Backends.forget} drops, as the Storage tab's save and Test do, finishes the
+ * keeps it open, so a backend that {@code Backends.forget} drops, as a backend's save and Test do, finishes the
  * downloads and uploads it began rather than failing them.
  * </p>
  */
@@ -308,7 +308,7 @@ public final class S3Backend implements Backend, Closeable {
 	}
 
 	/**
-	 * Deletes the marker object, so another backend may have the bucket and prefix: for the Storage tab, once a backend
+	 * Deletes the marker object, so another backend may have the bucket and prefix: for StorageAdmin, once a backend
 	 * is removed, or an add is undone. A marker that names another backend or install is left as it is.
 	 *
 	 * @return whether this backend's marker was there, and is gone
@@ -334,7 +334,7 @@ public final class S3Backend implements Backend, Closeable {
 
 	/**
 	 * Applies the endpoint rule ({@link Endpoints}) to settings as a backend built from them is held to it, looking
-	 * the host up as such a backend would: for the Storage tab, before anything is saved.
+	 * the host up as such a backend would: for {@code StorageAdmin}, before anything is saved.
 	 *
 	 * @param settings a backend's settings
 	 * @throws IllegalArgumentException saying what is wrong; an {@link Endpoints.HostNotFound} if the host has no

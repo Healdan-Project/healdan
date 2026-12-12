@@ -32,7 +32,7 @@ import com.logicaldoc.util.spring.Context;
  * Password? and the idle sign-out, in {@code context.properties} (through {@link LogicalDocSettings}, read as
  * LogicalDOC reads them, with its defaults), and Healdan's device sign-ins, provider re-check and API origins, in
  * {@code hd_setting} (through {@link HealdanSettings} and {@link SignInProviders}). The device days and origins are
- * checked by {@link SettingRules}, as the Classic Interface's Healdan Settings checks them, and a lower maximum
+ * checked by {@link SettingRules}, as the Classic Interface's Healdan Settings checked them, and a lower maximum
  * shortens the device sign-ins already made, through {@link ApiTokens#capLifetime}, as the Classic save did.
  * <p>
  * The four "must include" switches and "refuse a password used before" sit over LogicalDOC's counts: off writes 0; on
