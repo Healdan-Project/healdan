@@ -144,6 +144,9 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Healdan: the Classic Interface is gone, so logicaldoc-gui's GWT compile never runs
+         (docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md, section 6.1) -->
+    <gwt.skipCompilation>true</gwt.skipCompilation>
   </properties>	
     
     <reporting>

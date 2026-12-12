@@ -14,6 +14,9 @@
 	<packaging>jar</packaging>
 	<properties>
 		<gwt.output.directory>./war</gwt.output.directory>
+		<!-- Healdan: with no GWT compile, this module's package step (antrun.xml) fails, and nothing ships
+		     its plugin zip (docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md, section 6.1) -->
+		<maven.antrun.skip>true</maven.antrun.skip>
 	</properties>
 
 	<dependencies>
