@@ -568,13 +568,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **The setting** is `trash.removedDays` in `hd_setting`, 1 to 365 and 30 by default
     (`HealdanSettings.trashRemovedDays()`), set as **Removed Items Kept** on the Admin app's Settings › Documents.
   - **The hooks** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) are `folderRestoreScope`,
-    asked at the top of `HibernateFolderDAO.restore`; `removeFromTrash`, called by the two RPC services'
-    `deleteFromTrash` methods; and `emptyTrash`. Each has a default that keeps LogicalDOC's own SQL, so a build without
-    `healdan-core` behaves as before. `HealdanTreeChecks.movedTrees` and the webapp's `HealdanRpcChecks.movedTrees`
-    check Move on every live folder and document of a moved tree. The webapp's checked the Classic Interface's moves,
-    and its RPC services' hooks stay, unreached, until a later pull request returns the webapp to upstream's (the
-    Classic Interface's removal spec §6.2); WebDAV's and CMIS's moves reached the same check through
-    `RulesFolderListener`. The build leaves the web services, WebDAV and CMIS out now (see [WebDAV, CMIS and the Web
+    asked at the top of `HibernateFolderDAO.restore`, and `removeFromTrash` and `emptyTrash`, which the Classic
+    Interface's RPC services asked first until its removal returned them to upstream's (the removal spec §6.2), so
+    nothing calls those two now. Each has a default that keeps LogicalDOC's own SQL, so a build without
+    `healdan-core` behaves as before. `HealdanTreeChecks.movedTrees` checks Move on every live folder and document of
+    a moved tree; the Classic Interface's moves reached it through the webapp's `HealdanRpcChecks`, deleted with the
+    removal, and WebDAV's and CMIS's through `RulesFolderListener`. The build leaves the web services, WebDAV and CMIS out now (see [WebDAV, CMIS and the Web
     Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only in source that nothing
     compiles.
   - **The upstream files it edits** are small hooks into this code, each marked `// Healdan:`, each with its test in
@@ -582,11 +581,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - `HibernateFolderDAO.deleteTree` takes only live rows (`ld_deleted = 0`) in its document, delete-user and alias
       updates, so a folder delete never takes an item already in a colleague's Trash or removed; and
       `HibernateFolderDAO.restore` takes only the ids the hook names (`HibernateFolderDAOTest`).
-    - `DocumentServiceImpl.deleteFromTrash` and `emptyTrash`, and `FolderServiceImpl.deleteFromTrash`, ask a hook
-      first (`HealdanTrashHooksTest`).
-    - `FolderServiceImpl.move` calls `HealdanRpcChecks.movedTrees`, and the web services' `SoapFolderService.move`
-      `HealdanTreeChecks.movedTrees` (`RpcPermissionGapsTest`; `SoapPermissionGapsTest` no longer runs, as the
-      web services aren't built).
+    - The web services' `SoapFolderService.move` calls `HealdanTreeChecks.movedTrees` (`SoapPermissionGapsTest`,
+      which no longer runs, as the web services aren't built). The edits to `DocumentServiceImpl` and
+      `FolderServiceImpl`, whose Trash removals asked a hook first and whose folder move checked the tree, were
+      reverted with the Classic Interface's removal, with their tests.
     - WebDAV's `ResourceServiceImpl.folderRenameOrMove` and `renameFolder`: a move that also renames moves through
       `folderDAO.move`, so the folder-move rules see it, then renames (`ResourceServiceImplTest#testMoveFolder`, which
       no longer runs, as WebDAV isn't built).
@@ -594,7 +592,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
       another document's name into another folder's history, and its `ld_readingrequest` block is gone: LogicalDOC's schema
       has no such table, and the failed statement made a transaction around the destroy roll back
       (`DocumentManagerTest`).
-    - The fork-owned `HealdanHooks`, `HealdanTreeChecks` and `HealdanRpcChecks` gain the methods above.
+    - The fork-owned `HealdanHooks` and `HealdanTreeChecks` gain the methods above.
 - **The Admin app's records** are `healdan-core`'s, in `com.logicaldoc.healdan.admin` and the packages under it,
   and its routes are the admin API's (see `healdan-api` above).
   - **`hd_admin_event`** (`V12__admin.sql`) is the administration record: a row for each administrative change, with
@@ -1312,8 +1310,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     sources of every account after it. `UserSourceTest` pins the numbers, and CI runs it on every pull request that
     changes code (one that changes only docs skips the test shards), so an upstream sync that moves them fails.
   - Healdan's page at `/signin/` shows the providers. The edits to `LoginServiceImpl.changePassword` and
-    `SecurityServiceImpl.changePasswordAtSignIn`, in `logicaldoc-webapp`'s GWT services, stay, unreached, until
-    `logicaldoc-webapp` returns to upstream's (see [The Classic Interface, Removed](#the-classic-interface-removed)).
+    `SecurityServiceImpl.changePasswordAtSignIn`, in `logicaldoc-webapp`'s GWT services, went when the module
+    returned to upstream's (see [The Classic Interface, Removed](#the-classic-interface-removed)).
 
 ## WebDAV, CMIS and the Web Services, Removed
 
@@ -1324,7 +1322,7 @@ whatever `context.properties` says, and no setting brings them back.
 - **The build leaves them out.** The root `pom.xml` doesn't list `logicaldoc-webservice`,
   `logicaldoc-webservicedoc`, `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android` or `logicaldoc-ios`, and
   `logicaldoc-webapp/pom.xml` copies none of their plugin zips into the WAR, whose `web.xml` no longer names
-  OpenCMIS's listener or their servlets. Those are three of the upstream files this edits; the fourth is the API Calls report's check, below. The folders stay, as deleting upstream's files would conflict at every sync, but nothing compiles or tests
+  OpenCMIS's listener or their servlets. Those are the three upstream files this edits. The folders stay, as deleting upstream's files would conflict at every sync, but nothing compiles or tests
   them, so Healdan's earlier edits inside them no longer run anywhere.
   - Jakarta OpenCMIS, Jackrabbit, JCR, CXF's SOAP front end and its WSDL and policy modules, Swagger's annotations
     and the JAX-WS APIs left the WAR with them.
@@ -1338,8 +1336,8 @@ whatever `context.properties` says, and no setting brings them back.
     and `DbInitPlanTest` that no script makes `ld_webservicecall`.
   - An install made before this keeps what the plugins left behind: their install markers, their loggers in
     `log.xml`, their settings and the table `ld_webservicecall`. Nothing uses them. A fresh install has no such
-    table, and `SystemServiceImpl.searchApiCalls`, the API Calls report's service, which nothing calls now, looks for
-    the table first (a fourth upstream edit).
+    table, which only `SystemServiceImpl.searchApiCalls`, the API Calls report's GWT service, read. Nothing calls it
+    since the Classic Interface's removal, which also returned it to upstream's.
 - **`GoneServicesFilter`** (`@WebFilter`, on `/*` for `REQUEST` and `FORWARD`, in `healdan-core`'s `web` package)
   answers those addresses. Without it, a signed-in person would get the User app's page there, and a signed-out one
   `401` from Spring Security, whose configuration still has WebDAV's and CMIS's chains. It answers the Classic
@@ -1436,6 +1434,14 @@ administrators too, and no setting brings it back (the design is
   permissions, each person's saved grid layouts and other GUI settings, and a line for the old restart script in the
   configuration volume's `allowed-commands.txt`. Nothing needs doing by hand: see the Install manual's
   [Upgrading](../../install/upgrading/#the-classic-interface-gone).
+- **`logicaldoc-webapp` is upstream's again where the Classic Interface was.** Healdan's checks in its GWT
+  services, its data servlets, `ConvertPdf`, `LogDownload`, `UploadServlet` and `EventEndpoint` guarded addresses
+  that now answer `404`, so they went, with `HealdanRpcChecks`, `HealdanImports`, `HealdanSecrets`,
+  `HealdanEventDelivery` and their tests, and a sync no longer meets them. What Healdan keeps there is what still
+  runs or builds: the POM, `web.xml`, the Spring, properties and logging files, `ServletUtil`'s download (which
+  `/download` and `/display` serve), `NotesDataServlet` without Oracle's timestamp type, which the build lacks, and
+  `ApplicationListener`, whose shutdown lines are info and which leaves the upload clean-up out for a session that
+  never signed in, as LogicalDOC warned at the end of every one (`ApplicationListenerTest`).
 - **What stays in the repository, unbuilt or unreached:** `logicaldoc-gui`'s folder, upstream's GWT service classes
-  in `logicaldoc-webapp` and Healdan's edits to them, which a later pull request returns to upstream's, and
-  LogicalDOC's server code for what only the Classic Interface reached, such as notes, messages, tags and tickets.
+  in `logicaldoc-webapp`, and LogicalDOC's server code for what only the Classic Interface reached, such as notes,
+  messages, tags and tickets.

@@ -24,6 +24,7 @@ import com.logicaldoc.core.metadata.AttributeOptionDAO;
 import com.logicaldoc.core.metadata.AttributeSet;
 import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Session;
+import com.logicaldoc.core.security.authorization.PermissionException;
 import com.logicaldoc.core.security.menu.Menu;
 import com.logicaldoc.core.security.menu.MenuDAO;
 import com.logicaldoc.util.csv.CSVFileWriter;
@@ -62,9 +63,7 @@ public class AttributeSetsDataServlet extends AbstractDataServlet {
         if (export != null) {
             // An export request
             if (!MenuDAO.get().isReadAllowed(Menu.ADMINISTRATION_METADATA, session.getUserId()))
-                // Healdan: refuse, as the check means to (spec 2026-11-15-template-imports-refused-design.md)
-                throw new IOException("User %s cannot access the menu %d".formatted(session.getUsername(),
-                        Menu.ADMINISTRATION_METADATA));
+                new PermissionException("Cannot export attribute set");
             response.setContentType("application/zip");
             export(response, export);
         } else {

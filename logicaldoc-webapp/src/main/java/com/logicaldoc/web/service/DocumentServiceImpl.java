@@ -39,7 +39,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.RowMapper;
 
-import com.logicaldoc.core.HealdanHooks;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.PersistentObject;
 import com.logicaldoc.core.automation.Automation;
@@ -166,8 +165,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void addBookmarks(List<Long> ids, int type) throws ServerException {
         Session session = validateSession();
-        // Healdan: READ on each document or folder bookmarked
-        HealdanRpcChecks.bookmarkTargets(session, ids, type);
 
         BookmarkDAO bookmarkDao = BookmarkDAO.get();
         FolderDAO fdao = FolderDAO.get();
@@ -175,10 +172,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         for (Long id : ids) {
             try {
                 Bookmark bookmark = null;
-                // Healdan: a folder bookmark is looked up by folder, not by document (spec 8.2)
-                boolean folderBookmark = type == Bookmark.Type.FOLDER.ordinal();
-                if ((folderBookmark ? bookmarkDao.findByUserIdAndFolderId(session.getUserId(), id)
-                        : bookmarkDao.findByUserIdAndDocId(session.getUserId(), id)) != null) {
+                if (bookmarkDao.findByUserIdAndDocId(session.getUserId(), id) != null) {
                     // The bookmark already exists
                 } else {
                     bookmark = new Bookmark();
@@ -195,9 +189,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
                         bookmark.setFileType(doc.getType());
                     } else {
                         Folder f = fdao.findById(id);
-                        // Healdan: skip a folder that is missing or deleted, or that the user can't read
-                        if (f == null || !fdao.isReadAllowed(id, session.getUserId()))
-                            continue;
                         bookmark.setTitle(f.getName());
                     }
 
@@ -229,8 +220,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void indexDocuments(List<Long> docIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on each document
-        HealdanRpcChecks.documents(session, Permission.WRITE, docIds);
         executeLongRunningOperation("Index Documents", () -> {
             try {
                 index(docIds.toArray(new Long[0]), session);
@@ -454,8 +443,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         } catch (PersistenceException e1) {
             return throwServerException(session, log, e1);
         }
-        // Healdan: WRITE on the document, and the user's own checkout of it
-        HealdanRpcChecks.checkin(session, doc != null ? doc.getId() : document.getId());
 
         // checkin the document; throws an exception if
         // something goes wrong
@@ -635,8 +622,9 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
 
-            // Healdan: the document's WRITE, not its folder's (D7)
-            checkDocumentPermission(session, Permission.WRITE, doc.getId());
+            FolderDAO fDao = FolderDAO.get();
+            if (!fDao.isWriteAllowed(doc.getFolder().getId(), session.getUserId()))
+                throw new PermissionException(session.getUsername(), DOCUMENT_D.formatted(docId), Permission.WRITE);
 
             if (doc.getStatus() != DocumentStatus.UNLOCKED)
                 throw new PermissionException("The document %d is locked".formatted(docId));
@@ -661,8 +649,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         // goes wrong
         DocumentManager documentManager = DocumentManager.get();
         DocumentDAO dao = DocumentDAO.get();
-        // Healdan: WRITE on each document, a shortcut's target, before any is checked out
-        HealdanRpcChecks.targets(session, Permission.WRITE, docIds);
 
         try {
             // Create the document history event
@@ -693,8 +679,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         transaction.setSession(session);
         transaction.setEvent(DocumentEvent.LOCKED);
         transaction.setComment(HTMLSanitizer.sanitizeSimpleText(comment));
-        // Healdan: WRITE on each document, a shortcut's target, before any is locked
-        HealdanRpcChecks.targets(session, Permission.WRITE, docIds);
 
         try {
             for (long id : docIds) {
@@ -710,8 +694,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void delete(List<Long> ids) throws ServerException {
         Session session = validateSession();
-        // Healdan: DELETE on each document, a shortcut on itself, before any is deleted
-        HealdanRpcChecks.existingDocuments(session, Permission.DELETE, ids);
 
         for (long docId : ids) {
             try {
@@ -754,22 +736,18 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             return;
         }
 
-        // Healdan: the document first, so that a refused delete leaves its shortcuts live, and they join its Trash
-        // item (folders and Trash spec, 9.1)
-        List<Long> shortcutIds = dao.findAliasIds(doc.getId());
-        dao.delete(doc.getId(), transaction);
-
         // Check if there are some shortcuts associated to the
         // deleting document. All the shortcuts must be deleted.
-        for (Long shortcutId : shortcutIds) {
+        for (Long shortcutId : dao.findAliasIds(doc.getId())) {
             dao.delete(shortcutId);
         }
+
+        dao.delete(doc.getId(), transaction);
     }
 
     @Override
     public void deleteBookmarks(List<Long> bookmarkIds) throws ServerException {
-        // Healdan: only the owner's
-        HealdanRpcChecks.bookmarks(validateSession(), bookmarkIds);
+        validateSession();
         BookmarkDAO dao = BookmarkDAO.get();
         for (long id : bookmarkIds) {
             try {
@@ -782,8 +760,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
     @Override
     public void deleteLinks(List<Long> ids) throws ServerException {
-        // Healdan: WRITE on one of each link's documents, READ on the other
-        HealdanRpcChecks.links(validateSession(), ids);
+        validateSession();
 
         DocumentLinkDAO dao = DocumentLinkDAO.get();
         for (long id : ids) {
@@ -800,16 +777,8 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         Session session = validateSession();
 
         try {
-            // A document that doesn't exist still gives null
-            Document document = DocumentDAO.get().findById(docId, true);
-            if (document == null)
-                return null;
-            checkDocumentPermission(session, Permission.READ, docId);
-            // A shortcut shows its target's details, so the target must be readable too
-            if (document.getDocRef() != null)
-                checkDocumentPermission(session, Permission.READ, document.getDocRef());
-            return getDocument(session, document);
-        } catch (PermissionException | PersistenceException e) {
+            return getDocument(session, docId);
+        } catch (InvalidSessionServerException | PermissionException | PersistenceException e) {
             return throwServerException(session, log, e);
         }
     }
@@ -819,8 +788,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         Session session = validateSession();
 
         try {
-            // Healdan: READ on the document
-            checkDocumentPermission(session, Permission.READ, docId);
             return DocumentDAO.get().queryForInt(
                     "select count(ld_id) from ld_document where ld_deleted = 0 and ld_password is not null and ld_id = %d"
                             .formatted(docId)) > 0;
@@ -835,36 +802,25 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             validateSession(session.getSid());
 
         Document document = DocumentDAO.get().findById(docId, true);
-        return document != null ? getDocument(session, document) : null;
-    }
 
-    private GUIDocument getDocument(Session session, Document document)
-            throws PersistenceException, PermissionException {
         GUIDocument guiDocument = null;
         GUIFolder folder = null;
 
         if (document != null) {
-            // Someone who reads the document only through its own ACL sees the folder's id and name, nothing more
-            Set<Permission> folderPermissions = session != null
-                    ? FolderDAO.get().getAllowedPermissions(document.getFolder().getId(), session.getUserId())
-                    : Set.of();
-            boolean folderHidden = session != null && !folderPermissions.contains(Permission.READ);
-            if (folderHidden) {
-                folder = new GUIFolder(document.getFolder().getId());
-                folder.setName(document.getFolder().getName());
-            } else
-                folder = new FolderServiceImpl().fromFolder(document.getFolder(), false);
+            folder = new FolderServiceImpl().fromFolder(document.getFolder(), false);
 
             if (session != null)
                 checkPublished(session.getUser(), document);
 
             guiDocument = fromDocument(document, folder, session != null ? session.getUser() : null);
 
-            setAllowedPermissions(session, document.getId(), guiDocument);
+            setAllowedPermissions(session, docId, guiDocument);
 
-            if (session != null && folder != null && !folderHidden) {
+            if (session != null && folder != null) {
+                Set<Permission> permissions = FolderDAO.get().getAllowedPermissions(document.getFolder().getId(),
+                        session.getUserId());
                 List<String> permissionsList = new ArrayList<>();
-                for (Permission permission : folderPermissions)
+                for (Permission permission : permissions)
                     permissionsList.add(permission.name().toLowerCase());
                 folder.setAllowedPermissions(new GUIAccessControlEntry(permissionsList.toArray(new String[0])));
             }
@@ -988,8 +944,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         Version docVersion;
         try {
             docVersion = versDao.findById(id1, true);
-            if (docVersion != null)
-                checkDocumentPermission(session, Permission.READ, docVersion.getDocId());
         } catch (Exception e) {
             return super.<List<GUIVersion>> throwServerException(session, log, e);
         }
@@ -1033,8 +987,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         try {
             docVersion = versDao.findById(id2, true);
-            if (docVersion != null)
-                checkDocumentPermission(session, Permission.READ, docVersion.getDocId());
         } catch (Exception e) {
             return super.<List<GUIVersion>> throwServerException(session, log, e);
         }
@@ -1087,11 +1039,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         return versions;
     }
 
-    private static void checkDocumentPermission(Session session, Permission permission, long docId)
-            throws PersistenceException, AccessDeniedException {
-        HealdanRpcChecks.document(session, permission, docId);
-    }
-
     private void setGUIExtendedAttributes(Version docVersion, GUIVersion guiVersion) throws ServerException {
         VersionDAO versDao = VersionDAO.get();
         guiVersion.setTemplate(docVersion.getTemplateName());
@@ -1130,8 +1077,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void linkDocuments(List<Long> inDocIds, List<Long> outDocIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: for each link, WRITE on one of its documents and READ on the other
-        HealdanRpcChecks.links(session, inDocIds, outDocIds);
 
         DocumentLinkDAO linkDao = DocumentLinkDAO.get();
         DocumentDAO docDao = DocumentDAO.get();
@@ -1159,8 +1104,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void makeImmutable(List<Long> docIds, String comment) throws ServerException {
         Session session = validateSession();
-        // Healdan: IMMUTABLE on each document
-        HealdanRpcChecks.documents(session, Permission.IMMUTABLE, docIds);
 
         DocumentDAO docDao = DocumentDAO.get();
         DocumentManager manager = DocumentManager.get();
@@ -1201,8 +1144,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void markIndexable(List<Long> docIds, int policy) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on each document
-        HealdanRpcChecks.documents(session, Permission.WRITE, docIds);
 
         DocumentManager manager = DocumentManager.get();
         DocumentDAO docDao = DocumentDAO.get();
@@ -1218,8 +1159,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void markUnindexable(List<Long> docIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on each document
-        HealdanRpcChecks.documents(session, Permission.WRITE, docIds);
 
         DocumentDAO docDao = DocumentDAO.get();
         for (long id : docIds)
@@ -1233,8 +1172,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void restore(List<Long> docIds, long folderId) throws ServerException {
         Session session = validateSession();
-        // Healdan: every document's restore checks before any is restored, so a refusal restores none
-        HealdanRpcChecks.restores(session, docIds, folderId);
 
         for (Long docId : docIds.stream().filter(Objects::nonNull).toList()) {
             DocumentHistory transaction = new DocumentHistory();
@@ -1243,8 +1180,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             try {
                 DocumentDAO.get().restore(docId, folderId, transaction);
             } catch (PersistenceException e) {
-                // Healdan: the refusal reaches the user
-                throwServerException(session, log, e);
+                log.error(e.getMessage(), e);
             }
         }
     }
@@ -1277,25 +1213,13 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         try {
             DocumentDAO docDao = DocumentDAO.get();
-            checkDocumentPermission(session, Permission.WRITE, guiDocument.getId());
             Document document = docDao.findById(guiDocument.getId(), true);
-            // A shortcut's target is the stored one, and it needs WRITE too, since its properties are updated
-            if (!Objects.equals(guiDocument.getDocRef(), document.getDocRef()))
-                throw new AccessDeniedException("Document %s doesn't refer to document %s"
-                        .formatted(guiDocument.getId(), guiDocument.getDocRef()));
-            if (document.getDocRef() != null)
-                checkDocumentPermission(session, Permission.WRITE, document.getDocRef());
-            // A new file name renames the document, or the shortcut, which needs RENAME as in rename()
-            String fileName = HTMLSanitizer.sanitizeSimpleText(guiDocument.getFileName());
-            if (StringUtils.isNotEmpty(fileName) && !fileName.equals(document.getFileName()))
-                checkDocumentPermission(session, Permission.RENAME, guiDocument.getId());
 
             if (guiDocument.getDocRef() != null) {
                 /*
                  * We are saving an alias
                  */
-                if (StringUtils.isNotEmpty(fileName))
-                    document.setFileName(fileName);
+                document.setFileName(guiDocument.getFileName());
                 document.setColor(guiDocument.getColor());
                 document.setType(FileUtil.getExtension(document.getFileName()).toLowerCase());
                 docDao.store(document);
@@ -1545,8 +1469,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public String sendAsEmail(GUIEmail guiMail, String locale) throws ServerException {
         Session session = validateSession();
-        // Healdan: DOWNLOAD and EMAIL on each document, before a ticket or an attachment is made
-        HealdanRpcChecks.documents(session, guiMail.getDocIds(), Permission.DOWNLOAD, Permission.EMAIL);
         DocumentDAO documentDao = DocumentDAO.get();
 
         EMail mail = new EMail();
@@ -1843,8 +1765,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         Bookmark bk;
         try {
             if (bookmark.getId() != 0) {
-                // Healdan: only the owner's
-                HealdanRpcChecks.bookmarks(session, List.of(bookmark.getId()));
                 bk = bookmarkDao.findById(bookmark.getId(), true);
             } else
                 return;
@@ -1863,8 +1783,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void updateLink(long id, String type) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on one of the link's documents, READ on the other
-        HealdanRpcChecks.links(session, List.of(id));
 
         DocumentLinkDAO dao = DocumentLinkDAO.get();
         try {
@@ -1888,8 +1806,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         RatingDAO ratingDao = RatingDAO.get();
         try {
-            // Healdan: READ on the document
-            checkDocumentPermission(session, Permission.READ, docId);
             GUIRating guiRating = new GUIRating();
             Rating rating = ratingDao.findVotesByDocId(docId);
             if (rating != null) {
@@ -1919,9 +1835,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         RatingDAO ratingDao = RatingDAO.get();
         try {
-            // Healdan: READ on the document, and the vote is the caller's own, whatever user the client names
-            checkDocumentPermission(session, Permission.READ, rating.getDocId());
-            Rating rat = ratingDao.findByDocIdAndUserId(rating.getDocId(), session.getUserId());
+            Rating rat = ratingDao.findByDocIdAndUserId(rating.getDocId(), rating.getUserId());
             if (rat == null) {
                 rat = new Rating();
                 rat.setTenantId(session.getTenantId());
@@ -1960,8 +1874,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public GUIDocumentNote getNote(long noteId) throws ServerException {
         Session session = validateSession();
-        // Healdan: READ on the note's document and the note's own READ
-        HealdanRpcChecks.readNote(session, noteId);
 
         try {
             return toGUINote(DocumentNoteDAO.get().findById(noteId, true), session);
@@ -2026,8 +1938,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
             if (document == null)
                 throw new ServerException("Unexisting document %d".formatted(docId));
-            // Healdan: READ on the document
-            checkDocumentPermission(session, Permission.READ, docId);
 
             List<GUIDocumentNote> guiNotes = new ArrayList<>();
             DocumentNoteDAO dao = DocumentNoteDAO.get();
@@ -2053,9 +1963,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             document = DocumentDAO.get().findDocument(docId);
             if (document == null)
                 throw new UnexistingResourceException(DOCUMENT_D.formatted(docId));
-            // Healdan: READ on the document and each note's own check, before any note is deleted or saved;
-            // only the notes the user may change are saved
-            List<GUIDocumentNote> changeable = HealdanRpcChecks.notes(session, document, notes);
 
             /*
              * Check for deletions
@@ -2078,7 +1985,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             /*
              * Do the updates / inserts
              */
-            for (GUIDocumentNote guiNote : changeable)
+            for (GUIDocumentNote guiNote : notes)
                 saveNote(session, document, guiNote);
         } catch (UnexistingResourceException | PersistenceException e) {
             throwServerException(session, log, e);
@@ -2091,8 +1998,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         DocumentNoteDAO dao = DocumentNoteDAO.get();
 
         DocumentNote note = dao.findById(guiNote.getId(), true);
-        // Healdan: WRITE on the document for a new note; READ and the note's own permissions for an existing one
-        HealdanRpcChecks.note(session, document, guiNote, note);
         if (note == null) {
             note = new DocumentNote();
             note.setTenantId(session.getTenantId());
@@ -2189,8 +2094,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
     @Override
     public void deleteNotes(List<Long> ids) throws ServerException {
-        // Healdan: READ on each note's document and the note's own DELETE
-        HealdanRpcChecks.deletedNotes(validateSession(), ids);
+        validateSession();
 
         DocumentNoteDAO dao = DocumentNoteDAO.get();
         for (long id : ids)
@@ -2205,8 +2109,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     public List<GUIDocument> bulkUpdate(List<Long> ids, GUIDocument vo, boolean ignoreEmptyFields)
             throws ServerException {
         Session session = validateSession();
-        // Healdan: a permission row that grants nothing is refused before any document is changed
-        HealdanRpcChecks.documentPermissions(vo.getAccessControlList());
 
         List<GUIDocument> updatedDocs = new ArrayList<>();
         for (long docId : ids) {
@@ -2235,13 +2137,10 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         }
 
         try {
-            // Healdan: the document's WRITE, not its folder's (D7)
-            checkDocumentPermission(session, Permission.WRITE, docId);
+            checkPermission(Permission.WRITE, session.getUser(), document.getFolder().getId());
         } catch (AccessDeniedException e) {
             log.warn("Skip document {} because  user {} does not have write permission", docId, session.getUsername());
             return null;
-        } catch (PersistenceException e) {
-            throw new ServerException(e.getMessage(), e);
         }
 
         document.setComment(HTMLSanitizer.sanitizeSimpleText(model.getComment() != null ? model.getComment() : ""));
@@ -2291,8 +2190,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public GUIDocument deleteVersions(List<Long> ids) throws ServerException {
         Session session = validateSession();
-        // Healdan: DELETE on each version's document, before any version is deleted
-        HealdanRpcChecks.versions(session, Permission.DELETE, ids);
 
         long docId = 0;
         DocumentManager manager = DocumentManager.get();
@@ -2356,13 +2253,8 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             return;
 
         try {
-            // Healdan: what is in the trash, and for all but admins what the user deleted, as emptyTrash takes
-            HealdanRpcChecks.trash(session, "ld_document", ids);
-            // Healdan: Removed takes the item's members, who and when, with the rows
-            if (!HealdanHooks.get().removeFromTrash("ld_document", ids, session.getUser()))
-                DocumentDAO.get()
-                        .jdbcUpdate("update ld_document set ld_deleted = 2 where ld_deleted = 1 and ld_id in (%s)"
-                                .formatted(CollectionUtil.join(ids)));
+            DocumentDAO.get().jdbcUpdate(
+                    "update ld_document set ld_deleted = 2 where ld_id in (%s)".formatted(CollectionUtil.join(ids)));
         } catch (PersistenceException e) {
             throwServerException(session, log, e);
         }
@@ -2374,10 +2266,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         Session session = validateSession();
 
         try {
-            // Healdan: every item of the user's, with its members, goes to Removed
-            if (HealdanHooks.get().emptyTrash(session.getUser()))
-                return;
-
             DocumentDAO.get()
                     .jdbcUpdate("update ld_document set ld_deleted = 2 where ld_deleted = 1 and ld_deleteuserid = %d"
                             .formatted(session.getUserId()));
@@ -2394,8 +2282,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void archiveDocuments(List<Long> docIds, String comment) throws ServerException {
         Session session = validateSession();
-        // Healdan: ARCHIVE on each document, not only on its folder
-        HealdanRpcChecks.documents(session, Permission.ARCHIVE, docIds);
 
         DocumentHistory transaction = new DocumentHistory();
         transaction.setSession(session);
@@ -2424,8 +2310,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void unarchiveDocuments(List<Long> docIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: ARCHIVE on each document
-        HealdanRpcChecks.documents(session, Permission.ARCHIVE, docIds);
 
         DocumentDAO dao = DocumentDAO.get();
 
@@ -2444,8 +2328,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
     @Override
     public long countDocuments(List<Long> folderIds, int status) throws ServerException {
-        // Healdan: READ on each folder
-        HealdanRpcChecks.folders(validateSession(), Permission.READ, folderIds);
+        validateSession();
         long count = 0;
         for (long folderId : folderIds)
             count += countDocuments(folderId, status);
@@ -2481,8 +2364,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             DocumentHistory transaction = new DocumentHistory();
             transaction.setSession(session);
 
-            // Healdan: the ticket's creator or an admin
-            HealdanRpcChecks.tickets(session, List.of(ticketId));
             TicketDAO tDao = TicketDAO.get();
             Ticket ticket = tDao.findById(ticketId);
             ticket.setDecodedPassword(password);
@@ -2574,8 +2455,8 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         transaction.setComment("");
 
         try {
-            // Healdan: the document's PASSWORD, not its folder's (D7)
-            checkDocumentPermission(session, Permission.PASSWORD, docId);
+            Document doc = dao.findById(docId);
+            checkPermission(Permission.PASSWORD, session.getUser(), doc.getFolder().getId());
 
             dao.setPassword(docId, password, transaction);
         } catch (AccessDeniedException | PersistenceException e) {
@@ -2595,8 +2476,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         DocumentDAO dao = DocumentDAO.get();
 
         try {
-            // Healdan: the document's PASSWORD, as setPassword asks
-            checkDocumentPermission(session, Permission.PASSWORD, docId);
             Document doc = dao.findDocument(docId);
             if (session.getUser().isMemberOf(Group.GROUP_ADMIN) || doc.isGranted(currentPassword))
                 dao.unsetPassword(docId, transaction);
@@ -2610,10 +2489,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public boolean unprotect(long docId, String password) throws ServerException {
         Session session = validateSession();
-        // Healdan: READ on the document and on a shortcut's target, whose password is tried, so no one tries
-        // passwords on one they can't read
-        HealdanRpcChecks.documents(session, Permission.READ, List.of(docId));
-        HealdanRpcChecks.targets(session, Permission.READ, List.of(docId));
         return DocumentManager.get().unprotect(session.getSid(), docId, password);
     }
 
@@ -2627,20 +2502,19 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
 
+            FolderDAO fDao = FolderDAO.get();
+            if (!fDao.isDownloadAllowed(doc.getFolder().getId(), session.getUserId()))
+                throw new IOException("You don't have the DOWNLOAD permission");
+
             /*
              * In case of alias we have to work on the real document
              */
             if (doc.getDocRef() != null)
                 doc = docDao.findById(doc.getDocRef());
 
-            // Healdan: DOWNLOAD on the document read, a shortcut's target, not on its folder (D7)
-            if (doc == null)
-                throw new ServerException(UNEXISTING_DOCUMENT);
-            checkDocumentPermission(session, Permission.DOWNLOAD, doc.getId());
-
             // Obtain the document's file stream
             return Store.get().getString(StoreResource.builder().document(doc).build());
-        } catch (PersistenceException | ServerException e) {
+        } catch (PersistenceException | ServerException | IOException e) {
             return throwServerException(session, log, e);
         }
 
@@ -2656,8 +2530,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
 
-            // Healdan: WRITE on the document, and the user's own checkout of it (CE ignored the WRITE it read)
-            HealdanRpcChecks.checkin(session, doc.getId());
+            docDao.isWriteAllowed(docId, session.getUserId());
 
             if (doc.getStatus() != DocumentStatus.CHECKEDOUT || doc.getLockUserId() != session.getUserId())
                 throw new PermissionException("You have not checked out the file %d".formatted(docId));
@@ -2691,8 +2564,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
 
-            // Healdan: WRITE on the document (CE ignored the WRITE it read)
-            HealdanRpcChecks.document(session, Permission.WRITE, doc.getId());
+            docDao.isWriteAllowed(docId, session.getUserId());
 
             if (doc.getStatus() != DocumentStatus.UNLOCKED)
                 throw new IOException("The document is locked");
@@ -2738,8 +2610,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         RatingDAO rDao = RatingDAO.get();
         try {
-            // Healdan: READ on the document
-            checkDocumentPermission(session, Permission.READ, docId);
             GUIRating rating = null;
             Rating rat = rDao.findByDocIdAndUserId(docId, session.getUserId());
             if (rat != null) {
@@ -2790,8 +2660,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             Document doc = docDao.findById(docId);
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
-            // Healdan: DOWNLOAD on the document converted; the folder's WRITE is for the new document
-            checkDocumentPermission(session, Permission.DOWNLOAD, docId);
 
             FolderDAO fDao = FolderDAO.get();
             if (!fDao.isWriteAllowed(doc.getFolder().getId(), session.getUserId()))
@@ -2958,8 +2826,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public GUIDocument replaceAlias(long aliasId) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on the shortcut replaced, as CE's GUI asks, and DOWNLOAD, since the copy carries its content
-        HealdanRpcChecks.documents(session, List.of(aliasId), Permission.WRITE, Permission.DOWNLOAD);
 
         DocumentHistory transaction = new DocumentHistory();
         transaction.setSession(session);
@@ -3082,8 +2948,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void deleteTickets(List<Long> ticketIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: each ticket's creator or an admin
-        HealdanRpcChecks.tickets(session, ticketIds);
 
         TicketDAO dao = TicketDAO.get();
         try {
@@ -3097,8 +2961,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void enableTickets(List<Long> ticketIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: each ticket's creator or an admin
-        HealdanRpcChecks.tickets(session, ticketIds);
 
         TicketDAO dao = TicketDAO.get();
         try {
@@ -3115,8 +2977,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void disableTickets(List<Long> ticketIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: each ticket's creator or an admin
-        HealdanRpcChecks.tickets(session, ticketIds);
 
         TicketDAO dao = TicketDAO.get();
         try {
@@ -3133,8 +2993,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public void enforceFilesIntoFolderStore(long folderId) throws ServerException {
         Session session = validateSession();
-        // Healdan: it moves a whole tree's files between Stores
-        HealdanRpcChecks.admin(session);
         executeLongRunningOperation("Enforce Files Into Folder Store", () -> {
             User user = session.getUser();
             int movedFiles = 0;
@@ -3221,9 +3079,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public GUIDocument merge(List<Long> docIds, long targetFolderId, String fileName) throws ServerException {
         final Session session = validateSession();
-        // Healdan: DOWNLOAD on each document merged, and WRITE on the folder the merged PDF goes in
-        HealdanRpcChecks.documents(session, Permission.DOWNLOAD, docIds);
-        HealdanRpcChecks.folders(session, Permission.WRITE, List.of(targetFolderId));
 
         DocumentHistory transaction = new DocumentHistory();
         transaction.setSession(session);
@@ -3246,8 +3101,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public int updatePages(long docId) throws ServerException {
         final Session session = validateSession();
-        // Healdan: READ on the document
-        HealdanRpcChecks.targets(session, Permission.READ, List.of(docId));
 
         DocumentDAO docDao = DocumentDAO.get();
         try {
@@ -3272,8 +3125,7 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
         DocumentDAO docDao = DocumentDAO.get();
         try {
             Document doc = docDao.findById(documentId);
-            // Healdan: the document's RENAME, not its folder's (D7)
-            checkDocumentPermission(session, Permission.RENAME, documentId);
+            checkPermission(Permission.RENAME, user, doc.getFolder().getId());
             checkPublished(user, doc);
 
             DocumentHistory transaction = new DocumentHistory();
@@ -3318,9 +3170,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         DocumentDAO docDao = DocumentDAO.get();
         try {
-            if (!docDao.isPermissionAllowed(Permission.SECURITY, guiDocument.getId(), session.getUserId()))
-                throw new AccessDeniedException("User %s doesn't have permission %s on document %s"
-                        .formatted(session.getUsername(), Permission.SECURITY.name(), guiDocument.getId()));
             Document document = docDao.findById(guiDocument.getId(), true);
 
             log.info("Applying {} security policies to document {}", guiDocument.getAccessControlList().size(),
@@ -3373,9 +3222,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
         DocumentDAO docDao = DocumentDAO.get();
         try {
-            if (!docDao.isPermissionAllowed(Permission.SECURITY, docId, session.getUserId()))
-                throw new AccessDeniedException("User %s doesn't have permission %s on document %s"
-                        .formatted(session.getUsername(), Permission.SECURITY.name(), docId));
             DocumentHistory transaction = new DocumentHistory();
             transaction.setSession(session);
             docDao.applyParentFolderSecurity(docId, transaction);
@@ -3411,8 +3257,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     @Override
     public String getSummary(long docId, String fileVersion) throws ServerException {
         Session session = validateSession();
-        // Healdan: READ on the document
-        HealdanRpcChecks.documents(session, Permission.READ, List.of(docId));
 
         try {
             Document document = DocumentDAO.get().findById(docId);
@@ -3441,8 +3285,6 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
     public void saveSummary(long docId, String fileVersion, String summary) throws ServerException {
 
         Session session = validateSession();
-        // Healdan: WRITE on the document
-        HealdanRpcChecks.documents(session, Permission.WRITE, List.of(docId));
 
         try {
             Document document = DocumentDAO.get().findById(docId);

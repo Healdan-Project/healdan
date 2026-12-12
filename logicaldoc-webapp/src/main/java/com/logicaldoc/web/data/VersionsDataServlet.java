@@ -15,7 +15,6 @@ import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.VersionDAO;
 import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.menu.MenuDAO;
 import com.logicaldoc.core.util.IconSelector;
 import com.logicaldoc.i18n.I18N;
 import com.logicaldoc.util.io.FileUtil;
@@ -40,7 +39,7 @@ public class VersionsDataServlet extends AbstractDataServlet {
     protected void service(HttpServletRequest request, HttpServletResponse response, Session session, Integer max,
             Locale locale) throws PersistenceException, IOException {
 
-        List<?> records = executeQuery(request, session, max);
+        List<?> records = executeQuery(request, max);
 
         /*
          * Iterate over records composing the response XML document
@@ -88,8 +87,7 @@ public class VersionsDataServlet extends AbstractDataServlet {
         writer.write("</list>");
     }
 
-    private List<?> executeQuery(HttpServletRequest request, Session session, Integer max)
-            throws PersistenceException, IOException {
+    private List<?> executeQuery(HttpServletRequest request, Integer max) throws PersistenceException {
         VersionDAO dao = VersionDAO.get();
 
         Map<String, Object> params = new HashMap<>();
@@ -101,22 +99,13 @@ select A.id, A.username, A.event, A.version, A.fileVersion, A.versionDate, A.com
         if (request.getParameter(DOC_ID) != null) {
             long docId = Long.parseLong(request.getParameter(DOC_ID));
             DocumentDAO ddao = DocumentDAO.get();
-            // A shortcut lists its target's versions, so the target is the one that must be readable
             Document doc = ddao.findDocument(docId);
-            if (doc == null)
-                return List.of();
-            if (!ddao.isReadAllowed(doc.getId(), session.getUserId()))
-                throw new IOException(
-                        "Document %s is not accessible by user %s".formatted(doc.getId(), session.getUsername()));
-            docId = doc.getId();
+            if (doc != null)
+                docId = doc.getId();
 
             query.append(" from Version A where A.deleted = 0 and A.docId = :docId ");
             params.put(DOC_ID, docId);
         } else {
-            // Healdan: an archive's versions need the Import/Export menu, as the archives' panel does
-            if (!MenuDAO.get().isReadAllowed(com.logicaldoc.gui.common.client.Menu.IMPEX, session.getUserId()))
-                throw new IOException("User %s cannot access the menu %d".formatted(session.getUsername(),
-                        com.logicaldoc.gui.common.client.Menu.IMPEX));
             query.append(
                     " from Version A, Archive B where A.deleted = 0 and A in elements(B.entries) and B.id = :archiveId ");
             params.put("archiveId", Long.parseLong(request.getParameter("archiveId")));

@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,12 +17,10 @@ import java.sql.SQLException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,15 +29,12 @@ import org.mockito.junit.MockitoJUnitRunner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.logicaldoc.core.HealdanHooks;
-import com.logicaldoc.core.HealdanVetoException;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.communication.EMail;
 import com.logicaldoc.core.communication.EMailSender;
 import com.logicaldoc.core.document.Bookmark;
 import com.logicaldoc.core.document.BookmarkDAO;
 import com.logicaldoc.core.document.Document;
-import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.document.DocumentHistoryDAO;
@@ -63,7 +57,6 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.core.ticket.Ticket;
 import com.logicaldoc.core.ticket.TicketDAO;
-import com.logicaldoc.gui.common.client.AccessDeniedException;
 import com.logicaldoc.gui.common.client.ServerException;
 import com.logicaldoc.gui.common.client.beans.GUIAccessControlEntry;
 import com.logicaldoc.gui.common.client.beans.GUIAttribute;
@@ -849,46 +842,6 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
     }
 
     @Test
-    public void testSaveACLNeedsSecurity() throws Exception {
-        GUIDocument doc = testSubject.getById(1L);
-        doc.getAccessControlList().add(new GUIAccessControlEntry(2, "read,write"));
-
-        // author can read the document but not change its security
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.saveACL(doc));
-        assertTrue(docDao.findById(1L, true).getAccessControlList().isEmpty());
-
-        // Once the document's own ACL gives author SECURITY, author may
-        Document document = docDao.findById(1L, true);
-        DocumentAccessControlEntry ace = new DocumentAccessControlEntry(2L);
-        ace.grantPermissions(Set.of(Permission.READ, Permission.SECURITY));
-        document.getAccessControlList().add(ace);
-        docDao.store(document);
-        testSubject.saveACL(doc);
-        assertEquals(1, docDao.findById(1L, true).getAccessControlList().size());
-    }
-
-    @Test
-    public void testApplyParentFolderSecurityNeedsSecurity() throws Exception {
-        String documentRows = "select count(*) from ld_document_acl where ld_docid = 1";
-        String folderRows = "select count(*) from ld_folder_acl where ld_folderid = 5";
-
-        // author can read the document but not change its security
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.applyParentFolderSecurity(1L));
-        assertEquals(0, docDao.queryForLong(documentRows));
-
-        // Once the document's own ACL gives author SECURITY, author may
-        Document document = docDao.findById(1L, true);
-        DocumentAccessControlEntry ace = new DocumentAccessControlEntry(2L);
-        ace.grantPermissions(Set.of(Permission.READ, Permission.SECURITY));
-        document.getAccessControlList().add(ace);
-        docDao.store(document);
-        testSubject.applyParentFolderSecurity(1L);
-        assertEquals(docDao.queryForLong(folderRows), docDao.queryForLong(documentRows));
-    }
-
-    @Test
     public void testSave() throws Exception {
         GUIDocument doc = testSubject.getById(1);
 
@@ -902,15 +855,10 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
         doc = testSubject.save(doc);
         assertNotNull(doc);
 
-        // A docRef the stored document doesn't have is refused: save takes a shortcut's target from the stored row
-        GUIDocument forged = doc;
-        forged.setDocRef(3L);
-        assertThrows(AccessDeniedException.class, () -> testSubject.save(forged));
-
-        // Save a real alias: document 2 refers to document 1
-        GUIDocument alias = testSubject.getById(2);
-        assertEquals(Long.valueOf(1L), alias.getDocRef());
-        assertNotNull(testSubject.save(alias));
+        // Make it an alias
+        doc.setDocRef(3L);
+        doc = testSubject.save(doc);
+        assertNotNull(doc);
 
         // Add attributes
         doc.setDocRef(null);
@@ -1140,12 +1088,6 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
         assertTrue(testSubject.isPasswordProtected(1L));
 
         prepareSession("boss", "admin");
-        // Healdan: boss, who has no grant, needs PASSWORD on the document besides its password
-        Document granted = docDao.findById(1L, true);
-        DocumentAccessControlEntry ace = new DocumentAccessControlEntry(-2L);
-        ace.grantPermissions(Set.of(Permission.PASSWORD));
-        granted.addAccessControlEntry(ace);
-        docDao.store(granted);
         try {
             testSubject.unsetPassword(1L, "xxx");
             fail("No exception in case of wrong password?");
@@ -1154,8 +1096,6 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
         }
 
         testSubject.unsetPassword(1L, "password");
-        // Healdan: boss can't read the document, so the admin looks
-        prepareSession("admin", "admin");
         assertFalse(testSubject.isPasswordProtected(1L));
     }
 
@@ -1191,14 +1131,6 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
         doc = docDao.findById(1L);
         assertNotNull(doc);
 
-        // Healdan: boss, who has no grant, needs DELETE on each document deleted
-        for (long docId : List.of(1L, 2L, 3L, 6L)) {
-            Document granted = docDao.findById(docId, true);
-            DocumentAccessControlEntry ace = new DocumentAccessControlEntry(-2L);
-            ace.grantPermissions(Set.of(Permission.DELETE));
-            granted.addAccessControlEntry(ace);
-            docDao.store(granted);
-        }
         testSubject.delete(List.of(1L, 2L, 3L, 6L));
 
         doc = docDao.findById(1L);
@@ -1350,30 +1282,6 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
             exceptionHappened = true;
         }
         assertTrue(exceptionHappened);
-    }
-
-    /**
-     * Healdan (spec 8.2): a folder bookmark is looked up by folder, not by
-     * document, and a folder that is missing or deleted is skipped
-     */
-    @Test
-    public void testFolderBookmarkNotDuplicated() throws ServerException, PersistenceException {
-        // A bookmark on document 6 doesn't stand for one on folder 6
-        testSubject.addBookmarks(List.of(6L), Bookmark.Type.DOCUMENT.ordinal());
-        testSubject.addBookmarks(List.of(6L, 6L), Bookmark.Type.FOLDER.ordinal());
-        testSubject.addBookmarks(List.of(6L), Bookmark.Type.FOLDER.ordinal());
-
-        List<Bookmark> folder6 = bookDao.findByUserId(session.getUserId()).stream()
-                .filter(b -> b.getType() == Bookmark.Type.FOLDER && b.getTargetId() == 6L).toList();
-        assertEquals(1, folder6.size());
-        assertEquals("folder6", folder6.get(0).getTitle());
-        assertNotNull(bookDao.findByUserIdAndDocId(session.getUserId(), 6L));
-
-        // Folder 8 is deleted, the other doesn't exist
-        testSubject.addBookmarks(List.of(987654321L, 8L, 7L), Bookmark.Type.FOLDER.ordinal());
-        assertNull(bookDao.findByUserIdAndFolderId(session.getUserId(), 987654321L));
-        assertNull(bookDao.findByUserIdAndFolderId(session.getUserId(), 8L));
-        assertNotNull(bookDao.findByUserIdAndFolderId(session.getUserId(), 7L));
     }
 
     @Test
@@ -1679,38 +1587,6 @@ public class DocumentServiceImplTest extends AbstractWPTestCase {
         } catch (ServerException e) {
             fail("Unexpected exception was thrown");
         }
-    }
-
-    @Test
-    public void testBulkUpdateChecksThePermissionsFirst() throws Exception {
-        // Healdan: the rows are checked once, before any document is changed, as the loop logs a refusal and goes on
-        String comment = docDao.findById(4L).getComment();
-        GUIDocument vo = new GUIDocument();
-        vo.setComment("Bulk");
-        vo.setAccessControlList(List.of(new GUIAccessControlEntry(2L, "read", "add")));
-
-        List<Set<Permission>> checked = new ArrayList<>();
-        HealdanHooks previous = HealdanHooks.get();
-        HealdanHooks.register(new HealdanHooks() {
-            @Override
-            public void beforeDocumentPermissions(Collection<DocumentAccessControlEntry> rows)
-                    throws PersistenceException {
-                for (DocumentAccessControlEntry row : rows)
-                    checked.add(row.grantedPermissions());
-                throw new HealdanVetoException("Nothing is ticked for Author.");
-            }
-        });
-        try {
-            ServerException e = assertThrows(ServerException.class,
-                    () -> testSubject.bulkUpdate(List.of(4L, 5L), vo, true));
-            assertEquals("Nothing is ticked for Author.", e.getMessage());
-        } finally {
-            HealdanHooks.register(previous);
-        }
-
-        // As saveACL makes it: a document's row has no ADD
-        assertEquals(List.of(Set.of(Permission.READ)), checked);
-        assertEquals(comment, docDao.findById(4L).getComment());
     }
 
     @Test

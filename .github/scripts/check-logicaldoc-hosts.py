@@ -91,6 +91,10 @@ ALLOWED = (
     ("pom.xml", "<email>m.meschieri@logicaldoc.com</email>", POM),
     ("pom.xml", "<email>a.gasparini@logicaldoc.com</email>", POM),
     ("pom.xml", "<email>g.desiato@logicaldoc.com</email>", POM),
+    ("logicaldoc-webapp/src/main/java/com/logicaldoc/web/service/SettingServiceImpl.java",
+     'HttpGet get = new HttpGet("https://activation.logicaldoc.com");',
+     "the Classic Interface's proxy test, an RPC web.xml no longer maps (/frontend/* answers 404, the Classic "
+     "Interface's removal spec, section 6.2), so nothing calls it"),
 )
 
 FIX = ("names a LogicalDOC server, and Healdan never contacts LogicalDOC. Remove it, or add the line to ALLOWED with "

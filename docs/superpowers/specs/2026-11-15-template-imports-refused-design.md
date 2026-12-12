@@ -42,6 +42,9 @@ goes ahead for anyone signed in. Healdan throws, as its other data servlets do (
 `HealdanImports` (`logicaldoc-webapp/src/main/java/com/logicaldoc/web/service/HealdanImports.java`) is new and
 Healdan's. Upstream's `TemplateUploader`, `AttributeSetUploader` and their two strings stay, unused.
 
+All six edits were reverted, and `HealdanImports` and the tests below deleted, when the Classic Interface went and
+`logicaldoc-webapp` returned to upstream's: the services and servlets answer `404` (`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2).
+
 ## 3. Tests
 
 Both classes are in `UPSTREAM_TESTS`.

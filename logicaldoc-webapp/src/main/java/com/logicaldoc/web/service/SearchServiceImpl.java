@@ -26,12 +26,9 @@ import com.logicaldoc.core.searchengine.Search;
 import com.logicaldoc.core.searchengine.SearchOptions;
 import com.logicaldoc.core.searchengine.saved.SearchDAO;
 import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.user.Group;
-import com.logicaldoc.core.security.user.GroupDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserHistory;
-import com.logicaldoc.gui.common.client.AccessDeniedException;
 import com.logicaldoc.gui.common.client.ServerException;
 import com.logicaldoc.gui.common.client.beans.GUIAttribute;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
@@ -59,19 +56,8 @@ public class SearchServiceImpl extends AbstractRemoteService implements SearchSe
      */
     private static final Map<Integer, SearchOptionsConverter> converters = new HashMap<>();
 
-    /**
-     * Healdan: the converter of the search types that register none. It copies
-     * the common options, plus the full-text ones when the type's options are
-     * {@link FulltextSearchOptions}
-     */
-    private static final SearchOptionsConverter DEFAULT = new FulltextOptionsConverter();
-
     public static void registerConverter(Integer type, SearchOptionsConverter converter) {
         converters.put(type, converter);
-    }
-
-    static SearchOptionsConverter converterFor(int type) {
-        return converters.getOrDefault(type, DEFAULT);
     }
 
     static {
@@ -189,7 +175,7 @@ public class SearchServiceImpl extends AbstractRemoteService implements SearchSe
     }
 
     private SearchOptions prepareSearchOptions(GUISearchOptions options, Session session) {
-        SearchOptions searchOptions = converterFor(options.getType()).toSearchOptions(options);
+        SearchOptions searchOptions = converters.get(options.getType()).toSearchOptions(options);
         searchOptions.setTenantId(session.getTenantId());
         searchOptions.setTransaction(new UserHistory(session));
 
@@ -213,7 +199,7 @@ public class SearchServiceImpl extends AbstractRemoteService implements SearchSe
         Session session = validateSession();
 
         try {
-            SearchOptions opt = converterFor(options.getType()).toSearchOptions(options);
+            SearchOptions opt = converters.get(options.getType()).toSearchOptions(options);
 
             com.logicaldoc.core.searchengine.saved.SavedSearch search = SearchDAO.get()
                     .findByUserIdAndName(session.getUserId(), options.getName());
@@ -260,7 +246,7 @@ public class SearchServiceImpl extends AbstractRemoteService implements SearchSe
                     .findByUserIdAndName(session.getUserId(), name);
 
             SearchOptions options = search.readOptions();
-            GUISearchOptions guiOptions = converterFor(options.getType()).toGUISearchOptions(search.readOptions());
+            GUISearchOptions guiOptions = converters.get(options.getType()).toGUISearchOptions(search.readOptions());
             if (guiOptions.getFolder() != null) {
                 Folder fld = FolderDAO.get().findById(guiOptions.getFolder());
                 if (fld != null)
@@ -314,30 +300,11 @@ public class SearchServiceImpl extends AbstractRemoteService implements SearchSe
             List<Long> allUsers = new ArrayList<>();
             allUsers.addAll(userIds);
             addUsersFromGroups(groupIds, allUsers);
-            checkSameTenant(session, groupIds, allUsers);
 
             for (Long userId : allUsers)
                 store(search, userId);
         } catch (Exception t) {
             throwServerException(session, log, t);
-        }
-    }
-
-    /**
-     * Searches can only be shared within the sharer's tenant, whose users and
-     * groups are the ones the GUI offers
-     */
-    private void checkSameTenant(Session session, Collection<Long> groupIds, Collection<Long> userIds)
-            throws PersistenceException, AccessDeniedException {
-        for (Long groupId : groupIds) {
-            Group group = GroupDAO.get().findById(groupId);
-            if (group == null || group.getTenantId() != session.getTenantId())
-                throw new AccessDeniedException("Cannot share with group " + groupId);
-        }
-        for (Long userId : userIds) {
-            User user = UserDAO.get().findById(userId);
-            if (user == null || user.getTenantId() != session.getTenantId())
-                throw new AccessDeniedException("Cannot share with user " + userId);
         }
     }
 

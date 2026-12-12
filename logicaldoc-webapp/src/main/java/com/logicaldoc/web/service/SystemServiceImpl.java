@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringTokenizer;
@@ -45,7 +44,6 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.TenantDAO;
 import com.logicaldoc.core.security.menu.Menu;
-import com.logicaldoc.core.security.menu.MenuDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.stats.StatsCollector;
@@ -91,30 +89,6 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     private static final String TRASH = "trash";
 
-    // The screens that run the searches: Reports > Last changes runs
-    // search(), Reports > API calls and Settings > Protocols run
-    // searchApiCalls()
-    private static final long LAST_CHANGES_MENU = -2L;
-
-    private static final long API_CALLS_MENU = -8L;
-
-    private static final long PROTOCOLS_MENU = 3L;
-
-    // System, whose Scheduled tasks screen manages the tasks and jobs
-    private static final long SYSTEM_MENU = 80L;
-
-    // System > General, whose tabs show the statistics and the plugins
-    private static final long GENERAL_MENU = 70L;
-
-    // Settings > GUI settings, whose Languages tab switches the GUI languages
-    private static final long GUI_SETTINGS_MENU = 102L;
-
-    // The menus of the System menu's Confirm update and Restart buttons.
-    // CE's database has neither, so only administrators pass.
-    private static final long UPDATES_AND_PATCHES_MENU = -1130L;
-
-    private static final long RESTART_MENU = -1190L;
-
     private static final long serialVersionUID = 1L;
 
     private static final Logger log = LoggerFactory.getLogger(SystemServiceImpl.class);
@@ -123,7 +97,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public boolean disableTask(String taskName) throws ServerException {
-        Session session = checkMenu(SYSTEM_MENU);
+        Session session = validateSession();
 
         Task task = getTask(taskName);
 
@@ -141,7 +115,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public boolean enableTask(String taskName) throws ServerException {
-        Session session = checkMenu(SYSTEM_MENU);
+        Session session = validateSession();
 
         Task task = getTask(taskName);
         if (task == null)
@@ -164,7 +138,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public List<List<GUIParameter>> getStatistics(String locale) throws ServerException {
-        Session session = checkMenu(GENERAL_MENU);
+        Session session = validateSession();
 
         try {
             GenericDAO genDao = GenericDAO.get();
@@ -342,7 +316,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public GUITask getTaskByName(String taskName, String locale) throws ServerException {
-        checkMenu(SYSTEM_MENU);
+        validateSession();
 
         Task tsk = getTask(taskName);
         if (tsk == null)
@@ -422,7 +396,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public List<GUITask> loadTasks(String locale) throws ServerException {
-        checkMenu(SYSTEM_MENU);
+        validateSession();
 
         TaskManager manager = Context.get(TaskManager.class);
         List<GUITask> guiTasks = new ArrayList<>();
@@ -469,7 +443,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public GUITask saveTask(GUITask guiTask, String locale) throws ServerException {
-        checkMenu(SYSTEM_MENU);
+        validateSession();
 
         TaskManager manager = Context.get(TaskManager.class);
         Task task = null;
@@ -544,7 +518,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public void setGUILanguageStatus(String language, boolean active) throws ServerException {
-        Session session = checkMenu(GUI_SETTINGS_MENU);
+        Session session = validateSession();
 
         ContextProperties conf = Context.get().getConfig();
         conf.setProperty("%s.lang.%s.gui".formatted(session.getTenantName(), language),
@@ -558,7 +532,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public void confirmUpdate() throws ServerException {
-        Session session = checkMenu(UPDATES_AND_PATCHES_MENU);
+        Session session = validateSession();
 
         ContextProperties conf = Context.get().getConfig();
         String prevRunLevel = conf.getProperty("runlevel.back", RunLevel.DEFAULT.toString());
@@ -573,7 +547,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public void restart() throws ServerException {
-        Session session = checkMenu(RESTART_MENU);
+        Session session = validateSession();
 
         log.info("Restart requested");
 
@@ -635,11 +609,10 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
             String historySid,
             List<String> events,
             Long rootFolderId) throws ServerException {
-        Session session = checkMenu(LAST_CHANGES_MENU);
+        Session session = validateSession();
 
         int i = 0;
         StringBuilder query = new StringBuilder();
-        Map<String, Object> params = new HashMap<>();
         for (String table : History.eventTables()) {
             // Skip histories that does not have a folder reference(not
             // subclasses of AbstractDocumentHistory) in case one
@@ -667,17 +640,17 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                 }
             }
 
-            appendUserCondition(tableAlias, userId, impersonator, query, params);
-            appendSessionCondition(tableAlias, historySid, query, params);
+            appendUserCondition(tableAlias, userId, impersonator, query);
+            appendSessionCondition(tableAlias, historySid, query);
             appendDatesCondition(tableAlias, from, till, query);
             appendFolderCondition(tableAlias, rootFolderId, query);
-            appendEventsCondition(tableAlias, events, query, params);
+            appendEventsCondition(tableAlias, events, query);
         }
 
         query.append(" order by 3 desc ");
 
         try {
-            return executeQuery(query.toString(), params, maxResult, session);
+            return executeQuery(query.toString(), maxResult, session);
         } catch (PersistenceException e) {
             return throwServerException(session, log, e);
         }
@@ -731,18 +704,11 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                 || table.equals("ld_robot_history") || table.equals("ld_chatmessage");
     }
 
-    private void appendEventsCondition(String tableAlias, List<String> events, StringBuilder query,
-            Map<String, Object> params) {
+    private void appendEventsCondition(String tableAlias, List<String> events, StringBuilder query) {
         if (CollectionUtils.isNotEmpty(events)) {
-            List<String> conditions = new ArrayList<>();
-            for (String event : events) {
-                String name = "event" + conditions.size();
-                conditions.add(" " + tableAlias + ".ld_event = :" + name);
-                params.put(name, event);
-            }
-
             query.append(" and (");
-            query.append(String.join(" or ", conditions));
+            query.append(events.stream().map(e -> " %s.ld_event = '%s'".formatted(tableAlias, SqlUtil.doubleQuotes(e)))
+                    .collect(Collectors.joining(" or ")));
             query.append(" ) ");
         }
     }
@@ -763,30 +729,21 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
         }
     }
 
-    private void appendSessionCondition(String tableAlias, String historySid, StringBuilder query,
-            Map<String, Object> params) {
-        if (historySid != null && StringUtils.isNotEmpty(historySid)) {
-            query.append(" and %s.ld_sessionid = :sessionId ".formatted(tableAlias));
-            params.put("sessionId", historySid);
-        }
+    private void appendSessionCondition(String tableAlias, String historySid, StringBuilder query) {
+        if (StringUtils.isNotEmpty(historySid))
+            query.append(" and %s.ld_sessionid='%s' ".formatted(tableAlias, historySid));
     }
 
-    private void appendUserCondition(String tableAlias, Long userId, String impersonator, StringBuilder query,
-            Map<String, Object> params) {
+    private void appendUserCondition(String tableAlias, Long userId, String impersonator, StringBuilder query) {
         if (userId != null)
             query.append(" and %s.ld_userid = %d ".formatted(tableAlias, userId));
-        if (impersonator != null) {
-            query.append(" and %s.ld_impersonator = :impersonator ".formatted(tableAlias));
-            params.put("impersonator", impersonator);
-        }
+
+        if (impersonator != null)
+            query.append(" and %s.ld_impersonator = '%s' ".formatted(tableAlias, impersonator));
     }
 
-    private List<GUIHistory> executeQuery(String query, Map<String, Object> params, int maxResult, Session session)
-            throws PersistenceException {
-        // A session ID logs in as that session
-        boolean showSid = MenuDAO.get().isReadAllowed(Menu.SESSIONS, session.getUserId());
-
-        return DocumentHistoryDAO.get().query(query, params, new RowMapper<GUIHistory>() {
+    private List<GUIHistory> executeQuery(String query, int maxResult, Session session) throws PersistenceException {
+        return DocumentHistoryDAO.get().query(query, new RowMapper<GUIHistory>() {
 
             @Override
             public GUIHistory mapRow(ResultSet rs, int row) throws SQLException {
@@ -799,8 +756,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                 history.setFileName(rs.getString(4));
                 history.setFolderId(rs.getLong(5));
                 history.setPath(rs.getString(6));
-                if (showSid)
-                    history.setSessionId(rs.getString(7));
+                history.setSessionId(rs.getString(7));
                 history.setDocId(rs.getLong(8));
                 history.setUserId(rs.getLong(9));
                 history.setIp(rs.getString(10));
@@ -857,7 +813,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
             String protocol,
             String uri,
             int maxResult) throws ServerException {
-        Session session = checkEvenOneMenu(getThreadLocalRequest(), API_CALLS_MENU, PROTOCOLS_MENU);
+        Session session = validateSession();
 
         try {
             TenantDAO dao = TenantDAO.get();
@@ -865,22 +821,13 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                     .collect(Collectors.toMap(Tenant::getId, Tenant::getName));
             tenants.put(Tenant.SYSTEM_ID, "system");
 
-            // Healdan: a database made since the build left LogicalDOC's webservice plugin out has no
-            // ld_webservicecall (Healdan-Project/healdan#385), so the report lists nothing there
-            if (dao.queryForLong(
-                    "select count(*) from information_schema.tables where lower(table_name) = 'ld_webservicecall'") == 0)
-                return new ArrayList<>();
-
             // Search in the document/folder history
             StringBuilder query = new StringBuilder(
                     "select ld_username, ld_date, ld_path, ld_sessionid, ld_userid, ld_ip as ip, ld_userlogin, ld_comment, ld_device, ld_geolocation, ld_protocol, ld_tenantId, ld_keylabel, ld_impersonator from ld_webservicecall where 1 = 1 ");
-            Map<String, Object> params = new HashMap<>();
             if (userId != null)
                 query.append(" and ld_userid = %d".formatted(userId));
-            if (callSid != null && StringUtils.isNotEmpty(callSid)) {
-                query.append(" and ld_sessionid = :sessionId ");
-                params.put("sessionId", callSid);
-            }
+            if (callSid != null && StringUtils.isNotEmpty(callSid))
+                query.append(" and ld_sessionid='%s' ".formatted(callSid));
             if (from != null) {
                 query.append(" and ld_date > '%s' ".formatted(new Timestamp(from.getTime())));
             }
@@ -888,8 +835,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                 query.append(" and ld_date < '%s' ".formatted(new Timestamp(till.getTime())));
             }
             if (protocol != null) {
-                query.append(" and ld_protocol = :protocol ");
-                params.put("protocol", protocol);
+                query.append(" and ld_protocol = '%s' ".formatted(protocol));
             }
 
             if (session.getTenantId() != Tenant.DEFAULT_ID)
@@ -897,10 +843,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
             query.append(" order by ld_date desc ");
 
-            // A session ID logs in as that session
-            boolean showSid = MenuDAO.get().isReadAllowed(Menu.SESSIONS, session.getUserId());
-
-            return dao.query(query.toString(), params, new RowMapper<GUIHistory>() {
+            return dao.query(query.toString(), new RowMapper<GUIHistory>() {
 
                 @Override
                 public GUIHistory mapRow(ResultSet rs, int arg1) throws SQLException {
@@ -908,8 +851,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
                     history.setUsername(rs.getString(1));
                     history.setDate(SqlUtil.getColumnDateValue(rs, 2));
                     history.setPath(rs.getString(3));
-                    if (showSid)
-                        history.setSessionId(rs.getString(4));
+                    history.setSessionId(rs.getString(4));
                     history.setUserId(rs.getLong(5));
                     history.setIp(rs.getString(6));
                     history.setUserLogin(rs.getString(7));
@@ -932,7 +874,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public void unscheduleJobs(List<GUIValue> jobs) throws ServerException {
-        Session session = checkMenu(SYSTEM_MENU);
+        Session session = validateSession();
         JobManager jobManager = Context.get(JobManager.class);
         for (GUIValue trigger : jobs)
             try {
@@ -944,7 +886,7 @@ public class SystemServiceImpl extends AbstractRemoteService implements SystemSe
 
     @Override
     public List<GUIValue> getPlugins() throws ServerException {
-        checkMenu(GENERAL_MENU);
+        validateSession();
 
         Collection<PluginDescriptor> descriptors = PluginRegistry.getInstance().getPlugins();
         List<GUIValue> plugins = new ArrayList<>();

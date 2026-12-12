@@ -216,19 +216,18 @@ in `UPSTREAM_TESTS` (see [Continuous Integration](../continuous-integration/)). 
 - **`FolderChangesTest` and `TrashResourceTest`** in `healdan-api` check the folder delete, move and contents, a move into
   another client's matter re-stamping its Client and Matter, the Trash's three views and who may read them, restore,
   remove and empty, each answer against `openapi.yaml`.
-- **`HealdanTrashHooksTest`**, in `logicaldoc-webapp`, checks the GWT RPC services' removals through the hooks, and
-  that their delete takes a document before its shortcuts. Its folder moves are `RpcPermissionGapsTest`'s.
-  `CeFlowsTest`, in `healdan-storage`, checks that a document the Trash destroys is held, and that a failed destroy
+- **`CeFlowsTest`**, in `healdan-storage`, checks that a document the Trash destroys is held, and that a failed destroy
   strands no held file.
 
 The upstream tests this adds to `UPSTREAM_TESTS`, one for each upstream file the Trash edits, are
 `HibernateFolderDAOTest#testDeleteTreeTakesOnlyLiveRows` (the folder DAO's delete) and `#testRestore` (CE's own
-restore path, left unchanged when the hook answers null), `HealdanTrashHooksTest` (the RPC services' removals and the
-document delete's order in `DocumentServiceImpl` and `FolderServiceImpl`),
-`DocumentManagerTest#testDestroyDocumentNamesItsOwnFile` and `#testDestroyDocumentInsideATransaction` (`destroyDocument`),
-and, until the build left WebDAV out, `ResourceServiceImplTest#testMoveFolder` (WebDAV's move). `RpcPermissionGapsTest`,
-`HealdanHooksTest` and, until the build left the web services out, `SoapPermissionGapsTest` were already there (`HealdanHooksTest#testFolderRestoreTakesTheScope` covers the restore's scope, and
-`#testFolderDeleteTreeStoppedAtAnImmutableDocumentCallsTheAfterHook` `deleteTree`'s early return), and now cover `FolderServiceImpl.move`, `SoapFolderService.move` and the new hooks.
+restore path, left unchanged when the hook answers null), and
+`DocumentManagerTest#testDestroyDocumentNamesItsOwnFile` and `#testDestroyDocumentInsideATransaction` (`destroyDocument`).
+`HealdanHooksTest` was already there, and now covers the new hooks (`#testFolderRestoreTakesTheScope` the restore's
+scope, and `#testFolderDeleteTreeStoppedAtAnImmutableDocumentCallsTheAfterHook` `deleteTree`'s early return).
+`ResourceServiceImplTest#testMoveFolder` (WebDAV's move) and `SoapPermissionGapsTest` left the list when the build
+left WebDAV and the web services out, and `HealdanTrashHooksTest` and `RpcPermissionGapsTest`, which covered the
+Classic Interface's services, went when `logicaldoc-webapp` returned to upstream's.
 
 ### The Admin App's Server Tests
 
@@ -464,13 +463,15 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **`NormalEventsLogTest`** checks that signing in and out, a session that expires, the sign-in chain's set-up and the
   index's upkeep are logged as info, naming a session by the end of its id and never by the whole, that killing a
   session that already ended logs nothing and records no second sign-out, and that the server's own `log.xml` lets the
-  sign-in lines through. `SessionIdLogTest`, in `logicaldoc-webapp`, checks the same naming in the GWT services'
-  sign-out and the clean-up of a session's upload folder. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a
-  folder's delete and a file with no parser of its own, which is read through its PDF conversion, are logged as info,
-  with nothing at warn or above, that a sign-in as another account is logged as info when it's allowed and as a
-  warning, with nothing at error, when it's refused, as it is for an account that doesn't exist or is disabled, that
-  the form sign-in answers a refused one as bad credentials, that the server's `log.xml` lets all three through to
-  `dms.log`, and that applying a folder's rights to its subfolders logs how many rights it removed.
+  sign-in lines through. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a folder's delete and a file with
+  no parser of its own, which is read through its PDF conversion, are logged as info, with nothing at warn or above,
+  that a sign-in as another account is logged as info when it's allowed and as a warning, with nothing at error, when
+  it's refused, as it is for an account that doesn't exist or is disabled, that the form sign-in answers a refused one
+  as bad credentials, that the server's `log.xml` lets all three through to `dms.log`, and that applying a folder's
+  rights to its subfolders logs how many rights it removed.
+- **`ApplicationListenerTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks that an HTTP session that
+  never signed in, with no session id or a blank one, ends with no warning. LogicalDOC asked for its upload folder to
+  be cleared at the end of every session, and warned many times a day that a session with no id had none.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a
