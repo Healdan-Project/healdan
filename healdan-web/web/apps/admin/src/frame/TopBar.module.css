@@ -46,8 +46,8 @@
   font-weight: var(--hd-weight-medium);
 }
 
-/* The buttons on the bar (the narrow window's two, Help and the person's menu), and they alone: white words and icons on a
-   white face and edge at the bar's opacities, a hover of the same, and the person's avatar a white circle with the bar's
+/* The buttons on the bar (the narrow window's two, Help and the person's menu), and they alone: quiet, with no face, white
+   icons on the bar's blue, a hover of white at the bar's opacities, and the person's avatar a white circle with the bar's
    blue initials. Their menus open outside the bar, in their own colours. */
 .controls {
   display: flex;
@@ -55,8 +55,6 @@
   color: var(--hd-on-topbar);
   --hd-text: var(--hd-on-topbar);
   --hd-accent-text: var(--hd-on-topbar);
-  --hd-button-secondary: var(--hd-topbar-control);
-  --hd-button-secondary-line: var(--hd-topbar-control-line);
   --hd-hover: var(--hd-topbar-hover);
   --hd-hover-edge: var(--hd-topbar-hover-edge);
   --hd-avatar: var(--hd-on-topbar);

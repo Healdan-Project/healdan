@@ -11,6 +11,7 @@ import styles from './HelpMenu.module.css'
 export function HelpMenu({ guide, label = t('help.guide') }: { guide: string; label?: string }) {
   return (
     <Menu
+      variant="quiet"
       label={
         <span className={styles.glyph}>
           <Icon name="help" size={24} />
