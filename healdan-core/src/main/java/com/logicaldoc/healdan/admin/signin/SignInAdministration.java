@@ -58,9 +58,9 @@ import com.logicaldoc.util.spring.Context;
  * options below the list, Check, and unlinking people.
  * <p>
  * It adds no rule. Every change is made by the class that already owns it, as the Classic Interface's Sign-In tab
- * makes it ({@code HealdanSettingsServiceImpl}): {@link SignInProviders} for the providers, their group maps and the
- * options, {@link SignInAdmin} for unlinking, {@link ProviderClient#check} for Check. Their refusals and messages are
- * this class's, so the two screens can't disagree while both exist. Who may call it is the route's to check.
+ * made it: {@link SignInProviders} for the providers, their group maps and the options, {@link SignInAdmin} for
+ * unlinking, {@link ProviderClient#check} for Check. Their refusals and messages are this class's. Who may call it is
+ * the route's to check.
  * <p>
  * Each change writes one row of the administration record ({@link AdminEvents}) in area {@link AdminArea#SIGN_IN}: in
  * the change's transaction, which a change of the providers' settings runs under {@link SignInProviders}' lock; or,

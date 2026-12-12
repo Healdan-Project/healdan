@@ -33,7 +33,7 @@ import com.logicaldoc.util.spring.Context;
  * LogicalDOC reads them, with its defaults), and Healdan's device sign-ins, provider re-check and API origins, in
  * {@code hd_setting} (through {@link HealdanSettings} and {@link SignInProviders}). The device days and origins are
  * checked by {@link SettingRules}, as the Classic Interface's Healdan Settings checks them, and a lower maximum
- * shortens the device sign-ins already made, through {@link ApiTokens#capLifetime}, as the Classic save does.
+ * shortens the device sign-ins already made, through {@link ApiTokens#capLifetime}, as the Classic save did.
  * <p>
  * The four "must include" switches and "refuse a password used before" sit over LogicalDOC's counts: off writes 0; on
  * keeps a stored count above 0 and turns a 0 into 1 (a password used before: LogicalDOC's shipped 3, as 1 would only
@@ -215,7 +215,7 @@ public class AccessSettingsService {
 		ld.put(SESSION_TIMEOUT, Integer.toString(wanted.idleMinutes()));
 		saver.save(PAGE, hd, ld, () -> changes(read(), wanted), actor);
 
-		// A lower maximum applies to the device sign-ins already made too, as the Classic save does
+		// A lower maximum applies to the device sign-ins already made too, as the Classic save did
 		tokens.capLifetime(wanted.deviceMaxDays());
 	}
 

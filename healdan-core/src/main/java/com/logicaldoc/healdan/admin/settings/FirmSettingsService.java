@@ -155,7 +155,7 @@ public class FirmSettingsService {
 				throw new FieldRefusal(List.of(new FieldRefusal.Field("numbering", FieldRefusal.INVALID,
 						e.getMessage())));
 			}
-			// As the Classic save does: the profile's matter attribute takes the singular label
+			// As the Classic save did: the profile's matter attribute takes the singular label
 			SettingRules.labelMatterAttribute(label);
 		});
 	}

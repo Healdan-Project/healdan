@@ -142,7 +142,7 @@
 		</dependency>
 		<dependency>
 			<groupId>com.logicaldoc</groupId>
-			<artifactId>logicaldoc-gui</artifactId>
+			<artifactId>logicaldoc-i18n</artifactId>
 			<version>${project.version}</version>
 			<scope>provided</scope>
 		</dependency>
@@ -204,12 +204,6 @@
 		<dependency>
 			<groupId>jakarta.annotation</groupId>
 			<artifactId>jakarta.annotation-api</artifactId>
-			<scope>provided</scope>
-		</dependency>
-
-		<dependency>
-			<groupId>org.gwtproject</groupId>
-			<artifactId>gwt-servlet-jakarta</artifactId>
 			<scope>provided</scope>
 		</dependency>
 
