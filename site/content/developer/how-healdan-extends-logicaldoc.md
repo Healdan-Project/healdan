@@ -1439,8 +1439,9 @@ administrators too, and no setting brings it back (the design is
   `HealdanEventDelivery` and their tests, and a sync no longer meets them. What Healdan keeps there is what still
   runs or builds: the POM, `web.xml`, the Spring, properties and logging files, `ServletUtil`'s download (which
   `/download` and `/display` serve), `NotesDataServlet` without Oracle's timestamp type, which the build lacks, and
-  `ApplicationListener`, whose shutdown lines are info and which leaves the upload clean-up out for a session that
-  never signed in, as LogicalDOC warned at the end of every one (`ApplicationListenerTest`).
+  `ApplicationListener`, whose shutdown lines are info and which leaves out the upload clean-up at a session's end,
+  as nothing uploads and LogicalDOC's warned at the end of every session that never signed in and logged a
+  signed-in one's whole id at debug (`ApplicationListenerTest`).
 - **What stays in the repository, unbuilt or unreached:** `logicaldoc-gui`'s folder, upstream's GWT service classes
   in `logicaldoc-webapp`, and LogicalDOC's server code for what only the Classic Interface reached, such as notes,
   messages, tags and tickets.

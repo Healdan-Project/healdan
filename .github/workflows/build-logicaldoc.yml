@@ -114,6 +114,7 @@ jobs:
             EncrypterTest
             CacheControlFilterTest
             ApplicationListenerTest
+            NotesDataServletTest
             HealdanDocNumberSortTest
             InitializeReadOnlyTest
             SessionManagerThrottleTest

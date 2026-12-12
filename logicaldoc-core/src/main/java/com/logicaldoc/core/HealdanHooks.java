@@ -6,13 +6,11 @@ package com.logicaldoc.core;
 import java.util.Collection;
 
 import com.logicaldoc.core.document.Document;
-import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.metadata.AttributeSet;
 import com.logicaldoc.core.security.user.Group;
-import com.logicaldoc.core.security.user.User;
 
 /**
  * Healdan's checks on the operations whose side effects a listener veto can't
@@ -232,19 +230,6 @@ public interface HealdanHooks {
     }
 
     /**
-     * Called first in {@code DocumentServiceImpl.bulkUpdate}, before any
-     * document is changed, with the permission rows it will give each one: its
-     * loop logs a refusal and goes on
-     *
-     * @param rows the rows, as {@code saveACL} makes them
-     *
-     * @throws PersistenceException to refuse the update
-     */
-    default void beforeDocumentPermissions(Collection<DocumentAccessControlEntry> rows) throws PersistenceException {
-        // No check by default
-    }
-
-    /**
      * Called first in {@code HibernateGroupDAO.store} and {@code insert},
      * before the group is written, so the database still holds its old name
      *
@@ -258,9 +243,8 @@ public interface HealdanHooks {
 
     /**
      * Called first in {@code HibernateGroupDAO.delete}, before the group is
-     * renamed and marked deleted, and in {@code SecurityServiceImpl.deleteGroup}
-     * before it takes the members out. CE leaves the deleted group's
-     * memberships in place, and its permission checks still count them.
+     * renamed and marked deleted. CE leaves the deleted group's memberships in
+     * place, and its permission checks still count them.
      *
      * @param group the group to delete
      *
