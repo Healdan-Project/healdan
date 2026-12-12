@@ -1358,7 +1358,9 @@ whatever `context.properties` says, and no setting brings them back.
   Interface's addresses too, now that nothing of it ships: everything it served is `404` (its `GONE` list, among
   them `/frontend`, `/data`, `/setup`, `/prev`, `/login`, `/j_spring_security_check` and the GUI's static folders),
   and its pages (`/frontend.jsp`, `/mobile.jsp` and `/mobile`, its `MOVED` list) send a `GET` or `HEAD` to `/app/`
-  with a `no-store` `302`, and any other method `404`. An old link at `/frontend.jsp` passes, to `OldLinkFilter`.
+  with a `no-store` `302`, and any other method `404`. An old link at `/frontend.jsp` passes, to `OldLinkFilter`,
+  when Tomcat's path for it is exactly `/frontend.jsp`, as that filter's mapping minds case: `/Frontend.jsp?docId=12`
+  goes to `/app/` too.
   Every `404` is `no-store` with no body, set directly, never through `sendError`. `healdan-web`'s
   `SiteFilesServlet` serves `/favicon.ico` and `robots.txt`, which the Classic Interface's folder used to.
   An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the

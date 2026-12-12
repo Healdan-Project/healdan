@@ -36,9 +36,9 @@ import jakarta.servlet.http.HttpServletResponse;
  * Interface's removal spec section 5.1). All of {@link #GONE}.</li>
  * <li>Its pages, {@link #MOVED}: a {@code GET} or {@code HEAD} there is a {@code no-store} {@code 302} to the User
  * app, which sends a signed-out person to sign in; any other method is {@code 404}. An old link to a document or a
- * folder at {@code /frontend.jsp} ({@link OldLink}, by {@code GET} or {@code HEAD}) passes untouched, so Spring
- * Security sends a signed-out one to sign in, and {@code healdan-web}'s {@code OldLinkFilter} a signed-in one to the
- * app.</li>
+ * folder at {@code /frontend.jsp} ({@link OldLink}, by {@code GET} or {@code HEAD}, the container's path spelt exactly
+ * so, as {@code OldLinkFilter}'s mapping minds case) passes untouched, so Spring Security sends a signed-out one to
+ * sign in, and {@code healdan-web}'s {@code OldLinkFilter} a signed-in one to the app.</li>
  * </ul>
  * Without it, the User app would answer a signed-in person with its page, and Spring Security would answer a
  * signed-out one {@code 401}, or send them to sign in, or let them through to {@code j_spring_security_check}.
@@ -119,10 +119,21 @@ public class GoneServicesFilter implements Filter {
 	/**
 	 * @param moved the request's path in {@link #MOVED}, normalised
 	 * @return whether it is an old link at {@code /frontend.jsp} that {@code healdan-web}'s {@code OldLinkFilter}
-	 *         follows: a {@code GET} or a {@code HEAD} that is an {@link OldLink}
+	 *         follows: a {@code GET} or a {@code HEAD} that is an {@link OldLink}, whose path the container maps (servlet
+	 *         path and path info) is exactly {@code /frontend.jsp}, as that filter's mapping, which minds case, needs.
+	 *         Any other spelling, such as {@code /Frontend.jsp}, would reach no filter and get the container's
+	 *         {@code 404}, so it goes to the app like the rest of {@link #MOVED}.
 	 */
 	private static boolean oldLink(HttpServletRequest request, String moved) {
-		return OLD_LINK_PAGE.equals(moved) && readOnly(request) && OldLink.of(request).isPresent();
+		return OLD_LINK_PAGE.equals(moved) && OLD_LINK_PAGE.equals(mappedPath(request)) && readOnly(request)
+				&& OldLink.of(request).isPresent();
+	}
+
+	/** @return the path the container maps, its servlet path and path info, as it gives them */
+	private static String mappedPath(HttpServletRequest request) {
+		String servletPath = request.getServletPath();
+		String pathInfo = request.getPathInfo();
+		return (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
 	}
 
 	/**
@@ -155,9 +166,7 @@ public class GoneServicesFilter implements Filter {
 				return sent;
 		}
 
-		String servletPath = request.getServletPath();
-		String pathInfo = request.getPathInfo();
-		String mapped = (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
+		String mapped = mappedPath(request);
 		if (!mapped.isEmpty()) {
 			String normalised = normalised(mapped, false);
 			if (under(normalised, addresses))

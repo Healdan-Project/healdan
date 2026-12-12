@@ -9,9 +9,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 
@@ -246,6 +249,12 @@ public class GoneServicesFilterTest {
 		// An old link is followed by GET and HEAD alone, as OldLinkFilter follows it
 		assertPasses("HEAD", "/frontend.jsp?docId=12");
 		assertStatus("POST", "/frontend.jsp?docId=12", 404);
+		// Spelt as OldLinkFilter's mapping matches it, which ignores ';' parameters and resolves '..' as the container
+		// does, but not case: any other spelling would fall to the container's 404, so it goes to the app
+		assertPasses("GET", "/frontend.jsp;jsessionid=1?docId=12");
+		assertPasses("GET", "/x/../frontend.jsp?folderId=5");
+		assertRedirects("GET", "/Frontend.jsp?docId=12", "/app/");
+		assertRedirects("HEAD", "/FRONTEND.JSP?folderId=5", "/app/");
 		// Neither /mobile.jspx nor /frontend.jspx is one of them
 		assertPasses("GET", "/frontend.jspx");
 		assertPasses("GET", "/mobilex");
@@ -274,11 +283,15 @@ public class GoneServicesFilterTest {
 		return request("GET", sent);
 	}
 
-	/** @return a request to the address as sent, its query's parameters set as the container would */
+	/**
+	 * @return a request to the address as sent, its query's parameters and its servlet path set as the container would
+	 *         ({@link #containerPath(String)})
+	 */
 	private static MockHttpServletRequest request(String method, String sent) {
 		int query = sent.indexOf('?');
 		MockHttpServletRequest request = new MockHttpServletRequest(method,
 				query < 0 ? sent : sent.substring(0, query));
+		request.setServletPath(containerPath(query < 0 ? sent : sent.substring(0, query)));
 		if (query >= 0) {
 			request.setQueryString(sent.substring(query + 1));
 			for (String pair : sent.substring(query + 1).split("&")) {
@@ -288,6 +301,32 @@ public class GoneServicesFilterTest {
 			}
 		}
 		return request;
+	}
+
+	/**
+	 * @return the servlet path Tomcat gives the address under its default servlet ({@code /}) or its JSP servlet
+	 *         ({@code *.jsp}), each of which takes the whole path: decoded once, without {@code ;} parameters, its
+	 *         empty and {@code .} segments left out and its {@code ..} resolved, in the case it was sent
+	 */
+	private static String containerPath(String path) {
+		String decoded;
+		try {
+			decoded = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
+		} catch (IllegalArgumentException e) {
+			// Tomcat refuses such an address with a 400 before any filter; none of the tests sends one
+			decoded = path;
+		}
+		Deque<String> segments = new ArrayDeque<>();
+		for (String part : decoded.split("/", -1)) {
+			int parameters = part.indexOf(';');
+			String segment = parameters < 0 ? part : part.substring(0, parameters);
+			if (segment.equals(".."))
+				segments.pollLast();
+			else if (!segment.isEmpty() && !segment.equals("."))
+				segments.addLast(segment);
+		}
+		String joined = "/" + String.join("/", segments);
+		return decoded.endsWith("/") && !joined.endsWith("/") ? joined + "/" : joined;
 	}
 
 	/** Each answered 404, signed out, with a web session, with Basic and with a token, on GET and POST */
