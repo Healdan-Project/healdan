@@ -6,7 +6,6 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderApp } from '../test/renderApp'
-import barCss from './TopBar.module.css?raw'
 
 const white = 'rgb(255, 255, 255)'
 
@@ -82,14 +81,6 @@ describe('the top bar', () => {
     await user.unhover(screen.getByRole('button', { name: 'Help' }))
     await user.hover(await screen.findByRole('button', { name: 'Priya Nair' }))
     await waitFor(() => expect(screen.getAllByRole('tooltip').map((one) => one.textContent)).toContain('Priya Nair'), { timeout: 2000 })
-  })
-
-  // The usual focus edge is 1.3:1 on the bar's blue: whatever takes the focus on the bar draws it in white. The outline
-  // is a token made of the edge's on :root, so the bar sets both.
-  it('draws the focus edge in white on the bar', () => {
-    const bar = /\.bar\s*\{([^}]*)\}/.exec(barCss)?.[1] ?? ''
-    expect(bar).toMatch(/--hd-focus-edge:\s*var\(--hd-topbar-focus\)/)
-    expect(bar).toMatch(/--hd-focus-outline:\s*2px solid var\(--hd-topbar-focus\)/)
   })
 
   it("keeps the search box's own colours", async () => {

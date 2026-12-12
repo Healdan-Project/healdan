@@ -30,6 +30,7 @@ export { Tray, type TrayItem, type TrayProps, type TrayState } from './component
 export { Tabs, type TabItem, type TabsProps } from './components/Tabs'
 export { ToggleButtons, type ToggleButtonsProps } from './components/ToggleButtons'
 export { VisuallyHidden } from './components/VisuallyHidden'
+export { NavEntry, NavList, NavNote, NavPane, NavSection, type NavEntryProps, type NavLinkProps } from './components/NavPane'
 export type { ToastAction } from './components/Toast'
 export { resetAnnouncer } from './announcer'
 export { Toast, ToastRegion, clearToasts, toast, toastWithAction, toastWithLink, toastWorking } from './components/Toast'

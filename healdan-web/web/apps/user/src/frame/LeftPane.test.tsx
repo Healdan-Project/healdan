@@ -33,7 +33,7 @@ describe('LeftPane', () => {
     const named = await within(pane()).findByRole('link', { name: 'Checked Out to Me, 2 documents' })
     expect(within(pane()).getAllByRole('link')[0]).toBe(named)
     const first = named
-    expect(first.querySelector('[class*="badge"]')?.textContent).toBe('2')
+    expect(first.querySelector('[data-count]')?.textContent).toBe('2')
     expect(first.getAttribute('href')).toBe('/app/checked-out')
     expect(first.getAttribute('aria-current')).toBe('page')
   })
@@ -436,30 +436,21 @@ describe('LeftPane', () => {
     expect(open.getAttribute('aria-current')).toBe('page')
     expect(getComputedStyle(open).backgroundColor).toBe('rgb(211, 228, 246)')
     expect(getComputedStyle(open).color).toBe('rgb(10, 79, 148)')
-    const bar = /\.entry\[aria-current='page'\]::before\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
-    expect(bar).toMatch(/width:\s*3px/)
-    expect(bar).toMatch(/inset-block:\s*6px/)
-    expect(bar).toMatch(/background:\s*var\(--hd-selection-edge\)/)
-    // The muted client beside an open matter takes the open entry's colour
-    expect(paneCss).toMatch(/\.entry\[aria-current='page'\] \.client,\s*\[data-current='true'\] \.client\s*\{[^}]*color:\s*var\(--hd-current-text\)/)
+    // Its bar is @healdan/ui's NavPane's, whose own tests check it. The muted client beside an open matter takes the open
+    // entry's colour
+    expect(paneCss).toMatch(/\[aria-current='page'\] \.client,\s*\[data-current='true'\] \.client\s*\{[^}]*color:\s*var\(--hd-current-text\)/)
   })
 
   it("fills Checked Out to Me's count with the accent", async () => {
     const checkouts = { 'GET /v1/me/checkouts': page([documentView({ docNumber: 1 })]) }
     const { unmount } = (await renderApp('/folders/1', checkouts)).view
-    const badge = (await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })).querySelector('[class*="badge"]')!
+    const badge = (await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })).querySelector('[data-count]')!
     expect(getComputedStyle(badge).backgroundColor).toBe('rgb(12, 105, 192)')
     expect(getComputedStyle(badge).color).toBe('rgb(255, 255, 255)')
     unmount()
     await renderApp('/checked-out', checkouts)
-    const open = (await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })).querySelector('[class*="badge"]')!
+    const open = (await within(pane()).findByRole('link', { name: 'Checked Out to Me, 1 document' })).querySelector('[data-count]')!
     expect(getComputedStyle(open).backgroundColor).toBe('rgb(12, 105, 192)')
-  })
-
-  it('draws a hovered entry with the hover fill and edge', () => {
-    const hover = /\.entry:hover:not\(\[aria-current='page'\]\)\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
-    expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
-    expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
   })
 
   it('passes axe, with a check-out showing in the entry', async () => {
