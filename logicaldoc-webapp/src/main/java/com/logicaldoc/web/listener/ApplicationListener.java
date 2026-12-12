@@ -281,7 +281,10 @@ public class ApplicationListener implements ServletContextListener, HttpSessionL
 
     @Override
     public void sessionDestroyed(HttpSessionEvent event) {
-        UploadServlet.cleanUploads((String) event.getSession().getAttribute("sid"));
+        // Healdan edit: a session that never signed in has no upload folder, and CE warned at the end of each one
+        String sid = (String) event.getSession().getAttribute("sid");
+        if (sid != null && !sid.isBlank())
+            UploadServlet.cleanUploads(sid);
     }
 
     private void writePidFile() {
