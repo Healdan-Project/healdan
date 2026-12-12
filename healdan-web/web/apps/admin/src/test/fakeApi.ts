@@ -797,6 +797,7 @@ export function userOf(row: A['UserRow'] = userRow(), over: Partial<A['User']> =
     passwordChanged: provider ? null : '2026-10-03T09:00:00Z',
     mustChangePassword: false,
     checkedOut: 0,
+    locked: 0,
     mattersOwned: 0,
     refusals: provider ? { ...noRefusals, resetPassword: 'An account that signs in through a sign-in provider has no password here.' } : noRefusals,
     ...over,

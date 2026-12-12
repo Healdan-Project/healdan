@@ -90,7 +90,7 @@ public final class LogicalDocSettings {
 	 * @param changes each key and its new value; null to remove a key
 	 * @throws IOException if the file can't be written, or doesn't hold the values afterwards
 	 */
-	static void write(Map<String, String> changes) throws IOException {
+	public static void write(Map<String, String> changes) throws IOException {
 		if (changes.isEmpty())
 			return;
 		ContextProperties config = config();

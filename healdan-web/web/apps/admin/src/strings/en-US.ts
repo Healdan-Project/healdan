@@ -2333,6 +2333,11 @@ export const adminPlurals = {
     one: 'Their {n} check-out is released. Changes not yet saved back to Healdan are lost.',
     other: 'Their {n} check-outs are released. Changes not yet saved back to Healdan are lost.',
   },
+  // Documents they locked without checking them out, released with the check-outs
+  'admin.deleteUser.locked': {
+    one: 'Their {n} locked document is released.',
+    other: 'Their {n} locked documents are released.',
+  },
   'admin.deleteUser.matters': { one: 'Their {matters} needs a new owner.', other: 'Their {matters} need a new owner.' },
   // Beside the Stores list's title
   'admin.stores.count': { one: '{n} Store', other: '{n} Stores' },

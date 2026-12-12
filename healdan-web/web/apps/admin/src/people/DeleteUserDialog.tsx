@@ -14,7 +14,7 @@ import { plural, t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
 import formStyles from '../forms/Form.module.css'
 import page from '../matters/MatterPage.module.css'
-import { personDeleted } from './queries'
+import { personChanged, personDeleted } from './queries'
 import { providerOf } from './text'
 import styles from './People.module.css'
 
@@ -75,14 +75,19 @@ export function DeleteUserDialog({ person, onDeleted, onClose }: DeleteUserDialo
   const api = useApi()
   const queryClient = useQueryClient()
   const refusalFor = useRefusalFor()
-  const ids = { note: useId(), checkouts: useId(), matters: useId(), provider: useId() }
+  const ids = { note: useId(), checkouts: useId(), locked: useId(), matters: useId(), provider: useId() }
   const [typed, setTyped] = useState('')
   const [owner, setOwner] = useState<A['PersonBrief'] | null>(null)
   const [failure, setFailure] = useState<unknown>()
   const [busy, setBusy] = useState(false)
+  // The server asked for a new owner the page didn't know was needed (a matter of theirs restored meanwhile): the
+  // picker stays from then on, while their page is read again
+  const [ownerAsked, setOwnerAsked] = useState(false)
 
   const provider = providerOf(person)
-  const needsOwner = person.mattersOwned > 0
+  const needsOwner = person.mattersOwned > 0 || ownerAsked
+  // At least one while the server asks for an owner the page hasn't read yet
+  const owned = Math.max(person.mattersOwned, needsOwner ? 1 : 0)
   const exact = typed === person.username
   const otherCase = !exact && typed.toLowerCase() === person.username.toLowerCase()
   const ready = exact && (!needsOwner || owner !== null)
@@ -91,7 +96,7 @@ export function DeleteUserDialog({ person, onDeleted, onClose }: DeleteUserDialo
   const shown = needsOwner ? ['username', 'newOwnerId'] : ['username']
   const refusal = failure !== undefined && !shown.some((field) => fields.has(field)) ? refusalFor(failure) : undefined
   // The lines a screen reader reads after the title: the warning, then each that applies
-  const describedBy = [ids.note, person.checkedOut > 0 && ids.checkouts, needsOwner && ids.matters, provider !== undefined && ids.provider].filter(Boolean).join(' ')
+  const describedBy = [ids.note, person.checkedOut > 0 && ids.checkouts, person.locked > 0 && ids.locked, needsOwner && ids.matters, provider !== undefined && ids.provider].filter(Boolean).join(' ')
   // "Type {username} to confirm", the username drawn as code where it stands
   const [before, after = ''] = t('admin.deleteUser.type').split('{username}')
 
@@ -115,6 +120,10 @@ export function DeleteUserDialog({ person, onDeleted, onClose }: DeleteUserDialo
       personDeleted(queryClient, person.id)
     } catch (error) {
       setFailure(error)
+      if (!needsOwner && fieldErrors(error).has('newOwnerId')) {
+        setOwnerAsked(true)
+        personChanged(queryClient, person.id)
+      }
     } finally {
       setBusy(false)
     }
@@ -134,11 +143,12 @@ export function DeleteUserDialog({ person, onDeleted, onClose }: DeleteUserDialo
             <strong>{t('admin.deleteUser.final')}</strong> {t('admin.deleteUser.line', { name: person.name, username: person.username })}
           </p>
           <fieldset disabled={busy} className={formStyles.hold}>
-            {(person.checkedOut > 0 || needsOwner || provider !== undefined) && (
+            {(person.checkedOut > 0 || person.locked > 0 || needsOwner || provider !== undefined) && (
               <ul className={styles.items}>
                 {person.checkedOut > 0 && <Item icon="lockOpen" id={ids.checkouts} text={plural('admin.deleteUser.checkouts', person.checkedOut)} />}
+                {person.locked > 0 && <Item icon="lockOpen" id={ids.locked} text={plural('admin.deleteUser.locked', person.locked)} />}
                 {needsOwner && (
-                  <Item icon="briefcase" id={ids.matters} text={plural('admin.deleteUser.matters', person.mattersOwned, { matters: mattersInSentence(person.mattersOwned) })}>
+                  <Item icon="briefcase" id={ids.matters} text={plural('admin.deleteUser.matters', owned, { matters: mattersInSentence(owned) })}>
                     <PersonPicker
                       label={t('admin.deleteUser.owner')}
                       accounts="enabled"

@@ -230,6 +230,7 @@ public class AdminUsersResourceTest extends ApiTestCase {
 		assertNotNull(user.path("created").textValue());
 		assertFalse(user.path("mustChangePassword").booleanValue());
 		assertEquals(0, user.path("checkedOut").asLong());
+		assertEquals(0, user.path("locked").asLong());
 		assertEquals(0, user.path("mattersOwned").asLong());
 		assertRefusals(user, null, null, null, null);
 		// Delete waits for Disable, and refuses the caller's own account and the admin account

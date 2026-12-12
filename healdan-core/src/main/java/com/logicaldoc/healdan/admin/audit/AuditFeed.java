@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -233,6 +234,10 @@ public class AuditFeed {
 			Long folderId, Long docId, String fileName, String path, String device, String keyLabel, String comment,
 			String version, String targetKind, Long targetId, String targetName, String detail, Long backendId,
 			String login, String author) {
+	}
+
+	/** An account that has or had a username, with when it was made */
+	private record Holder(Person person, Instant created) {
 	}
 
 	/** An account's names, as it holds them now */
@@ -902,7 +907,7 @@ public class AuditFeed {
 					linkRemovalIds.add(raw.id());
 			}
 			Map<Long, Person> people = people(userIds);
-			Map<String, Person> byUsername = byUsername(authors);
+			Map<String, List<Holder>> byUsername = byUsername(authors);
 			Map<Long, Long> docNumbers = docNumbers(docIds);
 			Map<Long, String> backends = backends(backendIds);
 			Set<Long> linkRemovals = linkRemovals(linkRemovalIds);
@@ -937,7 +942,8 @@ public class AuditFeed {
 								AuditWords.what(event), oneLine(detail), blankToNull(raw.from()), null, null, null);
 					}
 					// The rest of the account's history: who made the change, and the account it was made to
-					yield new AuditRow(id, raw.when(), author(raw.author(), byUsername), AuditRow.USER, event,
+					yield new AuditRow(id, raw.when(), author(raw.author(), raw.when(), byUsername),
+							AuditRow.USER, event,
 							AuditWords.what(event), oneLine(accountDetail(raw, person, event)),
 							blankToNull(raw.from()), null, null, null);
 				}
@@ -974,16 +980,28 @@ public class AuditFeed {
 			return people;
 		}
 
-		/** @return the accounts of the tenant with these usernames, by username */
-		private Map<String, Person> byUsername(Set<String> usernames) {
-			Map<String, Person> people = new HashMap<>();
+		/**
+		 * @return the accounts of the tenant that have one of these usernames, or had it before LogicalDOC's delete
+		 *         renamed them, by username, each with when it was made, as a deleted account's username may be
+		 *         another's now
+		 */
+		private Map<String, List<Holder>> byUsername(Set<String> usernames) {
+			Map<String, List<Holder>> holders = new HashMap<>();
 			if (!usernames.isEmpty())
-				jdbc.query("select ld_username, ld_firstname, ld_name from ld_user where ld_tenantid = ?"
-						+ " and ld_username = any(?)",
+				jdbc.query("select ld_id, ld_username, ld_firstname, ld_name, ld_creation, ld_deleted from ld_user"
+						+ " where ld_tenantid = ? and (ld_username = any(?) or not ld_deleted = 0)",
 						ps -> bind(ps, new Object[] { tenantId, new TextArray(usernames) }), rs -> {
-							people.put(rs.getString(1), new Person(rs.getString(2), rs.getString(3), rs.getString(1)));
+							String username = rs.getInt(6) != 0
+									? PersonNames.beforeDelete(rs.getString(2), rs.getLong(1))
+									: rs.getString(2);
+							if (!usernames.contains(username))
+								return;
+							Timestamp created = rs.getTimestamp(5);
+							holders.computeIfAbsent(username, key -> new ArrayList<>())
+									.add(new Holder(new Person(rs.getString(3), rs.getString(4), username),
+											created != null ? created.toInstant() : null));
 						});
-			return people;
+			return holders;
 		}
 
 		private Map<Long, Long> docNumbers(Set<Long> docIds) {
@@ -1116,14 +1134,23 @@ public class AuditFeed {
 	}
 
 	/**
-	 * @return who made a change to an account, named as any person is: the account with the author's username, or the
-	 *         author as the row kept them when none has it; null when the row names none
+	 * @return who made a change to an account, named as any person is: the account that had the author's username
+	 *         when the row was written, which a deleted account's may be another's now (the last made by then, or the
+	 *         first made when none was), or the author as the row kept them when none has had it; null when the row
+	 *         names none
 	 */
-	private static String author(String author, Map<String, Person> byUsername) {
+	private static String author(String author, Instant when, Map<String, List<Holder>> byUsername) {
 		if (author == null || author.isBlank())
 			return null;
-		Person person = byUsername.get(author);
-		return person != null ? person.name() : author;
+		List<Holder> holders = byUsername.getOrDefault(author, List.of());
+		if (holders.isEmpty())
+			return author;
+		if (holders.size() == 1)
+			return holders.get(0).person().name();
+		Comparator<Holder> byCreation = Comparator.comparing(Holder::created,
+				Comparator.nullsFirst(Comparator.naturalOrder()));
+		return holders.stream().filter(holder -> holder.created() == null || !holder.created().isAfter(when))
+				.max(byCreation).or(() -> holders.stream().min(byCreation)).orElseThrow().person().name();
 	}
 
 	/**

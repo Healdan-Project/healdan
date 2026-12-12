@@ -24,7 +24,8 @@ The Time column gives the date and the time to the minute.
 - **Who** is the person's name as it is now, so someone who has been renamed shows under their new name. Where no
   account has the row's user any more, it's the person as the row kept them: their name at the time in LogicalDOC's
   history, and their username in Healdan's records.
-- **A User row,** a change to an account, names under Who the person who made the change, where the row says who: a
+- **A User row,** a change to an account, names under Who the person who made the change, where the row says who
+  (by username: if a deleted person's username was given to someone later, the row names whichever had it then): a
   change made in the Admin app does, as in Who "Sam Okafor" and Detail "Jamie Clarke (jclarke): By sokafor in the
   Admin app". Where a row doesn't name who made the change, its Who is "Not recorded". Its Detail names the account
   the change was made to, and, for an account created, changed, disabled, enabled or deleted, a password changed, an

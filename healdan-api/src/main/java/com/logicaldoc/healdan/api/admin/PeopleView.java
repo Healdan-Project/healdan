@@ -92,7 +92,7 @@ public final class PeopleView {
 	public record UserView(long id, String username, String name, String firstName, String lastName, String email,
 			List<GroupBrief> groups, SignsInWithView signsInWith, String status, Date blockedUntil, Date lastSignIn,
 			long devices, boolean readOnly, boolean admin, String language, String timeZone, Date created,
-			Date passwordChanged, boolean mustChangePassword, long checkedOut, long mattersOwned,
+			Date passwordChanged, boolean mustChangePassword, long checkedOut, long locked, long mattersOwned,
 			UserRefusals refusals) {
 
 		static UserView of(Person person) {
@@ -101,7 +101,7 @@ public final class PeopleView {
 					row.groups(), row.signsInWith(), row.status(), row.blockedUntil(), row.lastSignIn(),
 					row.devices(), row.readOnly(), row.admin(), person.language(), person.timeZone(),
 					date(person.created()), date(person.passwordChanged()), person.mustChangePassword(),
-					person.checkedOut(), person.mattersOwned(), UserRefusals.of(person.refusals()));
+					person.checkedOut(), person.locked(), person.mattersOwned(), UserRefusals.of(person.refusals()));
 		}
 	}
 

@@ -19,11 +19,12 @@ import java.time.Instant;
  *        administrator, or it's older than the password rules allow; false for an account that signs in through a
  *        provider
  * @param checkedOut how many documents they have checked out, as {@code checkouts} lists them
+ * @param locked how many live documents they have locked, which Delete releases with their check-outs
  * @param mattersOwned how many matters they own that are live: not deleted, and not in the Trash
  * @param refusals why the server would refuse each of the page's changes now, for its buttons
  */
 public record Person(PersonRow row, String language, String timeZone, Instant created, Instant passwordChanged,
-		boolean mustChangePassword, int checkedOut, long mattersOwned, Refusals refusals) {
+		boolean mustChangePassword, int checkedOut, int locked, long mattersOwned, Refusals refusals) {
 
 	/**
 	 * The sentence each change of a person's page would be refused with, read when the page is; null where it would

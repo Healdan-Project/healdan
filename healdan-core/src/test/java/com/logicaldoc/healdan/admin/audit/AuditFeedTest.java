@@ -644,6 +644,34 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 	}
 
 	/**
+	 * A deleted person's username given to someone new: each account change is named by whoever had the username when
+	 * it was made, so the first person's changes are never shown as the second's
+	 */
+	@Test
+	public void testAReusedUsernameNamesWhoHadItThen() throws Exception {
+		User sam = named(fx.user("sokafor"), "Sam", "Okafor");
+		User tom = named(fx.user("tnash"), "Tom", "Nash");
+		User rita = named(fx.user("rboss", "admin"), "Rita", "Boss");
+		empty();
+		UserAdministration.get().disable(sam.getId(), rita);
+		UserAdministration.get().disable(rita.getId(), admin);
+		UserAdministration.get().delete(rita.getId(), "rboss", null, admin);
+		User rosa = named(fx.user("rboss", "admin"), "Rosa", "Bell");
+		UserAdministration.get().disable(tom.getId(), rosa);
+		// Rita's account and her change, made well before Rosa's account
+		jdbc.update("update ld_user set ld_creation = ld_creation - interval '2 hours' where ld_id = ?", rita.getId());
+		jdbc.update("update ld_user_history set ld_date = ld_date - interval '1 hour' where ld_userid = ?"
+				+ " and ld_event = 'event.user.disabled'", sam.getId());
+
+		List<AuditRow> rows = all(kinds("user"));
+
+		assertEquals("Rita Boss", only(rows, row -> row.event().equals("event.user.disabled")
+				&& row.detail().startsWith("Sam Okafor")).who());
+		assertEquals("Rosa Bell", only(rows, row -> row.event().equals("event.user.disabled")
+				&& row.detail().startsWith("Tom Nash")).who());
+	}
+
+	/**
 	 * A failed sign-in for a username no account has names nobody, and what was typed, a password among it, is never
 	 * answered (ruling P5-R31); an id no account has, 0 included, keeps no row
 	 */

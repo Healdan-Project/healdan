@@ -38,6 +38,7 @@ import javax.sql.DataSource;
 import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Level;
+import org.hibernate.SessionFactory;
 import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -75,6 +76,7 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.matter.MatterService;
 import com.logicaldoc.healdan.security.AclMath;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.signin.GroupMapping;
 import com.logicaldoc.healdan.signin.IdClaims;
 import com.logicaldoc.healdan.signin.Preset;
@@ -134,7 +136,7 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 	public void setUp() throws IOException, SQLException, PluginException {
 		super.setUp();
 		for (String name : List.of("default.smtp.host", "default.smtp.sender", "default.lang.it.gui",
-				"default.lang.en.gui"))
+				"default.lang.en.gui", UserAdministration.THROTTLE_ALERT_RECIPIENTS))
 			savedConfig.put(name, config().getProperty(name));
 		SignInTestHooks.captureEmails(emails);
 		SignInTestHooks.makeTemporaryPasswords(tenant -> STRONG.get(made.getAndIncrement() % STRONG.size()));
@@ -1094,6 +1096,153 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 		assertTrue(turns.toString(), turns.first() instanceof UserAdministration.Deleted);
 		assertTrue(turns.toString(), turns.second() instanceof HealdanRuleException);
 		assertEquals(UserAdministration.NO_PERSON, ((HealdanRuleException) turns.second()).getMessage());
+	}
+
+	/**
+	 * A try whose commit rolls back unseen, as when another write overtakes a flush LogicalDOC's DAO swallows, is
+	 * tried again from the start, and the second deletes the person, recorded once
+	 */
+	@Test
+	public void testALostDeleteIsTriedAgain() throws Exception {
+		User carol = fx.user("carol");
+		service.disable(carol.getId(), admin);
+		AtomicInteger tries = new AtomicInteger();
+		UserAdministration.whileLocked = () -> {
+			if (tries.incrementAndGet() == 1)
+				loseTheWrite();
+		};
+
+		assertEquals(new UserAdministration.Deleted("carol", 0, 0),
+				service.delete(carol.getId(), "carol", null, admin));
+
+		assertEquals(2, tries.get());
+		assertFalse(service.isPerson(carol.getId(), admin));
+		assertEquals(List.of("user.disabled", "user.deleted"), actions("user"));
+	}
+
+	/** A delete that keeps losing its write stops after DELETE_TRIES tries, and nothing changes */
+	@Test
+	public void testADeleteThatKeepsLosingItsWriteStops() throws Exception {
+		User carol = fx.user("carol");
+		service.disable(carol.getId(), admin);
+		AtomicInteger tries = new AtomicInteger();
+		UserAdministration.whileLocked = () -> {
+			tries.incrementAndGet();
+			loseTheWrite();
+		};
+
+		// A PersistenceException, or the commit's own failure where Spring sees the mark first
+		Exception e = assertThrows(Exception.class, () -> service.delete(carol.getId(), "carol", null, admin));
+		assertTrue(e.toString(), e instanceof PersistenceException || UserAdministration.overtaken(e));
+
+		assertEquals(UserAdministration.DELETE_TRIES, tries.get());
+		assertTrue(service.isPerson(carol.getId(), admin));
+		assertEquals(List.of("user.disabled"), actions("user"));
+	}
+
+	/** A refusal, and a failure no other write caused, are passed on after one try */
+	@Test
+	public void testAFailureNoWriteOvertookIsntTriedAgain() throws Exception {
+		User carol = fx.user("carol");
+		service.disable(carol.getId(), admin);
+		AtomicInteger tries = new AtomicInteger();
+		UserAdministration.whileLocked = () -> {
+			tries.incrementAndGet();
+			sneak(new HealdanRuleException("Refused here."));
+		};
+		HealdanRuleException refused = assertThrows(HealdanRuleException.class,
+				() -> service.delete(carol.getId(), "carol", null, admin));
+		assertEquals("Refused here.", refused.getMessage());
+		assertEquals(1, tries.get());
+
+		tries.set(0);
+		UserAdministration.whileLocked = () -> {
+			tries.incrementAndGet();
+			throw new IllegalStateException("Broken here.");
+		};
+		assertThrows(IllegalStateException.class, () -> service.delete(carol.getId(), "carol", null, admin));
+		assertEquals(1, tries.get());
+		assertTrue(service.isPerson(carol.getId(), admin));
+	}
+
+	/** Throws a checked exception where a Runnable can't declare one, as a refusal from inside the change is */
+	@SuppressWarnings("unchecked")
+	private static <T extends Throwable> void sneak(Throwable failure) throws T {
+		throw (T) failure;
+	}
+
+	/** Marks the transaction to roll back at its commit, without a word, as a swallowed flush failure does */
+	private static void loseTheWrite() {
+		((SessionFactory) Context.get("sessionFactory")).getCurrentSession().getTransaction().markRollbackOnly();
+	}
+
+	/** An account LogicalDOC's delete couldn't rename <username>.<id> is refused, on its page too */
+	@Test
+	public void testAUsernameTheDeleteCantRenameIsRefused() throws Exception {
+		User carol = fx.user("carol");
+		service.disable(carol.getId(), admin);
+		User taken = fx.user("carol." + carol.getId());
+
+		HealdanRuleException e = assertThrows(HealdanRuleException.class,
+				() -> service.delete(carol.getId(), "carol", null, admin));
+		String sentence = UserAdministration.DELETE_NAME_TAKEN.formatted("carol." + carol.getId());
+		assertEquals(sentence, e.getMessage());
+		assertEquals(sentence, service.person(carol.getId(), admin).refusals().delete());
+		assertTrue(service.isPerson(carol.getId(), admin));
+		assertTrue(service.isPerson(taken.getId(), admin));
+
+		// One too long to take its number, as a provider may make
+		User longer = fx.user("longer");
+		String username = "l".repeat(254);
+		jdbc.update("update ld_user set ld_username = ? where ld_id = ?", username, longer.getId());
+		disableDirectly(longer);
+		e = assertThrows(HealdanRuleException.class, () -> service.delete(longer.getId(), username, null, admin));
+		assertEquals(UserAdministration.DELETE_NAME_TOO_LONG, e.getMessage());
+		assertEquals(UserAdministration.DELETE_NAME_TOO_LONG,
+				service.person(longer.getId(), admin).refusals().delete());
+	}
+
+	/**
+	 * The username leaves both alerts' recipients, so the next account given it gets neither, and the record says so;
+	 * an immutable document they held stays immutable, and the page counts their locks
+	 */
+	@Test
+	public void testDeleteTakesTheUsernameOffTheAlertsAndKeepsImmutability() throws Exception {
+		Folder store = fx.store("Client Work");
+		User carol = fx.user("carol");
+		Matter matter = fx.matter(fx.client(1001, "Ashcombe"), 1, "Charter", store, "Documents");
+		Folder documents = FolderDAO.get().findByName(FolderDAO.get().findById(matter.getFolderId()), "Documents",
+				Tenant.DEFAULT_ID, true).get(0);
+		Document brief = fx.upload(documents, "brief.docx", "one", admin);
+		awaitVersionSaves();
+		DocumentHistory lock = fx.documentHistory(carol);
+		lock.setEvent(DocumentEvent.LOCKED);
+		DocumentManager.get().lock(brief.getId(), DocumentStatus.LOCKED, lock);
+		jdbc.update("update ld_document set ld_immutable = 1 where ld_id = ?", brief.getId());
+		DocumentDAO.get().evict(brief.getId());
+		HealdanSettings.get().set("signin.adminAlert.recipients", "admin,Carol,dave");
+		config().setProperty(UserAdministration.THROTTLE_ALERT_RECIPIENTS, "admin, carol");
+		service.disable(carol.getId(), admin);
+		assertEquals(1, service.person(carol.getId(), admin).locked());
+		assertEquals(0, service.person(carol.getId(), admin).checkedOut());
+
+		service.delete(carol.getId(), "carol", null, admin);
+
+		assertEquals(List.of("admin", "dave"), SignInProviders.get().adminAlertRecipients());
+		assertEquals("admin", config().getProperty(UserAdministration.THROTTLE_ALERT_RECIPIENTS));
+		Document now = DocumentDAO.get().findById(brief.getId());
+		assertEquals(DocumentStatus.UNLOCKED, now.getStatus());
+		assertTrue(now.isImmutable());
+		String record = events("user").get(1);
+		assertTrue(record, record.contains(
+				"\"adminAlertRecipients\":{\"before\":\"admin, Carol, dave\",\"after\":\"admin, dave\"}"));
+		assertTrue(record,
+				record.contains("\"throttleAlertRecipients\":{\"before\":\"admin, carol\",\"after\":\"admin\"}"));
+
+		// A list without them is left as it is
+		assertNull(UserAdministration.withoutRecipient("admin,dave", "carol"));
+		assertNull(UserAdministration.withoutRecipient(null, "carol"));
+		assertEquals("", UserAdministration.withoutRecipient(" carol ", "carol"));
 	}
 
 	// The admin group's guards

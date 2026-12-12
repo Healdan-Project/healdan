@@ -11024,7 +11024,7 @@ components:
       additionalProperties: false
       required: [id, username, name, firstName, lastName, email, groups, signsInWith, status, blockedUntil,
         lastSignIn, devices, readOnly, admin, language, timeZone, created, passwordChanged, mustChangePassword,
-        checkedOut, mattersOwned, refusals]
+        checkedOut, locked, mattersOwned, refusals]
       properties:
         id:
           type: integer
@@ -11112,6 +11112,13 @@ components:
           description: |
             How many documents they have checked out, as
             `GET /v1/admin/users/{id}/checkouts` lists them
+        locked:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many live documents they have locked, not checked out, which
+            Delete releases with their check-outs
         mattersOwned:
           type: integer
           format: int64

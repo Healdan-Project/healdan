@@ -468,6 +468,64 @@ final class PeopleReads {
 	}
 
 	/**
+	 * @param userId an account
+	 * @return whether the Admin app's record has its delete, which Delete writes in its transaction
+	 */
+	boolean deleteRecorded(long userId) {
+		Integer count = jdbc.queryForObject("""
+				select count(*) from hd_admin_event
+				 where hd_targetkind = :kind and hd_targetid = :id and hd_action = 'user.deleted'""",
+				new MapSqlParameterSource("kind", UserAdministration.USER).addValue("id", userId), Integer.class);
+		return count != null && count > 0;
+	}
+
+	/**
+	 * @param username a username
+	 * @return whether an account, live or deleted, has it exactly, as LogicalDOC's unique index on it compares
+	 */
+	boolean usernameExists(String username) {
+		Integer count = jdbc.queryForObject("select count(*) from ld_user where ld_username = :name",
+				new MapSqlParameterSource("name", username), Integer.class);
+		return count != null && count > 0;
+	}
+
+	/**
+	 * @param docIds documents
+	 * @return those of them that are immutable, by id
+	 */
+	List<Long> immutable(List<Long> docIds) {
+		if (docIds.isEmpty())
+			return List.of();
+		return jdbc.queryForList(
+				"select ld_id from ld_document where ld_id in (:ids) and ld_immutable = 1 order by ld_id",
+				new MapSqlParameterSource("ids", docIds), Long.class);
+	}
+
+	/**
+	 * Makes the documents immutable again, in the caller's transaction, by JDBC: no history, version or listener, as
+	 * nothing changed them but a release, which LogicalDOC makes editable for an administrator; the caller evicts them
+	 *
+	 * @param docIds documents
+	 */
+	void makeImmutable(List<Long> docIds) {
+		if (!docIds.isEmpty())
+			jdbc.update("update ld_document set ld_immutable = 1 where ld_id in (:ids)",
+					new MapSqlParameterSource("ids", docIds));
+	}
+
+	/**
+	 * @param userId a person
+	 * @return how many live documents they have locked, not checked out
+	 */
+	int lockedDocuments(long userId) {
+		Integer count = jdbc.queryForObject(
+				"select count(*) from ld_document where ld_deleted = 0 and ld_lockuserid = :id and ld_status = :locked",
+				new MapSqlParameterSource("id", userId).addValue("locked", DocumentStatus.LOCKED.ordinal()),
+				Integer.class);
+		return count != null ? count : 0;
+	}
+
+	/**
 	 * @param userId a person
 	 * @return the live documents they hold, checked out or locked, by id
 	 */

@@ -685,6 +685,15 @@ describe("A person's Delete (issue #340)", () => {
     expect(described(one)).toEqual([WARNING, 'Their 1 check-out is released. Changes not yet saved back to Healdan are lost.', 'Their 1 matter needs a new owner.'])
   })
 
+  it('says the documents they only locked are released too, in a line of their own', async () => {
+    const { dialog, view } = await openDelete({ checkedOut: 1, locked: 2 })
+    expect(described(dialog)).toEqual([WARNING, 'Their 1 check-out is released. Changes not yet saved back to Healdan are lost.', 'Their 2 locked documents are released.'])
+    view.unmount()
+
+    const one = (await openDelete({ locked: 1 })).dialog
+    expect(described(one)).toEqual([WARNING, 'Their 1 locked document is released.'])
+  })
+
   it('says a provider that still lets them sign in makes them a new account, for someone who signs in through one', async () => {
     const { view } = await openPerson(helenRow.id, { 'GET /v1/admin/users/5': userOf({ ...helenRow, status: 'disabled', devices: 0 }) })
     await userEvent.click(action('Delete…')!)
@@ -817,6 +826,31 @@ describe("A person's Delete (issue #340)", () => {
     // Nothing else is said above the buttons
     expect(within(dialog).queryByRole('alert')).toBeNull()
     expect(screen.getByRole('alertdialog', { name: 'Delete Sally Oldham?' })).toBe(dialog)
+  })
+
+  it('asks for a new owner when the server says they own a matter the page didn\'t know of, and reads their page again', async () => {
+    const sent: unknown[] = []
+    const { api, dialog } = await openDelete({}, {
+      'POST /v1/admin/users/8/delete': ({ body }: Sent) => {
+        sent.push(body)
+        if (sent.length === 1) throw new ApiError(422, 'validation', 'x', { status: 422, code: 'validation', fields: [{ field: 'newOwnerId', code: 'required' }] })
+        return undefined
+      },
+    })
+    const asked = api.callsTo('GET /v1/admin/users/8').length
+    await userEvent.type(confirmBox(dialog), 'sally.old')
+    await userEvent.click(deleteButton(dialog))
+    const owner = await within(dialog).findByRole('combobox', { name: 'New Owner' })
+    expect(owner.getAttribute('aria-invalid')).toBe('true')
+    expect(described(dialog)).toContain('Their 1 matter needs a new owner.')
+    // Said beside the field, not above the buttons
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(isDisabled(deleteButton(dialog))).toBe(true)
+    await waitFor(() => expect(api.callsTo('GET /v1/admin/users/8').length).toBeGreaterThan(asked))
+    await chooseSam(dialog)
+    await userEvent.click(deleteButton(dialog))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]).toEqual({ username: 'sally.old', newOwnerId: 10 } satisfies A['UserDeletion'])
   })
 
   it("keeps the dialog open with the rule's sentence, and what was typed and chosen, when it's refused", async () => {

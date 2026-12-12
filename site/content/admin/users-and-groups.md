@@ -338,7 +338,8 @@ It asks first, "Delete John Smith?", saying that it can't be undone, that the ac
 free for someone else, and that what they filed and did keeps their name. Then, where they apply:
 
 - **Their check-outs are released,** as [Release](#what-they-hold) does, and what they haven't saved back to Healdan
-  is lost. Documents they've only locked are released too.
+  is lost. **Documents they've only locked** are released too, with a line of their own. An immutable document stays
+  immutable, which an administrator's **Release** wouldn't keep.
 - **Their matters need a new owner:** choose an enabled person, who becomes the owner of every live matter they own,
   with the permissions on its workspace an owner has, as **Edit** on a matter's page gives them. A matter in the Trash
   keeps them as its owner: give it a new one with **Edit** once it's restored.
@@ -353,14 +354,19 @@ none of it:
 - deletes the account, which leaves the Users list and every group, its personal group with it, and frees its
   username at once; the LogicalDOC API keys it made stop working;
 - revokes its devices' sign-ins, voids any password reset link it was sent, closes its link to a sign-in provider, and
-  clears the wrong passwords counted against its username, so the next account to have it doesn't start blocked.
+  clears the wrong passwords counted against its username, so the next account to have it doesn't start blocked;
+- takes its username off the alerts' recipients, the [Sign-In](../sign-in/) page's admin sign-in alert and the
+  sign-in throttle's `throttle.alert.recipients`, so the next account to have it doesn't get them. If they were the
+  admin sign-in alert's only recipient, name another there.
 
 Then the app goes back to the Users list. What they did keeps their name: their documents, versions and history, and
 their rows in the [Audit Trail](../monitoring/audit-trail/), whose **Person** filter still finds them, marked
 **Deleted**, under the username they had. Someone given the username later has an account of their own, and nothing
 of the first person's is theirs.
 
-Delete is refused for an account that isn't disabled, for the `admin` account and for your own. A matter the new
+Delete is refused for an account that isn't disabled, for the `admin` account and for your own, and for an account
+LogicalDOC's delete couldn't rename `<username>.<number>`: a username too long to take its number, or one whose new
+name another account has. Leave such an account disabled. A matter the new
 owner can't own, as they can't read its Store, is refused by its number and name, and nothing changes: choose someone
 else, or give that matter another owner on its page first.
 
@@ -381,7 +387,8 @@ So that someone can always administer Healdan, Healdan refuses, each with a sent
 It also refuses:
 
 - **changing a system account,** such as `_system`;
-- **deleting an account that isn't disabled,** the `admin` account or your own: see [Delete](#delete);
+- **deleting an account that isn't disabled,** the `admin` account, your own, or one whose username a delete can't
+  rename: see [Delete](#delete);
 - **a password for an account that signs in through a provider,** and **resetting your own password** here;
 - **taking anyone out of Everyone,** which every account but a read-only one is always in;
 - **taking a read-only account out of `guest`, or adding it to any other group;**
@@ -535,7 +542,8 @@ Healdan records each change made here, with who made it, when and from where:
 - **a person** added, with every detail set and their groups; edited, with each detail before and after; disabled;
   enabled; given a temporary password, with whether it was emailed, but never the password; signed out everywhere,
   with how many sessions and devices; deleted, with the username they had, who was given their matters and how many,
-  and how many documents were released, each matter's new owner recorded as an Edit's is; their sign-in block
+  and how many documents were released, and the alerts' recipients they were taken off, each matter's new owner
+  recorded as an Edit's is; their sign-in block
   cleared; their groups changed, before and after; one of
   their devices revoked, by its name; and unlinked from their sign-in provider, a row the provider's **Activity** tab
   shows too;
