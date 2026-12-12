@@ -2,8 +2,9 @@
    SPDX-License-Identifier: LGPL-3.0-only */
 
 /* A plain <table> (PlainTable.tsx): a short list drawn whole, a line under each row, its headings small and secondary.
-   Each rule for its cells is one class and one element, so a place's own rules for its table (`.table .name`,
-   `.table tbody td`) outweigh them wherever its stylesheet comes. */
+   Each rule for its cells is one class and one element (a heading's `thead` inside `:where()`, which adds nothing), so a
+   place's own rules for its table (`.table th`, `.table .name`, `.table tbody td`) outweigh them wherever its stylesheet
+   comes. */
 .plainTable {
   width: 100%;
   border-collapse: collapse;
@@ -18,7 +19,7 @@
   vertical-align: middle;
 }
 
-.plainTable thead th {
+.plainTable :where(thead) th {
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);
   font-weight: var(--hd-weight-bold);
@@ -43,7 +44,7 @@
 }
 
 /* Headings in medium weight, not bold */
-.plainTableMediumHeadings thead th {
+.plainTableMediumHeadings :where(thead) th {
   font-weight: var(--hd-weight-medium);
 }
 

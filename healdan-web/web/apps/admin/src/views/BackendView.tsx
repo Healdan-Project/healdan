@@ -6,7 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, formatList, formatSize, Icon, PageHead, StatusDot, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatList, formatSize, Icon, PageHead, StatusDot, toast } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
@@ -196,11 +196,11 @@ function RemoveKept({ backend, onClose }: { backend: A['Backend']; onClose: () =
             {backend.storesInTrash.length > 0 && <Names lead={plural('admin.removeBackend.storesInTrash', backend.storesInTrash.length)} names={backend.storesInTrash} />}
             {backend.inUse && <p className={styles.line}>{t('admin.removeBackend.inUse')}</p>}
           </div>
-          <div className={clientStyles.buttons}>
+          <DialogButtons>
             <Button variant="default" onPress={close}>
               {t('admin.removeBackend.close')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

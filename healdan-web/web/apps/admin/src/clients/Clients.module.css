@@ -116,11 +116,3 @@
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);
 }
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--hd-space-3);
-  margin-top: var(--hd-space-2);
-}

@@ -250,14 +250,14 @@ export function PropertyDialog({ property, onClose, onRemove }: PropertyDialogPr
           </p>
           {!said && <Refusal failure={failure} />}
           <DialogButtons>
+            <Button onPress={close} isDisabled={busy}>
+              {t('common.cancel')}
+            </Button>
             {editing && !property.held && onRemove !== undefined && (
               <Button variant="danger" isDisabled={busy} onPress={onRemove}>
                 {t('admin.settings.properties.property.remove')}
               </Button>
             )}
-            <Button onPress={close} isDisabled={busy}>
-              {t('common.cancel')}
-            </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {editing ? t('admin.settings.properties.property.save') : t('admin.settings.properties.custom.add')}
             </Button>

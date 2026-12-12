@@ -127,7 +127,7 @@ function WebRelease({ documents, onConfirm, onCancel }: ConfirmReleaseProps) {
   )
 }
 
-/** The red button, which counts every document released, then Cancel, which has the focus */
+/** Cancel, which has the focus, then the red button, which counts every document released (every dialog's order) */
 function ReleaseButtons({ count, close, onConfirm }: { count: number; close: () => void; onConfirm: () => void }) {
   return (
     <DialogButtons>

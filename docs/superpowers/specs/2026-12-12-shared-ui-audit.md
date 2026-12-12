@@ -121,15 +121,15 @@ action last, to the right (`justify-content: flex-end`). The User app's other di
 **Decided (owner, 2026-12-12):** Cancel first and the action last, to the right, in every app. The User app's confirm
 dialogs change when `DialogButtons` comes (§5, step 3).
 
+### 6.2 The left pane's pick mode
+
+#382 proposed a pick mode for the User app's left pane sections, for choosing where to save. The User app's Move and Copy
+picker (§3.2) already is a place picker, and may be the better base for the helper's Save. Either way it waits for the
+helper's Save page to be confirmed (#383).
+
 ### 6.3 A refusal's red
 
 A refusal line was three reds: `--hd-required` (the Admin app and Change Password), `--hd-danger-text` (the User app's
 details and access dialogs) and `--hd-theirs` (its devices dialog). A shared `Notice` needs one.
 
 **Decided (owner, 2026-12-12):** `--hd-danger-text`, the token meant for errors, in every app.
-
-### 6.2 The left pane's pick mode
-
-#382 proposed a pick mode for the User app's left pane sections, for choosing where to save. The User app's Move and Copy
-picker (§3.2) already is a place picker, and may be the better base for the helper's Save. Either way it waits for the
-helper's Save page to be confirmed (#383).

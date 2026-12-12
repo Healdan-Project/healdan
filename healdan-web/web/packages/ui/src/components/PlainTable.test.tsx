@@ -106,13 +106,16 @@ describe('PlainTable', () => {
     expect(screen.getByRole('table').className).toMatch(/\bplainTableAnywhere\b/)
   })
 
-  // A place's `.table .name` or `.table tbody td` must win wherever its stylesheet comes, so no shared rule for the cells
-  // weighs more than one class
+  // A place's `.table th`, `.table .name` or `.table tbody td` must win wherever its stylesheet comes, so no shared rule for
+  // the cells weighs more than one class and one element (what's inside `:where()` weighs nothing)
   it("lets a place's own rules for its cells outweigh the shared ones", () => {
     for (const [, selector] of tableCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^}]*\}/g)) {
       for (const one of selector!.split(',')) {
         if (!/\b(th|td)\b/.test(one) || /^\s*\.plainTableBoxFramed/.test(one)) continue
-        expect([one.trim(), (one.match(/\.[\w-]+|:[\w-]+/g) ?? []).length]).toEqual([one.trim(), 1])
+        const weighed = one.replace(/:where\([^)]*\)/g, ' ')
+        const classes = (weighed.match(/\.[\w-]+|:[\w-]+/g) ?? []).length
+        const elements = (weighed.match(/(?:^|[\s>+~])[a-z][\w-]*/g) ?? []).length
+        expect([one.trim(), classes, elements]).toEqual([one.trim(), 1, 1])
       }
     }
   })

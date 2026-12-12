@@ -3,7 +3,7 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { Button, CheckField, DatePicker, SelectField, t, TextField } from '@healdan/ui'
+import { Button, CheckField, DatePicker, DialogButtons, SelectField, t, TextField } from '@healdan/ui'
 import { textOf } from './Properties'
 import { UserField } from './UserField'
 import styles from './details.module.css'
@@ -68,6 +68,8 @@ export interface FieldsFormProps {
   onCancel: () => void
   /** True while something outside the form is working */
   busy?: boolean
+  /** Drawn in a dialog: its buttons are the dialog's, Cancel first and the action last, at the right (`DialogButtons`) */
+  inDialog?: boolean
 }
 
 /**
@@ -78,7 +80,7 @@ export interface FieldsFormProps {
  * property follows its folder again. Submit hands over only what changed, and a number field that isn't a number is an
  * error to fix, not a value to clear.
  */
-export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, onCancel, busy = false }: FieldsFormProps) {
+export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, onCancel, busy = false, inDialog = false }: FieldsFormProps) {
   // What the form opened with: Submit compares with it, not with the live list, which a refetch can change under the form
   // (after a check-out, or on returning to the window) and which would then send a value the person never touched
   const [opened] = useState(fields)
@@ -221,14 +223,25 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
           </div>
         )
       })}
-      <div className={styles.formActions}>
-        <Button type="submit" variant="default" isDisabled={isBusy}>
-          {submitLabel}
-        </Button>
-        <Button isDisabled={isBusy} onPress={onCancel}>
-          {t('details.cancel')}
-        </Button>
-      </div>
+      {inDialog ? (
+        <DialogButtons>
+          <Button isDisabled={isBusy} onPress={onCancel}>
+            {t('details.cancel')}
+          </Button>
+          <Button type="submit" variant="default" isDisabled={isBusy}>
+            {submitLabel}
+          </Button>
+        </DialogButtons>
+      ) : (
+        <div className={styles.formActions}>
+          <Button type="submit" variant="default" isDisabled={isBusy}>
+            {submitLabel}
+          </Button>
+          <Button isDisabled={isBusy} onPress={onCancel}>
+            {t('details.cancel')}
+          </Button>
+        </div>
+      )}
     </form>
   )
 }
