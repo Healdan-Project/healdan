@@ -567,11 +567,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     manual's [Upgrading](../../install/upgrading/#what-was-already-in-the-trash)), and `trash-system-destroy`.
   - **The setting** is `trash.removedDays` in `hd_setting`, 1 to 365 and 30 by default
     (`HealdanSettings.trashRemovedDays()`), set as **Removed Items Kept** on the Admin app's Settings › Documents.
-  - **The hooks** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) are `folderRestoreScope`,
-    asked at the top of `HibernateFolderDAO.restore`, and `removeFromTrash` and `emptyTrash`, which the Classic
-    Interface's RPC services asked first until its removal returned them to upstream's (the removal spec §6.2), so
-    nothing calls those two now. Each has a default that keeps LogicalDOC's own SQL, so a build without
-    `healdan-core` behaves as before. `HealdanTreeChecks.movedTrees` checks Move on every live folder and document of
+  - **The hook** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) is `folderRestoreScope`,
+    asked at the top of `HibernateFolderDAO.restore`. Its default keeps LogicalDOC's own SQL, so a build without
+    `healdan-core` behaves as before. Two more, `removeFromTrash` and `emptyTrash`, served the Classic Interface's
+    RPC services and went after its removal. `HealdanTreeChecks.movedTrees` checks Move on every live folder and document of
     a moved tree; the Classic Interface's moves reached it through the webapp's `HealdanRpcChecks`, deleted with the
     removal, and WebDAV's and CMIS's through `RulesFolderListener`. The build leaves the web services, WebDAV and CMIS out now (see [WebDAV, CMIS and the Web
     Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only in source that nothing
