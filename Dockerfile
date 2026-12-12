@@ -29,7 +29,7 @@ COPY --exclude=docker --exclude=Dockerfile --exclude=.dockerignore --exclude=.gi
 # Give transient HTTP failures two retries. Maven Resolver skips a retry if the delay would exceed five seconds,
 # including when a repository sends a long Retry-After header (#302).
 # docker/maven-build.sh runs the install as three Mavens, so that healdan-web's Node build, the web apps, runs beside
-# the other modules, not after them: about a minute less in CI.
+# the other modules, not after them: about 50 seconds less (its comments give the timings).
 RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
     --mount=type=cache,target=/root/.npm \
     --mount=type=secret,id=build_ca \

@@ -1,7 +1,7 @@
 name: Build LogicalDOC (Maven)
 
-# Compiles every module and runs the Healdan tests. It leaves the GWT compile and the WAR to the Docker image CI
-# (docker-image.yml), which builds both on every pull request and whose Test checks master also requires.
+# Compiles every module and runs the Healdan tests. It leaves the WAR to the Docker image CI (docker-image.yml), which
+# builds it on every pull request and whose Test checks master also requires.
 #
 # The checks job runs the quick checks and plans the test shards. Each shard is a job that compiles the modules and runs
 # its share of the tests, side by side with the others. The build job, the check master's ruleset requires, passes when
@@ -295,25 +295,23 @@ jobs:
           mkdir -p ~/.m2
           cp docker/maven-settings.xml ~/.m2/settings.xml
 
-      # Every module but the WAR, and the GUI's Java without its GWT compile (healdan-core needs the GUI's classes).
-      # The Docker image CI runs both, and they're most of a full build's time. The antrun skip goes with the GWT one:
-      # the GUI's package step edits files the GWT compile writes, and the other modules' antrun steps only finish
-      # the plugin zips the WAR unpacks. The tests need neither the javadoc jars nor the plugin zips, which the Docker
-      # image CI also builds.
-      - name: Maven install (all modules but the WAR, without the GWT compile)
+      # Every module but the WAR, which the Docker image CI builds. No build runs the GUI's GWT compile (the root POM
+      # turns it off) or its antrun step (the GUI's POM), and no other module here has an antrun step. The tests need
+      # neither the javadoc and source jars nor the plugin zips, which only the WAR takes in, so they're skipped too.
+      - name: Maven install (all modules but the WAR)
         run: >-
-          mvn -B -ntp -itr ${MAVEN_METADATA:+"$MAVEN_METADATA"} -DskipTests -Dgwt.skipCompilation=true -Dmaven.antrun.skip=true -Dmaven.javadoc.skip=true
+          mvn -B -ntp -itr ${MAVEN_METADATA:+"$MAVEN_METADATA"} -DskipTests -Dmaven.javadoc.skip=true
           -Dhealdan.web.skip=true -Dassembly.skipAssembly=true -Dmaven.source.skip=true -pl '!logicaldoc-webapp' install
 
       # Each module gets the whole -Dtest list and runs the classes it has. -fae runs every module's tests even when
-      # one module's fail. logicaldoc-gui's tests don't need the GWT compile, which its compile phase would run.
+      # one module's fail.
       - name: Test
         env:
           MODULES: ${{ matrix.modules }}
           TESTS: ${{ matrix.tests }}
         run: |
           touch ~/logicaldoc-dev.properties
-          mvn -B -ntp -itr ${MAVEN_METADATA:+"$MAVEN_METADATA"} -fae -pl "$MODULES" test -Dgwt.skipCompilation=true -Dmaven.antrun.skip=true -Dhealdan.web.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest="$TESTS"
+          mvn -B -ntp -itr ${MAVEN_METADATA:+"$MAVEN_METADATA"} -fae -pl "$MODULES" test -Dhealdan.web.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest="$TESTS"
 
       - name: Record test times
         run: python3 .github/scripts/test-shards.py times ./*/target/surefire-reports > test-times-${{ matrix.shard }}.txt

@@ -63,22 +63,19 @@ healdan_maven_cache=$(mktemp -d)
 mvn -B -itr -s docker/maven-settings.xml -Dmaven.repo.local="$healdan_maven_cache" -DskipTests install
 ```
 
-## Skipping the GWT Compile
+## The Classic Interface's Module
 
-`logicaldoc-gui` runs a GWT compile for each GWT module (frontend, login and setup), which is slow. When you
-aren't changing the UI, skip it with `-Dgwt.skipCompilation=true`. The module's Java still compiles. Healdan's
-modules don't need it.
+`logicaldoc-gui` is LogicalDOC's Classic Interface, which Healdan no longer ships. It stays in the build, so that
+merges from upstream don't conflict, and its Java still compiles, but no build runs its GWT compile or its package
+step: the root POM sets `gwt.skipCompilation`, and the module's own POM `maven.antrun.skip`. Nothing of it reaches
+the WAR, and Healdan's modules don't use it.
 
-- Up to `test`, that's enough.
-- For `package` or `install`, also add `-Dmaven.antrun.skip=true` and `-pl '!logicaldoc-webapp'`, as CI's
-  `build` check does. The GUI's antrun step fails without the GWT output, and skipping it leaves every plugin zip
-  unfinished, so a WAR built from them is broken.
-- After changing `logicaldoc-core` or `logicaldoc-webapp`, re-install that module before running
-  `healdan-core`'s, `healdan-api`'s, `healdan-storage`'s or `healdan-web`'s tests:
+After changing `logicaldoc-core` or `logicaldoc-webapp`, re-install that module before running `healdan-core`'s,
+`healdan-api`'s, `healdan-storage`'s or `healdan-web`'s tests:
 
-  ```bash
-  mvn -pl logicaldoc-core -DskipTests install
-  ```
+```bash
+mvn -pl logicaldoc-core -DskipTests install
+```
 
 ## The Web Apps
 
@@ -94,13 +91,12 @@ of your own: `frontend-maven-plugin` downloads the Node version that `healdan-we
 - **`-Dhealdan.web.skip=true`** skips all of that. The jar then holds none of the three, and `/app/` and `/signin/`
   answer `503`, as `/admin/` does an administrator. Use it when you aren't working on the apps, as CI's `build` check does.
 - **The Docker image's build** runs Maven through `docker/maven-build.sh`, which builds the apps beside the other
-  modules, not after the GWT compile: a Maven of their own runs `healdan-web`'s three `frontend-maven-plugin`
+  modules, not after them: a Maven of their own runs `healdan-web`'s three `frontend-maven-plugin`
   executions, by their ids in `healdan-web/pom.xml` (`install-node-and-npm`, `npm-ci` and `npm-run-build`), while a
   second installs every module but `healdan-web` and `logicaldoc-webapp`, then a third builds those two with
-  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. That saved about a minute in CI. The script
-  first checks the POM has exactly those three executions, so one added or renamed there fails the image's build. On a
-  machine with less than 12 GB of memory it runs the apps' build first, on its own, as beside the GWT compile it could
-  run out.
+  `-Dhealdan.web.skip=true`, the jar taking the apps the first built. That saves about 50 seconds of three minutes on
+  a 12-core Mac. The script first checks the POM has exactly those three executions, so one added or renamed there
+  fails the image's build.
 - **`npm ci --ignore-scripts`** installs the packages exactly as the lockfile records them, and runs none of their
   install scripts. The build tools' binaries come from platform packages, so nothing needs a script. The
   workspace's `.npmrc` sets `ignore-scripts` and `save-exact`, so your own `npm install` runs none either and pins
