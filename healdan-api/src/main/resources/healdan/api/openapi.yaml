@@ -1526,8 +1526,10 @@ paths:
         old web page records it, once per 30 seconds.
 
         A document protected by a password is always `403 forbidden`. Healdan
-        no longer protects documents with a password: an administrator
-        removes one. A document whose file is
+        no longer protects documents with a password and took every one off,
+        so this is only a document that still has one, such as one restored
+        from an older backup: nothing in Healdan opens it or takes its
+        password off. A document whose file is
         missing from storage is `500 server-error`, as is one that exists
         but can't be read.
 
@@ -1957,7 +1959,8 @@ paths:
         2. `404 not-found` for a document the caller can't read.
         3. `403 forbidden` without the Write permission, and for a document
            protected by a password, which is always refused. Healdan no longer
-           protects documents with a password: an administrator removes one.
+           protects documents with a password, and nothing in Healdan takes
+           one off.
         4. `409 held-elsewhere` when the caller has it checked out on another
            device, without `move: true`, with the `hold` and `lastSaved`.
         5. `409 checked-out` when someone else has it checked out, with or
@@ -2108,7 +2111,8 @@ paths:
            numbers it once the save's version is deleted.
         4. `403 forbidden` without the Write permission, and for a document
            protected by a password, which is always refused. Healdan no longer
-           protects documents with a password: an administrator removes one.
+           protects documents with a password, and nothing in Healdan takes
+           one off.
         5. `409 checked-out` when someone else has it checked out,
            administrators included: nobody saves over another person's open
            edit. An administrator releases the hold first
@@ -2477,7 +2481,8 @@ paths:
         1. `404 not-found` for a document the caller can't read.
         2. `403 forbidden` without the Write permission, and for a document
            protected by a password, which is always refused. Healdan no longer
-           protects documents with a password: an administrator removes one.
+           protects documents with a password, and nothing in Healdan takes
+           one off.
         3. `409 checked-out` when someone else has it checked out, and
            `409 locked` when it's locked with the web page's Lock action, by
            anyone, the caller included. Both add the `hold`.

@@ -204,8 +204,9 @@ check "setup: they answer 404 on the admin's web session" gone_all "web session"
 check "setup: they answer 404 to the admin's ldoc-sid" gone_all "ldoc-sid" -H "Cookie: ldoc-sid=$admin_sid"
 
 # An old anonymous link signs no one in: Healdan turns CE's anonymous sign-in off at every start (healdan-core's
-# FixedSettings), so CE's security sends the link to sign in like any other, and LogicalDOC's page sends it on to
-# Healdan's. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
+# FixedSettings), so CE's AnonymousLoginFilter, in Spring Security's chain on every path, signs no one in, and
+# LoginLandingFilter sends LogicalDOC's sign-in page on to Healdan's. It asks /login.jsp, not /frontend.jsp, whose
+# link GoneServicesFilter sends to /app/ before Spring Security's chain sees it. Followed to its end with a cookie jar of its own, with which the API, as the User app asks it, then finds
 # no one signed in. (CE's anonymous sign-in would keep its session in the HTTP session, not in an ldoc-sid cookie, so
 # the jar's cookies alone couldn't tell.) A regression guard only: the smoke stack never turns anonymous sign-in on
 # (CE's default is off, with no anonymous user), so this passes without FixedSettings too. What proves FixedSettings
@@ -215,7 +216,7 @@ anonymous_link() {
   local jar=$WORK/anonymous.jar url code
   : >"$jar"
   url=$(curl -s -L --max-redirs 10 --max-time 30 -c "$jar" -b "$jar" -o /dev/null -w '%{url_effective}' \
-    "$BASE/frontend.jsp?anonymous=login") || true
+    "$BASE/login.jsp?anonymous=login") || true
   case $url in
     "$BASE/signin/"*) ;;
     *) echo "  it ended at ${url:-nothing}, not $BASE/signin/"; return 1 ;;
@@ -224,7 +225,7 @@ anonymous_link() {
     -H 'X-Healdan-Client: web' "$BASE/api/v1/me") || code=000
   [ "$code" = 401 ] || { echo "  GET /api/v1/me with its cookies: HTTP $code, expected 401"; return 1; }
 }
-check "setup: /frontend.jsp?anonymous=login signed out ends at /signin/ with no session" anonymous_link
+check "setup: /login.jsp?anonymous=login signed out ends at /signin/ with no session" anonymous_link
 
 # Each step is a function, so that `check` reports it as one line. They run in the current shell and share state.
 JSON=(-H 'Content-Type: application/json')

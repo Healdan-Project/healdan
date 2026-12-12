@@ -544,7 +544,7 @@ export const enUS = {
   'copy.noWrite': "You don't have permission to add documents there.",
   'copy.noAdd': "You don't have permission to add folders there.",
   'copy.noDownload': "You don't have permission to download it, so it can't be copied.",
-  'copy.protected': "It's protected by a password, which Healdan doesn't open. Ask an administrator to remove it.",
+  'copy.protected': "It's protected by a password, which Healdan doesn't open.",
   'copy.adminsOnlyInto': "Only administrators can copy folders into a {matterLower}'s top level.",
   // Too many documents, or too many folders, in the tree: one sentence true of both
   'copy.tooLarge': 'That folder holds too much to copy at once. Copy the folders inside it one at a time.',

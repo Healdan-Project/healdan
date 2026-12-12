@@ -583,10 +583,12 @@ public class DocumentResource {
 	 * The refusal's sentence, with the doc #: Healdan no longer gives documents
 	 * a password, and the {@code ClearDocumentPasswordsSeed} step took off,
 	 * once, every one a document had (issue #345), so this is a guard for one
-	 * that still has one
+	 * that still has one, such as one restored from an older backup. Nothing
+	 * in Healdan takes a password off since the Classic Interface went, so it
+	 * sends nobody to an administrator.
 	 */
-	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens. "
-			+ "Ask an administrator to remove it.";
+	static final String PROTECTED = "Document #%d is protected by a password, which Healdan no longer opens, so it "
+			+ "can't be opened here.";
 
 	/**
 	 * The one refusal of a password-protected document, for content,

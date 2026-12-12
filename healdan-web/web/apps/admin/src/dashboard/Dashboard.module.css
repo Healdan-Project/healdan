@@ -206,7 +206,8 @@
   position: relative;
 }
 
-.tile:hover {
+/* Only a tile with a link: the Disk's has none while storage backends are off, so it shows no cue to click */
+.tile:has(.tileLink):hover {
   border-color: var(--hd-field-line);
 }
 

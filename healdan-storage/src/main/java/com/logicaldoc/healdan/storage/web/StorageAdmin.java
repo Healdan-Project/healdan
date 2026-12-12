@@ -1085,13 +1085,12 @@ public class StorageAdmin {
 	}
 
 	/**
-	 * Refuses every write while CE keeps its files in its own store, as every other storage bean then does nothing: the
-	 * tab says storage backends are off
+	 * Refuses every write while CE keeps its files in its own store, as every other storage bean then does nothing, in
+	 * the port's words ({@link StorageAdministrationImpl#OFF}), so no caller is told of a screen
 	 */
 	private void requireOn() throws HealdanRuleException {
 		if (!on.getAsBoolean())
-			throw refuse("Storage backends are off: this server keeps its files in LogicalDOC's own store, so nothing on "
-					+ "the Storage tab can be changed.");
+			throw refuse(StorageAdministrationImpl.OFF);
 	}
 
 	/** Refuses to touch a backend whose add hasn't ended */

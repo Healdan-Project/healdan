@@ -167,7 +167,10 @@ Upstream's Java in `logicaldoc-webapp` is not deleted or excluded: it compiles a
   `/frontend/*` services, the `/data/*.xml` servlets, `/login/*`, `/setup/*`, `/sessions/*`, `/upload`,
   `/uploadresource`, `/thumbnail`, `/convertpdf/*`, `/download-attachment`, `/download-ticket`, `/zip-export`,
   `/stat`, `/log`, `/avatar`, `/legal`, `/dashletcontent`, `/echo`, and the welcome files that name JSPs. Each
-  removal is named in `web.xml`'s existing Healdan comment, as #385 and #397 did.
+  removal is named in `web.xml`'s existing Healdan comment, as #385 and #397 did. It is made in upstream's file,
+  not in the image's rewrite of it (`docker/tools`' `GoneServicesWebXml`), because every WAR the build makes, not
+  only the image's, must name no class it no longer ships. The cost is a conflict when a sync edits those lines,
+  which the `upstream-sync` skill resolves by keeping Healdan's side and sorting each address upstream's adds.
 - `/wk-event` is registered by annotation (`@ServerEndpoint` on `EventEndpoint`), so taking it out of `web.xml`
   isn't enough, and its class loads GUI classes. The builder stops the container deploying it, with the smallest
   edit that survives a sync. `HealdanEventDelivery`, Healdan's hook there, stays until the fourth pull request
