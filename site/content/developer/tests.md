@@ -471,7 +471,11 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   rights to its subfolders logs how many rights it removed.
 - **`ApplicationListenerTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks that an HTTP session that
   never signed in, with no session id or a blank one, ends with no warning. LogicalDOC asked for its upload folder to
-  be cleared at the end of every session, and warned many times a day that a session with no id had none.
+  be cleared at the end of every session, and warned many times a day that a session with no id had none. It also
+  checks that a signed-in session's upload folder is still cleared.
+- **`DownloadServletTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks LogicalDOC's `/download`, which
+  still answers: a person whose only grant is on the document, not its folder, gets the file, and one without
+  Download is refused.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a

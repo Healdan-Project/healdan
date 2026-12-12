@@ -101,7 +101,7 @@ The Dashboard's User and Tags tabs show only with menus `1627` (`Menu.DASHBOARD_
 - **Server entry points.**
   - RPC `WEB/service/SearchServiceImpl`. Its converter map registers only FULLTEXT, FOLDERS and TAGS. `registerConverter` is public static, so a plugin can add more.
   - REST/SOAP `SearchService`: `find`, `findByFilename`, `findFolders(name)`.
-- **Gotcha.** An unregistered search type causes a NullPointerException in `doSearch`. **Fixed in M1** (Task 18, R48): `search`, `save` and `load` fall back to `FulltextOptionsConverter` (`SearchServiceImplTest.testUnregisteredTypeUsesDefaultConverter`).
+- **Gotcha.** An unregistered search type causes a NullPointerException in `doSearch`. **Fixed in M1** (Task 18, R48): `search`, `save` and `load` fall back to `FulltextOptionsConverter` (`SearchServiceImplTest.testUnregisteredTypeUsesDefaultConverter`). **Route gone** since the Classic Interface's removal: its address answers `404`, and the code is upstream's again, the fix and its tests gone with it.
 
 ### 2.2 Folder search
 
@@ -199,7 +199,7 @@ The Dashboard's User and Tags tabs show only with menus `1627` (`Menu.DASHBOARD_
   - `workspaceChecks()`: workspaces can't be moved, and "Default" can't be renamed;
   - `checkIfCanDelete`.
 - **Gated only in the GUI, by 71** (`ContextMenu`, `ItemFactory.newWorkspaceSelector`).
-  - `FolderServiceImpl.create()` re-parents any type-1 folder to the root and creates it, with no feature, admin or ADD-permission check. **Fixed** (§6).
+  - `FolderServiceImpl.create()` re-parents any type-1 folder to the root and creates it, with no feature, admin or ADD-permission check. **Fixed** (§6). **Route gone** since the Classic Interface's removal: its address answers `404`, and the code is upstream's again, the fix and its tests gone with it.
   - SOAP `SoapFolderService.create` accepts type 1 under any parent. The result is malformed, and `findWorkspaces` won't list it. **Fixed in M1** (Task 9): Healdan's structure rules refuse a type-1 folder (a Store) anywhere but directly under the root, and from anyone but an admin, on every route, type changes included (`StructureRulesTest.testOnlyAdminsCreateStores`).
 - **Already there.**
   - `User.defaultWorkspace` (`ld_defworkspace`).

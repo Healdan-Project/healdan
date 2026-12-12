@@ -111,9 +111,11 @@ jobs:
             SessionRenewalTest
             TransactionProxyTemplateTest
             ServletUtilTest#testDownloadDocument
+            DownloadServletTest
             EncrypterTest
             CacheControlFilterTest
             ApplicationListenerTest
+            NotesDataServletTest
             HealdanDocNumberSortTest
             InitializeReadOnlyTest
             SessionManagerThrottleTest
