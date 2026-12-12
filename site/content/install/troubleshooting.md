@@ -241,7 +241,8 @@ the mover waits for the backend instead.
 ## An Email Says Storage Needs Attention
 
 Healdan emails the `admin` group once a day while a file has waited more than 24 hours to reach its Store's backend,
-or a backend has been failing for more than 24 hours. The email says to open the Storage tab: that's the Admin app's
-**Backends**, which shows which backend is failing, and a Store's page in **Storage → Stores** its files
-waiting. Put it right as above, and the emails stop. See
+or a backend has been failing for more than 24 hours. The email says to open **Backends**, under **Storage** in the
+Admin app, which shows which backend is failing; a Store's page in **Storage → Stores** shows its files waiting. If
+an administrator edited its text in an earlier release's Classic Interface, it says what they wrote instead. Put it
+right as above, and the emails stop. See
 [The 24-Hour Alert](../../admin/storage-backends/when-a-backend-fails/#the-24-hour-alert).

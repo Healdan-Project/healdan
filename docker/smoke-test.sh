@@ -568,9 +568,18 @@ check "smoke-storage seed recorded" test \
   "$(db_query "select count(*) from hd_setting where name = 'seed.smoke-storage'")" = 1
 # The image sets store= to HealdanStorage on every start (ConfigPlan.HEALDAN_KEYS), and healdan-storage's seeds run
 # only when it's CE's store. storage-record-original writes Original's marker, into an empty folder on a fresh stack.
-storage_seeds="'seed.storage-settings', 'seed.storage-record-original', 'seed.storage-hide-stores'"
+storage_seeds="'seed.storage-settings', 'seed.storage-record-original', 'seed.storage-hide-stores',
+  'seed.storage-alert-backends-page'"
 check "the storage seeds recorded, so HealdanStorage is CE's store" test \
-  "$(db_query "select count(*) from hd_setting where name in ($storage_seeds)")" = 3
+  "$(db_query "select count(*) from hd_setting where name in ($storage_seeds)")" = 4
+# storage-alert-backends-page put a body naming the Admin app's Backends in place of the one storage-settings wrote
+alert_names_backends() {
+  local body
+  body=$(db_query "select ld_body from ld_messagetemplate where ld_name = 'storage.alert' and ld_language = 'en'") \
+    || return 1
+  grep -qF 'Open Backends, under Storage in the Admin app' <<<"$body" && lacks 'Storage tab' "$body"
+}
+check "the storage alert's email sends the admin to Backends, not the Storage tab" alert_names_backends
 check "Original's marker in its folder" compose exec -T app test -s /opt/logicaldoc/repository/docs/.healdan-backend
 # The settings Healdan fixes at every start (healdan-core's FixedSettings, Admin app Stage 2 spec section 9.3): the
 # plugins' installs switch the web services on again, so the first start sets them, says so once in dms.log and writes
