@@ -23,9 +23,12 @@ import com.logicaldoc.util.CollectionUtil;
 
 /**
  * Healdan: the permission checks on a whole folder tree that CE's calls
- * lacked, shared by the web services and, until the Classic Interface's
- * removal, the GUI's RPCs (M1 plan, R73, R74 and R78; principle 4), with the
- * checks on one folder or document they are built from. A call runs one of
+ * lacked (M1 plan, R73, R74 and R78; principle 4), with the checks on one
+ * folder or document they are built from. Healdan's API and rules call them
+ * ({@code healdan-api}'s {@code FolderChanges}, {@code healdan-core}'s
+ * {@code PermissionRules} and {@code WorkspaceAdmin}); the web services, which
+ * the build leaves out, and the GUI's RPCs, until the Classic Interface's
+ * removal, did too. A call runs one of
  * these before it writes, so a refused call writes nothing.
  * <p>
  * A document's permissions are its effective ones: the entries of its own ACL

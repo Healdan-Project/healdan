@@ -473,6 +473,9 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   with nothing logged about uploads, whether it never signed in (no session id, or a blank one) or did. LogicalDOC
   asked for its upload folder to be cleared at the end of every session, warned many times a day that a session with
   no id had none, and logged a signed-in session's folder, named by its whole id, at debug.
+- **`DownloadServletTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks LogicalDOC's `/download`, which
+  still answers: a person whose only grant is on the document, not its folder, gets the file, and one without
+  Download is refused.
 - **`LogFilesTest`** checks the Server Log over the test `log.xml` (below): the list's order and labels, sizes with the
   rolled-over files, the `_WEB` copies and the empty logs left out, and the main log with no file; a name only ever one
   of the logs'; the newest entries and those before; forward over more than 200, with a level and without, and a

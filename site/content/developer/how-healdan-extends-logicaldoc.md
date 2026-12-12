@@ -1438,7 +1438,8 @@ administrators too, and no setting brings it back (the design is
   that now answer `404`, so they went, with `HealdanRpcChecks`, `HealdanImports`, `HealdanSecrets`,
   `HealdanEventDelivery` and their tests, and a sync no longer meets them. What Healdan keeps there is what still
   runs or builds: the POM, `web.xml`, the Spring, properties and logging files, `ServletUtil`'s download (which
-  `/download` and `/display` serve), `NotesDataServlet` without Oracle's timestamp type, which the build lacks, and
+  `/download` and `/display` serve; `DownloadServletTest` checks `/download`'s permissions), `NotesDataServlet`
+  without Oracle's timestamp type, which the build lacks (`NotesDataServletTest`), and
   `ApplicationListener`, whose shutdown lines are info and which leaves out the upload clean-up at a session's end,
   as nothing uploads and LogicalDOC's warned at the end of every session that never signed in and logged a
   signed-in one's whole id at debug (`ApplicationListenerTest`).
