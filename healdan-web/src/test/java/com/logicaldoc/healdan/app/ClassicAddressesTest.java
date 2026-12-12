@@ -94,7 +94,7 @@ public class ClassicAddressesTest {
 		// Each source was read: a moved file would otherwise leave this test checking nothing
 		for (String source : new String[] { "web.xml", "JSP", "plugin", "endpoint", "annotation" })
 			assertTrue(source + " found nothing", found.values().stream().flatMap(Set::stream).anyMatch(s -> s.startsWith(source)));
-		assertTrue(found.containsKey("/frontend/document"));
+		assertTrue(found.containsKey("/download"));
 		assertTrue(found.containsKey("/frontend.jsp"));
 		assertTrue(found.containsKey("/wk-event"));
 		assertTrue(found.containsKey("/app/*"));
@@ -189,7 +189,8 @@ public class ClassicAddressesTest {
 			for (int j = 0; j < urls.getLength(); j++)
 				patterns.add(urls.item(j).getTextContent().trim());
 		}
-		assertTrue("web.xml maps no servlet", patterns.size() > 50);
+		// Download and Display are all the Classic Interface's removal leaves (its spec, section 6.2)
+		assertTrue("web.xml maps no servlet", patterns.size() >= 4);
 		return patterns;
 	}
 
