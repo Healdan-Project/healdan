@@ -330,7 +330,9 @@ says how much it found and deletes nothing. The arm64 runner hasn't run short, s
 - **A new address.** The image's `tools` stage fails when the WAR maps a servlet or serves a JSP that is neither
   one `GoneServicesFilter` answers nor on `WarGoneServicesTest`'s short list of kept addresses, naming it. When a
   sync brings one in, add it to the filter's `GONE` (or `MOVED`, for a page) if only the GWT client used it,
-  or to the test's list with its reason, in the sync PR.
+  or to the test's list with its reason, in the sync PR. It fails too on a file or folder at the WAR's top other
+  than `WEB-INF`, `META-INF` and `error.jsp`: leave it out of the WAR, or add it to the test's `TOP_LEVEL` with its
+  reason.
 - **Links to LogicalDOC's docs.** `.github/scripts/check-logicaldoc-doc-links.py` runs first in `build` and fails
   `build` on any tracked file outside `logicaldoc-gui/` that links to docs, wiki, help or forums.logicaldoc.com,
   naming the file and line. When a sync brings one in, point it at docs.healdan.com in the sync PR. Its `ALLOWED`

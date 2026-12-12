@@ -940,8 +940,15 @@ echo "== the Classic Interface is gone (its removal's spec, sections 5.1 and 8.1
 # After every other step, so the logs hold every route the run used. The app's output since step 8's start, and dms.log
 # and the files it rolled over into, which cover the first container too. A missing class is written with dots in a
 # ClassNotFoundException and with slashes in a NoClassDefFoundError, and grep -E reads the |, where lacks' grep doesn't.
+# Each read must hold a line every start writes (Tomcat's "Server startup in", the search engine's start in dms.log), so
+# a log that couldn't be read fails rather than passing as empty.
+gui_app_log=$(compose logs app 2>&1 || true)
+gui_dms_log=$(compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log*' 2>&1 || true)
+check "the app's output was read: it has Tomcat's start" grep -qF 'Server startup in' <<<"$gui_app_log"
+check "... and dms.log was read: it has the search engine's start" \
+  grep -qF 'The full-text search engine has been initialized' <<<"$gui_dms_log"
 gui_class_missing() {
-  { compose logs app 2>&1; compose exec -T app sh -c 'cat /opt/logicaldoc/repository/logs/dms.log*' 2>&1; } \
+  printf '%s\n%s\n' "$gui_app_log" "$gui_dms_log" \
     | grep -aE '(NoClassDefFoundError|ClassNotFoundException).*com[./](logicaldoc[./]gui|google[./]gwt|smartgwt)' || true
 }
 check "the server log names no missing GUI or GWT class" test -z "$(gui_class_missing)"

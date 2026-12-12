@@ -33,9 +33,9 @@ import org.w3c.dom.NodeList;
  * iOS plugins, nor of the libraries only they used (OpenCMIS, Jackrabbit, CXF's SOAP front end). Nor of the Dropbox
  * plugin, which the build leaves out too, or Dropbox's SDK, which only it used.
  * Nothing of the Classic Interface ships either (its removal spec, section 8.1): no class of the GUI, SmartGWT or GWT's
- * servlet, in WEB-INF/classes or any library, none of their jars, no page or folder of the GUI's, and the classes that
- * replaced its files (NoWebSockets, SiteFilesServlet) are there. And every address the WAR maps is accounted for: each servlet
- * mapping's URL pattern in the image's web.xml (the plugins' installs' mappings included) and each JSP the WAR serves
+ * servlet, in WEB-INF/classes or any library, none of their jars, no page or folder of the GUI's, nothing at the WAR's
+ * top but TOP_LEVEL's entries, and the classes that replaced its files (NoWebSockets, SiteFilesServlet) are there.
+ * And every address the WAR maps is accounted for: each servlet mapping's URL pattern in the image's web.xml (the plugins' installs' mappings included) and each JSP the WAR serves
  * is one GoneServicesFilter answers (its GONE and MOVED lists, read from the filter in the WAR) or one of KEPT, so an
  * upstream sync that adds an address nobody sorted fails the image's build.
  * Usage: WarGoneServicesTest <the image's web.xml> <the exploded WAR's folder>
@@ -53,6 +53,17 @@ public class WarGoneServicesTest {
         KEPT.put("/display", "CE's DisplayServlet: old links, which OldLinkFilter sends to the User app");
         KEPT.put("/display/*", "CE's DisplayServlet, by path (/display/docId/N)");
         KEPT.put("/error.jsp", "web.xml's error page");
+    }
+
+    /**
+     * What the WAR may hold in its top folder, each with its reason: anything else there is a file or folder Tomcat would
+     * serve that nobody sorted, such as one an upstream sync brings. An entry the WAR no longer has fails too.
+     */
+    static final Map<String, String> TOP_LEVEL = new LinkedHashMap<>();
+    static {
+        TOP_LEVEL.put("WEB-INF", "the web app's classes, libraries and web.xml, which Tomcat never serves");
+        TOP_LEVEL.put("META-INF", "the WAR's manifest, which Tomcat never serves");
+        TOP_LEVEL.put("error.jsp", "web.xml's error page (KEPT's /error.jsp)");
     }
 
     /** The exploded WAR */
@@ -109,6 +120,8 @@ public class WarGoneServicesTest {
         assertNoEntry("frontend.jsp", "setup.jsp", "login.jsp", "index.jsp");
         assertNoEntryUnder("frontend/", "login/", "setup/", "sc/", "skin/", "prev/", "fontawesome/");
         assertNoJarNamed("logicaldoc-gui", "smartgwt", "gwt-servlet");
+        // Nothing else at the WAR's top, where Tomcat would serve it
+        assertOnlyKnownTopLevel();
         // What replaced the GUI's files
         assertClassInLibs("com/logicaldoc/healdan/app/NoWebSockets.class");
         assertClassInLibs("com/logicaldoc/healdan/app/SiteFilesServlet.class");
@@ -168,6 +181,21 @@ public class WarGoneServicesTest {
     private static void assertNoEntryUnder(String... folders) {
         for (String folder : folders)
             Check.isTrue(!Files.exists(war.resolve(folder)), "the WAR has no folder " + folder);
+    }
+
+    /** The WAR's top folder holds exactly {@link #TOP_LEVEL}'s entries */
+    private static void assertOnlyKnownTopLevel() throws IOException {
+        TreeSet<String> found = new TreeSet<>();
+        try (Stream<Path> entries = Files.list(war)) {
+            entries.forEach(e -> found.add(e.getFileName().toString()));
+        }
+        for (String entry : found)
+            Check.isTrue(TOP_LEVEL.containsKey(entry), "the WAR's top folder has " + entry + ", which Tomcat would "
+                    + "serve and nobody sorted: leave it out of the WAR, or add it to WarGoneServicesTest's TOP_LEVEL "
+                    + "with its reason (and any address it serves to GoneServicesFilter's lists or KEPT)");
+        for (String entry : TOP_LEVEL.keySet())
+            Check.isTrue(found.contains(entry), "WarGoneServicesTest's TOP_LEVEL has " + entry
+                    + ", which the WAR's top folder no longer holds: take it out");
     }
 
     /** No jar of WEB-INF/lib whose name starts with any of them */

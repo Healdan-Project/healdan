@@ -1429,9 +1429,9 @@ administrators too, and no setting brings it back (the design is
   imports `com.logicaldoc.gui` or `com.google.gwt` (`check-gui-imports.py`; see
   [Continuous Integration](../continuous-integration/)). Start In went too: every sign-in lands in the User app.
 - **The image's build fails if it comes back.** `docker/tools`' `WarGoneServicesTest` fails on any class of the GUI
-  or SmartGWT, GWT's `RemoteServiceServlet`, their jars, or the Classic Interface's JSPs and folders in the WAR, and
-  sorts every servlet mapping and JSP the WAR serves as gone or kept; the smoke test ends by checking the logs hold
-  no missing GUI class, and that the addresses answer as above (see [Tests](../tests/#docker-tests)).
+  or SmartGWT, GWT's `RemoteServiceServlet`, their jars, the Classic Interface's JSPs and folders in the WAR, or
+  anything else at the WAR's top but `WEB-INF`, `META-INF` and `error.jsp`, and sorts every servlet mapping and JSP the WAR serves as gone or kept; the smoke test ends by checking the logs, read in
+  full, hold no missing GUI class, and that the addresses answer as above (see [Tests](../tests/#docker-tests)).
 - **An earlier install keeps what it left,** unread: the `ui.start` setting, LogicalDOC's menu rows and their
   permissions, each person's saved grid layouts and other GUI settings, and a line for the old restart script in the
   configuration volume's `allowed-commands.txt`. Nothing needs doing by hand: see the Install manual's
