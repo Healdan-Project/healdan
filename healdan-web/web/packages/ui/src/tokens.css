@@ -30,12 +30,10 @@
      and the list's heading labels */
   --hd-header-tint: #f5f8fc;
   --hd-section-text: #3f5f80;
-  /* The top bar, in the mark's blue. Its controls take a white face and edge at these opacities, and a white focus edge,
-     as --hd-focus-edge is too close to the bar to show; the search box shows by its face, or in dark by its edge. */
+  /* The top bar, in the mark's blue. Its controls take a white focus edge, as --hd-focus-edge is too close to the bar to
+     show; the search box shows by its face, or in dark by its edge. */
   --hd-topbar: #0b5dab;
   --hd-on-topbar: #ffffff;
-  --hd-topbar-control: rgb(255 255 255 / 14%);
-  --hd-topbar-control-line: rgb(255 255 255 / 30%);
   --hd-topbar-focus: #ffffff;
   --hd-topbar-field-line: transparent;
   /* A control's hover on the bar, and the Admin app's tag's edge: white at these opacities, in both themes */
@@ -150,8 +148,6 @@
     --hd-header-tint: #1b222b;
     --hd-section-text: #93b4d6;
     --hd-topbar: #0d3a66;
-    --hd-topbar-control: rgb(255 255 255 / 12%);
-    --hd-topbar-control-line: rgb(255 255 255 / 25%);
     --hd-topbar-field-line: #7f99b8;
     --hd-tooltip: #e5e5ea;
     --hd-on-tooltip: #1d1d1f;

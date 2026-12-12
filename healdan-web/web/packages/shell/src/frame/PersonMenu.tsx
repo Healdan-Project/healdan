@@ -50,6 +50,7 @@ export function PersonMenu({ children, otherApp, onPasswordChanged }: PersonMenu
   return (
     <>
       <Menu
+        variant="quiet"
         tooltip={name || t('person.menu')}
         label={
           <>
