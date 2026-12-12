@@ -10,10 +10,10 @@
 # which also keeps the server's address in `base`, so the other functions take the jar alone. Every request sends
 # Sec-Fetch-Site: same-origin and X-Healdan-Client: web, which the web session asks for (healdan-api's WebSessionRoute;
 # the second only on POST, PATCH, PUT and DELETE, and it's harmless on the rest). The jar also opens LogicalDOC's own
-# servlets (/convertpdf, /download, /thumbnail, /data and the Classic Interface's GWT-RPC under /frontend) with curl's
-# -b, as the session is the browser's. The jar's folder is made in API_SESSION_DIR when it's set, such as a script's own
-# temporary folder, which it removes at its end, else in TMPDIR. api_sign_out ends the session and removes the jar's
-# folder.
+# servlets with curl's -b, as the session is the browser's: test-storage.sh reads /download with it, and test-image.sh
+# sends the Classic Interface's Restart (GWT-RPC under /frontend). The jar's folder is made in API_SESSION_DIR when it's
+# set, such as a script's own temporary folder, which it removes at its end, else in TMPDIR. api_sign_out ends the
+# session and removes the jar's folder.
 #
 # A path is the server's, from its first /, such as /api/v1/me. On an HTTP error the functions print the status and
 # the start of the answer on stderr and fail.

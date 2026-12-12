@@ -8,9 +8,10 @@
 # - the PDFs hold the tokens, show tracked changes the file hides, and carry the comment as a PDF note;
 # - the thumbnails are PNGs;
 # - a conversion fetches no linked content and runs no macro (a probe listener in the app container must stay silent);
-# - a broken file fails cleanly, leaving no LibreOffice process;
+# - a broken file fails cleanly, leaving no LibreOffice process, and its preview is pending while its job waits for
+#   another try, then none once it has no job;
 # - tini, PID 1, reaps orphaned processes.
-# It files through Healdan's API and reads the previews from LogicalDOC's servlets, on admin's web session.
+# It files through Healdan's API and reads the previews and thumbnails from it, on admin's web session.
 # Usage: BASE=http://127.0.0.1:8080 FOLDER_ID=<id> APP_CONTAINER=<id> DB_CONTAINER=<id> docker/tests/test-previews.sh
 #        (needs curl, jq, python3 and docker)
 # docker/smoke-test.sh runs it as step 5b.
@@ -216,8 +217,7 @@ PY
 
 echo "target: $BASE, folder $FOLDER_ID, timeout ${TIMEOUT}s"
 
-# Admin's web session (docker/tests/lib/api-session.sh), which files through the API and opens /convertpdf and
-# /thumbnail
+# Admin's web session (docker/tests/lib/api-session.sh), which files and reads through the API
 JAR=$(api_sign_in "$BASE" admin admin || true)
 check "admin signs in through POST /api/v1/session" test -n "$JAR"
 [ "$FAILED" = 0 ] || exit 1
@@ -244,7 +244,7 @@ check "probe listening and logging requests" probe_ready
 [ "$FAILED" = 0 ] || exit 1
 
 # upload <fixture> <name>: files it through the API, and prints the new document's LogicalDOC id, by its doc #, which
-# the database, /convertpdf and /thumbnail name it by
+# the database and the store name it by
 upload() {
   local number
   number=$(api_upload "$JAR" "$FOLDER_ID" "$WORK/$1" "$2") || return 1
@@ -369,11 +369,36 @@ soffice_gone() {
 check "bad.docx's conversion failed (at least 1 attempt)" failed_once
 check "no soffice process left once it failed" soffice_gone
 
-# pdf_text <id> <file>: fetches the document's preview PDF the way the Classic Interface's viewer does, with the web
-# session's cookies (the server ignores a sid parameter unless security.acceptsid is on), once, and prints its text,
-# extracted inside the app container (Poppler is there).
+# preview <id> <file>: GET /api/v1/documents/{doc #}/preview on the web session, as the User app's viewer asks for it,
+# with the status in $status, the body in the file and the headers in <file>.headers
+status=
+preview() {
+  local number
+  number=$(number "$1") || { status=000; return 1; }
+  status=$(api_curl "$JAR" GET "/api/v1/documents/$number/preview" -D "$WORK/$2.headers" -o "$WORK/$2" \
+    -w '%{http_code}') || status=000
+}
+# fetch_preview <id> <file>: the document's preview PDF into the file. While the conversion is made the API answers 202
+# with Retry-After, and it asks again after that many seconds, for at most 180 s.
+fetch_preview() {
+  local deadline=$((SECONDS + 180)) wait
+  while :; do
+    preview "$1" "$2.part"
+    case $status in
+      200) mv "$WORK/$2.part" "$WORK/$2"; return 0 ;;
+      202) ;;
+      *) echo "  document $1's preview: HTTP $status: $(head -c 300 "$WORK/$2.part" 2>/dev/null)" >&2; return 1 ;;
+    esac
+    [ "$SECONDS" -lt "$deadline" ] || { echo "  document $1's preview still answers 202 after 180 s" >&2; return 1; }
+    wait=$(tr -d '\r' < "$WORK/$2.part.headers" | sed -n 's/^[Rr]etry-[Aa]fter: *\([0-9][0-9]*\)$/\1/p')
+    [ "${wait:-0}" -ge 1 ] || wait=5
+    sleep "$wait"
+  done
+}
+# pdf_text <id> <file>: fetches the document's preview PDF from the API, once, and prints its text, extracted inside
+# the app container (Poppler is there).
 pdf_text() {
-  [ -s "$WORK/$2" ] || curl -fsS -b "$JAR" -o "$WORK/$2" "$BASE/convertpdf?docId=$1" || return 1
+  [ -s "$WORK/$2" ] || fetch_preview "$1" "$2" || return 1
   docker exec -i "$APP_CONTAINER" sh -c \
     'f=$(mktemp) && cat > "$f" && pdftotext "$f" - ; rc=$?; rm -f "$f"; exit $rc' < "$WORK/$2"
 }
@@ -400,14 +425,11 @@ PY
 }
 check "markup.docx's PDF carries the comment as a note" comment_note
 
-# Thumbnails: the thumbnail through the API, which serves only one already made, as the worker made it with the PDF;
-# the tile, which the API doesn't serve, from LogicalDOC's /thumbnail servlet, as the Classic Interface asks for it.
+# Thumbnails, through the API, which serves only one already made, as the worker made it with the PDF
 for fixture in "preview.docx $docx_id" "preview.odg $odg_id"; do
   read -r label id <<<"$fixture"
   api_curl "$JAR" GET "/api/v1/documents/$(number "$id")/thumbnail" -f -o "$WORK/$id-thumb.png" || true
   check "$label's thumb is a PNG" is_png "$WORK/$id-thumb.png"
-  curl -fsS -b "$JAR" -o "$WORK/$id-tile.png" "$BASE/thumbnail?docId=$id&suffix=tile.png" || true
-  check "$label's tile is a PNG" is_png "$WORK/$id-tile.png"
 done
 
 # Hardening (spec §5.3). LibreOffice opened the three files: their PDFs hold their text.
@@ -425,17 +447,32 @@ no_fetch() {
 check "no linked image or WEBSERVICE fetched while converting" no_fetch
 check "no macro ran while converting" app test ! -e "$MARKER"
 
-# placeholder <id>: the preview is CE's "Not Available" PDF (its text breaks the line between the words), and holds
-# no token.
-placeholder() {
-  local text
-  text=$(pdf_text "$1" "$1.pdf") || { echo "  no PDF for document $1"; return 1; }
-  text=$(tr -s '\n\f ' '   ' <<<"$text")
-  echo "  bad.docx's preview reads: $(cut -c1-120 <<<"$text")"
-  grep -q 'Not Available' <<<"$text" && ! grep -q zqx <<<"$text"
+# bad.docx's preview. The API converts nothing when asked: while the job waits for its next try (1 minute, 10 minutes,
+# then 1 hour after each failure) the preview is still being made, and once there is no job to try, there is none.
+# pending <id>: the preview answers 202 with Retry-After
+pending() {
+  preview "$1" "$1.pending"
+  [ "$status" = 202 ] && grep -qi '^retry-after: *[0-9]' "$WORK/$1.pending.headers" && return 0
+  echo "  bad.docx's preview: HTTP $status, expected 202 with Retry-After: $(head -c 300 "$WORK/$1.pending")"
+  return 1
 }
-check "bad.docx's preview is the placeholder, with no token" placeholder "$bad_id"
-check "no soffice process left after its preview was asked for" soffice_gone
+# drop_job <id>: removes the document's job, which PreviewState reads as no preview, as it does a job given up on
+# (PreviewJobs.MAX_ATTEMPTS failures, an hour and more from now). Removed rather than marked given up, so the later
+# steps' Dashboard has no preview given up to show under Needs Attention.
+drop_job() {
+  [ -n "$(db_query "delete from hd_preview_job where hd_docid = $1 returning hd_docid")" ] \
+    || { echo "  bad.docx has no job to drop"; return 1; }
+}
+# no_preview <id>: the preview answers 404 no-preview
+no_preview() {
+  preview "$1" "$1.none"
+  [ "$status" = 404 ] && [ "$(jq -r .code "$WORK/$1.none" 2>/dev/null)" = no-preview ] && return 0
+  echo "  bad.docx's preview: HTTP $status, expected 404 no-preview: $(head -c 300 "$WORK/$1.none")"
+  return 1
+}
+check "while its job waits for another try, bad.docx's preview answers 202 with Retry-After" pending "$bad_id"
+check "bad.docx's job dropped, as one given up on is read" drop_job "$bad_id"
+check "bad.docx has no preview, and says so" no_preview "$bad_id"
 
 # tini reaps: an orphan's parent becomes PID 1, which must collect it once it exits. Only zombies whose parent is
 # PID 1 count (field 4 of the stat line): a docker exec helper, whose parent is outside the container, can be a
