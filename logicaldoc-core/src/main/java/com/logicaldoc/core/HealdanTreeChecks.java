@@ -23,8 +23,8 @@ import com.logicaldoc.util.CollectionUtil;
 
 /**
  * Healdan: the permission checks on a whole folder tree that CE's calls
- * lacked, shared by the GUI's RPCs ({@code HealdanRpcChecks} in the webapp)
- * and the web services (M1 plan, R73, R74 and R78; principle 4), with the
+ * lacked, shared by the web services and, until the Classic Interface's
+ * removal, the GUI's RPCs (M1 plan, R73, R74 and R78; principle 4), with the
  * checks on one folder or document they are built from. A call runs one of
  * these before it writes, so a refused call writes nothing.
  * <p>

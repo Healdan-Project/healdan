@@ -16,9 +16,9 @@ import com.logicaldoc.healdan.admin.UrlCredentials;
 
 /**
  * What Settings &gt; About's Environment tab and its report show of a value (Admin app Stage 2 spec section 7.9,
- * Review Focus 3). It starts from the masking the Classic Interface's Environment tab has
- * ({@code logicaldoc-webapp}'s {@code HealdanSecrets}, which {@code healdan-core} can't reach and no Healdan change
- * may move) and goes further, in four layers:
+ * Review Focus 3). It starts from the masking the Classic Interface's Environment tab had
+ * ({@code logicaldoc-webapp}'s {@code HealdanSecrets}, deleted with the Classic Interface's removal) and goes further,
+ * in four layers:
  * <ol>
  * <li>a value whose name holds a word a secret's name holds ({@link #SECRET_WORDS}, in any case: {@code pass},
  * {@code pw}, {@code key}, {@code auth}, {@code jwt}, {@code signature}, {@code webhook}, {@code seed} and

@@ -656,6 +656,8 @@ What changes there, each through Healdan's code (§9.1):
   `deletedTrees` (§4.3). `SoapFolderService.move` had no tree check before (correction 1, §3.3). WebDAV's and CMIS's
   moves reach the same check through `RulesFolderListener`, WebDAV's that also renames once `ResourceServiceImpl` moves
   it (below).
+- (The three `DocumentServiceImpl` and `FolderServiceImpl` items above were reverted, and `HealdanTrashHooksTest` and
+  `RpcPermissionGapsTest` deleted, when `logicaldoc-webapp` returned to upstream's: `docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2.)
 - **`ResourceServiceImpl.folderRenameOrMove` and `renameFolder`** (WebDAV): a MOVE that also renames stored the new
   parent in `renameFolder`, with no user, so no folder-move rule, check or re-stamping saw it (changed in the build:
   Ruling 9).

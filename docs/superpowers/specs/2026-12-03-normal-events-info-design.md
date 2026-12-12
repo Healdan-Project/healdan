@@ -49,7 +49,7 @@ Install manual's Troubleshooting lists.
 | `logicaldoc-core/.../security/SessionManager.java`, `Session.java`, `authentication/AuthenticationChain.java` (upstream) | the lines in §1's table log at info; `SessionManager` and `Session` name a session by `Session.sidLabel`, and `SessionManager.kill` closes only an open session (§2) |
 | `logicaldoc-core/.../searchengine/StandardSearchEngine.java` (upstream) | the same |
 | `logicaldoc-webapp/.../web/listener/ApplicationListener.java` (upstream) | the same |
-| `logicaldoc-webapp/.../web/service/SecurityServiceImpl.java`, `web/UploadServlet.java` (upstream) | the sign-out's line, and the upload folder's clean-up's, name a session by `Session.sidLabel` |
+| `logicaldoc-webapp/.../web/service/SecurityServiceImpl.java`, `web/UploadServlet.java` (upstream) | the sign-out's line, and the upload folder's clean-up's, name a session by `Session.sidLabel` (reverted, with `SessionIdLogTest`, when `logicaldoc-webapp` returned to upstream's: `docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2) |
 | `healdan-core/.../token/ApiTokens.java` | the same, when it can't end a revoked device's session |
 | `logicaldoc-webapp/src/main/resources/log.xml` (upstream) | the three loggers at info |
 | `docker/entrypoint.sh` | adds the three loggers to an older `log.xml` |
