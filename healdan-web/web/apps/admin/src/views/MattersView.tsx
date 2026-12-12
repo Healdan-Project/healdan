@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, shownSort } from '@healdan/shell'
-import { Button, formatDateTime, Icon, Table, type TableSort } from '@healdan/ui'
+import { Button, formatDateTime, Icon, PageHead, Table, type TableSort } from '@healdan/ui'
 import { matterHref, routes } from '../addresses'
 import { matterColumns, matterRowOf } from '../matters/columns'
 import { MatterFilters } from '../matters/MatterFilters'
@@ -107,17 +107,16 @@ export function MattersView({ search }: { search: MattersSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
-          {t('admin.matters.title')}
-        </h1>
-        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('matters', listing.total)}</span>}
-        <div className={styles.actions}>
+      <PageHead
+        title={t('admin.matters.title')}
+        titleId={headingId}
+        count={!listing.isStale && listing.total !== undefined && plural('matters', listing.total)}
+        actions={
           <Button variant="default" onPress={() => setAdding(true)}>
             <Icon name="plus" size={14} /> {t('admin.matters.new')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       {listing.figuresAt !== undefined && (
         <p className={styles.figures}>{listing.figuresAt === null ? t('admin.matters.figuresPending') : t('admin.matters.figuresAt', { when: formatDateTime(listing.figuresAt) })}</p>
       )}

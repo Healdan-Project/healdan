@@ -6,7 +6,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, toast, type IconName } from '@healdan/ui'
+import { Button, formatCount, Icon, type IconName, PageHead, toast } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { groupIdFrom, routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
@@ -95,31 +96,25 @@ function Group({ group, stale, onRetry }: { group: A['GroupDetail']; stale: bool
 
   return (
     <div className={page.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={clientStyles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.groups} className={clientStyles.crumbLink}>
-              {t('admin.groups.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{group.name}</li>
-        </ol>
-      </nav>
-      <div className={clientStyles.head}>
-        <h1 className={clientStyles.title}>{group.name}</h1>
+      <Crumbs crumbs={[{ text: t('admin.groups.title'), to: routes.groups }, { text: group.name }]} />
+      <PageHead
+        title={group.name}
+        actions={
+          <>
+            <Button isDisabled={renameRefused !== undefined} aria-describedby={renameRefused === undefined ? undefined : renameWhy} onPress={() => setOpen('rename')}>
+              <Action icon="pencil">{t('admin.group.rename')}</Action>
+            </Button>
+            <Button onPress={() => setOpen('description')}>
+              <Action icon="pencil">{t('admin.group.editDescription')}</Action>
+            </Button>
+            <Button isDisabled={group.fixed || deleteRefused !== undefined} aria-describedby={deleteDescribedBy} onPress={() => setOpen('delete')}>
+              <Action icon="trash">{t('admin.group.delete')}</Action>
+            </Button>
+          </>
+        }
+      >
         {group.fixed && <span className={styles.tag}>{t('admin.groups.fixed')}</span>}
-        <div className={clientStyles.actions}>
-          <Button isDisabled={renameRefused !== undefined} aria-describedby={renameRefused === undefined ? undefined : renameWhy} onPress={() => setOpen('rename')}>
-            <Action icon="pencil">{t('admin.group.rename')}</Action>
-          </Button>
-          <Button onPress={() => setOpen('description')}>
-            <Action icon="pencil">{t('admin.group.editDescription')}</Action>
-          </Button>
-          <Button isDisabled={group.fixed || deleteRefused !== undefined} aria-describedby={deleteDescribedBy} onPress={() => setOpen('delete')}>
-            <Action icon="trash">{t('admin.group.delete')}</Action>
-          </Button>
-        </div>
-      </div>
+      </PageHead>
       <StaleNote failed={stale} onRetry={onRetry} />
       {refused.length > 0 && (
         <div className={styles.refused}>

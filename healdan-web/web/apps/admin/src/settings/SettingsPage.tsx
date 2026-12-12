@@ -4,7 +4,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, toast } from '@healdan/ui'
+import { Button, PageHead, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
@@ -75,10 +75,9 @@ export function SettingsPage<T extends object>({ title, status, query, save, che
   const stored = query.data
   return (
     <div className={styles.page}>
-      <div className={styles.head}>
-        <h1 className={styles.title}>{title}</h1>
+      <PageHead title={title} below="large">
         {stored !== undefined && status}
-      </div>
+      </PageHead>
       {stored === undefined ? (
         query.isError ? (
           <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />

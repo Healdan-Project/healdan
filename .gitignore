@@ -6,6 +6,8 @@ target
 .bak
 *.bak
 .env
+# macOS Finder's folder settings
+.DS_Store
 
 # The docs site's build output and Hugo's caches
 site/public/

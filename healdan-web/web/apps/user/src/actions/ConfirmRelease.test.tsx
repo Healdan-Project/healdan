@@ -59,9 +59,9 @@ describe('ConfirmRelease', () => {
     expect(within(dialog).getByText("Once released, MacBook can't save to these documents again, and the work in its copies can't be carried on there.")).toBeTruthy()
     expect(within(dialog).getByText('If you get its copies back, upload each one as a new version of its document to rescue those changes.')).toBeTruthy()
     expect(stolen(dialog)).toBe('If MacBook was lost or stolen, also revoke its sign-in in Signed-in Devices.')
-    // The red button first, as in the app's other dialogs, and Cancel has the focus
+    // Cancel first and the red button last, as in every dialog (owner, 2026-12-12), and Cancel has the focus
     const buttons = within(dialog).getAllByRole('button').filter((button) => !button.textContent?.includes('Signed-in Devices'))
-    expect(buttons.map((button) => button.textContent)).toEqual(['Release 2 Documents', 'Cancel'])
+    expect(buttons.map((button) => button.textContent)).toEqual(['Cancel', 'Release 2 Documents'])
     expect(globalThis.document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
     await expectNoAxeViolations(dialog)
   })
@@ -190,7 +190,7 @@ describe('ConfirmRelease', () => {
       // No computer, so no list, no Signed-in Devices
       expect(within(dialog).queryByRole('list')).toBeNull()
       expect(within(dialog).queryByRole('button', { name: 'Signed-in Devices' })).toBeNull()
-      expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Release Document', 'Cancel'])
+      expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Release Document'])
       expect(globalThis.document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }))
       await expectNoAxeViolations(dialog)
     })

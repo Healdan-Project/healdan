@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, CopyButton, Dialog, formatDateTime, TextField, toast } from '@healdan/ui'
+import { Button, CopyButton, Dialog, DialogButtons, formatDateTime, PlainTable, TableBox, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import { backendsChanged, useKeyEvents } from './queries'
@@ -155,7 +155,7 @@ function ShownKey({ backend, recoveryKey, ask, onClose }: { backend: A['Backend'
             </fieldset>
           )}
           <Refusal failure={confirming.failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             {ask ? (
               <>
                 <Button onPress={close} isDisabled={confirming.busy}>
@@ -170,7 +170,7 @@ function ShownKey({ backend, recoveryKey, ask, onClose }: { backend: A['Backend'
                 {t('admin.recoveryKey.close')}
               </Button>
             )}
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>
@@ -213,14 +213,14 @@ function ShowKey({ backend, onClose }: { backend: A['Backend']; onClose: () => v
             {t('admin.recoveryKey.showLine')}
           </p>
           <Refusal failure={failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button variant="default" onPress={() => void show()} isPending={busy}>
               {t('admin.recoveryKey.show')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>
@@ -256,14 +256,14 @@ function ConfirmKey({ backend, onClose }: { backend: A['Backend']; onClose: () =
             />
           </fieldset>
           <Refusal failure={confirming.failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={confirming.busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={lastGroup.trim() === ''} isPending={confirming.busy}>
               {t('admin.recoveryKey.confirm')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>
@@ -300,14 +300,14 @@ function EnterKey({ backend, onClose }: { backend: A['Backend']; onClose: () => 
             />
           </fieldset>
           <Refusal failure={entering.failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={entering.busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={typed.trim() === ''} isPending={entering.busy}>
               {t('admin.recoveryKey.enter')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>
@@ -323,8 +323,8 @@ function KeyHistory({ backend, onClose }: { backend: A['Backend']; onClose: () =
   else if (events.data.length === 0) body = <p className={styles.muted}>{t('admin.recoveryKey.history.none')}</p>
   else
     body = (
-      <div className={styles.tableBox}>
-        <table className={styles.table}>
+      <TableBox framed>
+        <PlainTable className={styles.table} inset verticalAlign="top" headings="medium">
           <thead>
             <tr>
               <th scope="col">{t('admin.recoveryKey.history.when')}</th>
@@ -341,19 +341,19 @@ function KeyHistory({ backend, onClose }: { backend: A['Backend']; onClose: () =
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </PlainTable>
+      </TableBox>
     )
   return (
     <Dialog title={t('admin.recoveryKey.historyTitle', { name: backend.name })} isOpen onOpenChange={(open) => !open && onClose()}>
       {(close) => (
         <div className={styles.form}>
           {body}
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button variant="default" onPress={close}>
               {t('admin.recoveryKey.close')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

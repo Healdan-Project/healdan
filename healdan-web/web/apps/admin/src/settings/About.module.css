@@ -59,34 +59,9 @@
   color: var(--hd-text-secondary);
 }
 
-/* A tab's table scrolls sideways in a narrow window, never the page */
-.tableBox {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
+/* A tab's table (PlainTable), no wider than 960 pixels */
 .table {
-  width: 100%;
   max-width: 960px;
-  border-collapse: collapse;
-}
-
-.table th,
-.table td {
-  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
-  border-bottom: 1px solid var(--hd-line);
-  text-align: start;
-  vertical-align: top;
-}
-
-.table thead th {
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-  font-weight: var(--hd-weight-bold);
-}
-
-.table td {
-  overflow-wrap: anywhere;
 }
 
 /* A column of short words, kept on one line: overflow-wrap: anywhere would let the table squeeze it to a letter's width

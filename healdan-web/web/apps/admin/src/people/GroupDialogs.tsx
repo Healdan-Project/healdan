@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { typed, useDebounced } from '../pickers/typing'
 import { useAdminQuery } from '../queries'
@@ -128,14 +128,14 @@ export function NewGroupDialog({ onCreated, onClose }: NewGroupDialogProps) {
             <p className={formStyles.note}>{t('admin.newGroup.note')}</p>
           </fieldset>
           <Refusal>{refusal}</Refusal>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={sending.busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={sending.busy}>
               {t('admin.newGroup.create')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>
@@ -201,14 +201,14 @@ export function RenameGroupDialog({ group, onClose }: GroupDialogProps) {
             <p className={formStyles.note}>{t('admin.renameGroup.note')}</p>
           </fieldset>
           <Refusal>{refusal}</Refusal>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={sending.busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={sending.busy}>
               {t('admin.renameGroup.rename')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>
@@ -263,14 +263,14 @@ export function GroupDescriptionDialog({ group, onClose }: GroupDialogProps) {
             />
           </fieldset>
           <Refusal>{refusal}</Refusal>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={sending.busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={sending.busy}>
               {t('admin.groupDescription.save')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

@@ -1,0 +1,34 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* A line said where something happened (Notice.tsx), with its sign before the words when it has one */
+.noticeLine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hd-space-2);
+  overflow-wrap: anywhere;
+}
+
+/* No margin of its own, a paragraph's taken away weighing nothing, so a caller's class sets any wherever its stylesheet
+   comes */
+:where(.noticeLine) {
+  margin: 0;
+}
+
+.noticeLine > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* What was refused, in the danger text's red in every app (owner, 2026-12-12) */
+.noticeRefusal {
+  color: var(--hd-danger-text);
+}
+
+.noticeCaution {
+  color: var(--hd-caution-text);
+}
+
+.noticeInfo {
+  color: var(--hd-text-secondary);
+}

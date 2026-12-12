@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useId, type ReactNode } from 'react'
-import { Button, Dialog, fileIcon, formatDateTime, Icon, plural, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, fileIcon, formatDateTime, Icon, plural, t } from '@healdan/ui'
 import { computerLabel, type ReleaseTarget } from './checkout'
 import styles from './actions.module.css'
 
@@ -127,10 +127,13 @@ function WebRelease({ documents, onConfirm, onCancel }: ConfirmReleaseProps) {
   )
 }
 
-/** The red button, which counts every document released, then Cancel, which has the focus */
+/** Cancel, which has the focus, then the red button, which counts every document released (every dialog's order) */
 function ReleaseButtons({ count, close, onConfirm }: { count: number; close: () => void; onConfirm: () => void }) {
   return (
-    <div className={styles.releaseActions}>
+    <DialogButtons>
+      <Button autoFocus onPress={close}>
+        {t('common.cancel')}
+      </Button>
       <Button
         variant="danger"
         onPress={() => {
@@ -140,10 +143,7 @@ function ReleaseButtons({ count, close, onConfirm }: { count: number; close: () 
       >
         {plural('releaseConfirm', count)}
       </Button>
-      <Button autoFocus onPress={close}>
-        {t('common.cancel')}
-      </Button>
-    </div>
+    </DialogButtons>
   )
 }
 

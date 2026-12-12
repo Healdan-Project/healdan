@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, Dialog, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, TextField, toast } from '@healdan/ui'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -94,14 +94,14 @@ export function EditMatterDialog({ matter, onClose }: EditMatterDialogProps) {
           <PersonPicker label={t('admin.editMatter.owner')} accounts="enabled" required value={owner} error={ownerError} onChange={edited(setOwner)} />
           <p className={styles.note}>{t('admin.editMatter.fixed')}</p>
           <Refusal>{refusal}</Refusal>
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('admin.editMatter.save')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

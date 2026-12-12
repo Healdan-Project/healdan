@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useState } from 'react'
-import { Button, Dialog, TextField } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, TextField } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { fieldSentences } from '../settings/checks'
 import { plural, t } from '../strings'
@@ -89,14 +89,14 @@ export function RenameDialog({ title, current, documents, note, submit, onClose 
             {busy && renaming ? t('admin.settings.properties.renaming') : ''}
           </p>
           {beside === undefined && <Refusal failure={failure} />}
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {renaming ? t('admin.settings.properties.renameButton') : t('admin.settings.properties.add')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

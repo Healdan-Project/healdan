@@ -6,7 +6,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, toast } from '@healdan/ui'
+import { Button, formatCount, Icon, PageHead, toast } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { TemplateDialog } from '../templates/TemplateDialog'
@@ -71,33 +72,26 @@ function Template({ template }: { template: A['TemplateInfo'] }) {
 
   return (
     <div className={page.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={styles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.templates} className={styles.crumbLink}>
-              {t('admin.templates.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{template.name}</li>
-        </ol>
-      </nav>
-      <div className={styles.head}>
-        <h1 className={styles.title}>{template.name}</h1>
-        <div className={styles.actions}>
-          <Button onPress={() => setDialog('rename')}>
-            <span className={page.withIcon}>
-              <Icon name="pencil" size={14} />
-              {t('admin.template.rename')}
-            </span>
-          </Button>
-          <Button onPress={() => setDialog('delete')}>
-            <span className={page.withIcon}>
-              <Icon name="trash" size={14} />
-              {t('admin.template.delete')}
-            </span>
-          </Button>
-        </div>
-      </div>
+      <Crumbs crumbs={[{ text: t('admin.templates.title'), to: routes.templates }, { text: template.name }]} />
+      <PageHead
+        title={template.name}
+        actions={
+          <>
+            <Button onPress={() => setDialog('rename')}>
+              <span className={page.withIcon}>
+                <Icon name="pencil" size={14} />
+                {t('admin.template.rename')}
+              </span>
+            </Button>
+            <Button onPress={() => setDialog('delete')}>
+              <span className={page.withIcon}>
+                <Icon name="trash" size={14} />
+                {t('admin.template.delete')}
+              </span>
+            </Button>
+          </>
+        }
+      />
       <dl className={styles.facts}>
         <div className={styles.fact}>
           <dt>{t('admin.template.folders')}</dt>

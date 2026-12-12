@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, SelectField, Table, type TableSort } from '@healdan/ui'
+import { Button, PageHead, SelectField, Table, type TableSort } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { useFocusWhenGone } from '../focus'
 import type { SortOrder } from '../lists/usePagedList'
@@ -114,17 +114,17 @@ export function CheckedOutView({ search }: { search: CheckedOutSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} ref={heading} tabIndex={-1} className={styles.title}>
-          {t('admin.checkedOut.title')}
-        </h1>
-        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.checkedOut.count', listing.total)}</span>}
-        <div className={styles.actions}>
+      <PageHead
+        title={t('admin.checkedOut.title')}
+        titleId={headingId}
+        titleRef={heading}
+        count={!listing.isStale && listing.total !== undefined && plural('admin.checkedOut.count', listing.total)}
+        actions={
           <Button isDisabled={chosenRows.length === 0} onPress={() => setReleasing(chosenRows.map(releasableOf))}>
             {t('admin.checkedOut.releaseChosen')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div role="group" aria-label={t('admin.checkedOut.filters')} className={styles.filters}>
         <div ref={personBox} className={styles.filter}>

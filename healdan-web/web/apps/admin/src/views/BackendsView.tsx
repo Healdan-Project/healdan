@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, textPart, timeKey, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, formatSize, Icon, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
+import { Button, formatCount, formatSize, Icon, PageHead, StatusDot, Table, type TableColumn, type TableRow } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Fact } from '../facts/Fact'
 import { useFocusWhenGone } from '../focus'
@@ -192,24 +192,25 @@ function Backends({ overview, search, open, onKey }: { overview: A['BackendOverv
 
   return (
     <div className={styles.page}>
-      <div className={clientStyles.head}>
-        <h1 id={headingId} className={clientStyles.title}>
-          {t('admin.backends.title')}
-        </h1>
-        <div className={clientStyles.actions}>
-          <Button
-            onPress={() => {
-              void queryClient.invalidateQueries({ queryKey: storageKeys.backends })
-              void queryClient.invalidateQueries({ queryKey: storageKeys.storage })
-            }}
-          >
-            <Icon name="refresh" size={14} /> {t('admin.backends.refresh')}
-          </Button>
-          <Button variant="default" onPress={() => setAdding(true)}>
-            <Icon name="plus" size={14} /> {t('admin.backends.add')}
-          </Button>
-        </div>
-      </div>
+      <PageHead
+        title={t('admin.backends.title')}
+        titleId={headingId}
+        actions={
+          <>
+            <Button
+              onPress={() => {
+                void queryClient.invalidateQueries({ queryKey: storageKeys.backends })
+                void queryClient.invalidateQueries({ queryKey: storageKeys.storage })
+              }}
+            >
+              <Icon name="refresh" size={14} /> {t('admin.backends.refresh')}
+            </Button>
+            <Button variant="default" onPress={() => setAdding(true)}>
+              <Icon name="plus" size={14} /> {t('admin.backends.add')}
+            </Button>
+          </>
+        }
+      />
       <p className={styles.about}>{t('admin.backends.about')}</p>
       <div ref={boxRef} className={styles.list} style={{ height }}>
         <Table

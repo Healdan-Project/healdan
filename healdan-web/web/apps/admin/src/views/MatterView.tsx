@@ -5,7 +5,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, Tabs } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, Tabs } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { reindexHref, routes, userAppFolderHref } from '../addresses'
 import { Fact } from '../facts/Fact'
 import { ServerLink } from '../frame/ServerLink'
@@ -97,48 +98,41 @@ function Matter({ matter, tab }: { matter: A['Matter']; tab: MatterTab }) {
 
   return (
     <div className={page.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={styles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.matters} className={styles.crumbLink}>
-              {t('admin.matters.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{matter.number}</li>
-        </ol>
-      </nav>
-      <div className={styles.head}>
-        <h1 className={styles.title}>{t('admin.matter.title', { number: matter.number, name: matter.name })}</h1>
-        <div className={styles.actions}>
-          <Button onPress={() => setDialog('edit')}>
-            <span className={page.withIcon}>
-              <Icon name="pencil" size={14} />
-              {t('admin.matter.edit')}
-            </span>
-          </Button>
-          <Button onPress={() => setDialog('move')}>
-            <span className={page.withIcon}>
-              <Icon name="arrowRight" size={14} />
-              {t('admin.matter.move')}
-            </span>
-          </Button>
-          {/* The Search Index's Reindex dialog, with the matter chosen (P6-R18) */}
-          <ServerLink className={page.linkButton} href={reindexHref('matter', matter.id)}>
-            <Icon name="refresh" size={14} />
-            {t('admin.matter.reindex')}
-          </ServerLink>
-          <a className={page.linkButton} href={userAppFolderHref(matter.folderId)}>
-            <Icon name="arrowUpRight" size={14} />
-            {t('admin.matter.open')}
-          </a>
-          <Button onPress={() => setDialog('delete')}>
-            <span className={page.withIcon}>
-              <Icon name="trash" size={14} />
-              {t('admin.matter.delete')}
-            </span>
-          </Button>
-        </div>
-      </div>
+      <Crumbs crumbs={[{ text: t('admin.matters.title'), to: routes.matters }, { text: matter.number }]} />
+      <PageHead
+        title={t('admin.matter.title', { number: matter.number, name: matter.name })}
+        actions={
+          <>
+            <Button onPress={() => setDialog('edit')}>
+              <span className={page.withIcon}>
+                <Icon name="pencil" size={14} />
+                {t('admin.matter.edit')}
+              </span>
+            </Button>
+            <Button onPress={() => setDialog('move')}>
+              <span className={page.withIcon}>
+                <Icon name="arrowRight" size={14} />
+                {t('admin.matter.move')}
+              </span>
+            </Button>
+            {/* The Search Index's Reindex dialog, with the matter chosen (P6-R18) */}
+            <ServerLink className={page.linkButton} href={reindexHref('matter', matter.id)}>
+              <Icon name="refresh" size={14} />
+              {t('admin.matter.reindex')}
+            </ServerLink>
+            <a className={page.linkButton} href={userAppFolderHref(matter.folderId)}>
+              <Icon name="arrowUpRight" size={14} />
+              {t('admin.matter.open')}
+            </a>
+            <Button onPress={() => setDialog('delete')}>
+              <span className={page.withIcon}>
+                <Icon name="trash" size={14} />
+                {t('admin.matter.delete')}
+              </span>
+            </Button>
+          </>
+        }
+      />
       <p className={page.summary}>{summaryOf(matter)}</p>
       <Tabs
         label={t('admin.matter.tabs')}

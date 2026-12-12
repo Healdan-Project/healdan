@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, Dialog, Icon, TextField, toast, type IconName } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Icon, TextField, toast, type IconName } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { providerName } from '../signin/text'
@@ -182,7 +182,7 @@ export function DeleteUserDialog({ person, onDeleted, onClose }: DeleteUserDialo
             />
           </fieldset>
           <Refusal>{refusal}</Refusal>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
@@ -192,7 +192,7 @@ export function DeleteUserDialog({ person, onDeleted, onClose }: DeleteUserDialo
                 {t('admin.deleteUser.confirm')}
               </span>
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

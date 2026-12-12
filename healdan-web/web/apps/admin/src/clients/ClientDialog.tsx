@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, TextField, toast } from '@healdan/ui'
 import { clientLabel } from '../pickers/ClientPicker'
 import { useDebounced } from '../pickers/typing'
 import { CLIENT_SEARCH_LIMIT } from '../pickers/useClientSearch'
@@ -169,14 +169,14 @@ export function ClientDialog({ client, initialName = '', onSaved, onClose }: Cli
             }}
           />
           <Refusal>{refusal}</Refusal>
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t(isNew ? 'admin.clientDialog.create' : 'admin.clientDialog.rename')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

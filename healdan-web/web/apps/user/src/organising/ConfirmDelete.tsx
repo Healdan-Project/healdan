@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { Button, Dialog, plural, t } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, plural, t } from '@healdan/ui'
 import type { OrganisingItems } from '../actions/batch'
 import { holdsLine } from './ConfirmRemove'
 import styles from './organising.module.css'
@@ -39,7 +39,8 @@ export function ConfirmDelete({ items, contents, onConfirm, onCancel }: ConfirmD
             </ul>
           )}
           <p>{single ? t('delete.trashNote') : t('delete.trashNoteMany')}</p>
-          <div className={styles.actions}>
+          <DialogButtons>
+            <Button onPress={close}>{t('common.cancel')}</Button>
             <Button
               variant="default"
               autoFocus
@@ -50,8 +51,7 @@ export function ConfirmDelete({ items, contents, onConfirm, onCancel }: ConfirmD
             >
               {t('delete.confirm')}
             </Button>
-            <Button onPress={close}>{t('common.cancel')}</Button>
-          </div>
+          </DialogButtons>
         </>
       )}
     </Dialog>

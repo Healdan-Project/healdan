@@ -1,0 +1,50 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* A page's heading row (PageHead.tsx): its title, a count beside it, anything else the page puts there, and its actions
+   at the end of the line. The row wraps in a narrow window. */
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hd-space-2) var(--hd-space-4);
+  margin-bottom: var(--hd-space-2);
+}
+
+/* Centred: the row's parts on its middle line, not the title's baseline */
+.pageHeadCentre {
+  align-items: center;
+}
+
+/* The space between the row's lines when it wraps */
+.pageHeadGapMedium {
+  row-gap: var(--hd-space-3);
+}
+
+.pageHeadGapLarge {
+  row-gap: var(--hd-space-4);
+}
+
+/* The space below the row: small before filters, tabs or a line of figures, large before a page's sections */
+.pageHeadBelowLarge {
+  margin-bottom: var(--hd-space-4);
+}
+
+.pageHeadTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--hd-weight-bold);
+}
+
+.pageHeadCount {
+  color: var(--hd-text-secondary);
+}
+
+/* The page's buttons, at the end of the heading's line */
+.pageHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  gap: var(--hd-space-3);
+  margin-inline-start: auto;
+}

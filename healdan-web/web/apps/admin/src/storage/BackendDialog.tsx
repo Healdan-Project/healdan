@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, useApi } from '@healdan/shell'
-import { Button, CheckField, Dialog, RadioChoices, TextField, toast } from '@healdan/ui'
+import { Button, CheckField, Dialog, DialogButtons, RadioChoices, TextField, toast } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { plural, t } from '../strings'
@@ -386,7 +386,7 @@ export function BackendDialog({ backend, onAdded, onClose }: BackendDialogProps)
             {outcome?.kind === 'tested' && (outcome.problems.length === 0 ? <p>{t('admin.storage.passed')}</p> : <TestFound problems={outcome.problems} />)}
           </div>
           {said}
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
@@ -395,7 +395,7 @@ export function BackendDialog({ backend, onAdded, onClose }: BackendDialogProps)
               {t('admin.backendDialog.test')}
             </Button>
             {main}
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

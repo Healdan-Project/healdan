@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import type { adminComponents, adminPaths } from '@healdan/api'
 import { ErrorPanel, idFrom } from '@healdan/shell'
-import { Button, CheckField, SelectField, Table, TextField, ToggleButtons } from '@healdan/ui'
+import { Button, CheckField, PageHead, SelectField, Table, TextField, ToggleButtons } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { focusLost, useFocusWhenGone } from '../focus'
 import { useListWidths } from '../lists/useListColumns'
@@ -147,14 +147,11 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
 
   return (
     <div className={listStyles.view}>
-      <div className={listStyles.head}>
-        <h1 id={headingId} className={listStyles.title}>
-          {t('admin.errors.title')}
-        </h1>
-        {!listing.isStale && total !== undefined && total > 0 && errors !== undefined && (
-          <span className={listStyles.count}>{t('admin.errors.count', { errors: plural('admin.errors.errors', errors), kinds: plural('admin.errors.kinds', total) })}</span>
-        )}
-        <div className={listStyles.actions}>
+      <PageHead
+        title={t('admin.errors.title')}
+        titleId={headingId}
+        count={!listing.isStale && total !== undefined && total > 0 && errors !== undefined && t('admin.errors.count', { errors: plural('admin.errors.errors', errors), kinds: plural('admin.errors.kinds', total) })}
+        actions={
           <ToggleButtons
             label={t('admin.errors.window')}
             choices={errorWindows.map((one) => ({ value: one, label: t(`admin.errors.window.${one}`) }))}
@@ -164,8 +161,8 @@ export function ErrorsView({ search }: { search: ErrorsSearch }) {
               if (next !== undefined) change({ window: next === DEFAULT_WINDOW ? undefined : next })
             }}
           />
-        </div>
-      </div>
+        }
+      />
       <StaleNote
         failed={stale}
         onRetry={() => {

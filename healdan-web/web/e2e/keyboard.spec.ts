@@ -421,10 +421,10 @@ test('row 7: Enter opens in the app, Check Out and Release… are keys, and Edit
   await expect(info).toBeVisible()
   await tabTo(page, info.getByRole('button', { name: 'Release…', exact: true }))
   await page.keyboard.press('Enter')
-  // Every release warns first (#345): Cancel has the focus, so the red button is a Shift-Tab before it
+  // Every release warns first (#345): Cancel has the focus, so the red button, after it as in every dialog, is a Tab away
   const warning = page.getByRole('alertdialog', { name: `Release ${NAMES.pdf}?`, exact: true })
   await expect(warning.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
   await expect(warning.getByRole('button', { name: 'Release Document', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(warning).toBeHidden()

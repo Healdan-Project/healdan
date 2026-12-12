@@ -6,7 +6,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, formatCount, formatDateTime, formatSize, Icon, StatusDot, Table, Tabs, toast, type TableSort } from '@healdan/ui'
+import { Button, formatCount, formatDateTime, formatSize, Icon, PageHead, StatusDot, Table, type TableSort, Tabs, toast } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { matterHref, routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
@@ -133,48 +134,41 @@ function Store({ store, search }: { store: A['StoreInfo']; search: StoreSearch }
 
   return (
     <div className={page.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={clientStyles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.stores} className={clientStyles.crumbLink}>
-              {t('admin.stores.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{store.name}</li>
-        </ol>
-      </nav>
-      <div className={clientStyles.head}>
-        <h1 className={clientStyles.title}>{store.name}</h1>
-        <div className={clientStyles.actions}>
-          <Button onPress={() => setDialog('rename')}>
-            <span className={page.withIcon}>
-              <Icon name="pencil" size={14} />
-              {t('admin.store.rename')}
-            </span>
-          </Button>
-          {storage && (
-            <Button onPress={() => setDialog('backend')}>
+      <Crumbs crumbs={[{ text: t('admin.stores.title'), to: routes.stores }, { text: store.name }]} />
+      <PageHead
+        title={store.name}
+        actions={
+          <>
+            <Button onPress={() => setDialog('rename')}>
               <span className={page.withIcon}>
-                <Icon name="database" size={14} />
-                {t('admin.store.changeBackend')}
+                <Icon name="pencil" size={14} />
+                {t('admin.store.rename')}
               </span>
             </Button>
-          )}
-          <Button onPress={() => setDialog('delete')}>
-            <span className={page.withIcon}>
-              <Icon name="trash" size={14} />
-              {t('admin.store.delete')}
-            </span>
-          </Button>
-          {/* Set to this Store, as a client's page sets its client (spec 8.2) */}
-          <Button variant="default" onPress={() => setDialog('matter')}>
-            <span className={page.withIcon}>
-              <Icon name="plus" size={14} />
-              {t('admin.matters.new')}
-            </span>
-          </Button>
-        </div>
-      </div>
+            {storage && (
+              <Button onPress={() => setDialog('backend')}>
+                <span className={page.withIcon}>
+                  <Icon name="database" size={14} />
+                  {t('admin.store.changeBackend')}
+                </span>
+              </Button>
+            )}
+            <Button onPress={() => setDialog('delete')}>
+              <span className={page.withIcon}>
+                <Icon name="trash" size={14} />
+                {t('admin.store.delete')}
+              </span>
+            </Button>
+            {/* Set to this Store, as a client's page sets its client (spec 8.2) */}
+            <Button variant="default" onPress={() => setDialog('matter')}>
+              <span className={page.withIcon}>
+                <Icon name="plus" size={14} />
+                {t('admin.matters.new')}
+              </span>
+            </Button>
+          </>
+        }
+      />
       <dl className={clientStyles.facts}>
         {store.backend !== null && <Fact term="admin.store.backend">{backendLabel(store.backend)}</Fact>}
         {store.pending !== null && (

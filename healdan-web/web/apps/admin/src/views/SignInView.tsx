@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, useApi } from '@healdan/shell'
-import { Button, Icon, IconButton, StatusDot, toast } from '@healdan/ui'
+import { Button, Icon, IconButton, PageHead, PlainTable, StatusDot, TableBox, toast } from '@healdan/ui'
 import { routes } from '../addresses'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
@@ -152,24 +152,23 @@ function Providers({ screen }: { screen: A['SignInScreen'] }) {
 
   return (
     <>
-      <div className={clientStyles.head}>
-        <h1 id={headingId} className={clientStyles.title}>
-          {t('admin.signIn.title')}
-        </h1>
-        <span className={clientStyles.count}>{plural('admin.signIn.count', providers.length)}</span>
-        <div className={clientStyles.actions}>
+      <PageHead
+        title={t('admin.signIn.title')}
+        titleId={headingId}
+        count={plural('admin.signIn.count', providers.length)}
+        actions={
           <Button variant="default" onPress={() => setAdding(true)}>
             <Icon name="plus" size={14} /> {t('admin.signIn.add')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <p className={styles.about}>{t('admin.signIn.about')}</p>
       {providers.length === 0 ? (
         <p className={styles.hint}>{t('admin.signIn.none')}</p>
       ) : (
         <>
-          <div className={styles.tableBox}>
-            <table className={styles.table} aria-labelledby={headingId}>
+          <TableBox>
+            <PlainTable className={styles.table} aria-labelledby={headingId} wrap="never">
               <thead>
                 <tr>
                   <th scope="col">{t('admin.signIn.column.label')}</th>
@@ -226,8 +225,8 @@ function Providers({ screen }: { screen: A['SignInScreen'] }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </PlainTable>
+          </TableBox>
           <p className={styles.hint}>{t('admin.signIn.dragHint')}</p>
         </>
       )}

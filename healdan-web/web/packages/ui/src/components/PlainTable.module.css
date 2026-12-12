@@ -1,0 +1,97 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* A plain <table> (PlainTable.tsx): a short list drawn whole, a line under each row, its headings small and secondary.
+   Each rule for its cells is one class and one element (a heading's `thead` inside `:where()`, which adds nothing), so a
+   place's own rules for its table (`.table th`, `.table .name`, `.table tbody td`) outweigh them wherever its stylesheet
+   comes. */
+.plainTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* Compact, flush at the start: the cells line up with the page's text, space only after each */
+.plainTable th,
+.plainTable td {
+  padding: var(--hd-space-2) var(--hd-space-4) var(--hd-space-2) 0;
+  border-bottom: 1px solid var(--hd-line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.plainTable :where(thead) th {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
+/* Roomy: more space above and below each cell, as the User app's devices have */
+.plainTableRoomy th,
+.plainTableRoomy td {
+  padding-block: var(--hd-space-3);
+}
+
+/* Inset: space at both sides of each cell, for a table inside an edge of its own (a framed box, a panel) */
+.plainTableInset th,
+.plainTableInset td {
+  padding-inline: var(--hd-space-3);
+}
+
+/* Each cell's content at its top, for rows whose cells wrap to different heights */
+.plainTableTop th,
+.plainTableTop td {
+  vertical-align: top;
+}
+
+/* Headings in medium weight, not bold */
+.plainTableMediumHeadings :where(thead) th {
+  font-weight: var(--hd-weight-medium);
+}
+
+/* Every cell on one line */
+.plainTableNever th,
+.plainTableNever td {
+  white-space: nowrap;
+}
+
+/* Only the headings wrap: each data cell on one line */
+.plainTableHeadings td {
+  white-space: nowrap;
+}
+
+/* A data cell's long text breaks anywhere, even inside a word, so the table never outgrows its box */
+.plainTableAnywhere td {
+  overflow-wrap: anywhere;
+}
+
+/* The box a table scrolls sideways in when the window is narrower than it, never the page */
+.plainTableBox {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* A Tab stop while it scrolls sideways (TableBox with a name), the outline inside it, as the box can be as wide as the
+   page */
+.plainTableBox:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: calc(var(--hd-focus-offset) * -1);
+}
+
+/* Framed, as in a dialog: an edge round the table, at most half the window high, scrolling down too, its headings kept
+   in view at its top and its last row without a line, as the edge draws one */
+.plainTableBoxFramed {
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--hd-line);
+  border-radius: var(--hd-radius);
+}
+
+.plainTableBoxFramed th {
+  position: sticky;
+  top: 0;
+  background: var(--hd-window);
+}
+
+.plainTableBoxFramed tr:last-child td {
+  border-bottom: 0;
+}

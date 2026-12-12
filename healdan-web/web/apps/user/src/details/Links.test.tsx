@@ -148,7 +148,7 @@ describe('Links', () => {
     await userEvent.click(within(links).getByRole('button', { name: 'Remove link to RE: Engrossment for signature.eml (# 51)' }))
     const asked = await question()
     expect(asked.textContent).toContain('The link between Lease – Engrossment.docx and RE: Engrossment for signature.eml goes. Both documents stay as they are.')
-    expect(within(asked).getAllByRole('button').map((button) => button.textContent)).toEqual(['Remove Link', 'Cancel'])
+    expect(within(asked).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Remove Link'])
     expect(api.callsTo(REMOVE)).toHaveLength(0)
     await expectNoAxeViolations(asked)
 

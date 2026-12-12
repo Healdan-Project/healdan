@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-12
 - **Status:** audit done on 2026-12-12, for Healdan-Project/healdan#382, and its order and dialog buttons decided with the
-  owner the same day (§5, §6.1). Step 1 merged in Healdan-Project/healdan#408; step 2 is the pull request after it.
+  owner the same day (§5, §6.1). Step 1 merged in Healdan-Project/healdan#408 and step 2 in Healdan-Project/healdan#409; step 3 is the
+  pull request after it, with refusals in the danger text's red (§6.3).
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal.
 
@@ -125,3 +126,10 @@ dialogs change when `DialogButtons` comes (§5, step 3).
 #382 proposed a pick mode for the User app's left pane sections, for choosing where to save. The User app's Move and Copy
 picker (§3.2) already is a place picker, and may be the better base for the helper's Save. Either way it waits for the
 helper's Save page to be confirmed (#383).
+
+### 6.3 A refusal's red
+
+A refusal line was three reds: `--hd-required` (the Admin app and Change Password), `--hd-danger-text` (the User app's
+details and access dialogs) and `--hd-theirs` (its devices dialog). A shared `Notice` needs one.
+
+**Decided (owner, 2026-12-12):** `--hd-danger-text`, the token meant for errors, in every app.

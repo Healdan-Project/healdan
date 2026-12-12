@@ -17,7 +17,7 @@ import {
   type Found,
   type Grant,
 } from '@healdan/shell'
-import { Button, Dialog, Icon, t, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, Icon, Notice, t, toast } from '@healdan/ui'
 import { invalidateDocumentLists } from '../actions/refresh'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { messageFor } from '../frame/errors'
@@ -66,9 +66,9 @@ function Waiting({ error, onRetry, close }: { error: unknown; onRetry: () => voi
   return (
     <>
       {error ? <ErrorPanel error={error} onRetry={onRetry} /> : <p className={styles.note}>{t('common.loading')}</p>}
-      <div className={styles.buttons}>
+      <DialogButtons>
         <Button onPress={close}>{t('access.close')}</Button>
-      </div>
+      </DialogButtons>
     </>
   )
 }
@@ -171,12 +171,9 @@ function EditorFrame({ canChange, onAdd, addRef, pending, dirty, refusal, onSave
       )}
       {notes}
       {refusal && (
-        <p role="alert" className={styles.refusal}>
-          <Icon name="alertTriangle" size={16} />
-          <span>{refusal}</span>
-        </p>
+        <Notice icon>{refusal}</Notice>
       )}
-      <div className={styles.buttons}>
+      <DialogButtons>
         {canChange ? (
           <>
             <Button isDisabled={pending} onPress={close}>
@@ -189,7 +186,7 @@ function EditorFrame({ canChange, onAdd, addRef, pending, dirty, refusal, onSave
         ) : (
           <Button onPress={close}>{t('access.close')}</Button>
         )}
-      </div>
+      </DialogButtons>
     </div>
   )
 }

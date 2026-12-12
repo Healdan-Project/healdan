@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { ErrorPanel, isStorageUnreachable, useApi } from '@healdan/shell'
-import { Button, formatDateTime, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatDateTime, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
 import { useKeptFocus } from '../monitoring/useKeptFocus'
@@ -202,8 +202,8 @@ export function FailedList({ poll }: { poll: boolean }) {
   else {
     body = (
       <>
-        <div className={styles.tableBox}>
-          <table ref={table} className={styles.table} aria-label={t('admin.searchIndex.tab.failed')}>
+        <TableBox className={styles.tableBox}>
+          <PlainTable ref={table} className={styles.table} aria-label={t('admin.searchIndex.tab.failed')} wrap="never">
             <thead>
               <tr>
                 <th scope="col">{t('admin.searchIndex.column.docNumber')}</th>
@@ -228,8 +228,8 @@ export function FailedList({ poll }: { poll: boolean }) {
                 />
               ))}
             </tbody>
-          </table>
-        </div>
+          </PlainTable>
+        </TableBox>
         <ShowMore listing={listing} fallback={about} />
       </>
     )

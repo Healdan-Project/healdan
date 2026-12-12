@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { Button, Dialog, IconButton, t, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, IconButton, t, TextField, toast } from '@healdan/ui'
 import { invalidateDocumentLists } from '../actions/refresh'
 import type { Place } from '../filing/dropTargets'
 import { fieldErrors, messageFor } from '../frame/errors'
@@ -83,12 +83,12 @@ export function NewFolderDialog({ parent, onCancel }: NewFolderDialogProps) {
               setError(undefined)
             }}
           />
-          <div className={styles.actions}>
+          <DialogButtons>
+            <Button onPress={close}>{t('common.cancel')}</Button>
             <Button type="submit" variant="default" isDisabled={name.trim() === ''} isPending={busy}>
               {t('newFolder.create')}
             </Button>
-            <Button onPress={close}>{t('common.cancel')}</Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, SelectField, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, SelectField, TextField, toast } from '@healdan/ui'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
 import { useTemplates, workspaceKeys } from '../workspace/queries'
@@ -109,14 +109,14 @@ export function TemplateDialog({ template, onSaved, onClose }: TemplateDialogPro
             </>
           )}
           <Refusal>{refusal}</Refusal>
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t(isNew ? 'admin.templateDialog.create' : 'admin.templateDialog.rename')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

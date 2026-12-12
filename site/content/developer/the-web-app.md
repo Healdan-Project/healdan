@@ -18,7 +18,7 @@ Router and TanStack Query do the work, and every package version in `package.jso
 | Folder | What's in it |
 |---|---|
 | `packages/api` | `@healdan/api`: the client for `/api/v1`, with its types generated from `healdan-api`'s `openapi.yaml` by `npm run generate`, and the admin API's from `openapi-admin.yaml`, exported as `adminPaths` and `adminComponents` (the generated files aren't committed). A change to a contract that breaks an app fails the type check |
-| `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the left pane's parts (`NavPane`, `NavSection`, `NavList`, `NavEntry` and `NavNote`, which take the app's link, so the package needs no router), the colour, type and spacing settings, the icons, and the string catalogue |
+| `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the left pane's parts (`NavPane`, `NavSection`, `NavList`, `NavEntry` and `NavNote`, which take the app's link, so the package needs no router), the look parts every app shares (`Notice`, a refusal's line in the danger text's red; `DialogButtons`, Cancel first and the action last, at the right; `PlainTable` and `TableBox`; `PageHead`; `Breadcrumbs`), the colour, type and spacing settings, the icons, and the string catalogue |
 | `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the frame every app draws (`FrameLayout`, with the narrow window's folding pane, and `TopBar`, which takes the app's brand link, search and controls), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters, and in `access/` who can use a folder or a document, which both apps draw (the levels, `AccessRows` with its level picker, a `labelledBy` for a table its heading names, and an `AccessLimit` that greys what the parent doesn't allow, and Add Person or Group, whose two `Search`es take `(q, signal)` so a search nobody waits for is called off, and its pause, `TYPING_DELAY_MS`). It registers no router |
 | `apps/user` | the User app: what its frame holds (its search, its left pane's sections), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
@@ -281,7 +281,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   catalogue (`problemLookup`, in `strings/index.ts`), so `useMessageFor()` says a problem in the Admin app's words, in
   its own screens and in the shell's shared components alike. Outside React, `messageFor(error, catalogue?)` does the
   same.
-- **Refusals.** Every form and dialog says a refusal through `useRefusalFor()`, in `strings/refusals.ts`: the rule's own
+- **Refusals.** Every form and dialog says a refusal through `@healdan/shell`'s `useRefusalFor()` (`frame/refusals.ts`,
+  which the Admin app's `strings/refusals.ts` re-exports): the rule's own
   sentence, which Healdan writes to be shown as it is, when the refusal carries one (the `detail` of a `409 refused`,
   of Sign-In's `provider-linked` and `not-linked`, or of Properties' `busy`, which says what held the change; or the
   `message` of a problem a check found, `MatterProblem` or `TemplateProblem`), drawn as text; otherwise the catalogue's
@@ -291,15 +292,16 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   so it's shown there, as text (`settings/checks.ts`' `fieldSentences`); a
   field the page draws no place for (one `SettingsPage` never asks `error` of while it draws) has its sentence above
   **Save**, as an alert, and a live region says the save was refused. Nothing
-  else the server says is shown, and an ordinary `Error`'s message never is. `forms/Refusal.tsx`
-  draws one, as an alert, from a `failure` (`useRefusalFor`) or from a sentence the screen has itself, and nothing when
+  else the server says is shown, and an ordinary `Error`'s message never is. `@healdan/shell`'s `Refusal` (which the
+  Admin app's `forms/Refusal.tsx` re-exports) draws one, as an alert, on `@healdan/ui`'s `Notice`, from a `failure` (`useRefusalFor`) or from a sentence the screen has itself, and nothing when
   there's none: every form, dialog and question draws its refusal with it. `forms/Problems.tsx` draws the problems a
   screen finds before its button is pressed, or a test finds, each after the warning sign, with an optional line above
   them and what can put each right under it, and `framed` puts each in a box of its own, as New Matter's check does;
   a person's and a group's page draw with it the sentences of the actions the server would refuse.
 - **A dialog holds while its change is on its way.** A dialog that makes or changes something greys out **Cancel**, and
   takes no Esc or click outside, until the answer comes: then it closes, or stays with the reason, so nothing is made
-  that someone thought they had cancelled. `dialogs/Confirm.tsx`, the question with the warning sign that a delete,
+  that someone thought they had cancelled. `@healdan/shell`'s `Confirm` (which the Admin app's `dialogs/Confirm.tsx`
+  re-exports), the question with the warning sign that a delete,
   Follow Parent, Apply to Subfolders and the Leave question use, does it, and so do the forms, such as `ClientDialog`,
   New Matter and the Workspace Editor's `FolderDialogs`.
 - **Lists as high as their rows.** A list on a page that scrolls as a whole (the Stores and Backends lists, a Store's
@@ -520,7 +522,7 @@ What the screens from Phase 2 on share (the spec's section 7.2):
     greyed out, described by why. `useKeptFocus` takes `{ attribute, name, toNextRow }`, so the focus goes to the row
     that took a removed row's place. **Waiting** (`WaitingList.tsx`) and **History** (`IndexHistory.tsx`: the reindexes
     by offset, then the index's events through `useCursorList`, which polls only until Show More is pressed) follow. A
-    table wider than its box is in a `lists/SidewaysBox`, which while it scrolls sideways is a named region and a Tab
+    table wider than its box is in `@healdan/ui`'s `TableBox` with a `name`, which while it scrolls sideways is a named region and a Tab
     stop ("Waiting (Scrolls Sideways)"), checked after each render and through a `ResizeObserver`, the vertical rule
     `SearchPicker` follows turned sideways. Each Couldn't Be Indexed row's line keeps the row as it was when its button
     was pressed, so it goes once a later read gives the row another reason or time. **Text Couldn't Be Read**
@@ -904,8 +906,8 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
 - **Release** (`actions/ReleaseProvider.tsx`, in the frame) is every release, from the toolbar, a row's menu and
   Check-Out Info, always labelled **Release…**, as every release asks first (issue #345: what wasn't saved back to
   Healdan is lost): `useReleasing().askRelease(documents)` decides once, by `holdState`'s `yourDevice`, which of them
-  another of the person's computers holds. `ConfirmRelease`, an alert dialog with the red button first and Cancel
-  focused, lists those by computer (by `hold.device.id`, not the name, so two computers of one name are two lists),
+  another of the person's computers holds. `ConfirmRelease`, an alert dialog with Cancel first and focused and the red
+  button last, as in every dialog, lists those by computer (by `hold.device.id`, not the name, so two computers of one name are two lists),
   saying that what the web page holds goes too (`releaseWebToo`); with none on a computer, it's the shorter warning for
   the web page's check-outs (`release.titleWeb`, `releaseWebLost`, `releaseWebKeep`: the person's copy, and uploading
   it as a new version once released). Then it releases each in turn (`eachDocument`), sending `elsewhere` only for

@@ -75,8 +75,8 @@ describe('Unlock', () => {
     const when = formatDateAndTime(since)!
     expect(within(asking).getByText(`Helen Ashcombe locked it on ${when.date} at ${when.time}.`)).toBeTruthy()
     expect(within(asking).getByText("Once it's unlocked, anyone who can edit it can check it out.")).toBeTruthy()
-    // Unlock, then Cancel, which has the focus, so Enter unlocks nothing
-    expect(within(asking).getAllByRole('button').map((button) => button.textContent)).toEqual(['Unlock', 'Cancel'])
+    // Cancel, then Unlock (every dialog's order: owner, 2026-12-12); Cancel has the focus, so Enter unlocks nothing
+    expect(within(asking).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Unlock'])
     expect(globalThis.document.activeElement).toBe(within(asking).getByRole('button', { name: 'Cancel' }))
     await expectNoAxeViolations(asking)
     await userEvent.keyboard('{Enter}')

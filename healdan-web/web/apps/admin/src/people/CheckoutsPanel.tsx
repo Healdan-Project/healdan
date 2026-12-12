@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { useState, type RefObject } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, formatDateTime, VisuallyHidden } from '@healdan/ui'
+import { Button, formatDateTime, PlainTable, TableBox, VisuallyHidden } from '@healdan/ui'
 import { routes } from '../addresses'
 import { useFocusWhenGone } from '../focus'
 import { checkoutsChanged } from '../monitoring/checkoutsAndSessions'
@@ -42,8 +42,8 @@ export function CheckoutsPanel({ person, heading }: { person: A['User']; heading
       {checkouts.length === 0 ? (
         <p className={styles.line}>{t('admin.userCheckouts.none')}</p>
       ) : (
-        <div className={styles.tableBox}>
-          <table className={styles.table} aria-label={t('admin.userCheckouts.list', { name: person.name })}>
+        <TableBox>
+          <PlainTable className={styles.table} aria-label={t('admin.userCheckouts.list', { name: person.name })} wrap="headings">
             <thead>
               <tr>
                 <th scope="col">{t('admin.userCheckouts.docNumber')}</th>
@@ -84,8 +84,8 @@ export function CheckoutsPanel({ person, heading }: { person: A['User']; heading
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </PlainTable>
+        </TableBox>
       )}
       {releasing !== undefined && (
         <ReleaseDialog

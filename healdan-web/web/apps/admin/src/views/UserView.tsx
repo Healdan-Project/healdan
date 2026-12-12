@@ -6,7 +6,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi, useMe } from '@healdan/shell'
-import { Button, formatDate, formatDateTime, Icon, StatusDot, Tabs, toast, type IconName } from '@healdan/ui'
+import { Button, formatDate, formatDateTime, Icon, type IconName, PageHead, StatusDot, Tabs, toast } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { useFocusWhenGone } from '../focus'
@@ -28,7 +29,6 @@ import { mattersInSentence } from '../stores/text'
 import { plural, t } from '../strings'
 import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
-import clientStyles from '../clients/Clients.module.css'
 import page from '../matters/MatterPage.module.css'
 import styles from '../people/People.module.css'
 import pageStyles from './views.module.css'
@@ -206,63 +206,57 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
 
   return (
     <div className={page.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={clientStyles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.users} className={clientStyles.crumbLink}>
-              {t('admin.users.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{person.name}</li>
-        </ol>
-      </nav>
-      <div className={clientStyles.head}>
-        <h1 className={clientStyles.title}>{person.name}</h1>
+      <Crumbs crumbs={[{ text: t('admin.users.title'), to: routes.users }, { text: person.name }]} />
+      <PageHead
+        title={person.name}
+        actions={
+          <>
+            <Button onPress={() => show('edit')}>
+              <Action icon="pencil">{t('admin.user.edit')}</Action>
+            </Button>
+            {/* A provider account has no password in Healdan to reset (spec 8.7): it's unlinked instead (Stage 2 spec 7.2) */}
+            {provider === undefined ? (
+              <Button ref={resetButton} isDisabled={person.refusals.resetPassword !== null} aria-describedby={describedBy('resetPassword')} onPress={() => show('reset')}>
+                <Action icon="key">{t('admin.user.resetPassword')}</Action>
+              </Button>
+            ) : (
+              <Button
+                onPress={() => {
+                  setFailure(undefined)
+                  setUnlinkFrom(provider)
+                }}
+              >
+                <Action icon="unlink">{t('admin.user.unlink', { provider: providerName(provider.label) })}</Action>
+              </Button>
+            )}
+            <Button ref={signOutButton} onPress={() => show('signOut')}>
+              <Action icon="logout">{t('admin.user.signOut')}</Action>
+            </Button>
+            {person.status === 'blocked' && (
+              <Button isPending={busy === 'clear-block'} onPress={() => void run('clear-block')}>
+                <Action icon="lockOpen">{t('admin.user.clearBlock')}</Action>
+              </Button>
+            )}
+            {disabled ? (
+              <>
+                <Button isDisabled={person.refusals.enable !== null} aria-describedby={describedBy('enable')} isPending={busy === 'enable'} onPress={() => void run('enable')}>
+                  <Action icon="userCheck">{t('admin.user.enable')}</Action>
+                </Button>
+                {/* Only once they're disabled, the step that can be undone (issue #340, D2) */}
+                <Button variant="danger" isDisabled={person.refusals.delete !== null} aria-describedby={describedBy('delete')} onPress={() => show('delete')}>
+                  <Action icon="trash">{t('admin.user.delete')}</Action>
+                </Button>
+              </>
+            ) : (
+              <Button variant="danger" isDisabled={person.refusals.disable !== null} aria-describedby={describedBy('disable')} onPress={() => show('disable')}>
+                <Action icon="userOff">{t('admin.user.disable')}</Action>
+              </Button>
+            )}
+          </>
+        }
+      >
         <StatusDot status={statusDot(person.status)}>{statusWords(person, true)}</StatusDot>
-        <div className={clientStyles.actions}>
-          <Button onPress={() => show('edit')}>
-            <Action icon="pencil">{t('admin.user.edit')}</Action>
-          </Button>
-          {/* A provider account has no password in Healdan to reset (spec 8.7): it's unlinked instead (Stage 2 spec 7.2) */}
-          {provider === undefined ? (
-            <Button ref={resetButton} isDisabled={person.refusals.resetPassword !== null} aria-describedby={describedBy('resetPassword')} onPress={() => show('reset')}>
-              <Action icon="key">{t('admin.user.resetPassword')}</Action>
-            </Button>
-          ) : (
-            <Button
-              onPress={() => {
-                setFailure(undefined)
-                setUnlinkFrom(provider)
-              }}
-            >
-              <Action icon="unlink">{t('admin.user.unlink', { provider: providerName(provider.label) })}</Action>
-            </Button>
-          )}
-          <Button ref={signOutButton} onPress={() => show('signOut')}>
-            <Action icon="logout">{t('admin.user.signOut')}</Action>
-          </Button>
-          {person.status === 'blocked' && (
-            <Button isPending={busy === 'clear-block'} onPress={() => void run('clear-block')}>
-              <Action icon="lockOpen">{t('admin.user.clearBlock')}</Action>
-            </Button>
-          )}
-          {disabled ? (
-            <>
-              <Button isDisabled={person.refusals.enable !== null} aria-describedby={describedBy('enable')} isPending={busy === 'enable'} onPress={() => void run('enable')}>
-                <Action icon="userCheck">{t('admin.user.enable')}</Action>
-              </Button>
-              {/* Only once they're disabled, the step that can be undone (issue #340, D2) */}
-              <Button variant="danger" isDisabled={person.refusals.delete !== null} aria-describedby={describedBy('delete')} onPress={() => show('delete')}>
-                <Action icon="trash">{t('admin.user.delete')}</Action>
-              </Button>
-            </>
-          ) : (
-            <Button variant="danger" isDisabled={person.refusals.disable !== null} aria-describedby={describedBy('disable')} onPress={() => show('disable')}>
-              <Action icon="userOff">{t('admin.user.disable')}</Action>
-            </Button>
-          )}
-        </div>
-      </div>
+      </PageHead>
       <StaleNote failed={stale} onRetry={onRetry} />
       {refused.length > 0 && (
         <div className={styles.refused}>

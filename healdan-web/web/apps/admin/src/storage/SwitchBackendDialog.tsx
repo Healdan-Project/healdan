@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, formatSize, RadioChoices, toast, type RadioChoice } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatSize, RadioChoices, toast, type RadioChoice } from '@healdan/ui'
 import { storeFilesChanged, storeKeys, useSwitchPreview } from '../stores/queries'
 import { backendLabel } from '../stores/text'
 import { t } from '../strings'
@@ -120,7 +120,7 @@ export function SwitchBackendDialog({ store, current, onClose }: SwitchBackendDi
               ))}
           </div>
           <Refusal failure={failure} />
-          <div className={styles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
@@ -129,7 +129,7 @@ export function SwitchBackendDialog({ store, current, onClose }: SwitchBackendDi
                 {t('admin.switchBackend.confirm')}
               </Button>
             )}
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

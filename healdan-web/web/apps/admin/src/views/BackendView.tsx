@@ -6,7 +6,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { ApiError, apiPath, type adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, useApi } from '@healdan/shell'
-import { Button, Dialog, formatList, formatSize, Icon, StatusDot, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatList, formatSize, Icon, PageHead, StatusDot, toast } from '@healdan/ui'
+import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { Confirm } from '../dialogs/Confirm'
 import { Fact } from '../facts/Fact'
@@ -95,46 +96,39 @@ function Backend({ backend }: { backend: A['Backend'] }) {
 
   return (
     <div className={styles.page}>
-      <nav aria-label={t('admin.crumbs.label')} className={clientStyles.crumbs}>
-        <ol>
-          <li>
-            <Link to={routes.backends} className={clientStyles.crumbLink}>
-              {t('admin.backends.title')}
-            </Link>
-          </li>
-          <li aria-current="page">{backend.name}</li>
-        </ol>
-      </nav>
-      <div className={clientStyles.head}>
-        <h1 className={clientStyles.title}>{backend.name}</h1>
-        <div className={clientStyles.actions}>
-          <Button onPress={() => void test()} isPending={testing}>
-            {t('admin.backend.test')}
-          </Button>
-          <Button onPress={() => setOpen('edit')}>
-            <span className={page.withIcon}>
-              <Icon name="pencil" size={14} />
-              {t('admin.backend.edit')}
-            </span>
-          </Button>
-          {backend.encrypted && (
-            <>
-              <Button onPress={() => setOpen('show')}>{t('admin.backend.showKey')}</Button>
-              {!backend.keyConfirmed && <Button onPress={() => setOpen('confirm')}>{t('admin.backend.confirmKey')}</Button>}
-              <Button onPress={() => setOpen('enter')}>{t('admin.backend.enterKey')}</Button>
-              <Button onPress={() => setOpen('history')}>{t('admin.backend.keyHistory')}</Button>
-            </>
-          )}
-          {!backend.original && (
-            <Button onPress={() => setOpen('remove')}>
+      <Crumbs crumbs={[{ text: t('admin.backends.title'), to: routes.backends }, { text: backend.name }]} />
+      <PageHead
+        title={backend.name}
+        actions={
+          <>
+            <Button onPress={() => void test()} isPending={testing}>
+              {t('admin.backend.test')}
+            </Button>
+            <Button onPress={() => setOpen('edit')}>
               <span className={page.withIcon}>
-                <Icon name="trash" size={14} />
-                {t('admin.backend.remove')}
+                <Icon name="pencil" size={14} />
+                {t('admin.backend.edit')}
               </span>
             </Button>
-          )}
-        </div>
-      </div>
+            {backend.encrypted && (
+              <>
+                <Button onPress={() => setOpen('show')}>{t('admin.backend.showKey')}</Button>
+                {!backend.keyConfirmed && <Button onPress={() => setOpen('confirm')}>{t('admin.backend.confirmKey')}</Button>}
+                <Button onPress={() => setOpen('enter')}>{t('admin.backend.enterKey')}</Button>
+                <Button onPress={() => setOpen('history')}>{t('admin.backend.keyHistory')}</Button>
+              </>
+            )}
+            {!backend.original && (
+              <Button onPress={() => setOpen('remove')}>
+                <span className={page.withIcon}>
+                  <Icon name="trash" size={14} />
+                  {t('admin.backend.remove')}
+                </span>
+              </Button>
+            )}
+          </>
+        }
+      />
       <p className={styles.line}>
         <StatusDot status={statusDot(backend)}>{statusWords(backend)}</StatusDot>
       </p>
@@ -202,11 +196,11 @@ function RemoveKept({ backend, onClose }: { backend: A['Backend']; onClose: () =
             {backend.storesInTrash.length > 0 && <Names lead={plural('admin.removeBackend.storesInTrash', backend.storesInTrash.length)} names={backend.storesInTrash} />}
             {backend.inUse && <p className={styles.line}>{t('admin.removeBackend.inUse')}</p>}
           </div>
-          <div className={clientStyles.buttons}>
+          <DialogButtons>
             <Button variant="default" onPress={close}>
               {t('admin.removeBackend.close')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       )}
     </Dialog>

@@ -109,7 +109,7 @@ describe("A person's page", () => {
 
   it('offers Unlink from their provider where Reset Password would be, to someone who signs in through one, and only to them (spec 7.2)', async () => {
     const { view } = await openPerson(helenRow.id)
-    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="actions"]') !== null)
+    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="pageHeadActions"]') !== null)
     expect(actions.map((button) => button.textContent)).toEqual(['Edit', 'Unlink from Authentik…', 'Sign Out Everywhere', 'Disable'])
     expect(isDisabled(action('Unlink from Authentik…'))).toBe(false)
     await expectNoAxeViolations(view.container)
@@ -634,7 +634,7 @@ describe("A person's Delete (issue #340)", () => {
 
   it('is offered only on a disabled person\'s page, after Enable, in the danger style', async () => {
     const { view } = await openPerson(sallyRow.id)
-    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="actions"]') !== null)
+    const actions = within(main()).getAllByRole('button').filter((button) => button.closest('[class*="pageHeadActions"]') !== null)
     expect(actions.map((button) => button.textContent)).toEqual(['Edit', 'Reset Password', 'Sign Out Everywhere', 'Enable', 'Delete…'])
     expect(isDisabled(action('Delete…'))).toBe(false)
     expect(action('Delete…')?.getAttribute('aria-describedby')).toBeNull()

@@ -5,7 +5,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, toast } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { personChanged } from '../people/queries'
 import { PasswordText } from '../people/TemporaryPassword'
@@ -77,11 +77,11 @@ export function UnlinkDialog({ person, provider, onDone }: UnlinkDialogProps) {
           <p className={styles.line}>{t('admin.unlink.notEmailed', { name: person.name })}</p>
           <PasswordText password={password} />
           <p className={styles.note}>{t('admin.password.onlyHere')}</p>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button variant="default" onPress={onDone}>
               {t('admin.password.done')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       </Dialog>
     )
@@ -148,11 +148,11 @@ export function UnlinkEveryoneDialog({ provider, linked, onDone }: { provider: A
           </ul>
           {emailed > 0 && <p className={styles.line}>{plural('admin.unlinkAll.emailed', emailed)}</p>}
           <p className={styles.note}>{t('admin.password.onlyHere')}</p>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button variant="default" onPress={onDone}>
               {t('admin.password.done')}
             </Button>
-          </div>
+          </DialogButtons>
         </div>
       </Dialog>
     )

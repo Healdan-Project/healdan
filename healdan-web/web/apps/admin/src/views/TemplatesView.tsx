@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { ErrorPanel, idFrom, numberKey, sortByKeys, sortSearch, textKey, type AddressSort, type SortKeys } from '@healdan/shell'
-import { Button, formatCount, Icon, Table, Tabs, type TableColumn, type TableRow, type TableSort } from '@healdan/ui'
+import { Button, formatCount, Icon, PageHead, Table, type TableColumn, type TableRow, type TableSort, Tabs } from '@healdan/ui'
 import { routes, templateHref } from '../addresses'
 import { DeletedTemplates } from '../templates/DeletedTemplates'
 import { TemplateDialog } from '../templates/TemplateDialog'
@@ -93,16 +93,15 @@ export function TemplatesView({ search }: { search: TemplatesSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
-          {t('admin.templates.title')}
-        </h1>
-        <div className={styles.actions}>
+      <PageHead
+        title={t('admin.templates.title')}
+        titleId={headingId}
+        actions={
           <Button variant="default" onPress={() => setMaking(true)}>
             <Icon name="plus" size={14} /> {t('admin.templates.new')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <Tabs
         label={t('admin.templates.tabs')}
         fill

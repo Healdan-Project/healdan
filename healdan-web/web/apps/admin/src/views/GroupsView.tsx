@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
 import { ErrorPanel } from '@healdan/shell'
-import { Button, Icon, Table, TextField, type TableSort } from '@healdan/ui'
+import { Button, Icon, PageHead, Table, type TableSort, TextField } from '@healdan/ui'
 import { groupHref, groupIdFrom, routes } from '../addresses'
 import { useListWidths } from '../lists/useListColumns'
 import type { SortOrder } from '../lists/usePagedList'
@@ -72,17 +72,16 @@ export function GroupsView({ search }: { search: GroupsSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 id={headingId} className={styles.title}>
-          {t('admin.groups.title')}
-        </h1>
-        {!listing.isStale && listing.total !== undefined && <span className={styles.count}>{plural('admin.groups.count', listing.total)}</span>}
-        <div className={styles.actions}>
+      <PageHead
+        title={t('admin.groups.title')}
+        titleId={headingId}
+        count={!listing.isStale && listing.total !== undefined && plural('admin.groups.count', listing.total)}
+        actions={
           <Button variant="default" onPress={() => setAdding(true)}>
             <Icon name="plus" size={14} /> {t('admin.groups.new')}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <StaleNote failed={listing.isError && kept} onRetry={listing.refetch} />
       <div role="group" aria-label={t('admin.groups.filters')} className={styles.filters}>
         <div className={styles.words}>

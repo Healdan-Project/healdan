@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, formatCount, TextField, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, formatCount, TextField, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import { fieldSentences, typedNumber } from './checks'
@@ -92,14 +92,14 @@ export function RaiseNumberDialog({ current, onClose }: RaiseNumberDialogProps) 
           />
           <p className={formStyles.note}>{t('admin.raiseNumber.what')}</p>
           <Refusal failure={refusal} />
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {ready ? t('admin.raiseNumber.raiseTo', { number: formatCount(to) }) : t('admin.raiseNumber.raise')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

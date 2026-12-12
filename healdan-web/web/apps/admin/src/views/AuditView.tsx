@@ -4,7 +4,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import type { adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Icon } from '@healdan/ui'
+import { Button, Icon, PageHead } from '@healdan/ui'
 import { routes, searchId } from '../addresses'
 import { useDownload } from '../download'
 import { Refusal } from '../forms/Refusal'
@@ -94,24 +94,26 @@ export function AuditView({ search }: { search: AuditSearch }) {
 
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <h1 className={styles.title}>{t('admin.audit.title')}</h1>
-        <div className={styles.actions}>
-          <Button isPending={refreshing} onPress={refresh}>
-            <span className={styles.label}>
-              <Icon name="refresh" size={14} />
-              {t('admin.audit.refresh')}
-            </span>
-          </Button>
-          {/* With the browser's own session, so the file comes as the server sends it, row by row */}
-          <Button isPending={download.checking} onPress={() => void download.start(() => auditCheck(api, query))}>
-            <span className={styles.label}>
-              <Icon name="download" size={14} />
-              {t('admin.audit.export')}
-            </span>
-          </Button>
-        </div>
-      </div>
+      <PageHead
+        title={t('admin.audit.title')}
+        actions={
+          <>
+            <Button isPending={refreshing} onPress={refresh}>
+              <span className={styles.label}>
+                <Icon name="refresh" size={14} />
+                {t('admin.audit.refresh')}
+              </span>
+            </Button>
+            {/* With the browser's own session, so the file comes as the server sends it, row by row */}
+            <Button isPending={download.checking} onPress={() => void download.start(() => auditCheck(api, query))}>
+              <span className={styles.label}>
+                <Icon name="download" size={14} />
+                {t('admin.audit.export')}
+              </span>
+            </Button>
+          </>
+        }
+      />
       <Refusal failure={download.failure} />
       <AuditFilters search={search} onChange={change} />
       <AuditList query={query} filtered={filtered} label={t('admin.audit.title')} fill />

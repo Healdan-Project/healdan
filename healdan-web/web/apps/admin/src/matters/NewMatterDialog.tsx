@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { fieldErrors, idFrom, useApi, useMessageFor } from '@healdan/shell'
-import { Button, Dialog, folderIcon, Icon, matterIcon, SelectField, TextField, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, folderIcon, Icon, matterIcon, SelectField, TextField, toast, VisuallyHidden } from '@healdan/ui'
 import { matterHref } from '../addresses'
 import { ClientDialog } from '../clients/ClientDialog'
 import { Problems } from '../forms/Problems'
@@ -307,14 +307,14 @@ export function NewMatterDialog({ client: preset, storeId: presetStore, onClose 
             </div>
             <CheckProblems problems={elsewhere} current={check.current} storeName={(id) => stores.find((store) => store.id === id)?.name} onFixed={check.recheck} />
             <Refusal>{refusal}</Refusal>
-            <div className={formStyles.buttons}>
+            <DialogButtons>
               <Button onPress={close} isDisabled={busy}>
                 {t('common.cancel')}
               </Button>
               <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
                 {t('admin.newMatter.create')}
               </Button>
-            </div>
+            </DialogButtons>
           </form>
           {/* Outside the form, so a submit in either never reaches New Matter's (React's events follow the tree into portals) */}
           {making === 'client' && (

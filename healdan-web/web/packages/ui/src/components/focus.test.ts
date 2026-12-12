@@ -10,6 +10,7 @@ const sheets = import.meta.glob<string>('./*.module.css', { query: '?raw', impor
 describe('focus style', () => {
   it('finds the components stylesheets', () => {
     expect(Object.keys(sheets).sort()).toEqual([
+      './Breadcrumbs.module.css',
       './Button.module.css',
       './ButtonGroup.module.css',
       './Choices.module.css',
@@ -18,12 +19,16 @@ describe('focus style', () => {
       './CopyButton.module.css',
       './DatePicker.module.css',
       './Dialog.module.css',
+      './DialogButtons.module.css',
       './Fields.module.css',
       './GroupChip.module.css',
       './IconButton.module.css',
       './Menu.module.css',
       './NavPane.module.css',
+      './Notice.module.css',
       './Overlay.module.css',
+      './PageHead.module.css',
+      './PlainTable.module.css',
       './ProgressBar.module.css',
       './SandboxedHtml.module.css',
       './SearchPicker.module.css',
@@ -44,13 +49,15 @@ describe('focus style', () => {
     it(`${file} uses the shared focus outline on focus-visible`, () => {
       // A rule that applies only without the focus (`:not([data-focus-visible])`, as a hover's) isn't a focus style
       const rules = [...css.matchAll(/([^{}]*\[data-focus-visible\][^{}]*)\{([^}]*)\}/g)].filter(([, selector]) => selector!.replace(/:not\(\[data-focus-visible\]\)/g, '').includes('[data-focus-visible]'))
-      // The left pane's entries are the apps' router links, not React Aria's parts, so they take :focus-visible
-      if (file === './NavPane.module.css') rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
+      // The left pane's entries and the crumbs are the apps' router links, and a table's box a plain element, not React
+      // Aria's parts, so they take :focus-visible
+      if (['./NavPane.module.css', './Breadcrumbs.module.css', './PlainTable.module.css'].includes(file)) rules.push(...css.matchAll(/([^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g))
       // ButtonGroup, IconButton and Tooltip size and join Buttons, which draw their own focus, as CopyButton lays one out
-      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml'].map((name) => `./${name}.module.css`)
+      const unfocused = ['Dialog', 'Overlay', 'Tray', 'VisuallyHidden', 'ProgressBar', 'StatusDot', 'GroupChip', 'ButtonGroup', 'IconButton', 'Tooltip', 'CopyButton', 'SandboxedHtml', 'PageHead', 'DialogButtons', 'Notice'].map((name) => `./${name}.module.css`)
       if (unfocused.includes(file)) {
         // The dialog and the tray hold focusable parts, not focus of their own; hidden text, a progress bar, a status and a
-        // group's chip are never focused, and a frame's own page takes the focus, not the frame
+        // group's chip are never focused, a frame's own page takes the focus, not the frame, and a page's heading takes the
+        // style of the page that moves the focus to it
         expect(rules).toHaveLength(0)
         return
       }
@@ -58,6 +65,14 @@ describe('focus style', () => {
       if (file === './Table.module.css' || file === './SearchPicker.module.css' || file === './ColumnsPanel.module.css') {
         // Rows touch, and an outline set off outside them would be cut off by the box they scroll in
         for (const [, selector, body] of rules) expect(body, selector).toContain('box-shadow: var(--hd-focus-inset)')
+        return
+      }
+      if (file === './PlainTable.module.css') {
+        // A table's box can be as wide as the page, which would cut off an outline set off outside it
+        for (const [, selector, body] of rules) {
+          expect(body, selector).toContain('outline: var(--hd-focus-outline)')
+          expect(body, selector).toContain('outline-offset: calc(var(--hd-focus-offset) * -1)')
+        }
         return
       }
       for (const [, selector, body] of rules) {

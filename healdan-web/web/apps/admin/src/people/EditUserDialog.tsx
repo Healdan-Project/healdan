@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, Dialog, toast } from '@healdan/ui'
+import { Button, Dialog, DialogButtons, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
 import { useRefusalFor } from '../strings/refusals'
@@ -117,14 +117,14 @@ export function EditUserDialog({ person, onClose }: { person: A['User']; onClose
             />
           </fieldset>
           <Refusal>{refusal}</Refusal>
-          <div className={formStyles.buttons}>
+          <DialogButtons>
             <Button onPress={close} isDisabled={busy}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="default" isDisabled={!ready} isPending={busy}>
               {t('admin.editUser.save')}
             </Button>
-          </div>
+          </DialogButtons>
         </form>
       )}
     </Dialog>

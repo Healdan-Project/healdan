@@ -51,7 +51,7 @@ export function FilingForm({ files, fields, matter, onFile, onCancel }: FilingFo
 
   return (
     <Dialog title={t('filing.formTitle')} isOpen onOpenChange={(open) => !open && onCancel()}>
-      <FieldsForm fields={fields} matter={matter} submitLabel={plural('filingButton', files.length)} onSubmit={submit} onCancel={onCancel}>
+      <FieldsForm fields={fields} matter={matter} submitLabel={plural('filingButton', files.length)} onSubmit={submit} onCancel={onCancel} inDialog>
         <fieldset className={styles.titles}>
           <legend className={styles.legend}>{t('filing.titles')}</legend>
           {files.map((file, i) =>
