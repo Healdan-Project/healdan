@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNull;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -20,17 +21,15 @@ import com.logicaldoc.healdan.admin.storage.StorageRecords.StorageSettingsInfo;
 import com.logicaldoc.healdan.admin.storage.StorageRecords.StoreBackendInfo;
 
 /**
- * Where the Dashboard's links go (Admin app spec section 8.1): each screen the Admin app has shipped at its address
- * there, and every other at the Classic Interface until its phase ships it. Phase 2 shipped Clients, Matters and
- * Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the Server Log, the Audit Trail
- * and Background Jobs, and Phase 6 the Search Index; Stage 2 Sign-In and Settings &gt; Email.
+ * Where the Dashboard's links go (Admin app spec section 8.1): each screen at its address in the Admin app. Phase 2
+ * shipped Clients, Matters and Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the
+ * Server Log, the Audit Trail and Background Jobs, and Phase 6 the Search Index; Stage 2 Sign-In and Settings &gt;
+ * Email. Nothing links to the Classic Interface, which is gone (its removal spec section 5.3).
  */
 public class DashboardScreensTest {
 
-	private static final String CLASSIC = "/frontend.jsp";
-
 	@Test
-	public void testEachLinkIsAShippedScreenOrTheClassicInterface() {
+	public void testEachLinkIsAScreenOfTheAdminApp() {
 		Map<Screen, String> shipped = new EnumMap<>(Screen.class);
 		shipped.put(Screen.DASHBOARD, "/admin/");
 		shipped.put(Screen.CLIENTS, "/admin/clients");
@@ -45,12 +44,13 @@ public class DashboardScreensTest {
 		shipped.put(Screen.AUDIT_TRAIL, "/admin/audit");
 		shipped.put(Screen.BACKGROUND_JOBS, "/admin/jobs");
 		shipped.put(Screen.SEARCH_INDEX, "/admin/search-index");
-		// Stage 2: Sign-In and Settings > Email; the Classic Interface's settings stay where storage backends are off
+		// Stage 2: Sign-In and Settings > Email
 		shipped.put(Screen.SIGN_IN_PROVIDERS, "/admin/sign-in");
 		shipped.put(Screen.EMAIL, "/admin/settings/email");
 
 		for (Screen screen : Screen.values())
-			assertEquals(screen.name(), shipped.getOrDefault(screen, CLASSIC), screen.link);
+			assertEquals(screen.name(), shipped.get(screen), screen.link);
+		assertEquals(shipped.keySet(), Set.of(Screen.values()));
 	}
 
 	/**

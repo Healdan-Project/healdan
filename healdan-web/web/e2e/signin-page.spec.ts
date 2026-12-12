@@ -7,7 +7,7 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, devic
 // Healdan's own sign-in page, /signin/ (sign-in page spec 13.1), on the smoke stack: a sign-in landing in the app and at a
 // link's address (a link into the app, a doc # link and the Classic Interface's old one), a wrong password, the forced
 // change of a temporary password, Sign Out's words, the Classic Interface's address followed signed out, which lands
-// webuser (no administrator) in the app (user app gaps spec 10), and that Forgot Your Password? isn't offered on a stack
+// the stack's admin in the app (the Classic Interface's removal spec 5.1), and that Forgot Your Password? isn't offered on a stack
 // with no public address and no mail server. The stack's sign-in throttle is on, so the sign-ins that fail, and the one
 // for a temporary password, are for people of this run's own, made as the stack's admin through the Admin API (webuser,
 // whom the other specs sign in as, is never failed or changed). Each browser runs it.
@@ -149,10 +149,10 @@ test('Sign Out says so', async ({ page }) => {
   await expect(page.getByText("You've signed out.")).toBeVisible()
 })
 
-test("the Classic Interface's address comes through the page, and lands someone who isn't an administrator in the app", async ({ page }) => {
+test("the Classic Interface's address comes through the page, and lands an administrator in the app", async ({ page }) => {
   await page.goto('/frontend.jsp')
   await expect(page).toHaveURL(/\/signin\//)
-  await signIn(page)
+  await signIn(page, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD })
   await expect(page).toHaveURL(/\/app\/$/)
   await expect(page.getByRole('heading', { name: 'Recent Documents' })).toBeVisible()
 })

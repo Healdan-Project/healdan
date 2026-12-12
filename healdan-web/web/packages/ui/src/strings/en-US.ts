@@ -195,7 +195,7 @@ export const enUS = {
   // The warning before releasing a check-out from this web page, which belongs to no computer: the copy the person
   // downloaded is theirs, and what they haven't checked in isn't in Healdan
   'release.titleWeb': 'Release {name}?',
-  // Unlock, for a lock (CE's Lock action, made in the Classic Interface): the person's own at once, and an administrator's
+  // Unlock, for a lock (CE's Lock action, which the apps can't make): the person's own at once, and an administrator's
   // Unlock… for someone else's, which asks first. {date} and {time} are when it was locked, apart, as "on … at …" reads.
   'unlock.button': 'Unlock',
   'unlock.ask': 'Unlock…',
@@ -392,7 +392,6 @@ export const enUS = {
   'person.devices': 'Signed-in Devices',
   // Healdan Admin, in the User app's person menu for administrators (admin spec 6.4)
   'person.admin': 'Admin',
-  'person.classic': 'Classic Interface',
   'person.signOut': 'Sign Out',
   // Change Password…, in both apps' person menus, for an account whose password is Healdan's own (not a sign-in
   // provider's). The server says which of the firm's rules a new password breaks, in its own words.
@@ -425,7 +424,6 @@ export const enUS = {
   'insecure.detail': "This address starts with http://, which browsers don't protect, so Healdan can't open here.",
   'insecure.open': 'Open the Secure Address',
   'insecure.askAdmin': "Contact your administrator for Healdan's secure address, which starts with https://.",
-  'insecure.classic': 'Classic Interface (for administrators)',
   'signedOut.message': "You've been signed out.",
   'signedOut.signIn': 'Sign In',
   'noAdminAccess.message': "You don't have access to Healdan Admin.",

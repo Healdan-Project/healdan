@@ -220,9 +220,7 @@ describe('Settings > Email: Copies of Sent Email', () => {
     const readers = within(section()).getByRole('group', { name: 'Who Can Open Them' })
     expect(within(readers).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Everyone', 'Partners', 'Tom Reeve'])
     expect(within(readers).getByRole('link', { name: 'Change Who Can Open It…' }).getAttribute('href')).toBe('/admin/matters/11?tab=workspace')
-    expect(section().textContent).toContain('but never a temporary password or a link to choose one.')
-    // The Classic Interface's email that holds a password is kept, and the note says so
-    expect(section().textContent).toContain("The Classic Interface's Notify credentials email, which holds a password, is kept")
+    expect(section().textContent).toContain('but never a temporary password or a link to choose one. Anyone who can open the folder can read the copies.')
     expect(section().textContent).not.toContain('so no copy is being kept')
     await expectNoAxeViolations(view.container)
   })

@@ -52,7 +52,7 @@ function errorOf(box: HTMLInputElement): string {
 }
 
 describe('Change Password… in the person menu', () => {
-  it('comes after Signed-in Devices, before Admin, Classic Interface and Sign Out', async () => {
+  it('comes after Signed-in Devices, before Admin and Sign Out', async () => {
     await renderApp('/', { 'GET /v1/me': { ...me, admin: true } })
     const menu = await openMenu()
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
@@ -60,7 +60,6 @@ describe('Change Password… in the person menu', () => {
       'Signed-in Devices',
       'Change Password…',
       'Admin',
-      'Classic Interface',
       'Sign Out',
     ])
   })

@@ -54,7 +54,7 @@ public class AdminDashboardResourceTest extends ApiTestCase {
 		// The storage's is fixed on the Admin app's Backends screen, and so are the disks' where storage backends are
 		// on, which they aren't here; the server's on its Server Log, and the previews' and the jobs' on Background
 		// Jobs, the search index's on the Search Index, sign-in's on Sign-In and outgoing email's on Settings > Email;
-		// the disk's, where storage backends are off, on the Classic Interface's still
+		// the disk's, where storage backends are off, nowhere: the Admin app has no screen for CE's storage
 		Map<String, String> links = Map.of(HealthTile.STORAGE_BACKENDS, "/admin/backends", HealthTile.SERVER,
 				"/admin/server-log", HealthTile.DATABASE, "/admin/server-log", HealthTile.MEMORY, "/admin/server-log",
 				HealthTile.PREVIEWS, "/admin/jobs", HealthTile.BACKGROUND_JOBS, "/admin/jobs", HealthTile.SEARCH_INDEX,
@@ -63,8 +63,8 @@ public class AdminDashboardResourceTest extends ApiTestCase {
 		for (JsonNode tile : dashboard.path("health")) {
 			assertTrue(tile.toString(), tile.path("problem").isNull());
 			assertTrue(tile.toString(), tile.path("detail").isTextual());
-			assertEquals(tile.toString(), links.getOrDefault(tile.path("name").textValue(), "/frontend.jsp"),
-					tile.path("link").textValue());
+			assertEquals(tile.toString(), links.get(tile.path("name").textValue()), tile.path("link").textValue());
+			assertTrue(tile.toString(), tile.has("link"));
 		}
 		JsonNode storage = dashboard.path("health").path(HealthTile.NAMES.indexOf(HealthTile.STORAGE_BACKENDS));
 		assertEquals("off", storage.path("status").textValue());

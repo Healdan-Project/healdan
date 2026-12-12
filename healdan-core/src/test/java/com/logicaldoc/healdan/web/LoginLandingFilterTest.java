@@ -82,9 +82,9 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 	public void testSetsLanding() throws Exception {
 		assertEquals("/app/", run(null, null).getSession().getAttribute(ReturnPath.ATTRIBUTE));
 
-		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
-		assertEquals("/frontend.jsp",
-				run(new MockHttpSession(), null).getSession().getAttribute(ReturnPath.ATTRIBUTE));
+		// Start In went with the Classic Interface: a value an install still has is unread
+		HealdanSettings.get().set("ui.start", "classic");
+		assertEquals("/app/", run(new MockHttpSession(), null).getSession().getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
 	@Test
@@ -95,8 +95,8 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		assertEquals("/app/doc/1", session.getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
-	// Nothing clears an earlier landing after its sign-in, so it's set again: the next sign-in lands where ui.start
-	// says now
+	// Nothing clears an earlier landing after its sign-in, so it's set again: the next sign-in lands in the app, even
+	// after one an old Start In sent to the Classic Interface
 	@Test
 	public void testReplacesAnEarlierLanding() throws Exception {
 		MockHttpSession session = new MockHttpSession();
@@ -104,10 +104,10 @@ public class LoginLandingFilterTest extends AbstractHealdanTestCase {
 		run(session, null);
 		assertEquals("/app/", session.getAttribute(ReturnPath.ATTRIBUTE));
 
-		HealdanSettings.get().set(HealdanSettings.UI_START, "classic");
+		HealdanSettings.get().set("ui.start", "classic");
 		session.setAttribute(ReturnPath.ATTRIBUTE, "/elsewhere");
 		run(session, null);
-		assertEquals("/frontend.jsp", session.getAttribute(ReturnPath.ATTRIBUTE));
+		assertEquals("/app/", session.getAttribute(ReturnPath.ATTRIBUTE));
 	}
 
 	@Test

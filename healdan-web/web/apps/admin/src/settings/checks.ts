@@ -46,9 +46,9 @@ export function textProblem(value: string, max: number, optional = false): strin
 
 /**
  * What a `422 validation` said of each field it named, for a Settings page and Raise… only: the server's sentence for it
- * (its `detail`), which Healdan's settings services write to be shown beside the field, as the Classic tab shows them, a
- * rule's sentence as a `409 refused`'s is (spec 6.2); else the catalogue's word for its code (`fieldErrors`). A field named
- * twice keeps its first. Every other form says a field's problem in the catalogue's words alone.
+ * (its `detail`), which Healdan's settings services write to be shown beside the field, a rule's sentence as a
+ * `409 refused`'s is (spec 6.2); else the catalogue's word for its code (`fieldErrors`). A field named twice keeps its
+ * first. Every other form says a field's problem in the catalogue's words alone.
  */
 export function fieldSentences(failure: unknown): Map<string, string> {
   const said = fieldErrors(failure)

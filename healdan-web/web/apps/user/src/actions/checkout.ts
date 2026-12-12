@@ -68,7 +68,7 @@ export function holdSentence(state: HoldState): string | undefined {
 }
 
 /**
- * Whether the person may take a lock off (CE's Lock action, made in the Classic Interface): their own, or anyone's for an
+ * Whether the person may take a lock off (CE's Lock action, which the apps can't make): their own, or anyone's for an
  * administrator, as `DELETE /v1/documents/{n}/checkout` allows. Anyone else is refused (`409 locked`), so isn't offered it.
  */
 export function mayUnlock(state: HoldState, admin: boolean | undefined): boolean {

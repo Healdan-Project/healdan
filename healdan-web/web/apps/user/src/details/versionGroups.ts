@@ -30,7 +30,7 @@ export function isSave(row: VersionView): boolean {
  * Whether all of a version's rows have come: its first one has, `2.0` for version 2, which every version starts with and
  * which the server sends after the rest of it, newest first. It's looked for anywhere in the version, not only last, as
  * the rows are in date order and dates may disagree with the numbers. A version whose first row hasn't come (on a page
- * still to load, or deleted in the Classic Interface) may have more.
+ * still to load, or deleted) may have more.
  */
 export function isComplete(group: VersionGroup): boolean {
   const first = `${group.major}.0`

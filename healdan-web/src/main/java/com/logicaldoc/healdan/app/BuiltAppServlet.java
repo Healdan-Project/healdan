@@ -123,8 +123,8 @@ abstract class BuiltAppServlet extends HttpServlet {
 	 * Answers someone who is signed in and refused: <code>403</code>, never kept, with the User app's own
 	 * <code>index.html</code>, which draws the no-access panel at this address before it asks the server anything (or
 	 * a line of plain text if the User app wasn't built), and the same answer for every path, so it tells nothing of
-	 * what this app's build holds. The return path is forgotten, so a later sign-in lands where <code>ui.start</code>
-	 * says.
+	 * what this app's build holds. The return path is forgotten, so a later sign-in lands in the User app, not back
+	 * here.
 	 */
 	void answerRefused(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		forgetReturnPath(request);
@@ -251,7 +251,7 @@ abstract class BuiltAppServlet extends HttpServlet {
 			return;
 		}
 
-		// Signed in: a return path has been followed, or wasn't needed, so a later sign-in lands where ui.start says
+		// Signed in: a return path has been followed, or wasn't needed, so a later sign-in lands in the User app
 		if (file == null && !keepsReturnPath())
 			forgetReturnPath(request);
 		serve(request, response, file);

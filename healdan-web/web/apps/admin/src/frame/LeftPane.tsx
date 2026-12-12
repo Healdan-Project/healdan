@@ -10,9 +10,6 @@ import { plural, t } from '../strings'
 import type { AdminStringKey } from '../strings/en-US'
 import styles from './LeftPane.module.css'
 
-/** The address the Classic Interface opens at, which the pane's foot links to (spec 6.4) */
-export const CLASSIC = '/frontend.jsp'
-
 /**
  * A screen's address, as the router knows it, so only a shipped screen has one. Every page is a child of the root, so
  * its route's id is its path.
@@ -35,7 +32,7 @@ export interface NavGroup {
 
 /**
  * The left pane's screens, in groups, in the order spec 7.1 lists them. A screen joins only once its phase has shipped,
- * and a group with none isn't drawn. The Classic Interface is at the pane's foot, apart from them.
+ * and a group with none isn't drawn.
  */
 export const NAV: readonly NavGroup[] = [
   { group: null, items: [{ label: 'admin.dashboard.title', route: routes.dashboard, icon: 'dashboard' }] },
@@ -170,13 +167,6 @@ export function LeftPane({ nav = NAV }: { nav?: readonly NavGroup[] }) {
         {shown.map((group, index) =>
           group.group === null ? <div key={index}>{list(group.items)}</div> : <Group key={group.group} group={group.group}>{list(group.items)}</Group>,
         )}
-      </div>
-      {/* What isn't here yet, apart from the screens (spec 6.4) */}
-      <div className={styles.foot}>
-        <a href={CLASSIC} className={styles.entry}>
-          <Icon name="external" />
-          <span className={styles.text}>{t('person.classic')}</span>
-        </a>
       </div>
     </nav>
   )

@@ -16,14 +16,6 @@
   flex: none;
 }
 
-/* The Classic Interface: at the foot of the pane when the screens leave room, else after them, with a line between */
-.foot {
-  flex: none;
-  margin-top: auto;
-  padding-top: var(--hd-space-3);
-  border-top: 1px solid var(--hd-line);
-}
-
 .section {
   margin-top: var(--hd-space-4);
 }

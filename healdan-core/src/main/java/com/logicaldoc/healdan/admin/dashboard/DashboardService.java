@@ -67,7 +67,6 @@ import com.logicaldoc.healdan.signin.OutgoingEmail;
 import com.logicaldoc.healdan.signin.ProviderClient;
 import com.logicaldoc.healdan.signin.SignInProvider;
 import com.logicaldoc.healdan.signin.SignInProviders;
-import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -140,14 +139,13 @@ public class DashboardService {
 	static final String STILL_WORKING = "Still being worked out. It shows at the next refresh.";
 
 	/**
-	 * The screens the Dashboard links to (spec section 8.1): the Admin app's address once a screen has shipped, and
-	 * the Classic Interface until then. Each phase that ships a screen changes its row; Phase 2 shipped Clients, Matters
-	 * and Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the Server Log, the
-	 * Audit Trail and Background Jobs (ruling P5-R19), and Phase 6 the Search Index (ruling P6-R15); Stage 2 Sign-In
-	 * and Settings &gt; Email (the Outgoing Email tile). {@link #SETTINGS}, where a full disk leads while storage
-	 * backends are off, stays the Classic Interface's: the Admin app has no screen for CE's storage. The unresolved
-	 * errors' item opens Errors with Unresolved Only set, as the Errors screen's address takes it, since it counts
-	 * those alone (ruling P5-R37).
+	 * The screens the Dashboard links to (spec section 8.1), each at its address in the Admin app: Phase 2 shipped
+	 * Clients, Matters and Workspace Templates, Phase 3 Stores and Backends, Phase 4 Users, and Phase 5 Errors, the
+	 * Server Log, the Audit Trail and Background Jobs (ruling P5-R19), and Phase 6 the Search Index (ruling P6-R15);
+	 * Stage 2 Sign-In and Settings &gt; Email (the Outgoing Email tile). A full disk while storage backends are off
+	 * links nowhere: the Admin app has no screen for CE's storage, and the Classic Interface, where it led, is gone
+	 * (its removal spec section 5.3). The unresolved errors' item opens Errors with Unresolved Only set, as the Errors
+	 * screen's address takes it, since it counts those alone (ruling P5-R37).
 	 */
 	enum Screen {
 		DASHBOARD("/admin/"),
@@ -159,7 +157,6 @@ public class DashboardService {
 		USERS("/admin/users"),
 		SIGN_IN_PROVIDERS("/admin/sign-in"),
 		EMAIL("/admin/settings/email"),
-		SETTINGS(Landing.CLASSIC),
 		UNRESOLVED_ERRORS("/admin/errors?unresolved=true"),
 		SERVER_LOG("/admin/server-log"),
 		AUDIT_TRAIL("/admin/audit"),
@@ -400,8 +397,9 @@ public class DashboardService {
 		Instant now = clock.instant();
 
 		// A full disk leads to the Backends, where giving a Store another backend frees it; where storage backends are
-		// off there's none to give and that screen says nothing applies, so it leads to the Classic Interface
-		Screen disk = storageNow.ok() && !storageNow.value().on() ? Screen.SETTINGS : Screen.BACKENDS;
+		// off there's none to give and that screen says nothing applies, and the Admin app has no screen for CE's
+		// storage, so it leads nowhere
+		Screen disk = storageNow.ok() && !storageNow.value().on() ? null : Screen.BACKENDS;
 
 		List<AttentionItem> attention = new ArrayList<>();
 		List<String> unchecked = new ArrayList<>();
@@ -512,6 +510,8 @@ public class DashboardService {
 	/**
 	 * Adds a code's item if its check finds something, or the code to the unchecked if its source couldn't be read or
 	 * the check fails
+	 *
+	 * @param screen where the item links to, unless what's found names another; null for nowhere
 	 */
 	private <T> void attend(String code, Screen screen, Outcome<T> source, Function<T, Found> check,
 			List<AttentionItem> attention, List<String> unchecked) {
@@ -523,7 +523,7 @@ public class DashboardService {
 			Found found = check.apply(source.value());
 			if (found != null)
 				attention.add(new AttentionItem(code, (int) Math.min(Integer.MAX_VALUE, found.count()),
-						found.detail(), (found.screen() != null ? found.screen() : screen).link));
+						found.detail(), link(found.screen() != null ? found.screen() : screen)));
 		} catch (RuntimeException e) {
 			log.warn("The Dashboard couldn't check {}: {}", code, e.getClass().getName());
 			log.debug("The Dashboard couldn't check {}", code, e);
@@ -531,23 +531,29 @@ public class DashboardService {
 		}
 	}
 
+	/** @return the screen's address, or null for none */
+	private static String link(Screen screen) {
+		return screen != null ? screen.link : null;
+	}
+
 	/**
+	 * @param screen the screen behind the tile; null for none
 	 * @return the tile as made, or with {@code problem} if its source couldn't be read or making it fails; a tile with
 	 *         no source has none
 	 */
 	private static HealthTile tile(String name, Screen screen, Outcome<?> source, Callable<HealthTile> make) {
+		String link = link(screen);
 		if (source != null && !source.ok())
-			return HealthTile.unreadable(name, screen.link,
-					source.failure() instanceof StillWorking ? STILL_WORKING : UNREADABLE);
+			return HealthTile.unreadable(name, link, source.failure() instanceof StillWorking ? STILL_WORKING : UNREADABLE);
 		try {
 			HealthTile tile = make.call();
-			return new HealthTile(name, tile.status(), tile.detail(), tile.used(), tile.total(), screen.link, null);
+			return new HealthTile(name, tile.status(), tile.detail(), tile.used(), tile.total(), link, null);
 		} catch (VirtualMachineError e) {
 			throw e;
 		} catch (Exception | LinkageError e) {
 			log.warn("The Dashboard couldn't make its {} tile: {}", name, e.getClass().getName());
 			log.debug("The Dashboard couldn't make its {} tile", name, e);
-			return HealthTile.unreadable(name, screen.link, UNREADABLE);
+			return HealthTile.unreadable(name, link, UNREADABLE);
 		}
 	}
 

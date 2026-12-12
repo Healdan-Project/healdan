@@ -113,21 +113,21 @@ describe('A link the server gives', () => {
     expect(appAddressOf(`${window.location.origin}/admin/clients/7`)).toBe('/admin/clients/7')
   })
 
-  it("isn't one when it's the Classic Interface, another of the server's pages, another origin's or no address at all", () => {
-    expect(appAddressOf('/frontend.jsp')).toBeUndefined()
+  it("isn't one when it's another of the server's pages, another origin's or no address at all", () => {
+    expect(appAddressOf('/app/')).toBeUndefined()
     expect(appAddressOf('/administrator')).toBeUndefined()
     expect(appAddressOf('/app/folders/7')).toBeUndefined()
     // The path as the browser reads it, not as written
-    expect(appAddressOf('/admin/../frontend.jsp')).toBeUndefined()
+    expect(appAddressOf('/admin/../app/')).toBeUndefined()
     expect(appAddressOf('https://elsewhere.example/admin/matters')).toBeUndefined()
     expect(appAddressOf('//elsewhere.example/admin/matters')).toBeUndefined()
     expect(appAddressOf('javascript:alert(1)')).toBeUndefined()
   })
 
   it('has a path on this origin, without its query or hash, and none on another', () => {
-    expect(pathOf('/frontend.jsp?x=1#y')).toBe('/frontend.jsp')
+    expect(pathOf('/app/doc/48?x=1#y')).toBe('/app/doc/48')
     expect(pathOf('/admin/matters?sort=name')).toBe('/admin/matters')
-    expect(pathOf('https://elsewhere.example/frontend.jsp')).toBeUndefined()
+    expect(pathOf('https://elsewhere.example/app/')).toBeUndefined()
   })
 })
 

@@ -98,9 +98,8 @@ tags:
     description: |
       The Storage area (`AdminArea.STORAGE`): the storage backends, the
       backend each Store keeps its files on, the files the mover gave up on,
-      and the storage settings, everything the Classic Interface's Storage
-      tab does (Admin app spec sections 8.6 and 9.7). Only members of
-      `admin`, on the web session, reach these routes: no session is
+      and the storage settings (Admin app spec sections 8.6 and 9.7). Only
+      members of `admin`, on the web session, reach these routes: no session is
       `401 unauthenticated`, a device token `403 web-session-only`, and
       anyone else `403 admins-only`.
 
@@ -302,10 +301,8 @@ tags:
       session is `401 unauthenticated`, a device token
       `403 web-session-only`, and anyone else `403 admins-only`.
 
-      - Every rule and sentence is the one the Classic Interface's Sign-In
-        tab gives, so the two can't disagree while both exist. A refusal
-        that has no code below is `409 refused`, with its sentence in
-        `detail`, which the app shows as it is.
+      - A refusal that has no code below is `409 refused`, with its
+        sentence in `detail`, which the app shows as it is.
       - A provider is named by its id, which is in its redirect address and
         never changes: lower-case letters, digits and hyphens, at most 32
         characters. `done`, `password` and `recheck` are Healdan's own.
@@ -337,12 +334,10 @@ tags:
       device token `403 web-session-only`, and anyone else
       `403 admins-only`.
 
-      - Every rule and sentence is the one the Classic Interface's Healdan
-        Settings and LogicalDOC's own settings give, through the classes
-        that own them, so the two can't disagree while both exist. Each
-        page reads and saves the settings where they're kept: Healdan's in
-        its own table, LogicalDOC's in its configuration file,
-        `context.properties`.
+      - Every rule and sentence comes from the classes that own the
+        settings, Healdan's or LogicalDOC's. Each page reads and saves the
+        settings where they're kept: Healdan's in its own table,
+        LogicalDOC's in its configuration file, `context.properties`.
       - A page's Save is all or none. Its checks come in the general
         order: `400 bad-request` for a body that isn't the page's JSON
         object, holds a member the page doesn't take or of the wrong type,
@@ -1581,9 +1576,8 @@ paths:
       summary: Give the folders below a folder its permissions
       description: |
         **Apply to Subfolders** (Admin app spec section 8.4), through
-        LogicalDOC's `applySecurityToTree`, as the Classic Interface's Apply
-        to Subfolders does: every folder and search folder below this one, at
-        every level, those in the Trash too, loses its own rows and follows
+        LogicalDOC's `applySecurityToTree`: every folder and search folder
+        below this one, at every level, those in the Trash too, loses its own rows and follows
         what this folder follows (this folder, when it has its own; when it
         follows, the folder it follows). Nothing below is skipped and nothing
         is moved or deleted: a restricted folder below stays where it is,
@@ -5382,8 +5376,9 @@ paths:
           client and matter change made elsewhere, with the fields it
           changed (`changes`); and each showing and entering of a storage
           backend's recovery key. One made through this app is one row, the
-          administration record's; one made in the Classic Interface's
-          Storage tab is listed from that tab's own record.
+          administration record's; one made in LogicalDOC's own Storage tab,
+          before this app had its screen, is listed from that tab's own
+          record.
 
         The filters all apply together:
 
@@ -5760,8 +5755,7 @@ paths:
       summary: Change a task's schedule
       description: |
         Saves a LogicalDOC task's schedule in the server's configuration, as
-        the Classic Interface's Scheduled Tasks screen saves it, and answers
-        the job with its next run (Admin app spec section 8.8). `simple`
+        LogicalDOC saves it, and answers the job with its next run (Admin app spec section 8.8). `simple`
         runs the task every `intervalSeconds`; `cron` when the cron
         expression `cron` says, in Quartz's form (seconds, minutes, hours,
         day of month, month, day of week, and a year if wanted, such as
@@ -5969,7 +5963,7 @@ paths:
         The **History** tab's events (Admin app spec section 8.9): each time
         a document was indexed or couldn't be, newest first, from
         LogicalDOC's document history, whoever did it: LogicalDOC's
-        Indexer, a reindex, **Try Again**, or the Classic Interface. The tab
+        Indexer, a reindex or **Try Again**. The tab
         lists the reindexes first, from `GET /v1/admin/reindex`, then these.
         Rows are kept as the Audit Trail's are: a document destroyed for
         good takes its rows with it.
@@ -7298,7 +7292,7 @@ paths:
         Settings > Email > Messages (issue 373): the emails Healdan sends
         from one of LogicalDOC's message templates, in the page's order,
         each with whether its text differs from what it shipped with. The
-        templates only the Classic Interface sends from aren't listed.
+        templates Healdan never sends from aren't listed.
       tags: [Settings]
       responses:
         '200':
@@ -7332,7 +7326,7 @@ paths:
         default tenant's template, which every sender falls back to), the
         values its text can use, and its preview with sample values.
 
-        Text written elsewhere, such as in the Classic Interface, that
+        Text written elsewhere, as before Healdan had this page, that
         Healdan wouldn't keep is answered as it is, with why in
         `subjectProblems` and `bodyProblems` and no `preview`. LogicalDOC
         goes on sending from it until it is saved or restored here.
@@ -7643,9 +7637,8 @@ paths:
         request: Healdan (its version, its build where the image records
         one, its licence, the credit to what it's based on and its docs),
         this server (its public address, database, Java, memory, system and
-        time zone), each part (plugin) and its version, and the environment
-        as the Classic Interface's Environment tab lists it: each
-        environment variable (`system`), Java system property (`java`) and
+        time zone), each part (plugin) and its version, and the environment:
+        each environment variable (`system`), Java system property (`java`) and
         fact the database's driver gives (`database`), by scope then name.
         Read-only, and not recorded.
 
@@ -8768,12 +8761,12 @@ components:
           description: A line in English that says more, such as which Store or since when
           examples: ['Client Work, moving to Wasabi EU']
         link:
-          type: string
+          type: [string, 'null']
           description: |
-            Where it's fixed: the Admin app's address of that screen once it
-            has shipped, such as `/admin/search-index`, and the Classic
-            Interface, `/frontend.jsp`, until then.
-          examples: [/admin/search-index, /frontend.jsp]
+            Where it's fixed: the Admin app's address of that screen, such as
+            `/admin/search-index`. Null where the Admin app has no screen for
+            it: a full disk while storage backends are off.
+          examples: [/admin/search-index]
     HealthTile:
       type: object
       description: One of the Server Health tiles
@@ -8820,11 +8813,12 @@ components:
           minimum: 0
           description: Bytes, the Disk's and the Memory's total; null for the other tiles, and when `problem` is set
         link:
-          type: string
+          type: [string, 'null']
           description: |
-            The screen behind the tile: the Admin app's address once it has
-            shipped, and the Classic Interface, `/frontend.jsp`, until then
-          examples: [/admin/search-index, /frontend.jsp]
+            The screen behind the tile: the Admin app's address. Null where
+            the Admin app has no screen for it: the Disk while storage
+            backends are off
+          examples: [/admin/search-index]
         problem:
           type: [string, 'null']
           description: |
@@ -10909,7 +10903,7 @@ components:
       properties:
         id:
           type: string
-          description: Its id, as the Classic Interface's Sign-In tab and `/api/signin/<id>` name it
+          description: Its id, as `/api/signin/<id>` names it
           examples: [entra]
         label:
           type: string
@@ -13564,8 +13558,7 @@ components:
             The folder a copy of each email sent is kept in, as a document
             (LogicalDOC's `smtp.save.folderId`); null when none is kept.
             Every email is kept but Healdan's temporary passwords and
-            reset links; the Classic Interface's Notify credentials email,
-            which holds a password, is kept too
+            reset links
         sentFolder:
           description: That folder, as it is now; null when none is kept
           oneOf:
@@ -14083,7 +14076,7 @@ components:
           type: array
           description: |
             The languages, other than English, the template also has text
-            in, written in the Classic Interface (`it`, `de`), in order. A
+            in, written before Healdan had this page (`it`, `de`), in order. A
             person whose language is one of them is sent that text, not this
             one, and these routes neither read nor change it. Empty for none.
           items:

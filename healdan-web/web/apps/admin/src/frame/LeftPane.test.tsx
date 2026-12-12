@@ -36,7 +36,7 @@ async function renderPane(nav: readonly NavGroup[], routes: Routes = {}) {
 }
 
 describe('The left pane', () => {
-  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail, Background Jobs, Checked Out and Signed In under Monitoring, Firm, Passwords and Sessions, Email, Documents, Properties, Indexing and About under Settings, and the Classic Interface at its foot', async () => {
+  it('shows only the screens that have shipped: the Dashboard, Clients, Matters and Workspace Templates under Firm, Users, Groups and Sign-In under People, Stores and Backends under Storage, Search Index under Search, Errors, Server Log, Audit Trail, Background Jobs, Checked Out and Signed In under Monitoring, Firm, Passwords and Sessions, Email, Documents, Properties, Indexing and About under Settings, and nothing at its foot', async () => {
     // Nothing needs attention, so no entry has a count
     const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [] } })
     const links = within(pane()).getAllByRole('link')
@@ -64,7 +64,6 @@ describe('The left pane', () => {
       ['Properties', '/admin/settings/properties'],
       ['Indexing', '/admin/settings/indexing'],
       ['About', '/admin/settings/about'],
-      ['Classic Interface', '/frontend.jsp'],
     ])
     expect(within(pane()).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Firm', 'People', 'Storage', 'Search', 'Monitoring', 'Settings'])
     expect(within(pane()).getByRole('region', { name: 'Firm' })).toBeTruthy()
@@ -128,7 +127,7 @@ describe('The left pane', () => {
   it('marks the screen that is open, and only that one', async () => {
     await renderApp('/')
     expect(within(pane()).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page')
-    expect(within(pane()).getByRole('link', { name: 'Classic Interface' }).getAttribute('aria-current')).toBeNull()
+    expect(within(pane()).getByRole('link', { name: 'Clients' }).getAttribute('aria-current')).toBeNull()
   })
 
   // Web polish spec 4.3: as the User app's pane

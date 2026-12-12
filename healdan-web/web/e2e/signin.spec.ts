@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { PASSWORD, apiContext, authorized, deviceToken, fileDocument, matterFolders, signIn } from './helpers'
 
 // Signing in to the User app (M6 spec sections 2.1 and 8): links into the app come back after the sign-in, the sign-in page
-// lands in the app, and Sign Out (the way to the Classic Interface, an administrator's alone now, is classic-block.spec.ts').
+// lands in the app, and Sign Out (that the Classic Interface's address lands in the app too is classic-gone.spec.ts').
 // The document a doc # link names is this run's own, filed through the API with a device token in matter 1.1's Documents
 // folder (which the smoke fixture makes).
 const RUN = `sgn${Date.now().toString(36)}`

@@ -16,7 +16,8 @@ import java.util.List;
  * @param used bytes: the Disk's and the Memory's used, and the Database's size; null for the other tiles, and when
  *        {@code problem} is set
  * @param total bytes: the Disk's and the Memory's total; null for the other tiles, and when {@code problem} is set
- * @param link the screen behind the tile: the Admin app's once it has shipped, the Classic Interface until then
+ * @param link the screen behind the tile, the Admin app's; null where the Admin app has none, as for the Disk while
+ *        storage backends are off
  * @param problem why the tile's part couldn't be read, a fixed line in English, never an error's own text; null when
  *        it was read
  */

@@ -12,7 +12,8 @@ import java.util.List;
  * @param code what needs attention, one of {@link #CODES}
  * @param count how many files, backends, documents, errors, previews, jobs or disks: at least 1
  * @param detail a line in English that says more, such as which Store
- * @param link where it's fixed: the Admin app's screen once it has shipped, the Classic Interface until then
+ * @param link where it's fixed, a screen of the Admin app; null where the Admin app has none, as for a full disk while
+ *        storage backends are off
  */
 public record AttentionItem(String code, int count, String detail, String link) {
 

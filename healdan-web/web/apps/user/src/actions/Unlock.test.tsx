@@ -14,7 +14,7 @@ import { renderApp } from '../test/renderApp'
 
 type S = components['schemas']
 
-// Unlock (#345): a lock is CE's Lock action, made in the Classic Interface. The person takes their own off at once, from
+// Unlock (#345): a lock is CE's Lock action, which the apps can't make. The person takes their own off at once, from
 // Lock Info, a row's menu or More; an administrator takes off someone else's after a question; anyone else isn't offered
 // it, as the server would refuse them (409 locked).
 

@@ -56,15 +56,3 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-
-/* The Classic Interface, for administrators: a small link, as it's not where most people are going */
-.quiet {
-  color: var(--hd-accent-text);
-  font-size: var(--hd-font-size-small);
-}
-
-.quiet:focus-visible {
-  border-radius: var(--hd-radius-small);
-  outline: var(--hd-focus-outline);
-  outline-offset: var(--hd-focus-offset);
-}

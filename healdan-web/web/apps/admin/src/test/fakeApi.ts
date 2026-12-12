@@ -25,9 +25,9 @@ export const me: S['UserView'] = {
 const MB = 1024 ** 2
 const GB = 1024 ** 3
 
-/** A Server Health tile that was read, in good health, linking to the Classic Interface */
+/** A Server Health tile that was read, in good health, linking to the Server Log */
 export function tile(name: A['HealthTile']['name'], over: Partial<A['HealthTile']> = {}): A['HealthTile'] {
-  return { name, status: 'ok', detail: `The ${name} line`, used: null, total: null, link: '/frontend.jsp', problem: null, ...over }
+  return { name, status: 'ok', detail: `The ${name} line`, used: null, total: null, link: '/admin/server-log', problem: null, ...over }
 }
 
 /** The ten tiles, in the order the server sends them */
@@ -45,9 +45,9 @@ export const health: A['HealthTile'][] = [
 ]
 
 export const attention: A['AttentionItem'][] = [
-  { code: 'files-stuck', count: 3, detail: 'Client Work, moving to Wasabi EU', link: '/frontend.jsp' },
+  { code: 'files-stuck', count: 3, detail: 'Client Work, moving to Wasabi EU', link: '/admin/stores' },
   { code: 'index-failed', count: 2, detail: '# 10412, # 10398', link: '/admin/search-index' },
-  { code: 'errors', count: 14, detail: 'Latest 10:41, a preview timed out', link: '/frontend.jsp' },
+  { code: 'errors', count: 14, detail: 'Latest 10:41, a preview timed out', link: '/admin/errors?unresolved=true' },
 ]
 
 /** GET /v1/admin/dashboard: three things to act on, and the ten tiles; every source checked */

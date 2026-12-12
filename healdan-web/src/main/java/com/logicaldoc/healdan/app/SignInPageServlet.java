@@ -8,9 +8,7 @@ import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.api.BrowserSignIn;
-import com.logicaldoc.healdan.api.WebSessionRoute;
 
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -98,7 +96,7 @@ public class SignInPageServlet extends BuiltAppServlet {
 		// The reset link's page is never redirected: a redirect carries the link's fragment (its token) to the landing
 		if (file(request.getPathInfo()) == null && !isResetLink(request.getPathInfo()) && signedInOrNot(request)) {
 			response.setHeader("Cache-Control", "no-store");
-			response.sendRedirect(landingOrSetting(request));
+			response.sendRedirect(BrowserSignIn.landingPath(request));
 			return;
 		}
 		super.doGet(request, response);
@@ -114,40 +112,6 @@ public class SignInPageServlet extends BuiltAppServlet {
 		} catch (RuntimeException e) {
 			log.warn("Couldn't tell whether a visitor to the sign-in page is signed in: {}", e.getClass().getName());
 			return false;
-		}
-	}
-
-	/**
-	 * Where a signed-in visitor goes: {@link #landing} for the web session's person, or, when that fails (as when the
-	 * database doesn't answer while it reads their groups), for nobody known, the setting's start page, with a warn
-	 */
-	private String landingOrSetting(HttpServletRequest request) {
-		User user = person(request);
-		try {
-			return landing(request, user);
-		} catch (RuntimeException e) {
-			if (user == null)
-				throw e;
-			log.warn("Couldn't work out the start page of who is signed in: {}", e.getClass().getName());
-			return landing(request, null);
-		}
-	}
-
-	/** {@link BrowserSignIn#landingPath}; tests replace it */
-	String landing(HttpServletRequest request, User user) {
-		return BrowserSignIn.landingPath(request, user);
-	}
-
-	/**
-	 * The web session's person, for the start page, or null when that can't be told: the start page is then the
-	 * setting's
-	 */
-	private static User person(HttpServletRequest request) {
-		try {
-			return WebSessionRoute.session(request).map(WebSessionRoute::user).orElse(null);
-		} catch (RuntimeException e) {
-			log.warn("Couldn't read who is signed in for the start page: {}", e.getClass().getName());
-			return null;
 		}
 	}
 

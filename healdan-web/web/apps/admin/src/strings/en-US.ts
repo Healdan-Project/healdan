@@ -1256,7 +1256,7 @@ export const adminEnUS = {
   'admin.levels.skipped': 'Not in effect: {why} Reset removes it.',
   'admin.levels.wasReset': '{part} is back at the level it shipped with.',
   'admin.levels.caution':
-    "Debug and Trace write far more to the log, and can slow the server, so reset each part when you're done. Some parts then write the words people search for and parts of documents' text, which stay in the log, its backups and any log you send for help. A level lasts across restarts until it's reset, and the Classic Interface's log settings don't change it. Nothing can be set quieter than Error, so the Errors screen keeps working.",
+    "Debug and Trace write far more to the log, and can slow the server, so reset each part when you're done. Some parts then write the words people search for and parts of documents' text, which stay in the log, its backups and any log you send for help. A level lasts across restarts until it's reset. Nothing can be set quieter than Error, so the Errors screen keeps working.",
   'admin.levels.secrets':
     "Some parts can't be set to Debug or Trace, and a few not to Trace, as they would write passwords, session IDs or tickets to the log: Healdan says which when you try. A package above one of them can be, and that part stays at the level it shipped with.",
   // Add a Part: a logger's name, Healdan's own packages offered, and its level
@@ -1395,7 +1395,7 @@ export const adminEnUS = {
   'admin.jobs.stopLine': "It stops at its next check, and shows as running until then. It runs again when its schedule next comes round, while it's enabled.",
   'admin.jobs.disableTitle': 'Disable {name}?',
   'admin.jobs.disableLine':
-    "It doesn't run on its schedule until it's enabled again, here or in the Classic Interface, after a restart too. A run already going on goes on to its end, unless it's stopped.",
+    "It doesn't run on its schedule until it's enabled again here, after a restart too. A run already going on goes on to its end, unless it's stopped.",
   // Schedule…: every so many seconds, minutes or hours, or a cron expression
   'admin.schedule.title': 'Schedule of {name}',
   'admin.schedule.mode': 'Runs',
@@ -1772,7 +1772,7 @@ export const adminEnUS = {
   'admin.unlinkAll.shownTitle': 'Unlinked from {provider}',
   'admin.unlinkAll.passwordOf': 'Temporary Password of {name}',
   'admin.unlinkAll.nobody': 'Nobody was linked to {provider} any more.',
-  // The new-key question, in the words of the Classic Interface's NewKeyQuestion
+  // The new-key question: what a new key loses, and that restoring the file loses nothing
   'admin.newKey.title': 'Make a New Secret Key?',
   'admin.newKey.restore': 'If it went missing by mistake, restore it from a backup and save again: nothing needs restarting, and nothing is lost.',
   'admin.newKey.confirm': 'Make a New Key',
@@ -1899,7 +1899,7 @@ export const adminEnUS = {
   'admin.settings.messages.about':
     "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end. Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go to everyone as you type them, and the preview shows English.",
   'admin.settings.messages.otherLanguages':
-    "This message also has text in other languages ({languages}), written in the Classic Interface. People whose language is one of those are sent that text, not this one, and Healdan doesn't check it. Change or remove it in the Classic Interface's Message Templates.",
+    "This message also has text in other languages ({languages}), written before Healdan had this page. People whose language is one of those are sent that text, not this one. Healdan doesn't check it, and it can't be changed here.",
   'admin.settings.messages.list': 'Email Messages',
   'admin.settings.messages.none': 'There are no messages.',
   'admin.settings.messages.edited': 'Edited',
@@ -1949,7 +1949,7 @@ export const adminEnUS = {
   'admin.settings.email.sentReadersUnread': "Who can open it couldn't be read.",
   'admin.settings.email.sentReadersChange': 'Change Who Can Open It…',
   'admin.settings.email.sentNote':
-    "Every email Healdan sends is kept in the folder as a document, such as sign-in and storage alerts, but never a temporary password or a link to choose one. The Classic Interface's Notify credentials email, which holds a password, is kept, so don't use it while copies are kept. Anyone who can open the folder can read the copies.",
+    "Every email Healdan sends is kept in the folder as a document, such as sign-in and storage alerts, but never a temporary password or a link to choose one. Anyone who can open the folder can read the copies.",
   'admin.settings.email.sentDeleted': '{name} is in the Trash, so no copy is being kept. Restore it from the Trash, or choose another folder.',
   'admin.settings.email.sentMissing': 'The folder copies were kept in no longer exists, so no copy is being kept. Choose another folder.',
   'admin.settings.email.sentMisplaced': '{name} is no longer a folder inside a {matterLower}, so no copy is being kept. Choose another folder.',

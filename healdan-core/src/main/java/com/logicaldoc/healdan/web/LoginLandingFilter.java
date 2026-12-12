@@ -20,8 +20,8 @@ import jakarta.servlet.http.HttpSession;
 /**
  * Sends <code>login.jsp</code>, and with it the context root and <code>index.jsp</code>, whose pages no longer ship (the
  * Classic Interface's removal spec section 5.1), to Healdan's own sign-in page, <code>/signin/</code>, after giving it
- * a <code>RequestedUrl</code> when the HTTP session has none waiting, so a plain sign-in lands where
- * <code>ui.start</code> says. Only a return path into the User app or the Admin app, or to an old link, waits
+ * a <code>RequestedUrl</code> when the HTTP session has none waiting, so a plain sign-in lands in the User app
+ * ({@link Landing}). Only a return path into the User app or the Admin app, or to an old link, waits
  * ({@link ReturnPath#waiting}); an earlier landing, which nothing clears after its sign-in, is replaced. With
  * <code>?switch</code>, which only the retired GWT page's link to its other layout sent, it leaves the HTTP session as it
  * is and only redirects (M6 spec 8.4, admin spec 6.2).
