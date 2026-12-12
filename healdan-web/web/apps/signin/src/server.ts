@@ -3,11 +3,10 @@
 
 import { useEffect, useState } from 'react'
 import { createApi, type components } from '@healdan/api'
+// How long the page waits for the server's word before it draws the form without it: as long as the apps wait
+import { SERVER_INFO_WAIT_MS } from '@healdan/shell'
 
 export type ServerInfo = components['schemas']['ServerInfo']
-
-/** How long the page waits for the server's word before it draws the form without it, as the apps wait */
-const SERVER_INFO_WAIT_MS = 5_000
 
 /**
  * What the server says of itself (`GET /v1/server`, a public route): its providers, the label of the password link,

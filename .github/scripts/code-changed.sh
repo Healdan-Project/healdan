@@ -13,7 +13,8 @@
 #   web=true      when a pull request changes anything under healdan-web/ (the web apps' workspace and its module) but
 #                 Markdown outside src/ (healdan-web/CLAUDE.md), the web workflow itself, or either API contract
 #                 (openapi.yaml, or openapi-admin.yaml, the admin API's, which doesn't set clients), whose types the apps
-#                 generate.
+#                 generate, or the server's kinds of file (healdan-core's FileKinds.java and HealdanConstants.java), which
+#                 @healdan/ui's kindIcons.test.ts and scripts/file-kinds.test.mjs read.
 # Pushes, and pull requests that change anything else, get code=true; pushes always get clients=true and web=true. The docs site's
 # own checks run in docs-site.yml, and the clients' in clients.yml.
 #
@@ -41,7 +42,7 @@ if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
   fi
   web=false
   # Markdown outside a src/ directory is docs here too, so a CLAUDE.md beside the apps doesn't run their tests.
-  if awk '!/\.md$/ || /(^|\/)src\//' <<<"$changed" | grep -qE '^healdan-web/|^\.github/workflows/web\.yml$|^healdan-api/src/main/resources/healdan/api/openapi(-admin)?\.yaml$'; then
+  if awk '!/\.md$/ || /(^|\/)src\//' <<<"$changed" | grep -qE '^healdan-web/|^\.github/workflows/web\.yml$|^healdan-api/src/main/resources/healdan/api/openapi(-admin)?\.yaml$|^healdan-core/src/main/java/com/logicaldoc/healdan/(listing/FileKinds|HealdanConstants)\.java$'; then
     web=true
   fi
   if [ "$clients" = false ]; then

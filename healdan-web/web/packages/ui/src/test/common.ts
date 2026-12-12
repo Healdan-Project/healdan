@@ -11,8 +11,8 @@ import { resetListSize } from './listSize'
 import { resetViewport } from './viewport'
 
 /**
- * What every app's and package's tests set up, and put back after each test, so that no test sees what the one before it
- * left. A setup file calls it first, then adds its own.
+ * What the User and Admin apps' and the packages' tests set up, and put back after each test, so that no test sees what
+ * the one before it left (the sign-in page's setup keeps its own). A setup file calls it first, then adds its own.
  */
 export function installCommonTestSetup(): void {
   // A list's next page loads as its end comes into view, which a test says with bringObservedIntoView()

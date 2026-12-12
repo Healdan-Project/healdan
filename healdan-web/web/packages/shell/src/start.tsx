@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, type ReactElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Api, components } from '@healdan/api'
 import { setLabels } from '@healdan/ui'
@@ -13,8 +13,11 @@ export const SERVER_INFO_WAIT_MS = 5_000
 export interface StartOptions {
   /** Whether the address is secure; the browser's word by default */
   secure?: boolean
-  /** A page drawn in place of the app, before anything else and asking nothing of the server, when it gives one */
-  before?: () => ReactNode | undefined
+  /**
+   * A page drawn in place of the app, before anything else and asking nothing of the server, when it gives one. An element
+   * or nothing, never `false` or text: `cond && <Page />` would otherwise draw an empty page in place of the app.
+   */
+  before?: () => ReactElement | undefined
   /**
    * Makes the app's parts, at a secure address only: its one API client, which asks the server's labels, and what draws
    * the app with them

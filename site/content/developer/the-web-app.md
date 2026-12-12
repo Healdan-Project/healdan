@@ -67,12 +67,14 @@ do, so you can work on the page against a running stack.
    address and answers from a small fake API, and `expectNoAxeViolations`. Add what the fake API doesn't answer to
    `test/fakeApi.ts`, typed from the contract.
 
-The apps' test helpers that are the same in every app live in the packages, and each app's `test/` folder re-exports
-them, so a test imports from its own app's `test/` either way: `@healdan/ui`'s `src/test/` (axe, the intersection
+The test helpers more than one app needs live in the packages: `@healdan/ui`'s `src/test/` (axe, the intersection
 observer, list sizes, tooltips, `viewport.ts`, `slowAnswer.ts`, and `common.ts`'s `installCommonTestSetup()`, the resets
-every `setup.ts` calls first), `@healdan/shell`'s (`frames.ts` for downloads' frames, `visibility.ts`), and
-`@healdan/api`'s (`fakeApi.ts`'s machinery, `fakeApiOf`, from which each app's `fakeApi` is made with its own fixtures
-and default routes). The browser specs' calls to the API from a signed-in page go through `e2e/helpers.ts`' `sessionApi`.
+the User and Admin apps' and the packages' `setup.ts` call first; the sign-in page's keeps its own), `@healdan/shell`'s
+(`frames.ts` for downloads' frames, `visibility.ts`), and `@healdan/api`'s (`fakeApi.ts`'s machinery, `fakeApiOf`, from
+which each app's `fakeApi` is made with its own fixtures and default routes). An app's `test/` folder re-exports the
+ones its tests use, so a test imports from its own app's `test/`: the Admin app's re-exports them all, and the User
+app's all but `slowAnswer.ts`, `frames.ts` and `visibility.ts`, which its tests don't use yet. Add the re-export before
+a test uses one. The browser specs' calls to the API from a signed-in page go through `e2e/helpers.ts`' `sessionApi`.
 
 The router's types are registered (`router.tsx`), so `Link`, `navigate()` and the search hooks check each address's
 parameters. Build an API path from data with `apiPath`, from `@healdan/api`, which encodes each value as one
