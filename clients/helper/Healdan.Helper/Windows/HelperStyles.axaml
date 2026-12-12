@@ -28,6 +28,9 @@
           <SolidColorBrush x:Key="HdChipBrush" Color="#EEF3FC" />
           <SolidColorBrush x:Key="HdChipTextBrush" Color="#3B5BDB" />
           <BoxShadows x:Key="HdFocusRing">0 0 0 3 #6622A2E0</BoxShadows>
+          <!-- The bar at the start of the place shown: a shadow can't name a brush, so HelperTokensTests checks it is the
+               selection edge's colour. -->
+          <BoxShadows x:Key="HdCurrentBar">inset 3 0 0 0 #0C69C0</BoxShadows>
           <!-- Fluent's own, set to them (polish spec §4.3): a token by name where there is one, so it follows the web apps'. -->
           <StaticResource x:Key="ButtonBackground" ResourceKey="HdButtonSecondaryBrush" />
           <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F2F2F4" />
@@ -92,6 +95,7 @@
           <SolidColorBrush x:Key="HdChipBrush" Color="#23314F" />
           <SolidColorBrush x:Key="HdChipTextBrush" Color="#91A7FF" />
           <BoxShadows x:Key="HdFocusRing">0 0 0 3 #6622A2E0</BoxShadows>
+          <BoxShadows x:Key="HdCurrentBar">inset 3 0 0 0 #5CB3F0</BoxShadows>
           <StaticResource x:Key="ButtonBackground" ResourceKey="HdButtonSecondaryBrush" />
           <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#545457" />
           <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#5E5E62" />
@@ -426,7 +430,8 @@
     <Setter Property="Foreground" Value="{DynamicResource HdAccentOnFillBrush}" />
   </Style>
 
-  <!-- The places: Finder's sidebar, a pill for the one shown (polish spec §6.2). -->
+  <!-- The places: the web apps' left pane (issue #383). The one shown has the open entry's face, its words in that
+       entry's colour and weight, and a 3-point bar at its start. -->
   <Style Selector="ListBox.places ListBoxItem">
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="Margin" Value="6,1" />
@@ -437,7 +442,8 @@
     <Setter Property="Foreground" Value="{DynamicResource HdAccentTextBrush}" />
   </Style>
   <Style Selector="ListBox.places ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.places ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource HdPillBrush}" />
+    <Setter Property="Background" Value="{DynamicResource HdCurrentBrush}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource HdCurrentBar}" />
   </Style>
   <Style Selector="ListBox.places ListBoxItem.group">
     <Setter Property="Padding" Value="8,10,8,3" />
@@ -479,10 +485,17 @@
   </Style>
 
   <!-- Text on a pale selection is the Text colour, whatever class it has: Secondary, and Yours green, fall below AA on the
-       pill and on the inactive selection. Icons keep their own colours. A focused list's accent selection is not here:
+       pill and on the inactive selection. The place shown takes the open entry's colour instead, as the web apps' does. Icons keep their own colours. A focused list's accent selection is not here:
        its white text rule above stays. These come after the class rules, so they win over them. -->
-  <Style Selector="ListBox.places ListBoxItem:selected TextBlock, ListBox.versions ListBoxItem:selected TextBlock, ListBox.rows:not(:focus-within) ListBoxItem:selected TextBlock">
+  <Style Selector="ListBox.versions ListBoxItem:selected TextBlock, ListBox.rows:not(:focus-within) ListBoxItem:selected TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource HdTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.places ListBoxItem:selected TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource HdCurrentTextBrush}" />
+    <Setter Property="FontWeight" Value="{StaticResource HdWeightBold}" />
+  </Style>
+  <Style Selector="ListBox.places ListBoxItem:selected local|IconView">
+    <Setter Property="Foreground" Value="{DynamicResource HdCurrentTextBrush}" />
   </Style>
   <Style Selector="ListBox.rows:not(:focus-within) ListBoxItem:selected Run.label">
     <Setter Property="Foreground" Value="{DynamicResource HdTextBrush}" />

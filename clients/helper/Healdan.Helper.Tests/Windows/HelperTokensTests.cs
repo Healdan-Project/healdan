@@ -43,6 +43,23 @@ public sealed class HelperTokensTests
         return true;
     });
 
+    /// <summary>The bar at the start of the place shown is a shadow, which can't name a brush, so its colour is written out.</summary>
+    [Fact]
+    public void ThePlaceShownsBarIsTheSelectionEdge() => Headless.Run(() =>
+    {
+        foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            Assert.True(Application.Current!.TryFindResource("HdCurrentBar", theme, out var bar));
+            var shadows = Assert.IsType<BoxShadows>(bar);
+            Assert.Equal(1, shadows.Count);
+            var shadow = shadows[0];
+            Assert.True(shadow.IsInset);
+            Assert.Equal(3, shadow.OffsetX);
+            Assert.Equal(Colour("HdSelectionEdgeBrush", theme), shadow.Color);
+        }
+        return true;
+    });
+
     [Fact]
     public void TheSizesAreThere() => Headless.Run(() =>
     {

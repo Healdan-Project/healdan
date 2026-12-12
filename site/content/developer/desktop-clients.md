@@ -53,7 +53,8 @@ for every app.
     `healdan-web/web/packages/ui/src/tokens.css`: each token under its own name, `--hd-text-secondary` as
     `HdTextSecondaryBrush` (`TokensTests` fails until it's run). The few colours the web apps have no token for stay
     in `HelperStyles.axaml`. The web apps' spacing, type sizes, weights and radii are in the file too, though the
-    windows keep the Mac's control sizes. The icons are Tabler's, in
+    windows keep the Mac's control sizes. The place shown in a window's left pane is drawn as the web apps'
+    open entry: its face, its words' colour and weight, and a bar at its start. The icons are Tabler's, in
     `Windows/HelperIcons.axaml`, which `python3 clients/icons/write-helper-icons.py` writes from
     `clients/icons/tabler/` (`IconsTests` fails until it's run, and until a new icon is in its `SpecNames`). The menu
     bar icon is drawn at run time from `HealdanMark`'s shapes (`Tray/TrayIcons.cs`).
