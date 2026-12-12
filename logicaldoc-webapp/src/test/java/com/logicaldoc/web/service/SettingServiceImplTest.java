@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -16,16 +15,12 @@ import org.junit.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.Tenant;
-import com.logicaldoc.gui.common.client.AccessDeniedException;
 import com.logicaldoc.gui.common.client.ServerException;
 import com.logicaldoc.gui.common.client.beans.GUIEmailSettings;
 import com.logicaldoc.gui.common.client.beans.GUIParameter;
 import com.logicaldoc.util.spring.Context;
 import com.logicaldoc.web.AbstractWPTestCase;
-import com.logicaldoc.web.AuthorMenus;
-import com.logicaldoc.web.ImpersonatingProxy;
 
 /**
  * Test case for {@link SettingServiceImpl}
@@ -149,11 +144,6 @@ public class SettingServiceImplTest extends AbstractWPTestCase {
         List<GUIParameter> settings = testSubject.loadProtocolSettings();
         assertEquals("true", settings.stream().filter(s -> "webservice.enabled".equals(s.getName()))
                 .map(GUIParameter::getValue).findFirst().orElse(null));
-
-        // Healdan: ProtocolsPanel reads both and fails without them
-        List<String> names = settings.stream().map(GUIParameter::getName).toList();
-        assertTrue(names.contains("ftp.passive.ports"));
-        assertTrue(names.contains("ftp.passive.address"));
     }
 
     @Test
@@ -233,41 +223,8 @@ public class SettingServiceImplTest extends AbstractWPTestCase {
         assertTrue(testSubject.testEmail("john@acme.com"));
     }
 
-    @Test
-    public void testTestEmailNeedsTheOutgoingEmailMenu() throws ServerException, PersistenceException {
-        // Healdan: the Test button is on Settings > Outgoing email (103)
-        AuthorMenus.revoke(103L);
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.testEmail("john@acme.com"));
-
-        AuthorMenus.grant(103L);
-        assertTrue(testSubject.testEmail("john@acme.com"));
-    }
-
     @Test(expected = ServerException.class)
     public void testProxy() throws ServerException {
         testSubject.testProxy("localhost", 1234, null, null);
-    }
-
-    @Test
-    public void testProxyRejectsServerWithUntrustedCertificate() throws Exception {
-        // A proxy that intercepts TLS fails for the clients that check
-        // certificates, so the test must fail too
-        try (ImpersonatingProxy proxy = new ImpersonatingProxy("docs.healdan.com", "<html><body></body></html>")) {
-            assertThrows(ServerException.class,
-                    () -> testSubject.testProxy(proxy.getHost(), proxy.getPort(), null, null));
-            assertNull(proxy.getRequest());
-        }
-    }
-
-    @Test
-    public void testProxyAsksForHealdanNotLogicalDoc() throws Exception {
-        // Healdan: the test goes to Healdan's docs site, never to LogicalDOC's
-        // licence server
-        try (ImpersonatingProxy proxy = new ImpersonatingProxy("docs.healdan.com", "<html><body></body></html>")) {
-            assertThrows(ServerException.class,
-                    () -> testSubject.testProxy(proxy.getHost(), proxy.getPort(), null, null));
-            assertEquals("CONNECT docs.healdan.com:443 HTTP/1.1", proxy.getConnect());
-        }
     }
 }

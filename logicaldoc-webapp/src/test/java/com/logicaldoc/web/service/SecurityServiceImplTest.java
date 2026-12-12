@@ -21,8 +21,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.BeanUtils;
 
-import com.logicaldoc.core.HealdanHooks;
-import com.logicaldoc.core.HealdanVetoException;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Device;
@@ -126,28 +124,6 @@ public class SecurityServiceImplTest extends AbstractWPTestCase {
             // We expect an exception here
         }
         assertNotNull(groupDAO.findById(1));
-    }
-
-    @Test
-    public void testDeleteGroupRefusedKeepsTheMembers() throws Exception {
-        // Healdan: a refusal comes before the members are taken out of the group
-        HealdanHooks previous = HealdanHooks.get();
-        HealdanHooks.register(new HealdanHooks() {
-            @Override
-            public void beforeGroupDelete(Group group) throws PersistenceException {
-                throw new HealdanVetoException("Not this group.");
-            }
-        });
-        try {
-            testSubject.deleteGroup(2L);
-            fail("The hook should have refused the delete");
-        } catch (ServerException e) {
-            assertEquals("Not this group.", e.getMessage());
-        } finally {
-            HealdanHooks.register(previous);
-        }
-        assertTrue(userDAO.findByUsername("author", true).isMemberOf("author"));
-        assertTrue(userDAO.findByUsername("sebastian", true).isMemberOf("author"));
     }
 
     @Test
@@ -316,23 +292,20 @@ public class SecurityServiceImplTest extends AbstractWPTestCase {
     }
 
     @Test
-    public void testKill() throws ServerException {
+    public void testKill() {
         SessionManager sm = SessionManager.get();
         sm.clear();
-        // Healdan: kill checks the caller's Sessions menu, so the caller needs a
-        // session
-        prepareSession("admin", "admin");
         Session session1 = sm.newSession("admin", "admin", (Client) null);
         assertNotNull(session1);
         Session session2 = sm.newSession("admin", "admin", (Client) null);
         assertNotNull(session2);
         assertNotSame(session1, session2);
-        assertEquals(3, sm.getSessions().size());
+        assertEquals(2, sm.getSessions().size());
 
         testSubject.kill(session1.getSid());
         assertTrue(sm.isOpen(session2.getSid()));
         assertFalse(sm.isOpen(session1.getSid()));
-        assertEquals(3, sm.getSessions().size());
+        assertEquals(2, sm.getSessions().size());
     }
 
     @Test

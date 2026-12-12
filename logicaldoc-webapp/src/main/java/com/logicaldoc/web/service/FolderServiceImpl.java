@@ -8,7 +8,6 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.stream.Collectors;
@@ -18,7 +17,6 @@ import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.logicaldoc.core.HealdanHooks;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.PersistentObject;
 import com.logicaldoc.core.document.AbstractDocument;
@@ -40,7 +38,6 @@ import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.authorization.PermissionException;
-import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.sequence.SequenceDAO;
 import com.logicaldoc.gui.common.client.AccessDeniedException;
 import com.logicaldoc.gui.common.client.Constants;
@@ -75,7 +72,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public GUIFolder inheritACL(long folderId, long rightsFolderId) throws ServerException {
         Session session = validateSession();
-        checkPermission(Permission.SECURITY, session.getUser(), folderId);
 
         /*
          * Just apply the current security settings to the whole subtree
@@ -96,7 +92,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void saveACL(GUIFolder guiFolder, boolean subtree) throws ServerException {
         Session session = validateSession();
-        checkPermission(Permission.SECURITY, session.getUser(), guiFolder.getId());
 
         FolderDAO fdao = FolderDAO.get();
         try {
@@ -106,20 +101,17 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
                 /*
                  * Just apply the current security settings to the whole subtree
                  */
-                // Healdan edit: an error, such as a Healdan refusal, reaches the user instead of only the log
-                try {
-                    executeLongRunningOperation("Apply Rights to Tree", () -> {
-                        FolderHistory history = new FolderHistory();
-                        history.setSession(session);
-                        history.setEvent(FolderEvent.PERMISSION);
+                executeLongRunningOperation("Apply Rights to Tree", () -> {
+                    FolderHistory history = new FolderHistory();
+                    history.setSession(session);
+                    history.setEvent(FolderEvent.PERMISSION);
+                    try {
                         fdao.applySecurityToTree(guiFolder.getId(), history);
-                        return null;
-                    }, session);
-                } catch (ServerException e) {
-                    if (e.getCause() instanceof PersistenceException cause)
-                        throwServerException(session, log, cause);
-                    throw e;
-                }
+                    } catch (PersistenceException e) {
+                        log.error(e.getMessage(), e);
+                    }
+                    return null;
+                }, session);
             } else {
                 saveACL(session, folder, guiFolder.getAccessControlList());
             }
@@ -131,8 +123,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void applyMetadata(long parentId) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on every folder of the tree
-        HealdanRpcChecks.tree(session, Permission.WRITE, parentId);
 
         executeLongRunningOperation("Apply Metadata to Tree", () -> {
             FolderDAO fdao = FolderDAO.get();
@@ -151,8 +141,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void delete(List<Long> folderIds) throws ServerException {
         Session session = validateSession();
-        // Healdan: DELETE on everything each tree holds, folders and documents, before any is deleted
-        HealdanRpcChecks.deletedTrees(session, folderIds);
         for (long folderId : folderIds)
             try {
                 delete(session, folderId);
@@ -237,8 +225,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public List<Long> computeStats(long folderId) throws ServerException {
         Session session = validateSession();
-        // Healdan: READ on the folder
-        checkPermission(Permission.READ, session.getUser(), folderId);
         try {
             long[] docs = countDocsInTree(folderId);
             return Arrays.asList(docs[0], countSubfoldersInTree(folderId), docs[1]);
@@ -474,8 +460,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
             String securityOption,
             GUIFolder model) throws ServerException {
         Session session = validateSession();
-        // Healdan: READ on each folder the copy walks and DOWNLOAD on each document it copies, before any is copied
-        HealdanRpcChecks.folderCopies(session, folderIds, foldersOnly);
 
         try {
             for (long folderId : folderIds)
@@ -535,9 +519,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void move(List<Long> folderIds, long targetId) throws ServerException {
         Session session = validateSession();
-        // Healdan: MOVE on everything each tree holds, folders and documents, and ADD on the target (folders and
-        // Trash spec, 4.3)
-        HealdanRpcChecks.movedTrees(session, folderIds, targetId);
 
         try {
             for (long folderId : folderIds)
@@ -594,7 +575,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void rename(long folderId, String name) throws ServerException {
         Session session = validateSession();
-        checkPermission(Permission.RENAME, session.getUser(), folderId);
 
         FolderDAO dao = FolderDAO.get();
 
@@ -629,16 +609,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
 
         try {
             Folder folder = folderDao.findById(guiFolder.getId(), true);
-            if (!folder.getName().trim().equals(guiFolder.getName().replace("/", "")))
-                checkPermission(Permission.RENAME, session.getUser(), folder.getId());
-            // Healdan: the alias's stored foldRef, not the client's, and WRITE on both, where CE writes all but name, position and colour
-            Long foldRef = folder.getFoldRef();
-            checkPermission(Permission.WRITE, session.getUser(), folder.getId());
-            if (foldRef != null)
-                checkPermission(Permission.WRITE, session.getUser(), foldRef);
-            // Healdan: STORE to change where a real folder's documents are stored, as the GUI asks
-            if (foldRef == null && !Objects.equals(folder.getStore(), guiFolder.getStore()))
-                checkPermission(Permission.STORE, session.getUser(), folder.getId());
 
             FolderHistory saveTransaction = new FolderHistory();
             saveTransaction.setSession(session);
@@ -647,15 +617,14 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
 
             String folderName = guiFolder.getName().replace("/", "");
 
-            // Healdan edit: foldRef, as stored
-            if (foldRef != null) {
+            if (guiFolder.getFoldRef() != null) {
                 // The user is editing an alias
                 folder.setName(folderName);
                 folder.setPosition(guiFolder.getPosition());
                 folder.setColor(guiFolder.getColor());
                 folderDao.store(folder);
 
-                folder = folderDao.findById(foldRef, true);
+                folder = folderDao.findById(guiFolder.getFoldRef(), true);
             } else {
                 // The user is editing a real folder
                 folder.setType(guiFolder.getType());
@@ -736,20 +705,12 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
             return throwServerException(session, log, e);
         }
 
-        if (newFolder.getType() == Folder.TYPE_WORKSPACE) {
-            if (!session.getUser().isMemberOf(Group.GROUP_ADMIN))
-                throw new AccessDeniedException("Only administrators can create workspaces");
+        if (newFolder.getType() == Folder.TYPE_WORKSPACE)
             newFolder.setParentId(root.getId());
-        }
 
         Folder f = null;
         try {
             Folder parent = folderDao.findById(newFolder.getParentId());
-
-            // Inside an alias the folder goes into the alias' target
-            checkPermission(Permission.ADD, session.getUser(),
-                    parent.getFoldRef() != null ? parent.getFoldRef() : parent.getId());
-
             if (parent.getFoldRef() != null)
                 folderVO.setParentId(parent.getFoldRef());
 
@@ -772,10 +733,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public GUIFolder createAlias(long parentId, long foldRef) throws ServerException {
         Session session = validateSession();
-
-        // The alias shows the target's name in the parent
-        checkPermission(Permission.ADD, session.getUser(), parentId);
-        checkPermission(Permission.READ, session.getUser(), foldRef);
 
         FolderDAO folderDao = FolderDAO.get();
 
@@ -928,8 +885,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
         FolderDAO folderDao = FolderDAO.get();
         DocumentManager docManager = DocumentManager.get();
         DocumentDAO docDao = DocumentDAO.get();
-        // Healdan: DOWNLOAD on each document, since the copies can be downloaded, before any is copied
-        HealdanRpcChecks.documents(session, Permission.DOWNLOAD, docIds);
 
         try {
             Folder selectedFolderFolder = folderDao.findById(folderId);
@@ -959,8 +914,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void pasteAsAlias(List<Long> docIds, long folderId, String type) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on the folder and DOWNLOAD on each document, as CE's SOAP createAlias asks
-        HealdanRpcChecks.shortcuts(session, docIds, folderId);
 
         FolderDAO folderDao = FolderDAO.get();
         DocumentManager docManager = DocumentManager.get();
@@ -1137,12 +1090,8 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
             return;
 
         try {
-            // Healdan: what is in the trash, and for all but admins what the user deleted, as emptyTrash takes
-            HealdanRpcChecks.trash(session, "ld_folder", ids);
-            // Healdan: Removed takes the folder's item members in its tree, who and when, with the rows
-            if (!HealdanHooks.get().removeFromTrash("ld_folder", ids, session.getUser()))
-                FolderDAO.get().jdbcUpdate("update ld_folder set ld_deleted = 2 where ld_deleted = 1 and ld_id in (%s)"
-                        .formatted(CollectionUtil.join(ids)));
+            FolderDAO.get().jdbcUpdate(
+                    "update ld_folder set ld_deleted = 2 where ld_id in (%s)".formatted(CollectionUtil.join(ids)));
         } catch (PersistenceException e) {
             throwServerException(session, log, e);
         }
@@ -1151,8 +1100,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void applyTags(long parentId) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on every folder of the tree
-        HealdanRpcChecks.tree(session, Permission.WRITE, parentId);
 
         executeLongRunningOperation("Apply Tags", () -> {
             FolderDAO fdao = FolderDAO.get();
@@ -1183,8 +1130,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void applyGridLayout(long folderId) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on every folder of the tree
-        HealdanRpcChecks.tree(session, Permission.WRITE, folderId);
 
         /*
          * Just apply the current security settings to the whole subtree
@@ -1205,8 +1150,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public void applyCapture(long parentId) throws ServerException {
         Session session = validateSession();
-        // Healdan: WRITE on every folder of the tree
-        HealdanRpcChecks.tree(session, Permission.WRITE, parentId);
 
         executeLongRunningOperation("Apply Capture", () -> {
             FolderDAO fdao = FolderDAO.get();
@@ -1246,8 +1189,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
         checkPermission(Permission.ADD, session.getUser(), targetId);
         checkPermission(Permission.WRITE, session.getUser(), targetId);
         checkPermission(Permission.DELETE, session.getUser(), targetId);
-        // Healdan: MOVE and DELETE on every folder of each source tree, which the merge empties and deletes
-        HealdanRpcChecks.trees(session, folderIds, Permission.MOVE, Permission.DELETE);
 
         executeLongRunningOperation("Merge", () -> {
             try {

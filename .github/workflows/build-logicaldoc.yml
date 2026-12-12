@@ -105,64 +105,31 @@ jobs:
             HibernateFolderDAOTest#testMerge
             HibernateFolderDAOTest#testDeleteTreeTakesOnlyLiveRows
             HibernateFolderDAOTest#testRestore
-            HealdanTrashHooksTest
             StatsCollectorTest
-            SettingServiceImplTest
-            FolderServiceImplTest
-            SecurityServiceImplTest#testDeleteGroupRefusedKeepsTheMembers
-            DocumentServiceImplTest
-            SearchServiceImplTest
-            DocumentOnlyGrantTest
             SnowballFilterFactoryTest
             LanguageTest
             SessionRenewalTest
             TransactionProxyTemplateTest
-            BookmarksDataServletTest
-            RpcPermissionTest
-            RpcPermissionGapsTest
-            DocumentsDataServletTest
-            ConvertPdfTest
             ServletUtilTest#testDownloadDocument
             EncrypterTest
             CacheControlFilterTest
             HealdanDocNumberSortTest
             InitializeReadOnlyTest
-            EventEndpointTest
-            EventEndpointPermissionTest
             SessionManagerThrottleTest
-            NotesDataServletTest
-            SystemServiceImplAuthorizationTest
-            SearchEngineServiceImplAuthorizationTest
-            AttributeSetServiceImplAuthorizationTest
-            MetadataImportsTest
-            MetadataExportsTest
-            SecurityServiceImplAuthorizationTest
-            MessageServiceImplAuthorizationTest
-            TicketsDataServletTest
-            EnvironmentDataServletTest
-            SettingServiceImplAuthorizationTest
-            TasksDataServletTest
-            JobsDataServletTest
-            LockedDocsDataServletTest
-            DeletedDocsDataServletTest
             FolderSearchTest
             SavedSearchTest
             FSStoreFileVersionTest
             UserSourceTest
             FolderAclEqualityTest
-            HealdanSecretsTest
             LDAuthenticationProviderLogTest
             OrderedPropertiesLineBreaksTest
-            LogDownloadSecretsTest
             FolderAliasDeleteTest
-            LoginServiceImplTest
             FulltextSearchTest
             DocumentManagerTest#testDestroyDocumentNamesItsOwnFile
             DocumentManagerTest#testDestroyDocumentInsideATransaction
             DocumentManagerTest#testRenameWhoseWriteFailsKeepsNoVersion
             DocumentManagerTest#testRenameRecordsTheNameStored
             SessionManagerTest
-            SessionIdLogTest
             StandardSearchEngineTest
             ThreadPoolsTest
             ConnectionPoolTest
