@@ -649,6 +649,25 @@ public class SignInProviders {
 	}
 
 	/**
+	 * Takes a username out of the admin sign-in alert's recipients, in the caller's transaction, as the Admin app's
+	 * Delete does for the account it deletes, so the next account given the username doesn't get the alert. A missing
+	 * setting means {@code admin} alone, which is never deleted, so it's left as it is.
+	 *
+	 * @param username an account's username, matched in any case
+	 * @return the recipients before, or null when the username wasn't one of them
+	 */
+	public List<String> dropAdminAlertRecipient(String username) {
+		if (settings.get(ADMIN_ALERT_RECIPIENTS) == null)
+			return null;
+		List<String> before = adminAlertRecipients();
+		List<String> after = before.stream().filter(name -> !name.equalsIgnoreCase(username)).toList();
+		if (after.size() == before.size())
+			return null;
+		settings.set(ADMIN_ALERT_RECIPIENTS, String.join(",", after));
+		return before;
+	}
+
+	/**
 	 * Saves the options that aren't a provider's. Every value is checked before
 	 * any is written.
 	 *

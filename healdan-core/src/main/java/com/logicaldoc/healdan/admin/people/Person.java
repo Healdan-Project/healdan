@@ -19,11 +19,12 @@ import java.time.Instant;
  *        administrator, or it's older than the password rules allow; false for an account that signs in through a
  *        provider
  * @param checkedOut how many documents they have checked out, as {@code checkouts} lists them
+ * @param locked how many live documents they have locked, which Delete releases with their check-outs
  * @param mattersOwned how many matters they own that are live: not deleted, and not in the Trash
  * @param refusals why the server would refuse each of the page's changes now, for its buttons
  */
 public record Person(PersonRow row, String language, String timeZone, Instant created, Instant passwordChanged,
-		boolean mustChangePassword, int checkedOut, long mattersOwned, Refusals refusals) {
+		boolean mustChangePassword, int checkedOut, int locked, long mattersOwned, Refusals refusals) {
 
 	/**
 	 * The sentence each change of a person's page would be refused with, read when the page is; null where it would
@@ -31,10 +32,12 @@ public record Person(PersonRow row, String language, String timeZone, Instant cr
 	 *
 	 * @param disable Disable's: the {@code admin} account, one's own, or the last enabled administrator
 	 * @param enable Enable's; null today, as nothing refuses it
+	 * @param delete Delete's rules, before its fields: an account that isn't disabled, the {@code admin} account, or
+	 *        one's own
 	 * @param resetPassword Reset Password's: an account that signs in through a provider, or one's own
 	 * @param leaveAdmin taking them out of the {@code admin} group: the {@code admin} account, oneself, or the last
 	 *        enabled administrator; null when they aren't in it
 	 */
-	public record Refusals(String disable, String enable, String resetPassword, String leaveAdmin) {
+	public record Refusals(String disable, String enable, String delete, String resetPassword, String leaveAdmin) {
 	}
 }

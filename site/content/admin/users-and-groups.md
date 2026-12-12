@@ -10,7 +10,7 @@ and `/admin/groups`. Only administrators see them. A few things are still done i
 
 A *person* here is an account that signs in: an ordinary account or a read-only one, enabled or disabled. System
 accounts, such as `_system`, which runs Healdan's own jobs, aren't people: they aren't listed or counted, and nothing
-here changes them. An account deleted in the Classic Interface isn't listed either.
+here changes them. A deleted account isn't listed either.
 
 ## Day-to-Day Accounts Shouldn't Be Admins
 
@@ -86,8 +86,9 @@ block ends. The Admin app's find opens it too. Beside the name are its actions:
 - **Sign Out Everywhere:** see [Sign Out Everywhere](#sign-out-everywhere).
 - **Clear Sign-In Block**, while they're **Blocked**: see [Clear Sign-In Block](#clear-sign-in-block).
 - **Disable**, or **Enable** for a disabled account: see [Disable and Enable](#disable-and-enable).
+- **Delete…**, for a disabled account, after **Enable**: see [Delete](#delete).
 
-**Disable**, **Sign Out Everywhere** and **Reset Password** ask first, and **Enable** and **Clear Sign-In Block**,
+**Disable**, **Delete…**, **Sign Out Everywhere** and **Reset Password** ask first, and **Enable** and **Clear Sign-In Block**,
 which take nothing away, don't. Where Healdan would refuse one of these, it's greyed out, and the page says why under
 the actions, in Healdan's own words, such as "You can't disable your own account." on yours: see [What Healdan
 Refuses](#what-healdan-refuses). Should something change meanwhile, Healdan's refusal shows when you try, under the
@@ -316,7 +317,51 @@ page. A disabled owner is still offered in the Matters list's **Owner** filter, 
 **Enable** lets them sign in again, with the password they had or through their provider, and asks nothing first.
 Their devices stay signed out, and each signs in again.
 
-The Admin app never deletes an account. Disable someone who's left, so that everything they did keeps their name.
+Disable someone who's left: everything they did keeps their name, and **Enable** undoes it. To remove an account for
+good, disable it, then [delete it](#delete).
+
+## Delete
+
+**Delete…** is for an account nobody will use again: a test or temporary account, or someone who left long ago whose
+username a new person needs, such as `smithj` for Jane Smith years after John Smith retired. It's on a disabled
+person's page only, after **Enable**: disable someone first, which can be undone, and delete them once you're sure.
+Nothing undoes a delete.
+
+It asks first, "Delete John Smith?", saying that it can't be undone, that the account is removed and its username is
+free for someone else, and that what they filed and did keeps their name. Then, where they apply:
+
+- **Their check-outs are released,** as [Release](#what-they-hold) does, and what they haven't saved back to Healdan
+  is lost. **Documents they've only locked** are released too, with a line of their own. An immutable document stays
+  immutable, which an administrator's **Release** wouldn't keep.
+- **Their matters need a new owner:** choose an enabled person, who becomes the owner of every live matter they own,
+  with the permissions on its workspace an owner has, as **Edit** on a matter's page gives them. A matter in the Trash
+  keeps them as its owner: give it a new one with **Edit** once it's restored.
+- **For someone who signs in through a provider,** that if the provider still lets them sign in, Healdan makes them a
+  new, empty account at their next sign-in. Remove them at the provider first.
+
+Last, type their username, exactly as shown, small and capital letters included. **Delete** stays greyed out until
+it matches and, if they own matters, a new owner is chosen. Healdan then does all of this, or, if anything fails,
+none of it:
+
+- gives their matters to the new owner and releases what they hold;
+- deletes the account, which leaves the Users list and every group, its personal group with it, and frees its
+  username at once; the LogicalDOC API keys it made stop working;
+- revokes its devices' sign-ins, voids any password reset link it was sent, closes its link to a sign-in provider, and
+  clears the wrong passwords counted against its username, so the next account to have it doesn't start blocked;
+- takes its username off the alerts' recipients, the [Sign-In](../sign-in/) page's admin sign-in alert and the
+  sign-in throttle's `throttle.alert.recipients`, so the next account to have it doesn't get them. If they were the
+  admin sign-in alert's only recipient, name another there.
+
+Then the app goes back to the Users list. What they did keeps their name: their documents, versions and history, and
+their rows in the [Audit Trail](../monitoring/audit-trail/), whose **Person** filter still finds them, marked
+**Deleted**, under the username they had. Someone given the username later has an account of their own, and nothing
+of the first person's is theirs.
+
+Delete is refused for an account that isn't disabled, for the `admin` account and for your own, and for an account
+LogicalDOC's delete couldn't rename `<username>.<number>`: a username too long to take its number, or one whose new
+name another account has. Leave such an account disabled. A matter the new
+owner can't own, as they can't read its Store, is refused by its number and name, and nothing changes: choose someone
+else, or give that matter another owner on its page first.
 
 ## What Healdan Refuses
 
@@ -335,6 +380,8 @@ So that someone can always administer Healdan, Healdan refuses, each with a sent
 It also refuses:
 
 - **changing a system account,** such as `_system`;
+- **deleting an account that isn't disabled,** the `admin` account, your own, or one whose username a delete can't
+  rename: see [Delete](#delete);
 - **a password for an account that signs in through a provider,** and **resetting your own password** here;
 - **taking anyone out of Everyone,** which every account but a read-only one is always in;
 - **taking a read-only account out of `guest`, or adding it to any other group;**
@@ -487,7 +534,10 @@ Healdan records each change made here, with who made it, when and from where:
 
 - **a person** added, with every detail set and their groups; edited, with each detail before and after; disabled;
   enabled; given a temporary password, with whether it was emailed, but never the password; signed out everywhere,
-  with how many sessions and devices; their sign-in block cleared; their groups changed, before and after; one of
+  with how many sessions and devices; deleted, with the username they had, who was given their matters and how many,
+  and how many documents were released, and the alerts' recipients they were taken off, each matter's new owner
+  recorded as an Edit's is; their sign-in block
+  cleared; their groups changed, before and after; one of
   their devices revoked, by its name; and unlinked from their sign-in provider, a row the provider's **Activity** tab
   shows too;
 - **a group** made, with its name and description; renamed or given a new description, before and after; deleted; and
@@ -505,8 +555,8 @@ The Classic Interface's **Administration → Access Control** still has:
   tab, which gives each group its menus in the Classic Interface (see
   [Giving a Settings Screen to Others](../system/#giving-a-settings-screen-to-others)).
 - **Read-only accounts:** they're made in its **Users**. The Admin app makes ordinary accounts only.
-- **Deleting an account:** its **Users** deletes one, which also signs out its devices at once. The Admin app never
-  deletes an account: disable it instead, which keeps it out and keeps everything it did with its name.
+- **Deleting an account:** its **Users** still deletes one, LogicalDOC's way, which signs out its devices but leaves
+  their check-outs held and their matters owned by an account that's gone. Use [Delete](#delete) instead.
 - **A password of your choosing:** its user editor sets one. The Admin app gives only temporary ones.
 
 Everyone signed in to the web page is listed on the **Sessions** tab of

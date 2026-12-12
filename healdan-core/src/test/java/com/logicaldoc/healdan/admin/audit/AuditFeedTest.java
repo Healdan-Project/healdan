@@ -644,6 +644,34 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 	}
 
 	/**
+	 * A deleted person's username given to someone new: each account change is named by whoever had the username when
+	 * it was made, so the first person's changes are never shown as the second's
+	 */
+	@Test
+	public void testAReusedUsernameNamesWhoHadItThen() throws Exception {
+		User sam = named(fx.user("sokafor"), "Sam", "Okafor");
+		User tom = named(fx.user("tnash"), "Tom", "Nash");
+		User rita = named(fx.user("rboss", "admin"), "Rita", "Boss");
+		empty();
+		UserAdministration.get().disable(sam.getId(), rita);
+		UserAdministration.get().disable(rita.getId(), admin);
+		UserAdministration.get().delete(rita.getId(), "rboss", null, admin);
+		User rosa = named(fx.user("rboss", "admin"), "Rosa", "Bell");
+		UserAdministration.get().disable(tom.getId(), rosa);
+		// Rita's account and her change, made well before Rosa's account
+		jdbc.update("update ld_user set ld_creation = ld_creation - interval '2 hours' where ld_id = ?", rita.getId());
+		jdbc.update("update ld_user_history set ld_date = ld_date - interval '1 hour' where ld_userid = ?"
+				+ " and ld_event = 'event.user.disabled'", sam.getId());
+
+		List<AuditRow> rows = all(kinds("user"));
+
+		assertEquals("Rita Boss", only(rows, row -> row.event().equals("event.user.disabled")
+				&& row.detail().startsWith("Sam Okafor")).who());
+		assertEquals("Rosa Bell", only(rows, row -> row.event().equals("event.user.disabled")
+				&& row.detail().startsWith("Tom Nash")).who());
+	}
+
+	/**
 	 * A failed sign-in for a username no account has names nobody, and what was typed, a password among it, is never
 	 * answered (ruling P5-R31); an id no account has, 0 included, keeps no row
 	 */
@@ -1119,6 +1147,14 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		adminRow(11, T0.plusSeconds(5), erin.getId(), "erin", "client.renamed", "client", 1L, "C", null);
 		// Renamed after the rows were written: the rows name her as she is now
 		jdbc.update("update ld_user set ld_firstname = 'Erin', ld_name = 'Stone' where ld_id = ?", erin.getId());
+		// Deleted, with no name: under the username it had, not the one LogicalDOC's delete gave it
+		User gone = fx.user("gone");
+		history("ld_history", 1005, T0.plusSeconds(6), gone.getId(), "gone", "event.viewed");
+		UserDAO.get().delete(gone.getId(), null);
+		// After the delete, which stores the account as the cache holds it, names included
+		jdbc.update("update ld_user set ld_firstname = null, ld_name = null where ld_id = ?", gone.getId());
+		assertEquals("gone." + gone.getId(), jdbc.queryForObject("select ld_username from ld_user where ld_id = ?",
+				String.class, gone.getId()));
 
 		List<AuditRow> rows = all(AuditQuery.all(50));
 
@@ -1127,6 +1163,7 @@ public class AuditFeedTest extends AbstractHealdanTestCase {
 		assertEquals("ghost", only(rows, row -> row.id().equals("d1002")).who());
 		assertNull(only(rows, row -> row.id().equals("d1003")).who());
 		assertEquals("blank", only(rows, row -> row.id().equals("d1004")).who());
+		assertEquals("gone", only(rows, row -> row.id().equals("d1005")).who());
 	}
 
 	@Test

@@ -264,7 +264,7 @@ public final class PasswordResets {
 	 *
 	 * @param userId the account
 	 */
-	static void voidLinks(long userId) {
+	public static void voidLinks(long userId) {
 		JdbcTemplate jdbc = jdbc();
 		Savepoints.run(jdbc, () -> {
 			jdbc.update("update hd_password_reset set hd_used = ? where hd_userid = ? and hd_used is null", now(),

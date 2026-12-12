@@ -212,3 +212,47 @@
   padding: 0;
   border: 0;
 }
+
+/* Delete's warning, that it can't be undone, in a box with the danger colour's border */
+.dangerNote {
+  margin: 0;
+  padding: var(--hd-space-3) var(--hd-space-4);
+  border: 1px solid var(--hd-danger-fill);
+  border-radius: var(--hd-radius);
+}
+
+/* What Delete does with what they hold, each line after its icon, a field under the line that needs one */
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hd-space-3);
+}
+
+.itemIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--hd-text-secondary);
+}
+
+.itemText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+  min-width: 0;
+}
+
+/* The username to type, as it's stored */
+.code {
+  font-family: ui-monospace, "SF Mono", menlo, consolas, monospace;
+  font-weight: var(--hd-weight-bold);
+}

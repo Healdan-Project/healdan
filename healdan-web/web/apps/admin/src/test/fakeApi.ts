@@ -784,7 +784,7 @@ export function userRow(over: Partial<A['UserRow']> = {}): A['UserRow'] {
 }
 
 /** The server would refuse none of a person's page's actions */
-export const noRefusals: A['UserRefusals'] = { disable: null, enable: null, resetPassword: null, leaveAdmin: null }
+export const noRefusals: A['UserRefusals'] = { disable: null, enable: null, delete: null, resetPassword: null, leaveAdmin: null }
 
 /** A person, for their page, from their row: a password set on 3 October, unless `over` says otherwise */
 export function userOf(row: A['UserRow'] = userRow(), over: Partial<A['User']> = {}): A['User'] {
@@ -797,6 +797,7 @@ export function userOf(row: A['UserRow'] = userRow(), over: Partial<A['User']> =
     passwordChanged: provider ? null : '2026-10-03T09:00:00Z',
     mustChangePassword: false,
     checkedOut: 0,
+    locked: 0,
     mattersOwned: 0,
     refusals: provider ? { ...noRefusals, resetPassword: 'An account that signs in through a sign-in provider has no password here.' } : noRefusals,
     ...over,
@@ -884,6 +885,7 @@ export const userRows: A['UserRow'][] = [adminRow, helenRow, jamieRow, priyaRow,
 export const ownRefusals: A['UserRefusals'] = {
   disable: "The admin account can't be disabled.",
   enable: null,
+  delete: "The admin account can't be deleted.",
   resetPassword: 'Change your own password from your person menu.',
   leaveAdmin: "The admin account is always in admin.",
 }
@@ -992,6 +994,20 @@ export const userCheckouts: Record<number, A['UserCheckout'][]> = {
   ],
 }
 
+/**
+ * The deleted people (issue #340), named as before their delete: Priya Shah had `priya` before Priya Nair, and Owen Pike
+ * left long ago. Neither is in the Users list, and GET /v1/admin/users/{id} doesn't know them.
+ */
+export const priyaShah: A['PersonBrief'] = { id: 3, username: 'priya', name: 'Priya Shah' }
+export const owenPike: A['PersonBrief'] = { id: 4, username: 'opike', name: 'Owen Pike' }
+export const deletedPeople: A['PersonBrief'][] = [owenPike, priyaShah]
+
+/** GET /v1/admin/users/deleted: the deleted people whose name or username holds `q`, in any case, by name, 20 at most */
+export function deletedList(q: unknown, people: A['PersonBrief'][] = deletedPeople): A['PersonBrief'][] {
+  const words = String(q ?? '').trim().toLowerCase()
+  return people.filter((one) => one.name.toLowerCase().includes(words) || one.username.toLowerCase().includes(words)).slice(0, 20)
+}
+
 /** What the Users list and a person's page read, to spread over the defaults: the people, their options, devices and check-outs, and every group */
 export function peopleRoutes(): Routes {
   return {
@@ -1001,6 +1017,9 @@ export function peopleRoutes(): Routes {
     'GET /v1/admin/users/options': userOptions(),
     'GET /v1/admin/users/*/devices': ({ params }: { params: string[] }) => (users[Number(params[0])] ? (userDevices[Number(params[0])] ?? []) : notFound()),
     'GET /v1/admin/users/*/checkouts': ({ params }: { params: string[] }) => (users[Number(params[0])] ? (userCheckouts[Number(params[0])] ?? []) : notFound()),
+    // After the person's route too
+    'GET /v1/admin/users/deleted': ({ query }: { query?: Record<string, unknown> }) => deletedList(query?.q),
+    'GET /v1/admin/users/deleted/*': ({ params }: { params: string[] }) => deletedPeople.find((one) => one.id === Number(params[0])) ?? notFound(),
     'GET /v1/admin/groups': ({ query }: { query?: Record<string, unknown> }) => peopleGroups(query),
   }
 }

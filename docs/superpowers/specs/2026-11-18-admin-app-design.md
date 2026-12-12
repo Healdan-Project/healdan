@@ -38,7 +38,7 @@ Each phase of §14 has its own "done when". The whole first version is done when
 
 - **Roles other than administrator** (owner). No Matter Administrator or per-area roles in this version. §5 leaves room for them.
 - **Closing, archiving or merging matters** (owner: firms handle this in different ways, so it gets careful thought of its own). It goes to the roadmap's backlog.
-- **Deleting people** (call). People are disabled. CE's delete can't be undone from any screen.
+- **Deleting people** (call). People are disabled. CE's delete can't be undone from any screen. (changed later: Delete came with issue #340, for a disabled person only, final, with their username typed to confirm; see [its design](2026-12-11-delete-a-person-design.md).)
 - **Deleting or merging clients, and renumbering clients or matters.** None exists today.
 - **The screens §11 marks Stage 2,** which stay in the Classic Interface until their phase: Sign-In Providers, Healdan Settings, Outgoing Email, security settings, the property template and the older reports.
 - **Retiring the Classic Interface.** That needs Stage 2 and the User app's later phases.
@@ -518,7 +518,7 @@ On the owner's server, in Safari, one walkthrough per phase, following its "done
 | 13 | New User makes password accounts; provider accounts appear at first sign-in | owner |
 | 14 | Read Only, Read/Write and Full Access, with Custom | call, shown to the owner |
 | 15 | New Matter previews its result and catches problems first; New Store asks who can see it | call, shown to the owner |
-| 16 | People are disabled, not deleted | call, shown to the owner |
+| 16 | People are disabled, not deleted (changed later: Delete, of a disabled person, came with issue #340's [design](2026-12-11-delete-a-person-design.md)) | call, shown to the owner |
 | 17 | The app in `healdan-web`, its API in `healdan-api`, no upstream edit | call, heard by the owner |
 | 18 | New Store and a read-only list of groups come forward to Phase 2, as a first matter needs them | call, told to the owner |
 | 19 | The reindex job indexes each document itself, trying each once | call, told to the owner |

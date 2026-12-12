@@ -276,6 +276,9 @@ public class MatterService {
 		User owner = ownerId != oldOwnerId ? enabledOwner(ownerId) : null;
 		String oldName = matter.getName();
 		String oldDescription = matter.getDescription();
+		// Its workspace is stored below, renamed or with the new owner's permission, and the caller's transaction
+		// (Delete's, a person's, which hands over several) may roll back after
+		evictor.evictFoldersOnRollback(List.of(workspace.getId()));
 
 		// The row first: the permission rules read the owner from it (P2)
 		matter.setName(clean);

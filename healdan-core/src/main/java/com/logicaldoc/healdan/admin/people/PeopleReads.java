@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import com.logicaldoc.core.PersistenceException;
+import com.logicaldoc.core.document.DocumentStatus;
 import com.logicaldoc.core.security.LoginThrottle;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
@@ -457,16 +458,151 @@ final class PeopleReads {
 	}
 
 	/**
+	 * @param userId an account
+	 * @return whether LogicalDOC's delete has marked it deleted, read past the second-level cache
+	 */
+	boolean deleted(long userId) {
+		Integer count = jdbc.queryForObject("select count(*) from ld_user where ld_id = :id and not ld_deleted = 0",
+				new MapSqlParameterSource("id", userId), Integer.class);
+		return count != null && count > 0;
+	}
+
+	/**
+	 * @param userId an account
+	 * @return whether the Admin app's record has its delete, which Delete writes in its transaction
+	 */
+	boolean deleteRecorded(long userId) {
+		Integer count = jdbc.queryForObject("""
+				select count(*) from hd_admin_event
+				 where hd_targetkind = :kind and hd_targetid = :id and hd_action = 'user.deleted'""",
+				new MapSqlParameterSource("kind", UserAdministration.USER).addValue("id", userId), Integer.class);
+		return count != null && count > 0;
+	}
+
+	/**
+	 * @param username a username
+	 * @return whether an account, live or deleted, has it exactly, as LogicalDOC's unique index on it compares
+	 */
+	boolean usernameExists(String username) {
+		Integer count = jdbc.queryForObject("select count(*) from ld_user where ld_username = :name",
+				new MapSqlParameterSource("name", username), Integer.class);
+		return count != null && count > 0;
+	}
+
+	/**
+	 * @param docIds documents
+	 * @return those of them that are immutable, by id
+	 */
+	List<Long> immutable(List<Long> docIds) {
+		if (docIds.isEmpty())
+			return List.of();
+		return jdbc.queryForList(
+				"select ld_id from ld_document where ld_id in (:ids) and ld_immutable = 1 order by ld_id",
+				new MapSqlParameterSource("ids", docIds), Long.class);
+	}
+
+	/**
+	 * Makes the documents immutable again, in the caller's transaction, by JDBC: no history, version or listener, as
+	 * nothing changed them but a release, which LogicalDOC makes editable for an administrator; the caller evicts them
+	 *
+	 * @param docIds documents
+	 */
+	void makeImmutable(List<Long> docIds) {
+		if (!docIds.isEmpty())
+			jdbc.update("update ld_document set ld_immutable = 1 where ld_id in (:ids)",
+					new MapSqlParameterSource("ids", docIds));
+	}
+
+	/**
+	 * @param userId a person
+	 * @return how many live documents they have locked, not checked out
+	 */
+	int lockedDocuments(long userId) {
+		Integer count = jdbc.queryForObject(
+				"select count(*) from ld_document where ld_deleted = 0 and ld_lockuserid = :id and ld_status = :locked",
+				new MapSqlParameterSource("id", userId).addValue("locked", DocumentStatus.LOCKED.ordinal()),
+				Integer.class);
+		return count != null ? count : 0;
+	}
+
+	/**
+	 * @param userId a person
+	 * @return the live documents they hold, checked out or locked, by id
+	 */
+	List<Long> heldDocuments(long userId) {
+		return jdbc.queryForList("""
+				select ld_id from ld_document
+				 where ld_deleted = 0 and ld_lockuserid = :id and ld_status in (:held)
+				 order by ld_id""", new MapSqlParameterSource("id", userId).addValue("held",
+				List.of(DocumentStatus.CHECKEDOUT.ordinal(), DocumentStatus.LOCKED.ordinal())), Long.class);
+	}
+
+	/**
 	 * @param userId a person
 	 * @return how many live matters they own: not deleted, their folders not in the Trash
 	 */
 	long mattersOwned(long userId) {
-		Long count = jdbc.queryForObject("""
-				select count(*) from hd_matter m
-				  join hd_client c on c.ld_id = m.hd_clientid and c.ld_deleted = 0
-				  join ld_folder f on f.ld_id = m.hd_folderid and f.ld_deleted = 0
-				 where m.ld_deleted = 0 and m.hd_ownerid = :id""", new MapSqlParameterSource("id", userId), Long.class);
+		Long count = jdbc.queryForObject("select count(*) " + OWNED_MATTERS, new MapSqlParameterSource("id", userId),
+				Long.class);
 		return count != null ? count : 0;
+	}
+
+	/** The live matters a person owns: not deleted, their folders not in the Trash */
+	private static final String OWNED_MATTERS = """
+			from hd_matter m
+			  join hd_client c on c.ld_id = m.hd_clientid and c.ld_deleted = 0
+			  join ld_folder f on f.ld_id = m.hd_folderid and f.ld_deleted = 0
+			 where m.ld_deleted = 0 and m.hd_ownerid = :id""";
+
+	/**
+	 * A live matter a person owns, for Delete's hand-over
+	 *
+	 * @param id the matter's id
+	 * @param display its workspace's name: its number and name, as the Matters list shows it
+	 */
+	record OwnedMatter(long id, String display) {
+	}
+
+	/**
+	 * @param userId a person
+	 * @return the live matters they own, as {@link #mattersOwned} counts them, by id
+	 */
+	List<OwnedMatter> ownedMatters(long userId) {
+		return jdbc.query("select m.ld_id, f.ld_name " + OWNED_MATTERS + " order by m.ld_id",
+				new MapSqlParameterSource("id", userId), (rs, i) -> new OwnedMatter(rs.getLong(1), rs.getString(2)));
+	}
+
+	/**
+	 * An account LogicalDOC's delete marked deleted, named as before it: LogicalDOC renames it
+	 * {@code <username>.<id>}, which {@link PersonNames#beforeDelete} takes off
+	 *
+	 * @param id the user id
+	 * @param username the username it had
+	 * @param name its name, as {@link PersonNames#of(String, String, String)} gives it
+	 */
+	record DeletedAccount(long id, String username, String name) {
+	}
+
+	/**
+	 * @param tenantId the reader's tenant
+	 * @param userId the one account to read, or null for all of the tenant's
+	 * @return the tenant's deleted accounts, system accounts left out
+	 */
+	List<DeletedAccount> deletedAccounts(long tenantId, Long userId) {
+		MapSqlParameterSource params = new MapSqlParameterSource("tenant", tenantId);
+		String one = "";
+		if (userId != null) {
+			params.addValue("id", userId);
+			one = " and u.ld_id = :id";
+		}
+		return jdbc.query("""
+				select u.ld_id, u.ld_username, u.ld_firstname, u.ld_name from ld_user u
+				 where not u.ld_deleted = 0 and u.ld_tenantid = :tenant and not u.ld_type = %d%s"""
+				.formatted(User.Type.SYSTEM.ordinal(), one), params, (rs, i) -> {
+					long id = rs.getLong(1);
+					String username = PersonNames.beforeDelete(rs.getString(2), id);
+					return new DeletedAccount(id, username, PersonNames.of(rs.getString(3), rs.getString(4), username));
+				});
 	}
 
 	/**

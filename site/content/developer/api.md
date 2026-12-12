@@ -1974,8 +1974,9 @@ The routes:
   two creates of one username at the same moment.
 - **`GET /v1/admin/users/{id}`** is a person's page, `User`: the row, with `language` (never null), `timeZone`,
   `created`, `passwordChanged` (null for a provider account), `mustChangePassword` (a temporary password, or one that
-  has expired by age), `checkedOut`, `mattersOwned` (their live matters) and `refusals`: `disable`, `enable`,
-  `resetPassword` and `leaveAdmin`, each the sentence that action's route would refuse with at that moment, or null.
+  has expired by age), `checkedOut`, `locked` (their live documents locked, not checked out), `mattersOwned` (their
+  live matters) and `refusals`: `disable`, `enable`, `delete`, `resetPassword` and `leaveAdmin`, each the sentence
+  that action's route would refuse with at that moment, or null (`delete`'s is its rules', before its fields).
 - **`PATCH /v1/admin/users/{id}`** changes `firstName`, `lastName`, `email`, `language` and `timeZone`, and answers the
   person. A member left out stays; `email` or `timeZone` null or blank takes it away, and `language` null or blank is
   the default. A `username`, even as null, is `422 not-editable`. A first or last name null or blank is `422 required`
@@ -1985,6 +1986,22 @@ The routes:
   A provider account's names and email may be set again at its next sign-in through the provider.
 - **`POST /v1/admin/users/{id}/disable`** and **`/enable`** answer the person. Disable revokes the device tokens and
   closes the sessions; Enable gives no token back.
+- **`POST /v1/admin/users/{id}/delete`** with `{ "username", "newOwnerId" }` deletes a disabled person for good and
+  answers `204`. `username` is the account's, exactly, case included (`422 required`, `invalid`); `newOwnerId`, an
+  enabled person of the tenant other than them, is needed only while they own live matters (`422 required`,
+  `invalid`), both fields judged at once. In one transaction their live matters go to the new owner, as an edit gives a
+  matter an owner; what they hold, checked out or locked, is released, as an administrator's release does;
+  LogicalDOC's delete renames the account `<username>.<id>`, freeing the username, and takes away its groups, its own
+  group and its API keys; and its device tokens are revoked, its password reset links voided, its provider link closed
+  and the wrong passwords counted against its username cleared, and the username taken off the admin sign-in alert's
+  recipients (and, once it commits, `throttle.alert.recipients`). An immutable document stays immutable. An account
+  that isn't disabled, the `admin` account, your own, one whose `<username>.<id>` is over 255 characters or another
+  account's username, and a matter the permission rules won't give the new owner (named by its number) are
+  `409 refused`.
+- **`GET /v1/admin/users/deleted?q=`** finds the tenant's deleted people whose name or username holds `q`, any case,
+  20 at most, by name, as a plain array of `{ "id", "username", "name" }` with the username they had, not the one
+  LogicalDOC renamed; a blank or missing `q` is `400`. **`GET /v1/admin/users/deleted/{id}`** names one, or `404`. The
+  Audit Trail's **Person** filter offers them, as their rows stay theirs.
 - **`POST /v1/admin/users/{id}/reset-password`** with `{ "emailPassword" }`, `422 required` without it, gives the
   person a temporary password, revokes their device tokens, closes their sessions and clears the wrong passwords
   counted against their username, and answers `TemporaryPassword`, `{ "temporaryPassword", "emailed", "notEmailed" }`. A provider

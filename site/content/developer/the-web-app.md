@@ -328,9 +328,11 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   `pickers/ClientPicker.tsx`, by a client's number or name (`useClientSearch`), and `pickers/PersonPicker.tsx`, whose
   `accounts` each caller chooses. `enabled` offers the people who can sign in, from `GET /v1/users`, for a field that
   makes someone an owner; `all` the admin find's people, those whose accounts are disabled marked **Disabled**, for a
-  filter, as their matters stay theirs; and `users` everyone the Users list lists, from `GET /v1/admin/users`, 20 at
-  most, disabled accounts marked, for a filter whose person may be one of many who match, as the Audit Trail's
-  **Person** is, which the find's five would cap. `pickers/MatterPicker.tsx` finds a matter by its number, its name
+  filter, as their matters stay theirs; `users` everyone the Users list lists, from `GET /v1/admin/users`, 20 at
+  most, disabled accounts marked, for a filter whose person may be one of many who match, which the find's five would
+  cap; and `users-and-deleted` those, then the deleted people the words find (`GET /v1/admin/users/deleted`), each
+  marked **Deleted** under the username they had, for the Audit Trail's **Person** alone, as their rows stay theirs. No
+  other field offers a deleted person: their old username may be a live account's now. `pickers/MatterPicker.tsx` finds a matter by its number, its name
   or its client's name, from `GET /v1/admin/matters`, 20 at most, each offered as `1001.1 – Charter Dispute` with its
   client's name beside it, for the Audit Trail's **Matter**. `pickers/GroupPicker.tsx` finds one group, for the Users
   list's Group filter.

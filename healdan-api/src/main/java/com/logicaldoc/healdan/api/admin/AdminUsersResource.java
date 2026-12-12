@@ -103,6 +103,15 @@ public class AdminUsersResource {
 	}
 
 	/**
+	 * What Delete asks for, {@code openapi-admin.yaml}'s {@code UserDeletion}.
+	 *
+	 * @param username their username, typed to confirm; null when it wasn't sent
+	 * @param newOwnerId who owns their live matters from now on; null when it wasn't sent
+	 */
+	public record UserDeletion(String username, Long newOwnerId) {
+	}
+
+	/**
 	 * The groups a person is in, {@code openapi-admin.yaml}'s {@code UserGroups}.
 	 *
 	 * @param groupIds the groups; null when they weren't sent
@@ -262,6 +271,53 @@ public class AdminUsersResource {
 		User actor = caller();
 		run("Can't enable user #" + id, () -> service().enable(id, actor));
 		return view(id);
+	}
+
+	/**
+	 * Deletes a disabled person's account for good, their matters going to the new owner and what they hold released
+	 * (issue #340). Checks, in order: the body ({@code 400}), the person ({@code 404}), the fields ({@code 422}), then
+	 * Healdan's rules ({@code 409 refused}).
+	 *
+	 * @param id a person
+	 * @param body their username, typed to confirm, and the new owner of their matters
+	 * @return no content
+	 */
+	@POST
+	@Path("{id: [0-9]+}/delete")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public Response delete(@PathParam("id") long id, UserDeletion body) {
+		if (body == null)
+			throw ApiProblem.badRequest("Send the username typed to confirm as a JSON object.");
+		checkPerson(id);
+		User actor = caller();
+		run("Can't delete user #" + id, () -> service().delete(id, body.username(), body.newOwnerId(), actor));
+		return Response.noContent().build();
+	}
+
+	/**
+	 * @param q part of a deleted person's name or username
+	 * @return the caller's tenant's deleted people that match, by name, 20 at most, each with the username they had
+	 */
+	@GET
+	@Path("deleted")
+	public List<MatterView.PersonBrief> deleted(@QueryParam("q") String q) {
+		if (q == null || q.isBlank())
+			throw ApiProblem.badRequest("Give part of a name or username as q.");
+		return service().deletedPeople(q, caller()).stream()
+				.map(person -> new MatterView.PersonBrief(person.id(), person.username(), person.name())).toList();
+	}
+
+	/**
+	 * @param id a deleted account
+	 * @return it, named as {@link #deleted(String)} names it
+	 */
+	@GET
+	@Path("deleted/{id: [0-9]+}")
+	public MatterView.PersonBrief deletedPerson(@PathParam("id") long id) {
+		UserAdministration.DeletedPerson person = service().deletedPerson(id, caller());
+		if (person == null)
+			throw ApiProblem.notFound("There's no deleted person %d.".formatted(id));
+		return new MatterView.PersonBrief(person.id(), person.username(), person.name());
 	}
 
 	/**

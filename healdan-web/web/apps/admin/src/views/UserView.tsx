@@ -14,6 +14,7 @@ import { Problems, type Problem } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { ActivityPanel } from '../monitoring/ActivityPanel'
 import { CheckoutsPanel } from '../people/CheckoutsPanel'
+import { DeleteUserDialog } from '../people/DeleteUserDialog'
 import { DevicesPanel } from '../people/DevicesPanel'
 import { EditUserDialog } from '../people/EditUserDialog'
 import { GroupsEditor } from '../people/GroupsEditor'
@@ -50,12 +51,12 @@ export function userSearch(search: Record<string, unknown>): UserSearch {
 /**
  * A person's page, at /admin/users/{id} (spec 8.7): their name and status; Edit, Reset Password (for a password
  * account) or Unlink from their provider (for an account linked to one, Stage 2 spec 7.2), Sign Out Everywhere, Clear
- * Sign-In Block (while blocked), and Disable or Enable; then, in the Overview tab, their details, their groups, their
+ * Sign-In Block (while blocked), and Disable, or Enable and Delete… (while disabled, issue #340); then, in the Overview tab, their details, their groups, their
  * signed-in devices and what they hold (check-outs, and the matters they own, in the Matters list), and in the Activity
  * tab what they did and what was done to them (P4-R4, P5-R10), the tab in the address. An action the server would
  * refuse is greyed out, with the server's sentence under the actions (`refusals`), which describes it; its own refusal
  * still shows, for a change made meanwhile, until a dialog opens or the person's status changes. Disable, Sign Out
- * Everywhere and Unlink ask first. While a new read fails, the page and any dialog open on it stay, with a note that it
+ * Everywhere and Unlink ask first, and Delete asks for their username, then goes to the Users list. While a new read fails, the page and any dialog open on it stay, with a note that it
  * couldn't refresh (P4-R15). An address that names nobody, or a deleted or system account, says so in the app's words.
  */
 export function UserView({ id, search = {} }: { id: string; search?: UserSearch }) {
@@ -73,7 +74,7 @@ function UserPage({ id, tab }: { id: number; tab: UserTab }) {
   return <Person key={asked.data.id} person={asked.data} tab={tab} stale={asked.isError} onRetry={() => void asked.refetch()} />
 }
 
-type Open = 'edit' | 'reset' | 'disable' | 'signOut'
+type Open = 'edit' | 'reset' | 'disable' | 'signOut' | 'delete'
 
 /** A page's action: its icon and words */
 function Action({ icon, children }: { icon: IconName; children: ReactNode }) {
@@ -132,7 +133,7 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   const resetButton = useRef<HTMLButtonElement>(null)
   // Clear Sign-In Block goes once the person isn't blocked, so the focus it had goes to the action before it
   useFocusWhenGone(person.status !== 'blocked', signOutButton)
-  const why = { enable: useId(), disable: useId(), resetPassword: useId() }
+  const why = { enable: useId(), disable: useId(), delete: useId(), resetPassword: useId() }
   const close = () => setOpen(null)
   // A dialog opening takes the page's last refusal away
   const show = (dialog: Open) => {
@@ -152,7 +153,12 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
   // The sentences of the actions the server would refuse, said under them: only those the page offers, each describing
   // its greyed button (why), so a screen reader says which is whose
   const offered: { action: keyof typeof why; sentence: string | null }[] = [
-    disabled ? { action: 'enable', sentence: person.refusals.enable } : { action: 'disable', sentence: person.refusals.disable },
+    ...(disabled
+      ? [
+          { action: 'enable' as const, sentence: person.refusals.enable },
+          { action: 'delete' as const, sentence: person.refusals.delete },
+        ]
+      : [{ action: 'disable' as const, sentence: person.refusals.disable }]),
     { action: 'resetPassword', sentence: provider === undefined ? person.refusals.resetPassword : null },
   ]
   const refused: Problem[] = offered.flatMap(({ action, sentence }) => (sentence === null ? [] : [{ key: action, id: why[action], sentence }]))
@@ -241,9 +247,15 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
             </Button>
           )}
           {disabled ? (
-            <Button isDisabled={person.refusals.enable !== null} aria-describedby={describedBy('enable')} isPending={busy === 'enable'} onPress={() => void run('enable')}>
-              <Action icon="userCheck">{t('admin.user.enable')}</Action>
-            </Button>
+            <>
+              <Button isDisabled={person.refusals.enable !== null} aria-describedby={describedBy('enable')} isPending={busy === 'enable'} onPress={() => void run('enable')}>
+                <Action icon="userCheck">{t('admin.user.enable')}</Action>
+              </Button>
+              {/* Only once they're disabled, the step that can be undone (issue #340, D2) */}
+              <Button variant="danger" isDisabled={person.refusals.delete !== null} aria-describedby={describedBy('delete')} onPress={() => show('delete')}>
+                <Action icon="trash">{t('admin.user.delete')}</Action>
+              </Button>
+            </>
           ) : (
             <Button variant="danger" isDisabled={person.refusals.disable !== null} aria-describedby={describedBy('disable')} onPress={() => show('disable')}>
               <Action icon="userOff">{t('admin.user.disable')}</Action>
@@ -327,6 +339,10 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
           <p className={styles.line}>{t('admin.disableUser.line')}</p>
           <p className={styles.line}>{person.devices > 0 ? plural('admin.disableUser.devices', person.devices) : t('admin.disableUser.noDevices')}</p>
         </Confirm>
+      )}
+      {open === 'delete' && (
+        // Their page goes as they do, a change left in their groups with it, so without asking
+        <DeleteUserDialog person={person} onDeleted={() => navigate({ to: routes.users, ignoreBlocker: true })} onClose={close} />
       )}
       {open === 'signOut' && (
         <Confirm title={t('admin.signOutUser.title', { name: person.name })} confirm={t('admin.signOutUser.confirm')} run={signOut} onClose={close}>

@@ -167,6 +167,7 @@ public final class AuditWords {
 		words("user.changed", "Changed a user");
 		words("user.disabled", "Disabled a user");
 		words("user.enabled", "Enabled a user");
+		words("user.deleted", "Deleted a user");
 		words("user.groups-changed", "Changed a user's groups");
 		words("user.block-cleared", "Cleared a sign-in block");
 		words("user.password-reset", "Reset a password");
