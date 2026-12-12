@@ -159,8 +159,8 @@ public class SignInAdministration {
 	}
 
 	/**
-	 * An unlink refused because the account isn't linked to a provider, as {@link SignInAdmin#unlink} refuses it, in
-	 * its words.
+	 * An unlink refused because the account isn't linked to a provider, as {@link SignInAdmin#unlinkAccount} refuses it,
+	 * in its words.
 	 */
 	public static final class NotLinked extends HealdanRuleException {
 
@@ -601,7 +601,7 @@ public class SignInAdministration {
 	}
 
 	/**
-	 * Unlinks one person from their provider, as {@link SignInAdmin#unlink} does: they sign in with a temporary
+	 * Unlinks one person from their provider, as {@link SignInAdmin#unlinkAccount} does: they sign in with a temporary
 	 * password from now on, emailed when outgoing email is set up. Call it outside a transaction: the unlinking
 	 * commits before the email goes, and it's recorded straight after.
 	 *
@@ -609,7 +609,7 @@ public class SignInAdministration {
 	 * @param actor who unlinks them
 	 * @return the person, and their temporary password when it wasn't emailed
 	 * @throws PersistenceException error at data layer
-	 * @throws HealdanRuleException as {@link SignInAdmin#unlink} refuses: the account doesn't exist, or, a
+	 * @throws HealdanRuleException as {@link SignInAdmin#unlinkAccount} refuses: the account doesn't exist, or, a
 	 *         {@link NotLinked}, it isn't linked
 	 */
 	public UnlinkResult unlink(long userId, User actor) throws PersistenceException {

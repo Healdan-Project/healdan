@@ -12,7 +12,7 @@ Guidance for storage backends. It was moved out of the root `CLAUDE.md`, so that
   - The hooks in `healdan-core`: `HealdanStartup.afterSingletonsInstantiated()` calls each `HealdanStartListener`, and `StorageStartup` then starts the checks, the mover, the retests, the purge, the alert and the nightly check (tests call `run()`, which calls none); `HealdanHooksImpl.afterFolderRestore` calls each `FolderTreeListener`, as CE's folder restore tells no listener; the seeds join `SeedRunner.ORDER` by name, a name with no bean skipped; and `StorageUnreachableException` (`healdan-core`'s `util`) is an outage, which `healdan-api` answers `503 storage-unreachable` and `PreviewWorker` waits out without spending a try.
   - The Admin app's storage port (`StorageAdministration`, which `StorageAdministrationImpl` implements) and the events it records are in `src/main/java/com/logicaldoc/healdan/storage/web/CLAUDE.md`.
   - What `S3Backend` must leave behind at shutdown (the AWS SDK's threads and `ThreadLocal`) is in `src/main/java/com/logicaldoc/healdan/storage/backend/CLAUDE.md`.
-  - `storage-hide-stores` hides CE's Stores screen (menu 105), which could change `store.1.dir`. `DownloadErrorFilter` holds a CE download's first 1,024 bytes, so an outage met before they're sent gets a `503` page (or `/convertpdf`'s placeholder), not an empty `200`.
+  - `storage-hide-stores` hides CE's Stores screen (menu 105), which could change `store.1.dir`. `DownloadErrorFilter` holds a CE download's first 1,024 bytes, so an outage met before they're sent gets a `503` page, not an empty `200`. It covers `/download` alone: `/convertpdf` and `/download-ticket` went with the Classic Interface, and `GoneServicesFilter` answers them `404`.
 
 ## Tests
 

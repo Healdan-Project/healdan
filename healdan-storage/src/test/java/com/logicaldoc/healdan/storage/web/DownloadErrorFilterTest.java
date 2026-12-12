@@ -39,6 +39,7 @@ import com.logicaldoc.util.plugin.PluginException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -48,8 +49,6 @@ import jakarta.servlet.http.HttpServletResponse;
  * {@code HealdanStorage} behind them. The real {@code /download} and its {@code 503} are checked on the stack.
  */
 public class DownloadErrorFilterTest extends AbstractStorageTestCase {
-
-	private static final byte[] PLACEHOLDER = "%PDF- not available".getBytes(StandardCharsets.US_ASCII);
 
 	private static final String SENT = "inline; filename=\"big.bin\"";
 
@@ -141,27 +140,10 @@ public class DownloadErrorFilterTest extends AbstractStorageTestCase {
 	}
 
 	/**
-	 * ConvertPdf: ServletUtil.downloadDocument, and when it fails the placeholder, written to the response's stream
-	 * again after downloadDocument closed it, with a Content-Disposition of its own
-	 */
-	private Servlet convertPdfLike() {
-		return response -> {
-			try {
-				serve(response, null, false);
-			} catch (Exception r) {
-				try (OutputStream os = response.getOutputStream()) {
-					response.setHeader("Content-Disposition", "inline; filename=\"notavailable.pdf\"");
-					os.write(PLACEHOLDER);
-				} catch (Exception e) {
-					// As ConvertPdf does
-				}
-			}
-		};
-	}
-
-	/**
-	 * TicketDownload: the file's stream, the headers, the response's stream, the read byte by byte, flush and close
-	 * in finally; and when it fails the 401 through response.getWriter(), whose failure is swallowed
+	 * A servlet that answers its error through getWriter(), as CE's TicketDownload did for shared links (gone with the
+	 * Classic Interface, so the filter no longer meets it, but its response keeps the servlet contract): the file's
+	 * stream, the headers, the response's stream, the read byte by byte, flush and close in finally; and when it fails
+	 * the 401 through response.getWriter(), whose failure is swallowed
 	 */
 	private Servlet ticketLike(Runnable afterOpening) {
 		return response -> {
@@ -232,6 +214,13 @@ public class DownloadErrorFilterTest extends AbstractStorageTestCase {
 	}
 
 	@Test
+	public void testCoversOnlyTheDownloadServlet() {
+		// /convertpdf and /download-ticket went with the Classic Interface: GoneServicesFilter answers them 404 first
+		assertArrayEquals(new String[] { "/download", "/download/*" },
+				DownloadErrorFilter.class.getAnnotation(WebFilter.class).urlPatterns());
+	}
+
+	@Test
 	public void testDownloadFailingBeforeFirstByteIs503() throws Exception {
 		cloud.s3().unreachable(true);
 
@@ -265,20 +254,6 @@ public class DownloadErrorFilterTest extends AbstractStorageTestCase {
 		// After the stream opened: the servlet's own getWriter() is refused, as its stream was taken, and it sends
 		// nothing
 		assertUnreachablePage(run(ticketLike(() -> cloud.s3().unreachable(true))));
-	}
-
-	@Test
-	public void testConvertPdfServesItsPlaceholderDuringAnOutage() throws Exception {
-		cloud.s3().unreachable(true);
-
-		MockHttpServletResponse response = run(convertPdfLike());
-
-		assertEquals(200, response.getStatus());
-		assertArrayEquals(PLACEHOLDER, response.getContentAsByteArray());
-		assertEquals("inline; filename=\"notavailable.pdf\"", response.getHeader("Content-Disposition"));
-		assertEquals("application/octet-stream", response.getContentType());
-		assertNull("not the failed attempt's", response.getHeader("ETag"));
-		assertNull(response.getHeader("Content-Length"));
 	}
 
 	@Test
@@ -319,15 +294,6 @@ public class DownloadErrorFilterTest extends AbstractStorageTestCase {
 		assertEquals("bytes 1000-5999/" + content.length, response.getHeader("Content-Range"));
 		assertEquals(SENT, response.getHeader("Content-Disposition"));
 		assertArrayEquals(java.util.Arrays.copyOfRange(content, 1000, 6000), response.getContentAsByteArray());
-	}
-
-	@Test
-	public void testConvertPdfServesTheFileWhenItReads() throws Exception {
-		MockHttpServletResponse response = run(convertPdfLike());
-
-		assertEquals(200, response.getStatus());
-		assertArrayEquals(content, response.getContentAsByteArray());
-		assertEquals(SENT, response.getHeader("Content-Disposition"));
 	}
 
 	@Test
@@ -556,29 +522,5 @@ public class DownloadErrorFilterTest extends AbstractStorageTestCase {
 		System.arraycopy(header, 0, all, 0, 10);
 		System.arraycopy(rest, 0, all, 10, 200);
 		assertArrayEquals(all, real.getContentAsByteArray());
-	}
-
-	@Test
-	public void testConvertPdfPlaceholderReplacesAnAttemptThatHeldBytes() throws Exception {
-		cloud.s3().unreachable(true);
-
-		// ConvertPdf with download.gzip on: the failed attempt held a GZIP header and trailer
-		MockHttpServletResponse response = run(r -> {
-			try {
-				serveGzipped(r);
-			} catch (Exception e) {
-				try (OutputStream os = r.getOutputStream()) {
-					r.setHeader("Content-Disposition", "inline; filename=\"notavailable.pdf\"");
-					os.write(PLACEHOLDER);
-				} catch (Exception t) {
-					// As ConvertPdf does
-				}
-			}
-		});
-
-		assertEquals(200, response.getStatus());
-		assertArrayEquals(PLACEHOLDER, response.getContentAsByteArray());
-		assertEquals("inline; filename=\"notavailable.pdf\"", response.getHeader("Content-Disposition"));
-		assertNull("not the failed attempt's", response.getHeader("Content-Encoding"));
 	}
 }

@@ -176,6 +176,7 @@ public class ClientServiceTest extends AbstractHealdanTestCase {
 		fx.client(7, "B");
 
 		assertEquals(999, service.suggestNumber());
-		assertEquals(List.of(7L, 998L), ClientDAO.get().findAllByNumber().stream().map(Client::getNumber).toList());
+		assertEquals(List.of(7L, 998L), new JdbcTemplate(Context.get(DataSource.class))
+				.queryForList("select hd_number from hd_client order by hd_number", Long.class));
 	}
 }

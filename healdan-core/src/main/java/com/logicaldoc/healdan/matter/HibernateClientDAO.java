@@ -46,11 +46,6 @@ public class HibernateClientDAO extends HibernatePersistentObjectDAO<Client> imp
 	}
 
 	@Override
-	public List<Client> findAllByNumber() throws PersistenceException {
-		return findByWhere("1 = 1", null, "_entity.number asc", null);
-	}
-
-	@Override
 	public void store(Client client) throws PersistenceException {
 		super.store(client);
 		flush();

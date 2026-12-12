@@ -163,11 +163,9 @@ export function LeftPane({ nav = NAV }: { nav?: readonly NavGroup[] }) {
   )
   return (
     <nav className={styles.pane} aria-label={t('pane.label')}>
-      <div className={styles.sections}>
-        {shown.map((group, index) =>
-          group.group === null ? <div key={index}>{list(group.items)}</div> : <Group key={group.group} group={group.group}>{list(group.items)}</Group>,
-        )}
-      </div>
+      {shown.map((group, index) =>
+        group.group === null ? <div key={index}>{list(group.items)}</div> : <Group key={group.group} group={group.group}>{list(group.items)}</Group>,
+      )}
     </nav>
   )
 }

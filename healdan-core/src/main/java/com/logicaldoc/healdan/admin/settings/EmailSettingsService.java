@@ -55,7 +55,7 @@ import jakarta.mail.internet.InternetAddress;
  * save collects every field's refusal before it throws. The folder a copy of each email sent is kept in and its
  * subfolders ({@code smtp.save.folderId}, {@code smtp.save.foldering}; issue #373) are read and checked through
  * {@link SentEmailCopies}. LogicalDOC's keys the page doesn't show ({@code smtp.authEncrypted}, and
- * {@code smtp.userasfrom}, which the owner chose not to offer, as only the Classic Interface sends as a person) keep
+ * {@code smtp.userasfrom}, which the owner chose not to offer, as only the Classic Interface sent as a person) keep
  * their values.
  */
 @Service

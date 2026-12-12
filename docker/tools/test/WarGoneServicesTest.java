@@ -48,7 +48,7 @@ public class WarGoneServicesTest {
      */
     static final Map<String, String> KEPT = new LinkedHashMap<>();
     static {
-        KEPT.put("/download", "CE's DownloadServlet: the downloads LogicalDOC's emails and Healdan's apps link to");
+        KEPT.put("/download", "CE's DownloadServlet: the download links in emails LogicalDOC sent (DocTool.downloadUrl)");
         KEPT.put("/download/*", "CE's DownloadServlet, by path");
         KEPT.put("/display", "CE's DisplayServlet: old links, which OldLinkFilter sends to the User app");
         KEPT.put("/display/*", "CE's DisplayServlet, by path (/display/docId/N)");

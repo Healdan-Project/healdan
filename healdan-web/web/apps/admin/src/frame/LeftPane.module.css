@@ -12,10 +12,6 @@
   background: var(--hd-sidebar);
 }
 
-.sections {
-  flex: none;
-}
-
 .section {
   margin-top: var(--hd-space-4);
 }

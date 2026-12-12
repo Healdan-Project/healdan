@@ -11,10 +11,10 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 
 /**
- * Closes a person's open LogicalDOC sessions on this node: the web page's, the Classic Interface's and those a device
- * token opened, whether they signed in as themselves or as another account that lets them act as it
- * ({@code carol>bob}). Disable, Reset Password and Sign Out Everywhere close them once their change has committed, and
- * so does linking an account to a sign-in provider ({@code SignInAccounts}).
+ * Closes a person's open LogicalDOC sessions on this node: the web page's and those a device token opened, whether
+ * they signed in as themselves or as another account that lets them act as it ({@code carol>bob}). Disable, Reset
+ * Password and Sign Out Everywhere close them once their change has committed, and so does linking an account to a
+ * sign-in provider ({@code SignInAccounts}).
  * <p>
  * A session is closed by its id ({@link SessionManager#kill}), never through the request that asks, so the
  * administrator's own session stays open unless it's the person's. Only the sessions in this node's pool can be found.

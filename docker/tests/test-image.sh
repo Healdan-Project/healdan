@@ -100,8 +100,7 @@ base="http://$(docker port "$APP" 8080/tcp | head -1)"
 check "repository content owned by uid 1000" test "$(docker exec "$APP" stat -c %u /opt/logicaldoc/repository/root-file)" = 1000
 check "cache content owned by uid 1000" test "$(docker exec "$APP" stat -c %u /opt/logicaldoc/cache/root-file)" = 1000
 check "context.properties owned by uid 1000" test "$(docker exec "$APP" stat -c %u /opt/logicaldoc/conf/context.properties)" = 1000
-# Tomcat is the JVM running Catalina's Bootstrap; the
-# brackets keep the scan from matching its own command line.
+# Tomcat is the JVM running Catalina's Bootstrap; the brackets keep the scan from matching its own command line.
 check "PID 1 is tini, running as uid 1000" \
   docker exec "$APP" sh -c 'grep -q "^1 (tini) " /proc/1/stat && test "$(stat -c %u /proc/1)" = 1000'
 tomcat_uid=$(docker exec "$APP" sh -c 'for d in /proc/[0-9]*; do

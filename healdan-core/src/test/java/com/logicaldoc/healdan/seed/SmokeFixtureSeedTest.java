@@ -146,6 +146,6 @@ public class SmokeFixtureSeedTest extends AbstractHealdanTestCase {
 
 		// And never again
 		Context.get(SeedRunner.class).runPending(List.of(seed("true")));
-		assertEquals(1, ClientDAO.get().findAllByNumber().size());
+		assertEquals(1, ClientDAO.get().findAll().size());
 	}
 }

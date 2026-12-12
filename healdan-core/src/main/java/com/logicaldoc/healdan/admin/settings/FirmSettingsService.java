@@ -204,12 +204,12 @@ public class FirmSettingsService {
 		Objects.requireNonNull(actor, "actor");
 		synchronized (raising) {
 			long current = counter.peekNext();
-			refuse(SettingRules.nextDocNumber(to, current, false));
+			refuse(SettingRules.nextDocNumber(to, current));
 			try {
 				counter.raiseNext(to);
 			} catch (HealdanRuleException e) {
 				// Documents took numbers past it meanwhile
-				refuse(SettingRules.nextDocNumber(to, counter.peekNext(), false));
+				refuse(SettingRules.nextDocNumber(to, counter.peekNext()));
 				throw new FieldRefusal(List.of(new FieldRefusal.Field("nextDocumentNumber",
 						FieldRefusal.OUT_OF_RANGE, e.getMessage())));
 			}
