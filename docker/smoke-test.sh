@@ -409,9 +409,9 @@ header() {
   curl -fsS -o /dev/null -D - "$1" | LC_ALL=C tr -d '\r' | LC_ALL=C awk -v name="$2" \
     'tolower(substr($0, 1, length(name) + 1)) == tolower(name) ":" { sub(/^[^:]*: */, ""); print }'
 }
-# The page whose Content-Security-Policy steps 2 and 8 read: Healdan's sign-in page, every visitor's way in, which sends
-# a policy of its own (healdan-web's SignInPageServlet), not LogicalDOC's security.csp
-SIGNIN_PAGE=$BASE/signin/
+# The address whose Content-Security-Policy steps 2 and 8 read: /login.jsp, whose redirect to /signin/ carries LogicalDOC's
+# security.csp, which Spring Security sends. Healdan's own pages, /signin/ and the apps, send fixed policies of their own.
+CSP_PAGE=$BASE/login.jsp
 # csp_directives <url>: the Content-Security-Policy of a successful GET, one directive a line, trimmed of plain spaces
 # only, so a non-breaking space stays in its directive as browsers see it.
 csp_directives() {
@@ -489,8 +489,8 @@ check "GET /api/v1/server answers JSON naming Healdan" test "$(api_product)" = H
 # set here, so it takes the request's, and http is fine for 127.0.0.1.
 check "GET /api/addin/manifest.xml names this server" grep -q "$BASE/api/addin/commands.html" <(curl -fsS "$BASE/api/addin/manifest.xml")
 # Upstream's security.csp had a non-breaking space after object-src, which browsers dropped as unrecognised (Docker spec
-# §14); step 8 checks the start-up tool makes it plain. The sign-in page's own policy, read here, has the directive too.
-check "the Content-Security-Policy has object-src 'none'" grep -qx "object-src 'none'" <(csp_directives "$SIGNIN_PAGE")
+# §14). Step 8 puts it back in the conf volume and checks the start-up tool makes it plain again.
+check "the Content-Security-Policy has object-src 'none'" grep -qx "object-src 'none'" <(csp_directives "$CSP_PAGE")
 
 echo "== 2b. forwarded addresses (docker/tests/test-proxies.sh)"
 # Fails three sign-ins with made-up X-Forwarded-For headers and checks which address the throttle counted; its
@@ -542,7 +542,7 @@ office_thumbnail() { # <doc #>: waits up to 120 s for GET /api/v1/documents/{n}/
   echo "  after 120 s, HTTP $code: $(head -c 300 "$WORK/smoke.docx.thumb" 2>/dev/null)"
   return 1
 }
-check "Office thumbnail generated (LibreOffice and ImageMagick via allowed-commands.txt)" \
+check "Office thumbnail generated (LibreOffice, Poppler and ImageMagick via allowed-commands.txt)" \
   office_thumbnail "${docx_number:-0}"
 # A PNG has no parser of its own, so its pages were counted, and its text is read, through its PDF conversion: a normal
 # event, logged as info. Checked here, as step 8's restart comes after enough logging to roll this line out of dms.log
@@ -874,7 +874,7 @@ app_output=$(compose logs app 2>&1)
 check "the start has no warning of sun.misc.Unsafe" lacks 'sun\.misc\.Unsafe' "$app_output"
 check "... and no lines of ESAPI's" lacks 'ESAPI: ' "$app_output"
 check "the Content-Security-Policy has object-src 'none' again" \
-  grep -qx "object-src 'none'" <(csp_directives "$SIGNIN_PAGE")
+  grep -qx "object-src 'none'" <(csp_directives "$CSP_PAGE")
 # The containers are new, so storage_test looks them up again
 check "storage backends after the restart" storage_test after-restart
 
