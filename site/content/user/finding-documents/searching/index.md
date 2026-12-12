@@ -105,9 +105,7 @@ right-click menu (see [An Administrator's Items](../../getting-started/getting-a
 see on the Admin app's Search Index which documents couldn't be indexed, and why.
 
 An email's From, To, CC and Subject are part of its text, so words in them are found. Its Message-ID isn't, so the
-search box doesn't find it. To find an email by its Message-ID, ask an administrator, who can search for it in the Classic
-Interface: there, open the **Search** tab's **Full-text** section, choose **Healdan profile** as the **Template**, add **Message-ID** to
-**Search in**, and type the whole Message-ID in **Expression**, exactly as its properties show it.
+search box doesn't find it, and nothing in the app searches by it: the email's details show its Message-ID.
 
 ## Filters
 

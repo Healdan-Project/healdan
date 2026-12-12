@@ -118,8 +118,8 @@ lists are the first tab's.
   Message-ID property it was created with, if it has one. Any other document never goes into it, whatever its
   property says.
 - **Emails filed before Message-ID was added** get it in the background after the upgrade, starting a minute after
-  Healdan starts. An email Healdan can't read stays without it. Their Message-ID can be searched for once they've been
-  indexed again: see [Search and Indexing](../../system/search-and-indexing/#indexing-again).
+  Healdan starts. An email Healdan can't read stays without it. Their Message-ID reaches the search index once
+  they've been indexed again: see [Search and Indexing](../../system/search-and-indexing/#indexing-again).
 - **Healdan puts the profile on every document and folder in a matter** each time one is saved, so one given another
   LogicalDOC template there gets the Healdan profile back at its next save. Healdan refuses deleting the profile's
   attribute set, or taking Class or Subclass out of it, to everyone, administrators included.

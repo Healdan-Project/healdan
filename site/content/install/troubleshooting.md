@@ -136,11 +136,10 @@ answer, which `docker compose logs app` explains.
 
 ## The App Signs People Out, or Says It Refused Something
 
-The User app at `/app/`, and the Admin app at `/admin/`, use Healdan's sign-in page, at `/signin/`, as does the
-Classic Interface. These are what people tell you they see, and where to look.
+The User app at `/app/`, and the Admin app at `/admin/`, use Healdan's sign-in page, at `/signin/`. These are what people tell you they see, and where to look.
 
 - **"Healdan Can't Open Here"** on the sign-in page. It was opened at a plain `http://` address, where it takes no
-  password: it draws no form and no link to the Classic Interface. It offers **Open the Secure Address**, which is
+  password: it draws no form. It offers **Open the Secure Address**, which is
   the address `LOGICALDOC_PUBLIC_URL` gives. Without one, it says to contact an administrator for the secure
   address. Set `LOGICALDOC_PUBLIC_URL`, or use the `https://` address the proxy serves: see
   [Reverse Proxy](../reverse-proxy/).
@@ -151,7 +150,9 @@ Classic Interface. These are what people tell you they see, and where to look.
   (`GET /api/v1/server`), or it didn't answer within 5 seconds: the app is starting, stopped or unhealthy. See
   [The App Shows as Unhealthy](#the-app-shows-as-unhealthy).
 - **No "Forgot Your Password?" link.** Opened by hand, `/signin/forgot` says "Contact an administrator to reset your password." It's drawn only with `LOGICALDOC_PUBLIC_URL` set, outgoing email set up and
-  **Show lost password link** on: see [Forgot Your Password?](../configuration/#forgot-your-password).
+  **Offer Forgot Your Password?** on, on the Admin app's
+  [Passwords and Sessions](../../admin/settings/passwords-and-sessions/#passwords): see
+  [Forgot Your Password?](../configuration/#forgot-your-password).
 
 - **"You've been signed out."** The session ended: it timed out, the person signed out in another tab, or an
   administrator ended it. **Sign In** brings them back to the page they were on. If it happens again straight after
@@ -173,7 +174,7 @@ Classic Interface. These are what people tell you they see, and where to look.
   Check that `LOGICALDOC_PUBLIC_URL` is the address people type, that the proxy passes `Origin` on, and that people don't reach Healdan under two different host names, such as by IP address and by name.
 - **"Not found, or you can't see it."** The document, folder or page doesn't exist, or the person can't read it.
   Healdan says the same for both, so a reader can't tell which documents exist. If someone swears it exists, check
-  their permission on its folder in the Classic Interface, and that it isn't in the Trash.
+  their permission on its folder, on the matter's **Workspace** tab in the Admin app, and that it isn't in the Trash.
 - **"You don't have permission to do that."** The person can see the document or folder, but not do what they
   asked: delete or move it, write into the folder, or change its properties. Give them the permission on the
   folder, or have someone who has it do the work.
@@ -239,7 +240,7 @@ the mover waits for the backend instead.
 ## An Email Says Storage Needs Attention
 
 Healdan emails the `admin` group once a day while a file has waited more than 24 hours to reach its Store's backend,
-or a backend has been failing for more than 24 hours. The email sends you to the Classic Interface's **Storage** tab;
-the Admin app's **Backends** shows which backend is failing, and a Store's page in **Storage → Stores** its files
+or a backend has been failing for more than 24 hours. The email says to open the Storage tab: that's the Admin app's
+**Backends**, which shows which backend is failing, and a Store's page in **Storage → Stores** its files
 waiting. Put it right as above, and the emails stop. See
 [The 24-Hour Alert](../../admin/storage-backends/when-a-backend-fails/#the-24-hour-alert).

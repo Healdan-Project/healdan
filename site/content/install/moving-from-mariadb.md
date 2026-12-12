@@ -249,7 +249,7 @@ Compose's own lines, about the containers it starts, come before it.
 | `Foreign keys rebuilt` | the links between tables, checked on every row as they're made |
 | `Comparing` | every table read back from PostgreSQL: the same rows, and a checksum of every value the same as MariaDB's |
 | `Counters` | no counter can hand out an id that a row already has |
-| `Only the source has these` | tables, columns and counters that MariaDB has and PostgreSQL's tables don't, which stay in MariaDB. `column ld_uniquetag.ld_int1` is always there: a column LogicalDOC's MariaDB tables have, and nothing reads. So are `table ld_webservicecall` and `sequence ld_webservicecall_SEQ`: the calls to LogicalDOC's web services recorded before Healdan removed them, which the Classic Interface's API Calls report listed. Healdan no longer has that table, so the record stays in MariaDB. Anything else is something added to the database outside Healdan |
+| `Only the source has these` | tables, columns and counters that MariaDB has and PostgreSQL's tables don't, which stay in MariaDB. `column ld_uniquetag.ld_int1` is always there: a column LogicalDOC's MariaDB tables have, and nothing reads. So are `table ld_webservicecall` and `sequence ld_webservicecall_SEQ`: the calls to LogicalDOC's web services recorded before Healdan removed them. Healdan no longer has that table, so the record stays in MariaDB. Anything else is something added to the database outside Healdan |
 | `A space replaced each NUL in …` | with `--replace-nul` only: every value it changed, by table, row and column (see below) |
 | `Move complete.` | the move finished, and PostgreSQL is marked as holding it |
 

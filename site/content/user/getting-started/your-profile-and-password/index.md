@@ -3,8 +3,8 @@ title: Your Profile and Password
 weight: 4
 ---
 
-You change your password from your menu. Your profile and the rest of your account's settings aren't in the app:
-see [Your Profile](#your-profile).
+You change your password from your menu. Your name, email address, language and time zone are kept by your
+administrator: see [Your Profile](#your-profile).
 
 ## Changing Your Password
 
@@ -70,50 +70,26 @@ the block at once. See [Signing In](../signing-in/#if-you-cant-sign-in).
 If you sign in with a button such as **Sign In with Microsoft** (see
 [Signing In Through a Provider](../signing-in/#signing-in-through-a-provider)), your account has no Healdan
 password. Your password is your account's at the provider, and you change it there, so your menu has no **Change
-Password…**. In the Classic Interface, which only administrators can open, under
-**Account → Security**:
-
-- **Allowed Impersonators** stays empty: Healdan won't add anyone, as nobody may sign in with their own password
-  and act in your name. Adding someone fails, with an error that doesn't say why.
-- **Last Logins** still lists your sign-ins. If you see one that wasn't you, change your password at the provider
-  and tell your administrator.
+Password…**. Nobody can sign in with their own password and act in your name: your account has no
+[allowed impersonators](#allowed-impersonators). If you think someone else signed in as you, change your password at
+the provider and tell your administrator.
 
 The [Healdan Helper](../../office/installing-the-helper/) signs in through the provider's button too, in your
 browser.
 
 ## Your Profile
 
-{{< callout type="info" >}}
-The Healdan app doesn't have your profile, or the rest of this page. Only administrators can use them, in the Classic Interface: see the Admin Guide's [The Classic Interface](../../../admin/the-classic-interface/). If you need something here changed, ask an administrator.
-{{< /callout >}}
+Your name, your email address, the language of Healdan's screens and your time zone are kept by your administrator,
+who changes them on your page in the Admin app. Ask them when something needs changing. Your username can't be
+changed.
 
-In the Classic Interface, everything about your own account is under **Account** in the top bar:
-
-- **Profile:** your details, how Healdan looks for you, and your email signature;
-- **Security:** **Change password**, **Last Logins** and **Allowed Impersonators**;
-- **Contacts:** your address book, for sending documents by email;
-- **Remove cookies:** resets what this browser remembers for Healdan;
-- **Logout:** signs you out.
-
-**Account → Profile** has four tabs. Change what you need, then choose **Save** at the top.
-
-| Tab | What it holds |
-|---|---|
-| Details | your name, the language of Healdan's screens, your address and phone numbers, company and department, and your time zone |
-| User Interface | the tab you start on (**Welcome screen**), the Store the Documents tab opens at (**Workspace**, LogicalDOC's word for it), and your column layouts and date formats |
-| Email | the email address Healdan writes to you at, and the signature for documents you send by email |
-| Secondary Email | another address, if you have one |
-
-Your username can't be changed here. Ask your administrator.
-
-## Last Logins
-
-**Account → Security → Last Logins** lists when you signed in, from which network address and with which browser.
-If you see a sign-in that wasn't you, change your password and tell your administrator.
+If you think someone else signed in as you, change your password and tell your administrator, whose Audit Trail lists
+every sign-in, with where it came from.
 
 ## Allowed Impersonators
 
-**Account → Security → Allowed Impersonators** lists the people allowed to sign in with their own password but act in
-your name, such as an assistant working on your behalf. They sign in as `theirname>yourname`, and what they do then
-is done as you. Leave the list empty unless your firm works that way. While you couldn't sign in yourself, because
-your account is disabled or expired, say, or your password has to be changed, nobody can sign in as you either.
+An allowed impersonator signs in with their own password but acts in your name, such as an assistant working on your
+behalf. They sign in as `theirname>yourname`, and what they do then is done as you. Healdan has no screen that lists
+or sets them: an account given some in LogicalDOC keeps them, and an account that signs in through a provider has
+none. While you couldn't sign in yourself, because your account is disabled or expired, say, or your password has to
+be changed, nobody can sign in as you either.
