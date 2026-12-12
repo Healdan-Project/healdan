@@ -282,17 +282,22 @@ exemption.
 
 ### 8.4 The Docker tests
 
-Every step that drives the Classic Interface moves to Healdan's API or goes. This is done **first, in its own pull
-request,** so the removal itself changes no test's route (as #379 did before removing the REST service):
+Every step that drives the Classic Interface moves to Healdan's API or goes. Those that have an equivalent, or none,
+today are done **first, in their own pull request** (as #379 did before removing the REST service):
 
 - `smoke-test.sh`: the GWT-RPC helpers (`gwt_long`, `rpc_types`, `rpc`), creating a matter and disabling `apiuser`
-  through the Classic Interface's services (both exist in the admin API), the GWT loader cache check (§13 of the
-  Docker spec), and `GET /setup is 403`, which becomes `404` with the removal.
-- `test-image.sh`: the Restart check (§5.4) and the two `/setup` checks.
-- `test-api.sh`: `/frontend.jsp?anonymous=login` still ends at `/signin/`.
+  through the Classic Interface's services (both exist in the admin API), and the GWT loader cache check (§13 of the
+  Docker spec).
 - `test-previews.sh`, `test-move.sh`, `test-storage.sh` and `lib/api-session.sh`: each use of `/thumbnail`,
   `/convertpdf`, `/data/*` or a ticket. Where Healdan's API has no equivalent (the tile, a ticket's row), the check
   goes, with a line in the pull request saying what is no longer covered and why that's acceptable.
+
+The checks of behaviour the removal itself changes go with it, in the third pull request:
+
+- `smoke-test.sh`'s `GET /setup is 403`, which becomes `404`.
+- `test-image.sh`: the Restart check (§5.4), which goes with the button and `restart.sh`, and the two `/setup` checks,
+  which become `404`.
+- `test-api.sh`: `/frontend.jsp?anonymous=login` still ends at `/signin/`.
 
 ### 8.5 Upstream's tests
 
@@ -328,12 +333,12 @@ This closes #384.
 
 Four pull requests, each green on its own: (call; the fourth, owner)
 
-1. **The Docker tests leave the Classic Interface** (§8.4). No behaviour changes.
+1. **The Docker tests leave the Classic Interface** (§8.4's first list). No behaviour changes.
 2. **Healdan's server code leaves the GUI's classes** (§6.3's bean and exception moves, with the RPC servlets
    deleted and the source check of §8.3). The Classic Interface still ships and works for administrators, except
    Healdan's own panels in it (Healdan Settings, Sign-In, Storage, the matter dialogs), which stop working here
    because their services are gone. The app's Classic Interface links stay until 3.
-3. **The removal:** §5, §6.1, §6.2, §6.4, §6.5, §7, §8.1, §8.2 and §9.
+3. **The removal:** §5, §6.1, §6.2, §6.4, §6.5, §7, §8.1, §8.2, §8.4's second list and §9.
 
 4. **The WAR module returns to upstream's** (§6.2): Healdan's edits to routes that are gone are reverted, with their
    `UPSTREAM_TESTS` entries and their rows in `docs/reference/upstream-edits.md`.
