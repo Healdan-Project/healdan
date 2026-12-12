@@ -20,7 +20,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.logicaldoc.core.HealdanHooks;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -167,24 +166,24 @@ public class PermissionsDocumentListenerTest extends AbstractHealdanTestCase {
 	}
 
 	/**
-	 * The Classic Bulk Update's loop logs a refusal and goes on, so it checks
-	 * its rows first through the hook, before CE has taken anything off a
-	 * guest's row
+	 * The check on rows before they are stored, which the Classic Bulk
+	 * Update's loop ran through a hook until the Classic Interface's removal,
+	 * before CE had taken anything off a guest's row
 	 */
 	@Test
-	public void testTheHookChecksRowsBeforeTheyAreStored() throws Exception {
+	public void testTheCheckRefusesRowsBeforeTheyAreStored() throws Exception {
 		User reader = fx.user("reader");
 		reader.setType(User.Type.READONLY);
 		UserDAO.get().store(reader);
 
 		HealdanRuleException e = assertThrows(HealdanRuleException.class,
-				() -> HealdanHooks.get().beforeDocumentPermissions(List.of(row(litigation, Permission.READ),
+				() -> PermissionsDocumentListener.check(List.of(row(litigation, Permission.READ),
 						row(demo.getUserGroup()), row(reader.getUserGroup(), Permission.WRITE, Permission.MOVE))));
 		assertEquals("Nothing is ticked for " + demo.getFullName() + ". Nothing is ticked for " + reader.getFullName()
 				+ " that a read-only account can have: Write, Delete, Move and the other changes don't count for one."
 				+ KEEPS_NO_ONE_OUT, e.getMessage());
 
-		HealdanHooks.get().beforeDocumentPermissions(
+		PermissionsDocumentListener.check(
 				List.of(row(litigation, Permission.READ), row(reader.getUserGroup(), Permission.READ, Permission.WRITE)));
 		assertEquals(0, rows());
 	}

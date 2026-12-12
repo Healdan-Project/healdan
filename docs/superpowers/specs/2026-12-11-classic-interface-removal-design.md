@@ -363,7 +363,7 @@ Listed here as the roadmap asks, to be completed in the plan with exact lines:
 | every other Healdan-edited file in `logicaldoc-gui` | **reverted** to upstream's | §6.5 |
 | Healdan's edits in `logicaldoc-webapp` to routes that are gone (30 files) | **reverted** to upstream's, in the fourth pull request, but for `SystemServiceImpl`'s `startTask` and `stopTask`, reverted with the GUI | §6.2 |
 | `logicaldoc-webapp/.../data/NotesDataServlet.java` | kept: the Maven repository spec's edit, which drops a branch on Oracle's timestamp type, stays in the fourth pull request | the build has no Oracle driver, so upstream's file doesn't compile (changed in the build) |
-| `logicaldoc-webapp/.../listener/ApplicationListener.java` | `sessionDestroyed` asks `UploadServlet` to clean a session's uploads only when the session has a `sid`, in the fourth pull request (`ApplicationListenerTest`) | upstream's clean-up warned `Empty SID, cannot identify the upload folder to clear` at the end of every HTTP session that never signed in, many times a day, and `/upload` is gone (changed in the build) |
+| `logicaldoc-webapp/.../listener/ApplicationListener.java` | `sessionDestroyed` no longer asks `UploadServlet` to clean a session's uploads, in the fourth pull request (`ApplicationListenerTest`) | upstream's clean-up warned `Empty SID, cannot identify the upload folder to clear` at the end of every HTTP session that never signed in, many times a day, and logged a signed-in session's upload folder, named by its whole id, at debug, and `/upload` is gone (changed in the build: the fourth pull request asked only when the session had a `sid`, and the pull request after it dropped the call) |
 
 ## 12. Left to the builder
 

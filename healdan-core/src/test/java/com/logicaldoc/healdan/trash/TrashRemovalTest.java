@@ -18,7 +18,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import com.logicaldoc.core.HealdanHooks;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentManager;
 import com.logicaldoc.core.folder.Folder;
@@ -30,10 +29,11 @@ import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 
 /**
- * Remove and Empty Trash move what a delete took to Removed (spec 2.3, 4.5),
- * on the Classic Interface's route as on the app's: each member's row and its
- * record change together, with who and when, and only members whose row is in
- * the Trash. Each test calls the hooks the RPCs call.
+ * Remove and Empty Trash move what a delete took to Removed (spec 2.3, 4.5):
+ * each member's row and its record change together, with who and when, and
+ * only members whose row is in the Trash. Each test calls
+ * {@link TrashRemoval}'s removal of members or its emptying, which the
+ * Classic Interface's services reached through hooks until its removal.
  */
 public class TrashRemovalTest extends AbstractRulesTestCase {
 
@@ -65,7 +65,7 @@ public class TrashRemovalTest extends AbstractRulesTestCase {
 		// CE's own Delete from the Trash sets only the listed folder, leaving the rest at 1
 		assertEquals(1, rowDeleted(document(b)));
 
-		assertTrue(HealdanHooks.get().removeFromTrash("ld_folder", List.of(letters.getId()), admin));
+		TrashRemoval.get().removeMembers('F', List.of(letters.getId()), admin);
 
 		for (TrashMember member : List.of(folder(letters), folder(inner), document(a), document(b))) {
 			assertEquals(member.toString(), 2, rowDeleted(member));
@@ -86,7 +86,7 @@ public class TrashRemovalTest extends AbstractRulesTestCase {
 		long id = holding(folder(letters));
 
 		// A document member goes alone, into an item of its own in Removed, and the item stays in the Trash
-		assertTrue(HealdanHooks.get().removeFromTrash("ld_document", List.of(a.getId()), admin));
+		TrashRemoval.get().removeMembers('D', List.of(a.getId()), admin);
 		assertEquals(2, rowDeleted(document(a)));
 		long aItem = removedHolding(document(a));
 		assertNotEquals(id, aItem);
@@ -103,7 +103,7 @@ public class TrashRemovalTest extends AbstractRulesTestCase {
 		assertEquals(TrashState.DELETED, trash.member(id, document(b)).orElseThrow().state());
 
 		// A subfolder member takes its tree's members, and nothing above it, into an item of its own
-		assertTrue(HealdanHooks.get().removeFromTrash("ld_folder", List.of(inner.getId()), admin));
+		TrashRemoval.get().removeMembers('F', List.of(inner.getId()), admin);
 		for (TrashMember member : List.of(folder(inner), document(b), document(c)))
 			assertEquals(member.toString(), 2, rowDeleted(member));
 		long innerItem = removedHolding(folder(inner));
@@ -120,7 +120,7 @@ public class TrashRemovalTest extends AbstractRulesTestCase {
 		assertEquals(TrashState.DELETED, trash.state(id));
 
 		// The top member takes what is left of the item
-		assertTrue(HealdanHooks.get().removeFromTrash("ld_folder", List.of(letters.getId()), admin));
+		TrashRemoval.get().removeMembers('F', List.of(letters.getId()), admin);
 		assertEquals(2, rowDeleted(folder(letters)));
 		assertEquals(TrashState.REMOVED, trash.state(id));
 	}
@@ -135,7 +135,7 @@ public class TrashRemovalTest extends AbstractRulesTestCase {
 		folderDao.deleteTree(letters.getId(), folderHistory(alice));
 		long id = holding(folder(letters));
 
-		assertTrue(HealdanHooks.get().removeFromTrash("ld_folder", List.of(inner.getId()), alice));
+		TrashRemoval.get().removeMembers('F', List.of(inner.getId()), alice);
 		long innerItem = removedHolding(folder(inner));
 		TrashRestore.get().restore(id, null, alice, aliceSession);
 
@@ -165,7 +165,7 @@ public class TrashRemovalTest extends AbstractRulesTestCase {
 		long mineItem = holding(document(mine));
 		long bobsItem = holding(document(bobs));
 
-		assertTrue(HealdanHooks.get().emptyTrash(alice));
+		TrashRemoval.get().empty(alice);
 
 		assertEquals(2, rowDeleted(folder(letters)));
 		assertEquals(2, rowDeleted(document(a)));

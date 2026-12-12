@@ -567,11 +567,10 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     manual's [Upgrading](../../install/upgrading/#what-was-already-in-the-trash)), and `trash-system-destroy`.
   - **The setting** is `trash.removedDays` in `hd_setting`, 1 to 365 and 30 by default
     (`HealdanSettings.trashRemovedDays()`), set as **Removed Items Kept** on the Admin app's Settings › Documents.
-  - **The hooks** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) are `folderRestoreScope`,
-    asked at the top of `HibernateFolderDAO.restore`, and `removeFromTrash` and `emptyTrash`, which the Classic
-    Interface's RPC services asked first until its removal returned them to upstream's (the removal spec §6.2), so
-    nothing calls those two now. Each has a default that keeps LogicalDOC's own SQL, so a build without
-    `healdan-core` behaves as before. `HealdanTreeChecks.movedTrees` checks Move on every live folder and document of
+  - **The hook** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) is `folderRestoreScope`,
+    asked at the top of `HibernateFolderDAO.restore`. Its default keeps LogicalDOC's own SQL, so a build without
+    `healdan-core` behaves as before. Two more, `removeFromTrash` and `emptyTrash`, served the Classic Interface's
+    RPC services and went after its removal. `HealdanTreeChecks.movedTrees` checks Move on every live folder and document of
     a moved tree; the Classic Interface's moves reached it through the webapp's `HealdanRpcChecks`, deleted with the
     removal, and WebDAV's and CMIS's through `RulesFolderListener`. The build leaves the web services, WebDAV and CMIS out now (see [WebDAV, CMIS and the Web
     Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only in source that nothing
@@ -1441,8 +1440,9 @@ administrators too, and no setting brings it back (the design is
   runs or builds: the POM, `web.xml`, the Spring, properties and logging files, `ServletUtil`'s download (which
   `/download` and `/display` serve; `DownloadServletTest` checks `/download`'s permissions), `NotesDataServlet`
   without Oracle's timestamp type, which the build lacks (`NotesDataServletTest`), and
-  `ApplicationListener`, whose shutdown lines are info and which leaves the upload clean-up out for a session that
-  never signed in, as LogicalDOC warned at the end of every one (`ApplicationListenerTest`).
+  `ApplicationListener`, whose shutdown lines are info and which leaves out the upload clean-up at a session's end,
+  as nothing uploads and LogicalDOC's warned at the end of every session that never signed in and logged a
+  signed-in one's whole id at debug (`ApplicationListenerTest`).
 - **What stays in the repository, unbuilt or unreached:** `logicaldoc-gui`'s folder, upstream's GWT service classes
   in `logicaldoc-webapp`, and LogicalDOC's server code for what only the Classic Interface reached, such as notes,
   messages, tags and tickets.

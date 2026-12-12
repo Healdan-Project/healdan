@@ -130,3 +130,5 @@ built.
 
 The `bulkUpdate` line, its test and `HealdanRpcChecks` were reverted or deleted when `logicaldoc-webapp` returned to
 upstream's, as the Classic Interface's Bulk Update is gone (`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2).
+`HealdanHooks.beforeDocumentPermissions`, which nothing called then, went in the pull request after it;
+`PermissionsDocumentListenerTest` calls `PermissionsDocumentListener.check` itself.

@@ -469,10 +469,10 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   it's refused, as it is for an account that doesn't exist or is disabled, that the form sign-in answers a refused one
   as bad credentials, that the server's `log.xml` lets all three through to `dms.log`, and that applying a folder's
   rights to its subfolders logs how many rights it removed.
-- **`ApplicationListenerTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks that an HTTP session that
-  never signed in, with no session id or a blank one, ends with no warning. LogicalDOC asked for its upload folder to
-  be cleared at the end of every session, and warned many times a day that a session with no id had none. It also
-  checks that a signed-in session's upload folder is still cleared.
+- **`ApplicationListenerTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks that an HTTP session ends
+  with nothing logged about uploads, whether it never signed in (no session id, or a blank one) or did. LogicalDOC
+  asked for its upload folder to be cleared at the end of every session, warned many times a day that a session with
+  no id had none, and logged a signed-in session's folder, named by its whole id, at debug.
 - **`DownloadServletTest`**, in `logicaldoc-webapp` and in `UPSTREAM_TESTS`, checks LogicalDOC's `/download`, which
   still answers: a person whose only grant is on the document, not its folder, gets the file, and one without
   Download is refused.

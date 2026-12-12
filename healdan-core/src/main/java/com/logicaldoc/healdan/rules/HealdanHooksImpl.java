@@ -18,7 +18,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.logicaldoc.core.HealdanHooks;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
-import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
@@ -41,9 +40,7 @@ import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.Propagation;
 import com.logicaldoc.healdan.profile.StoredProfile;
 import com.logicaldoc.healdan.security.PermissionRules;
-import com.logicaldoc.healdan.security.PermissionsDocumentListener;
 import com.logicaldoc.healdan.trash.TrashRecorder;
-import com.logicaldoc.healdan.trash.TrashRemoval;
 import com.logicaldoc.healdan.trash.TrashRestore;
 import com.logicaldoc.healdan.trash.TrashRules;
 import com.logicaldoc.healdan.util.CacheEvictor;
@@ -283,26 +280,6 @@ public class HealdanHooksImpl implements HealdanHooks {
 	}
 
 	/**
-	 * Remove, on the Classic Interface's route: the rows go to Removed with the
-	 * members of their Trash items (spec 2.3)
-	 */
-	@Override
-	public boolean removeFromTrash(String table, Collection<Long> ids, User user) throws PersistenceException {
-		TrashRemoval.get().removeMembers("ld_folder".equals(table) ? 'F' : 'D', ids, user);
-		return true;
-	}
-
-	/**
-	 * Empty Trash, on the Classic Interface's route: every item of the user's
-	 * in the Trash goes to Removed
-	 */
-	@Override
-	public boolean emptyTrash(User user) throws PersistenceException {
-		TrashRemoval.get().empty(user);
-		return true;
-	}
-
-	/**
 	 * CE restores the folder, its subtree and their documents with JDBC, so
 	 * what the second-level cache holds of them (deleted, or under the old
 	 * parent) is evicted now and again when the transaction ends (carry-forward:
@@ -412,16 +389,6 @@ public class HealdanHooksImpl implements HealdanHooks {
 		Vetoes.check(Vetoes.ids(rootId), List.of(),
 				() -> PermissionRules.get().checkApplyToTree(rootId, FilingRules.actor(transaction)));
 		PermissionRules.get().afterApplySecurityToTree(rootId);
-	}
-
-	/**
-	 * The Classic bulk Update's permission rows, refused before any document
-	 * changes when one grants nothing (spec
-	 * 2026-11-13-document-rows-that-grant-nothing)
-	 */
-	@Override
-	public void beforeDocumentPermissions(Collection<DocumentAccessControlEntry> rows) throws PersistenceException {
-		PermissionsDocumentListener.check(rows);
 	}
 
 	/**

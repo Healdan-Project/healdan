@@ -22,7 +22,6 @@ import com.logicaldoc.util.io.FileUtil;
 import com.logicaldoc.util.io.ZipUtil;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.plugin.PluginRegistry;
-import com.logicaldoc.web.UploadServlet;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletContextEvent;
@@ -281,10 +280,8 @@ public class ApplicationListener implements ServletContextListener, HttpSessionL
 
     @Override
     public void sessionDestroyed(HttpSessionEvent event) {
-        // Healdan edit: a session that never signed in has no upload folder, and CE warned at the end of each one
-        String sid = (String) event.getSession().getAttribute("sid");
-        if (sid != null && !sid.isBlank())
-            UploadServlet.cleanUploads(sid);
+        // Healdan edit: nothing uploads since /upload went, and CE's clean-up warned at the end of every session that
+        // never signed in and logged a signed-in one's whole id at debug
     }
 
     private void writePidFile() {

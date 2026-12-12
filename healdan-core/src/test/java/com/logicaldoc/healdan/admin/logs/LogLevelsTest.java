@@ -383,8 +383,7 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		assertEquals(Level.INFO, level(EMAIL));
 		assertEquals(Level.INFO, level(EMAIL + ".Inner"));
 		assertEquals(Level.INFO, level("com.logicaldoc.web.PswRecovery"));
-		assertEquals(Level.TRACE, level("com.logicaldoc.web.DisplayServlet"));
-		assertEquals(Level.INFO, level("com.logicaldoc.web.UploadServlet"));
+		assertEquals(Level.TRACE, level("com.logicaldoc.web.UploadServlet"));
 		// The file's own level below the package stands, so that part needs nothing of its own
 		assertEquals(Level.WARN, level("com.logicaldoc.core.security.spring.SessionFilter"));
 		assertNull(context.getConfiguration().getLoggers().get("com.logicaldoc.core.security.spring"));
@@ -395,7 +394,7 @@ public class LogLevelsTest extends AbstractHealdanTestCase {
 		assertNull(context.getConfiguration().getLoggers().get(EMAIL));
 		assertNull(context.getConfiguration().getLoggers().get("com.logicaldoc.web.PswRecovery"));
 		assertEquals(Level.INFO, level(EMAIL));
-		assertEquals(Level.INFO, level("com.logicaldoc.web.DisplayServlet"));
+		assertEquals(Level.INFO, level("com.logicaldoc.web.UploadServlet"));
 	}
 
 	/**

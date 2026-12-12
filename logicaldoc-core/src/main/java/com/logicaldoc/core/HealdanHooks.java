@@ -6,13 +6,11 @@ package com.logicaldoc.core;
 import java.util.Collection;
 
 import com.logicaldoc.core.document.Document;
-import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentHistory;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.metadata.AttributeSet;
 import com.logicaldoc.core.security.user.Group;
-import com.logicaldoc.core.security.user.User;
 
 /**
  * Healdan's checks on the operations whose side effects a listener veto can't
@@ -232,20 +230,6 @@ public interface HealdanHooks {
     }
 
     /**
-     * Was called first in {@code DocumentServiceImpl.bulkUpdate}, before any
-     * document was changed, with the permission rows it would give each one.
-     * Nothing calls it since the Classic Interface's removal returned that
-     * service to upstream's.
-     *
-     * @param rows the rows, as {@code saveACL} makes them
-     *
-     * @throws PersistenceException to refuse the update
-     */
-    default void beforeDocumentPermissions(Collection<DocumentAccessControlEntry> rows) throws PersistenceException {
-        // No check by default
-    }
-
-    /**
      * Called first in {@code HibernateGroupDAO.store} and {@code insert},
      * before the group is written, so the database still holds its old name
      *
@@ -259,9 +243,8 @@ public interface HealdanHooks {
 
     /**
      * Called first in {@code HibernateGroupDAO.delete}, before the group is
-     * renamed and marked deleted, and in {@code SecurityServiceImpl.deleteGroup}
-     * before it takes the members out. CE leaves the deleted group's
-     * memberships in place, and its permission checks still count them.
+     * renamed and marked deleted. CE leaves the deleted group's memberships in
+     * place, and its permission checks still count them.
      *
      * @param group the group to delete
      *
@@ -294,41 +277,6 @@ public interface HealdanHooks {
      */
     default void beforeAttributeSetDelete(AttributeSet set) throws PersistenceException {
         // No check by default
-    }
-
-    /**
-     * Was called by the Classic Interface's Delete from the Trash, after its
-     * own checks, before it changed any row: Healdan's removal of the listed
-     * rows (and, for a folder, what its item took with it) to Removed. Nothing
-     * calls it since the Classic Interface's removal; the API's Trash calls
-     * Healdan's removal itself.
-     *
-     * @param table {@code ld_document} or {@code ld_folder}
-     * @param ids the rows the person chose
-     * @param user who removes them
-     *
-     * @return {@code true} when Healdan removed them, so that CE's own update is
-     *         skipped
-     *
-     * @throws PersistenceException error at data layer
-     */
-    default boolean removeFromTrash(String table, Collection<Long> ids, User user) throws PersistenceException {
-        return false;
-    }
-
-    /**
-     * Was called by the Classic Interface's Empty Trash, before it changed any
-     * row. Nothing calls it since the Classic Interface's removal.
-     *
-     * @param user whose trash is emptied
-     *
-     * @return {@code true} when Healdan emptied it, so that CE's own updates are
-     *         skipped
-     *
-     * @throws PersistenceException error at data layer
-     */
-    default boolean emptyTrash(User user) throws PersistenceException {
-        return false;
     }
 
     /**
