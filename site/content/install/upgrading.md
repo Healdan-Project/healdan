@@ -405,7 +405,8 @@ two deleted states, which Healdan's Trash view and the nightly job didn't know b
   Nobody is shown as having removed those items, as LogicalDOC didn't record who did.
 - **Rows LogicalDOC left in the Trash under a folder that was removed** go to Removed with that folder.
 
-To give yourself longer, raise **Removed Items Kept** (1 to 365 days) on the **Healdan Settings** page before the
+To give yourself longer, raise **Removed Items Kept** (1 to 365 days) on the Admin app's
+[Documents](../../admin/settings/documents/) settings before the
 upgrade's first night. The setting arrives with the upgrade, so open it as soon as the new version has started, before
 2:47 in the morning, when the job first runs. Take a [backup](../backup-and-restore/) first, as destroying is for
 good.

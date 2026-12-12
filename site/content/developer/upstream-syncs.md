@@ -30,8 +30,8 @@ git remote add upstream https://github.com/logicaldoc/community.git
   - **New rows an existing database needs get a seed step,** in the sync itself, not an entry in Upgrading: the
     init tool checks tables and columns only, so nothing stops a start that lacks rows, and a database moved from
     MariaDB lacks them too, as the move copies its source's rows. `DetailsMenuSeed` and `DashboardMenusSeed`, each
-    for `ld_menu` rows that LogicalDOC began to ask for before showing part of the Classic Interface, are the
-    examples (see [How Healdan Extends LogicalDOC](../how-healdan-extends-logicaldoc/)).
+    for `ld_menu` rows that LogicalDOC began to ask for before showing part of its GWT client, are the examples
+    (see [How Healdan Extends LogicalDOC](../how-healdan-extends-logicaldoc/)).
   - **While the move from MariaDB is in the image,** a sync that adds, drops or renames a table or a column in
     LogicalDOC's scripts also fails its test: the move makes LogicalDOC's tables with the new scripts and refuses a
     table or column its MariaDB source lacks, and the test's check of the report fails on one only the source has

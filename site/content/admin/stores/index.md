@@ -178,7 +178,8 @@ question, deletes it, says "Moved Client Work to the Trash" and goes back to the
   path changed, until the Store is restored, given another backend and deleted again: see
   [Removing a Backend](../storage-backends/removing-a-backend/).
 - **The nightly job never destroys a Store, or a matter's own folder.** Once the Store is removed from the Trash, the
-  job destroys what's inside its matters after the days set in Healdan Settings, and keeps the Store and its matters'
+  job destroys what's inside its matters after the days set as **Removed Items Kept** on
+  [Documents](../settings/documents/), and keeps the Store and its matters'
   own folders: see [The Trash and Removed Items](../the-trash-and-removed-items/#what-it-never-destroys).
 
 ## Deleted Stores

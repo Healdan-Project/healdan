@@ -15,8 +15,10 @@ merges upstream's fixes, so its own work stays out of upstream's files wherever 
   `logicaldoc-webdav`, `logicaldoc-cmis`, `logicaldoc-android`, `logicaldoc-ios` and `logicaldoc-dropbox`. See
   [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed) and
   [Dropbox, Removed](#dropbox-removed).
-- `logicaldoc-webapp` is the WAR that bundles everything. `logicaldoc-gui` is the GWT client, and depends only on
-  util. `logicaldoc-i18n` holds the message bundles.
+- `logicaldoc-webapp` is the WAR that bundles everything. `logicaldoc-i18n` holds the message bundles.
+- `logicaldoc-gui` is LogicalDOC's GWT web client, the Classic Interface. It compiles as plain Java, as upstream's
+  classes in `logicaldoc-webapp` are compiled against it, but nothing of it ships: see
+  [The Classic Interface, Removed](#the-classic-interface-removed).
 
 ## Plugins
 
@@ -147,12 +149,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
 
 - **`healdan-core`** is Healdan's plugin. It holds Healdan's server rules and all its data, under
   `com.logicaldoc.healdan`, where the scans find it with no edits.
-  - It has no GUI code. Its Classic Interface panels and their hooks in upstream's GUI classes went with the Classic
-    Interface, and `logicaldoc-gui` is upstream's again, apart from one POM property.
-  - Its servlets and filters register with `@WebServlet` and `@WebFilter`. It has no servlet for the Classic
-    Interface: the RPC servlets its GUI code called are gone, and no Healdan module depends on the GUI or GWT.
-  - Its listeners enforce Healdan's rules on every route into the server: the Classic Interface, Healdan's API and
-    whatever else stores through LogicalDOC's DAOs. Required properties are the exception: on the server, only
+  - Its servlets and filters register with `@WebServlet` and `@WebFilter`. No Healdan module depends on
+    `logicaldoc-gui` or GWT, and `check-gui-imports.py` keeps it so (see
+    [Continuous Integration](../continuous-integration/)).
+  - Its listeners enforce Healdan's rules on every route into the server: Healdan's API and whatever else stores
+    through LogicalDOC's DAOs. Required properties are the exception: on the server, only
     Healdan's API checks them when a document is filed.
   - Two more keep favourites' names in step with their items, on the same routes: when a document or folder is
     renamed, `FavoriteNamesDocumentListener` and `FavoriteNamesFolderListener`, the last of Healdan's listeners, give
@@ -243,7 +244,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     (`volatile Supplier<List<StorageAdministration>> ports`), as `DashboardService` and `UsageSummary` have. With none
     it answers `503 storage-unavailable` (`require()`). Its `run` turns the port's `SecretKeyMissingProblem` into
     `409 secret-key-missing` with `detail` the port's sentence and `sealed`, and leaves any other refusal of the port's,
-    a `HealdanRuleException` with the Storage tab's sentence or the port's own, to `ProblemMapper`'s `409 refused`. A
+    a `HealdanRuleException` with `StorageAdmin`'s sentence or the port's own, to `ProblemMapper`'s `409 refused`. A
     backend named in the path that the port doesn't give is `404`, as is any while storage backends are off, as the
     port gives none then. `StorageView` holds the contract's records; `AddedBackend` and `RecoveryKey` leave the key
     out of their `toString()`.
@@ -312,7 +313,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     `store=com.logicaldoc.healdan.storage.HealdanStorage` on every start, whatever the file holds, and `DockerInit`
     checks it was stored. So no LogicalDOC Java changes, and the image's defaults, which are upstream's, keep
     LogicalDOC's `FSStore`. Outside Docker the key is whatever the file says, and on `FSStore` the module's beans and
-    its download filter do nothing, and the Storage tab and the Admin app's Backends say storage backends are off.
+    its download filter do nothing, and the Admin app's Backends says storage backends are off.
   - **`HealdanStorage` is never a Spring component.** Only LogicalDOC's bean definition makes it: a component would
     be a second instance, `healdanStorage`, made on `FSStore` servers too, which `Context.get(HealdanStorage.class)`
     finds before LogicalDOC's (`Store.get()` looks `store` up by name). Its `init()` reads no table, as Spring calls it
@@ -354,7 +355,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **The Admin app reads and changes storage through a port.** `healdan-core` and `healdan-api` can't depend on
     `healdan-storage`, so `healdan-core` has an interface, `StorageAdministration`
     (`com.logicaldoc.healdan.admin.storage`), with plain records (`StorageRecords`), which `healdan-storage`'s
-    `StorageAdministrationImpl` bean implements over the Storage tab's own service, `StorageAdmin`, unchanged. It's
+    `StorageAdministrationImpl` bean implements over `healdan-storage`'s own service, `StorageAdmin`. It's
     found by type (`Context.get().getBeansOfType`), as `HealdanStartListener`s are, so a server without the module has
     none.
     - **A method for each of `StorageAdmin`'s operations:** the overview; Test of the settings as typed and of a saved
@@ -371,7 +372,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
       administrator (`FilingRules.isAdmin`, the check `StoreService` makes), as every admin service checks for itself
       what its routes refuse: "Only an administrator can change the storage backends, a Store's backend or the storage
       settings, or see a recovery key." While storage backends are off, every change is refused with a sentence of
-      its own, as the Admin app has no Storage tab to name: "Storage backends are off: this server keeps its files in
+      its own: "Storage backends are off: this server keeps its files in
       LogicalDOC's own store, so its storage backends, its Stores' backends and its storage settings can't be
       changed." And a Store in the Trash, whose files stay on its backend for its restore, is named: `BackendDetail`
       lists them as `storesInTrash` (one query over the workspaces in the Trash, a Store with no backend of its own
@@ -419,7 +420,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **Its sign-in check.** A page load needs the web session the API's route would accept, its user included
     (`WebSessionRoute`), so a disabled account goes to the sign-in page rather than to an app that can't load
     anything. Without one, the servlet stores the return path and redirects to `/signin/`; once a signed-in page
-    loads, it forgets the return path, so a later sign-in lands where Start In says.
+    loads, it forgets the return path, so a later sign-in lands in the User app.
   - **The Admin app's check.** `AdminAppServlet` serves the Admin app to members of the `admin` group only, asked
     afresh at every request (`WebSessionRoute`'s session and user, then `AccessChecks.isAdmin`), so someone taken out
     of the group loses the app at their next load. It asks before it looks at the path or the files, so someone who
@@ -445,18 +446,14 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     digits and `/ . _ ~ % - ? & = + *` only, with no `//` and at most 2,000 characters, or else `/admin/` for one
     under `/admin` and `/app/` for any other, so nothing that could end the script's string gets in.
     `LoginLandingFilter` (`@WebFilter`, on `/login.jsp`, `/index.jsp` and the context root, none of whose pages
-    ships any more) sets it, when no return path is waiting (one into either app),
-    to where Start In (`ui.start`) says, `Landing.page()`: `/app/` or `/frontend.jsp`. With `?switch` it does
-    nothing. It then redirects to `/signin/`, passing on only a `signin` parameter that is a short code (the
-    refusal M4 sends), so `login.jsp` is never drawn and a bookmark or the Classic Interface's own Sign Out comes to
-    the new page. `BrowserSignIn` lands the sign-in routes and `SignInResource` a provider's sign-in on the same
-    `RequestedUrl` under `login.jsp`'s conditions, or on the start page for the person signed in,
-    `Landing.page(User)`: where Start In says for an administrator, and `/app/` for anyone else, as the Classic
-    Interface is for administrators only. The routes land as a path, on the name the person used, and the provider's
-    callback as an address at the public address, where its sign-in always happens. Where the person isn't known yet,
-    as in `LoginLandingFilter`, the start page is Start In's, and `/frontend.jsp` now sends everyone on to `/app/`
-    (`GoneServicesFilter`, below).
-  - **The Classic Interface's old links.** Its Permalinks (`OldLink`: `/display?docId=N`, `/display/docId/N`,
+    ships) sets it, when no return path is waiting (one into either app), to the User app, `Landing.start(request)`.
+    With `?switch` it does nothing. It then redirects to `/signin/`, passing on only a `signin` parameter that is a
+    short code (the refusal M4 sends), so a bookmark of `login.jsp` comes to the new page. `BrowserSignIn` lands the
+    sign-in routes and `SignInResource` a provider's sign-in on the same `RequestedUrl` under `login.jsp`'s
+    conditions, or on `/app/` (`Landing.APP`), for everyone, administrators too. The routes land as a path, on the
+    name the person used, and the provider's callback as an address at the public address, where its sign-in always
+    happens. `ui.start`, which once sent an administrator elsewhere, is unread where an install still has it.
+  - **Old links.** The Classic Interface's Permalinks (`OldLink`: `/display?docId=N`, `/display/docId/N`,
     `/frontend.jsp?docId=N`, and the same with `folderId`, `N` being LogicalDOC's id) land in the User app, for
     everyone, with no edit to LogicalDOC's `DisplayServlet`. `OldLinkFilter` (`@WebFilter`, so it
     runs after the filters `web.xml` names, Spring Security's among them) answers a `GET` or `HEAD` with a `no-store`
@@ -465,9 +462,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     app checks it; and, with no web session, to `login.jsp?docId=N`, as LogicalDOC's `QueryStringFilter` sends a
     signed-out link with a query. `LoginLandingFilter` gives the sign-in page, for such an id, the return path
     `/display/docId/N`, over anything waiting, so the sign-in, with a password or a provider, comes back to the
-    link. `anonymous`, an id that isn't digits, and anything else pass to LogicalDOC as before; at `/frontend.jsp`,
-    which no page is behind any more, `GoneServicesFilter` sends those to `/app/` first, and lets only an old link
-    through.
+    link. At `/frontend.jsp`, which no page is behind, `GoneServicesFilter` sends everything but an old link to `/app/`
+    first, and lets only an old link through.
   - **The GWT sign-in page's routes are gone.** `/pswrecovery`, everything under `/login/` and Spring Security's form
     sign-in, `/j_spring_security_check`, answer `404`, with no body, from `GoneServicesFilter`, which runs before
     Spring Security. LogicalDOC's `/pswrecovery` reset the password and emailed a new one to a `GET`, which an email
@@ -570,13 +566,14 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **The seeds** are `trash-record-existing`, which makes items of what was deleted before the release (see the Install
     manual's [Upgrading](../../install/upgrading/#what-was-already-in-the-trash)), and `trash-system-destroy`.
   - **The setting** is `trash.removedDays` in `hd_setting`, 1 to 365 and 30 by default
-    (`HealdanSettings.trashRemovedDays()`), set on the Classic Interface's Healdan Settings tab.
+    (`HealdanSettings.trashRemovedDays()`), set as **Removed Items Kept** on the Admin app's Settings › Documents.
   - **The hooks** (`HealdanHooks`, which `healdan-core` implements in `HealdanHooksImpl`) are `folderRestoreScope`,
     asked at the top of `HibernateFolderDAO.restore`; `removeFromTrash`, called by the two RPC services' `deleteFromTrash`
     methods; and `emptyTrash`. Each has a default that keeps LogicalDOC's own SQL, so a build without `healdan-core`
     behaves as before. `HealdanTreeChecks.movedTrees` and the webapp's `HealdanRpcChecks.movedTrees` check Move on
-    every live folder and document of a moved tree, for the Classic Interface's moves and, before they were removed,
-    the web services'; WebDAV's and CMIS's moves reached the same check through `RulesFolderListener`. The build
+    every live folder and document of a moved tree. The webapp's checked the Classic Interface's moves, and its RPC
+    services' hooks stay, unreached, until a later pull request returns the webapp to upstream's (the Classic
+    Interface's removal spec §6.2); WebDAV's and CMIS's moves reached the same check through `RulesFolderListener`. The build
     leaves the web services, WebDAV and CMIS out now (see
     [WebDAV, CMIS and the Web Services, Removed](#webdav-cmis-and-the-web-services-removed)), so their hooks stay only
     in source that nothing compiles.
@@ -596,7 +593,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - `DocumentManager.destroyDocument` has `where ld_id = ?` on its first lookup, which had none, so each destroy wrote
       another document's name into another folder's history, and its `ld_readingrequest` block is gone: LogicalDOC's schema
       has no such table, and the failed statement made a transaction around the destroy roll back
-      (`DocumentManagerTest`). It fixes the Classic Interface's Destroy Documents too.
+      (`DocumentManagerTest`).
     - The fork-owned `HealdanHooks`, `HealdanTreeChecks` and `HealdanRpcChecks` gain the methods above.
 - **The Admin app's records** are `healdan-core`'s, in `com.logicaldoc.healdan.admin` and the packages under it,
   and its routes are the admin API's (see `healdan-api` above).
@@ -609,8 +606,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     address or a name too long for its column is cut to fit, rather than fail the change; the detail is kept whole.
   - **From where** is the request's address, as Tomcat believes it (a trusted proxy's `X-Forwarded-For` already
     applied), which `AdminFilter` puts in `AdminContext` for the request, as the User app's permission routes
-    (`FolderAccessResource`, `DocumentAccessResource`) do for a change. A change made outside those requests, as
-    from the Classic Interface, has none.
+    (`FolderAccessResource`, `DocumentAccessResource`) do for a change. A change made outside those requests, as by
+    a seed, has none.
   - **`AdminEvents` writes it.** `record` writes in the caller's transaction, if one is open, so a change that's one
     database transaction and its record stand or fall together, and a record that fails fails the change.
     `recordAfter` is for a change that isn't one transaction, such as one with network or file steps: it writes once
@@ -619,8 +616,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     never a value.
   - **The client and matter services record their own changes.** `ClientService`'s create and rename and
     `MatterService`'s create and edit are transactions (`@Transactional`) that record `client.created`,
-    `client.renamed`, `matter.created` and `matter.updated` inside them, so the Classic Interface's client and matter
-    changes are recorded too, and so are the clients and matters setup steps make, such as the smoke stack's. A
+    `client.renamed`, `matter.created` and `matter.updated` inside them, so the clients and matters setup steps make,
+    such as the smoke stack's, are recorded too. A
     create records every field it set, and an edit only those whose values changed, an owner by name and username, as
     `Ann Lee (alee)`, the name by `PersonNames`, so `dave` alone for an owner with no first or last name (a deleted
     owner by the username LogicalDOC gave the account when it was deleted). A rename or an edit that changes nothing
@@ -772,8 +769,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     answered `taken` only when the name is taken now. Each lock is taken outside its transaction, and nothing after a
     commit runs under one.
   - **Signing a person out** is `PersonSessions` (`admin.people`): `closeAll(userId, username)` closes every open
-    LogicalDOC session of the account on this server, however it was opened (the web page's, the Classic Interface's
-    or a device token's), and every one the person opened as another
+    LogicalDOC session of the account on this server, however it was opened (the web page's or a device token's), and
+    every one the person opened as another
     account, whose `impersonator` is their stored username, each by its id with `SessionManager.kill`, never through the
     request that asks, and each on its own, so one that fails leaves the others closed all the same. It holds the
     session manager's lock, which LogicalDOC holds while it signs someone in, so a sign-in that read the account before
@@ -1066,15 +1063,11 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     or is still being worked out, puts its codes in `unchecked` and gives its tiles `problem`, a fixed line, with
     `attention` for status, and the rest are whole; the failure is logged at warn with its class only, its stack at
     debug. Each item's and tile's link is the screen that fixes it, from `DashboardService.Screen`, a table of the
-    Admin app's addresses that is the Classic Interface's, `/frontend.jsp`, until each screen ships. Phase 2 gave
-    Clients, Matters and Workspace Templates theirs, Phase 3 Stores and Backends, Phase 4 Users, `/admin/users`,
-    which no item or tile links to yet, and Phase 5 Errors (`/admin/errors`), Server Log (`/admin/server-log`),
-    Audit Trail (`/admin/audit`) and Background Jobs (`/admin/jobs`), and Phase 6 Search Index
-    (`/admin/search-index`) (`DashboardScreensTest`):
+    Admin app's addresses (`DashboardScreensTest`):
     `files-stuck` links to Stores, or to Backends when only files with no Store are stuck (the item's own screen, in
     `Found`), and `backend-unreachable`, `disk-low`, the Storage Backends tile and the Disk tile to Backends; where
-    storage backends are off, `disk-low` and the Disk tile link to the Classic Interface, as Backends has nothing
-    there. `errors` links to Errors with Unresolved Only set (`UNRESOLVED_ERRORS`, `/admin/errors?unresolved=true`);
+    storage backends are off, `disk-low` and the Disk tile have no link, as Backends has nothing there and the Admin
+    app has no screen for LogicalDOC's storage, and `disk-low`'s line ends with what to do (`FREE_A_DISK`). `errors` links to Errors with Unresolved Only set (`UNRESOLVED_ERRORS`, `/admin/errors?unresolved=true`);
     `previews-given-up`, `job-failed`, `job-overdue`, and the Previews and Background
     Jobs tiles to Background Jobs; `index-failed` and the Search Index tile to Search Index; and the Server, Database
     and Memory tiles to Server Log. Tests
@@ -1171,7 +1164,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
       account of the tenant, so what was typed at a failed sign-in for no account is never compared.
     - **The twins.** A recovery key shown or entered through the Admin app is in both `hd_storage_event` and
       `hd_admin_event`, so a storage row with an administration row of the same action, backend and person written
-      within 10 seconds after it is left out: the storage record gives only the Classic Interface Storage tab's.
+      within 10 seconds after it is left out: the storage record gives only an earlier release's Storage tab's.
     - **The cursor** (`AuditCursor`) holds each source's place, the id below which its rows are still to come, as
       base64url of `d<n>.f<n>.u<n>.a<n>.s<n>`, parsed only in the spelling `text()` writes. Rows written meanwhile take
       higher ids, so they never repeat one on a later page: they're on a fresh first page. An id is given at the
@@ -1228,8 +1221,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - **LogicalDOC's tasks.** Run Now, while one is enabled and idle and scheduled tasks are on, runs the task as its
       schedule does, on a daemon thread of its own, `healdan-run-now-<task>`, refused while the thread it last started
       is alive, so two at once make one run. Stop, while it runs, is `Task.interrupt()` under the task's own monitor,
-      refused once asked. Enable, Disable and the schedule go through the task's `TaskScheduling`, saved as the
-      Classic Interface saves it, and take turns on one lock. A schedule is `simple`, every 1 to 31,536,000 seconds, or
+      refused once asked. Enable, Disable and the schedule go through the task's `TaskScheduling`, saved with its
+      `save()`, and take turns on one lock. A schedule is `simple`, every 1 to 31,536,000 seconds, or
       `cron`, an expression Quartz takes that comes round again, its fields checked first (`FieldRefusal`, `422`),
       whatever the job; the task's delay and maximum duration stay. A save that fails puts the scheduling and its
       settings back as they were in memory, so the same change asked again is made.
@@ -1272,14 +1265,13 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   thread's write of the document between LogicalDOC's read and its write, as the Indexer's after it parses, makes
   that write fail, and the API asks LogicalDOC again. LogicalDOC's `rename` started its record before its write, so
   a rename whose write threw kept one, and the rename asked again had its own refused: an `ERROR` line in
-  PostgreSQL's log, and in the Classic Interface, which doesn't ask again, a rename in the timeline that never
-  happened, holding the number whose record the document's next write, a save among them, then lost. `rename` starts
+  PostgreSQL's log, and, for a caller that doesn't ask again, a rename in the timeline that never happened, holding
+  the number whose record the document's next write, a save among them, then lost. `rename` starts
   it once the write is stored, as a check-in and a move do, with the name and the type the document was stored with
   (the store makes the name unique in the folder), an upstream edit marked `// Healdan:`
   (`DocumentManagerTest#testRenameWhoseWriteFailsKeepsNoVersion` and `#testRenameRecordsTheNameStored`, in
   `UPSTREAM_TESTS`, and `DocumentChangesTest`'s renames and moves past a background write). A write lost in its
-  flush, which rolls back unseen, still keeps its record: the API waits for it and drops it before it asks again,
-  but the Classic Interface keeps it, which is still open.
+  flush, which rolls back unseen, still keeps its record: the API waits for it and drops it before it asks again.
 - **An attachment's link is read back.** LogicalDOC's link DAO stores a link and then, in the same transaction,
   reads each of its two documents, counts its links and writes the count to it. Another thread's write of either
   document between that read and that write, as the Indexer's of an attachment it has just indexed, makes the
@@ -1293,8 +1285,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   `overtakingLinkCount`). The delete of a link that a failed filing takes back is read back the same way, as
   LogicalDOC's DAO counts the links again in that transaction: a lost delete left the email the count of a link it
   no longer had (`MessageResourceTest#testAFailureAfterTheLinkTakesTheLinkBackPastABackgroundWrite`). `link` refuses
-  inside a transaction, where its read-back would count a row that isn't committed yet. A link made in the Classic
-  Interface can still be lost this way. Removing a link through the API (`DELETE /v1/documents/{docNumber}/links/{id}`,
+  inside a transaction, where its read-back would count a row that isn't committed yet. Removing a link through the API (`DELETE /v1/documents/{docNumber}/links/{id}`,
   `DocumentLinks.remove`) doesn't use LogicalDOC's delete, which only marks the row: its unique key on the two
   documents and the type still counts a marked row, so the same two could never be linked again with that type
   (`LinkResourceTest#removedPairCanBeLinkedAgain`). It deletes the row with JDBC and sets both documents' count of
@@ -1321,11 +1312,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     because the database stores each source as its position in the list: a value inserted earlier would move the
     sources of every account after it. `UserSourceTest` pins the numbers, and CI runs it on every pull request that
     changes code (one that changes only docs skips the test shards), so an upstream sync that moves them fails.
-  - The Classic Interface's edits for provider sign-in (a `case` for `OIDC` in `UsersPanel`'s Source column, and
-    `LoginPanel`'s provider buttons through `HealdanSignInButtons`) went with the Classic Interface, and those files
-    are upstream's again. Healdan's page at `/signin/` shows the providers. The edits to
-    `LoginServiceImpl.changePassword` and `SecurityServiceImpl.changePasswordAtSignIn` stay, unused, until
-    `logicaldoc-webapp` returns to upstream's.
+  - Healdan's page at `/signin/` shows the providers. The edits to `LoginServiceImpl.changePassword` and
+    `SecurityServiceImpl.changePasswordAtSignIn`, in `logicaldoc-webapp`'s GWT services, stay, unreached, until
+    `logicaldoc-webapp` returns to upstream's (see [The Classic Interface, Removed](#the-classic-interface-removed)).
 
 ## WebDAV, CMIS and the Web Services, Removed
 
@@ -1350,20 +1339,13 @@ whatever `context.properties` says, and no setting brings them back.
     and `DbInitPlanTest` that no script makes `ld_webservicecall`.
   - An install made before this keeps what the plugins left behind: their install markers, their loggers in
     `log.xml`, their settings and the table `ld_webservicecall`. Nothing uses them. A fresh install has no such
-    table, so the Classic Interface's API Calls report, which reads it, lists nothing there
-    (`SystemServiceImpl.searchApiCalls` looks for the table first, a fourth upstream edit).
+    table, and `SystemServiceImpl.searchApiCalls`, the API Calls report's service, which nothing calls now, looks for
+    the table first (a fourth upstream edit).
 - **`GoneServicesFilter`** (`@WebFilter`, on `/*` for `REQUEST` and `FORWARD`, in `healdan-core`'s `web` package)
   answers those addresses. Without it, a signed-in person would get the User app's page there, and a signed-out one
   `401` from Spring Security, whose configuration still has WebDAV's and CMIS's chains. It answers the Classic
-  Interface's addresses too, now that nothing of it ships: everything it served is `404` (its `GONE` list, among
-  them `/frontend`, `/data`, `/setup`, `/prev`, `/login`, `/j_spring_security_check` and the GUI's static folders),
-  and its pages (`/frontend.jsp`, `/mobile.jsp` and `/mobile`, its `MOVED` list) send a `GET` or `HEAD` to `/app/`
-  with a `no-store` `302`, and any other method `404`. An old link at `/frontend.jsp` passes, to `OldLinkFilter`,
-  when Tomcat's path for it is exactly `/frontend.jsp`, as that filter's mapping minds case: `/Frontend.jsp?docId=12`
-  goes to `/app/` too.
-  Every `404` is `no-store` with no body, set directly, never through `sendError`. `healdan-web`'s
-  `SiteFilesServlet` serves `/favicon.ico` and `robots.txt`, which the Classic Interface's folder used to.
-  An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the
+  Interface's addresses too: see [The Classic Interface, Removed](#the-classic-interface-removed). Every `404` is
+  `no-store` with no body, set directly, never through `sendError`. An address counts by every spelling that could reach those servlets: the path as sent, decoded once, and the
   container's servlet path, which Tomcat has decoded already and the filter doesn't decode again, each without `;`
   parameters, with `//` collapsed, `.` and `..` resolved and in lower case, must be one of the list or under one, so
   `/servicesX` passes, and so does `/%2577ebdav/x`, which Tomcat decodes to a path no service has. It logs nothing
@@ -1383,10 +1365,8 @@ whatever `context.properties` says, and no setting brings them back.
   `default.history.events` `all`. It writes `context.properties` once,
   through LogicalDOC's shared `ContextProperties`, only when one of them changes, and logs one info line naming them. A
   key `context-override.properties` sets otherwise is a warning, as Healdan can't change that file, and a failed write
-  stops the start (`FixedSettingsTest`). The switches don't decide whether the services answer, as there are none; turning them off keeps
-  upstream's code that reads them telling the truth. The Classic Interface's Protocols screen no longer shows them:
-  the plugins declared the features its web services panel and its WebDAV and CMIS tabs need (`Feature_58`,
-  `Feature_59`, `Feature_29`), so the panel says the feature is disabled and the tabs aren't drawn.
+  stops the start (`FixedSettingsTest`). The switches don't decide whether the services answer, as there are none;
+  turning them off keeps upstream's code that reads them telling the truth.
 - **`test-api.sh`** checks the three answer `404` in the image, by several spellings, signed out and signed in: see
   [Tests](../tests/#docker-tests).
 
@@ -1401,8 +1381,8 @@ one, administrators included, sees it. The build leaves it out too.
   stays, as the services' folders do.
 - Dropbox's SDK left the WAR with it. Its zip also shipped `jackson-core`, the SDK's one dependency, which stays: the
   webapp's JSON provider brings it, with databind and annotations.
-- The Classic Interface's Dropbox client stays in `logicaldoc-gui`, unused: it shows only when `Feature_80` is
-  declared and the menu is there, and now neither is.
+- Its client in `logicaldoc-gui` compiles with the rest of that module, which doesn't ship (see
+  [The Classic Interface, Removed](#the-classic-interface-removed)).
 - The image's build fails if it comes back: `WarGoneServicesTest` checks the WAR's libraries hold no class of the
   plugin or of Dropbox's SDK, and `PluginInstallTest` that it isn't among the WAR's plugins.
 - An install made before this keeps the plugin's install marker and its deleted menu row. Nothing uses them. A fresh
@@ -1417,3 +1397,45 @@ one, administrators included, sees it. The build leaves it out too.
     (select ld_id from ld_generic where ld_type = 'usersetting' and ld_subtype = 'dropbox');
   delete from ld_generic where ld_type = 'usersetting' and ld_subtype = 'dropbox';
   ```
+
+## The Classic Interface, Removed
+
+LogicalDOC's own web client, the Classic Interface, was GWT and SmartGWT, built from `logicaldoc-gui` and served at
+`/frontend.jsp`. Healdan's User app and Admin app replaced it, and since December 2026 nothing of it ships, for
+administrators too, and no setting brings it back (the design is
+`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md`).
+
+- **The build never GWT-compiles.** The root `pom.xml` sets `gwt.skipCompilation` to `true`, so no build needs a
+  flag. `logicaldoc-gui` stays in the reactor and compiles as plain Java, as upstream's classes in
+  `logicaldoc-webapp` are compiled against it, and its own POM skips its antrun step (`maven.antrun.skip`), which
+  fails without the GWT output. That property is the module's one difference from upstream's: Healdan's panels and
+  its edits to upstream's GUI classes went, so a sync's GUI changes merge with no fixes. Taking the module out of the
+  reactor is a later follow-up.
+- **Nothing of it reaches the WAR.** `logicaldoc-webapp/pom.xml` copies no `logicaldoc-gui` zip, so the GUI's jar,
+  SmartGWT, its JSPs, skins, scripts, `favicon.ico` and `robots.txt` stay out, and `gwt-servlet` and
+  `gwt-servlet-jakarta` are `provided`. Upstream's `web.xml` keeps only its `Download` and `Display` servlets, and
+  `healdan-web`'s `NoWebSockets` deploys no WebSocket endpoint, so `EventEndpoint`, at `/wk-event`, never loads.
+  `healdan-web`'s `SiteFilesServlet` serves `/favicon.ico` and `robots.txt`, and `LoginLandingFilter` answers `/`,
+  `/index.jsp` and `/login.jsp`.
+- **`GoneServicesFilter` answers its addresses,** first in the image's `web.xml`, as for the services above. Every
+  address it served is `404` for everyone, signed in or not (its `GONE` list, among them `/frontend`, `/data`,
+  `/setup`, `/prev`, `/login`, `/upload`, `/thumbnail`, `/download-ticket`, `/j_spring_security_check` and the GUI's
+  static folders), and its pages (`/frontend.jsp`, `/mobile.jsp` and `/mobile`, its `MOVED` list) send a `GET` or
+  `HEAD` to `/app/` with a `no-store` `302`, and any other method `404`. An old link at `/frontend.jsp` passes, to
+  `OldLinkFilter` (see [Old links](#healdans-code)), when Tomcat's path for it is exactly `/frontend.jsp`, as that
+  filter's mapping minds case: `/Frontend.jsp?docId=12` goes to `/app/` too. Tomcat's rewrite rule for `/setup` is
+  gone with it.
+- **Healdan's code doesn't use it.** Healdan's GWT-RPC servlets went, and no `healdan-*` module or `docker/tools`
+  imports `com.logicaldoc.gui` or `com.google.gwt` (`check-gui-imports.py`; see
+  [Continuous Integration](../continuous-integration/)). Start In went too: every sign-in lands in the User app.
+- **The image's build fails if it comes back.** `docker/tools`' `WarGoneServicesTest` fails on any class of the GUI
+  or SmartGWT, GWT's `RemoteServiceServlet`, their jars, or the Classic Interface's JSPs and folders in the WAR, and
+  sorts every servlet mapping and JSP the WAR serves as gone or kept; the smoke test ends by checking the logs hold
+  no missing GUI class, and that the addresses answer as above (see [Tests](../tests/#docker-tests)).
+- **An earlier install keeps what it left,** unread: the `ui.start` setting, LogicalDOC's menu rows and their
+  permissions, each person's saved grid layouts and other GUI settings, and a line for the old restart script in the
+  configuration volume's `allowed-commands.txt`. Nothing needs doing by hand: see the Install manual's
+  [Upgrading](../../install/upgrading/#the-classic-interface-gone).
+- **What stays in the repository, unbuilt or unreached:** `logicaldoc-gui`'s folder, upstream's GWT service classes
+  in `logicaldoc-webapp` and Healdan's edits to them, which a later pull request returns to upstream's, and
+  LogicalDOC's server code for what only the Classic Interface reached, such as notes, messages, tags and tickets.

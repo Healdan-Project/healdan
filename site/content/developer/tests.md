@@ -191,8 +191,8 @@ in `UPSTREAM_TESTS` (see [Continuous Integration](../continuous-integration/)). 
 
 - **`TrashStoreTest`** checks the record's DAO: items, members, their states and the Trash's lists, and that an item of
   thousands of members changes state or moves in a few statements. It counts them on a data source of its own.
-- **`TrashRecordingTest`** deletes a document and a folder by each route, the API's, the Classic Interface's RPC,
-  a merge's emptied source and `FolderTool`'s, and checks that each makes one item with the right
+- **`TrashRecordingTest`** deletes a document and a folder by each route, LogicalDOC's DAO, a merge's emptied source
+  and `FolderTool`'s, and checks that each makes one item with the right
   members, that a matter's own folder's item names its matter, that a folder delete leaves a colleague's deleted document
   where it was, and that a delete whose item can't be written is refused.
 - **`TrashRulesTest`** checks the rules on a whole tree: Delete or Move needed on everything inside, hidden items
@@ -216,8 +216,8 @@ in `UPSTREAM_TESTS` (see [Continuous Integration](../continuous-integration/)). 
 - **`FolderChangesTest` and `TrashResourceTest`** in `healdan-api` check the folder delete, move and contents, a move into
   another client's matter re-stamping its Client and Matter, the Trash's three views and who may read them, restore,
   remove and empty, each answer against `openapi.yaml`.
-- **`HealdanTrashHooksTest`**, in `logicaldoc-webapp`, checks the Classic Interface's removals through the hooks, and
-  that its delete takes a document before its shortcuts. Its folder moves are `RpcPermissionGapsTest`'s.
+- **`HealdanTrashHooksTest`**, in `logicaldoc-webapp`, checks the GWT RPC services' removals through the hooks, and
+  that their delete takes a document before its shortcuts. Its folder moves are `RpcPermissionGapsTest`'s.
   `CeFlowsTest`, in `healdan-storage`, checks that a document the Trash destroys is held, and that a failed destroy
   strands no held file.
 
@@ -278,8 +278,8 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   that ends otherwise than the one before (`testAJobActionOrARunThatEndsIsCountedAtTheNextRead`), and a second read
   coming from what's kept. `DashboardScreensTest` pins where the links go: each shipped screen's Admin address, the
   Dashboard, Clients, Matters, Workspace Templates, Stores, Backends, Users, Errors (the unresolved errors' link with
-  `?unresolved=true`), Server Log, Audit Trail and Background Jobs, the Classic Interface for every other, and stuck
-  files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest` does too.
+  `?unresolved=true`), Server Log, Audit Trail and Background Jobs, no link for the disk while storage backends are
+  off, and stuck files linking to Stores, or to Backends when only files with no Store are stuck, as `DashboardServiceTest` does too.
   `CachedTest` checks what's kept: one ask per period however many read, the last answer while it's asked again, none
   older than two periods, a read still running after a period answered at once as stuck (`Cached.Stuck`) and given up
   on and read again after ten, a failure kept like an answer, `forget()`, a change it's told of read at the next ask,
@@ -340,7 +340,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   rename and a restore each made to wait for the lock while the test gives their name to another Store, then refused as
   a name taken (`testTheRootsLock`). Each also checks the refusals of a non-administrator and of a device token.
 - **`AdminBackendsResourceTest`**, in `healdan-api`, checks the Storage routes through `FakeStoragePort`, a storage port
-  in the tests that keeps its backends, Stores and settings in memory, refuses as the Storage tab does with sentences
+  in the tests that keeps its backends, Stores and settings in memory, refuses as `StorageAdmin` does with sentences
   of its own, and keeps what each write was given, never a secret or a recovery key. The tests set `StoragePort`'s
   seam to it and put the real one back after. It checks every route `503 storage-unavailable` without the port, after
   a body that isn't the JSON expected, while the Stores' own routes answer; storage backends off; each route's answer,
@@ -464,7 +464,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
 - **`NormalEventsLogTest`** checks that signing in and out, a session that expires, the sign-in chain's set-up and the
   index's upkeep are logged as info, naming a session by the end of its id and never by the whole, that killing a
   session that already ended logs nothing and records no second sign-out, and that the server's own `log.xml` lets the
-  sign-in lines through. `SessionIdLogTest`, in `logicaldoc-webapp`, checks the same naming in the Classic Interface's
+  sign-in lines through. `SessionIdLogTest`, in `logicaldoc-webapp`, checks the same naming in the GWT services'
   sign-out and the clean-up of a session's upload folder. `NormalEventsInfoTest`, in `logicaldoc-core`, checks that a
   folder's delete and a file with no parser of its own, which is read through its PDF conversion, are logged as info,
   with nothing at warn or above, that a sign-in as another account is logged as info when it's allowed and as a
@@ -653,7 +653,7 @@ CI's runners have no S3 service, and the test shards don't run Docker, so storag
 
 | Layer | Where | What it proves |
 |---|---|---|
-| `MemoryBackend`, and `LocalBackend` under `target/` | most of the module's tests | `HealdanStorage`, the mover, held deletes, the read cache, Store tracking and the Storage tab's server side. `MemoryBackend` keeps bytes in a map and takes faults on demand: a refused call, a failure after so many bytes, an outage, a slow call. `MemoryBackend.s3Like` behaves as a bucket does: a staged copy is at its key at once, and a hold sends nothing. `GatedBackend` wraps another and holds its calls at a gate, so a test acts at a known point of a transfer without sleeping. `LocalBackend` writes real files: the marker, `.held`, syncs and renames, and encryption at rest |
+| `MemoryBackend`, and `LocalBackend` under `target/` | most of the module's tests | `HealdanStorage`, the mover, held deletes, the read cache, Store tracking and `StorageAdmin`. `MemoryBackend` keeps bytes in a map and takes faults on demand: a refused call, a failure after so many bytes, an outage, a slow call. `MemoryBackend.s3Like` behaves as a bucket does: a staged copy is at its key at once, and a hold sends nothing. `GatedBackend` wraps another and holds its calls at a gate, so a test acts at a known point of a transfer without sleeping. `LocalBackend` writes real files: the marker, `.held`, syncs and renames, and encryption at rest |
 | `FakeS3`, an S3 server inside the test (below) | `S3BackendTest` | the S3 client's requests as they leave Healdan, and its answers to every failure |
 | Garage, a real S3 server | the smoke test's step 5f (see [The Stand-In S3 Server](#the-stand-in-s3-server)) | the whole flow through the image: uploads, moves, reads, an outage and a restart |
 
@@ -668,7 +668,7 @@ rather than purge it, and a hold whose row can't be written. `TinkClasspathTest`
 
 `StorageAdministrationImplTest` checks the storage port the Admin app reads and changes storage through (see
 [How Healdan Extends LogicalDOC](../how-healdan-extends-logicaldoc/#healdans-code)): that `healdan-core` finds one by
-type, and that it answers what the Storage tab's overview does, field for field, with no secret in it. Through the
+type, and that it answers what `StorageAdmin`'s overview does, field for field, with no secret in it. Through the
 port, it adds, tests, saves and removes a local backend, renames Original and is refused its removal, shows,
 confirms and enters an encrypted one's recovery key, switches a Store with its count first, retries stuck files, a
 Store's and those with no Store, and saves the settings within their limits, checking each record exactly, and that
@@ -716,8 +716,7 @@ uploads in parts (create, upload a part, complete, abort).
 ### The Web Module's Tests
 
 `healdan-web`'s Java tests check the servlets that send the apps, against small fixture builds under
-`src/test/resources/healdan/app/`, one for each app, and the gate that closes the Classic Interface to everyone
-outside `admin`. Run them with `-Dhealdan.web.skip=true`, which leaves the Node
+`src/test/resources/healdan/app/`, one for each app. Run them with `-Dhealdan.web.skip=true`, which leaves the Node
 build out (see [Building from Source](../building-from-source/#commands)).
 
 - **`AppServletTest`** drives `AppServlet` through Spring's servlet mocks, with no database: the files and their
@@ -736,7 +735,8 @@ build out (see [Building from Source](../building-from-source/#commands)).
   again with the return path kept, and a server built without the apps.
 - **`SiteFilesServletTest`** needs no database: `/favicon.ico` and `/robots.txt` answer `200` with the files' bytes
   and content types, kept a day, `HEAD` with no body, and any other method `405`. Which addresses are gone, and the
-  redirect from the Classic Interface's pages, is `healdan-core`'s `GoneServicesFilterTest`, address by address.
+  redirect from `/frontend.jsp`, `/mobile.jsp` and `/mobile/`, is `healdan-core`'s `GoneServicesFilterTest`, address by
+  address.
 - Like the API's tests, they take `healdan-core`'s test `context.properties`, which the build copies in, and
   `healdan-core`'s Spring scan finds the API's beans, so the module's test class path is `healdan-api`'s. The build
   sets `healdan.secretKey` under `target/`.
@@ -771,10 +771,10 @@ file, for a search that finds them all.
 The scripts call Healdan's own API, never LogicalDOC's REST service. Those that sign in as `admin` open a web session
 as the sign-in page does, with `POST /api/v1/session`, through `docker/tests/lib/api-session.sh`, which keeps the
 session in a cookie jar and gives them `api_sign_in`, `api_get`, `api_post_json`, `api_upload` (a file filed with
-`POST /api/v1/documents`, its doc # back), `api_search` and `api_sign_out`. The same jar opens LogicalDOC's own
-servlets the scripts still read: `/download`. What the API
-doesn't give, such as LogicalDOC's id of a document or a folder outside the Stores, or a history date's milliseconds,
-which the API's dates leave out, the scripts read from the database. Only `docker/tests/move-fixture/make.sh` calls REST, as it drives the last MariaDB release, which has it:
+`POST /api/v1/documents`, its doc # back), `api_search` and `api_sign_out`. The same jar opens the one LogicalDOC
+servlet the scripts still read: `/download`. What the API doesn't give, such as LogicalDOC's id of a document or a
+folder outside the Stores, or a history date's milliseconds, which the API's dates leave out, the scripts read from
+the database. Only `docker/tests/move-fixture/make.sh` calls REST, as it drives the last MariaDB release, which has it:
 Healdan's own image answers every address under `/services` `404`, which `test-api.sh` checks.
 
 ### Building Behind a Proxy That Re-Signs HTTPS
@@ -858,7 +858,7 @@ The smoke stack keeps a Store's files in a real S3 server, a throwaway Garage, a
   key and secret in `HEALDAN_SMOKE_S3_ENDPOINT`, `HEALDAN_SMOKE_S3_REGION`, `HEALDAN_SMOKE_S3_BUCKET`,
   `HEALDAN_SMOKE_S3_ACCESS_KEY` and `HEALDAN_SMOKE_S3_SECRET`. With them, and the smoke overlay's
   `HEALDAN_SMOKE_FIXTURE=true`, the `smoke-storage` setup step adds the encrypted S3 backend `Smoke Garage`, with the
-  prefix `healdan/`, through the same add the Storage tab uses, and confirms its recovery key. It then makes the
+  prefix `healdan/`, through the same add the Admin app's Backends uses, and confirms its recovery key. It then makes the
   Store `Smoke Cloud` on it, readable by Everyone as `Smoke` is, with matters 1.2 and 1.3, and sets
   `storage.sweepSeconds` and `storage.retestSeconds`, which have no screen, to 5, so the checks wait seconds, not
   minutes. Production never sets these variables.
@@ -1249,19 +1249,18 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
   - `admin-access.spec.ts` checks the way into the Admin app (Admin app spec §6.1, §6.2 and §6.4). It follows
     `/admin/?x=1` signed out, signs in as the smoke stack's `admin` (`ADMIN_PASSWORD`) and checks it comes back to that
     address, with the Dashboard; reads the build's entry script from that page, under `/admin/assets/`, and checks
-    the administrator gets it with `Cache-Control: private`; finds **Admin** just above **Classic Interface** in
-    `admin`'s person menu in the User app, which opens the Dashboard, and not in `webuser`'s; finds **Open Healdan**
-    just above **Classic Interface** in `admin`'s person menu in the Admin app, which opens the User app; checks that
+    the administrator gets it with `Cache-Control: private`; finds **Admin** just before **Sign Out** in `admin`'s
+    person menu in the User app, which opens the Dashboard, and not in `webuser`'s; finds **Open Healdan** in `admin`'s
+    person menu in the Admin app, which opens the User app; checks that
     `webuser` gets `403` at `/admin/` and the no-access page, with **Open Healdan** to `/app/`, passing axe, and for
     the real script, asked with `webuser`'s own session (`page.request`), a `403`, `no-store`, without the file's
     bytes; and that a request for it with no session isn't `200`, and holds none of its bytes either. It changes
     nothing on the stack.
-  - `classic-block.spec.ts` checks the Classic Interface's block (user app gaps spec §10) from both sides. `webuser`,
-    who isn't an administrator, has no **Classic Interface** in the person menu, is sent from `/frontend.jsp` to the
-    User app, and gets a `403` with `Cache-Control: no-store` for a data servlet and a GWT service, asked with the
-    page's own session. The stack's `admin` has **Classic Interface** in the menu, the Classic Interface loads, and
-    its **Open in Healdan** comes back to the User app. It only signs in and reads, so it depends on nothing an earlier
-    step left. It's the one place a browser spec goes to the Classic Interface, and it goes there as `admin`.
+  - `classic-gone.spec.ts` checks the Classic Interface is gone (its removal spec §5.1 to §5.3), for the stack's
+    `admin`: neither app's person menu has it, `/frontend.jsp` lands in the User app, a data servlet and a GWT service
+    answer `404` with `Cache-Control: no-store`, asked with the page's own session, and an old link at
+    `/frontend.jsp` still opens its document in the User app. The document is the run's own, filed through the API,
+    so it depends on nothing an earlier step left.
   - `admin-matters.spec.ts` takes a matter from nothing to the User app (Admin app spec §17.1). As `admin`, with names
     of its own run, it makes a Store that Everyone can see, a workspace template with a folder and a restricted
     subfolder, a client, and a matter from the template; edits the matter; and changes a folder's access in the
@@ -1527,8 +1526,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opens the document in the app); a refusal says "The username or password is wrong.", for a person of the run's own
     that the spec makes through the Admin API, so the throttle never blocks `webuser`; a temporary password (that
     person's, from the same call) asks for a new one and signs in; Sign Out
-    shows "You've signed out."; and the Classic Interface's `frontend.jsp`, followed signed out, comes to the page.
-    Where a signed-in person lands from it is `classic-block.spec.ts`'s. The smoke stack
+    shows "You've signed out."; and `/frontend.jsp`, followed signed out, comes to the page, and lands the stack's
+    `admin` in the app. The smoke stack
     sets no public address and has no mail server, so **Forgot Your Password?** isn't drawn there, its address `/signin/forgot` opened by hand says "Contact an
     administrator to reset your password.", and the reset's
     steps are covered by the Java tests (`PasswordResetResourceTest`, `PasswordResetsTest`), the app's Vitest tests
