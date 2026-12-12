@@ -511,9 +511,21 @@ public class DashboardServiceTest extends AbstractHealdanTestCase {
 		assertEquals(List.of(), portOff.unchecked());
 		assertEquals(HealthTile.OFF, tile(portOff, HealthTile.STORAGE_BACKENDS).status());
 		assertNull(tile(portOff, HealthTile.DISK).link());
-		// And the item of a disk that's low
+		// And the item of a disk that's low: no link, as the Admin app has no screen for CE's storage, so it says in words
+		// what to do (the Classic Interface's removal spec section 5.3)
 		spaces.put("store.1.dir", new Space("repository disk", 1000, 100));
-		assertNull(item(read(), AttentionItem.DISK_LOW).link());
+		AttentionItem low = item(read(), AttentionItem.DISK_LOW);
+		assertNull(low.link());
+		assertEquals("Repository 90% full. Free space on that disk, or give the server a larger one.", low.detail());
+		// Two disks low say it of both
+		spaces.put("index.dir", new Space("index disk", 1000, 50));
+		AttentionItem both = item(read(), AttentionItem.DISK_LOW);
+		assertEquals(2, both.count());
+		assertEquals("Repository 90% full; index 95% full. Free space on those disks, or give the server larger ones.",
+				both.detail());
+		// The tile keeps its own line, the bytes used
+		String tileLine = tile(read(), HealthTile.DISK).detail();
+		assertFalse(tileLine, tileLine.contains("Free space"));
 	}
 
 	@Test

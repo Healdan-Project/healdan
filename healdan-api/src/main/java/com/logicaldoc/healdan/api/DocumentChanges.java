@@ -168,7 +168,7 @@ final class DocumentChanges {
 					throw ApiProblem.forbidden("You may not delete document #%d.".formatted(docNumber));
 				refuseChange(document, caller, docNumber);
 
-				// A checked-out document isn't deleted, whoever holds it: it's released first
+				// A checked-out document isn't deleted, whoever holds it: release it first
 				HoldView hold = ApiViews.hold(document);
 				if (hold != null && "checkout".equals(hold.kind()))
 					throw CheckoutResource.conflict(document, hold, docNumber, user);

@@ -118,12 +118,14 @@ describe('Needs Attention', () => {
   })
 
   // A full disk while storage backends are off: the Admin app has no screen for CE's storage, so the server gives no link
+  const DISK_DETAIL = 'Repository 91% full. Free space on that disk, or give the server a larger one.'
   it('draws a row the server gives no link without one', async () => {
-    const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [{ code: 'disk-low', count: 1, detail: 'Repository 91% full', link: null }] } })
+    const { view } = await renderApp('/', { 'GET /v1/admin/dashboard': { ...dashboard, attention: [{ code: 'disk-low', count: 1, detail: DISK_DETAIL, link: null }] } })
     const box = await region('Needs Attention')
     const item = (await within(box).findAllByRole('listitem'))[0]!
     expect(marked(item, 'message').textContent).toBe('1 disk is more than 85% full')
-    expect(marked(item, 'detail').textContent).toBe('Repository 91% full')
+    // The server's line says what to do, as there's no screen to go to
+    expect(marked(item, 'detail').textContent).toBe(DISK_DETAIL)
     expect(within(item).queryByRole('link')).toBeNull()
     await expectNoAxeViolations(view.container)
   })

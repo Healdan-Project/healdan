@@ -86,7 +86,8 @@ import com.logicaldoc.util.spring.Context;
  * twice. A job switched off is neither.</li>
  * <li><b>Disks</b> ({@code disk-low}, the Disk tile): the volumes of the repository ({@code store.1.dir}), the index
  * ({@code index.dir}) and the logs ({@code conf.logdir}), each once, and one more than {@value #DISK_LOW_PERCENT}%
- * used, of its total, is low. Used is the total less what the server can still write.</li>
+ * used, of its total, is low. Used is the total less what the server can still write. Where storage backends are off,
+ * the item has no link and its line ends with what to do ({@link #FREE_A_DISK}).</li>
  * <li><b>The tiles</b>: the Server's time up from the JVM and Healdan's version from CE's {@code product.release},
  * which {@code SystemInfo} reports (without its host name lookup); the Database's product and version from JDBC and
  * its size by its own query (PostgreSQL's {@code pg_database_size}, MariaDB's tables of the connection's catalog);
@@ -122,6 +123,16 @@ public class DashboardService {
 
 	/** A disk more used than this, in percent of its total, is low */
 	public static final int DISK_LOW_PERCENT = 85;
+
+	/**
+	 * What to do about a low disk, after its line, where the item has no screen to link to: storage backends are off,
+	 * so no Store can be given another backend, and the Admin app has no screen for CE's storage (the Classic
+	 * Interface's removal spec section 5.3)
+	 */
+	static final String FREE_A_DISK = "Free space on that disk, or give the server a larger one.";
+
+	/** {@link #FREE_A_DISK}, for more than one disk */
+	static final String FREE_DISKS = "Free space on those disks, or give the server larger ones.";
 
 	/** CE's {@code store} with Healdan's storage backends ({@code healdan-storage}'s {@code HealdanStorage}) */
 	static final String HEALDAN_STORAGE = "com.logicaldoc.healdan.storage.HealdanStorage";
@@ -420,7 +431,7 @@ public class DashboardService {
 				unchecked);
 		attend(AttentionItem.JOB_OVERDUE, Screen.BACKGROUND_JOBS, jobsNow, all -> named(overdue(all, now)),
 				attention, unchecked);
-		attend(AttentionItem.DISK_LOW, disk, volumesNow, DashboardService::disksLow, attention, unchecked);
+		attend(AttentionItem.DISK_LOW, disk, volumesNow, all -> disksLow(all, disk == null), attention, unchecked);
 		attend(AttentionItem.SENT_EMAIL_NOT_KEPT, Screen.EMAIL, sentNow, DashboardService::sentNotKept, attention,
 				unchecked);
 
@@ -794,12 +805,18 @@ public class DashboardService {
 		return found(jobs.size(), Words.list(jobs.stream().map(JobView::label).toList()));
 	}
 
-	private static Found disksLow(List<Volume> all) {
+	/**
+	 * @param noScreen whether the item has no screen to link to (storage backends off), so its line says what to do
+	 */
+	private static Found disksLow(List<Volume> all, boolean noScreen) {
 		List<String> low = new ArrayList<>();
 		for (Volume volume : all)
 			if (volume.low())
 				low.add(roles(volume) + " " + volume.percent() + "% full");
-		return found(low.size(), Words.capitalised(String.join("; ", low)));
+		String detail = Words.capitalised(String.join("; ", low));
+		if (noScreen && !low.isEmpty())
+			detail += low.size() == 1 ? ". " + FREE_A_DISK : ". " + FREE_DISKS;
+		return found(low.size(), detail);
 	}
 
 	/** @return what the server keeps on the volume, as {@code repository and logs} */

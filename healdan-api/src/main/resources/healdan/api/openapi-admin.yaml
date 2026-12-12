@@ -5376,9 +5376,9 @@ paths:
           client and matter change made elsewhere, with the fields it
           changed (`changes`); and each showing and entering of a storage
           backend's recovery key. One made through this app is one row, the
-          administration record's; one made in LogicalDOC's own Storage tab,
-          before this app had its screen, is listed from that tab's own
-          record.
+          administration record's; one made in the Storage tab Healdan had
+          in LogicalDOC's old interface, before this app had its screen, is
+          listed from that tab's own record.
 
         The filters all apply together:
 
@@ -8765,7 +8765,9 @@ components:
           description: |
             Where it's fixed: the Admin app's address of that screen, such as
             `/admin/search-index`. Null where the Admin app has no screen for
-            it: a full disk while storage backends are off.
+            it: a full disk while storage backends are off, whose `detail`
+            then ends with what to do, such as "Free space on that disk, or
+            give the server a larger one."
           examples: [/admin/search-index]
     HealthTile:
       type: object
