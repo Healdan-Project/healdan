@@ -30,7 +30,7 @@ weight: 4
 
 `build` is the last of several jobs, so that the tests can run side by side:
 
-1. **`checks`** runs the icon, doc-link, hosts, Maven repository, database driver and web licence checks, reads the JDK from
+1. **`checks`** runs the icon, doc-link, hosts, Maven repository, database driver, web licence and GUI import checks, reads the JDK from
    the `Dockerfile`, and plans the test shards with `.github/scripts/test-shards.py`.
 2. **`Tests (1 of N)` … `Tests (N of N)`** each compile every module except the WAR, without the GWT compile, the
    javadoc or the plugin zips (the Docker build makes all of those), then run their share of the tests. They skip
