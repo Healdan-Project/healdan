@@ -42,6 +42,9 @@ screen's panels, which that menu's holders reach. (call)
 | same | `saveGroup` and `removeFromGroup` check Access Control | §1, groups |
 | `logicaldoc-webapp/src/main/java/com/logicaldoc/web/service/LoginServiceImpl.java` | `changePassword` ends in `changePasswordAtSignIn` | §1, the sign-in page |
 
+All four were reverted, with the tests below, when `logicaldoc-webapp` returned to upstream's, as the screens they
+served are gone (`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2).
+
 ## 3. Tests
 
 `SecurityServiceImplAuthorizationTest` and `LoginServiceImplTest`, both already in CI's `UPSTREAM_TESTS`, cover the

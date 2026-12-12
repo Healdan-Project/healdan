@@ -67,8 +67,7 @@ public class LoginServiceImpl extends RemoteServiceServlet implements LoginServi
                 throw new ServerException("error");
             }
 
-            // Healdan: as sign-in works it out, so a password that expired by age counts
-            if (!UserDAO.get().isPasswordExpired(user.getUsername())) {
+            if (!user.isPasswordExpired()) {
                 log.warn("User {} tried to change the password but it was not expired", userId);
                 throw new ServerException("error");
             }
@@ -77,8 +76,7 @@ public class LoginServiceImpl extends RemoteServiceServlet implements LoginServi
         }
 
         SecurityServiceImpl ser = new SecurityServiceImpl();
-        // Healdan: the RPC needs a session, which this page's caller can't have yet
-        return ser.changePasswordAtSignIn(userId, oldPassword, newPassword);
+        return ser.changePassword(userId, userId, oldPassword, newPassword, false);
     }
 
     @Override

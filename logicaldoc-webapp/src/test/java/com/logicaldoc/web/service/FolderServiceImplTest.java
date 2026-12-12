@@ -2,12 +2,10 @@ package com.logicaldoc.web.service;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -20,18 +18,13 @@ import java.util.Map;
 import org.junit.Before;
 import org.junit.Test;
 
-import com.logicaldoc.core.HealdanHooks;
-import com.logicaldoc.core.HealdanVetoException;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
-import com.logicaldoc.core.document.FolderAccessControlEntry;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
-import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.Permission;
-import com.logicaldoc.gui.common.client.AccessDeniedException;
 import com.logicaldoc.gui.common.client.ServerException;
 import com.logicaldoc.gui.common.client.beans.GUIAccessControlEntry;
 import com.logicaldoc.gui.common.client.beans.GUIAttribute;
@@ -408,78 +401,6 @@ public class FolderServiceImplTest extends AbstractWPTestCase {
     }
 
     @Test
-    public void testCreateNeedsAddPermission() throws ServerException, PersistenceException {
-        // author can add in folder6 but not in the root
-        prepareSession("author", "admin");
-
-        GUIFolder folder = new GUIFolder();
-        folder.setName("NotAllowed");
-        folder.setParentId(5L);
-        assertThrows(AccessDeniedException.class, () -> testSubject.create(folder, true));
-        assertTrue(folderDao.findByName("NotAllowed", 1L).isEmpty());
-
-        folder.setName("Allowed");
-        folder.setParentId(6L);
-        assertNotNull(testSubject.create(folder, true));
-    }
-
-    @Test
-    public void testCreateInAliasNeedsAddPermissionOnTarget() throws ServerException, PersistenceException {
-        // An alias in folder6, where author can add, of a folder where author
-        // can't
-        Folder alias = folderDao.createAlias(6L, 1200L, null);
-
-        prepareSession("author", "admin");
-        GUIFolder folder = new GUIFolder();
-        folder.setName("NotAllowed");
-        folder.setParentId(alias.getId());
-        assertThrows(AccessDeniedException.class, () -> testSubject.create(folder, true));
-        assertTrue(folderDao.findByName("NotAllowed", 1L).isEmpty());
-    }
-
-    @Test
-    public void testCreateWorkspaceNeedsAdmin() throws ServerException, PersistenceException {
-        prepareSession("author", "admin");
-
-        GUIFolder workspace = new GUIFolder();
-        workspace.setName("NotAllowed");
-        workspace.setType(Folder.TYPE_WORKSPACE);
-        assertThrows(AccessDeniedException.class, () -> testSubject.create(workspace, false));
-        assertTrue(folderDao.findByName("NotAllowed", 1L).isEmpty());
-    }
-
-    @Test
-    public void testCreateAliasNeedsAddPermissionOnParent() throws ServerException, PersistenceException {
-        // author can read folder6 but can't add in the root
-        prepareSession("author", "admin");
-
-        assertThrows(AccessDeniedException.class, () -> testSubject.createAlias(5L, 6L));
-        assertEquals(1, folderDao.findByNameAndParentId("folder6", 5L).size());
-    }
-
-    @Test
-    public void testCreateAliasNeedsReadPermissionOnTarget() throws ServerException, PersistenceException {
-        // author can add in folder6 but can't read folder1200
-        prepareSession("author", "admin");
-
-        assertThrows(AccessDeniedException.class, () -> testSubject.createAlias(6L, 1200L));
-        assertTrue(folderDao.findByNameAndParentId("test", 6L).isEmpty());
-    }
-
-    @Test
-    public void testCreateAliasWithPermissions() throws ServerException, PersistenceException {
-        // A folder author can read, as it takes folder6's security
-        Folder subfolder = new Folder();
-        subfolder.setName("Readable");
-        subfolder.setTenantId(1L);
-        subfolder = folderDao.create(folderDao.findById(6L), subfolder, true, null);
-
-        prepareSession("author", "admin");
-        GUIFolder alias = testSubject.createAlias(6L, subfolder.getId());
-        assertEquals(subfolder.getId(), alias.getFoldRef().longValue());
-    }
-
-    @Test
     public void testMoveFolderSimple() throws Exception {
         Folder docsFolder = folderDao.findById(Folder.ROOTID);
         Folder folderA = folderDao.create(docsFolder, new Folder("folderA"), true, null);
@@ -595,185 +516,5 @@ public class FolderServiceImplTest extends AbstractWPTestCase {
         Folder folder = folderDao.findById(8L, true);
         assertNotNull(folder);
         assertEquals(1200L, folder.getParentId());
-    }
-
-    @Test
-    public void testSaveACLNeedsSecurity() throws Exception {
-        GUIFolder folder = testSubject.getFolder(6, true, true, true);
-        int aclBefore = folder.getAccessControlList().size();
-        folder.getAccessControlList().add(new GUIAccessControlEntry(10L, Permission.READ.name()));
-
-        // author can rename and delete in folder6, but not change its security
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.saveACL(folder, false));
-        assertThrows(AccessDeniedException.class, () -> testSubject.saveACL(folder, true));
-        assertEquals(aclBefore, folderDao.findById(6L, true).getAccessControlList().size());
-
-        grantSecurityToAuthors(6L);
-        testSubject.saveACL(folder, false);
-        assertEquals(aclBefore + 1, folderDao.findById(6L, true).getAccessControlList().size());
-    }
-
-    @Test
-    public void testInheritACLNeedsSecurity() throws Exception {
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.inheritACL(6L, 5L));
-        assertNull(folderDao.findById(6L).getSecurityRef());
-
-        grantSecurityToAuthors(6L);
-        testSubject.inheritACL(6L, 5L);
-        assertEquals(Long.valueOf(5L), folderDao.findById(6L).getSecurityRef());
-    }
-
-    @Test
-    public void testRenameNeedsRename() throws Exception {
-        // author has no permission at all on folder1200, and RENAME on folder6
-        prepareSession("author", "admin");
-        assertThrows(AccessDeniedException.class, () -> testSubject.rename(1200L, "renamed"));
-        assertEquals("test", folderDao.findById(1200L).getName());
-
-        testSubject.rename(6L, "renamed");
-        assertEquals("renamed", folderDao.findById(6L).getName());
-    }
-
-    @Test
-    public void testSaveRenameNeedsRename() throws Exception {
-        GUIFolder test = testSubject.getFolder(1200, true, true, true);
-        GUIFolder folder6 = testSubject.getFolder(6, true, true, true);
-
-        prepareSession("author", "admin");
-        test.setName("renamed");
-        assertThrows(AccessDeniedException.class, () -> testSubject.save(test));
-        assertEquals("test", folderDao.findById(1200L).getName());
-
-        folder6.setName("renamed");
-        testSubject.save(folder6);
-        assertEquals("renamed", folderDao.findById(6L).getName());
-    }
-
-    @Test
-    public void testApplyRightsReportsARefusal() throws Exception {
-        GUIFolder folder = testSubject.getFolder(6, false, false, false);
-        HealdanHooks previous = HealdanHooks.get();
-        HealdanHooks.register(new HealdanHooks() {
-            @Override
-            public void beforeApplySecurityToTree(long rootId, FolderHistory transaction)
-                    throws PersistenceException {
-                throw new HealdanVetoException("Not these subfolders.");
-            }
-        });
-        try {
-            ServerException e = assertThrows(ServerException.class, () -> testSubject.saveACL(folder, true));
-            assertEquals("Not these subfolders.", e.getMessage());
-        } finally {
-            HealdanHooks.register(previous);
-        }
-    }
-
-    @Test
-    public void testSaveNeedsWrite() throws Exception {
-        // author can read folder1200 but not write it, and can write folder6
-        readOnlyForAuthor(1200L);
-        GUIFolder test = testSubject.getFolder(1200, true, true, true);
-        GUIFolder folder6 = testSubject.getFolder(6, true, true, true);
-
-        prepareSession("author", "admin");
-        test.setDescription("overwritten");
-        test.addTag("overwritten");
-        assertThrows(AccessDeniedException.class, () -> testSubject.save(test));
-        assertNull(folderDao.findById(1200L).getDescription());
-        assertTrue(folderDao.findTags(1200L).isEmpty());
-
-        folder6.setDescription("written");
-        testSubject.save(folder6);
-        assertEquals("written", folderDao.findById(6L).getDescription());
-    }
-
-    @Test
-    public void testSaveNeedsWriteOnTheFolderAnAliasPointsTo() throws Exception {
-        // CE writes everything but the name, position and colour to the folder an alias points to
-        readOnlyForAuthor(1200L);
-        Folder alias = folderDao.createAlias(6L, 1200L, null);
-        // The alias gets its own ACL, which lets author write it but not the folder it points to
-        alias = folderDao.findById(alias.getId(), true);
-        alias.setSecurityRef(null);
-        FolderAccessControlEntry ace = new FolderAccessControlEntry();
-        ace.setGroupId(-4L);
-        ace.setRead(true);
-        ace.setWrite(true);
-        alias.addAccessControlEntry(ace);
-        folderDao.store(alias);
-        GUIFolder guiAlias = testSubject.getFolder(alias.getId(), true, true, true);
-
-        prepareSession("author", "admin");
-        guiAlias.setDescription("overwritten");
-        assertThrows(AccessDeniedException.class, () -> testSubject.save(guiAlias));
-        // Sent without its foldRef, it is still saved as the alias it is
-        guiAlias.setFoldRef(null);
-        assertThrows(AccessDeniedException.class, () -> testSubject.save(guiAlias));
-        assertNull(folderDao.findById(1200L).getDescription());
-        assertNull(folderDao.findById(alias.getId()).getDescription());
-    }
-
-    @Test
-    public void testSaveIgnoresAFoldRefTheClientAdds() throws Exception {
-        // A real folder's save writes to that folder, whatever foldRef the client sends
-        readOnlyForAuthor(1200L);
-        GUIFolder folder6 = testSubject.getFolder(6, true, true, true);
-
-        prepareSession("author", "admin");
-        folder6.setFoldRef(1200L);
-        folder6.setDescription("written");
-        testSubject.save(folder6);
-        assertEquals("written", folderDao.findById(6L).getDescription());
-        assertNull(folderDao.findById(1200L).getDescription());
-    }
-
-    @Test
-    public void testSaveNeedsStoreToChangeTheStorage() throws Exception {
-        // author can write folder6, but has no STORE on it; the stores load with the folder
-        GUIFolder folder6 = testSubject.getFolder(6, true, true, true);
-        Integer store = folderDao.findById(6L, true).getStore();
-        assertNotEquals(Integer.valueOf(2), store);
-
-        prepareSession("author", "admin");
-        folder6.setStore(2);
-        assertThrows(AccessDeniedException.class, () -> testSubject.save(folder6));
-        assertEquals(store, folderDao.findById(6L, true).getStore());
-
-        // Saved with the storage it has, it needs no STORE
-        folder6.setStore(store);
-        folder6.setDescription("written");
-        testSubject.save(folder6);
-        assertEquals("written", folderDao.findById(6L).getDescription());
-
-        prepareSession("admin", "admin");
-        folder6.setStore(2);
-        testSubject.save(folder6);
-        assertEquals(Integer.valueOf(2), folderDao.findById(6L, true).getStore());
-    }
-
-    /**
-     * Gives the author group SECURITY on the folder, besides what it has
-     */
-    private void grantSecurityToAuthors(long folderId) throws PersistenceException {
-        Folder folder = folderDao.findById(folderId, true);
-        FolderAccessControlEntry authors = folder.getAccessControlList().stream().filter(ace -> ace.getGroupId() == 2L)
-                .findFirst().orElseThrow();
-        FolderAccessControlEntry granted = new FolderAccessControlEntry(authors);
-        granted.setSecurity(true);
-        folder.getAccessControlList().remove(authors);
-        folder.getAccessControlList().add(granted);
-        folderDao.store(folder);
-    }
-
-    /** Gives the author's own group READ, and nothing else, on a folder */
-    private void readOnlyForAuthor(long folderId) throws PersistenceException {
-        Folder folder = folderDao.findById(folderId, true);
-        FolderAccessControlEntry ace = new FolderAccessControlEntry();
-        ace.setGroupId(-4L);
-        ace.setRead(true);
-        folder.addAccessControlEntry(ace);
-        folderDao.store(folder);
     }
 }

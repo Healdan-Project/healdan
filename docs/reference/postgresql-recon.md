@@ -234,8 +234,8 @@ Comparing the two schemas column by column (`information_schema.columns` on each
     admins' tag search misses tags that contain one.
   - An upstream sync has since brought `TemplateServiceImpl.importFromFile` (`:665`), which selects `lower(A.ld_id)`
     from a `bigint` column. MariaDB converts it, and PostgreSQL refuses it: `function lower(bigint) does not exist`
-    (run). `importTemplate` calls `HealdanImports.refuse()` first (`TemplateServiceImpl.java:627`), so nothing reaches
-    it today.
+    (run). `importTemplate` called `HealdanImports.refuse()` first (`TemplateServiceImpl.java:627`), and since the
+    Classic Interface's removal the service is unmapped (`/frontend/*` answers `404`), so nothing reaches it.
 
 ### 2.5 Booleans: the First Blocker
 

@@ -45,8 +45,6 @@ public class DeletedDocsDataServlet extends AbstractDataServlet {
 		Long deleteUserId = StringUtils.isNotEmpty(request.getParameter("userId"))
 				? Long.parseLong(request.getParameter("userId"))
 				: null;
-		// Healdan: the report's menu, else only what the user deleted
-		deleteUserId = com.logicaldoc.web.service.HealdanRpcChecks.trashUser(session, com.logicaldoc.gui.common.client.Menu.DELETED_DOCS, deleteUserId);
 
 		response.setContentType("text/xml");
 		response.setCharacterEncoding("UTF-8");
@@ -73,9 +71,8 @@ public class DeletedDocsDataServlet extends AbstractDataServlet {
 
 		query.append(" order by A.ld_creation desc ");
 
-		// Healdan: at debug, as the Errors screen counted each opening of the report as a fault
-		if (log.isDebugEnabled())
-			log.debug(query.toString());
+		if (log.isErrorEnabled())
+			log.error(query.toString());
 
 		List<Document> records = docDao.query(query.toString(), new RowMapper<Document>() {
 			public Document mapRow(ResultSet rs, int rowNum) throws SQLException {

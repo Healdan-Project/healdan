@@ -232,9 +232,10 @@ public interface HealdanHooks {
     }
 
     /**
-     * Called first in {@code DocumentServiceImpl.bulkUpdate}, before any
-     * document is changed, with the permission rows it will give each one: its
-     * loop logs a refusal and goes on
+     * Was called first in {@code DocumentServiceImpl.bulkUpdate}, before any
+     * document was changed, with the permission rows it would give each one.
+     * Nothing calls it since the Classic Interface's removal returned that
+     * service to upstream's.
      *
      * @param rows the rows, as {@code saveACL} makes them
      *
@@ -296,9 +297,11 @@ public interface HealdanHooks {
     }
 
     /**
-     * Called by the Classic Interface's Delete from the Trash, after its own
-     * checks, before it changes any row: Healdan's removal of the listed rows
-     * (and, for a folder, what its item took with it) to Removed.
+     * Was called by the Classic Interface's Delete from the Trash, after its
+     * own checks, before it changed any row: Healdan's removal of the listed
+     * rows (and, for a folder, what its item took with it) to Removed. Nothing
+     * calls it since the Classic Interface's removal; the API's Trash calls
+     * Healdan's removal itself.
      *
      * @param table {@code ld_document} or {@code ld_folder}
      * @param ids the rows the person chose
@@ -314,7 +317,8 @@ public interface HealdanHooks {
     }
 
     /**
-     * Called by the Classic Interface's Empty Trash, before it changes any row
+     * Was called by the Classic Interface's Empty Trash, before it changed any
+     * row. Nothing calls it since the Classic Interface's removal.
      *
      * @param user whose trash is emptied
      *

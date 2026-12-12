@@ -30,6 +30,8 @@ unchanged.
 |---|---|---|
 | `logicaldoc-webapp/src/main/java/com/logicaldoc/web/service/LoginServiceImpl.java` | `changePassword` asks `UserDAO.isPasswordExpired(username)` instead of reading the stored flag, marked `Healdan:` | A password that expired by age can be changed on the sign-in page, as sign-in asks for |
 
+Reverted, with `LoginServiceImplTest`, when `logicaldoc-webapp` returned to upstream's, as the GWT sign-in page is gone (`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2).
+
 ## 3. Tests
 
 `LoginServiceImplTest` (in `UPSTREAM_TESTS`) calls the service as the sign-in page does, with no session:

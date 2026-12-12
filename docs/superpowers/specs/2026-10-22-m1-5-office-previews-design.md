@@ -237,6 +237,8 @@ One: the `ConvertPdf` hook (§5.6). Everything else lives in `healdan-core`, the
 | `logicaldoc-webapp/.../web/ConvertPdf.java` (~118–128) | a non-PDF version with a real converter is converted, passing the `Version`, and its `conversion.pdf` served, instead of refused (§5.6) | the preview page only loads `/convertpdf`, and `ConvertPdf` never converts |
 | `logicaldoc-webapp/src/test/.../web/ConvertPdfTest.java` | `testFileTypeIsTheVersions` keeps its refusal for a type with no converter (`.txt`); new tests cover a type with a real converter (a stand-in converter, so the test needs no LibreOffice), and that a converter failure still serves the placeholder without caching it | covers the edit; the class is already in CI's `-Dtest` list |
 
+Both were reverted when `logicaldoc-webapp` returned to upstream's, as `/convertpdf` answers `404` (`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2).
+
 If the builder finds another upstream edit unavoidable, it gets listed here with its reason, as M1's §13 does, and covered by a test in CI's `-Dtest` list.
 
 ## 10. CE's PDF buttons stay hidden (owner)

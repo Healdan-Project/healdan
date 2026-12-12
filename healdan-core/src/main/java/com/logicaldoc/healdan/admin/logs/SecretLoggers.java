@@ -59,6 +59,10 @@ final class SecretLoggers {
 			// The id of a password reset's ticket and of a download link's, either of which opens what it names
 			new Secret("com.logicaldoc.web.PswRecovery", Level.INFO, "password reset tickets"),
 			new Secret("com.logicaldoc.web.TicketDownload", Level.INFO, "download link tickets"),
+			// The clean-up of a signed-in session's upload folder, at each HTTP session's end, logs the folder's
+			// path at Debug, and the folder is named by the session's id, which CE's servlets still take from the
+			// sid header or the ldoc-sid cookie while the CE session stays open
+			new Secret("com.logicaldoc.web.UploadServlet", Level.INFO, "session ids"),
 			// Spring Security's FilterChainProxy logs each request's line with its query string, "Securing ..." at
 			// Debug and "No security for ..." at Trace: a sid given as ?sid=, and the reset and download tickets
 			new Secret("org.springframework.security", Level.INFO, "request addresses with their tickets and sids"),

@@ -9,8 +9,6 @@ import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.logicaldoc.core.conversion.FormatConversionManager;
-import com.logicaldoc.core.conversion.NotAvailableConverter;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.document.Version;
@@ -103,32 +101,20 @@ public class ConvertPdf extends HttpServlet {
             if (document.isPasswordProtected() && !session.getUnprotectedDocs().containsKey(document.getId()))
                 throw new IOException("The document is protected by a password");
 
+            if (!document.getFileName().toLowerCase().endsWith(".pdf"))
+                throw new IOException("Unsupported format");
+
             String ver = document.getVersion();
             if (StringUtils.isNotEmpty(request.getParameter(VERSION)))
                 ver = request.getParameter(VERSION);
-            // A fileVersion asks for that file of this document, as the version dialog and the Versions tab do
-            Version version = StringUtils.isNotEmpty(request.getParameter("fileVersion"))
-                    ? versionDao.findByFileVersion(document.getId(), request.getParameter("fileVersion"))
-                    : versionDao.findByVersion(document.getId(), ver);
+            Version version = versionDao.findByVersion(document.getId(), ver);
 
             if (version == null)
                 throw new IOException("Document version not available");
 
-            // The file served is that version's, which may not be the current one's type
-            StoreResource.Builder resource = StoreResource.builder().docId(document.getId())
-                    .fileVersion(version.getFileVersion());
-            if (!version.getFileName().toLowerCase().endsWith(".pdf")) {
-                // Healdan: serve the conversion when a converter exists (M1.5 spec 5.6)
-                if (FormatConversionManager.get().getConverter(version.getFileName(),
-                        "preview.pdf") instanceof NotAvailableConverter)
-                    throw new IOException("Unsupported format");
-                FormatConversionManager.get().convertToPdf(version, version.getFileVersion(), session.getSid());
-                resource.suffixPdfConversion();
-            }
-
             // Download the already stored resource
             ServletUtil.downloadDocument(request, response, session.getSid(),
-                    resource.build(), null,
+                    StoreResource.builder().docId(document.getId()).fileVersion(version.getFileVersion()).build(), null,
                     user);
         } catch (Exception r) {
             log.error(r.getMessage(), r);

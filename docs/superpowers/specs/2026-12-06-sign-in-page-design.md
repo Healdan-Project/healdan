@@ -384,6 +384,8 @@ Security answers itself before any Healdan filter could refuse it (switching it 
 it follows whatever `j_successurl` it's sent once signed in); the GWT login module and its build, M4's hook in `LoginPanel` and
 `HealdanSignInButtons`, and the upstream edits to `LoginServiceImpl.changePassword` and
 `SecurityServiceImpl.changePasswordAtSignIn` (the aged-out password spec and #348). Removing them is GWT's retirement.
+(Done: the Classic Interface's removal took them all, the two upstream edits when `logicaldoc-webapp` returned to
+upstream's; `docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2.)
 
 ## 11. Security (calls)
 

@@ -91,6 +91,7 @@ import com.logicaldoc.util.security.PasswordCriteria;
 import com.logicaldoc.util.security.PasswordGenerator;
 import com.logicaldoc.util.security.PasswordValidator;
 import com.logicaldoc.util.spring.Context;
+import com.logicaldoc.util.sql.SqlUtil;
 import com.logicaldoc.web.UploadServlet;
 
 import jakarta.mail.MessagingException;
@@ -314,11 +315,8 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
                 return;
 
             FileUtils.forceDelete(UserUtil.getUserResource(session.getUserId(), "temp"));
-            // Healdan edit: named by its id's end
-            log.info("User {} logged out and closed session {}", session.getUsername(),
-                    Session.sidLabel(session.getSid()));
-            // Healdan: the user's own session, which needs no menu
-            killSession(session.getSid());
+            log.info("User {} logged out and closed session {}", session.getUsername(), session.getSid());
+            kill(session.getSid());
         } catch (InvalidSessionServerException | IOException e) {
             log.error(e.getMessage(), e);
         }
@@ -331,50 +329,21 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             String oldPassword,
             String newPassword,
             boolean notify) {
-        // Healdan: the requestor is who is signed in, never who the call names
-        Session session = SessionManager.get().getSession(getThreadLocalRequest());
-        if (session == null) {
-            log.warn("Refused to change the password of user {}: no session", userId);
-            return new GUIValue("1", null);
-        }
-        return changePassword(session.getUser(), userId, oldPassword, newPassword, notify);
-    }
-
-    /**
-     * Healdan: the sign-in page's change, for someone who can't sign in until
-     * their password has changed. {@link LoginServiceImpl} calls it once it
-     * has checked that the password has to change. It isn't part of
-     * {@link SecurityService}, so no RPC reaches it.
-     *
-     * @param userId the account
-     * @param oldPassword the account's current password
-     * @param newPassword the new password
-     *
-     * @return the same codes as the RPC
-     */
-    GUIValue changePasswordAtSignIn(long userId, String oldPassword, String newPassword) {
-        try {
-            User user = UserDAO.get().findById(userId);
-            if (user == null || StringUtils.isEmpty(oldPassword))
-                return new GUIValue("1", null);
-            return changePassword(user, userId, oldPassword, newPassword, false);
-        } catch (PersistenceException e) {
-            log.error(e.getMessage(), e);
-            return new GUIValue("1", null);
-        }
-    }
-
-    private GUIValue changePassword(
-            User requestor,
-            long userId,
-            String oldPassword,
-            String newPassword,
-            boolean notify) {
         try {
             UserDAO userDao = UserDAO.get();
             User user = userDao.findById(userId, true);
             if (user == null)
                 throw new ServerException(String.format("User %s not found", userId));
+
+            User requestor = null;
+
+            // Session may not exist in case the user is required to change the
+            // password at login screen
+            Session session = SessionManager.get().getSession(getThreadLocalRequest());
+            if (session != null)
+                requestor = session.getUser();
+            else
+                requestor = userDao.findById(requestorUserId, true);
 
             /*
              * A non admin user cannot change the password of other users
@@ -382,11 +351,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             if (requestor.getId() != userId && !MenuDAO.get().isReadAllowed(Menu.ACCESS_CONTROL, requestor.getId()))
                 throw new PermissionException(
                         String.format("User %s not allowed to change the password of user %s", requestor, user));
-
-            // Healdan: only Access control's Change password goes without the
-            // current password
-            if (oldPassword == null && !MenuDAO.get().isReadAllowed(Menu.ACCESS_CONTROL, requestor.getId()))
-                throw new ServerException("The current password is required");
 
             if (oldPassword != null && !Encrypter.encodeSHA256(oldPassword).equals(user.getPassword()))
                 throw new ServerException("Wrong old passord");
@@ -408,7 +372,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
              * as expired for security reasons, so the user will change it at
              * first login.
              */
-            user.setPasswordExpired(notify || requestor.getId() != userId);
+            user.setPasswordExpired(notify || requestorUserId == null || !requestorUserId.equals(userId));
 
             userDao.store(user, history);
             if (notify)
@@ -454,8 +418,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
         GroupDAO groupDao = GroupDAO.get();
         try {
             Group grp = groupDao.findById(groupId, true);
-            // Healdan: refuse before the members are taken out, not after
-            com.logicaldoc.core.HealdanHooks.get().beforeGroupDelete(grp);
             for (User user : userDao.initialize(grp.getUsers())) {
                 user.removeGroup(groupId);
                 userDao.store(user);
@@ -511,8 +473,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public GUIUser getUser(long userId) throws ServerException {
         Session session = validateSession();
-        // Healdan: the user's own, or Access control
-        HealdanRpcChecks.userRead(session, userId);
 
         UserDAO userDao = UserDAO.get();
 
@@ -553,8 +513,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
                 guiUser.setCertExpire(user.getCertExpire());
                 guiUser.setCertDN(user.getCertDN());
                 guiUser.setSecondFactor(user.getSecondFactor());
-                // Healdan: only the user's own key
-                guiUser.setKey(HealdanRpcChecks.readKey(session, user));
+                guiUser.setKey(user.getKey());
                 guiUser.setType(user.getType().ordinal());
                 guiUser.setDocsGrid(user.getDocsGrid());
                 guiUser.setHitsGrid(user.getHitsGrid());
@@ -650,8 +609,9 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public void removeFromGroup(long groupId, List<Long> userIds) throws ServerException {
-        // Healdan: Access control, whose Groups screen calls it
-        Session session = checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
+        Session session = checkMenu(getThreadLocalRequest(), Menu.ADMINISTRATION);
+
+        checkMenu(getThreadLocalRequest(), Menu.ADMINISTRATION);
 
         try {
             UserDAO userDao = UserDAO.get();
@@ -668,8 +628,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public GUIGroup saveGroup(GUIGroup group) throws ServerException {
-        // Healdan: Access control, whose Groups screen calls it
-        Session session = checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
+        Session session = checkMenu(getThreadLocalRequest(), Menu.ADMINISTRATION);
 
         try {
             GroupDAO groupDao = GroupDAO.get();
@@ -710,9 +669,9 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
         UserDAO userDao = UserDAO.get();
         boolean createNew = false;
 
-        // Healdan: Access control, whose Users screen is the only caller, for
-        // any account. Account > Profile saves through saveProfile
-        checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
+        // Disallow the editing of other users if you do not have access to
+        // the Security
+        disallowEditingOfOtherUsers(guiUser, session);
 
         try {
             User user = getOrCreateUser(guiUser);
@@ -753,8 +712,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             user.setSessionsQuota(guiUser.getSessionsQuota());
             user.setQuotaThreshold(guiUser.getQuotaThreshold());
             user.setSecondFactor(StringUtils.isEmpty(guiUser.getSecondFactor()) ? null : guiUser.getSecondFactor());
-            // Healdan: another user's key is never sent, so theirs is kept
-            user.setKey(HealdanRpcChecks.savedKey(session, guiUser, user));
+            user.setKey(guiUser.getKey());
             user.setType(guiUser.getType());
             user.setDocsGrid(guiUser.getDocsGrid());
             user.setHitsGrid(guiUser.getHitsGrid());
@@ -819,6 +777,12 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             throws MessagingException, AutomationException {
         if (createNew && guiUser.isNotifyCredentials())
             notifyAccount(user, user.getDecodedPassword());
+    }
+
+    private void disallowEditingOfOtherUsers(GUIUser guiUser, Session session)
+            throws InvalidSessionServerException, AccessDeniedException {
+        if (guiUser.getId() != session.getUserId() && getThreadLocalRequest() != null)
+            checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
     }
 
     private void setGroups(User user, GUIUser guiUser, UserHistory transaction) throws PersistenceException {
@@ -1047,13 +1011,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     }
 
     @Override
-    public void kill(String sid) throws ServerException {
-        // Healdan: the Sessions tab's menu, as the sessions data servlet's kill
-        checkMenu(getThreadLocalRequest(), Menu.ADMIN_SESSIONS);
-        killSession(sid);
-    }
-
-    private void killSession(String sid) {
+    public void kill(String sid) {
         // Kill the LogicalDOC session
         SessionManager.get().kill(sid);
 
@@ -1254,8 +1212,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public void deleteMenu(long menuId) throws ServerException {
         Session session = validateSession();
-        // Healdan: GUI settings for a custom action, else Access control
-        HealdanRpcChecks.menuDelete(session, menuId);
 
         MenuDAO dao = MenuDAO.get();
         try {
@@ -1272,8 +1228,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public void saveMenus(List<GUIMenu> menus, String locale) throws ServerException {
-        // Healdan: what saving each menu needs, every one before any is saved
-        HealdanRpcChecks.menuChanges(validateSession(), menus);
+        validateSession();
 
         for (GUIMenu guiMenu : menus)
             saveMenu(guiMenu, locale);
@@ -1282,8 +1237,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public GUIMenu saveMenu(GUIMenu guiMenu, String locale) throws ServerException {
         Session session = validateSession();
-        // Healdan: GUI settings for a custom action, else Access control
-        HealdanRpcChecks.menuChanges(session, List.of(guiMenu));
 
         MenuDAO dao = MenuDAO.get();
         try {
@@ -1343,8 +1296,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public GUIMenu getMenu(long menuId, String locale) throws ServerException {
         Session session = validateSession();
-        // Healdan: what changing the menu needs, or the right to run a custom action
-        HealdanRpcChecks.menuRead(session, menuId);
 
         try {
             Menu menu = MenuDAO.get().findById(menuId);
@@ -1427,12 +1378,12 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             query.append(", ld_usergroup B");
         query.append(" where A.ld_deleted = 0 and A.ld_type = %d".formatted(Type.DEFAULT.ordinal()));
         if (StringUtils.isNotEmpty(username))
-            query.append(" and A.ld_username like :username");
+            query.append(" and A.ld_username like '%%%s%%'".formatted(SqlUtil.doubleQuotes(username)));
         if (StringUtils.isNotEmpty(groupId))
-            query.append(" and A.ld_id = B.ld_userid and B.ld_groupid = %d".formatted(Long.parseLong(groupId)));
+            query.append(" and A.ld_id = B.ld_userid and B.ld_groupid = %s".formatted(groupId));
 
         try {
-            return userDao.query(query.toString(), Map.of("username", "%" + username + "%"), new RowMapper<>() {
+            return userDao.query(query.toString(), new RowMapper<>() {
 
                 @Override
                 public GUIUser mapRow(ResultSet rs, int row) throws SQLException {
@@ -1452,8 +1403,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public List<GUISequence> loadBlockedEntities() throws ServerException {
-        // Healdan: the Brute force prevention screen's menu
-        Session session = checkMenu(getThreadLocalRequest(), HealdanRpcChecks.BRUTE_FORCE_MENU);
+        Session session = validateSession();
         if (session.getTenantId() != Tenant.DEFAULT_ID)
             return new ArrayList<>();
 
@@ -1505,8 +1455,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public void removeBlockedEntities(List<Long> ids) throws ServerException {
-        // Healdan: the Brute force prevention screen's menu
-        Session session = checkMenu(getThreadLocalRequest(), HealdanRpcChecks.BRUTE_FORCE_MENU);
+        Session session = validateSession();
         if (session.getTenantId() != Tenant.DEFAULT_ID)
             return;
 
@@ -1523,8 +1472,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public void replicateUsersSettings(long masterUserId, List<Long> userIds, boolean gui, boolean groups)
             throws ServerException {
-        // Healdan: Access control, whose Users screen calls it
-        Session session = checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
+        Session session = validateSession();
 
         UserDAO userDao = UserDAO.get();
         try {
@@ -1564,8 +1512,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public void updateDeviceLabel(long deviceId, String label) throws ServerException {
         Session session = validateSession();
-        // Healdan: only the device's owner
-        HealdanRpcChecks.ownDevices(session, List.of(deviceId));
         DeviceDAO dDao = DeviceDAO.get();
         try {
             Device device = dDao.findById(deviceId);
@@ -1612,8 +1558,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public void deleteTrustedDevices(List<Long> ids) throws ServerException {
         Session session = validateSession();
-        // Healdan: only the devices' owner, every one before any is deleted
-        HealdanRpcChecks.ownDevices(session, ids);
         DeviceDAO dDao = DeviceDAO.get();
         for (Long id : ids)
             try {
@@ -1625,8 +1569,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public String syncGeolocationDB(String key) throws ServerException {
-        // Healdan: Access control, as the same screen's saveSettings
-        Session session = checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
+        Session session = validateSession();
         Context.get().getConfig().setProperty(SECURITY_GEOLOCATION_APIKEY, key != null ? key : "");
         try {
             Context.get().getConfig().write();
@@ -1642,8 +1585,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public void saveAvatar(long userId) throws ServerException {
         Session session = validateSession();
-        // Healdan: the user's own, or Access control
-        HealdanRpcChecks.userChange(session, userId);
 
         Map<String, File> uploadedFilesMap = UploadServlet.getUploads(session.getSid());
         Map.Entry<String, File> file = uploadedFilesMap.entrySet().iterator().next();
@@ -1662,8 +1603,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
     @Override
     public void resetAvatar(long userId) throws ServerException {
         Session session = validateSession();
-        // Healdan: the user's own, or Access control
-        HealdanRpcChecks.userChange(session, userId);
 
         try {
             UserDAO userDao = UserDAO.get();
@@ -1678,8 +1617,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
     @Override
     public void cloneWorkTimes(long srcUserId, List<Long> userIds, List<Long> groupIds) throws ServerException {
-        // Healdan: Access control, whose Users screen's Working time tab calls it
-        Session session = checkMenu(getThreadLocalRequest(), Menu.ACCESS_CONTROL);
+        Session session = validateSession();
 
         Set<Long> uniqueUserIds = userIds.stream().distinct().collect(Collectors.toSet());
 
@@ -1818,8 +1756,6 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
         try {
             ApiKeyDAO dao = ApiKeyDAO.get();
-            // Healdan: only the key's owner
-            ownApiKey(session, keyId);
             dao.delete(keyId);
         } catch (PersistenceException e) {
             throwServerException(session, log, e);
@@ -1832,33 +1768,12 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
 
         try {
             ApiKeyDAO dao = ApiKeyDAO.get();
-            // Healdan: only the key's owner
-            ApiKey apiKey = ownApiKey(session, keyId);
+            ApiKey apiKey = dao.findById(keyId);
             apiKey.setName(newName);
             dao.store(apiKey);
         } catch (PersistenceException e) {
             throwServerException(session, log, e);
         }
-    }
-
-    /**
-     * Healdan: the user's own API key. Account > API keys lists only the
-     * user's own, so nobody else, an administrator included, changes one.
-     *
-     * @param session the current session
-     * @param keyId identifier of the key
-     *
-     * @return the key
-     *
-     * @throws AccessDeniedException the key doesn't exist or is another user's
-     * @throws PersistenceException error in the database
-     */
-    private static ApiKey ownApiKey(Session session, long keyId) throws AccessDeniedException, PersistenceException {
-        ApiKey apiKey = ApiKeyDAO.get().findById(keyId);
-        if (apiKey == null || apiKey.getUserId() != session.getUserId())
-            throw new AccessDeniedException(
-                    "User %s cannot change the API key %d".formatted(session.getUsername(), keyId));
-        return apiKey;
     }
 
     @Override

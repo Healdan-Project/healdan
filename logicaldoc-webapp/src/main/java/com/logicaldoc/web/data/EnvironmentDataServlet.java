@@ -4,13 +4,11 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Properties;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.DocumentDAO;
 import com.logicaldoc.core.security.Session;
-import com.logicaldoc.core.security.menu.MenuDAO;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,17 +29,9 @@ public class EnvironmentDataServlet extends AbstractDataServlet {
 
 	private static final long serialVersionUID = 1L;
 
-	// Healdan: System > General, whose Environment tab has no menu of its own.
-	// The environment holds the database password in Healdan's container.
-	private static final long GENERAL_MENU = 70L;
-
 	@Override
 	protected void service(HttpServletRequest request, HttpServletResponse response, Session session, Integer max,
 			Locale locale) throws PersistenceException, IOException {
-
-		if (!MenuDAO.get().isReadAllowed(GENERAL_MENU, session.getUserId()))
-			throw new IOException(
-					"User %s cannot access the menu %d".formatted(session.getUsername(), GENERAL_MENU));
 
 		PrintWriter writer = response.getWriter();
 		writer.write("<list>");
@@ -50,8 +40,7 @@ public class EnvironmentDataServlet extends AbstractDataServlet {
 		for (Map.Entry<String, String> entry : env.entrySet()) {
 			writer.print("<entry><scope>system</scope>");
 			writer.print(String.format(NAME, entry.getKey()));
-			// Healdan: masks what looks secret, the database password among it
-			writer.print(String.format(VALUE, HealdanSecrets.shown(entry.getKey(), entry.getValue())));
+			writer.print(String.format(VALUE, entry.getValue()));
 			writer.print(ENTRY_CLOSE);
 		}
 
@@ -59,9 +48,7 @@ public class EnvironmentDataServlet extends AbstractDataServlet {
 		for (Map.Entry<Object, Object> entry : props.entrySet()) {
 			writer.print("<entry><scope>java</scope>");
 			writer.print(String.format(NAME, entry.getKey()));
-			// Healdan: masks what looks secret
-			writer.print(String.format(VALUE,
-					HealdanSecrets.shown(entry.getKey().toString(), Objects.toString(entry.getValue(), null))));
+			writer.print(String.format(VALUE, entry.getValue()));
 			writer.print(ENTRY_CLOSE);
 		}
 

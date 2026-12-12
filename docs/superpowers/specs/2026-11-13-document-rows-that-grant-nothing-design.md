@@ -127,3 +127,6 @@ built.
   `UPSTREAM_TESTS`, covers the call, and `PermissionsDocumentListenerTest` the real check behind the hook.
 
 `HealdanRpcChecks` (webapp) and `HealdanHooks` (core), which gain a method each, are Healdan's own files.
+
+The `bulkUpdate` line, its test and `HealdanRpcChecks` were reverted or deleted when `logicaldoc-webapp` returned to
+upstream's, as the Classic Interface's Bulk Update is gone (`docs/superpowers/specs/2026-12-11-classic-interface-removal-design.md` §6.2).

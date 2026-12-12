@@ -52,8 +52,9 @@ import com.logicaldoc.healdan.support.HealdanFixtures;
  * <p>
  * Alice isn't in IT. A document in Secured Documents, a folder of matter 998.1
  * that only IT can read, gives Alice READ, DOWNLOAD and PREVIEW in its own ACL.
- * Bob has no grant at all. The CE half of the case, what Alice can then do with
- * the hit, is logicaldoc-webapp's {@code DocumentOnlyGrantTest}.
+ * Bob has no grant at all. The CE half of the case, what Alice could then do
+ * with the hit in the Classic Interface, was logicaldoc-webapp's
+ * {@code DocumentOnlyGrantTest}, deleted with the Classic Interface's removal.
  */
 public class DocumentOnlyGrantLookupTest extends AbstractHealdanTestCase {
 
