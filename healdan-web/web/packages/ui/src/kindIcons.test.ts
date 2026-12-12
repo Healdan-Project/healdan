@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import type { IconKind } from '@healdan/ui'
+import type { IconKind } from './icons'
 import constantsJava from '../../../../../healdan-core/src/main/java/com/logicaldoc/healdan/HealdanConstants.java?raw'
 import fileKindsJava from '../../../../../healdan-core/src/main/java/com/logicaldoc/healdan/listing/FileKinds.java?raw'
 import { clientIcon, fileIcon, fileIcons, folderIcon, itemIcon, matterIcon } from './kindIcons'
-import { recentKinds, scopeIcons, searchScopes } from './search/scopes'
-import { document, folder, matter } from './test/fakeApi'
 
 // The extension decides the icon and the colour; LibreOffice's formats take their Office counterparts' (owner, 2026-11-14)
 const groups: [string, string[], ReturnType<typeof fileIcon>][] = [
@@ -93,22 +91,9 @@ describe('the other kinds', () => {
   })
 
   it('gives a list row the icon of what it is', () => {
-    expect(itemIcon(matter())).toEqual(matterIcon)
-    expect(itemIcon(folder({ kind: 'searchFolder' }))).toEqual({ name: 'folderSearch', kind: 'folder' })
-    expect(itemIcon(folder({ kind: 'matter' }))).toEqual(matterIcon)
-    expect(itemIcon(document({ name: 'Cap Table.xlsb' }))).toEqual({ name: 'fileXls', kind: 'spreadsheet' })
-  })
-
-  it('gives each scope, and so each Recent entry, its kind\'s icon; Documents and All take in every kind and have none', () => {
-    expect(Object.keys(scopeIcons).sort()).toEqual([...searchScopes].sort())
-    expect(scopeIcons).toEqual({
-      documents: { name: 'document' },
-      emails: { name: 'email', kind: 'email' },
-      all: { name: 'search' },
-      folders: { name: 'folder', kind: 'folder' },
-      matters: { name: 'briefcase', kind: 'matter' },
-      clients: { name: 'building', kind: 'client' },
-    })
-    for (const kind of recentKinds) expect(scopeIcons).toHaveProperty([kind])
+    expect(itemIcon({ type: 'matter' })).toEqual(matterIcon)
+    expect(itemIcon({ type: 'folder', kind: 'searchFolder' })).toEqual({ name: 'folderSearch', kind: 'folder' })
+    expect(itemIcon({ type: 'folder', kind: 'matter' })).toEqual(matterIcon)
+    expect(itemIcon({ type: 'document', name: 'Cap Table.xlsb' })).toEqual({ name: 'fileXls', kind: 'spreadsheet' })
   })
 })

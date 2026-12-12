@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, signIn, specsFolder } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, USERNAME, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
 
 // Healdan Admin's Stage 2 Phase 5 end to end (Stage 2 spec 7.10 to 7.12, 14.2 rows 8 to 10), as the stack's admin, beside
 // webuser in a browser context of the spec's own. webuser checks a document of this run's own out in the User app; admin
@@ -45,18 +45,7 @@ const main = (page: Page) => page.getByRole('main')
 const toast = (page: Page, text: string) => expect(page.getByText(text, { exact: true }).first()).toBeVisible()
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-async function adminApi<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
-  return admin.evaluate(
-    async ({ method, path, body }) => {
-      const headers: Record<string, string> = method === 'GET' ? {} : { 'X-Healdan-Client': 'web' }
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
-      const answer = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      const text = await answer.text()
-      return { status: answer.status, body: text === '' ? null : JSON.parse(text) }
-    },
-    { method, path, body },
-  )
-}
+const adminApi = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, path, body)
 
 interface SessionRow {
   key: string

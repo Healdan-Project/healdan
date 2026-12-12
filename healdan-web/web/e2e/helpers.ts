@@ -60,6 +60,23 @@ export async function call<T>(response: Promise<{ ok(): boolean; status(): numbe
 }
 
 /**
+ * A call to the API asked from `page`, so the browser sends it with the page's web session as the app does: `path` is
+ * under `/api`, a body goes as JSON, and the answer is its status and its JSON (null when it's empty)
+ */
+export async function sessionApi<T>(page: Page, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const headers: Record<string, string> = method === 'GET' ? {} : { 'X-Healdan-Client': 'web' }
+      if (body !== undefined) headers['Content-Type'] = 'application/json'
+      const answer = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+      const text = await answer.text()
+      return { status: answer.status, body: text === '' ? null : JSON.parse(text) }
+    },
+    { method, path, body },
+  )
+}
+
+/**
  * A device token for webuser, or for `who`, which the caller signs out with DELETE /auth/tokens/current when it is done. A
  * second person's token for the same run is a device of its own.
  */

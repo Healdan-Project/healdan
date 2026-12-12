@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, escape, matterFolders, signIn, specsFolder } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, deviceToken, escape, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
 
 // Healdan Admin's Settings > Properties end to end (Stage 2 spec 6.1, 7.7 and 14.1), as the stack's admin, with webuser
 // filing in the User app. Properties is the Settings group's fifth entry, after Documents, and opens the page on its
@@ -66,18 +66,7 @@ async function subclassNames(): Promise<string[]> {
 const subclassRow = (name: string) => subclassesTable().getByRole('row').filter({ has: admin.getByRole('cell', { name, exact: true }) })
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-async function adminApi<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: T | null }> {
-  return admin.evaluate(
-    async ({ method, path, body }) => {
-      const headers: Record<string, string> = method === 'GET' ? {} : { 'X-Healdan-Client': 'web' }
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
-      const answer = await fetch(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      const text = await answer.text()
-      return { status: answer.status, body: text === '' ? null : JSON.parse(text) }
-    },
-    { method, path, body },
-  )
-}
+const adminApi = <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1${path}`, body)
 
 interface PropertiesPage {
   classes: { name: string; documents: number; isDefault: boolean; held: boolean; subclasses: { name: string; held: boolean }[] }[]

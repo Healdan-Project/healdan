@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import type { components } from '@healdan/api'
-import type { IconKind, IconName } from '@healdan/ui'
+import type { IconKind, IconName } from './icons'
 
-type S = components['schemas']
+// Every app's icons for what Healdan holds (shared UI audit, docs/superpowers/specs/2026-12-12-shared-ui-audit.md §3.2).
+// The items are described by their shape, the API's views' `type`, `kind` and `name`, as this package has no API types.
+
+/** A folder's kind, as the API names it */
+export type FolderKind = 'store' | 'matter' | 'folder' | 'searchFolder'
 
 /** An icon, and the kind of item it stands for, whose colour it draws in: `<Icon {...fileIcon(name)} />`. */
 export interface KindIcon {
@@ -47,13 +50,13 @@ export function fileIcon(name: string): KindIcon {
 }
 
 /** A folder's, from its kind: a search folder has its own, both in the folders' colour, and a matter's own folder is the matter. */
-export function folderIcon(kind: S['FolderView']['kind'] = 'folder'): KindIcon {
+export function folderIcon(kind: FolderKind = 'folder'): KindIcon {
   if (kind === 'matter') return matterIcon
   return { name: kind === 'searchFolder' ? 'folderSearch' : 'folder', kind: 'folder' }
 }
 
 /** A list row's: a matter's, a folder's by its kind, or a file's by its name */
-export function itemIcon(item: S['MatterView'] | S['FolderView'] | S['DocumentView']): KindIcon {
+export function itemIcon(item: { type: 'matter' } | { type: 'folder'; kind: FolderKind } | { type: 'document'; name: string }): KindIcon {
   if (item.type === 'matter') return matterIcon
   if (item.type === 'folder') return folderIcon(item.kind)
   return fileIcon(item.name)

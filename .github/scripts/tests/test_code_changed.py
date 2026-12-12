@@ -137,6 +137,13 @@ class CodeChangedTest(unittest.TestCase):
         self.change(".github/workflows/web.yml")
         self.assertEqual("web=true", self.web())
 
+    def test_the_file_kinds_run_the_web_app(self):
+        # @healdan/ui's kindIcons.test.ts and scripts/file-kinds.test.mjs read the server's kinds of file
+        for path in ("healdan-core/src/main/java/com/logicaldoc/healdan/listing/FileKinds.java",
+                     "healdan-core/src/main/java/com/logicaldoc/healdan/HealdanConstants.java"):
+            self.change(path)
+            self.assertEqual("web=true", self.web(), path)
+
     def test_docs_and_other_code_are_not_web(self):
         self.change("site/content/x.md")
         self.assertEqual("web=false", self.web())

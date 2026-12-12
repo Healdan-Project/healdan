@@ -122,7 +122,9 @@ build steps. `clients` is true when the pull request changes anything under `cli
 API contract, `healdan-api/src/main/resources/healdan/api/openapi.yaml`, which the helper's contract tests read. The
 admin API's contract beside it, `openapi-admin.yaml`, doesn't count, as the helper's tests don't read it. `clients` gates the
 client test jobs. `web` is true when the pull request changes anything under `healdan-web/` but Markdown outside a
-`src/` folder, `web.yml` itself, or either contract, which the apps' types are generated from. It gates the `Web` check's app job. A push always gets
+`src/` folder, `web.yml` itself, either contract, which the apps' types are generated from, or `healdan-core`'s
+`FileKinds.java` and `HealdanConstants.java`, the server's kinds of file, which the kind icons' test and
+`scripts/file-kinds.test.mjs` read. It gates the `Web` check's app job. A push always gets
 all three true.
 
 Every workflow still reports its required checks when its steps are skipped, so `master`'s ruleset can require
@@ -154,7 +156,7 @@ or the icons rebuilds it.
    `openapi-admin.yaml`), `npm run typecheck` (each app on its own), `npm run lint`, `npm test` and `npm run build`.
    Despite its name, it covers both apps.
 3. **`Web`** is the check to require. It passes when the app job passed, or when it was skipped because nothing under
-   `healdan-web/`, nor `web.yml`, nor either contract changed. A cancelled run fails it.
+   `healdan-web/`, nor `web.yml`, nor either contract, nor the server's kinds of file changed. A cancelled run fails it.
 
 `check-web-licences.py` runs in `build`'s `checks` job, not here, so a package with a licence Healdan can't pass on
 fails there. It reads `healdan-web/web/package-lock.json` and fails on a package the app ships (one the lockfile

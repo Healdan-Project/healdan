@@ -4,7 +4,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, type Ref } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { Button, CheckField, Highlight, Icon, IconButton, RadioChoices, SearchPicker, TextField } from '@healdan/ui'
+import { Button, CheckField, folderIcon, Highlight, Icon, IconButton, matterIcon, RadioChoices, SearchPicker, TextField } from '@healdan/ui'
 import { Problems } from '../forms/Problems'
 import { Refusal } from '../forms/Refusal'
 import { StaleNote } from '../people/StaleNote'
@@ -64,7 +64,7 @@ export function MatterFinder({ initial, search, chosen, onPick, inputRef, isDisa
       id={(matter) => String(matter.id)}
       render={(matter, query) => (
         <span className={styles.row}>
-          <Icon name="briefcase" kind="matter" />
+          <Icon {...matterIcon} />
           <span className={styles.rowText}>
             <span>
               <Highlight text={matterLabel(matter)} query={query} />
@@ -162,7 +162,7 @@ export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, on
   return (
     <div className={styles.pane}>
       <div className={styles.chosen}>
-        <Icon name="briefcase" kind="matter" />
+        <Icon {...matterIcon} />
         <span className={styles.chosenName}>
           {t('admin.reindex.folderMatter', { name: matterLabel(matter) })}
         </span>
@@ -195,7 +195,7 @@ export function FolderChoice({ finder, matter, onClearMatter, tree, folderId, on
             render={(row, query) => (
               // Indented by its depth in the tree; found by a filter, it says the folders it's in instead
               <span className={styles.row} style={query === '' ? { paddingInlineStart: `calc(${row.depth - 1} * var(--hd-space-5))` } : undefined}>
-                <Icon name="folder" kind="folder" />
+                <Icon {...folderIcon()} />
                 <span className={styles.rowText}>
                   <span>
                     <Highlight text={row.node.name} query={query} />

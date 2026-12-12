@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { Button, formatDateTime, formatSize, Icon, plural, t } from '@healdan/ui'
+import { Button, fileIcon, folderIcon, formatDateTime, formatSize, Icon, plural, t } from '@healdan/ui'
 import type { TrashViewName } from '../actions/trash'
 import { PropertyList, type PropertyRow } from '../details/PropertyList'
-import { fileIcon, folderIcon } from '../kindIcons'
 import { matterParts } from '../matterDisplay'
 import detailsStyles from '../details/details.module.css'
 import styles from './views.module.css'

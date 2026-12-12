@@ -67,6 +67,15 @@ do, so you can work on the page against a running stack.
    address and answers from a small fake API, and `expectNoAxeViolations`. Add what the fake API doesn't answer to
    `test/fakeApi.ts`, typed from the contract.
 
+The test helpers more than one app needs live in the packages: `@healdan/ui`'s `src/test/` (axe, the intersection
+observer, list sizes, tooltips, `viewport.ts`, `slowAnswer.ts`, and `common.ts`'s `installCommonTestSetup()`, the resets
+the User and Admin apps' and the packages' `setup.ts` call first; the sign-in page's keeps its own), `@healdan/shell`'s
+(`frames.ts` for downloads' frames, `visibility.ts`), and `@healdan/api`'s (`fakeApi.ts`'s machinery, `fakeApiOf`, from
+which each app's `fakeApi` is made with its own fixtures and default routes). An app's `test/` folder re-exports the
+ones its tests use, so a test imports from its own app's `test/`: the Admin app's re-exports them all, and the User
+app's all but `slowAnswer.ts`, `frames.ts` and `visibility.ts`, which its tests don't use yet. Add the re-export before
+a test uses one. The browser specs' calls to the API from a signed-in page go through `e2e/helpers.ts`' `sessionApi`.
+
 The router's types are registered (`router.tsx`), so `Link`, `navigate()` and the search hooks check each address's
 parameters. Build an API path from data with `apiPath`, from `@healdan/api`, which encodes each value as one
 segment: `` apiPath`/v1/folders/${id}/children` ``. The Admin app's screens are added as
@@ -75,13 +84,15 @@ segment: `` apiPath`/v1/folders/${id}/children` ``. The Admin app's screens are 
 ## A Secure Address Only
 
 Browsers send `Sec-Fetch-Site` only to a potentially trustworthy address (HTTPS, or the machine itself), and the
-web-session route needs it, so at a plain `http://` address off the machine every call would be `401`. `main.tsx`'s
-`start(root, secure)` checks `window.isSecureContext` first and, without it, draws only `@healdan/shell`'s
-`InsecureAddress`, in the catalogue's words, before anything else asks the server. The page asks `GET /api/v1/server`
+web-session route needs it, so at a plain `http://` address off the machine every call would be `401`. Each app's
+`main.tsx` starts it through `@healdan/shell`'s `startApp(root, { secure, before, prepare })`, which checks
+`window.isSecureContext` first and, without it, draws only `@healdan/shell`'s `InsecureAddress`, in the catalogue's words, before anything else asks the server. The page asks `GET /api/v1/server`
 itself, with a plain `fetch` and no credentials (a public route, which the web-session rule never reaches), for
 `secureAddress`, and with an `https://` one (`secureAddressOf` checks the scheme) offers **Open the Secure Address**,
 that address with the page's path, query and fragment, shown under the button; with none, a failure or anything but
-`https://`, it asks the person to get the address from their administrator. The Admin app's `main.tsx` does the same.
+`https://`, it asks the person to get the address from their administrator. Only then does `startApp` call `prepare`,
+which makes the app's client and what draws it, and it waits up to five seconds (`SERVER_INFO_WAIT_MS`) for the firm's
+word for a matter before the first draw.
 Nothing that runs as the app loads may need a secure context either: a drag's page token (`organising/rows.ts`) is made
 with `crypto.getRandomValues`, as `crypto.randomUUID` exists only at a secure address.
 
@@ -156,7 +167,7 @@ under `/api/v1/admin` (see the [API](../api/#the-admin-apps-routes)).
   fake API in `test/fakeApi.ts`, and `test/axe.ts` gives `packages/ui`'s `expectNoAxeViolations`.
 
 At an `/admin` address the server answers someone who isn't an administrator with a `403` and the User app's own
-`index.html`. The User app's `main.tsx` checks the address before anything else and draws only `@healdan/shell`'s
+`index.html`. The User app's `main.tsx` checks the address before anything else (`startApp`'s `before`) and draws only `@healdan/shell`'s
 `NoAdminAccess` there, "You don't have access to Healdan Admin.", with **Open Healdan**, a link to `/app/`: it asks the
 server nothing, at a secure address or not.
 
@@ -196,7 +207,8 @@ takes Esc first).
   `FoundPerson` carry, inside the app with the router (`ServerLink.tsx`'s `useFollow`). A hidden `role="status"` says
   "Nothing found." or the error.
 - **An address no route has** is `views/NotFoundView.tsx`, in the frame, with **Go to the Dashboard**. A view that
-  fails as it draws is `RouteError` (`router.tsx`): the catalogue's message and Try Again, never the error's own text.
+  fails as it draws is `@healdan/shell`'s `RouteError`, both apps' `defaultErrorComponent`: the catalogue's message and
+  Try Again, never the error's own text.
 
 ### Adding a Screen
 
@@ -250,7 +262,7 @@ know, a newer server's, shows the server's own detail or name rather than failin
 
 ### Refusals Are the App's
 
-A screen never handles a `401` or a `403 admins-only` itself. `start`, in `main.tsx`, makes the app's one client with
+A screen never handles a `401` or a `403 admins-only` itself. `start`, in `main.tsx`, makes the app's one client, in `startApp`'s `prepare`, with
 `guardApi(api, access, signedOut)` (`access.tsx`) where it makes the raw one, and hands it and `access` to `App`, which
 gives it to `ServicesProvider`, so every `useApi()` gets it and nothing in the app can reach a client that isn't
 guarded; the tests' `renderApp` does the same over the fake API. Its `get`, `getResponse` and `send` mark `access` at a
@@ -789,7 +801,7 @@ load starts on Properties; a `version` (a `#` that named one) switches it to Ver
 to Properties. A search view passes
 `context="search"`, which adds Location, linking to `/app/folders/<id>`. The panel never reads a file: the thumbnail
 is an `<img>` on `/api/v1/documents/{n}/thumbnail`, which the web session's cookie goes with, and an icon of the
-file's kind (`kindIcons.ts`) shows when there's none or the person can't open the document. Properties come from the
+file's kind (`@healdan/ui`'s `kindIcons.ts`) shows when there's none or the person can't open the document. Properties come from the
 list the server gives, by name; an email's From, To, Sent and Received show when any of them has a value, as the
 server fills them from the message and the browser never parses a file. **Preview** opens Quick Look (see Previews,
 below), as a click on the thumbnail does, which is no Tab stop, and **Copy Link** (`actions/copyLink.ts`) writes `location.origin + '/app/doc/' + n` with the Clipboard API
@@ -1354,10 +1366,13 @@ The palette began as the Healdan Helper's and adds the frame's, the selection's,
 An icon that stands for a kind of item is drawn in that kind's colour: `--hd-kind-word-processing`,
 `--hd-kind-spreadsheet`, `--hd-kind-presentation`, `--hd-kind-pdf`, `--hd-kind-email`, `--hd-kind-picture`,
 `--hd-kind-folder` (the accent, `--hd-accent-text`, as the Healdan Helper draws folders), `--hd-kind-matter` and
-`--hd-kind-client`. A view gets the icon and its kind together from `apps/user/src/kindIcons.ts` and passes both to
+`--hd-kind-client`. A view, in either app, gets the icon and its kind together from `@healdan/ui`'s `kindIcons.ts`
+(`matterIcon`, `clientIcon`, `folderIcon(kind)`, `fileIcon(name)`), which takes items by their shape, so the package
+needs no API types, and passes both to
 `@healdan/ui`'s `Icon`, as `<Icon {...fileIcon(name)} />`, or `itemIcon` for a list's row. `fileIcon` goes by the
 file's extension alone, which decides the icon and the colour. Its extensions are the server's kinds of file
 (`FileKinds` in `healdan-core`, which the File Type filter uses), which `kindIcons.test.ts` reads from the Java source
+(`@healdan/ui`'s Vite config allows it to read outside the workspace)
 and compares, so an extension added there fails the test until it has its colour here. LibreOffice's formats take their
 Office counterparts' colours: an `.odt` is word processing's blue, an `.ods` spreadsheets' green and an `.odp`
 presentations' orange-red, each with the plain icon of its kind, where Office's own formats have Tabler's DOCX, DOC, XLS

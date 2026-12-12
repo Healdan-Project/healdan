@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-12
 - **Status:** audit done on 2026-12-12, for Healdan-Project/healdan#382, and its order and dialog buttons decided with the
-  owner the same day (§5, §6.1).
+  owner the same day (§5, §6.1). Step 1 merged in Healdan-Project/healdan#408; step 2 is the pull request after it.
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal.
 
