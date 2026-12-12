@@ -30,7 +30,7 @@ Run from the repository root. The other scripts (`typecheck`, `lint`, `test`, `b
 ```bash
 cd healdan-web/web && npm ci --ignore-scripts             # the web apps' packages (Node 24, `.nvmrc`; Maven's build downloads its own into healdan-web/target/)
 cd healdan-web/web && npm run generate                    # the apps' API types, from healdan-api's openapi.yaml and openapi-admin.yaml
-mvn -pl healdan-web -am -DskipTests package -Dhealdan.web.skip=true -Dgwt.skipCompilation=true -Dmaven.antrun.skip=true # healdan-web without the Node build (its jar then holds no app) or the GWT compile
+mvn -pl healdan-web -am -DskipTests package -Dhealdan.web.skip=true # healdan-web without the Node build (its jar then holds no app)
 ```
 
 ## Tests
