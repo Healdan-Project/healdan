@@ -327,6 +327,10 @@ says how much it found and deletes nothing. The arm64 runner hasn't run short, s
   Module](../building-from-source/#the-classic-interfaces-module)). Its Font Awesome Pro icons, links to LogicalDOC
   and setup wizard's database list are upstream's too, and the doc-link, hosts and database driver checks below skip
   the folder. Take a sync's changes there as they come.
+- **A new address.** The image's `tools` stage fails when the WAR maps a servlet or serves a JSP that is neither
+  one `GoneServicesFilter` answers nor on `WarGoneServicesTest`'s short list of kept addresses, naming it. When a
+  sync brings one in, add it to the filter's `GONE` (or `MOVED`, for a page) if only the Classic Interface used it,
+  or to the test's list with its reason, in the sync PR.
 - **Links to LogicalDOC's docs.** `.github/scripts/check-logicaldoc-doc-links.py` runs first in `build` and fails
   `build` on any tracked file outside `logicaldoc-gui/` that links to docs, wiki, help or forums.logicaldoc.com,
   naming the file and line. When a sync brings one in, point it at docs.healdan.com in the sync PR. Its `ALLOWED`

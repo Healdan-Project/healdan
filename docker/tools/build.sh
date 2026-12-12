@@ -8,7 +8,9 @@
 # WarHibernateTest checks the WAR's classes and libraries hold one hibernate.properties, Healdan's, which binds
 # booleans as integers.
 # It also writes the WAR's web.xml with the plugins' installs' edits, which the image ships, with healdan-core's
-# GoneServicesFilter mapped before every other filter (GoneServicesWebXml; WarGoneServicesTest checks it).
+# GoneServicesFilter mapped before every other filter (GoneServicesWebXml). WarGoneServicesTest checks it, that the WAR
+# (the folder above WEB-INF/lib) holds nothing of the removed services or the Classic Interface, and that each address
+# it maps is one the filter answers or one it keeps.
 # Usage: build.sh <WEB-INF/lib dir> <default context.properties> <output jar> <output web.xml>
 set -euo pipefail
 
@@ -60,7 +62,7 @@ run_plugins again
 # answer 404 before Spring Security could answer a signed-out request 401.
 java -cp "$work/classes" GoneServicesWebXml "$work/webapp/WEB-INF/web.xml"
 cp "$work/webapp/WEB-INF/web.xml" "$web_xml"
-run_test WarGoneServicesTest "$web_xml"
+run_test WarGoneServicesTest "$web_xml" "$lib/../.."
 
 jar cf "$jar" -C "$work/classes" .
 echo "built $jar and $web_xml"

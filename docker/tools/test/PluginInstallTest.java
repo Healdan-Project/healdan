@@ -38,16 +38,19 @@ public class PluginInstallTest {
 
             DockerInit.PluginStart start = DockerInit.installPlugins();
             Check.isTrue(start.failed().isEmpty(), "every plugin starts outside Tomcat, but not " + start.failed());
-            // A plugin without a class of its own (logicaldoc-gui) has no install to run, and so no marker.
+            // A plugin without a class of its own would have no install to run, and so no marker.
+            List<String> plugins = PluginRegistry.getInstance().getPlugins().stream().map(PluginDescriptor::getId)
+                    .sorted().toList();
             List<String> installable = PluginRegistry.getInstance().getPlugins().stream()
                     .filter(plugin -> plugin.getPluginClassName() != null && !plugin.getPluginClassName().isBlank())
                     .map(PluginDescriptor::getId).sorted().toList();
             Check.isTrue(installable.contains("logicaldoc-core"), "the WAR's plugins include core's: " + installable);
-            // The build leaves these out (Healdan-Project/healdan#385, and Dropbox after it): WarGoneServicesTest checks
-            // their classes too
+            // The build leaves these out (Healdan-Project/healdan#385, Dropbox after it, and the Classic Interface's
+            // removal for logicaldoc-gui, a plugin with no class of its own): WarGoneServicesTest checks their classes
+            // too
             for (String gone : List.of("logicaldoc-webservice", "logicaldoc-webdav", "logicaldoc-cmis",
-                    "logicaldoc-android", "logicaldoc-ios", "logicaldoc-dropbox"))
-                Check.isTrue(!installable.contains(gone), "the WAR's plugins don't include " + gone);
+                    "logicaldoc-android", "logicaldoc-ios", "logicaldoc-dropbox", "logicaldoc-gui"))
+                Check.isTrue(!plugins.contains(gone), "the WAR's plugins don't include " + gone + ": " + plugins);
             Check.isTrue(start.installed().equals(installable),
                     "DockerInit's start installs every plugin: " + start.installed() + " of " + installable);
             Check.isTrue(start.restartRequired(), "DockerInit's start installs plugins that ask for a restart");

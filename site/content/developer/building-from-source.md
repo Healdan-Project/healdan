@@ -68,7 +68,7 @@ mvn -B -itr -s docker/maven-settings.xml -Dmaven.repo.local="$healdan_maven_cach
 `logicaldoc-gui` is LogicalDOC's Classic Interface, which Healdan no longer ships. It stays in the build, so that
 merges from upstream don't conflict, and its Java still compiles, but no build runs its GWT compile or its package
 step: the root POM sets `gwt.skipCompilation`, and the module's own POM `maven.antrun.skip`. Nothing of it reaches
-the WAR, and Healdan's modules don't use it.
+the WAR, which the image's build checks (`docker/tools`' `WarGoneServicesTest`), and Healdan's modules don't use it.
 
 After changing `logicaldoc-core` or `logicaldoc-webapp`, re-install that module before running `healdan-core`'s,
 `healdan-api`'s, `healdan-storage`'s or `healdan-web`'s tests:
