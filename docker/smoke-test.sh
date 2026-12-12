@@ -532,6 +532,8 @@ docx_number=$(api_upload "$jar" "$doc_folder" "$WORK/smoke.docx" || true)
 check "smoke.docx uploaded" grep -Eq '^[0-9]+$' <<<"$docx_number"
 office_thumbnail() { # <doc #>: waits up to 120 s for GET /api/v1/documents/{n}/thumbnail to answer 200 with a PNG
   local code=000 until=$((SECONDS + 120))
+  # No doc #, as the upload failed: nothing to wait for
+  [[ $1 =~ ^[1-9][0-9]*$ ]] || { echo "  no doc # for smoke.docx"; return 1; }
   while :; do
     code=$(api_curl "$jar" GET "/api/v1/documents/$1/thumbnail" -o "$WORK/smoke.docx.thumb" -w '%{http_code}') \
       || code=000
@@ -543,7 +545,7 @@ office_thumbnail() { # <doc #>: waits up to 120 s for GET /api/v1/documents/{n}/
   return 1
 }
 check "Office thumbnail generated (LibreOffice, Poppler and ImageMagick via allowed-commands.txt)" \
-  office_thumbnail "${docx_number:-0}"
+  office_thumbnail "$docx_number"
 # A PNG has no parser of its own, so its pages were counted, and its text is read, through its PDF conversion: a normal
 # event, logged as info. Checked here, as step 8's restart comes after enough logging to roll this line out of dms.log
 check "dms.log has smoke.png's want of a parser of its own as info" \

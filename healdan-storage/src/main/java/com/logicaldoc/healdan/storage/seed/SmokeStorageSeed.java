@@ -51,9 +51,9 @@ import com.logicaldoc.util.spring.Context;
  * {@code docker/tests/compose.smoke.yaml} sets it, sets up storage on the stand-in S3 server, Garage, that the storage
  * overlay runs (S3 spec section 16.1):
  * <ul>
- * <li>the encrypted S3 backend {@value #BACKEND}, added as an administrator adds one on the Storage tab, through
+ * <li>the encrypted S3 backend {@value #BACKEND}, added as an administrator adds one in the Admin app, through
  * {@link StorageAdmin#add}: Test, the row, its marker object, its key file, its check object and the full Test; then
- * its recovery key confirmed, as the tab asks;</li>
+ * its recovery key confirmed, as the Admin app asks;</li>
  * <li>the Store {@value #STORE}, which Everyone reads as they read the smoke fixture's {@code Smoke}, keeping its
  * files on that backend;</li>
  * <li>matters 1.2 and 1.3 (call 19) in it, under the smoke fixture's client 1, from its {@code Smoke template};</li>

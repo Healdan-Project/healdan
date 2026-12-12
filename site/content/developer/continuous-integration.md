@@ -367,9 +367,10 @@ says how much it found and deletes nothing. The arm64 runner hasn't run short, s
   code paths and upstream's `.oracle` and `.mssql` SQL variants stay, and the check leaves them alone.
 - **LogicalDOC's GUI classes.** Healdan's own code doesn't use `logicaldoc-gui`'s classes or GWT, which don't ship.
   `.github/scripts/check-gui-imports.py` runs after the licences check and fails `build` on an
-  import of `com.logicaldoc.gui` or `com.google.gwt` in a `.java` file under a `healdan-*` module or `docker/tools`,
-  naming the file and line. A comment or a string naming them passes. Its `EXEMPT` list, of exact paths with their
-  reasons, is empty, and an entry whose file is gone or no longer imports them fails.
+  import of `com.logicaldoc.gui` or `com.google.gwt`, or a fully qualified name in either written in the code, in a
+  `.java` file under a `healdan-*` module or `docker/tools`, naming the file and line. A comment, a string or a
+  character literal naming them passes. Its `EXEMPT` list, of exact paths with their reasons, is empty, and an entry
+  whose file is gone or no longer names them fails.
 - **Broken POMs.** Upstream sometimes ships a POM that fails Maven's validation, such as a duplicate dependency. If
   CI fails within a minute, check the POMs, the doc-links check, the hosts check, the Maven repository check, the
   database driver check, the web licence check and the GUI import check first.
