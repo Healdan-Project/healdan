@@ -1221,6 +1221,21 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     computer, then releases it with **Release Document** and checks that the row leaves the list, that the badge
     drops by one, and that the token's save with `ifHeld: true` is then `409 not-held`, as the computer's next save
     would be. Afterwards it releases the document, if a failed run left it held, and signs the token out.
+  - `helper-save.spec.ts` checks the helper's Save page (see [The Helper's Pages](../the-web-app/#the-helpers-pages)).
+    It signs a page in as the helper signs its web view in, with a device token of its own and the handover's two
+    calls (`helpers.ts`' `handOver`), and opens `/helper/save` with a name and two formats in its address, which the
+    page reads with no helper to talk to. It checks the page asks for that name and the first format, shows the
+    left pane's places with nothing of the User app's own (no Trash, Checked Out to Me or menus), keeps **Save** off
+    until matter 1.1's Documents folder is opened from **My Matters**, and then, after **Save**, holds one `save`
+    message in `window.healdanHelper.sent` with that folder, the name and the format, and has ended its own session.
+    Before **Save**, another page of the same browser goes to the sign-in page at `/app/`, as the handed-over session
+    is no session there. Axe runs on the page with Documents open, in the light theme and the dark one, and
+    `/helper/save` is `401` to a browser with no session and to one signed in at the sign-in page. It adds matter 1.1
+    to `webuser`'s **My Matters** only if it wasn't there, takes it out again afterwards, and revokes its token. Some
+    checks are marked `test.fixme` for what they found: the trail's matter keeps the browser's own button face, which
+    fails axe's contrast in WebKit, the engine of the helper's web view on a Mac, in both themes, and in Chromium in
+    the dark one; and a handover's `to` with a comma between the formats lands on `/helper/save` with no query, so the
+    spec writes the comma `%2C`.
   - `a11y.spec.ts` runs axe on each main view in the light theme and again in the dark one (a browser context with
     Playwright's `colorScheme`, signed in once per theme): Recent's four lists, **Checked Out to Me** with a document
     the spec checked out on its token, and the warning before releasing it (closed with Esc, so nothing is released), a
