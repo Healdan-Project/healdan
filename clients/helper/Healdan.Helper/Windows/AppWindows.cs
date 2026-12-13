@@ -112,8 +112,25 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             return dev.SaveNewAsync(request, devApi, paths);
 #endif
         return OnUi(() => Ready("save-new") is { } api
-            ? Answering("save", () => new SaveWindow(SaveNewRequest.From(request), api, paths), w => w.Answer)
+            ? SaveNewAsync(SaveNewRequest.From(request), api)
             : Task.FromResult(WindowAnswers.NotReady("save-new")));
+    }
+
+    /// <summary>
+    /// UI thread: the Save page's window (helper Save page spec §8.1) when the hidden <c>savePage</c> setting is on, on
+    /// macOS, and the server hands over a session; otherwise, or when the page gives way, the native Save window with the
+    /// same request. A Save window already open is brought up as before, with no handover asked for.
+    /// </summary>
+    private async Task<JsonObject> SaveNewAsync(SaveNewRequest request, HealdanApi api)
+    {
+        if (SavePageBridge.Wanted(HelperSettings.Load(paths), OperatingSystem.IsMacOS()) && !_single.ContainsKey("save")
+            && await SavePageBridge.HandOverAsync(api, log) is { } handover)
+        {
+            var answer = await Answering("save", () => new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w => w.Answer);
+            if (!SavePageBridge.IsFallback(answer))
+                return answer;
+        }
+        return await Answering("save", () => new SaveWindow(request, api, paths), w => w.Answer);
     }
 
     /// <summary>

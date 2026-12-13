@@ -3,10 +3,12 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The app's only runtime packages (spec §5.1): Avalonia 12.1.4. The core references none. -->
+    <!-- The app's only runtime packages (spec §5.1): Avalonia 12.1.4, and its WebView. The core references none. -->
     <PackageVersion Include="Avalonia" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+    <!-- The Save page's web view, macOS's own WebKit (helper Save page spec §8.4): made only with savePage on, on macOS. -->
+    <PackageVersion Include="Avalonia.Controls.WebView" Version="12.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- Test-only packages, and the two the image renderer in tools/IconRender uses (outside the solution). -->

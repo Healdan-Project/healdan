@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Healdan.Helper.Core.Api;
 using Healdan.Helper.Core.Forms;
+using Healdan.Helper.Core.Logging;
 using Healdan.Helper.Core.Settings;
 
 namespace Healdan.Helper.Core.Ui;
@@ -22,6 +23,19 @@ public static class SavePageBridge
 
     /// <summary>The page window's answer when the native Save window should open in its place: a new one each time.</summary>
     public static JsonObject Fallback() => new() { ["action"] = "fallback" };
+
+    /// <summary>Whether <paramref name="answer"/> is <see cref="Fallback"/>'s, on which the native Save window opens.</summary>
+    public static bool IsFallback(JsonObject answer) =>
+        answer["action"] is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() == "fallback";
+
+    /// <summary>
+    /// How long the page has to say it's ready, from the moment its window is made, before the window gives way to the
+    /// native one (spec §8.1). A failed load, a code that was refused and a page that never loads all end here.
+    /// </summary>
+    public static readonly TimeSpan PageTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long the handover's call may take before the native window opens instead, so a server that is off doesn't keep the app waiting.</summary>
+    public static readonly TimeSpan HandoverTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>The address the handover's code is redeemed at, and the page it lands on.</summary>
     private const string HandoverPath = "/api/v1/auth/handover/";
@@ -47,11 +61,58 @@ public static class SavePageBridge
     }
 
     /// <summary>
+    /// The handover for the Save page's window (spec §8.1, step 1), or null when the native window should open instead:
+    /// the server refused it (one from before the page answers <c>404</c>), wasn't there or didn't answer within
+    /// <paramref name="timeout"/> (<see cref="HandoverTimeout"/> unless given), or sent a code <see cref="HandoverAddress"/>
+    /// can't carry. Each of those is one line in the log, <c>Save page not used: …</c>, which never holds the token.
+    /// </summary>
+    public static async Task<Handover?> HandOverAsync(HealdanApi api, HelperLog log, TimeSpan? timeout = null)
+    {
+        var limit = timeout ?? HandoverTimeout;
+        using var cancel = new CancellationTokenSource(limit);
+        try
+        {
+            var handover = await api.HandOverAsync(cancel.Token);
+            HandoverAddress(api.Server, handover.Code);
+            return handover;
+        }
+        catch (Exception e)
+        {
+            log.Warn("Save page not used: " + WhyNot(e, cancel.IsCancellationRequested, limit));
+            return null;
+        }
+    }
+
+    private static string WhyNot(Exception e, bool timedOut, TimeSpan limit) => e switch
+    {
+        ApiException refused => $"the server answered {refused.Status}" + (refused.Code is { Length: > 0 } code ? $" {code}" : ""),
+        OperationCanceledException when timedOut => $"the server didn't answer within {limit.TotalSeconds:0.#} seconds",
+        ArgumentException => "the server's handover code can't be used in an address",
+        JsonException => "the server's answer wasn't a handover",
+        _ => $"{e.GetType().Name}: {e.Message}"
+    };
+
+    /// <summary>
     /// Whether the web view may load <paramref name="address"/>: the server's own scheme, host and port, and a path under
     /// its <c>/helper/</c> pages or the handover's address. Anything else is cancelled.
     /// </summary>
     public static bool MayNavigate(Uri address, Uri server) =>
         SameOrigin(address, server) && (Under(address, server, PagesPath) || Under(address, server, HandoverPath));
+
+    /// <summary>
+    /// Whether a load the web view refused (<see cref="MayNavigate"/>) opens in the usual browser instead: a web address
+    /// only, so a link off the pages still works, and nothing else (<c>file:</c>, <c>mailto:</c>, an app's own scheme)
+    /// is handed to the system.
+    /// </summary>
+    public static bool OpensInBrowser(Uri address, Uri server) =>
+        address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp) && !MayNavigate(address, server);
+
+    /// <summary>
+    /// Whether a load the web view finished reached the pages: one that failed, or that ended anywhere else (the
+    /// handover's own address answers a refused code with a page of its own, not a redirect), means the page won't come,
+    /// and the native window opens without waiting out <see cref="PageTimeout"/>.
+    /// </summary>
+    public static bool Landed(bool success, Uri? address, Uri server) => success && OnPage(address, server);
 
     /// <summary>Whether <paramref name="address"/>, the web view's, is one of the server's <c>/helper/</c> pages.</summary>
     public static bool OnPage(Uri? address, Uri server) =>
@@ -71,6 +132,13 @@ public static class SavePageBridge
         ["defaultFormat"] = request.DefaultFormat(),
         ["docNumber"] = request.DocNumber
     }.ToJsonString();
+
+    /// <summary>
+    /// The script that hands the page the request once it's ready: <see cref="RequestMessage"/> as one JavaScript string
+    /// literal, written by the serialiser, so no name can end the literal or the script.
+    /// </summary>
+    public static string RequestScript(SaveNewRequest request) =>
+        "window.healdanHelper.receive(" + JsonSerializer.Serialize(RequestMessage(request)) + ")";
 
     /// <summary>A message from the page that the helper acts on.</summary>
     public abstract record Message;
@@ -99,6 +167,24 @@ public static class SavePageBridge
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="text"/> is a <c>save</c> message, taken or not, so a Save <see cref="Read"/> refused can be
+    /// logged as one (without its content) and the trial's log explains a Save that did nothing. Never throws.
+    /// </summary>
+    public static bool IsSave(string? text)
+    {
+        if (text is null || text.Length > MaxMessageLength)
+            return false;
+        try
+        {
+            return JsonNode.Parse(text, documentOptions: Parsing) is JsonObject message && Text(message, "type") == "save";
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
         }
     }
 

@@ -1,0 +1,186 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using Healdan.Helper.Core;
+using Healdan.Helper.Core.Api;
+using Healdan.Helper.Core.Forms;
+using Healdan.Helper.Core.Logging;
+using Healdan.Helper.Core.Ui;
+using Healdan.Helper.Platform;
+
+namespace Healdan.Helper.Windows;
+
+/// <summary>
+/// Save to Healdan as the server's page (helper Save page spec §8), for the trial behind the hidden <c>savePage</c>
+/// setting, on macOS only: a window at the native Save window's size and title holding one web view, macOS's own WebKit.
+/// It loads the handover's address, which signs the web view in as this device and lands on <c>/helper/save</c>; once
+/// the page says it's ready it is sent the request, and its answer is the window's. Every decision is
+/// <see cref="SavePageBridge"/>'s: where the web view may go, which messages count, and what is answered.
+/// <para>When the page doesn't come (not ready within <see cref="SavePageBridge.PageTimeout"/> of the window being made,
+/// a load that failed or ended off the pages, a web view that couldn't be made or whose process ended) it answers
+/// <see cref="SavePageBridge.Fallback"/>, with a line in the log, and the native window opens. Closed by its red button
+/// it answers Cancel. The web view keeps its cookies in memory only (WebKit's non-persistent store), so the page's
+/// session never reaches the disk.</para>
+/// </summary>
+internal sealed class SavePageWindow : Window
+{
+    private readonly SaveNewRequest _request;
+    private readonly Uri _server;
+    private readonly HelperPaths _paths;
+    private readonly HelperLog _log;
+    private readonly Action<Uri> _openWebPage;
+    private readonly Stopwatch _made = Stopwatch.StartNew();
+    private readonly DispatcherTimer _timer;
+    private readonly NativeWebView? _web;
+    private bool _ready;
+    private bool _done;
+
+    /// <param name="openWebPage">Opens a link off the pages in the usual browser (<see cref="AppWindows.OpenWebPage"/>).</param>
+    internal SavePageWindow(SaveNewRequest request, HealdanApi api, HelperPaths paths, Handover handover, HelperLog log, Action<Uri> openWebPage)
+    {
+        (_request, _server, _paths, _log, _openWebPage) = (request, api.Server, paths, log, openWebPage);
+        Title = request.DocNumber is null ? "Save to Healdan" : "Save as New Document";
+        (Width, Height, MinWidth, MinHeight) = (1000, 660, 820, 460);
+        CanMinimize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        _timer = new DispatcherTimer { Interval = SavePageBridge.PageTimeout };
+        _timer.Tick += (_, _) => FallBack($"the page didn't say it was ready within {SavePageBridge.PageTimeout.TotalSeconds:0} seconds");
+        _timer.Start();
+        Closed += (_, _) =>
+        {
+            _done = true;
+            _timer.Stop();
+        };
+
+        string? broken = null;
+        try
+        {
+            var web = new NativeWebView();
+            web.EnvironmentRequested += OnEnvironmentRequested;
+            web.NavigationStarted += OnNavigationStarted;
+            web.NewWindowRequested += OnNewWindowRequested;
+            web.NavigationCompleted += OnNavigationCompleted;
+            web.WebMessageReceived += OnWebMessageReceived;
+            web.ProcessTerminated += (_, _) => FallBack("the web view's process ended");
+            web.Source = SavePageBridge.HandoverAddress(_server, handover.Code);
+            Content = _web = web;
+        }
+        catch (Exception e)
+        {
+            broken = $"the web view couldn't be made ({e.GetType().Name}: {e.Message})";
+        }
+        Opened += (_, _) =>
+        {
+            if (broken is not null)
+                FallBack(broken);
+            else
+                _web?.Focus(); // so the page's own focus, its Name field, takes the keyboard
+        };
+    }
+
+    /// <summary>What the window answers <c>/v1/save-new</c>: Cancel until the page answers, or the fallback.</summary>
+    internal JsonObject Answer { get; private set; } = WindowAnswers.Cancel();
+
+    /// <summary>WebKit's non-persistent store: the session's cookie lives in memory and goes with the web view.</summary>
+    private static void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
+    {
+        if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple)
+            apple.NonPersistentDataStore = true;
+    }
+
+    /// <summary>The web view stays on the pages; a web link elsewhere opens in the usual browser.</summary>
+    private void OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
+    {
+        if (e.Request is { } address && SavePageBridge.MayNavigate(address, _server))
+            return;
+        e.Cancel = true;
+        if (e.Request is { } away && SavePageBridge.OpensInBrowser(away, _server))
+        {
+            _log.Info($"Save page: a link to {away.Host} opened in the browser");
+            _openWebPage(away);
+        }
+        else
+        {
+            _log.Info($"Save page: a load of a {e.Request?.Scheme ?? "blank"} address was refused");
+        }
+    }
+
+    private void OnNewWindowRequested(object? sender, WebViewNewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        _log.Info("Save page: a new window was refused");
+    }
+
+    private void OnNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
+    {
+        if (!SavePageBridge.Landed(e.IsSuccess, e.Request, _server))
+            FallBack(e.IsSuccess ? "the handover didn't lead to the Save page" : "the Save page didn't load");
+    }
+
+    private async void OnWebMessageReceived(object? sender, WebMessageReceivedEventArgs e)
+    {
+        if (_done)
+            return;
+        var text = e.Body ?? "";
+        switch (SavePageBridge.Read(text, Address(), _server, _request, _paths))
+        {
+            case SavePageBridge.Ready:
+                await SendRequestAsync();
+                break;
+            case SavePageBridge.Answer answer:
+                Finish(answer.Value);
+                break;
+            case null when SavePageBridge.IsSave(text):
+                _log.Warn("Save page: a Save from the page was refused, so the window stays open");
+                break;
+        }
+    }
+
+    /// <summary>The page is ready: it's sent the request, as a string literal the serialiser wrote.</summary>
+    private async Task SendRequestAsync()
+    {
+        if (!_ready)
+        {
+            _ready = true;
+            _timer.Stop();
+            _log.Info($"Save page ready in {_made.ElapsedMilliseconds} ms");
+        }
+        try
+        {
+            await _web!.InvokeScript(SavePageBridge.RequestScript(_request));
+        }
+        catch (Exception e)
+        {
+            FallBack($"the request couldn't be sent to the page ({e.GetType().Name}: {e.Message})");
+        }
+    }
+
+    /// <summary>The web view's address as it is now, which the page's messages are checked against.</summary>
+    private Uri? Address() =>
+        _web?.TryGetPlatformHandle() is IAppleWKWebViewPlatformHandle handle ? MacPlatform.WebViewAddress(handle.WKWebView) : null;
+
+    private void FallBack(string why)
+    {
+        if (_done)
+            return;
+        _log.Warn($"Save page not used: {why}");
+        Finish(SavePageBridge.Fallback());
+    }
+
+    /// <summary>The window's one answer: later ones, and a fallback after it, are ignored.</summary>
+    private void Finish(JsonObject answer)
+    {
+        if (_done)
+            return;
+        _done = true;
+        _timer.Stop();
+        Answer = answer;
+        Close();
+    }
+}

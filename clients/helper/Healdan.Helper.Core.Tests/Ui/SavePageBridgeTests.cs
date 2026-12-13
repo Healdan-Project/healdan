@@ -434,4 +434,117 @@ public sealed class SavePageBridgeTests
     [InlineData(false, false, false)]
     public void ThePageIsWantedOnlyWithTheSettingOnAMac(bool setting, bool macOS, bool wanted) =>
         Assert.Equal(wanted, SavePageBridge.Wanted(new HelperSettings { SavePage = setting }, macOS));
+
+    // --- the window's choices ----------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(GoodSave)]
+    [InlineData("""{"type":"save"}""")]
+    [InlineData("""{"type":"save","folderId":12,"name":"Leases/2026","format":"odt","properties":{}}""")]
+    [InlineData("""{"type":"save","folderId":"twelve"}""")]
+    public void ASaveIsKnownAsOneWhetherOrNotItIsTaken(string text) => Assert.True(SavePageBridge.IsSave(text));
+
+    [Theory]
+    [InlineData("""{"type":"ready","version":1}""")]
+    [InlineData("""{"type":"local"}""")]
+    [InlineData("""{"type":"cancel"}""")]
+    [InlineData("""{"type":"SAVE"}""")]
+    [InlineData("""{"type":1}""")]
+    [InlineData("""{"kind":"save"}""")]
+    [InlineData("""["save"]""")]
+    [InlineData("\"save\"")]
+    [InlineData("save")]
+    [InlineData("")]
+    [InlineData("""{"type":"save",""")]
+    [InlineData("""{"type":"save","type":"save"}""")]
+    [InlineData("""{"type":"sav\ud800"}""")]
+    public void AnythingElseIsNotASave(string text) => Assert.False(SavePageBridge.IsSave(text));
+
+    [Fact]
+    public void NoTextAndLongTextAreNotASave()
+    {
+        Assert.False(SavePageBridge.IsSave(null));
+        Assert.False(SavePageBridge.IsSave("{\"type\":\"save\",\"pad\":\"" + new string('a', SavePageBridge.MaxMessageLength) + "\"}"));
+    }
+
+    [Fact]
+    public void OnlyTheFallbackAnswerIsAFallback()
+    {
+        Assert.True(SavePageBridge.IsFallback(SavePageBridge.Fallback()));
+        Assert.False(SavePageBridge.IsFallback(WindowAnswers.Cancel()));
+        Assert.False(SavePageBridge.IsFallback(WindowAnswers.Local()));
+        Assert.False(SavePageBridge.IsFallback(Answer(GoodSave)));
+        Assert.False(SavePageBridge.IsFallback(new JsonObject()));
+        Assert.False(SavePageBridge.IsFallback(new JsonObject { ["action"] = 1 }));
+        Assert.False(SavePageBridge.IsFallback(new JsonObject { ["action"] = "FALLBACK" }));
+    }
+
+    [Theory]
+    [InlineData("https://example.test/help", true)]
+    [InlineData("http://example.test/", true)]
+    [InlineData("https://healdan.test/app/", true)] // the server's own, but not a page the web view may hold
+    [InlineData("https://healdan.test:8443/helper/save", true)]
+    [InlineData("https://healdan.test/helper/save", false)] // it stays in the web view
+    [InlineData("https://healdan.test/api/v1/auth/handover/abc?to=%2Fhelper%2Fsave", false)]
+    [InlineData("mailto:someone@example.test", false)]
+    [InlineData("file:///etc/passwd", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("about:blank", false)]
+    [InlineData("data:text/html,hello", false)]
+    [InlineData("healdan:open?doc=1", false)]
+    public void OnlyAWebAddressOffThePagesOpensInTheBrowser(string address, bool opens) =>
+        Assert.Equal(opens, SavePageBridge.OpensInBrowser(new Uri(address), Server));
+
+    [Theory]
+    [InlineData(true, "https://healdan.test/helper/save", true)]
+    [InlineData(false, "https://healdan.test/helper/save", false)]
+    [InlineData(true, "https://healdan.test/api/v1/auth/handover/abc?to=%2Fhelper%2Fsave", false)] // the redeem's 410: no redirect
+    [InlineData(true, "https://example.test/helper/save", false)]
+    [InlineData(true, "about:blank", false)]
+    public void ALoadHasLandedOnlyWhenItEndsOnThePages(bool success, string address, bool landed) =>
+        Assert.Equal(landed, SavePageBridge.Landed(success, new Uri(address), Server));
+
+    [Fact]
+    public void ALoadWithNoAddressHasntLanded() => Assert.False(SavePageBridge.Landed(true, null, Server));
+
+    [Fact]
+    public void TheRequestScriptHandsThePageTheMessageAsOneStringLiteral()
+    {
+        var script = SavePageBridge.RequestScript(Request);
+
+        Assert.StartsWith("window.healdanHelper.receive(\"", script, StringComparison.Ordinal);
+        Assert.EndsWith("\")", script, StringComparison.Ordinal);
+        var literal = script["window.healdanHelper.receive(".Length..^1];
+        Assert.Equal(SavePageBridge.RequestMessage(Request), JsonNode.Parse(literal)!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("\"); alert(1); (\"")]
+    [InlineData("</script><script>alert(1)</script>")]
+    [InlineData("Lease\u2028agreement\u2029")]
+    [InlineData("back\\slash' and \"quotes\"")]
+    [InlineData("R\u00e9sum\u00e9 \ud83d\ude00")]
+    public void ANameCantBreakOutOfTheRequestScript(string name)
+    {
+        var request = new SaveNewRequest("LibreOffice", name, ["odt"], null, null);
+
+        var script = SavePageBridge.RequestScript(request);
+
+        var literal = script["window.healdanHelper.receive(".Length..^1];
+        Assert.Equal(SavePageBridge.RequestMessage(request), JsonNode.Parse(literal)!.GetValue<string>());
+        Assert.Equal(name, (string?)JsonNode.Parse(JsonNode.Parse(literal)!.GetValue<string>())!["name"]);
+        // Nothing in it ends the literal or the script, and nothing JavaScript once read as a line's end.
+        Assert.DoesNotContain("\");", literal[1..^1], StringComparison.Ordinal);
+        Assert.DoesNotContain("<", script, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u2028', script);
+        Assert.DoesNotContain('\u2029', script);
+        Assert.Equal(1, script.Count(c => c == ')') - literal.Count(c => c == ')'));
+    }
+
+    [Fact]
+    public void ThePagesTimeAndTheHandoversAreFiveSeconds()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(5), SavePageBridge.PageTimeout);
+        Assert.Equal(TimeSpan.FromSeconds(5), SavePageBridge.HandoverTimeout);
+    }
 }
