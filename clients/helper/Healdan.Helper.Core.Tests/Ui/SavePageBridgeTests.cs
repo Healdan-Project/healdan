@@ -483,6 +483,8 @@ public sealed class SavePageBridgeTests
     [InlineData("https://example.test/help", true)]
     [InlineData("http://example.test/", true)]
     [InlineData("https://docs.healdan.test/", true)] // another host
+    [InlineData("https://healdan.test./api/v1/auth/handover/abc", false)] // the same host, written with its root's dot
+    [InlineData("https://HEALDAN.TEST./app/", false)]
     // Nothing on the server's own host, whatever its scheme or port: a redirect there could hand the browser a code.
     [InlineData("https://healdan.test/app/", false)]
     [InlineData("https://healdan.test:8443/helper/save", false)]
@@ -518,6 +520,36 @@ public sealed class SavePageBridgeTests
     [InlineData("fallback", false, true)]
     public void TheNativeWindowFollowsAFallbackOrAPageThatNeverOpened(string action, bool opened, bool native) =>
         Assert.Equal(native, SavePageBridge.NativeWindowNext(new JsonObject { ["action"] = action }, opened));
+
+    [Fact]
+    public void TheServersHostWithItsRootsDotNeverOpensEither() =>
+        Assert.False(SavePageBridge.OpensInBrowser(new Uri("https://healdan.test/app/"), new Uri("https://healdan.test.")));
+
+    [Theory]
+    [InlineData("""{"type":"save","folderId":12,"name":"Leases/2026","format":"odt","properties":{}}""")] // the name rule
+    [InlineData("""{"type":"save","folderId":12,"name":"Lease","format":"pdf","properties":{}}""")] // a format not offered
+    [InlineData("""{"type":"save"}""")]
+    public void ASaveTheHelperRefusesGivesWayToTheNativeWindow(string text) =>
+        Assert.True(SavePageBridge.GivesWay(Read(text), text));
+
+    [Theory]
+    [InlineData(GoodSave)] // taken: it's the answer
+    [InlineData("""{"type":"cancel"}""")]
+    [InlineData("""{"type":"ready","version":1}""")]
+    [InlineData("""{"type":"bogus"}""")]
+    [InlineData("""{"type":1}""")]
+    [InlineData("not json")]
+    [InlineData("")]
+    public void AnyOtherMessageDoesntGiveWay(string text) =>
+        Assert.False(SavePageBridge.GivesWay(Read(text), text));
+
+    [Fact]
+    public void AMessageFromAnotherPageDoesntGiveWayUnlessItIsASave()
+    {
+        var elsewhere = new Uri("https://healdan.test/app/");
+        Assert.False(SavePageBridge.GivesWay(Read("""{"type":"cancel"}""", elsewhere), """{"type":"cancel"}"""));
+        Assert.True(SavePageBridge.GivesWay(Read(GoodSave, elsewhere), GoodSave));
+    }
 
     [Fact]
     public void ALoadWithNoAddressHasntLanded() => Assert.False(SavePageBridge.Landed(true, null, Server));

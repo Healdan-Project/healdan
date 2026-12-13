@@ -41,7 +41,6 @@ internal sealed class SavePageWindow : Window
     private bool _done;
     private bool _saidLoadRefused;
     private bool _saidWindowRefused;
-    private bool _saidSaveRefused;
 
     /// <param name="openWebPage">Opens a link off the pages in the usual browser (<see cref="AppWindows.OpenWebPage"/>).</param>
     internal SavePageWindow(SaveNewRequest request, HealdanApi api, HelperPaths paths, Handover handover, HelperLog log, Action<Uri> openWebPage)
@@ -80,7 +79,6 @@ internal sealed class SavePageWindow : Window
         }
         Opened += (_, _) =>
         {
-            WasOpened = true;
             if (broken is not null)
                 // Opened is raised inside Window.Show: closing after it returns lets AppWindows count the window first.
                 Dispatcher.UIThread.Post(() => FallBack(broken));
@@ -92,8 +90,17 @@ internal sealed class SavePageWindow : Window
     /// <summary>What the window answers <c>/v1/save-new</c>: Cancel until the page answers, or the fallback.</summary>
     internal JsonObject Answer { get; private set; } = WindowAnswers.Cancel();
 
-    /// <summary>The window was shown; one that never was answers only Cancel, and the native window opens instead.</summary>
-    internal bool WasOpened { get; private set; }
+    /// <summary>
+    /// The switch gave up on this window, as showing it failed: its timer stops, so no later line in the log speaks for
+    /// it, and it closes if it's up at all.
+    /// </summary>
+    internal void Abandon()
+    {
+        _done = true;
+        _timer.Stop();
+        if (IsVisible)
+            Close();
+    }
 
     /// <summary>WebKit's non-persistent store: the session's cookie lives in memory and goes with the web view.</summary>
     private static void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
@@ -142,7 +149,8 @@ internal sealed class SavePageWindow : Window
         if (_done)
             return;
         var text = e.Body ?? "";
-        switch (SavePageBridge.Read(text, Address(), _server, _request, _paths))
+        var read = SavePageBridge.Read(text, Address(), _server, _request, _paths);
+        switch (read)
         {
             case SavePageBridge.Ready:
                 await SendRequestAsync();
@@ -150,9 +158,10 @@ internal sealed class SavePageWindow : Window
             case SavePageBridge.Answer answer:
                 Finish(answer.Value);
                 break;
-            case null when !_saidSaveRefused && SavePageBridge.IsSave(text):
-                _saidSaveRefused = true; // once a window
-                _log.Warn("Save page: a Save from the page was refused, so the window stays open");
+            default:
+                // The page has answered and ended its session: a refused Save gives way rather than strand the window.
+                if (SavePageBridge.GivesWay(read, text))
+                    FallBack("the page's Save didn't pass the helper's checks");
                 break;
         }
     }

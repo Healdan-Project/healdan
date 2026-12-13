@@ -131,17 +131,23 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             && await SavePageBridge.HandOverAsync(api, log) is { } handover)
         {
             SavePageWindow? page = null;
+            var pageShown = false;
             try
             {
-                var answer = await Answering("save", () => page = new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w => w.Answer);
-                if (!SavePageBridge.NativeWindowNext(answer, page?.WasOpened == true))
+                var answer = await Answering("save", () => page = new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w => w.Answer,
+                    shown: () => pageShown = true);
+                if (!SavePageBridge.NativeWindowNext(answer, pageShown))
                     return answer;
-                if (page?.WasOpened != true)
+                if (!pageShown)
+                {
                     log.Warn("Save page not used: its window didn't open");
+                    page?.Abandon();
+                }
             }
             catch (Exception e)
             {
                 log.Warn($"Save page not used: its window failed ({e.GetType().Name}: {e.Message})");
+                page?.Abandon();
             }
         }
         return await Answering("save", () => new SaveWindow(request, api, paths), w => w.Answer);
@@ -430,7 +436,9 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     // --- Showing windows -------------------------------------------------------------------------------------------
 
     /// <summary>UI thread: shows a window that answers a channel request when it closes, one of each kind at a time.</summary>
-    private Task<JsonObject> Answering<T>(string key, Func<T> make, Func<T, JsonObject> answer) where T : Window
+    /// <param name="shown">Called once the window is shown and counted, so a caller can tell its answer from the Cancel a
+    /// window that failed to show gets.</param>
+    private Task<JsonObject> Answering<T>(string key, Func<T> make, Func<T, JsonObject> answer, Action? shown = null) where T : Window
     {
         if (Bring(key))
         {
@@ -440,7 +448,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         var window = make();
         var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
         _single[key] = window;
-        var shown = Show(window, waits: true, () =>
+        var isShown = Show(window, waits: true, () =>
         {
             _single.Remove(key);
             JsonObject result;
@@ -456,11 +464,12 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             log.Info($"{window.Title}: {result["action"]}");
             done.TrySetResult(result);
         });
-        if (!shown)
+        if (!isShown)
         {
             _single.Remove(key);
             return Task.FromResult(WindowAnswers.Cancel());
         }
+        shown?.Invoke();
         log.Info($"{window.Title} window shown");
         return done.Task;
     }

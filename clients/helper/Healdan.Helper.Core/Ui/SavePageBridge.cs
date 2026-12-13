@@ -30,9 +30,9 @@ public static class SavePageBridge
 
     /// <summary>
     /// Whether the native Save window opens after the page's window: when the page gave way (<see cref="Fallback"/>), or
-    /// when its window never opened, whose answer is then only the Cancel a window that failed to show gets.
+    /// when its window was never shown, whose answer is then only the Cancel a window that failed to show gets.
     /// </summary>
-    public static bool NativeWindowNext(JsonObject answer, bool pageOpened) => !pageOpened || IsFallback(answer);
+    public static bool NativeWindowNext(JsonObject answer, bool pageShown) => !pageShown || IsFallback(answer);
 
     /// <summary>
     /// How long the page has to say it's ready, from the moment its window is made, before the window gives way to the
@@ -109,12 +109,12 @@ public static class SavePageBridge
     /// Whether a load the web view refused (<see cref="MayNavigate"/>) opens in the usual browser instead: a web address
     /// on another host only, so a link off the server still works. Nothing on the server's own host opens, whatever its
     /// scheme or port, so a redirect can never hand the browser the handover's one-time address or a page of this
-    /// session's; nor does anything that isn't a web address (<c>file:</c>, <c>mailto:</c>, an app's own scheme).
+    /// session's (the host written with its root's dot, <c>healdan.test.</c>, is the same host); nor does anything that isn't a web address (<c>file:</c>, <c>mailto:</c>, an app's own scheme).
     /// </summary>
     public static bool OpensInBrowser(Uri address, Uri server) =>
         address.IsAbsoluteUri && server.IsAbsoluteUri
         && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp)
-        && !string.Equals(address.IdnHost, server.IdnHost, StringComparison.OrdinalIgnoreCase);
+        && !string.Equals(address.IdnHost.TrimEnd('.'), server.IdnHost.TrimEnd('.'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether a load the web view finished reached the pages: one that failed, or that ended anywhere else (the
@@ -196,6 +196,14 @@ public static class SavePageBridge
             return false;
         }
     }
+
+    /// <summary>
+    /// Whether the page's window gives way to the native one after a message: a <c>save</c> that <see cref="Read"/>
+    /// refused (<paramref name="read"/> null). The page has then given its one answer and ended its session, so its
+    /// window would be left with nothing working; any drift between the page's name rule and the helper's ends at the
+    /// native window instead. Any other message that isn't read is ignored, and the window stays.
+    /// </summary>
+    public static bool GivesWay(Message? read, string? text) => read is null && IsSave(text);
 
     private static Message? Parse(string text, SaveNewRequest request, HelperPaths paths)
     {

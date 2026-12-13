@@ -438,13 +438,17 @@ of the native Save window. It's a trial, behind a setting with no place in the S
     `NativeWebView.Source` follows only finished loads, and the page says `ready` while it's still loading: that was
     read from the package's code (it reports a load only once it's finished), and the trial confirms it.
   - `Read` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
-    `save` it refuses leaves the window open, with `Save page: a Save from the page was refused` in the log, once a
-    window, as are a refused load and a refused new window.
+    `save` it refuses gives way to the native window (`GivesWay`), with
+    `Save page not used: the page's Save didn't pass the helper's checks` in the log and never the message itself: by
+    then the page has given its one answer and ended its session, so its window would have nothing left working. Any
+    other message it doesn't read is ignored. A refused load and a refused new window are logged once a window.
 - **The native window takes over,** with `Save page not used: <reason>` in the log, when the page hasn't said
   `ready` within 5 seconds of the window being made, a load ends off the pages (the handover's `410` for a refused
   code), the web view can't be made, or its WebKit process ends. The window then closes, answering `fallback`, and
   `AppWindows` opens the native window with the same request. It also opens when the page's window fails or never
-  opens (`SavePageBridge.NativeWindowNext`). Avalonia's macOS adapter reports no failed load, so a load that fails
+  opens (`SavePageBridge.NativeWindowNext`); one that never opened is abandoned, its timer stopped. The native window
+  starts from the app's original request, not from what was chosen on the page: a name typed there, and the folder,
+  are lost. Avalonia's macOS adapter reports no failed load, so a load that fails
   ends at the 5 seconds. At worst the native window appears about 10 seconds after the Save: up to 5 seconds for the
   handover, then up to 5 for the page. Closing the window by its red button is Cancel.
 - **The session's cookie stays in memory.** The web view uses WebKit's non-persistent store
@@ -921,15 +925,37 @@ Debug helper run as above and signed in to it, with LibreOffice and the extensio
   `/helper/save`, then after 5 seconds the log says
   `Save page not used: the page didn't say it was ready within 5 seconds`, and the native window opens.
 - [ ] **With `"savePage": false`,** Save to Healdan opens the native window, and the log has no `Save page` line.
+- [ ] **Name is focused and selected** as the window opens, so typing replaces it.
+- [ ] **From Word, Excel and PowerPoint** too, not only LibreOffice: Save to Healdan from each opens the page, and a
+  save files the document.
+- [ ] **No session is left behind.** After each close (Save, Cancel, the red button), the Admin app's Signed In shows
+  no session left open for the device.
+- [ ] **No device piles up.** After several saves, no "new device" email has come, and Signed-in Devices lists the
+  helper's device once, not a row for each save.
+- [ ] **A token revoked before Save:** revoke the device in Signed-in Devices, then Save to Healdan. The log says
+  `Save page not used: the server answered 401`, the helper asks for the sign-in again, and no page window opens: the
+  rest is the native window's path, as without the page.
+- [ ] **A token revoked while the window is open:** the page shows its line saying it's no longer signed in, and
+  Cancel still closes the window (`Save to Healdan: cancel`).
+- [ ] **Esc inside the page** with File Format's list open, and in the search box, doesn't close the window: the
+  list closes, and the search box keeps the focus.
+- [ ] **A name with `/`** keeps Save off on the page. Should a Save the helper refuses still get through, the log
+  says `Save page not used: the page's Save didn't pass the helper's checks` and the native window opens, from the
+  app's own name.
+- [ ] **After any fallback** the native window comes to the front with the keyboard: typing goes into its Name.
+- [ ] **The page stays put.** Drag a file from Finder onto the page, and use the context menu's Reload and Back: the
+  page stays, or reloads and is ready again, or the load is refused (`Save page: a load of a file address was
+  refused` in the log, once). Nothing opens outside the window but a link to another host, in the browser.
 - [ ] **The packaged app.** Build it unsigned with `clients/helper/packaging/mac/package.sh 0.0.0-savepage`, quit
   any other helper, and open `clients/helper/packaging/mac/out/Healdan Helper.app`. It starts and signs in as the
   installed helper does. A Release build has no `HEALDAN_HELPER_DEV_ROOT`, so set `"savePage": true` in
   `~/Library/Application Support/Healdan Helper/settings.json`, and read `~/Library/Logs/Healdan Helper/helper.log`.
   Save to Healdan opens the page, with the same log lines as above. Set it back to `false` afterwards.
 
-The spec's trial (§12) then judges what a user would notice: how fast the window opens, cold and warm, beside the
-native one (from the `Save page ready` lines), the keyboard focus from Word and from LibreOffice, dark mode, and
-WebKit's memory in Activity Monitor with the window open and after it closes. Look too for anything WebKit left on
+The spec's trial (§12) then judges what a user would notice: how fast the window opens beside the native one (from
+the `Save page ready` lines), the keyboard focus from Word and from LibreOffice, dark mode, and WebKit's memory in
+Activity Monitor with the window open and after it closes. Every window loads afresh, as the non-persistent store
+keeps no cache between windows, so there's no "warm" open to time apart from WebKit's processes already running. Look too for anything WebKit left on
 disk for the helper under `~/Library/WebKit/` and `~/Library/Caches/` after the window closes.
 
 ## Tests
