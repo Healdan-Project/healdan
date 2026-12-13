@@ -4,7 +4,9 @@
 /*
  * The add-in's pane and message window, in the look of Healdan Helper's windows (clients/helper/Healdan.Helper/Windows/
  * HelperStyles.axaml, "the helper's look"): a Mac's controls in Healdan's colours, 13 px text, 6 px corners, the accent
- * blue for the one button. The tokens are the helper's, light and dark, and the page follows the Mac's appearance.
+ * blue for the one button. The tokens began as the helper's, light and dark, and are kept by hand
+ * here: the helper now takes its own from the web apps' tokens.css (issue #383) and nothing checks these against it, so
+ * a colour changed there is changed here too. The page follows the Mac's appearance.
  */
 
 :root {

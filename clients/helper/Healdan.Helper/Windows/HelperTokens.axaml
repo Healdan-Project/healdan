@@ -1,0 +1,156 @@
+<!-- SPDX-FileCopyrightText: 2026 The Healdan Project -->
+<!-- SPDX-License-Identifier: LGPL-3.0-only -->
+
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Written by clients/helper/tools/write-helper-tokens.py from the web apps' tokens
+       (healdan-web/web/packages/ui/src/tokens.css): each token under its own name, the secondary text colour as
+       HdTextSecondaryBrush. Don't edit it by hand: TokensTests checks it. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="HdWindowBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdBarBrush" Color="#F6F6F6" />
+      <SolidColorBrush x:Key="HdSidebarBrush" Color="#EDF2F8" />
+      <SolidColorBrush x:Key="HdLineBrush" Color="#E5E5EA" />
+      <SolidColorBrush x:Key="HdRowAltBrush" Color="#F4F5F5" />
+      <SolidColorBrush x:Key="HdPillBrush" Color="#DDE7F2" />
+      <SolidColorBrush x:Key="HdSelectionInactiveBrush" Color="#DBE9F8" />
+      <SolidColorBrush x:Key="HdSelectionEdgeBrush" Color="#0C69C0" />
+      <SolidColorBrush x:Key="HdCurrentBrush" Color="#D3E4F6" />
+      <SolidColorBrush x:Key="HdCurrentTextBrush" Color="#0A4F94" />
+      <SolidColorBrush x:Key="HdHoverBrush" Color="#F5F9FD" />
+      <SolidColorBrush x:Key="HdHoverEdgeBrush" Color="#6488B1" />
+      <SolidColorBrush x:Key="HdHeaderTintBrush" Color="#F5F8FC" />
+      <SolidColorBrush x:Key="HdSectionTextBrush" Color="#3F5F80" />
+      <SolidColorBrush x:Key="HdTopbarBrush" Color="#0B5DAB" />
+      <SolidColorBrush x:Key="HdOnTopbarBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarControlBrush" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarControlLineBrush" Color="#4CFFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarFocusBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarFieldLineBrush" Color="#00000000" />
+      <SolidColorBrush x:Key="HdTopbarHoverBrush" Color="#38FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarHoverEdgeBrush" Color="#99FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarTagLineBrush" Color="#B2FFFFFF" />
+      <SolidColorBrush x:Key="HdTooltipBrush" Color="#1D1D1F" />
+      <SolidColorBrush x:Key="HdOnTooltipBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdPressedBrush" Color="#DCDCDC" />
+      <SolidColorBrush x:Key="HdPressedEdgeBrush" Color="#6E6E73" />
+      <SolidColorBrush x:Key="HdTextBrush" Color="#1D1D1F" />
+      <SolidColorBrush x:Key="HdTextSecondaryBrush" Color="#6E6E73" />
+      <SolidColorBrush x:Key="HdTextMutedBrush" Color="#8E8E93" />
+      <SolidColorBrush x:Key="HdAccentFillBrush" Color="#0C69C0" />
+      <SolidColorBrush x:Key="HdAccentOnFillBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdAccentTextBrush" Color="#0C69C0" />
+      <SolidColorBrush x:Key="HdDangerFillBrush" Color="#C42B1C" />
+      <SolidColorBrush x:Key="HdDangerOnFillBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdDangerTintBrush" Color="#FDF0EE" />
+      <SolidColorBrush x:Key="HdDangerTextBrush" Color="#9B1C11" />
+      <SolidColorBrush x:Key="HdFocusRingBrush" Color="#6622A2E0" />
+      <SolidColorBrush x:Key="HdFocusEdgeBrush" Color="#0A4F94" />
+      <SolidColorBrush x:Key="HdFieldBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdFieldLineBrush" Color="#C7C7CC" />
+      <SolidColorBrush x:Key="HdFieldReadonlyBrush" Color="#F5F5F7" />
+      <SolidColorBrush x:Key="HdButtonSecondaryBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdButtonSecondaryLineBrush" Color="#C7C7CC" />
+      <SolidColorBrush x:Key="HdYoursBrush" Color="#1E7B34" />
+      <SolidColorBrush x:Key="HdTheirsBrush" Color="#B3261E" />
+      <SolidColorBrush x:Key="HdCautionBrush" Color="#C77700" />
+      <SolidColorBrush x:Key="HdCautionTextBrush" Color="#9A5B00" />
+      <SolidColorBrush x:Key="HdRequiredBrush" Color="#D70015" />
+      <SolidColorBrush x:Key="HdStarBrush" Color="#F59F00" />
+      <SolidColorBrush x:Key="HdStarEdgeBrush" Color="#B35C00" />
+      <SolidColorBrush x:Key="HdMarkBrush" Color="#FFE9A8" />
+      <SolidColorBrush x:Key="HdKindWordProcessingBrush" Color="#2B579A" />
+      <SolidColorBrush x:Key="HdKindSpreadsheetBrush" Color="#1D7044" />
+      <SolidColorBrush x:Key="HdKindPresentationBrush" Color="#C43E1C" />
+      <SolidColorBrush x:Key="HdKindPdfBrush" Color="#C4161C" />
+      <SolidColorBrush x:Key="HdKindEmailBrush" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="HdKindPictureBrush" Color="#8E44AD" />
+      <SolidColorBrush x:Key="HdKindFolderBrush" Color="#0C69C0" />
+      <SolidColorBrush x:Key="HdKindMatterBrush" Color="#8A5A00" />
+      <SolidColorBrush x:Key="HdKindClientBrush" Color="#5B5FC7" />
+      <SolidColorBrush x:Key="HdScrimBrush" Color="#59000000" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="HdWindowBrush" Color="#1E1E1E" />
+      <SolidColorBrush x:Key="HdBarBrush" Color="#2A2A2C" />
+      <SolidColorBrush x:Key="HdSidebarBrush" Color="#1D2530" />
+      <SolidColorBrush x:Key="HdLineBrush" Color="#38383A" />
+      <SolidColorBrush x:Key="HdRowAltBrush" Color="#232325" />
+      <SolidColorBrush x:Key="HdPillBrush" Color="#2F3A47" />
+      <SolidColorBrush x:Key="HdSelectionInactiveBrush" Color="#204A75" />
+      <SolidColorBrush x:Key="HdSelectionEdgeBrush" Color="#5CB3F0" />
+      <SolidColorBrush x:Key="HdCurrentBrush" Color="#22507F" />
+      <SolidColorBrush x:Key="HdCurrentTextBrush" Color="#D3E9FB" />
+      <SolidColorBrush x:Key="HdHoverBrush" Color="#26313E" />
+      <SolidColorBrush x:Key="HdHoverEdgeBrush" Color="#5A7BA0" />
+      <SolidColorBrush x:Key="HdHeaderTintBrush" Color="#1B222B" />
+      <SolidColorBrush x:Key="HdSectionTextBrush" Color="#93B4D6" />
+      <SolidColorBrush x:Key="HdTopbarBrush" Color="#0D3A66" />
+      <SolidColorBrush x:Key="HdOnTopbarBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarControlBrush" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarControlLineBrush" Color="#40FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarFocusBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarFieldLineBrush" Color="#7F99B8" />
+      <SolidColorBrush x:Key="HdTopbarHoverBrush" Color="#38FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarHoverEdgeBrush" Color="#99FFFFFF" />
+      <SolidColorBrush x:Key="HdTopbarTagLineBrush" Color="#B2FFFFFF" />
+      <SolidColorBrush x:Key="HdTooltipBrush" Color="#E5E5EA" />
+      <SolidColorBrush x:Key="HdOnTooltipBrush" Color="#1D1D1F" />
+      <SolidColorBrush x:Key="HdPressedBrush" Color="#464646" />
+      <SolidColorBrush x:Key="HdPressedEdgeBrush" Color="#AEAEB2" />
+      <SolidColorBrush x:Key="HdTextBrush" Color="#F2F2F7" />
+      <SolidColorBrush x:Key="HdTextSecondaryBrush" Color="#AEAEB2" />
+      <SolidColorBrush x:Key="HdTextMutedBrush" Color="#8E8E93" />
+      <SolidColorBrush x:Key="HdAccentFillBrush" Color="#1A74C4" />
+      <SolidColorBrush x:Key="HdAccentOnFillBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdAccentTextBrush" Color="#5CB3F0" />
+      <SolidColorBrush x:Key="HdDangerFillBrush" Color="#D0392B" />
+      <SolidColorBrush x:Key="HdDangerOnFillBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="HdDangerTintBrush" Color="#3A1D1A" />
+      <SolidColorBrush x:Key="HdDangerTextBrush" Color="#FF8A80" />
+      <SolidColorBrush x:Key="HdFocusRingBrush" Color="#6622A2E0" />
+      <SolidColorBrush x:Key="HdFocusEdgeBrush" Color="#8CCAF5" />
+      <SolidColorBrush x:Key="HdFieldBrush" Color="#2C2C2E" />
+      <SolidColorBrush x:Key="HdFieldLineBrush" Color="#48484A" />
+      <SolidColorBrush x:Key="HdFieldReadonlyBrush" Color="#2A2A2C" />
+      <SolidColorBrush x:Key="HdButtonSecondaryBrush" Color="#4A4A4D" />
+      <SolidColorBrush x:Key="HdButtonSecondaryLineBrush" Color="#4A4A4D" />
+      <SolidColorBrush x:Key="HdYoursBrush" Color="#69DB7C" />
+      <SolidColorBrush x:Key="HdTheirsBrush" Color="#FF8A80" />
+      <SolidColorBrush x:Key="HdCautionBrush" Color="#F5A623" />
+      <SolidColorBrush x:Key="HdCautionTextBrush" Color="#F5A623" />
+      <SolidColorBrush x:Key="HdRequiredBrush" Color="#FF6961" />
+      <SolidColorBrush x:Key="HdStarBrush" Color="#FCC419" />
+      <SolidColorBrush x:Key="HdStarEdgeBrush" Color="#FCC419" />
+      <SolidColorBrush x:Key="HdMarkBrush" Color="#6B5310" />
+      <SolidColorBrush x:Key="HdKindWordProcessingBrush" Color="#7AA7EC" />
+      <SolidColorBrush x:Key="HdKindSpreadsheetBrush" Color="#5CC489" />
+      <SolidColorBrush x:Key="HdKindPresentationBrush" Color="#F2896A" />
+      <SolidColorBrush x:Key="HdKindPdfBrush" Color="#FF7A70" />
+      <SolidColorBrush x:Key="HdKindEmailBrush" Color="#4FB0FF" />
+      <SolidColorBrush x:Key="HdKindPictureBrush" Color="#C9A0DC" />
+      <SolidColorBrush x:Key="HdKindFolderBrush" Color="#5CB3F0" />
+      <SolidColorBrush x:Key="HdKindMatterBrush" Color="#E0A84A" />
+      <SolidColorBrush x:Key="HdKindClientBrush" Color="#A3A6FF" />
+      <SolidColorBrush x:Key="HdScrimBrush" Color="#8C000000" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <x:Double x:Key="HdBusyOpacity">0.7</x:Double>
+  <x:Double x:Key="HdFocusOffset">2</x:Double>
+  <x:Double x:Key="HdFontSize">13</x:Double>
+  <x:Double x:Key="HdFontSizeSmall">12</x:Double>
+  <x:Double x:Key="HdFontSizeTitle">17</x:Double>
+  <FontWeight x:Key="HdWeightMedium">Medium</FontWeight>
+  <FontWeight x:Key="HdWeightBold">SemiBold</FontWeight>
+  <x:Double x:Key="HdSpace1">2</x:Double>
+  <x:Double x:Key="HdSpace2">4</x:Double>
+  <x:Double x:Key="HdSpace3">8</x:Double>
+  <x:Double x:Key="HdSpace4">12</x:Double>
+  <x:Double x:Key="HdSpace5">16</x:Double>
+  <x:Double x:Key="HdSpace6">24</x:Double>
+  <x:Double x:Key="HdSpace7">32</x:Double>
+  <CornerRadius x:Key="HdRadiusSmall">4</CornerRadius>
+  <CornerRadius x:Key="HdRadius">6</CornerRadius>
+  <CornerRadius x:Key="HdRadiusLarge">10</CornerRadius>
+</ResourceDictionary>

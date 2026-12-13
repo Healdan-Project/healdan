@@ -1337,7 +1337,10 @@ asks an app's catalogue for a problem's message before the shared one.
 They are CSS custom properties, prefixed `--hd-`, in `packages/ui/src/tokens.css`, and every component's CSS uses
 them, never a colour of its own. Light and dark are both defined there, and follow the browser's setting. A test
 checks the contrast of every text colour on every background it may sit on, so a new colour goes into that test's
-lists as well; the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules, and the frame's it
+lists as well. The Healdan Helper takes its colours from the same file: after adding, renaming or changing a token, run
+`python3 clients/helper/tools/write-helper-tokens.py`, as a pull request that changes `tokens.css` runs the `Clients`
+check, whose `TokensTests` fail until the helper's copy matches (Desktop Clients has the rest). Write a colour as
+`#rrggbb` or `rgb(r g b / a%)`, the forms the script reads. Also, the Admin app's `test/colours.test.ts` reads its stylesheets for the same rules, and the frame's it
 draws from the packages (`@healdan/shell`'s `TopBar.module.css` and `FrameLayout.module.css`, `@healdan/ui`'s
 `NavPane.module.css`).
 

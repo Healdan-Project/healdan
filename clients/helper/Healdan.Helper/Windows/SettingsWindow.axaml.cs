@@ -157,7 +157,7 @@ public partial class SettingsWindow : Window
     private static TextBlock AppText(string app)
     {
         var text = new TextBlock { Text = app, VerticalAlignment = VerticalAlignment.Center };
-        text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("HdSecondaryBrush")); // follows a theme switch
+        text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("HdTextSecondaryBrush")); // follows a theme switch
         return text;
     }
 

@@ -8,8 +8,9 @@
 #                 src/) or the desktop clients (clients/helper/, clients/libreoffice/ and clients/icons/), none of
 #                 which the Java build or the Docker image covers. clients/office/ is the exception: healdan-api
 #                 packages the Office add-in's pages and manifest into its jar, so a change there builds the server too.
-#   clients=true  when a pull request changes anything under clients/, the clients workflow itself, or the API
-#                 contract (healdan-api's openapi.yaml), which the helper's contract tests read.
+#   clients=true  when a pull request changes anything under clients/, the clients workflow itself, the API
+#                 contract (healdan-api's openapi.yaml), which the helper's contract tests read, or the web apps'
+#                 tokens (@healdan/ui's tokens.css), which the helper's TokensTests read.
 #   web=true      when a pull request changes anything under healdan-web/ (the web apps' workspace and its module) but
 #                 Markdown outside src/ (healdan-web/CLAUDE.md), the web workflow itself, or either API contract
 #                 (openapi.yaml, or openapi-admin.yaml, the admin API's, which doesn't set clients), whose types the apps
@@ -30,7 +31,7 @@ if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
   echo "Files this pull request changes:"
   echo "$changed"
   clients=false
-  if grep -qE '^clients/|^\.github/workflows/clients\.yml$|^healdan-api/src/main/resources/healdan/api/openapi\.yaml$' <<<"$changed"; then
+  if grep -qE '^clients/|^\.github/workflows/clients\.yml$|^healdan-api/src/main/resources/healdan/api/openapi\.yaml$|^healdan-web/web/packages/ui/src/tokens\.css$' <<<"$changed"; then
     clients=true
   fi
   # The first grep -v finds a line that isn't docs or a client (clients/office/ isn't one: see above); an empty diff has

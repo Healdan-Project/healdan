@@ -5,8 +5,9 @@ name: Clients
 # the macOS helper and the Ubuntu helper's .debs (spec §5.12).
 #
 # No paths filter: the Clients check should be required, so every pull request runs the workflow and the test jobs skip
-# themselves when code-changed.sh says the clients didn't change: nothing under clients/, this workflow or the API
-# contract (healdan-api's openapi.yaml, which the helper's contract tests read). The Clients job, the check, then passes
+# themselves when code-changed.sh says the clients didn't change: nothing under clients/, this workflow, the API
+# contract (healdan-api's openapi.yaml, which the helper's contract tests read) or the web apps' tokens (tokens.css,
+# which the helper's TokensTests read). The Clients job, the check, then passes
 # at once.
 # Pull requests never package, the Mac's helper (it needs the signing secrets) or Ubuntu's, and Clients doesn't wait for
 # either.
@@ -110,7 +111,7 @@ jobs:
         run: node --test 'clients/office/test/*.test.js'
 
   # The check to require in master's ruleset. It passes when the test jobs passed, or when they were skipped because
-  # the clients didn't change (nothing under clients/, this workflow or the API contract). It runs even when the run is
+  # the clients didn't change (nothing under clients/, this workflow, the API contract or the web apps' tokens.css). It runs even when the run is
   # cancelled, and then fails, so a cancelled run can't count as a pass.
   clients:
     name: Clients
