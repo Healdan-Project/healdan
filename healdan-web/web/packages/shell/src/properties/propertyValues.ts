@@ -55,6 +55,32 @@ export function subclassOutside(fields: Field[], subclass: string, docClass: str
   return !!own?.class && own.class !== docClass
 }
 
+/** The names of the people the user fields hold, by id, so a form shows each person it opens with */
+export function peopleOf(fields: Field[]): Map<string, string> {
+  return new Map(fields.flatMap((field): [string, string][] => {
+    const person = field.type === 'user' ? personOf(field.value) : null
+    return person ? [[String(person.id), person.name ?? '']] : []
+  }))
+}
+
+/** Only what changed, by property name: each editable field whose draft differs from what it opened with */
+export function changedValues(fields: Field[], draftOf: (field: Field) => string): Record<string, S['PropertyValue']> {
+  const values: Record<string, S['PropertyValue']> = {}
+  for (const field of fields.filter(isEditable)) {
+    const draft = draftOf(field)
+    if (draft !== propertyDraft(field)) values[field.name] = propertyValue(field, draft)
+  }
+  return values
+}
+
+/** The number fields among `values` (not cleared) whose draft isn't a number of their kind: an error to fix, not a value to clear */
+export function notNumbers(fields: Field[], values: Record<string, S['PropertyValue']>, draftOf: (field: Field) => string): Field[] {
+  return fields.filter((field) => isEditable(field) && isNumber(field) && field.name in values && values[field.name] !== null && !numberOk(field, draftOf(field)))
+}
+
+/** The Client a form shows, from the matter: "1001 – Saltmarsh Shipping Ltd" */
+export const clientLine = (client: { number: number; name: string }) => `${client.number} – ${client.name}`
+
 /** What a changed field sends: null to clear it, or to follow the folder again */
 export function propertyValue(field: Field, draft: string): S['PropertyValue'] {
   if (field.type === 'boolean') return draft === 'true'

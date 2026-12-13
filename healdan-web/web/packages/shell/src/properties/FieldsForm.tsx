@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
 import { Button, DialogButtons, t } from '@healdan/ui'
 import { PropertyControl } from './PropertyControl'
-import { choicesOf, isEditable, isNumber, NEVER, numberOk, personOf, propertyDraft, propertyValue, subclassOutside, textOf } from './propertyValues'
+import { changedValues, choicesOf, clientLine, isEditable, NEVER, notNumbers, peopleOf, propertyDraft, subclassOutside, textOf } from './propertyValues'
 import styles from './properties.module.css'
 
 type S = components['schemas']
@@ -42,10 +42,7 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
   const [opened] = useState(fields)
   const [drafts, setDrafts] = useState(() => new Map(opened.filter(isEditable).map((field) => [field.name, propertyDraft(field)])))
   // The names of the people the user fields hold, by id: the ones they opened with, and the ones picked since
-  const [people, setPeople] = useState(() => new Map(opened.flatMap((field): [string, string][] => {
-    const person = field.type === 'user' ? personOf(field.value) : null
-    return person ? [[String(person.id), person.name ?? '']] : []
-  })))
+  const [people, setPeople] = useState(() => peopleOf(opened))
   const [following, setFollowing] = useState<Set<string>>(() => new Set())
   const [errors, setErrors] = useState<Map<string, string>>(() => new Map())
   const [working, setWorking] = useState(false)
@@ -72,11 +69,8 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
 
   // Only what changed: the value, or null where the person chose to follow the folder
   function changes(): Record<string, S['PropertyValue']> {
-    const values: Record<string, S['PropertyValue']> = {}
-    for (const field of opened.filter(isEditable)) {
-      if (following.has(field.name)) values[field.name] = null
-      else if (draft(field.name) !== propertyDraft(field)) values[field.name] = propertyValue(field, draft(field.name))
-    }
+    const values = changedValues(opened.filter((field) => !following.has(field.name)), (field) => draft(field.name))
+    for (const field of opened.filter(isEditable)) if (following.has(field.name)) values[field.name] = null
     return values
   }
 
@@ -84,9 +78,9 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
     event.preventDefault()
     const values = changes()
     // A number field that isn't a number is an error to fix, not a value to clear
-    const notNumbers = opened.filter((field) => isEditable(field) && isNumber(field) && field.name in values && values[field.name] !== null && !numberOk(field, draft(field.name)))
-    if (notNumbers.length > 0) {
-      setErrors(new Map(notNumbers.map((field) => [field.name, t('fields.type')])))
+    const wrong = notNumbers(opened, values, (field) => draft(field.name))
+    if (wrong.length > 0) {
+      setErrors(new Map(wrong.map((field) => [field.name, t('fields.type')])))
       return
     }
     setWorking(true)
@@ -116,7 +110,7 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
       {children}
       {fields.map((field) => {
         if (field.name === 'emailmessageid') return null
-        if (field.name === 'client') return <dl key="client" className={styles.propertyFormReadOnly}>{readOnly(field, matter ? `${matter.client.number} – ${matter.client.name}` : textOf(byName.get('client')))}</dl>
+        if (field.name === 'client') return <dl key="client" className={styles.propertyFormReadOnly}>{readOnly(field, matter ? clientLine(matter.client) : textOf(byName.get('client')))}</dl>
         if (field.name === 'matter') return <dl key="matter" className={styles.propertyFormReadOnly}>{readOnly(field, matter ? matter.display : textOf(byName.get('matter')))}</dl>
         if (!isEditable(field)) {
           const text = textOf(field)
