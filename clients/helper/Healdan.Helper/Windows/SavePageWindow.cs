@@ -39,6 +39,9 @@ internal sealed class SavePageWindow : Window
     private readonly NativeWebView? _web;
     private bool _ready;
     private bool _done;
+    private bool _saidLoadRefused;
+    private bool _saidWindowRefused;
+    private bool _saidSaveRefused;
 
     /// <param name="openWebPage">Opens a link off the pages in the usual browser (<see cref="AppWindows.OpenWebPage"/>).</param>
     internal SavePageWindow(SaveNewRequest request, HealdanApi api, HelperPaths paths, Handover handover, HelperLog log, Action<Uri> openWebPage)
@@ -77,8 +80,10 @@ internal sealed class SavePageWindow : Window
         }
         Opened += (_, _) =>
         {
+            WasOpened = true;
             if (broken is not null)
-                FallBack(broken);
+                // Opened is raised inside Window.Show: closing after it returns lets AppWindows count the window first.
+                Dispatcher.UIThread.Post(() => FallBack(broken));
             else
                 _web?.Focus(); // so the page's own focus, its Name field, takes the keyboard
         };
@@ -86,6 +91,9 @@ internal sealed class SavePageWindow : Window
 
     /// <summary>What the window answers <c>/v1/save-new</c>: Cancel until the page answers, or the fallback.</summary>
     internal JsonObject Answer { get; private set; } = WindowAnswers.Cancel();
+
+    /// <summary>The window was shown; one that never was answers only Cancel, and the native window opens instead.</summary>
+    internal bool WasOpened { get; private set; }
 
     /// <summary>WebKit's non-persistent store: the session's cookie lives in memory and goes with the web view.</summary>
     private static void OnEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
@@ -105,8 +113,9 @@ internal sealed class SavePageWindow : Window
             _log.Info($"Save page: a link to {away.Host} opened in the browser");
             _openWebPage(away);
         }
-        else
+        else if (!_saidLoadRefused)
         {
+            _saidLoadRefused = true; // once a window, however often the page tries
             _log.Info($"Save page: a load of a {e.Request?.Scheme ?? "blank"} address was refused");
         }
     }
@@ -114,12 +123,17 @@ internal sealed class SavePageWindow : Window
     private void OnNewWindowRequested(object? sender, WebViewNewWindowRequestedEventArgs e)
     {
         e.Handled = true;
+        if (_saidWindowRefused)
+            return;
+        _saidWindowRefused = true;
         _log.Info("Save page: a new window was refused");
     }
 
     private void OnNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
     {
         if (!SavePageBridge.Landed(e.IsSuccess, e.Request, _server))
+            // macOS's adapter raises this only for a finished load (always IsSuccess): it never reports a failed one, so
+            // the timer covers that, and "didn't load" is for an adapter that does.
             FallBack(e.IsSuccess ? "the handover didn't lead to the Save page" : "the Save page didn't load");
     }
 
@@ -136,7 +150,8 @@ internal sealed class SavePageWindow : Window
             case SavePageBridge.Answer answer:
                 Finish(answer.Value);
                 break;
-            case null when SavePageBridge.IsSave(text):
+            case null when !_saidSaveRefused && SavePageBridge.IsSave(text):
+                _saidSaveRefused = true; // once a window
                 _log.Warn("Save page: a Save from the page was refused, so the window stays open");
                 break;
         }

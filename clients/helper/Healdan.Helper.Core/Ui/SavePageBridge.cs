@@ -29,6 +29,12 @@ public static class SavePageBridge
         answer["action"] is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() == "fallback";
 
     /// <summary>
+    /// Whether the native Save window opens after the page's window: when the page gave way (<see cref="Fallback"/>), or
+    /// when its window never opened, whose answer is then only the Cancel a window that failed to show gets.
+    /// </summary>
+    public static bool NativeWindowNext(JsonObject answer, bool pageOpened) => !pageOpened || IsFallback(answer);
+
+    /// <summary>
     /// How long the page has to say it's ready, from the moment its window is made, before the window gives way to the
     /// native one (spec §8.1). A failed load, a code that was refused and a page that never loads all end here.
     /// </summary>
@@ -101,11 +107,14 @@ public static class SavePageBridge
 
     /// <summary>
     /// Whether a load the web view refused (<see cref="MayNavigate"/>) opens in the usual browser instead: a web address
-    /// only, so a link off the pages still works, and nothing else (<c>file:</c>, <c>mailto:</c>, an app's own scheme)
-    /// is handed to the system.
+    /// on another host only, so a link off the server still works. Nothing on the server's own host opens, whatever its
+    /// scheme or port, so a redirect can never hand the browser the handover's one-time address or a page of this
+    /// session's; nor does anything that isn't a web address (<c>file:</c>, <c>mailto:</c>, an app's own scheme).
     /// </summary>
     public static bool OpensInBrowser(Uri address, Uri server) =>
-        address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp) && !MayNavigate(address, server);
+        address.IsAbsoluteUri && server.IsAbsoluteUri
+        && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp)
+        && !string.Equals(address.IdnHost, server.IdnHost, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether a load the web view finished reached the pages: one that failed, or that ended anywhere else (the

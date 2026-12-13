@@ -42,6 +42,9 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     private Task<bool>? _setUpOffice;
     private PairingWindow? _pairing;
 
+    /// <summary>What showing a window asks of the system: macOS's Dock and focus, or, for the tests, nothing.</summary>
+    internal WindowPlatform Platform { get; init; } = WindowPlatform.Mac;
+
     /// <summary>The running helper, set once it's made (it needs these windows to be made first).</summary>
     public HelperSession? Session { get; set; }
 
@@ -118,17 +121,28 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
 
     /// <summary>
     /// UI thread: the Save page's window (helper Save page spec §8.1) when the hidden <c>savePage</c> setting is on, on
-    /// macOS, and the server hands over a session; otherwise, or when the page gives way, the native Save window with the
-    /// same request. A Save window already open is brought up as before, with no handover asked for.
+    /// macOS, and the server hands over a session; otherwise, or when the page gives way, its window fails or never
+    /// opens, the native Save window with the same request. Off macOS the setting isn't even read. A Save window already
+    /// open is brought up as before, with no handover asked for.
     /// </summary>
     private async Task<JsonObject> SaveNewAsync(SaveNewRequest request, HealdanApi api)
     {
-        if (SavePageBridge.Wanted(HelperSettings.Load(paths), OperatingSystem.IsMacOS()) && !_single.ContainsKey("save")
+        if (OperatingSystem.IsMacOS() && SavePageBridge.Wanted(HelperSettings.Load(paths), macOS: true) && !_single.ContainsKey("save")
             && await SavePageBridge.HandOverAsync(api, log) is { } handover)
         {
-            var answer = await Answering("save", () => new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w => w.Answer);
-            if (!SavePageBridge.IsFallback(answer))
-                return answer;
+            SavePageWindow? page = null;
+            try
+            {
+                var answer = await Answering("save", () => page = new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w => w.Answer);
+                if (!SavePageBridge.NativeWindowNext(answer, page?.WasOpened == true))
+                    return answer;
+                if (page?.WasOpened != true)
+                    log.Warn("Save page not used: its window didn't open");
+            }
+            catch (Exception e)
+            {
+                log.Warn($"Save page not used: its window failed ({e.GetType().Name}: {e.Message})");
+            }
         }
         return await Answering("save", () => new SaveWindow(request, api, paths), w => w.Answer);
     }
@@ -456,7 +470,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     {
         if (!_single.TryGetValue(key, out var open))
             return false;
-        MacPlatform.Activate();
+        Platform.Activate();
         open.Activate();
         return true;
     }
@@ -480,50 +494,66 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     /// UI thread: shows a window over the app, with the helper in the Dock, and hands the focus back and leaves the Dock
     /// once the last one closes. A window is counted only once it's shown; one that fails to show is logged, counts for
     /// nothing, and returns false.
+    /// <para>Avalonia raises <c>Opened</c> inside <c>Window.Show</c>, so a window can close before <c>Show</c> returns,
+    /// as the Save page's does when its web view can't be made. Its close is heard from the start and handled once
+    /// the window is counted, so it is answered, and leaves no entry behind holding links back.</para>
     /// </summary>
-    private bool Show(Window window, bool waits, Action closed)
+    internal bool Show(Window window, bool waits, Action closed)
     {
-        Func<bool> close;
+        Func<bool>? close = null;
+        var closedWhileShowing = false;
+        void Closed(object? sender, EventArgs e)
+        {
+            if (close is null)
+                closedWhileShowing = true; // handled below, once the window is counted
+            else
+                AfterClose(window, close, closed);
+        }
+        window.Closed += Closed;
         try
         {
             close = _open.Show(() =>
             {
-                MacPlatform.ShowInDock(true); // before the window takes the focus, so the app menu comes with it
-                MacPlatform.Activate();
+                Platform.ShowInDock(true); // before the window takes the focus, so the app menu comes with it
+                Platform.Activate();
                 window.Show();
                 window.Activate();
             }, waits, bring: () =>
             {
-                MacPlatform.Activate();
+                Platform.Activate();
                 window.Activate();
             }, title: window.Title);
         }
         catch (Exception e)
         {
+            window.Closed -= Closed;
             log.Error($"The {window.Title} window couldn't be shown", e);
             if (_open.Count == 0)
-                MacPlatform.ShowInDock(false); // it joined the Dock for a window that never showed
+                Platform.ShowInDock(false); // it joined the Dock for a window that never showed
             return false;
         }
-        window.Closed += (_, _) =>
-        {
-            // No longer waiting before the answer goes out, so a link the answer lets through isn't dropped.
-            var last = close();
-            try
-            {
-                closed();
-            }
-            catch (Exception e)
-            {
-                log.Error($"After the {window.Title} window closed", e);
-            }
-            if (last)
-            {
-                MacPlatform.GiveBackFocus();
-                MacPlatform.ShowInDock(false);
-            }
-        };
+        if (closedWhileShowing)
+            AfterClose(window, close, closed);
         return true;
+    }
+
+    private void AfterClose(Window window, Func<bool> close, Action closed)
+    {
+        // No longer waiting before the answer goes out, so a link the answer lets through isn't dropped.
+        var last = close();
+        try
+        {
+            closed();
+        }
+        catch (Exception e)
+        {
+            log.Error($"After the {window.Title} window closed", e);
+        }
+        if (last)
+        {
+            Platform.GiveBackFocus();
+            Platform.ShowInDock(false);
+        }
     }
 
     /// <summary>Runs <paramref name="show"/> on the UI thread, from any thread, and returns what it returns.</summary>
@@ -543,4 +573,12 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         });
         return shown.Task.Unwrap();
     }
+}
+
+/// <summary>The calls <see cref="AppWindows"/> makes as windows open and close (#143), apart so a test can show windows without them.</summary>
+internal sealed record WindowPlatform(Action Activate, Action<bool> ShowInDock, Action GiveBackFocus)
+{
+    public static readonly WindowPlatform Mac = new(MacPlatform.Activate, MacPlatform.ShowInDock, MacPlatform.GiveBackFocus);
+
+    public static readonly WindowPlatform None = new(() => { }, _ => { }, () => { });
 }

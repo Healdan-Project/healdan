@@ -482,8 +482,13 @@ public sealed class SavePageBridgeTests
     [Theory]
     [InlineData("https://example.test/help", true)]
     [InlineData("http://example.test/", true)]
-    [InlineData("https://healdan.test/app/", true)] // the server's own, but not a page the web view may hold
-    [InlineData("https://healdan.test:8443/helper/save", true)]
+    [InlineData("https://docs.healdan.test/", true)] // another host
+    // Nothing on the server's own host, whatever its scheme or port: a redirect there could hand the browser a code.
+    [InlineData("https://healdan.test/app/", false)]
+    [InlineData("https://healdan.test:8443/helper/save", false)]
+    [InlineData("http://healdan.test/api/v1/auth/handover/abc?to=%2Fhelper%2Fsave", false)]
+    [InlineData("https://healdan.test:8443/api/v1/auth/handover/abc", false)]
+    [InlineData("https://HEALDAN.test/signin/", false)]
     [InlineData("https://healdan.test/helper/save", false)] // it stays in the web view
     [InlineData("https://healdan.test/api/v1/auth/handover/abc?to=%2Fhelper%2Fsave", false)]
     [InlineData("mailto:someone@example.test", false)]
@@ -503,6 +508,16 @@ public sealed class SavePageBridgeTests
     [InlineData(true, "about:blank", false)]
     public void ALoadHasLandedOnlyWhenItEndsOnThePages(bool success, string address, bool landed) =>
         Assert.Equal(landed, SavePageBridge.Landed(success, new Uri(address), Server));
+
+    [Theory]
+    [InlineData("fallback", true, true)]
+    [InlineData("save", true, false)]
+    [InlineData("local", true, false)]
+    [InlineData("cancel", true, false)]
+    [InlineData("cancel", false, true)] // a page window that never opened answers Cancel: the native window opens instead
+    [InlineData("fallback", false, true)]
+    public void TheNativeWindowFollowsAFallbackOrAPageThatNeverOpened(string action, bool opened, bool native) =>
+        Assert.Equal(native, SavePageBridge.NativeWindowNext(new JsonObject { ["action"] = action }, opened));
 
     [Fact]
     public void ALoadWithNoAddressHasntLanded() => Assert.False(SavePageBridge.Landed(true, null, Server));
