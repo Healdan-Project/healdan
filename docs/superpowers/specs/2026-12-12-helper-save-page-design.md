@@ -4,6 +4,9 @@
 - **Status:** designed with the owner on 2026-12-12, for Healdan-Project/healdan#383's step 2, and read by a builder
   check whose findings are in §7. Waiting for the owner's approval. A trial on a test branch: nothing here is released
   until the trial is judged (§12).
+- **Changed:** 2026-12-12, in review of pull request 414: the redeem also refuses a load from another host of the
+  site and a load in a browser signed in already (§7.1), and the sign-in page's routes take a handed-over session,
+  whose sign-in replaces it (§7.1a).
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal. Step 1 of #383, the helper's colours
 from the web apps' tokens, is Healdan-Project/healdan#411 and isn't needed by this.
@@ -180,7 +183,10 @@ Two new routes do it, on the pattern of M4's one-time codes:
   `403 token-only`. It is throttled per token (10 a minute, `429`).
 - `GET /api/v1/auth/handover/{code}?to=/helper/save`, `@Public`, a top-level page load. A code that is unknown, used
   or expired, or whose token is no longer usable (revoked or its person disabled within the 60 seconds; the redeem
-  checks again), is a `no-store` `410` page of plain text, and nothing else is said. A good one opens a CE session for
+  checks again), is a `no-store` `410` page of plain text, and nothing else is said. So is a load another site, or
+  another host of this one, started (`Sec-Fetch-Site: cross-site` or `same-site`), and a load in a browser that
+  already holds a web session that wasn't handed over, whose session stays open: both are refused before the code is
+  looked at, so the code stays unused. A good one opens a CE session for
   the token's person through the whole chain with a one-time key, hands it to the browser with `BrowserSignIn.handOver`
   (a new HTTP session id, the cookie, the CE session bound to the HTTP session), and answers a `no-store` `302` to
   `to`, with `Referrer-Policy: no-referrer`. `to` must start with `/helper/` and pass `ReturnPath`'s character rule;
@@ -209,9 +215,10 @@ grow (Properties and Open are the likely next), so the limit is by what the toke
   as that device's session (`ApiTokens.openedBy`).
 - **The API.** `TokenFilter` makes the caller of a marked session the token's: `Caller.token()` is that token, so
   device holds and everything else that reads the device behave as for the helper's own calls. Every route answers it
-  as it would answer the token: the admin API `403 web-session-only` (`AdminFilter`), `POST /v1/me/password` and the
-  sign-in page's routes `403 web-session-only`. The one exception is `DELETE /v1/session`, which a marked session may
-  call to end itself. The web-session rule still applies to it as to any cookie session (`Sec-Fetch-Site`, `Origin`,
+  as it would answer the token: the admin API `403 web-session-only` (`AdminFilter`) and `POST /v1/me/password`
+  `403 web-session-only`. The exceptions are `DELETE /v1/session`, which a marked session may call to end itself, and
+  the sign-in page's and the password reset's routes, which take it as any web session, so a sign-in there replaces
+  it. The web-session rule still applies to it as to any cookie session (`Sec-Fetch-Site`, `Origin`,
   `X-Healdan-Client` on writes), since it is a cookie a page could be tricked into sending.
 - **The pages (call, from the owner's rule).** `HelperPagesServlet` serves only marked sessions: an ordinary web session at `/helper/` is the same
   `401` as none, so the pages are reached only through the helper. `AppServlet`, `AdminAppServlet` and
@@ -290,8 +297,10 @@ server is. The helper still checks what it acts on, in `Healdan.Helper.Core` so 
 - **`healdan-api`:** the handover's two routes: a code works once, not twice, not after 60 seconds, and not once its
   token is revoked; the session is the token's person's, for a password account and a provider's; `to` outside
   `/helper/` falls back; revoking the token closes the session; no cookie session can ask for a code; the throttle.
-  And the limit (§7.1a), one test for each: the admin API, Change Password and the sign-in page's routes refuse a
-  handed-over session as they refuse its token; `DELETE /v1/session` ends it; `Caller.token()` is its token; the
+  The redeem's refusals: a `cross-site` or `same-site` load, and a browser with a web session of its own, are `410`
+  with the code unused. And the limit (§7.1a), one test for each: the admin API and Change Password refuse a
+  handed-over session as they refuse its token; the sign-in page's routes take it, and a sign-in replaces it;
+  `DELETE /v1/session` ends it; `Caller.token()` is its token; the
   web-session rule still binds it.
 - **`healdan-web`:** `HelperPagesServletTest` on `AdminAppServletTest`'s pattern: served with a handed-over session,
   `401` with an ordinary web session and with none, never a redirect, its policy's text. `AppServletTest`,

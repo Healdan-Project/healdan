@@ -206,8 +206,8 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
 ### Opening the Save Page by Hand
 
 To see the page in a browser against a stack on your own machine, sign in as the helper would, with a device token
-and a handover code, then load the code's address within 60 seconds, in a private window, as the handover replaces
-that browser's session:
+and a handover code, then load the code's address within 60 seconds, in a private window or a browser that isn't
+signed in to Healdan: a browser that holds a web session of its own gets the `410` page, and the code stays unused.
 
 ```bash
 BASE=http://127.0.0.1:8080
