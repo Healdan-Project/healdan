@@ -135,7 +135,8 @@ public class HandoverResourceTest extends ApiTestCase {
 		ApiResponse throttled = post(HANDOVER).token(token).send();
 		assertEquals(throttled.toString(), 429, throttled.status());
 		assertEquals("too-many-attempts", throttled.code());
-		assertEquals(PasswordResetResource.TOO_MANY_REQUESTS, throttled.json().path("detail").textValue());
+		assertEquals("This device has asked for too many handover codes. Try again in a minute.",
+				throttled.json().path("detail").textValue());
 		assertEquals("no-store", throttled.header("Cache-Control"));
 
 		// Another token of the same person has its own count

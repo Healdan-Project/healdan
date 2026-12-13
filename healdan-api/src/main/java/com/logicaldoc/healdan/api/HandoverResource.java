@@ -45,6 +45,9 @@ public class HandoverResource {
 	/** The id of the web view's client, in CE's session */
 	static final String CLIENT_ID = "helper";
 
+	/** A token past {@code Handovers}' limit of codes a minute */
+	static final String TOO_MANY = "This device has asked for too many handover codes. Try again in a minute.";
+
 	private static final String NO_STORE = "no-store";
 
 	private static final Logger log = LoggerFactory.getLogger(HandoverResource.class);
@@ -63,7 +66,7 @@ public class HandoverResource {
 			return refuse(new ApiProblem(403, "token-only", "Only a device token asks for a handover code."));
 		Handovers handovers = Handovers.get();
 		if (!handovers.allow(token.getId()))
-			return refuse(new ApiProblem(429, "too-many-attempts", PasswordResetResource.TOO_MANY_REQUESTS));
+			return refuse(new ApiProblem(429, "too-many-attempts", TOO_MANY));
 		Handover handover = new Handover(handovers.issue(token), Handovers.LIFETIME.toSeconds());
 		return Response.status(Response.Status.CREATED).type(MediaType.APPLICATION_JSON).entity(handover)
 				.header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();

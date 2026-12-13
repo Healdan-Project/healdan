@@ -191,7 +191,9 @@ paths:
 
         Only a device token asks: a browser's session, one a code opened
         included, is `403 token-only`. A token may ask 10 times a minute;
-        past that it's `429 too-many-attempts`. Every answer is `no-store`.
+        past that it's `429 too-many-attempts`, whose `detail` says the
+        device has asked too often and to try again in a minute. Every
+        answer is `no-store`.
       tags: [Sign-in]
       security:
         - bearerAuth: []
