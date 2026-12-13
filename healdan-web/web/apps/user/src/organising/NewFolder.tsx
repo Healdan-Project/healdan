@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { components } from '@healdan/api'
+import { createFolder } from '@healdan/shell'
 import { Button, Dialog, DialogButtons, IconButton, t, TextField, toast } from '@healdan/ui'
 import { invalidateDocumentLists } from '../actions/refresh'
 import type { Place } from '../filing/dropTargets'
@@ -12,8 +12,6 @@ import { useMe } from '../queries'
 import { useApi } from '../services'
 import { useOrganising } from './OrganisingProvider'
 import styles from './organising.module.css'
-
-type S = components['schemas']
 
 /**
  * Where New Folder is offered: inside a matter's folders, and at a matter's top level only for an administrator, as M1
@@ -51,7 +49,7 @@ export function NewFolderDialog({ parent, onCancel }: NewFolderDialogProps) {
   async function create(close: () => void) {
     setBusy(true)
     try {
-      const made = await api.send<S['FolderView']>('POST', '/v1/folders', { parentId: parent.id, name: name.trim() })
+      const made = await createFolder(api, parent.id, name.trim())
       toast(t('newFolder.created', { name: made.name }))
       close()
     } catch (failure) {

@@ -11,7 +11,19 @@ import { ASK_ON_RETURN } from './queryClient'
 import { useApi } from './services'
 
 // Moved to @healdan/shell, for the apps to share, and re-exported here for their many importers
-export { fetchSubfolders, idFrom, useFolder, useMe, useRecentMatters } from '@healdan/shell'
+export {
+  fetchSubfolders,
+  idFrom,
+  useDocument,
+  useFavorites,
+  useFolder,
+  useMe,
+  useMyMatters,
+  useProperties,
+  useRecentClients,
+  useRecentFolders,
+  useRecentMatters,
+} from '@healdan/shell'
 
 type S = components['schemas']
 
@@ -22,22 +34,22 @@ export const keys = {
   recentDocuments: ['documents', 'recent'] as const,
   checkouts: ['documents', 'checkouts'] as const,
   recentEmails: ['documents', 'recent', 'email'] as const,
-  recentFolders: ['folders', 'recent'] as const,
-  recentClients: ['clients', 'recent'] as const,
+  recentFolders: shellKeys.recentFolders,
+  recentClients: shellKeys.recentClients,
   recentMatters: shellKeys.recentMatters,
-  myMatters: ['matters', 'mine'] as const,
-  favorites: ['favorites'] as const,
+  myMatters: shellKeys.myMatters,
+  favorites: shellKeys.favorites,
   folder: shellKeys.folder,
   // The properties a new document filed into the folder would have
-  form: (id: number) => ['folders', id, 'form'] as const,
+  form: shellKeys.form,
   subfolders: (id: number) => ['folders', id, 'subfolders'] as const,
   // What a folder holds that the person can read, which the delete question says
   contents: (id: number) => ['folders', id, 'contents'] as const,
   // Which facets, counted over what the filters leave, and how many documents the folder holds without filters
   facets: (id: number, options: Record<string, unknown>) => ['folders', id, 'facets', options] as const,
   unfiltered: (id: number) => ['folders', id, 'unfiltered'] as const,
-  document: (docNumber: number) => ['documents', docNumber] as const,
-  properties: (docNumber: number) => ['documents', docNumber, 'properties'] as const,
+  document: shellKeys.document,
+  properties: shellKeys.properties,
   versions: (docNumber: number) => ['documents', docNumber, 'versions'] as const,
   // Under ['documents', n], so whatever asks the documents' state again (a filing makes an email's links) asks these too
   links: (docNumber: number) => ['documents', docNumber, 'links'] as const,
@@ -74,47 +86,6 @@ export function useRecentDocuments(kind?: 'email') {
 export function useCheckouts({ live = false }: { live?: boolean } = {}) {
   const api = useApi()
   return useQuery({ queryKey: keys.checkouts, queryFn: () => api.get<PageOf<S['DocumentView']>>('/v1/me/checkouts'), refetchOnWindowFocus: live ? 'always' : true })
-}
-
-export function useRecentFolders() {
-  const api = useApi()
-  return useQuery({ queryKey: keys.recentFolders, queryFn: () => api.get<PageOf<S['FolderView']>>('/v1/folders/recent') })
-}
-
-/** The clients of the person's recent matters and My Matters: a plain list, not a page. */
-export function useRecentClients() {
-  const api = useApi()
-  return useQuery({ queryKey: keys.recentClients, queryFn: () => api.get<S['RecentClient'][]>('/v1/clients/recent') })
-}
-
-export function useMyMatters() {
-  const api = useApi()
-  return useQuery({ queryKey: keys.myMatters, queryFn: () => api.get<PageOf<S['MatterView']>>('/v1/matters/mine') })
-}
-
-export function useFavorites() {
-  const api = useApi()
-  return useQuery({ queryKey: keys.favorites, queryFn: () => api.get<PageOf<S['FavoriteView']>>('/v1/me/favorites') })
-}
-
-/** A document; `placeholder` (its row in a list) shows at once while the answer comes. */
-export function useDocument(docNumber: number, placeholder?: S['DocumentView']) {
-  const api = useApi()
-  return useQuery({
-    queryKey: keys.document(docNumber),
-    queryFn: () => api.get<S['DocumentView']>(apiPath`/v1/documents/${docNumber}`),
-    placeholderData: placeholder?.docNumber === docNumber ? placeholder : undefined,
-    meta: ASK_ON_RETURN,
-  })
-}
-
-export function useProperties(docNumber: number) {
-  const api = useApi()
-  return useQuery({
-    queryKey: keys.properties(docNumber),
-    queryFn: () => api.get<PageOf<S['ProfileField']>>(apiPath`/v1/documents/${docNumber}/properties`),
-    meta: ASK_ON_RETURN,
-  })
 }
 
 /** A document's links, typed as the lists' pages are, as the contract's `allOf` leaves the items unknown */

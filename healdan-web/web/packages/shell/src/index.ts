@@ -14,7 +14,24 @@ export { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type
 export { directionOf, shownSort, sortSearch, useBrowserSort, type AddressSort, type BrowserSortOptions } from './lists/browserSort'
 export { compareKeys, numberKey, sortByKeys, textKey, textPart, timeKey, type SortKey, type SortKeys, type SortPart } from './lists/sortRows'
 export { parseSearch, stringifySearch } from './search'
-export { fetchSubfolders, idFrom, shellKeys, useFolder, useMe, useRecentMatters } from './queries'
+export {
+  createFolder,
+  fetchSubfolders,
+  idFrom,
+  shellKeys,
+  useDocument,
+  useFavorites,
+  useFolder,
+  useFolderContents,
+  useFolderForm,
+  useMe,
+  useMyMatters,
+  useProperties,
+  useRecentClients,
+  useRecentFolders,
+  useRecentMatters,
+} from './queries'
+export { useFavorite, type Favorite, type Starred } from './places/favorite'
 export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from './frame/errors'
 export { FRAME_KEPT, launchDownload } from './download'
 export { MessagesProvider, useMessageFor } from './frame/messages'
