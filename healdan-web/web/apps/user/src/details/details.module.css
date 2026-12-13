@@ -272,18 +272,6 @@
   margin-top: var(--hd-space-3);
 }
 
-/* The Location link's rules now live in @healdan/shell's properties.module.css, with the rows. These stay only because
-   Properties.test.tsx reads this file for them; no element of the app takes them. */
-.property a {
-  border-radius: var(--hd-radius-small);
-  color: var(--hd-accent-text);
-}
-
-.property a:focus-visible {
-  outline: var(--hd-focus-outline);
-  outline-offset: var(--hd-focus-offset);
-}
-
 .versionActions {
   display: flex;
   gap: var(--hd-space-1);
