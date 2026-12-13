@@ -130,6 +130,12 @@
 		<parameter id="position" value="106" />
 	</extension>
 
+	<!-- A device token's handover code opens its web view's CE session through the chain, after the provider sign-in (106) and before CE's API-key one (110) (the helper's Save page spec, section 7.1) -->
+	<extension plugin-id="logicaldoc-core" point-id="Authentication" id="healdanHandoverAuthentication">
+		<parameter id="authenticatorId" value="handoverAuthenticator" />
+		<parameter id="position" value="107" />
+	</extension>
+
 	<!-- A password change or a disabled user revokes device tokens (spec section 5) -->
 	<extension plugin-id="logicaldoc-core" point-id="UserListener" id="healdanTokens">
 		<parameter id="position" value="110" />

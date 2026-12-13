@@ -41,6 +41,7 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.util.config.ContextProperties;
 import com.logicaldoc.util.plugin.PluginException;
 import com.logicaldoc.util.spring.Context;
@@ -237,7 +238,7 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 		assertThrows(AuthenticationException.class,
 				() -> SessionManager.get().newSession("admin", "admin", "ld-" + ApiTokens.randomPart(), client));
 		List<String> keys = List.of("x", ApiTokens.PREFIX + ApiTokens.randomPart(),
-				SignIns.PREFIX + ApiTokens.randomPart());
+				SignIns.PREFIX + ApiTokens.randomPart(), Handovers.PREFIX + ApiTokens.randomPart());
 		for (String key : keys) {
 			Session session = SessionManager.get().newSession("admin", "admin", key, client);
 			assertNotNull(key, session);
@@ -277,6 +278,9 @@ public class AdminSignInAlertTest extends AbstractHealdanTestCase {
 		Session device = ApiTokens.get().openSession(issued.token(), issued.row(), client);
 		assertNotNull(device);
 		assertEquals("admin", device.getUsername());
+		// admin's helper handing its device over to a web view
+		Session handedOver = Handovers.get().redeem(Handovers.get().issue(issued.row()), client).orElseThrow();
+		assertEquals("admin", handedOver.getUsername());
 		// a LogicalDOC API key of admin's opens no session at all, alone or beside the password (issue #390)
 		ApiKey key = new ApiKey(admin.getId(), "Script");
 		key.setTenantId(admin.getTenantId());

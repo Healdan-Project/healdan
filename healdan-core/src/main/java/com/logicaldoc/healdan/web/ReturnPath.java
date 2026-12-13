@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.web;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +37,11 @@ public final class ReturnPath {
 	/** <code>/admin</code> itself, or anything under it: not <code>/administrator/</code> */
 	private static final Pattern ADMIN = Pattern.compile("/admin(?:[/?;].*)?", Pattern.DOTALL);
 
+	/** Where a handover lands when its <code>to</code> is refused: the helper's Save page */
+	public static final String HELPER_FALLBACK = "/helper/save";
+
+	private static final Pattern HELPER = Pattern.compile("/helper/[A-Za-z0-9/._~%?&=+*-]*");
+
 	/** An old link in CE's path form, as {@link OldLink#displayPath()} writes one: digits only */
 	private static final Pattern OLD_LINK = Pattern.compile("/display/(?:docId|folderId)/[0-9]{1,18}");
 
@@ -54,6 +60,22 @@ public final class ReturnPath {
 				&& ALLOWED.matcher(pathAndQuery).matches())
 			return pathAndQuery;
 		return ADMIN.matcher(pathAndQuery).matches() ? ADMIN_FALLBACK : FALLBACK;
+	}
+
+	/**
+	 * Where a handover may land (the helper's Save page spec, section 7.1): a page under <code>/helper/</code>, of the
+	 * characters {@link #safe} allows, at most {@link #MAX_LENGTH} long, with no <code>//</code>, no <code>..</code>
+	 * and no encoded dot (<code>%2e</code> in either case), which a browser takes as a dot when it resolves a path.
+	 *
+	 * @param pathAndQuery an address relative to the context path, possibly null
+	 * @return it if it passes the rule, else {@link #HELPER_FALLBACK}
+	 */
+	public static String safeHelper(String pathAndQuery) {
+		if (pathAndQuery != null && pathAndQuery.length() <= MAX_LENGTH && !pathAndQuery.contains("//")
+				&& !pathAndQuery.contains("..") && !pathAndQuery.toLowerCase(Locale.ROOT).contains("%2e")
+				&& HELPER.matcher(pathAndQuery).matches())
+			return pathAndQuery;
+		return HELPER_FALLBACK;
 	}
 
 	/**
