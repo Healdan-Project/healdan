@@ -195,10 +195,18 @@ public class Handovers {
 		Session session = openSession(user, client);
 		if (session == null)
 			return Optional.empty();
-		session.getDictionary().put(ApiTokens.SESSION_TOKEN, issued.tokenId());
-		session.getDictionary().put(HANDED_OVER, Boolean.TRUE);
-		// A revocation before the mark couldn't find the session: check again now it's marked, and close it if so
-		if (tokens.usableById(issued.tokenId(), new Date()).isEmpty()) {
+		boolean usable;
+		try {
+			session.getDictionary().put(ApiTokens.SESSION_TOKEN, issued.tokenId());
+			session.getDictionary().put(HANDED_OVER, Boolean.TRUE);
+			// A revocation before the mark couldn't find the session: check again now it's marked
+			usable = tokens.usableById(issued.tokenId(), new Date()).isPresent();
+		} catch (RuntimeException e) {
+			// A session that may lack its marks, or whose token couldn't be checked, never stays open
+			SessionManager.get().kill(session.getSid());
+			throw e;
+		}
+		if (!usable) {
 			SessionManager.get().kill(session.getSid());
 			return Optional.empty();
 		}

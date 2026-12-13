@@ -214,11 +214,11 @@ public class HandoversTest extends AbstractHealdanTestCase {
 					return handovers().redeem(code, client);
 				}));
 			start.countDown();
-			int present = 0;
-			for (Future<Optional<Session>> result : results)
-				if (result.get(30, TimeUnit.SECONDS).isPresent())
-					present++;
-			assertEquals(1, present);
+			Optional<Session> first = results.get(0).get(30, TimeUnit.SECONDS);
+			Optional<Session> second = results.get(1).get(30, TimeUnit.SECONDS);
+			// One wins, and the other's result is empty
+			assertTrue(first.isPresent() != second.isPresent());
+			assertTrue((first.isPresent() ? second : first).isEmpty());
 		} finally {
 			pool.shutdownNow();
 		}
