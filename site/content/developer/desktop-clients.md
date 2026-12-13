@@ -935,8 +935,9 @@ Debug helper run as above and signed in to it, with LibreOffice and the extensio
 - [ ] **A token revoked before Save:** revoke the device in Signed-in Devices, then Save to Healdan. The log says
   `Save page not used: the server answered 401`, the helper asks for the sign-in again, and no page window opens: the
   rest is the native window's path, as without the page.
-- [ ] **A token revoked while the window is open:** the page shows its line saying it's no longer signed in, and
-  Cancel still closes the window (`Save to Healdan: cancel`).
+- [ ] **A token revoked while the window is open:** revoke it, then open another folder on the page (or search), as
+  the page finds out only when its next call is refused with `401`. It then shows its line saying it's no longer
+  signed in, and Cancel still closes the window (`Save to Healdan: cancel`).
 - [ ] **Esc inside the page** with File Format's list open, and in the search box, doesn't close the window: the
   list closes, and the search box keeps the focus.
 - [ ] **A name with `/`** keeps Save off on the page. Should a Save the helper refuses still get through, the log
