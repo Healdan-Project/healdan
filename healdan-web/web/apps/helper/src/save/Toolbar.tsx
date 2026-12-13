@@ -25,9 +25,10 @@ export function Toolbar({ browse }: { browse: Browse }) {
   const search = (
     <div className={styles.saveTools}>
       <span className={styles.saveNav}>
-        <IconButton variant="quiet" icon="chevronLeft" label={t('helper.nav.back')} isDisabled={!browse.canBack} onPress={browse.back} />
-        <IconButton variant="quiet" icon="chevronRight" label={t('helper.nav.forward')} isDisabled={!browse.canForward} onPress={browse.forward} />
-        <IconButton variant="quiet" icon="chevronUp" label={t('helper.nav.up')} isDisabled={!browse.canUp} onPress={browse.up} />
+        {/* Off with aria-disabled, not disabled, so a button that a press leaves with nowhere to go keeps the focus */}
+        <IconButton variant="quiet" icon="chevronLeft" label={t('helper.nav.back')} aria-disabled={!browse.canBack} onPress={browse.back} />
+        <IconButton variant="quiet" icon="chevronRight" label={t('helper.nav.forward')} aria-disabled={!browse.canForward} onPress={browse.forward} />
+        <IconButton variant="quiet" icon="chevronUp" label={t('helper.nav.up')} aria-disabled={!browse.canUp} onPress={browse.up} />
       </span>
       <form
         role="search"

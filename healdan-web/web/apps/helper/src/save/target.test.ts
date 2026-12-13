@@ -29,18 +29,21 @@ describe('The target folder', () => {
 })
 
 describe('Why Save is off', () => {
-  const ready = { target: drafts, name: 'Engagement letter', formats: ['odt'], missing: [], signedOut: false }
+  const ready = { target: drafts, form: 'ready', name: 'Engagement letter', formats: ['odt'], missing: [], signedOut: false } as const
 
-  it('says nothing when the document can be saved, or when only required fields are missing, which Save marks', () => {
+  it('says nothing when the document can be saved', () => {
     expect(whySaveIsOff(ready)).toBeNull()
-    expect(whySaveIsOff({ ...ready, missing: [{ name: 'documentType' }] })).toBeNull()
   })
 
   it('says each reason, the first that applies', () => {
-    expect(whySaveIsOff({ ...ready, signedOut: true, formats: [], target: null, name: '' })).toBe('Healdan Helper is no longer signed in. Close this window and save again.')
-    expect(whySaveIsOff({ ...ready, formats: [], target: null, name: '' })).toBe("LibreOffice didn't say which formats it can save in.")
-    expect(whySaveIsOff({ ...ready, target: null, name: '' })).toBe('Choose a folder to file the document in.')
-    expect(whySaveIsOff({ ...ready, name: '' })).toBe('Give the document a name.')
+    const all = { signedOut: true, formats: [], target: null, form: 'loading', name: '', missing: [{ label: 'Document Type' }] } as const
+    expect(whySaveIsOff(all)).toBe('Healdan Helper is no longer signed in. Close this window and save again.')
+    expect(whySaveIsOff({ ...all, signedOut: false })).toBe("LibreOffice didn't say which formats it can save in.")
+    expect(whySaveIsOff({ ...all, signedOut: false, formats: ['odt'] })).toBe('Choose a folder to file the document in.')
+    expect(whySaveIsOff({ ...all, signedOut: false, formats: ['odt'], target: drafts })).toBe('Loading the properties…')
+    expect(whySaveIsOff({ ...all, signedOut: false, formats: ['odt'], target: drafts, form: 'failed' })).toBe("The properties couldn't be read from Healdan. Try again in a moment.")
+    expect(whySaveIsOff({ ...all, signedOut: false, formats: ['odt'], target: drafts, form: 'ready' })).toBe('Give the document a name.')
+    expect(whySaveIsOff({ ...ready, missing: [{ label: 'Document Type' }, { label: 'Author' }] })).toBe('Fill in Document Type.')
   })
 
   it("won't save into a folder that can't take documents: a matter's own, a search folder, or one without the right", () => {
@@ -63,7 +66,7 @@ describe("The document's name", () => {
 
   it('is none when it is an offered extension alone', () => {
     expect(finalName('.docx', ['odt', 'docx'])).toBe('')
-    expect(whySaveIsOff({ target: drafts, name: finalName('.docx', ['odt', 'docx']), formats: ['odt', 'docx'], missing: [], signedOut: false })).toBe('Give the document a name.')
+    expect(whySaveIsOff({ target: drafts, form: 'ready', name: finalName('.docx', ['odt', 'docx']), formats: ['odt', 'docx'], missing: [], signedOut: false })).toBe('Give the document a name.')
   })
 
   it("starts, for Save as New Document, as the original's name without its extension", () => {

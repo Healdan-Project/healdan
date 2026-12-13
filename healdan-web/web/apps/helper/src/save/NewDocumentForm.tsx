@@ -4,16 +4,14 @@
 import { useEffect, useRef } from 'react'
 import type { components } from '@healdan/api'
 import {
+  changedValues,
   choicesOf,
+  clientLine,
   ErrorPanel,
   isEditable,
-  isNumber,
-  missingRequired,
-  numberOk,
-  personOf,
+  notNumbers,
   PropertyControl,
   propertyDraft,
-  propertyValue,
   textOf,
   withUntickedAsNo,
   type useFolderForm,
@@ -42,33 +40,14 @@ export function editsOf(original: Field[]): Map<string, string> {
   return new Map(original.filter((field) => field.name !== 'legacydocnum' && isEditable(field)).map((field) => [field.name, propertyDraft(field)]))
 }
 
-/** The names of the people the original's user fields hold, by id, so a starting value shows its person */
-export function peopleOf(original: Field[]): Map<string, string> {
-  return new Map(original.flatMap((field): [string, string][] => {
-    const person = field.type === 'user' ? personOf(field.value) : null
-    return person ? [[String(person.id), person.name ?? '']] : []
-  }))
-}
-
 /** The properties a save sends: what differs from the folder's own values, and No for a required yes-or-no left unticked */
 export function valuesOf(fields: Field[], edits: Edits): Record<string, S['PropertyValue']> {
-  const values: Record<string, S['PropertyValue']> = {}
-  for (const field of fields.filter(isEditable)) {
-    const draft = edits.get(field.name)
-    if (draft !== undefined && draft !== propertyDraft(field)) values[field.name] = propertyValue(field, draft)
-  }
-  return withUntickedAsNo(fields, values)
+  return withUntickedAsNo(fields, changedValues(fields, (field) => draftOf(edits, field)))
 }
 
-/** What Save marks before it sends anything, by property name: a number field that isn't a number, a required one empty */
+/** What Save marks before it sends anything, by property name: a number field whose draft isn't a number of its kind */
 export function problemsOf(fields: Field[], edits: Edits): Map<string, string> {
-  const values = valuesOf(fields, edits)
-  const problems = new Map<string, string>()
-  for (const field of fields) {
-    if (isEditable(field) && isNumber(field) && values[field.name] != null && !numberOk(field, draftOf(edits, field))) problems.set(field.name, t('helper.form.notNumber'))
-  }
-  for (const field of missingRequired(fields, values)) if (!problems.has(field.name)) problems.set(field.name, t('helper.form.required'))
-  return problems
+  return new Map(notNumbers(fields, valuesOf(fields, edits), (field) => draftOf(edits, field)).map((field) => [field.name, t('fields.type')]))
 }
 
 /** Each format's name, as the native window's File Format offers it */
@@ -128,13 +107,13 @@ export function NewDocumentForm({ headingId, name, onName, formats, format, onFo
     return (
       <dl key={field.name} className={styles.saveReadOnly}>
         <dt>{field.label}</dt>
-        <dd>{text || t('helper.form.none')}</dd>
+        <dd>{text || t('details.none')}</dd>
       </dl>
     )
   }
 
   function control(field: Field) {
-    if (field.name === 'client') return readOnly(field, matter ? `${matter.client.number} – ${matter.client.name}` : textOf(field))
+    if (field.name === 'client') return readOnly(field, matter ? clientLine(matter.client) : textOf(field))
     if (field.name === 'matter') return readOnly(field, matter ? matter.display : textOf(field))
     if (!isEditable(field)) {
       const text = textOf(field)
@@ -160,7 +139,7 @@ export function NewDocumentForm({ headingId, name, onName, formats, format, onFo
       <div className={styles.saveFields}>
         <TextField label={t('helper.form.name')} required value={name} onChange={onName} inputRef={nameBox} />
         {target && form.isError && <ErrorPanel error={form.error} onRetry={() => void form.refetch()} />}
-        {target && form.isPending && <p className={styles.saveNote}>{t('helper.save.loading')}</p>}
+        {target && form.isPending && <p className={styles.saveNote}>{t('common.loading')}</p>}
         {fields?.map(control)}
         {formats.length > 0 ? (
           <SelectField label={t('helper.form.format')} value={format ?? ''} onChange={onFormat} options={formats.map((one) => ({ value: one, label: formatLabel(one) }))} />

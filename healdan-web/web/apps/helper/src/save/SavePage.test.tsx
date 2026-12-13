@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
 import type { PageMessage, SaveRequest } from '../bridge'
 import { problemLookup } from '../strings'
-import { documents, drafts, fakeApi, folder, letter, page, problem, type Routes } from '../test/fakeApi'
+import { documents, drafts, fakeApi, folder, form, letter, page, problem, type Routes } from '../test/fakeApi'
 import { SavePage } from './SavePage'
 
 const REQUEST: SaveRequest = { app: 'LibreOffice', name: 'Engagement letter', formats: ['odt', 'docx'], defaultFormat: 'odt', docNumber: null }
@@ -43,11 +43,22 @@ async function openDocuments() {
   await row(/Drafts/)
 }
 
+/** Selects Drafts and waits for its form, whose Document Type is required and empty */
 async function selectDrafts() {
   await openDocuments()
   fireEvent.click(await row(/Drafts/))
-  await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+  await waitFor(() => expect(within(foot()).getByText('Fill in Document Type.')).toBeTruthy())
 }
+
+/** Selects Drafts and fills in its Document Type, so Save is on */
+async function readyToSave(type = 'Correspondence') {
+  await selectDrafts()
+  fireEvent.change(screen.getByRole('combobox', { name: /Document Type/ }), { target: { value: type } })
+  await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+}
+
+/** A folder's form with nothing required, so Save turns on as soon as a folder is chosen */
+const NOTHING_REQUIRED: Routes = { 'GET /v1/folders/*/form': page(form.filter((field) => !field.required)) }
 
 describe('Save to Healdan', () => {
   it('opens on Recent Folders, with the name ready to type over, the format chosen and Save off', async () => {
@@ -72,10 +83,12 @@ describe('Save to Healdan', () => {
 
     expect(saveButton().getAttribute('disabled')).not.toBeNull()
     expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
+    // Nowhere to go back, forward or up from where it starts
+    for (const move of ['Back', 'Forward', 'Up']) expect(screen.getByRole('button', { name: move }).getAttribute('aria-disabled')).toBe('true')
   })
 
   it("lists a folder's contents, documents greyed and never selected, and saves into the folder selected", async () => {
-    draw()
+    draw({}, NOTHING_REQUIRED)
     await openDocuments()
     expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
     const document = await row(/Letter to Jane Smith/)
@@ -90,30 +103,39 @@ describe('Save to Healdan', () => {
     await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
   })
 
-  it('marks a required field Save finds empty and sends nothing, then sends the save with only what was filled in', async () => {
+  it('keeps Save off while a required field is empty, saying which, and sends only what was filled in', async () => {
     const { send } = draw()
     await selectDrafts()
-    const type = (await screen.findByRole('combobox', { name: /Document Type/ })) as HTMLSelectElement
+    const type = screen.getByRole('combobox', { name: /Document Type/ }) as HTMLSelectElement
+    // Marked as required, as the shared control marks it
+    expect(type.required).toBe(true)
     // Client and Matter are the matter's, read-only
     expect(screen.getByText('1 – Smoke Client')).toBeTruthy()
     expect(screen.getByText('1.1 – Smoke Matter', { selector: 'dd' })).toBeTruthy()
 
-    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
-    await userEvent.click(saveButton())
-    expect(type.getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByText('This needs a value.')).toBeTruthy()
+    expect(saveButton().getAttribute('disabled')).not.toBeNull()
+    fireEvent.click(saveButton())
     expect(send).not.toHaveBeenCalled()
 
     fireEvent.change(type, { target: { value: 'Correspondence' } })
-    expect(type.getAttribute('aria-invalid')).toBeNull()
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
     await userEvent.click(saveButton())
     expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence' } }]])
   })
 
+  it("says while the folder's form loads, and when it can't be read, and keeps Save off", async () => {
+    draw({}, { 'GET /v1/folders/112/form': () => new Promise(() => {}), 'GET /v1/folders/111/form': problem(500, 'server-error') })
+    await openDocuments()
+    await waitFor(() => expect(within(foot()).getByText("The properties couldn't be read from Healdan. Try again in a moment.")).toBeTruthy())
+    expect(saveButton().getAttribute('disabled')).not.toBeNull()
+    fireEvent.click(await row(/Drafts/))
+    await waitFor(() => expect(within(foot()).getByText('Loading the properties…')).toBeTruthy())
+    expect(saveButton().getAttribute('disabled')).not.toBeNull()
+  })
+
   it('saves in the format chosen, under the name typed, without an offered extension', async () => {
     const { send } = draw()
-    await selectDrafts()
-    fireEvent.change(await screen.findByRole('combobox', { name: /Document Type/ }), { target: { value: 'Memo' } })
+    await readyToSave('Memo')
     fireEvent.change(screen.getByRole('combobox', { name: 'File Format' }), { target: { value: 'docx' } })
     const name = screen.getByRole('textbox', { name: /Name/ })
     await userEvent.clear(name)
@@ -124,8 +146,7 @@ describe('Save to Healdan', () => {
 
   it('keeps Save off for a name that is an offered extension alone, or spaces', async () => {
     draw()
-    await selectDrafts()
-    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    await readyToSave()
     const name = screen.getByRole('textbox', { name: /Name/ })
     for (const typed of ['.docx', '   ']) {
       await userEvent.clear(name)
@@ -166,6 +187,7 @@ describe('Save to Healdan', () => {
     let made = false
     const briefs = folder([...documents.path, { id: 113, name: 'Briefs', kind: 'folder' }])
     const { api } = draw({}, {
+      ...NOTHING_REQUIRED,
       'POST /v1/folders': () => {
         made = true
         return briefs
@@ -182,7 +204,7 @@ describe('Save to Healdan', () => {
   })
 
   it("says why a new folder wasn't made, and selects nothing", async () => {
-    draw({}, { 'POST /v1/folders': problem(403, 'forbidden') })
+    draw({}, { ...NOTHING_REQUIRED, 'POST /v1/folders': problem(403, 'forbidden') })
     await openDocuments()
     await userEvent.click(screen.getByRole('button', { name: 'New Folder' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Name of the New Folder' }), 'Briefs{Enter}')
@@ -238,13 +260,28 @@ describe('Save to Healdan', () => {
     expect(send.mock.calls).toEqual([[{ type: 'save', folderId: documents.id, name: 'Letter to Jane Smith', format: 'odt', properties: { documentType: 'Memo' } }]])
   })
 
-  it('says the helper is no longer signed in once a call answers 401, keeps Save off, and still cancels', async () => {
-    const { send } = draw({}, { 'GET /v1/folders/111/children': problem(401, 'unauthenticated') })
-    fireEvent.doubleClick(await row(/Documents/))
-    expect(await screen.findByText('Healdan Helper is no longer signed in. Close this window and save again.')).toBeTruthy()
+  it('says the helper is no longer signed in once a call answers 401, turns Save off, and still cancels', async () => {
+    let revoked = false
+    const { send } = draw({}, { 'POST /v1/me/favorites': () => (revoked ? problem(401, 'unauthenticated') : undefined) })
+    await readyToSave()
+    expect(screen.queryByText('Healdan Helper is no longer signed in. Close this window and save again.')).toBeNull()
+
+    // The token is revoked while the window is open: the page's next call is 401
+    revoked = true
+    await userEvent.click(screen.getByRole('button', { name: 'Add to Favorites' }))
+    expect(await within(foot()).findByText('Healdan Helper is no longer signed in. Close this window and save again.')).toBeTruthy()
     expect(saveButton().getAttribute('disabled')).not.toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+  })
+
+  it('says when a search stopped at the first 50 found', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => folder([...documents.path, { id: 200 + i, name: `Smoke ${i}`, kind: 'folder' }]))
+    draw({}, { 'GET /v1/search': { items: many, offset: 0, limit: 50, total: 120 } })
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'smoke{Enter}')
+    await row(/Smoke 49/)
+    expect(screen.getByText('Showing the first 50: add words to narrow the search.')).toBeTruthy()
   })
 
   it('searches in the scope chosen, and opens a matter found to its folders', async () => {
@@ -261,18 +298,49 @@ describe('Save to Healdan', () => {
     expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
   })
 
-  it('opens a folder from the keyboard, and goes back and up', async () => {
+  it("opens a place from the keyboard, the focus following into the new place's list", async () => {
     draw()
+    const grid = async () => (await contents()).contains(document.activeElement)
     const first = await row(/Documents/)
     first.focus()
     fireEvent.keyDown(first, { key: 'Enter' })
-    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    await row(/Drafts/)
+    await waitFor(async () => expect(await grid()).toBe(true))
+
+    // Alt+Up goes up to the matter, and Alt+Left back to Documents, the focus staying in the list
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp', altKey: true })
+    expect(await screen.findByRole('heading', { level: 1, name: '1.1 – Smoke Matter' })).toBeTruthy()
+    await waitFor(async () => expect(await grid()).toBe(true))
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft', altKey: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+    await waitFor(async () => expect(await grid()).toBe(true))
+
+    // A place with nothing in it gives the focus to its heading
     fireEvent.keyDown(await row(/Drafts/), { key: 'Enter' })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Drafts' })).toBeTruthy()
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Drafts' })
+    await screen.findByText('Nothing here yet.')
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it('goes back, forward and up from the top bar, the focus staying on the button pressed', async () => {
+    draw()
+    fireEvent.doubleClick(await row(/Documents/))
+    fireEvent.doubleClick(await row(/Drafts/))
+    await screen.findByRole('heading', { level: 1, name: 'Drafts' })
     await userEvent.click(screen.getByRole('button', { name: 'Up' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Drafts' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Forward' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+    await row(/Drafts/)
+    // Nowhere further to go forward: the button is off, and keeps the focus
+    const forward = screen.getByRole('button', { name: 'Forward' })
+    expect(forward.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(forward)
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
   })
 
   it('has no accessibility violations', async () => {

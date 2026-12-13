@@ -21,20 +21,29 @@ export const takesDocuments = (folder: S['FolderView'] | null): folder is S['Fol
 
 export interface SaveState {
   target: S['FolderView'] | null
+  /** The target's form: `loading` or `failed` until its fields are known, `ready` once they are */
+  form: 'loading' | 'failed' | 'ready'
   /** The name it would be filed under (finalName) */
   name: string
-  formats: string[]
-  /** The required fields with no value: they don't turn Save off, as pressing it marks them */
-  missing: readonly unknown[]
+  formats: readonly string[]
+  /** The required fields with no value, in the form's order */
+  missing: readonly { label: string }[]
   signedOut: boolean
 }
 
-/** Why Save is off, the first reason that applies, or null when it's on */
-export function whySaveIsOff({ target, name, formats, signedOut }: SaveState): string | null {
+/**
+ * Why Save is off, the first reason that applies, or null when it's on: Save is on only once the target can take
+ * documents, its form is there, the document has a name, and every required field has a value (the helper's Save page
+ * spec, section 6.2)
+ */
+export function whySaveIsOff({ target, form, name, formats, missing, signedOut }: SaveState): string | null {
   if (signedOut) return t('helper.save.signedOut')
   if (formats.length === 0) return t('helper.save.noFormats')
   if (!takesDocuments(target)) return t('helper.save.chooseFolder')
+  if (form === 'loading') return t('helper.save.formLoading')
+  if (form === 'failed') return t('helper.save.formFailed')
   if (name.trim() === '') return t('helper.save.noName')
+  if (missing.length > 0) return t('helper.save.missing', { label: missing[0]!.label })
   return null
 }
 

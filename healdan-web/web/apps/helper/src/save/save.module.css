@@ -89,6 +89,11 @@
   --hd-hover-edge: var(--hd-topbar-hover-edge);
 }
 
+/* A move with nowhere to go: still a Tab stop, looking as a disabled button does */
+.saveNav [aria-disabled='true'] {
+  opacity: 0.5;
+}
+
 /* The scope and the box are one control: one edge, a rule between, as the User app's search */
 .saveSearch {
   display: flex;
@@ -145,6 +150,12 @@
   white-space: nowrap;
 }
 
+.saveHead h1:focus-visible {
+  border-radius: var(--hd-radius-small);
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+}
+
 .saveHeadEnd {
   margin-inline-start: auto;
 }
@@ -154,6 +165,10 @@
   flex-direction: column;
   gap: var(--hd-space-3);
   margin-bottom: var(--hd-space-4);
+}
+
+.saveMore {
+  margin-top: var(--hd-space-3);
 }
 
 .saveTable {

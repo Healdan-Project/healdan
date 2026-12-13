@@ -3,12 +3,12 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@healdan/api'
-import { missingRequired, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
+import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
 import { connectBridge, type Bridge, type PageMessage, type SaveRequest } from '../bridge'
 import { t } from '../strings'
 import { Contents } from './Contents'
-import { NewDocumentForm, editsOf, peopleOf, problemsOf, valuesOf } from './NewDocumentForm'
+import { NewDocumentForm, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
 import { sessionEnder } from './session'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
 import { Toolbar } from './Toolbar'
@@ -27,7 +27,7 @@ function connected(): Bridge {
   return pageBridge
 }
 
-const waiting = <p className={styles.saveNote}>{t('helper.save.loading')}</p>
+const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
 
 /**
  * Save to Healdan, and Save as New Document, which the helper opens at /helper/save (the helper's Save page spec, section
@@ -91,8 +91,15 @@ function SaveWindow({ request, bridge, start, original = [] }: SaveWindowProps) 
   const form = useFolderForm(takesDocuments(target) ? target.id : undefined)
   const fields = takesDocuments(target) ? form.data?.items : undefined
   const filed = finalName(name, request.formats)
-  const why = whySaveIsOff({ target, name: filed, formats: request.formats, missing: fields ? missingRequired(fields, valuesOf(fields, edits)) : [], signedOut })
-  const canSave = why === null && fields !== undefined && format !== null
+  const why = whySaveIsOff({
+    target,
+    form: fields ? 'ready' : form.isError ? 'failed' : 'loading',
+    name: filed,
+    formats: request.formats,
+    missing: fields ? missingRequired(fields, valuesOf(fields, edits)) : [],
+    signedOut,
+  })
+  const canSave = why === null && format !== null
 
   // The page's answer, then the end of its session: the helper files with its own token
   const answer = useCallback(

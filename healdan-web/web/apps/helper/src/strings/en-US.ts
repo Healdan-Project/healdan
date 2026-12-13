@@ -12,11 +12,14 @@ export const helperEnUS = {
   'helper.save.noFormats': "LibreOffice didn't say which formats it can save in.",
   'helper.save.chooseFolder': 'Choose a folder to file the document in.',
   'helper.save.noName': 'Give the document a name.',
+  'helper.save.missing': 'Fill in {label}.',
+  // The native window's words while the target's form loads, and when it can't be read
+  'helper.save.formLoading': 'Loading the properties…',
+  'helper.save.formFailed': "The properties couldn't be read from Healdan. Try again in a moment.",
   'helper.save.into': 'Saves into {name}',
   'helper.save.save': 'Save',
   'helper.save.cancel': 'Cancel',
   'helper.save.local': 'Save to Local Computer…',
-  'helper.save.loading': 'Loading…',
   // The top bar
   'helper.nav.back': 'Back',
   'helper.nav.forward': 'Forward',
@@ -32,6 +35,8 @@ export const helperEnUS = {
   // The middle: the place shown and what it holds
   'helper.search.heading': '{scope} matching “{words}”',
   'helper.search.none': 'Nothing found.',
+  // The native window's words when the search stopped at its first page
+  'helper.search.more': 'Showing the first {n}: add words to narrow the search.',
   'helper.recent.folders': 'Recent Folders',
   'helper.recent.clients': 'Recent Clients',
   'helper.contents.label': 'Contents of {name}',
@@ -50,9 +55,6 @@ export const helperEnUS = {
   'helper.form.heading': 'New Document Properties',
   'helper.form.name': 'Name',
   'helper.form.format': 'File Format',
-  'helper.form.none': 'None',
-  'helper.form.required': 'This needs a value.',
-  'helper.form.notNumber': "That isn't the right kind of value.",
   // A format's name, as the native window's File Format names it: "OpenDocument Text (.odt)"
   'helper.format.label': '{name} ({ext})',
   'helper.format.odt': 'OpenDocument Text',

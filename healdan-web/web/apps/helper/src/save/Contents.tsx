@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
 import {
   createFolder,
@@ -19,7 +19,7 @@ import {
 } from '@healdan/shell'
 import { Breadcrumbs, Button, DialogButtons, Icon, IconButton, Notice, TextField, type Crumb } from '@healdan/ui'
 import { t } from '../strings'
-import { rowOf, Rows, type Row } from './Rows'
+import { rowOf, Rows, type Row, type RowsFocus } from './Rows'
 import { SCOPE_NAMES, type Browse, type Shown } from './useBrowse'
 import styles from './save.module.css'
 
@@ -32,24 +32,34 @@ function headingOf(shown: Shown, folder: S['FolderView'] | undefined): string {
   return shown.kind === 'folder' ? (folder?.name ?? shown.name) : shown.name
 }
 
-function FolderRows({ id, label, browse }: { id: number; label: string; browse: Browse }) {
+/** What every list of the middle takes: its name, the browsing, and the focus that follows the list's keys */
+interface ListProps {
+  label: string
+  browse: Browse
+  focus: RowsFocus
+}
+
+function FolderRows({ id, ...list }: ListProps & { id: number }) {
   const contents = useFolderContents(id)
-  return <Rows label={label} rows={(contents.data ?? []).map(rowOf)} answer={contents} empty={t('helper.contents.empty')} browse={browse} />
+  return <Rows {...list} rows={(contents.data ?? []).map(rowOf)} answer={contents} empty={t('helper.contents.empty')} />
 }
 
-function RecentFolderRows({ label, browse }: { label: string; browse: Browse }) {
+function RecentFolderRows(list: ListProps) {
   const recent = useRecentFolders()
-  return <Rows label={label} rows={(recent.data?.items ?? []).map(rowOf)} answer={recent} empty={t('helper.contents.empty')} browse={browse} />
+  return <Rows {...list} rows={(recent.data?.items ?? []).map(rowOf)} answer={recent} empty={t('helper.contents.empty')} />
 }
 
-function RecentClientRows({ label, browse }: { label: string; browse: Browse }) {
+function RecentClientRows(list: ListProps) {
   const recent = useRecentClients()
   const rows: Row[] = (recent.data ?? []).map((client) => ({ key: `c${client.number}`, kind: 'client', client }))
-  return <Rows label={label} rows={rows} answer={recent} empty={t('helper.contents.empty')} browse={browse} />
+  return <Rows {...list} rows={rows} answer={recent} empty={t('helper.contents.empty')} />
 }
 
+/** The most a search shows, as the native window's (Browser.SearchLimit) */
+const SEARCH_LIMIT = 50
+
 /** The native window's search: the first 50 found, in the scope chosen (`GET /v1/search`, as the helper's SearchScopes) */
-function SearchRows({ search, label, browse }: { search: Extract<Shown, { kind: 'search' }>; label: string; browse: Browse }) {
+function SearchRows({ search, ...list }: ListProps & { search: Extract<Shown, { kind: 'search' }> }) {
   const api = useApi()
   const { scope, words, within } = search
   const found = useQuery({
@@ -57,10 +67,20 @@ function SearchRows({ search, label, browse }: { search: Extract<Shown, { kind: 
     // With the browser's time zone, as every search carries (R90)
     queryFn: () => {
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
-      return api.get<PageOf<S['FolderView'] | S['DocumentView'] | S['MatterView']>>('/v1/search', { scope, q: words, within, limit: 50, zone })
+      return api.get<PageOf<S['FolderView'] | S['DocumentView'] | S['MatterView']>>('/v1/search', { scope, q: words, within, limit: SEARCH_LIMIT, zone })
     },
   })
-  return <Rows label={label} rows={(found.data?.items ?? []).map(rowOf)} answer={found} empty={t('helper.search.none')} browse={browse} />
+  const items = found.data?.items ?? []
+  return (
+    <>
+      <Rows {...list} rows={items.map(rowOf)} answer={found} empty={t('helper.search.none')} />
+      {items.length >= SEARCH_LIMIT && (
+        <Notice tone="info" className={styles.saveMore}>
+          {t('helper.search.more', { n: SEARCH_LIMIT })}
+        </Notice>
+      )}
+    </>
+  )
 }
 
 /** New Folder's name and its two buttons, under the heading: the new folder is made in `parent`, listed and selected */
@@ -140,6 +160,9 @@ function trailOf(folder: S['FolderView']): Crumb<NavPlace>[] {
 export function Contents({ browse }: { browse: Browse }) {
   const me = useMe()
   const [naming, setNaming] = useState<number>()
+  // Whether the list's keys moved the person, so the focus follows them into the next place's list
+  const [following, setFollowing] = useState(false)
+  const stand = useRef<HTMLHeadingElement>(null)
   const { shown, folder } = browse
   const heading = headingOf(shown, folder)
   const label = t('helper.contents.label', { name: heading })
@@ -147,15 +170,27 @@ export function Contents({ browse }: { browse: Browse }) {
   const canMake = folder !== undefined && (folder.kind === 'folder' || (folder.kind === 'matter' && me.data?.admin === true))
 
   let rows: ReactNode
-  if (shown.kind === 'recent') rows = shown.of === 'clients' ? <RecentClientRows label={label} browse={browse} /> : <RecentFolderRows label={label} browse={browse} />
-  else if (shown.kind === 'search') rows = <SearchRows search={shown} label={label} browse={browse} />
-  else rows = <FolderRows id={shown.id} label={label} browse={browse} />
+  const focus: RowsFocus = {
+    wanted: following,
+    follow: (move) => {
+      setFollowing(true)
+      move()
+    },
+    taken: () => setFollowing(false),
+    stand,
+  }
+  const list = { label, browse, focus }
+  if (shown.kind === 'recent') rows = shown.of === 'clients' ? <RecentClientRows {...list} /> : <RecentFolderRows {...list} />
+  else if (shown.kind === 'search') rows = <SearchRows {...list} search={shown} />
+  else rows = <FolderRows {...list} id={shown.id} />
 
   return (
     <>
       {folder && <Breadcrumbs kind="path" crumbs={trailOf(folder)} link={(to, props) => <button type="button" {...props} onClick={() => browse.open(to)} />} />}
       <div className={styles.saveHead}>
-        <h1>{heading}</h1>
+        <h1 ref={stand} tabIndex={-1}>
+          {heading}
+        </h1>
         {folder && <Star folder={folder} />}
         {canMake && (
           <span className={styles.saveHeadEnd}>

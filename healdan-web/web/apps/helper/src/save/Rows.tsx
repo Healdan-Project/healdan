@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { components } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
 import { clientIcon, fileIcon, folderIcon, formatDate, formatVersion, Icon, matterIcon, PlainTable, TableBox } from '@healdan/ui'
@@ -50,23 +50,57 @@ interface Answer {
   refetch: () => unknown
 }
 
+/** What moves the keyboard's focus with the person when the list's keys take them elsewhere */
+export interface RowsFocus {
+  /** The list's keys moved to this place: the focus goes into its list once it's drawn */
+  wanted: boolean
+  /** Moves, and asks for the focus to follow */
+  follow: (move: () => void) => void
+  /** The focus has gone where it was wanted */
+  taken: () => void
+  /** Holds the focus while the place loads, or when it has no list to take it: the place's heading */
+  stand: RefObject<HTMLElement | null>
+}
+
 interface RowsProps {
   label: string
   rows: Row[]
   answer: Answer
   empty: string
   browse: Browse
+  focus: RowsFocus
+}
+
+/**
+ * The move a key asks for in the list, as file browsers have them: Back (Alt+Left, or Cmd+[ on a Mac), Forward
+ * (Alt+Right, Cmd+]) and Up (Alt+Up, Cmd+Up). Undefined for any other key; null when there's nowhere to go that way.
+ */
+function moveOf(event: KeyboardEvent, browse: Browse): (() => void) | null | undefined {
+  const alt = event.altKey && !event.metaKey && !event.ctrlKey
+  const cmd = event.metaKey && !event.altKey && !event.ctrlKey
+  if ((alt && event.key === 'ArrowLeft') || (cmd && event.key === '[')) return browse.canBack ? browse.back : null
+  if ((alt && event.key === 'ArrowRight') || (cmd && event.key === ']')) return browse.canForward ? browse.forward : null
+  if ((alt || cmd) && event.key === 'ArrowUp') return browse.canUp ? browse.up : null
+  return undefined
 }
 
 /**
  * The list, a grid of rows: one Tab stop, the arrow keys move between rows, a click or Space selects a folder, and a
  * double-click or Enter opens a folder, matter or client. A document is there to see what the place holds, greyed, and
- * does neither (the helper's Save page spec, section 6.2).
+ * does neither (the helper's Save page spec, section 6.2). When Enter or a move's key takes the person to another place,
+ * the focus follows: the heading holds it while the place loads, then the new list's Tab stop takes it.
  */
-export function Rows({ label, rows, answer, empty, browse }: RowsProps) {
+export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
   const [focused, setFocused] = useState<string>()
+  const table = useRef<HTMLTableElement>(null)
+  useEffect(() => {
+    if (!focus.wanted) return
+    const stop = table.current?.querySelector<HTMLElement>('tbody tr[tabindex="0"]')
+    ;(stop ?? focus.stand.current)?.focus()
+    if (!answer.isPending) focus.taken()
+  })
   if (answer.isError) return <ErrorPanel error={answer.error} onRetry={() => void answer.refetch()} />
-  if (answer.isPending) return <p className={styles.saveNote}>{t('helper.save.loading')}</p>
+  if (answer.isPending) return <p className={styles.saveNote}>{t('common.loading')}</p>
   if (rows.length === 0) return <p className={styles.saveNote}>{empty}</p>
   const selectedKey = browse.selected && `f${browse.selected.id}`
   const stop = [focused, selectedKey].find((key) => rows.some((row) => row.key === key)) ?? rows[0]!.key
@@ -79,11 +113,20 @@ export function Rows({ label, rows, answer, empty, browse }: RowsProps) {
     if (place) browse.open(place)
   }
   function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, row: Row) {
+    const move = moveOf(event, browse)
+    if (move !== undefined) {
+      // Taken even when there's nowhere to go, as a browser's Alt+Left would leave the page
+      event.preventDefault()
+      if (move) focus.follow(move)
+      return
+    }
     const element = event.currentTarget
     const next = event.key === 'ArrowDown' ? element.nextElementSibling : event.key === 'ArrowUp' ? element.previousElementSibling : undefined
     if (next !== undefined) {
       if (next instanceof HTMLElement) next.focus()
-    } else if (event.key === 'Enter') open(row)
+    } else if (event.key === 'Enter') {
+      if (placeOf(row)) focus.follow(() => open(row))
+    }
     else if (event.key === ' ') select(row)
     else return
     event.preventDefault()
@@ -91,7 +134,7 @@ export function Rows({ label, rows, answer, empty, browse }: RowsProps) {
 
   return (
     <TableBox className={styles.saveTable}>
-      <PlainTable role="grid" aria-label={label} wrap="never">
+      <PlainTable ref={table} role="grid" aria-label={label} wrap="never">
         <thead>
           <tr>
             <th scope="col">{t('helper.contents.title')}</th>
