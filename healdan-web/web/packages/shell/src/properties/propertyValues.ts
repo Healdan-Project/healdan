@@ -41,6 +41,20 @@ export function numberOk(field: Field, draft: string): boolean {
   return draft.trim() !== '' && Number.isFinite(number) && (field.type !== 'integer' || Number.isInteger(number))
 }
 
+/** The options a field offers while the Class is `classDraft`: a Subclass only its Class's, or every one with no Class */
+export function choicesOf(field: Field, classDraft: string): NonNullable<Field['options']> {
+  return (field.options ?? []).filter((option) => field.name !== 'docsubclass' || !option.class || option.class === classDraft || classDraft === '')
+}
+
+/**
+ * Whether the Subclass drafted as `subclass` belongs to a Class other than `docClass`: a change of Class to it clears the
+ * Subclass, as the server would refuse the two together
+ */
+export function subclassOutside(fields: Field[], subclass: string, docClass: string): boolean {
+  const own = fields.find((field) => field.name === 'docsubclass')?.options?.find((option) => option.value === subclass)
+  return !!own?.class && own.class !== docClass
+}
+
 /** What a changed field sends: null to clear it, or to follow the folder again */
 export function propertyValue(field: Field, draft: string): S['PropertyValue'] {
   if (field.type === 'boolean') return draft === 'true'

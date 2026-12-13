@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
 import { Button, DialogButtons, t } from '@healdan/ui'
 import { PropertyControl } from './PropertyControl'
-import { isEditable, isNumber, NEVER, numberOk, personOf, propertyDraft, propertyValue, textOf } from './propertyValues'
+import { choicesOf, isEditable, isNumber, NEVER, numberOk, personOf, propertyDraft, propertyValue, subclassOutside, textOf } from './propertyValues'
 import styles from './properties.module.css'
 
 type S = components['schemas']
@@ -55,11 +55,7 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
     setDrafts((now) => {
       const next = new Map(now).set(name, value)
       // A Subclass that doesn't belong to the new Class is cleared, as the server would refuse it
-      if (name === 'docclass') {
-        const subclass = opened.find((field) => field.name === 'docsubclass')
-        const own = subclass?.options?.find((option) => option.value === next.get('docsubclass'))
-        if (own?.class && own.class !== value) next.set('docsubclass', '')
-      }
+      if (name === 'docclass' && subclassOutside(opened, next.get('docsubclass') ?? '', value)) next.set('docsubclass', '')
       return next
     })
     setErrors((now) => {
@@ -131,7 +127,7 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
         const error = errors.get(name)
         // A value takes the place of a folder's only when the API names that folder; any other local value is just a value
         const overridden = field.source === 'local' && field.overrides !== null && !following.has(name)
-        const choices = (field.options ?? []).filter((option) => name !== 'docsubclass' || !option.class || option.class === classDraft || classDraft === '')
+        const choices = choicesOf(field, classDraft)
         return (
           <div key={name} className={styles.propertyFormField}>
             {following.has(name) ? (

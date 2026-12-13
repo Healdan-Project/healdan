@@ -59,7 +59,7 @@ export { AccessRows, type AccessLimit, type AccessRowsProps } from './access/Acc
 export { LevelPicker, levelLabel, type LevelPickerProps } from './access/LevelPicker'
 export { AddPersonOrGroup, type AddPersonOrGroupProps, type Found, type Search } from './access/AddPersonOrGroup'
 export { TYPED_MAX, TYPING_DELAY_MS, typed, useDebounced } from './access/typing'
-export { isEditable, propertyDraft, propertyValue, textOf } from './properties/propertyValues'
+export { choicesOf, isEditable, isNumber, numberOk, personOf, propertyDraft, propertyValue, subclassOutside, textOf } from './properties/propertyValues'
 export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
 export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'
 export { UserField, type UserFieldProps } from './properties/UserField'
