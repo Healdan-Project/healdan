@@ -3,7 +3,8 @@
 
 import { Link } from '@tanstack/react-router'
 import type { components } from '@healdan/api'
-import { formatDate, formatDateTime, formatDay, t } from '@healdan/ui'
+import { textOf } from '@healdan/shell'
+import { formatDate, t } from '@healdan/ui'
 import { PropertyList, type PropertyRow } from './PropertyList'
 
 type S = components['schemas']
@@ -33,20 +34,6 @@ const builtIn = new Set([
   'emailreceived',
   'emailmessageid',
 ])
-
-// The date properties that are moments, the message's own; every other date property is a day, kept as its UTC midnight
-// (as the form and the helper write it), so it shows as that day wherever the person is
-const moments = new Set(['emailsent', 'emailreceived'])
-
-export function textOf(field: S['ProfileField'] | undefined): string {
-  const value = field?.value
-  if (value === null || value === undefined || value === '') return ''
-  if (typeof value === 'string' && field?.type === 'date') return moments.has(field.name) ? formatDateTime(value) : formatDay(value.slice(0, 10))
-  if (typeof value === 'string') return value
-  if (typeof value === 'number') return String(value)
-  if (typeof value === 'boolean') return t(value ? 'details.yes' : 'details.no')
-  return value.name ?? t('details.unnamedUser')
-}
 
 /**
  * A document's properties, read only (the form that edits them is `PropertiesForm`): Location in search results; Client, Matter,

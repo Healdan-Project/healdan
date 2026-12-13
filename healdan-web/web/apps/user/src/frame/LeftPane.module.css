@@ -1,25 +1,14 @@
 /* SPDX-FileCopyrightText: 2026 The Healdan Project
    SPDX-License-Identifier: LGPL-3.0-only */
 
-/* The pane, its sections and entries are @healdan/ui's NavPane (NavPane.module.css); these are the User app's own parts */
+/* The pane, its sections and entries are @healdan/ui's NavPane (NavPane.module.css), and the sections @healdan/shell's
+   PlacesNav (PlacesNav.module.css, which has the matter's muted client); these are the User app's own parts */
 
 /* A tree row's words, cut short as an entry's are */
 .text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.client {
-  margin-inline-start: var(--hd-space-1);
-  color: var(--hd-text-secondary);
-  font-size: var(--hd-font-size-small);
-}
-
-/* The muted client beside an open matter takes the open entry's colour, in a list (an entry) and in the tree alike */
-[aria-current='page'] .client,
-[data-current='true'] .client {
-  color: var(--hd-current-text);
 }
 
 /* A favorite being renamed: the field in place of its link (organising.module.css's .renameInput, a document title's), and

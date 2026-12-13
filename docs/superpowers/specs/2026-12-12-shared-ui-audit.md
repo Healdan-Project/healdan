@@ -3,7 +3,9 @@
 - **Date:** 2026-12-12
 - **Status:** audit done on 2026-12-12, for Healdan-Project/healdan#382, and its order and dialog buttons decided with the
   owner the same day (§5, §6.1). Step 1 merged in Healdan-Project/healdan#408 and step 2 in Healdan-Project/healdan#409; step 3 is the
-  pull request after it, with refusals in the danger text's red (§6.3).
+  pull request after it, with refusals in the danger text's red (§6.3). Step 4 is done on the helper's Save page's branch
+  (#383): the properties form, the place queries and the left pane's sections (`PlacesNav`, with a `browse` and a `pick`
+  mode) are `@healdan/shell`'s.
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal.
 
