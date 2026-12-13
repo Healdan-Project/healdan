@@ -39,8 +39,13 @@ internal sealed class SavePageWindow : Window
     private readonly NativeWebView? _web;
     private bool _ready;
     private bool _done;
+    private bool _adapterMade;
+    private bool _sessionEnded;
+    private int _browserOpens;
     private bool _saidLoadRefused;
+    private bool _saidLoadAfterReadyRefused;
     private bool _saidWindowRefused;
+    private bool _saidBrowserRefused;
 
     /// <param name="openWebPage">Opens a link off the pages in the usual browser (<see cref="AppWindows.OpenWebPage"/>).</param>
     internal SavePageWindow(SaveNewRequest request, HealdanApi api, HelperPaths paths, Handover handover, HelperLog log, Action<Uri> openWebPage)
@@ -52,8 +57,13 @@ internal sealed class SavePageWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         _timer = new DispatcherTimer { Interval = SavePageBridge.PageTimeout };
-        _timer.Tick += (_, _) => FallBack($"the page didn't say it was ready within {SavePageBridge.PageTimeout.TotalSeconds:0} seconds");
+        // Avalonia makes the WebKit view only once the control is attached, and shows an empty control, throwing nothing,
+        // when it can't: such a web view is known here by its adapter never having been made.
+        _timer.Tick += (_, _) => FallBack(_adapterMade
+            ? $"the page didn't say it was ready within {SavePageBridge.PageTimeout.TotalSeconds:0} seconds"
+            : $"the web view couldn't be made (no WebKit view within {SavePageBridge.PageTimeout.TotalSeconds:0} seconds{(_web?.AdapterInfo is { } info ? $", {info.Type} {info.Engine}" : "")})");
         _timer.Start();
+        Closing += OnClosing;
         Closed += (_, _) =>
         {
             _done = true;
@@ -64,6 +74,7 @@ internal sealed class SavePageWindow : Window
         try
         {
             var web = new NativeWebView();
+            web.AdapterCreated += (_, _) => _adapterMade = true;
             web.EnvironmentRequested += OnEnvironmentRequested;
             web.NavigationStarted += OnNavigationStarted;
             web.NewWindowRequested += OnNewWindowRequested;
@@ -80,7 +91,8 @@ internal sealed class SavePageWindow : Window
         Opened += (_, _) =>
         {
             if (broken is not null)
-                // Opened is raised inside Window.Show: closing after it returns lets AppWindows count the window first.
+                // Opened is raised inside Window.Show: closing after it returns lets AppWindows count the window first
+                // (it would answer one that closes inside Show too). Only a NativeWebView that throws gets here.
                 Dispatcher.UIThread.Post(() => FallBack(broken));
             else
                 _web?.Focus(); // so the page's own focus, its Name field, takes the keyboard
@@ -109,16 +121,25 @@ internal sealed class SavePageWindow : Window
             apple.NonPersistentDataStore = true;
     }
 
-    /// <summary>The web view stays on the pages; a web link elsewhere opens in the usual browser.</summary>
+    /// <summary>
+    /// The web view stays on the pages, and once the page is ready on that page (a reload would end its session); a web
+    /// link elsewhere opens in the usual browser.
+    /// </summary>
     private void OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
     {
-        if (e.Request is { } address && SavePageBridge.MayNavigate(address, _server))
+        if (e.Request is { } address && (_ready
+                ? SavePageBridge.MayNavigateOnceReady(address, Address())
+                : SavePageBridge.MayNavigate(address, _server)))
             return;
         e.Cancel = true;
         if (e.Request is { } away && SavePageBridge.OpensInBrowser(away, _server))
+            OpenInBrowser(away);
+        else if (_ready && e.Request is { } again && SavePageBridge.MayNavigate(again, _server))
         {
-            _log.Info($"Save page: a link to {away.Host} opened in the browser");
-            _openWebPage(away);
+            if (_saidLoadAfterReadyRefused)
+                return;
+            _saidLoadAfterReadyRefused = true;
+            _log.Info("Save page: a reload or another page's load was refused, as the page was ready");
         }
         else if (!_saidLoadRefused)
         {
@@ -127,13 +148,38 @@ internal sealed class SavePageWindow : Window
         }
     }
 
+    /// <summary>A new window is refused; a web link to another host it was for opens in the usual browser.</summary>
     private void OnNewWindowRequested(object? sender, WebViewNewWindowRequestedEventArgs e)
     {
         e.Handled = true;
+        if (e.Request is { } away && SavePageBridge.OpensInBrowser(away, _server))
+        {
+            OpenInBrowser(away);
+            return;
+        }
         if (_saidWindowRefused)
             return;
         _saidWindowRefused = true;
         _log.Info("Save page: a new window was refused");
+    }
+
+    /// <summary>
+    /// A link off the server, in the usual browser: <see cref="SavePageBridge.BrowserOpensPerWindow"/> at most, as a
+    /// script's load or a frame's can't be told from a click.
+    /// </summary>
+    private void OpenInBrowser(Uri away)
+    {
+        if (_browserOpens >= SavePageBridge.BrowserOpensPerWindow)
+        {
+            if (_saidBrowserRefused)
+                return;
+            _saidBrowserRefused = true;
+            _log.Info($"Save page: a link to {away.Host} was refused, as this window has opened the browser already");
+            return;
+        }
+        _browserOpens++;
+        _log.Info($"Save page: a link to {away.Host} opened in the browser");
+        _openWebPage(away);
     }
 
     private void OnNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
@@ -156,12 +202,16 @@ internal sealed class SavePageWindow : Window
                 await SendRequestAsync();
                 break;
             case SavePageBridge.Answer answer:
+                _sessionEnded = true; // the page ends its own as it answers
                 Finish(answer.Value);
                 break;
             default:
                 // The page has answered and ended its session: a refused Save gives way rather than strand the window.
                 if (SavePageBridge.GivesWay(read, text))
+                {
+                    _sessionEnded = true;
                     FallBack("the page's Save didn't pass the helper's checks");
+                }
                 break;
         }
     }
@@ -195,6 +245,40 @@ internal sealed class SavePageWindow : Window
             return;
         _log.Warn($"Save page not used: {why}");
         Finish(SavePageBridge.Fallback());
+    }
+
+    /// <summary>
+    /// The window closes without the page having answered (its red button, a fallback, <see cref="Abandon"/>): the page's
+    /// session is ended first (<see cref="SavePageBridge.EndSessionScript"/>), as WebKit needn't fire the page's own
+    /// <c>pagehide</c> when the web view goes, and its store, with any request still on its way, goes with it. The close
+    /// waits for that, <see cref="SavePageBridge.SessionEndTimeout"/> at most; the answer is settled by then.
+    /// </summary>
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_sessionEnded || e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+            return;
+        _sessionEnded = true;
+        if (_web is not { } web || !SavePageBridge.OnPage(Address(), _server))
+            return; // no page, so no session on it to end
+        e.Cancel = true;
+        _done = true; // nothing the page says from here counts
+        _timer.Stop();
+        try
+        {
+            var end = web.InvokeScript(SavePageBridge.EndSessionScript(_server));
+            if (await Task.WhenAny(end, Task.Delay(SavePageBridge.SessionEndTimeout)) != end)
+            {
+                _ = end.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // observed, when it fails later
+                _log.Warn("Save page: its session's end didn't finish in time, so CE's timeout ends it");
+            }
+            else if (end.IsFaulted)
+                _log.Warn($"Save page: its session couldn't be ended ({end.Exception!.InnerException?.GetType().Name})");
+        }
+        catch (Exception x)
+        {
+            _log.Warn($"Save page: its session couldn't be ended ({x.GetType().Name})");
+        }
+        Close();
     }
 
     /// <summary>The window's one answer: later ones, and a fallback after it, are ignored.</summary>

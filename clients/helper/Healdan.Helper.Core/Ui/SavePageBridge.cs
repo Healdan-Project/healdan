@@ -106,6 +106,12 @@ public static class SavePageBridge
         SameOrigin(address, server) && (Under(address, server, PagesPath) || Under(address, server, HandoverPath));
 
     /// <summary>
+    /// How many links one window opens in the browser (<see cref="OpensInBrowser"/>). The web view can't tell a click from
+    /// a script's load, a redirect or a frame's, so a page can't open more than this many tabs, clicked or not.
+    /// </summary>
+    public const int BrowserOpensPerWindow = 1;
+
+    /// <summary>
     /// Whether a load the web view refused (<see cref="MayNavigate"/>) opens in the usual browser instead: a web address
     /// on another host only, so a link off the server still works. Nothing on the server's own host opens, whatever its
     /// scheme or port, so a redirect can never hand the browser the handover's one-time address or a page of this
@@ -126,6 +132,29 @@ public static class SavePageBridge
     /// <summary>Whether <paramref name="address"/>, the web view's, is one of the server's <c>/helper/</c> pages.</summary>
     public static bool OnPage(Uri? address, Uri server) =>
         address is not null && SameOrigin(address, server) && Under(address, server, PagesPath);
+
+    /// <summary>
+    /// Whether the web view may still go to <paramref name="address"/> once the page has said it's ready: only within the
+    /// page it's on (<paramref name="current"/>), to another of its anchors. A reload, or a load of any page, would end
+    /// the page's session as it leaves (<c>pagehide</c>), and bring it back signed out.
+    /// </summary>
+    public static bool MayNavigateOnceReady(Uri address, Uri? current) =>
+        current is not null && address.IsAbsoluteUri && current.IsAbsoluteUri && address.Fragment.Length > 1
+        && address.Fragment != current.Fragment
+        && string.Equals(address.GetLeftPart(UriPartial.Query), current.GetLeftPart(UriPartial.Query), StringComparison.Ordinal);
+
+    /// <summary>
+    /// The script that ends the page's web session as its window closes without the page's own answer (the red button,
+    /// a fallback), when the page may not end it itself (helper Save page spec §7.2): <c>DELETE /api/v1/session</c>,
+    /// sent and waited for within the script, so it's done before the web view and its store go. A session already ended
+    /// answers <c>401</c>, which changes nothing.
+    /// </summary>
+    public static string EndSessionScript(Uri server) =>
+        "(function(){var x=new XMLHttpRequest();x.open('DELETE'," + JsonSerializer.Serialize(ServerAddress.Of(server) + "/api/v1/session")
+        + ",false);x.setRequestHeader('X-Healdan-Client','web');try{x.send();return x.status;}catch(e){return 0;}})()";
+
+    /// <summary>How long the window waits for <see cref="EndSessionScript"/> before it closes anyway.</summary>
+    public static readonly TimeSpan SessionEndTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// The <c>request</c> message the helper sends the page once it's ready: the app, the name the window starts with, the

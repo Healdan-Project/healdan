@@ -348,6 +348,40 @@ public sealed class SavePageBridgeTests
     [Fact]
     public void NoAddressIsNotThePage() => Assert.False(SavePageBridge.OnPage(null, Server));
 
+    // --- once the page is ready ---------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("https://healdan.test/helper/save#folders", true)] // an anchor of the same page
+    [InlineData("https://healdan.test/helper/save", false)] // a reload, which would end the page's session
+    [InlineData("https://healdan.test/helper/save?x=1#folders", false)]
+    [InlineData("https://healdan.test/helper/other#folders", false)]
+    [InlineData("https://healdan.test/api/v1/auth/handover/x", false)]
+    [InlineData("https://evil.test/helper/save#folders", false)]
+    public void OnceReadyTheWebViewStaysOnItsPage(string address, bool allowed) =>
+        Assert.Equal(allowed, SavePageBridge.MayNavigateOnceReady(new Uri(address), SavePage));
+
+    [Fact]
+    public void OnceReadyAReloadAtAnAnchorOrWithNoPageIsRefused()
+    {
+        var atAnchor = new Uri("https://healdan.test/helper/save#folders");
+        Assert.False(SavePageBridge.MayNavigateOnceReady(atAnchor, atAnchor));
+        Assert.False(SavePageBridge.MayNavigateOnceReady(atAnchor, null));
+    }
+
+    [Fact]
+    public void TheSessionsEndIsADeleteOfTheServersSessionWaitedFor()
+    {
+        var script = SavePageBridge.EndSessionScript(new Uri("https://healdan.test/base/"));
+
+        Assert.Contains("x.open('DELETE',\"https://healdan.test/base/api/v1/session\",false)", script, StringComparison.Ordinal);
+        Assert.Contains("'X-Healdan-Client','web'", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("hd_", script, StringComparison.Ordinal);
+        Assert.Equal(TimeSpan.FromSeconds(2), SavePageBridge.SessionEndTimeout);
+    }
+
+    [Fact]
+    public void AWindowOpensOneLinkInTheBrowser() => Assert.Equal(1, SavePageBridge.BrowserOpensPerWindow);
+
     // --- the handover's address --------------------------------------------------------------------------------------
 
     [Fact]

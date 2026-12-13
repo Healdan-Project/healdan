@@ -11,7 +11,7 @@ namespace Healdan.Helper.Tests.Windows;
 
 /// <summary>
 /// How the helper's windows are shown and answered (spec §5.8), with plain windows and without macOS's Dock and focus
-/// calls. A window that closes while it's being shown, as the Save page's does when its web view can't be made, must
+/// calls. A window that closes while it's being shown, as one that closes from its <c>Opened</c> does, must
 /// still be answered and must not hold links back.
 /// </summary>
 public sealed class AppWindowsTests : IDisposable
