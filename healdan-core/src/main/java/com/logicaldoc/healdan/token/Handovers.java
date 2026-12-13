@@ -12,6 +12,7 @@ import java.util.Deque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -24,6 +25,8 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserEvent;
+import com.logicaldoc.core.security.user.UserHistoryDAO;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -210,7 +213,24 @@ public class Handovers {
 			SessionManager.get().kill(session.getSid());
 			return Optional.empty();
 		}
+		nameTheDevice(session, token.get());
 		return Optional.of(session);
+	}
+
+	/**
+	 * Puts the token's name in place of the web view's browser on the session's sign-in in the person's history, the
+	 * column the Audit Trail shows a sign-in by, so it names the device that opened the session (the helper's Save page
+	 * spec, section 7.1a). CE wrote the row as the session opened. A failure leaves the browser's name there.
+	 */
+	private static void nameTheDevice(Session session, ApiToken token) {
+		try {
+			UserHistoryDAO.get().jdbcUpdate(
+					"update ld_user_history set ld_device = :device where ld_sessionid = :sid and ld_event = :event",
+					Map.of("device", Objects.requireNonNullElse(token.getName(), ApiTokens.UNNAMED), "sid",
+							session.getSid(), "event", UserEvent.LOGIN.toKey()));
+		} catch (PersistenceException e) {
+			log.warn("Couldn't name the device on a handed-over session's sign-in: {}", e.getMessage());
+		}
 	}
 
 	/**

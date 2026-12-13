@@ -179,6 +179,101 @@ paths:
           description: Revoked
         default:
           $ref: '#/components/responses/Problem'
+  /v1/auth/handover:
+    post:
+      operationId: handOver
+      summary: Get a one-time code that opens a web session for this device
+      description: |
+        For the helper, which opens a page of the server in a web view of its
+        own: it asks for a code with its device token, and the web view
+        redeems it with `redeemHandover`, so the page never sees the token.
+        The code works once, within `expiresIn` seconds (60).
+
+        Only a device token asks: a browser's session, one a code opened
+        included, is `403 token-only`. A token may ask 10 times a minute;
+        past that it's `429 too-many-attempts`. Every answer is `no-store`.
+      tags: [Sign-in]
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: The code
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/auth/handover/{code}:
+    get:
+      operationId: redeemHandover
+      summary: Redeem a handover code for a web session
+      description: |
+        The web view loads this address as a page. A code that works opens a
+        web session for the token's person, gives the browser its cookie and
+        sends it to `to` with a `302`, `no-store` and
+        `Referrer-Policy: no-referrer`. The session may do only what the
+        device token may. `to` is a path under `/helper/`; any other, or
+        none, lands on `/helper/save`.
+
+        A code that's unknown, used or expired, or whose token no longer
+        works, or whose person can't sign in now, is a `410` page of plain
+        text that says only that the link has expired, also `no-store`.
+      tags: [Sign-in]
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: The code from `handOver`
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: The page to land on, such as `/helper/save`
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Signed in; the browser goes to the page
+          headers:
+            Location:
+              description: The page, a path under `/helper/`
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+            Referrer-Policy:
+              required: true
+              schema:
+                type: string
+                enum: [no-referrer]
+        '410':
+          description: The code doesn't work
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            text/plain;charset=utf-8:
+              schema:
+                type: string
+                const: This link has expired.
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/session:
     post:
       operationId: signInWebSession
@@ -4112,6 +4207,19 @@ components:
           description: When the token stops working at the latest
         user:
           $ref: '#/components/schemas/UserView'
+    Handover:
+      type: object
+      additionalProperties: false
+      required: [code, expiresIn]
+      properties:
+        code:
+          type: string
+          pattern: '^hd_handover_[A-Za-z0-9_-]{43}$'
+          description: The one-time code. It works once.
+        expiresIn:
+          type: integer
+          description: How many seconds the code works for
+          const: 60
     TokenView:
       type: object
       additionalProperties: false
