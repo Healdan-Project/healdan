@@ -118,8 +118,9 @@ when the pull request changes only docs (`docs/`, `site/`, and Markdown outside 
 LibreOffice extension and the icons (`clients/helper/`, `clients/libreoffice/` and `clients/icons/`). A change under
 `clients/office/` counts as code as well as clients, because `healdan-api` packages the Office add-in's pages and
 manifest into its jar. A Markdown file there is still docs. `code` gates the Java build's test shards and the Docker
-build steps. `clients` is true when the pull request changes anything under `clients/`, `clients.yml` itself, or the
-API contract, `healdan-api/src/main/resources/healdan/api/openapi.yaml`, which the helper's contract tests read. The
+build steps. `clients` is true when the pull request changes anything under `clients/`, `clients.yml` itself, the
+API contract, `healdan-api/src/main/resources/healdan/api/openapi.yaml`, which the helper's contract tests read, or
+the web apps' tokens, `healdan-web/web/packages/ui/src/tokens.css`, which the helper's `TokensTests` read. The
 admin API's contract beside it, `openapi-admin.yaml`, doesn't count, as the helper's tests don't read it. `clients` gates the
 client test jobs. `web` is true when the pull request changes anything under `healdan-web/` but Markdown outside a
 `src/` folder, `web.yml` itself, either contract, which the apps' types are generated from, or `healdan-core`'s

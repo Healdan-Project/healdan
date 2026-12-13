@@ -21,7 +21,7 @@
       <Grid Classes="row" ColumnDefinitions="Auto,Auto,*">
         <local:IconView Data="{StaticResource Icon.server}" Classes="folder" Margin="0,0,8,0" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="Address" VerticalAlignment="Center" Margin="0,0,12,0" />
-        <SelectableTextBlock x:Name="ServerValue" Grid.Column="2" IsTabStop="False" Foreground="{DynamicResource HdSecondaryBrush}"
+        <SelectableTextBlock x:Name="ServerValue" Grid.Column="2" IsTabStop="False" Foreground="{DynamicResource HdTextSecondaryBrush}"
                              HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </Grid>
     </Border>
@@ -45,7 +45,7 @@
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Ellipse x:Name="SetUpDot" Width="7" Height="7" />
-            <TextBlock x:Name="SetUpValue" Foreground="{DynamicResource HdSecondaryBrush}" VerticalAlignment="Center" />
+            <TextBlock x:Name="SetUpValue" Foreground="{DynamicResource HdTextSecondaryBrush}" VerticalAlignment="Center" />
             <Button x:Name="SetUpButton" Content="Set Up…" IsVisible="False" />
           </StackPanel>
         </Grid>
@@ -58,7 +58,7 @@
                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
                            Text="An app you forget pairs again the next time you press a Healdan button in it." />
               </StackPanel>
-              <TextBlock x:Name="PairedNone" Grid.Column="2" Text="None" Foreground="{DynamicResource HdSecondaryBrush}" VerticalAlignment="Center" />
+              <TextBlock x:Name="PairedNone" Grid.Column="2" Text="None" Foreground="{DynamicResource HdTextSecondaryBrush}" VerticalAlignment="Center" />
             </Grid>
             <StackPanel x:Name="PairedList" />
           </StackPanel>
@@ -76,7 +76,7 @@
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
             <Ellipse x:Name="LoginDot" Width="7" Height="7" />
-            <TextBlock x:Name="LoginValue" Foreground="{DynamicResource HdSecondaryBrush}" />
+            <TextBlock x:Name="LoginValue" Foreground="{DynamicResource HdTextSecondaryBrush}" />
           </StackPanel>
         </Grid>
         <Border Classes="divided">
@@ -87,7 +87,7 @@
               <TextBlock x:Name="ExtensionNote" Classes="muted" FontSize="11" TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <TextBlock x:Name="ExtensionValue" Foreground="{DynamicResource HdSecondaryBrush}" VerticalAlignment="Center" />
+              <TextBlock x:Name="ExtensionValue" Foreground="{DynamicResource HdTextSecondaryBrush}" VerticalAlignment="Center" />
               <Button x:Name="InstallButton" Content="Install…" IsVisible="False" />
             </StackPanel>
           </Grid>

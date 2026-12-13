@@ -28,7 +28,7 @@
           </StackPanel>
           <StackPanel x:Name="DoneMark" Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="10,0,0,0" VerticalAlignment="Top" IsVisible="False">
             <local:IconView Data="{StaticResource Icon.check}" Foreground="{DynamicResource HdOnBrush}" AutomationProperties.Name="Done" />
-            <TextBlock Text="Done" Foreground="{DynamicResource HdSecondaryBrush}" />
+            <TextBlock Text="Done" Foreground="{DynamicResource HdTextSecondaryBrush}" />
           </StackPanel>
         </Grid>
         <Border Classes="divided">
