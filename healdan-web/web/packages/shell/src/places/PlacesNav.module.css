@@ -1,0 +1,34 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The pane, its sections and entries are @healdan/ui's NavPane (NavPane.module.css); these are PlacesNav's own parts */
+
+/* A tree row's words, cut short as an entry's are */
+.placesNavText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The client after a matter, smaller and muted */
+.placesNavClient {
+  margin-inline-start: var(--hd-space-1);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+/* The muted client beside an open matter takes the open entry's colour, in a list (an entry) and in the tree alike */
+[aria-current] .placesNavClient,
+[data-current='true'] .placesNavClient {
+  color: var(--hd-current-text);
+}
+
+/* An entry drawn as a button, with no link given: a link's face, the width of the pane */
+.placesNavButton {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}

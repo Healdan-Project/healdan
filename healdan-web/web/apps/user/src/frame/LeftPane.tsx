@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useQueries } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { fileIcon, folderIcon, Icon, IconButton, ItemContextMenu, matterIcon, Menu, MenuItem, NavEntry, NavList, NavNote, NavPane, NavSection, plural, t, toast, Tree, type ItemMenu, type TreeNode } from '@healdan/ui'
+import { PlacesNav, type NavPlace, type PlacesNavBrowse, type PlacesRows } from '@healdan/shell'
+import { folderIcon, Icon, IconButton, ItemContextMenu, Menu, MenuItem, NavEntry, plural, t, toast, type ItemMenu, type NavLinkProps } from '@healdan/ui'
 import { favoriteTooltip } from '../actions/favoriteName'
 import { movingFolder, whyNotDelete } from '../actions/folders'
 import { useMyMattersChange } from '../actions/myMatters'
@@ -16,59 +16,43 @@ import { FavoriteMenuItems, FolderChangeItems, folderMenu, MatterMenuItems, Perm
 import { useOrganising } from '../organising/OrganisingProvider'
 import { FolderName } from '../organising/RenameField'
 import { rowsPayload } from '../organising/rows'
-import { fetchSubfolders, idFrom, keys, useCheckouts, useFavorites, useFolder, useMe, useMyMatters, useRecentMatters } from '../queries'
-import { useApi } from '../services'
-import { recentKinds, scopeIcons } from '../search/scopes'
-import { ErrorPanel } from './ErrorPanel'
-import { messageFor } from './errors'
+import { idFrom, useCheckouts, useFavorites, useFolder, useMe, useMyMatters, useRecentMatters } from '../queries'
+import { isRecentKind } from '../search/scopes'
 import { FavoriteNameField } from './FavoriteNameField'
 import styles from './LeftPane.module.css'
 
 type S = components['schemas']
 
-/**
- * A section of the pane. With a `menu`, its links have a right-click menu, by the key each carries as `data-menu-key`
- * (changed after M6: the owner's dogfooding punch list, 2026-11-14).
- */
-function Section({ title, action, menu, children }: { title: string; action?: ReactNode; menu?: ItemMenu; children: ReactNode }) {
-  return (
-    <NavSection title={title} action={action}>
-      {menu ? (
-        <ItemContextMenu attribute="data-menu-key" menu={menu}>
-          {children}
-        </ItemContextMenu>
-      ) : (
-        children
-      )}
-    </NavSection>
-  )
-}
-
-// What a section shows when its list isn't ready, is empty or failed; undefined when the list is there to show. While
-// it's on its way the section says so, rather than draw an empty list or tree.
-function stateOf(query: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }, empty: boolean): ReactNode {
-  if (query.isError) return <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-  if (query.isPending) return <NavNote>{t('common.loading')}</NavNote>
-  return empty ? <NavNote>{t('common.none')}</NavNote> : undefined
-}
-
-// "1001.1 – Charter Dispute", then the client smaller and muted (M1's format).
-function MatterLabel({ matter }: { matter: S['MatterView'] }) {
-  return (
-    <>
-      {matter.display} <span className={styles.client}>{matter.client.name}</span>
-    </>
-  )
-}
+// The sections are @healdan/shell's PlacesNav, in its browse mode; what's here is the User app's own: the addresses, Checked
+// Out to Me, the Trash, the menus, rename, delete, drag and drop, My Matters' "+" and a favorite's rename.
 
 function currentFolder(pathname: string): string | undefined {
   return /^\/folders\/([^/]+)/.exec(pathname)?.[1]
 }
 
 /** The open folder, when the address is one's, so the pane can find its matter */
-function useCurrentFolder() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
+function useCurrentFolder(pathname: string) {
   return useFolder(idFrom(currentFolder(pathname))).data
+}
+
+/** The place the address shows, which the pane marks: `/` is Recent Documents */
+function placeAt(pathname: string, here: S['FolderView'] | undefined): NavPlace | undefined {
+  if (pathname === '/') return { kind: 'recent', of: 'documents' }
+  const recent = /^\/recent\/([^/]+)$/.exec(pathname)?.[1]
+  if (isRecentKind(recent)) return { kind: 'recent', of: recent }
+  const id = idFrom(currentFolder(pathname))
+  if (id === undefined) return undefined
+  const name = here?.id === id ? here.name : ''
+  return here?.id === id && here.kind === 'matter' ? { kind: 'matter', id, name } : { kind: 'folder', id, name }
+}
+
+// A link to a place, the router's. A matter's or a folder's carries its folder as its key, for Recent Matters' menu.
+function placeLink(place: NavPlace, props: NavLinkProps) {
+  return place.kind === 'recent' ? (
+    <Link to="/recent/$kind" params={{ kind: place.of }} {...props} />
+  ) : (
+    <Link to="/folders/$id" params={{ id: String(place.id) }} data-menu-key={String(place.id)} {...props} />
+  )
 }
 
 // Above the sections, as it isn't one: the documents the person has checked out, with how many
@@ -90,169 +74,68 @@ function CheckedOutEntry() {
   )
 }
 
-function RecentSection() {
+/**
+ * The Trash, at the foot of the pane, apart from the sections above it (folders and Trash spec 7.1): what the person
+ * deleted, and for an administrator everyone's and what was removed.
+ */
+function TrashEntry() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   return (
-    <Section title={t('recent.title')}>
-      <NavList>
-        {recentKinds.map((kind) => (
-          <li key={kind}>
-            <NavEntry
-              link={(props) => <Link to="/recent/$kind" params={{ kind }} {...props} />}
-              // Each entry is also a scope, so it has the scope's icon
-              icon={<Icon {...scopeIcons[kind]} />}
-              current={pathname === `/recent/${kind}` || (kind === 'documents' && pathname === '/')}
-            >
-              {t(`recent.${kind}`)}
-            </NavEntry>
-          </li>
-        ))}
-      </NavList>
-    </Section>
+    <NavEntry link={(props) => <Link to="/trash" {...props} />} icon={<Icon name="trash" />} current={pathname === '/trash'}>
+      {t('trash.title')}
+    </NavEntry>
   )
 }
 
-function RecentMattersSection() {
-  const recent = useRecentMatters()
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const items = recent.data?.items ?? []
-  // Each link carries its matter's folder as its key
+/** Recent Matters' right-click menu: each link carries its matter's folder as its key */
+function useRecentMattersMenu(): ItemMenu {
+  const items = useRecentMatters().data?.items ?? []
   const matterAt = (key: string) => items.find((matter) => String(matter.folderId) === key)
-  const menu: ItemMenu = {
+  return {
     label: (key) => t('menu.for', { name: matterAt(key)?.display ?? '' }),
     items: (key) => {
       const matter = matterAt(key)
       return matter && <MatterMenuItems folderId={matter.folderId} matterId={matter.id} name={matter.display} />
     },
   }
-  return (
-    <Section title={t('recentMatters.title')} menu={menu}>
-      {stateOf(recent, recent.isSuccess && items.length === 0) ?? (
-        <NavList>
-          {items.map((matter) => (
-            <li key={matter.id}>
-              <NavEntry
-                link={(props) => <Link to="/folders/$id" params={{ id: String(matter.folderId) }} data-menu-key={String(matter.folderId)} {...props} />}
-                icon={<Icon {...matterIcon} />}
-                current={currentFolder(pathname) === String(matter.folderId)}
-              >
-                <MatterLabel matter={matter} />
-              </NavEntry>
-            </li>
-          ))}
-        </NavList>
-      )}
-    </Section>
-  )
 }
 
-function folderLabel(folder: S['FolderView']): ReactNode {
-  return (
-    <>
-      <Icon {...folderIcon(folder.kind)} />
-      <FolderName folder={folder} place="tree" className={styles.text} />
-    </>
-  )
-}
-
-function MyMattersSection() {
-  const api = useApi()
-  const navigate = useNavigate()
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
+/** My Matters' "+": it adds the open folder's matter, when it's in one that isn't in My Matters yet */
+function useAddMatter(here: S['FolderView'] | undefined): ReactNode {
   const mine = useMyMatters()
+  const change = useMyMattersChange()
+  const workspace = here?.path.find((step) => step.kind === 'matter')?.id
+  const kept = mine.isSuccess && (mine.data?.items ?? []).some((matter) => matter.folderId === workspace)
+  return workspace !== undefined && mine.isSuccess && !kept ? (
+    <IconButton variant="quiet" size="small" icon="plus" label={t('myMatters.add')} onPress={() => void change('PUT', workspace)} />
+  ) : undefined
+}
+
+/** My Matters' rows of the app's own: their ⋯, a folder's name that becomes a field, and the tree's keys, drag and drop */
+function useMyMattersTree(): Pick<PlacesNavBrowse, 'matterNode' | 'folderNode' | 'tree'> {
   const change = useMyMattersChange()
   const filing = useFiling()
   const organising = useOrganising()
   const me = useMe()
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const matters = mine.data?.items ?? []
 
-  // The open folder's matter, from its path: the workspace's folder is what My Matters holds.
-  const here = useCurrentFolder()
-  const path = here?.path ?? []
-  const top = path.findIndex((step) => step.kind === 'matter')
-  const workspace = top >= 0 ? path[top]!.id : undefined
-  const kept = mine.isSuccess && matters.some((matter) => matter.folderId === workspace)
-
-  // The tree opens to the open folder: each folder above it, from its matter down, is expanded once it's known.
-  const trail = kept ? path.slice(top, -1).map((step) => String(step.id)) : []
-  const [opened, setOpened] = useState('')
-  if (trail.join('/') !== opened) {
-    setOpened(trail.join('/'))
-    if (trail.some((id) => !expanded.has(id))) setExpanded(new Set([...expanded, ...trail]))
+  /** What a row stands for as a place to drop files: a folder's kind says a search folder refuses, a matter its top level */
+  function placeFor(rows: PlacesRows, id: string): Place | undefined {
+    const matter = rows.matter(id)
+    if (matter) return { id: matter.folderId, kind: 'matter', name: matter.display, matterId: matter.id, matter: matter.display }
+    const folder = rows.folder(id)
+    return folder && placeOf(folder)
   }
-
-  // A node's subfolders are asked for when it is first expanded; the answer stays for the cache's 30 seconds.
-  const open = [...expanded]
-  const loaded = useQueries({
-    queries: open.map((id) => ({
-      queryKey: keys.subfolders(Number(id)),
-      queryFn: () => fetchSubfolders(api, id),
-    })),
-  })
-  const answers = new Map(open.map((id, i) => [id, loaded[i]]))
-
-  function childrenOf(id: string): TreeNode[] | undefined {
-    const answer = answers.get(id)
-    if (answer?.data) return answer.data.map(folderNode)
-    if (answer?.isError) {
-      const text = messageFor(answer.error)
-      return [{ id: `${id}:error`, textValue: text, label: <span className={styles.client}>{text}</span> }]
-    }
-    return undefined
-  }
-
-  // What each node stands for as a place to drop files: a folder's kind says a search folder refuses, a matter its top level
-  const places = new Map<string, Place>()
-  // And what each folder is, for its right-click menu
-  const folders = new Map<string, S['FolderView']>()
 
   /** The folder a drag of its row moves: none for a matter or a Store, nor for a folder whose name is a field now */
-  function draggableFolder(id: string): S['FolderView'] | undefined {
-    const folder = folders.get(id)
+  function draggableFolder(rows: PlacesRows, id: string): S['FolderView'] | undefined {
+    const folder = rows.folder(id)
     if (!folder || folder.kind === 'matter' || folder.kind === 'store') return undefined
     if (organising.renaming?.place === 'tree' && organising.renaming.key === `f${folder.id}`) return undefined
     return folder
   }
 
-  function folderNode(folder: S['FolderView']): TreeNode {
-    const id = String(folder.id)
-    places.set(id, placeOf(folder))
-    folders.set(id, folder)
-    return {
-      id,
-      textValue: folder.name,
-      label: folderLabel(folder),
-      expandable: folder.kind === 'folder',
-      children: expanded.has(id) ? childrenOf(id) : undefined,
-      menu: (
-        <Menu variant="quiet" icon="dots" size="small" aria-label={t('tree.more', { name: folder.name })}>
-          <MenuItem id="rename" icon="edit" isDisabled={!folder.canRename} onAction={() => organising.startRename(`f${folder.id}`, 'tree')}>
-            {t('rename.menu')}
-          </MenuItem>
-          <FolderChangeItems folder={folder} />
-          <PermissionsItems folder={folder} />
-        </Menu>
-      ),
-    }
-  }
-
-  const nodes: TreeNode[] = matters.map((matter) => {
-    const id = String(matter.folderId)
-    places.set(id, { id: matter.folderId, kind: 'matter', name: matter.display, matterId: matter.id, matter: matter.display })
-    return {
-      id,
-      textValue: `${matter.display} ${matter.client.name}`,
-      label: (
-        <>
-          <Icon {...matterIcon} />
-          <span className={styles.text}>
-            <MatterLabel matter={matter} />
-          </span>
-        </>
-      ),
-      expandable: true,
-      children: expanded.has(id) ? childrenOf(id) : undefined,
+  return {
+    matterNode: (matter) => ({
       menu: (
         <Menu variant="quiet" icon="dots" size="small" aria-label={t('tree.more', { name: matter.display })}>
           <MenuItem id="rename" icon="edit" isDisabled>
@@ -264,94 +147,83 @@ function MyMattersSection() {
           </MenuItem>
         </Menu>
       ),
-    }
-  })
-
-  // + adds the open folder's matter, when it's in one that isn't in My Matters yet.
-  const add =
-    workspace !== undefined && mine.isSuccess && !kept ? (
-      <IconButton variant="quiet" size="small" icon="plus" label={t('myMatters.add')} onPress={() => void change('PUT', workspace)} />
-    ) : undefined
-
-  return (
-    <Section title={t('myMatters.title')} action={add}>
-      {stateOf(mine, mine.isSuccess && matters.length === 0) ?? (
-        <Tree
-          aria-label={t('myMatters.tree')}
-          nodes={nodes}
-          expanded={expanded}
-          onExpandedChange={setExpanded}
-          current={currentFolder(pathname)}
-          contextMenu={{
-            label: (id) => t('menu.for', { name: matters.find((matter) => String(matter.folderId) === id)?.display ?? folders.get(id)?.name ?? '' }),
-            // A matter has its own menu, as its ⋯ has, and a folder its row's in a list; a folder that failed to load has none
-            items: (id) => {
-              const matter = matters.find((one) => String(one.folderId) === id)
-              if (matter) return <MatterMenuItems folderId={matter.folderId} matterId={matter.id} name={matter.display} />
-              const folder = folders.get(id)
-              return folder && folderMenu(folder, 'tree')
-            },
-          }}
-          onRename={(id) => {
-            if (matters.some((matter) => String(matter.folderId) === id)) return toast(t('rename.matterFolder'))
-            const folder = folders.get(id)
-            if (!folder) return
-            const why = whyNotRename(folder, me.data?.admin)
-            if (why) toast(why)
-            else organising.startRename(`f${folder.id}`, 'tree')
-          }}
-          onDelete={(id) => {
-            // A matter's own folder is deleted by an administrator, on the matter's page in the Admin app (folders and Trash spec 2.2)
-            if (matters.some((matter) => String(matter.folderId) === id)) return toast(t('delete.matterFolder'))
-            const folder = folders.get(id)
-            if (!folder) return
-            const why = whyNotDelete(folder, me.data?.admin)
-            if (why) toast(t(why))
-            else organising.askDelete({ documents: [], folders: [movingFolder(folder)] })
-          }}
-          // A folder drags, as a folder's row in a list does, to move it (folders and Trash spec 7.5); a matter doesn't, nor a
-          // folder whose name is a field now. The payload is made only once a drag starts
-          drag={{
-            type: ROWS_TYPE,
-            can: (id) => draggableFolder(id) !== undefined,
-            data: (id) => {
-              const folder = draggableFolder(id)
-              return folder && rowsPayload([], [movingFolder(folder)])
-            },
-          }}
-          // Files are filed into the folder, and the list's own rows and the tree's folders are moved there; both light it up
-          acceptsDrop={(id, types) => places.has(id) && (takesDrag(types) || carriesRows(types))}
-          onDrop={(id, event) => {
-            const place = places.get(id)
-            if (!place) return
-            if (carriesRows(Array.from(event.dataTransfer.types))) organising.dropRows(event, place)
-            else filing.drop(event, place)
-          }}
-          onAction={(id) => {
-            // The ids of a failed node's message aren't folders.
-            if (!id.includes(':')) void navigate({ to: '/folders/$id', params: { id } })
-          }}
-        />
-      )}
-    </Section>
-  )
-}
-
-/** A favorite's icon: its item's kind */
-function favoriteIcon(favorite: S['FavoriteView']): ReactNode {
-  const item = favorite.item
-  return item.type === 'document' ? <Icon {...fileIcon(item.name)} /> : <Icon {...folderIcon(item.kind)} />
+    }),
+    folderNode: (folder) => ({
+      label: (
+        <>
+          <Icon {...folderIcon(folder.kind)} />
+          <FolderName folder={folder} place="tree" className={styles.text} />
+        </>
+      ),
+      menu: (
+        <Menu variant="quiet" icon="dots" size="small" aria-label={t('tree.more', { name: folder.name })}>
+          <MenuItem id="rename" icon="edit" isDisabled={!folder.canRename} onAction={() => organising.startRename(`f${folder.id}`, 'tree')}>
+            {t('rename.menu')}
+          </MenuItem>
+          <FolderChangeItems folder={folder} />
+          <PermissionsItems folder={folder} />
+        </Menu>
+      ),
+    }),
+    tree: (rows) => ({
+      contextMenu: {
+        label: (id) => t('menu.for', { name: rows.matter(id)?.display ?? rows.folder(id)?.name ?? '' }),
+        // A matter has its own menu, as its ⋯ has, and a folder its row's in a list; a folder that failed to load has none
+        items: (id) => {
+          const matter = rows.matter(id)
+          if (matter) return <MatterMenuItems folderId={matter.folderId} matterId={matter.id} name={matter.display} />
+          const folder = rows.folder(id)
+          return folder && folderMenu(folder, 'tree')
+        },
+      },
+      onRename: (id) => {
+        if (rows.matter(id)) return toast(t('rename.matterFolder'))
+        const folder = rows.folder(id)
+        if (!folder) return
+        const why = whyNotRename(folder, me.data?.admin)
+        if (why) toast(why)
+        else organising.startRename(`f${folder.id}`, 'tree')
+      },
+      onDelete: (id) => {
+        // A matter's own folder is deleted by an administrator, on the matter's page in the Admin app (folders and Trash spec 2.2)
+        if (rows.matter(id)) return toast(t('delete.matterFolder'))
+        const folder = rows.folder(id)
+        if (!folder) return
+        const why = whyNotDelete(folder, me.data?.admin)
+        if (why) toast(t(why))
+        else organising.askDelete({ documents: [], folders: [movingFolder(folder)] })
+      },
+      // A folder drags, as a folder's row in a list does, to move it (folders and Trash spec 7.5); a matter doesn't, nor a
+      // folder whose name is a field now. The payload is made only once a drag starts
+      drag: {
+        type: ROWS_TYPE,
+        can: (id) => draggableFolder(rows, id) !== undefined,
+        data: (id) => {
+          const folder = draggableFolder(rows, id)
+          return folder && rowsPayload([], [movingFolder(folder)])
+        },
+      },
+      // Files are filed into the folder, and the list's own rows and the tree's folders are moved there; both light it up
+      acceptsDrop: (id, types) => placeFor(rows, id) !== undefined && (takesDrag(types) || carriesRows(types)),
+      onDrop: (id, event) => {
+        const place = placeFor(rows, id)
+        if (!place) return
+        if (carriesRows(Array.from(event.dataTransfer.types))) organising.dropRows(event, place)
+        else filing.drop(event, place)
+      },
+    }),
+  }
 }
 
 /**
- * My Favorites, by each favorite's own name, in the server's order (changed after M6: the owner's dogfooding punch list,
- * 2026-11-14). Its tooltip says what it really is and where, and F2 or its menu's Rename Favorite makes the name a field.
+ * My Favorites' entries of the app's own (changed after M6: the owner's dogfooding punch list, 2026-11-14): a document's link
+ * as well as a folder's, each with a tooltip saying what it really is and where, and F2 or its menu's Rename Favorite making
+ * the name a field.
  */
-function FavoritesSection() {
-  const favorites = useFavorites()
+function useFavoriteEntries(): Pick<PlacesNavBrowse, 'favorite'> & { menu: (list: ReactNode) => ReactNode } {
+  const items = useFavorites().data?.items ?? []
   // The favorite whose name is a field now
   const [renaming, setRenaming] = useState<number>()
-  const items = favorites.data?.items ?? []
   // Each link carries its bookmark's id as its key
   const favoriteAt = (key: string) => items.find((favorite) => String(favorite.id) === key)
   const menu: ItemMenu = {
@@ -361,7 +233,7 @@ function FavoritesSection() {
       return favorite && <FavoriteMenuItems favorite={favorite} onRename={() => setRenaming(favorite.id)} />
     },
   }
-  const list = useRef<HTMLUListElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const entry = (favorite: S['FavoriteView']) => ({
     title: favoriteTooltip(favorite),
     'data-menu-key': String(favorite.id),
@@ -385,61 +257,69 @@ function FavoritesSection() {
     refocus.current = undefined
     list.current?.querySelector<HTMLElement>(`[data-menu-key="${id}"]`)?.focus()
   }, [renaming])
-  return (
-    <Section title={t('favorites.mine')} menu={menu}>
-      {stateOf(favorites, favorites.isSuccess && items.length === 0) ?? (
-        <NavList ref={list}>
-          {items.map((favorite) => {
-            const item = favorite.item
-            return (
-              <li key={favorite.id}>
-                {renaming === favorite.id ? (
-                  <FavoriteNameField favorite={favorite} icon={favoriteIcon(favorite)} onDone={(focusLink) => renamed(favorite.id, focusLink)} />
-                ) : (
-                  <NavEntry
-                    link={(props) =>
-                      item.type === 'document' ? (
-                        <Link to="/doc/$ref" params={{ ref: String(item.docNumber) }} {...entry(favorite)} {...props} />
-                      ) : (
-                        <Link to="/folders/$id" params={{ id: String(item.id) }} {...entry(favorite)} {...props} />
-                      )
-                    }
-                    icon={favoriteIcon(favorite)}
-                  >
-                    {favorite.name}
-                  </NavEntry>
-                )}
-              </li>
+  return {
+    menu: (children) => (
+      <ItemContextMenu attribute="data-menu-key" menu={menu}>
+        {/* For the refocus above, which finds the favorite's link among this section's alone */}
+        <div ref={list}>{children}</div>
+      </ItemContextMenu>
+    ),
+    favorite: (favorite, icon) => {
+      const item = favorite.item
+      return renaming === favorite.id ? (
+        <FavoriteNameField favorite={favorite} icon={icon} onDone={(focusLink) => renamed(favorite.id, focusLink)} />
+      ) : (
+        <NavEntry
+          link={(props) =>
+            item.type === 'document' ? (
+              <Link to="/doc/$ref" params={{ ref: String(item.docNumber) }} {...entry(favorite)} {...props} />
+            ) : (
+              <Link to="/folders/$id" params={{ id: String(item.id) }} {...entry(favorite)} {...props} />
             )
-          })}
-        </NavList>
-      )}
-    </Section>
-  )
-}
-
-/**
- * The Trash, at the foot of the pane, apart from the sections above it (folders and Trash spec 7.1): what the person
- * deleted, and for an administrator everyone's and what was removed.
- */
-function TrashEntry() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  return (
-    <NavEntry link={(props) => <Link to="/trash" {...props} />} icon={<Icon name="trash" />} current={pathname === '/trash'}>
-      {t('trash.title')}
-    </NavEntry>
-  )
+          }
+          icon={icon}
+        >
+          {favorite.name}
+        </NavEntry>
+      )
+    },
+  }
 }
 
 export function LeftPane() {
+  const navigate = useNavigate()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const here = useCurrentFolder(pathname)
+  const recentMenu = useRecentMattersMenu()
+  const add = useAddMatter(here)
+  const tree = useMyMattersTree()
+  const favorites = useFavoriteEntries()
   return (
-    // Checked Out to Me stays above the sections, as it isn't one, and the Trash is the pane's foot
-    <NavPane label={t('pane.label')} foot={<TrashEntry />}>
-      <CheckedOutEntry />
-      <RecentSection />
-      <RecentMattersSection />
-      <MyMattersSection />
-      <FavoritesSection />
-    </NavPane>
+    <PlacesNav
+      mode="browse"
+      current={placeAt(pathname, here)}
+      link={placeLink}
+      onOpen={(place) =>
+        void (place.kind === 'recent'
+          ? navigate({ to: '/recent/$kind', params: { kind: place.of } })
+          : navigate({ to: '/folders/$id', params: { id: String(place.id) } }))
+      }
+      browse={{
+        // Checked Out to Me stays above the sections, as it isn't one, and the Trash is the pane's foot
+        before: <CheckedOutEntry />,
+        foot: <TrashEntry />,
+        myMattersAction: add,
+        sectionMenu: (section, children) =>
+          section === 'favorites' ? (
+            favorites.menu(children)
+          ) : (
+            <ItemContextMenu attribute="data-menu-key" menu={recentMenu}>
+              {children}
+            </ItemContextMenu>
+          ),
+        favorite: favorites.favorite,
+        ...tree,
+      }}
+    />
   )
 }

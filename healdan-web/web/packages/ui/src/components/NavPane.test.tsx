@@ -111,7 +111,7 @@ describe('NavPane', () => {
     const open = within(pane()).getByRole('link', { name: 'Dashboard' })
     expect(getComputedStyle(open).backgroundColor).toBe('rgb(211, 228, 246)')
     expect(getComputedStyle(open).color).toBe('rgb(10, 79, 148)')
-    const bar = /\.navEntry\[aria-current='page'\]::before\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    const bar = /\.navEntry\[aria-current\]::before\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
     expect(bar).toMatch(/width:\s*3px/)
     expect(bar).toMatch(/inset-block:\s*6px/)
     expect(bar).toMatch(/background:\s*var\(--hd-selection-edge\)/)
@@ -119,14 +119,14 @@ describe('NavPane', () => {
 
   // Web polish spec 4.4
   it('draws a hovered entry with the hover fill and edge', () => {
-    const hover = /\.navEntry:hover:not\(\[aria-current='page'\]\)\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    const hover = /\.navEntry:hover:not\(\[aria-current\]\)\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
     expect(hover).toMatch(/background:\s*var\(--hd-hover\)/)
     expect(hover).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--hd-hover-edge\)/)
   })
 
   // The hover's rule outweighs :focus-visible's, so a focused entry under the pointer keeps its ring only through its own
   it('keeps the focus ring on a focused entry that is pointed at', () => {
-    const both = /\.navEntry:hover:not\(\[aria-current='page'\]\):focus-visible\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
+    const both = /\.navEntry:hover:not\(\[aria-current\]\):focus-visible\s*\{([^}]*)\}/.exec(paneCss)?.[1] ?? ''
     expect(both).toMatch(/box-shadow:[^;]*inset 0 0 0 1px var\(--hd-hover-edge\)[^;]*0 0 0 5px var\(--hd-focus-ring\)/)
   })
 
