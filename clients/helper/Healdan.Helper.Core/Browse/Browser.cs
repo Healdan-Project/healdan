@@ -55,7 +55,7 @@ public sealed class Browser : IDisposable
         _scope = DefaultScope;
     }
 
-    private SearchScope DefaultScope => Mode == BrowseMode.Save ? SearchScope.Folders : SearchScope.Documents;
+    private SearchScope DefaultScope => Mode == BrowseMode.Save ? SearchScope.Matters : SearchScope.Documents;
 
     /// <summary>Something shown changed. Raised on the thread that called in.</summary>
     public event Action? Changed;

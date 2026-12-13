@@ -914,7 +914,29 @@ Release builds have none of the variables. For links, notifications and the exte
 [The Save page](#the-save-page-a-trial) is checked by hand on a Mac: a window with a web view can't be driven by the
 tests, which never open one. You need a stack built from `master`, with the handover routes and the page, and a
 Debug helper run as above and signed in to it, with LibreOffice and the extension. Set `"savePage": true` in
-`$HEALDAN_HELPER_DEV_ROOT/settings.json`, and keep `$HEALDAN_HELPER_DEV_ROOT/helper.log` open. Then, in order:
+`$HEALDAN_HELPER_DEV_ROOT/settings.json`, and keep `$HEALDAN_HELPER_DEV_ROOT/helper.log` open.
+
+A Debug helper with its files elsewhere reaches only part of this (found in the first trial, 2026-12-13):
+
+- **LibreOffice doesn't find it.** The extension reads `channel.json` from the installed helper's folder
+  (`~/Library/Application Support/Healdan Helper/`), not from `HEALDAN_HELPER_DEV_ROOT`. Quit the installed helper,
+  then link the Debug helper's file there, and remove the link before starting the installed helper again:
+
+  ```bash
+  ln -s "$HEALDAN_HELPER_DEV_ROOT/channel.json" "$HOME/Library/Application Support/Healdan Helper/channel.json"
+  ```
+
+- **Nothing after a first save can be tried.** The extension takes a document for a Healdan copy only in the
+  installed helper's `Copies` folder, and the Debug helper's is under `HEALDAN_HELPER_DEV_ROOT`. So after a save
+  from the page, Save, Save as New Version, Properties and Save as New Document all offer to file the document as a
+  new one, its name taken from the copy's file. That's the rig, not the page. Never point a Debug helper at the
+  installed helper's `Copies`: it would tidy the copies of documents checked out from the real server.
+- **Word, Excel and PowerPoint need a server with HTTPS.** Their add-in is installed from a server, and the helper
+  refuses one from another server than its own (`bad-origin` in the log), so the add-in from a real server doesn't
+  pair with a helper signed in to `http://localhost`.
+
+The items below marked *(packaged app)* need the packaged app, the last item, against a test server with HTTPS that
+has the page. Then, in order:
 
 - [ ] **The page opens.** In LibreOffice, **Save to Healdan**. A window titled Save to Healdan shows the page, signed
   in, with no sign-in page. The log says `Save to Healdan window shown`, then `Save page ready in <n> ms`.
@@ -924,7 +946,7 @@ Debug helper run as above and signed in to it, with LibreOffice and the extensio
   Save box opens.
 - [ ] **Cancel,** then again with Esc, and again with the window's red button: each closes it, the log says
   `Save to Healdan: cancel`, and the document stays as it was.
-- [ ] **Save as New Document** on a document opened from Healdan: the window is titled Save as New Document, and the
+- [ ] **Save as New Document** *(packaged app)* on a document opened from Healdan: the window is titled Save as New Document, and the
   page starts from the original.
 - [ ] **With the stack stopped,** Save to Healdan: the log says `Save page not used:` with why (the connection was
   refused, or the server didn't answer within 5 seconds), then `Save to Healdan window shown`, with no
@@ -936,7 +958,7 @@ Debug helper run as above and signed in to it, with LibreOffice and the extensio
   `Save page not used: the page didn't say it was ready within 5 seconds`, and the native window opens.
 - [ ] **With `"savePage": false`,** Save to Healdan opens the native window, and the log has no `Save page` line.
 - [ ] **Name is focused and selected** as the window opens, so typing replaces it.
-- [ ] **From Word, Excel and PowerPoint** too, not only LibreOffice: Save to Healdan from each opens the page, and a
+- [ ] **From Word, Excel and PowerPoint** *(packaged app)* too, not only LibreOffice: Save to Healdan from each opens the page, and a
   save files the document.
 - [ ] **No session is left behind.** After each close (Save, Cancel, the red button, a fallback once the page has
   loaded), the Admin app's Signed In shows
@@ -956,8 +978,9 @@ Debug helper run as above and signed in to it, with LibreOffice and the extensio
   app's own name.
 - [ ] **After any fallback** the native window comes to the front with the keyboard: typing goes into its Name.
 - [ ] **The page stays put.** Drag a file from Finder onto the page, and use the context menu's Reload: the page
-  stays, signed in, and the log says `Save page: a load of a file address was refused` and `Save page: a reload or
-  another page's load was refused, as the page was ready`, each once. Nothing opens outside the window but one link
+  stays, signed in, and the log says `Save page: a reload or another page's load was refused, as the page was ready`,
+  once. A dragged file may leave no line: in the first trial WebKit attempted no load of it; had it tried, the log
+  would say `Save page: a load of a file address was refused`. Nothing opens outside the window but one link
   to another host, in the browser; a second says it was refused.
 - [ ] **The packaged app.** Build it unsigned with `clients/helper/packaging/mac/package.sh 0.0.0-savepage`, quit
   any other helper, and open `clients/helper/packaging/mac/out/Healdan Helper.app`. It starts and signs in as the

@@ -40,6 +40,7 @@ The window starts on **Recent Folders**. Choose where the document goes from the
 ### Searching
 
 The picker beside the search box chooses what to search for: **Folders**, **Documents**, **Matters** or **Clients**.
+It starts on **Matters**, as the matter is usually what you look for first.
 Inside a matter, Folders and Documents search only that matter: the box says so, as in "Search folders within
 1002.1 – Commercial Lease". Type and press Enter.
 

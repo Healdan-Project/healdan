@@ -10,12 +10,13 @@ import styles from './save.module.css'
 
 /**
  * The Save page's top bar: Healdan's mark and name (not a link: the page has nowhere else to go), Back, Forward and Up,
- * and the native window's search, its scope picked first (Folders, as the native window starts in Save). Folders and
+ * and the native window's search, its scope picked first (Matters, as the native window starts in Save: the matter is
+ * what a person looks for first). Folders and
  * documents are searched within the matter shown, or the folder shown outside a matter, as the native window's are. No
  * Help or person menu.
  */
 export function Toolbar({ browse }: { browse: Browse }) {
-  const [scope, setScope] = useState<SearchScope>('folders')
+  const [scope, setScope] = useState<SearchScope>('matters')
   const [words, setWords] = useState('')
   const folder = browse.folder
   const matterStep = folder?.path.find((step) => step.kind === 'matter')
