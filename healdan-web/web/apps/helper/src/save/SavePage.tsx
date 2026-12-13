@@ -36,6 +36,7 @@ const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
 export function SavePage({ bridge }: { bridge?: Bridge }) {
   const [helper] = useState(() => bridge ?? connected())
   const [request, setRequest] = useState<SaveRequest>()
+  const [endSession] = useState(sessionEnder)
   useEffect(() => {
     let live = true
     void helper.request.then((answer) => {
@@ -45,75 +46,21 @@ export function SavePage({ bridge }: { bridge?: Bridge }) {
       live = false
     }
   }, [helper])
-  if (!request) return waiting
-  if (request.docNumber === null) return <SaveWindow request={request} bridge={helper} start={RECENT_FOLDERS} />
-  return <AsNewDocument request={request} docNumber={request.docNumber} bridge={helper} />
-}
-
-/**
- * Save as New Document: the window opens on the original's folder, named as the original without its extension, with its
- * properties as the form's starting values. If the original can't be read, it opens on Recent Folders with an empty form,
- * as the native window does.
- */
-function AsNewDocument({ request, docNumber, bridge }: { request: SaveRequest; docNumber: number; bridge: Bridge }) {
-  const original = useDocument(docNumber)
-  const properties = useProperties(docNumber)
-  if (original.isPending || properties.isPending) return waiting
-  const doc = original.data
-  const folder = doc?.folder
-  const start: Shown = !folder ? RECENT_FOLDERS : folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: doc.matter?.display ?? folder.name } : { kind: 'folder', id: folder.id, name: folder.name }
-  return <SaveWindow request={doc ? { ...request, name: startingName(doc.name) } : request} bridge={bridge} start={start} original={properties.data?.items ?? []} />
-}
-
-interface SaveWindowProps {
-  request: SaveRequest
-  bridge: Bridge
-  start: Shown
-  /** Save as New Document's original's properties */
-  original?: S['ProfileField'][]
-}
-
-/** The format chosen at first: the one the helper names, if it offered it, else the first it offered */
-const firstFormat = ({ formats, defaultFormat }: SaveRequest) => (defaultFormat !== null && formats.includes(defaultFormat) ? defaultFormat : (formats[0] ?? null))
-
-function SaveWindow({ request, bridge, start, original = [] }: SaveWindowProps) {
-  const browse = useBrowse(start)
-  const signedOut = useSignedOut()
-  const headingId = useId()
-  const [name, setName] = useState(request.name)
-  const [format, setFormat] = useState(() => firstFormat(request))
-  const [edits, setEdits] = useState(() => editsOf(original))
-  const [people] = useState(() => peopleOf(original))
-  const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map())
-  const [endSession] = useState(sessionEnder)
-
-  const target = targetOf(browse.shown, browse.selected, browse.folder)
-  const form = useFolderForm(takesDocuments(target) ? target.id : undefined)
-  const fields = takesDocuments(target) ? form.data?.items : undefined
-  const filed = finalName(name, request.formats)
-  const why = whySaveIsOff({
-    target,
-    form: fields ? 'ready' : form.isError ? 'failed' : 'loading',
-    name: filed,
-    formats: request.formats,
-    missing: fields ? missingRequired(fields, valuesOf(fields, edits)) : [],
-    signedOut,
-  })
-  const canSave = why === null && format !== null
 
   // The page's answer, then the end of its session: the helper files with its own token
   const answer = useCallback(
     (message: PageMessage) => {
-      bridge.send(message)
+      helper.send(message)
       endSession()
     },
-    [bridge, endSession],
+    [helper, endSession],
   )
 
-  // Esc is Cancel, unless something inside took it first, as New Folder's bar does
+  // Esc is Cancel from the first draw, while the page waits for the request or the original too, unless something inside
+  // took it first: New Folder's bar, the search box, or a list or menu that Esc closes (React Aria's stop it)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) answer({ type: 'cancel' })
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) answer({ type: 'cancel' })
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -133,6 +80,66 @@ function SaveWindow({ request, bridge, start, original = [] }: SaveWindowProps) 
       })
     }
   }, [endSession])
+
+  if (!request) return waiting
+  if (request.docNumber === null) return <SaveWindow request={request} answer={answer} start={RECENT_FOLDERS} />
+  return <AsNewDocument request={request} docNumber={request.docNumber} answer={answer} />
+}
+
+/**
+ * Save as New Document: the window opens on the original's folder, named as the original without its extension, with its
+ * properties as the form's starting values. If the original can't be read, it opens on Recent Folders with an empty form,
+ * as the native window does.
+ */
+function AsNewDocument({ request, docNumber, answer }: { request: SaveRequest; docNumber: number; answer: Answer }) {
+  const original = useDocument(docNumber)
+  const properties = useProperties(docNumber)
+  if (original.isPending || properties.isPending) return waiting
+  const doc = original.data
+  const folder = doc?.folder
+  const start: Shown = !folder ? RECENT_FOLDERS : folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: doc.matter?.display ?? folder.name } : { kind: 'folder', id: folder.id, name: folder.name }
+  return <SaveWindow request={doc ? { ...request, name: startingName(doc.name) } : request} answer={answer} start={start} original={properties.data?.items ?? []} />
+}
+
+/** The page's one answer to the helper, which ends its session too */
+type Answer = (message: PageMessage) => void
+
+interface SaveWindowProps {
+  request: SaveRequest
+  answer: Answer
+  start: Shown
+  /** Save as New Document's original's properties */
+  original?: S['ProfileField'][]
+}
+
+/** The format chosen at first: the one the helper names, if it offered it, else the first it offered */
+const firstFormat = ({ formats, defaultFormat }: SaveRequest) => (defaultFormat !== null && formats.includes(defaultFormat) ? defaultFormat : (formats[0] ?? null))
+
+function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) {
+  const browse = useBrowse(start)
+  const signedOut = useSignedOut()
+  const headingId = useId()
+  const [name, setName] = useState(request.name)
+  const [format, setFormat] = useState(() => firstFormat(request))
+  const [edits, setEdits] = useState(() => editsOf(original))
+  const [people] = useState(() => peopleOf(original))
+  const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map())
+
+  const target = targetOf(browse.shown, browse.selected, browse.folder)
+  const form = useFolderForm(takesDocuments(target) ? target.id : undefined)
+  const fields = takesDocuments(target) ? form.data?.items : undefined
+  const filed = finalName(name, request.formats)
+  const why = whySaveIsOff({
+    target,
+    form: fields ? 'ready' : form.isError ? 'failed' : 'loading',
+    app: request.app,
+    name: filed,
+    formats: request.formats,
+    format,
+    missing: fields ? missingRequired(fields, valuesOf(fields, edits)) : [],
+    signedOut,
+  })
+  const canSave = why === null && format !== null
 
   function edit(field: string, draft: string) {
     setEdits((now) => {
@@ -154,7 +161,9 @@ function SaveWindow({ request, bridge, start, original = [] }: SaveWindowProps) 
     if (!canSave || !target || !fields || format === null) return
     const marked = problemsOf(fields, edits)
     if (marked.size > 0) return setProblems(marked)
-    answer({ type: 'save', folderId: target.id, name: filed, format, properties: valuesOf(fields, edits) })
+    // The name as typed, trimmed: the helper makes the final name itself (SaveNewRequest.FinalName, which finalName
+    // mirrors), and sending finalName's would lose a second extension ("Lease.odt.docx" would be filed as "Lease")
+    answer({ type: 'save', folderId: target.id, name: name.trim(), format, properties: valuesOf(fields, edits) })
   }
 
   const shown = browse.shown
@@ -172,6 +181,7 @@ function SaveWindow({ request, bridge, start, original = [] }: SaveWindowProps) 
           headingId={headingId}
           name={name}
           onName={setName}
+          app={request.app}
           formats={request.formats}
           format={format}
           onFormat={setFormat}

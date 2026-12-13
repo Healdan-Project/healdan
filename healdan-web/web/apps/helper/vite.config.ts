@@ -24,7 +24,8 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       // As the other apps': React Aria is a chunk of its own
       chunkSizeWarningLimit: 600,
-      // The libraries are chunks of their own, which the helper's web view keeps across the pages' updates. No PDF.js.
+      // The libraries are chunks of their own, as in the other apps. The helper's web view keeps no cache from one window
+      // to the next (its store isn't persistent), so each window loads them again. No PDF.js.
       rolldownOptions: {
         output: {
           codeSplitting: {

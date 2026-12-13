@@ -175,8 +175,11 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
   search, the left pane's places in `PlacesNav`'s `pick` mode (see [Places and Properties](#places-and-properties)),
   what the place holds in the middle, **New Document Properties** on the right, built from the shell's properties
   parts, and at the foot **Save to Local Computer…**, a line saying why **Save** is off or where it saves, **Cancel**
-  and **Save**. **Save** is off until the folder can take documents, its form has loaded, the document has a name and
-  every required property has a value.
+  and **Save**. **Save** is off until the folder can take documents, its form has loaded, the document has a name the
+  helper files and every required property has a value. The name rule is the helper's: it ignores a save whose name,
+  once it has dropped an offered format's extension, is empty or an extension alone, holds `/`, `\` or a control
+  character, or is longer than 255 characters with the format's extension. The page checks the same rule, in the
+  helper's own words (`apps/helper/src/save/target.ts`), so a change to it is made in both.
 - **The bridge** (`src/bridge.ts`) is a few JSON messages, each with a `type`. The page sends with the web view's
   `window.invokeCSharpAction`, and the helper calls `window.healdanHelper.receive(json)`:
 
@@ -184,14 +187,15 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
   |---|---|---|
   | page | `{ "type": "ready", "version": 1 }` | The page has loaded and is listening |
   | helper | `{ "type": "request", "app", "name", "formats", "defaultFormat", "docNumber" }` | The office app, the starting name, the formats it can save in, and for Save as New Document the original's doc # |
-  | page | `{ "type": "save", "folderId", "name", "format", "properties" }` | **Save**: the folder, the name, the format chosen and the properties that differ from the folder's own |
+  | page | `{ "type": "save", "folderId", "name", "format", "properties" }` | **Save**: the folder, the name as typed (trimmed; the helper drops an offered format's extension), the format chosen and the properties that differ from the folder's own |
   | page | `{ "type": "local" }` | **Save to Local Computer…** |
-  | page | `{ "type": "cancel" }` | **Cancel**, or Esc |
+  | page | `{ "type": "cancel" }` | **Cancel**, or Esc, from the moment the page is drawn |
 
   The page answers once: after `save`, `local` or `cancel` it sends nothing more, and ends its own session with
   `DELETE /api/v1/session`, as the helper files with its token. The web view has to give the page
   `invokeCSharpAction` before the page's script runs, or the page takes the plain-browser path below and the helper
-  never hears `ready`.
+  never hears `ready`. The page sends `ready` as its script starts, before it waits for the firm's word for a matter,
+  but not at an address that isn't secure, where it can't work: there the helper, hearing nothing, opens its own window.
 - **In a plain browser** there's no `invokeCSharpAction`, so the page reads its request from the address's query
   (`name`, `formats` apart by commas, and `app`, `defaultFormat` and `docNumber` if wanted) and keeps what it would
   send in `window.healdanHelper.sent`. That's the path the browser spec, `e2e/helper-save.spec.ts`, and Vite's dev

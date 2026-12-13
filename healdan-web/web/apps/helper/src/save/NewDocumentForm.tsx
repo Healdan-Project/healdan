@@ -18,6 +18,7 @@ import {
 } from '@healdan/shell'
 import { SelectField, TextField } from '@healdan/ui'
 import { t } from '../strings'
+import { noFormatsLine } from './target'
 import styles from './save.module.css'
 
 type S = components['schemas']
@@ -73,6 +74,8 @@ export interface NewDocumentFormProps {
   headingId: string
   name: string
   onName: (name: string) => void
+  /** The office app the helper names */
+  app: string
   formats: string[]
   format: string | null
   onFormat: (format: string) => void
@@ -92,7 +95,7 @@ export interface NewDocumentFormProps {
  * read-only) and File Format, the formats the office app offered (the helper's Save page spec, section 6.2). The name is
  * ready to type over as the window opens.
  */
-export function NewDocumentForm({ headingId, name, onName, formats, format, onFormat, target, form, edits, onEdit, problems, people }: NewDocumentFormProps) {
+export function NewDocumentForm({ headingId, name, onName, app, formats, format, onFormat, target, form, edits, onEdit, problems, people }: NewDocumentFormProps) {
   const nameBox = useRef<HTMLInputElement>(null)
   useEffect(() => {
     nameBox.current?.focus()
@@ -144,7 +147,7 @@ export function NewDocumentForm({ headingId, name, onName, formats, format, onFo
         {formats.length > 0 ? (
           <SelectField label={t('helper.form.format')} value={format ?? ''} onChange={onFormat} options={formats.map((one) => ({ value: one, label: formatLabel(one) }))} />
         ) : (
-          <p className={styles.saveNote}>{t('helper.save.noFormats')}</p>
+          <p className={styles.saveNote}>{noFormatsLine(app)}</p>
         )}
       </div>
     </>

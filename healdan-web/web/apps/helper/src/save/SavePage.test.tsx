@@ -14,7 +14,8 @@ import { SavePage } from './SavePage'
 
 const REQUEST: SaveRequest = { app: 'LibreOffice', name: 'Engagement letter', formats: ['odt', 'docx'], defaultFormat: 'odt', docNumber: null }
 
-function draw(request: Partial<SaveRequest> = {}, routes: Routes = {}) {
+/** Draws the page; `answer` is the helper's request, which by default comes at once */
+function draw(request: Partial<SaveRequest> = {}, routes: Routes = {}, answer = Promise.resolve({ ...REQUEST, ...request })) {
   const signedOut = createSignedOut()
   const api = fakeApi(routes, signedOut.mark)
   const send = vi.fn<(message: PageMessage) => void>()
@@ -22,7 +23,7 @@ function draw(request: Partial<SaveRequest> = {}, routes: Routes = {}) {
     <ServicesProvider api={api} signedOut={signedOut}>
       <QueryClientProvider client={createQueryClient({ retry: false })}>
         <MessagesProvider lookup={problemLookup}>
-          <SavePage bridge={{ request: Promise.resolve({ ...REQUEST, ...request }), send }} />
+          <SavePage bridge={{ request: answer, send }} />
         </MessagesProvider>
       </QueryClientProvider>
     </ServicesProvider>,
@@ -133,7 +134,7 @@ describe('Save to Healdan', () => {
     expect(saveButton().getAttribute('disabled')).not.toBeNull()
   })
 
-  it('saves in the format chosen, under the name typed, without an offered extension', async () => {
+  it('saves in the format chosen, under the name typed, trimmed, for the helper to drop an offered extension from', async () => {
     const { send } = draw()
     await readyToSave('Memo')
     fireEvent.change(screen.getByRole('combobox', { name: 'File Format' }), { target: { value: 'docx' } })
@@ -141,7 +142,23 @@ describe('Save to Healdan', () => {
     await userEvent.clear(name)
     await userEvent.type(name, ' Lease.docx ')
     await userEvent.click(saveButton())
-    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Lease', format: 'docx', properties: { documentType: 'Memo' } }]])
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Lease.docx', format: 'docx', properties: { documentType: 'Memo' } }]])
+  })
+
+  it("keeps Save off for a name the helper won't file, in the helper's words", async () => {
+    draw()
+    await readyToSave()
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    for (const [typed, why] of [
+      ['Leases/2026', "A name can't contain / or \\."],
+      ['a'.repeat(252), 'The name is too long: at most 255 characters with its extension.'],
+    ]) {
+      fireEvent.change(name, { target: { value: typed } })
+      expect(saveButton().getAttribute('disabled')).not.toBeNull()
+      expect(within(foot()).getByText(why!)).toBeTruthy()
+    }
+    fireEvent.change(name, { target: { value: 'a'.repeat(251) } })
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
   })
 
   it('keeps Save off for a name that is an offered extension alone, or spaces', async () => {
@@ -174,6 +191,44 @@ describe('Save to Healdan', () => {
     }
   })
 
+  it("cancels on Esc while it waits for the helper's request, and ends its session", async () => {
+    const fetch = vi.mocked(globalThis.fetch)
+    const { send } = draw({}, {}, new Promise<SaveRequest>(() => {}))
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+    expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/session')).toHaveLength(1)
+  })
+
+  it('cancels on Esc while Save as New Document reads its original', async () => {
+    const { send } = draw({ docNumber: 12 }, { 'GET /v1/documents/12': () => new Promise(() => {}) })
+    await screen.findByText('Loading…')
+    await userEvent.keyboard('{Escape}')
+    expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+  })
+
+  it('empties the search box on Esc, and stays open', async () => {
+    const { send } = draw()
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    const search = screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement
+    await userEvent.type(search, 'smoke')
+    await userEvent.keyboard('{Escape}')
+    expect(search.value).toBe('')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it("closes a date's calendar on Esc, and stays open", async () => {
+    const dated: Routes = { 'GET /v1/folders/*/form': page([...form.filter((field) => !field.required), { ...form[0]!, name: 'dateSigned', label: 'Date Signed', type: 'date', editable: true, value: null, source: null }]) }
+    const { send } = draw({}, dated)
+    await openDocuments()
+    fireEvent.click(await row(/Drafts/))
+    await userEvent.click(await screen.findByRole('button', { name: /calendar/i }))
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('ends its session when the page goes, once', async () => {
     const fetch = vi.mocked(globalThis.fetch)
     draw()
@@ -201,6 +256,26 @@ describe('Save to Healdan', () => {
     expect(api.callsTo('POST /v1/folders').map((call) => call.body)).toEqual([{ parentId: documents.id, name: 'Briefs' }])
     expect(within(foot()).getByText('Saves into Briefs')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Name of the New Folder' })).toBeNull()
+  })
+
+  it("doesn't select a new folder made after the person moved to another place", async () => {
+    let finish!: () => void
+    const briefs = folder([...documents.path, { id: 113, name: 'Briefs', kind: 'folder' }])
+    const { api } = draw({}, {
+      ...NOTHING_REQUIRED,
+      'POST /v1/folders': () => new Promise((resolve) => (finish = () => resolve(briefs))),
+    })
+    await openDocuments()
+    await userEvent.click(screen.getByRole('button', { name: 'New Folder' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name of the New Folder' }), 'Briefs{Enter}')
+    await waitFor(() => expect(api.callsTo('POST /v1/folders')).toHaveLength(1))
+    // Drafts is opened while the folder is being made, then the folder comes
+    fireEvent.doubleClick(await row(/Drafts/))
+    await screen.findByRole('heading', { level: 1, name: 'Drafts' })
+    finish()
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy()
   })
 
   it("says why a new folder wasn't made, and selects nothing", async () => {
@@ -236,6 +311,13 @@ describe('Save to Healdan', () => {
       'DELETE /v1/me/favorites/901',
     ])
     expect(api.callsTo('POST /v1/me/favorites')[0]!.body).toEqual({ folderId: documents.id })
+  })
+
+  it("says which app offered no formats, in place of the list, and won't save", async () => {
+    draw({ app: 'Word', formats: [], defaultFormat: null })
+    await openDocuments()
+    expect(within(foot()).getByText("Word didn't say which formats it can save in.")).toBeTruthy()
+    expect(screen.getAllByText("Word didn't say which formats it can save in.")).toHaveLength(2)
   })
 
   it("says LibreOffice offered no formats, in place of the list, and won't save", async () => {

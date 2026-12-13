@@ -52,6 +52,12 @@ export function Toolbar({ browse }: { browse: Browse }) {
           placeholder={within ? t('helper.search.within', { scope: scopeWords, name: within.name }) : t('helper.search.placeholder', { scope: scopeWords })}
           value={words}
           onChange={(event) => setWords(event.target.value)}
+          // Esc here empties the box, as a search box's Esc does, and never cancels the window
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            setWords('')
+          }}
         />
       </form>
     </div>

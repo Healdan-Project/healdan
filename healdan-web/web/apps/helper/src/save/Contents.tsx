@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
 import {
   createFolder,
@@ -83,7 +83,10 @@ function SearchRows({ search, ...list }: ListProps & { search: Extract<Shown, { 
   )
 }
 
-/** New Folder's name and its two buttons, under the heading: the new folder is made in `parent`, listed and selected */
+/**
+ * New Folder's name and its two buttons, under the heading: the new folder is made in `parent`, listed, and selected if
+ * the person is still there
+ */
 function NewFolderBar({ parent, onDone }: { parent: S['FolderView']; onDone: (made?: S['FolderView']) => void }) {
   const api = useApi()
   const queryClient = useQueryClient()
@@ -91,6 +94,14 @@ function NewFolderBar({ parent, onDone }: { parent: S['FolderView']; onDone: (ma
   const [name, setName] = useState('')
   const [refusal, setRefusal] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // Whether the bar is still drawn: a move to another place takes it away, and a folder made after that isn't selected
+  const drawn = useRef(false)
+  useEffect(() => {
+    drawn.current = true
+    return () => {
+      drawn.current = false
+    }
+  }, [])
 
   async function create() {
     setBusy(true)
@@ -99,7 +110,7 @@ function NewFolderBar({ parent, onDone }: { parent: S['FolderView']; onDone: (ma
       const made = await createFolder(api, parent.id, name.trim())
       // The folder's lists and the tree's, so the new one is there to select
       await queryClient.invalidateQueries({ queryKey: shellKeys.folder(parent.id) })
-      onDone(made)
+      if (drawn.current) onDone(made)
     } catch (failure) {
       setRefusal(messageFor(failure))
     } finally {
