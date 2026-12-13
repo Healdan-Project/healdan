@@ -1228,8 +1228,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     left pane's places with nothing of the User app's own (no Trash, Checked Out to Me or menus), keeps **Save** off
     until matter 1.1's Documents folder is opened from **My Matters**, and then, after **Save**, holds one `save`
     message in `window.healdanHelper.sent` with that folder, the name and the format, and has ended its own session.
-    Before **Save**, another page of the same browser goes to the sign-in page at `/app/`, as the handed-over session
-    is no session there. Axe runs on the page with Documents open, in the light theme and the dark one. In a window
+    Before **Save**, another page of the same browser goes to `/app/` and lands on the sign-in page, as the
+    handed-over session is no session there. Axe runs on the page with Documents open, in the light theme and the dark one. In a window
     of 1100 by 700, about the helper's, Tab brings **File Format**, the form's last field, above the foot, and the
     form's own scroll, taken to its end, shows it whole with room under it. `/helper/save` is `401` to a browser with
     no session and to one signed in at the sign-in page. It adds matter 1.1 to `webuser`'s **My Matters** only if it

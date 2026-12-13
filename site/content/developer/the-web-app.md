@@ -168,8 +168,9 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
   Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)). Anyone else, a person signed in to the
   User app included, gets a `401` of plain text, never the sign-in page: only the helper opens these pages, and it
   signs the web view in first. The handed-over session may do only what the helper's device token may, so the page's
-  calls are the token's, and to the User app, the Admin app and the sign-in page it's no session at all. Its policy is
-  the User app's with `frame-src 'none'`, `worker-src 'none'` and `frame-ancestors 'none'`.
+  calls are the token's. The User app and the Admin app send it to the sign-in page, which is shown to it as to
+  someone signed out, and a sign-in there replaces it. Its policy is the User app's with `frame-src 'none'`,
+  `worker-src 'none'` and `frame-ancestors 'none'`.
 - **The page** is laid out as the helper's own Save window: the top bar with **Back**, **Forward**, **Up** and the
   search, the left pane's places in `PlacesNav`'s `pick` mode (see [Places and Properties](#places-and-properties)),
   what the place holds in the middle, **New Document Properties** on the right, built from the shell's properties
@@ -220,7 +221,7 @@ echo "$BASE/api/v1/auth/handover/$CODE?to=%2Fhelper%2Fsave%3Fname%3DLetter%26for
 Open the address it prints. The page asks for a name of `Letter` and offers `odt` and `docx`. `to` is encoded once
 for the address, and the comma between the formats twice (`%252C`), as `to` takes no comma: one lands on
 `/helper/save` with nothing in its query, where the page has no name and says LibreOffice offered no formats. Once you
-press **Save**, the browser's console shows what the helper would get in `window.healdanHelper.sent`. Revoke the token
+press **Save**, type `window.healdanHelper.sent` in the browser's console to see what the helper would get. Revoke the token
 when you're done, which closes the page's session too:
 
 ```bash

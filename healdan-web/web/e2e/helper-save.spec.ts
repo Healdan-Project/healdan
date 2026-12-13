@@ -15,8 +15,8 @@ import { expectNoViolations } from './axe'
 // with no session, or with an ordinary web session, gets 401 at the page. Nothing is filed: the page only says where the
 // helper should file.
 // It leaves the stack as it found it: matter 1.1 goes into webuser's My Matters only if it wasn't there, and comes out
-// again at the end, and the run's token is revoked, which closes any session handed over from it. Both browser projects
-// run this file against one stack, each with its own run.
+// again at the end, the run's token is revoked, which closes any session handed over from it, and the web session the
+// 401 test signs in is ended. Both browser projects run this file against one stack, each with its own run.
 const RUN = `hsv${Date.now().toString(36)}`
 // The request, as the helper would send it: a name and the formats LibreOffice offers. The comma between the formats is
 // written %2C: the handover's `to` takes only ReturnPath's characters, which have no comma, and a `to` with one lands on
@@ -47,12 +47,13 @@ test.beforeAll(async ({ playwright }, testInfo) => {
 
 test.afterAll(async () => {
   if (!api) return
-  if (token) {
-    if (addedMatter) await api.delete(`/api/v1/me/matters/${matterFolder}`, authorized(token))
-    // Revoking the token closes every session handed over from it
-    await api.delete('/api/v1/auth/tokens/current', authorized(token))
+  try {
+    if (token && addedMatter) await call(api.delete(`/api/v1/me/matters/${matterFolder}`, authorized(token)), 'taking matter 1.1 out of My Matters')
+  } finally {
+    // Revoking the token closes every session handed over from it, whether the matter came out or not
+    if (token) await api.delete('/api/v1/auth/tokens/current', authorized(token))
+    await api.dispose()
   }
-  await api.dispose()
 })
 
 const pane = (page: Page) => page.getByRole('navigation', { name: 'Navigation' })
@@ -107,7 +108,8 @@ test('opens as the helper opens it, files into the folder chosen in My Matters, 
   await save(page).click()
   await expect.poll(() => sent(page)).toHaveLength(1)
   const [message] = (await sent(page)) as [Record<string, unknown>]
-  expect(message).toEqual({ type: 'save', folderId: documentsFolder, name: NAME, format: 'odt', properties: expect.any(Object) })
+  // Nothing in the form was changed, so no property differs from the folder's own, and none is sent
+  expect(message).toEqual({ type: 'save', folderId: documentsFolder, name: NAME, format: 'odt', properties: {} })
   // Then the page ends its session: the helper files with its own token
   await expect.poll(async () => (await sessionApi(page, 'GET', '/v1/me')).status).toBe(401)
 })
@@ -171,6 +173,8 @@ test('is 401 to a browser with no session, and to an ordinary web session', asyn
     const ordinary = await page.goto('/helper/save')
     expect(ordinary?.status(), 'with a web session that no helper handed over').toBe(401)
     await expect(page).toHaveURL(/\/helper\/save$/)
+    // The web session goes with the browser, as a person signing out would end it, so the stack is left as it was
+    expect((await sessionApi(page, 'DELETE', '/v1/session')).status, "ending webuser's web session").toBe(204)
   } finally {
     await context.close()
   }
