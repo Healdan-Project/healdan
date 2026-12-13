@@ -42,7 +42,7 @@ export const keys = {
   folder: shellKeys.folder,
   // The properties a new document filed into the folder would have
   form: shellKeys.form,
-  subfolders: (id: number) => ['folders', id, 'subfolders'] as const,
+  subfolders: shellKeys.subfolders,
   // What a folder holds that the person can read, which the delete question says
   contents: (id: number) => ['folders', id, 'contents'] as const,
   // Which facets, counted over what the filters leave, and how many documents the folder holds without filters

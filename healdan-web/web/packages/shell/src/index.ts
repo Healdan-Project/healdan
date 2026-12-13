@@ -32,6 +32,7 @@ export {
   useRecentMatters,
 } from './queries'
 export { useFavorite, type Favorite, type Starred } from './places/favorite'
+export { PlacesNav, type MenuSection, type NavPlace, type PlacesNavBrowse, type PlacesNavProps, type PlacesRows, type RecentOf } from './places/PlacesNav'
 export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from './frame/errors'
 export { FRAME_KEPT, launchDownload } from './download'
 export { MessagesProvider, useMessageFor } from './frame/messages'

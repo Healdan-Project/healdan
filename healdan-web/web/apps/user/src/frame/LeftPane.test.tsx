@@ -11,7 +11,7 @@ import { comeBack, settle } from '../test/comeBack'
 import { document as documentView, favorite, folder, matter, page, problem } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { tooltipOf } from '../test/tooltip'
-import paneCss from './LeftPane.module.css?raw'
+import paneCss from '../../../../packages/shell/src/places/PlacesNav.module.css?raw'
 
 type S = components['schemas']
 
