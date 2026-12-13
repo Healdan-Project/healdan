@@ -19,8 +19,8 @@ Router and TanStack Query do the work, and every package version in `package.jso
 |---|---|
 | `packages/api` | `@healdan/api`: the client for `/api/v1`, with its types generated from `healdan-api`'s `openapi.yaml` by `npm run generate`, and the admin API's from `openapi-admin.yaml`, exported as `adminPaths` and `adminComponents` (the generated files aren't committed). A change to a contract that breaks an app fails the type check |
 | `packages/ui` | `@healdan/ui`: Healdan's components on React Aria Components, the left pane's parts (`NavPane`, `NavSection`, `NavList`, `NavEntry` and `NavNote`, which take the app's link, so the package needs no router), the look parts every app shares (`Notice`, a refusal's line in the danger text's red; `DialogButtons`, Cancel first and the action last, at the right; `PlainTable` and `TableBox`; `PageHead`; `Breadcrumbs`), the colour, type and spacing settings, the icons, and the string catalogue |
-| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the frame every app draws (`FrameLayout`, with the narrow window's folding pane, and `TopBar`, which takes the app's brand link, search and controls), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, and the queries for the person, a folder and Recent Matters, and in `access/` who can use a folder or a document, which both apps draw (the levels, `AccessRows` with its level picker, a `labelledBy` for a table its heading names, and an `AccessLimit` that greys what the parent doesn't allow, and Add Person or Group, whose two `Search`es take `(q, signal)` so a search nobody waits for is called off, and its pause, `TYPING_DELAY_MS`). It registers no router |
-| `apps/user` | the User app: what its frame holds (its search, its left pane's sections), its router and its views |
+| `packages/shell` | `@healdan/shell`: what both apps need that asks the server or draws the frame's shared parts: `useApi`, the query client, the signed-out state, the error messages (`messageFor`), the frame every app draws (`FrameLayout`, with the narrow window's folding pane, and `TopBar`, which takes the app's brand link, search and controls), the person and Help menus, the mark, the pages for being signed out, an address that isn't secure and no access, the place queries, the properties form and the left pane's sections (`PlacesNav`; see [Places and Properties](#places-and-properties)), and in `access/` who can use a folder or a document, which both apps draw (the levels, `AccessRows` with its level picker, a `labelledBy` for a table its heading names, and an `AccessLimit` that greys what the parent doesn't allow, and Add Person or Group, whose two `Search`es take `(q, signal)` so a search nobody waits for is called off, and its pause, `TYPING_DELAY_MS`). It registers no router |
+| `apps/user` | the User app: what its frame holds (its search, its left pane's own parts), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
 | `apps/signin` | `@healdan/signin`, the sign-in page (see [The Sign-In Page](#the-sign-in-page)) |
 | `scripts` | the build's checks, with their own tests, run by Node's test runner |
@@ -80,6 +80,31 @@ The router's types are registered (`router.tsx`), so `Link`, `navigate()` and th
 parameters. Build an API path from data with `apiPath`, from `@healdan/api`, which encodes each value as one
 segment: `` apiPath`/v1/folders/${id}/children` ``. The Admin app's screens are added as
 [Adding a Screen](#adding-a-screen) says.
+
+## Places and Properties
+
+The User app's places and its properties form are `@healdan/shell`'s, for the helper's Save page to draw too (the
+shared UI audit's step 4). The User app's files they came from re-export them, so its own imports didn't change.
+
+- **The place queries** are in `packages/shell/src/queries.ts`: the person, a folder (`useFolder`), Recent Matters,
+  My Matters, recent folders and clients, My Favorites, a document and its properties, a folder's form
+  (`useFolderForm`) and everything it holds (`useFolderContents`), its subfolders (`fetchSubfolders`, page by page),
+  and `createFolder`. Their keys are `shellKeys`, which the User app's `keys` take, so invalidating one refreshes
+  what the shell asked. `places/favorite.ts` has `useFavorite`, a folder's or a document's star.
+- **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each
+  field, `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required
+  fields' rules (`missingRequired`, `withUntickedAsNo`).
+- **`PlacesNav`** (`packages/shell/src/places/PlacesNav.tsx`) is the left pane's sections: Recent, Recent Matters,
+  My Matters as a tree that opens a matter to its folders, and My Favorites, on `@healdan/ui`'s `NavPane` and
+  `Tree`. It takes the place shown (`current`, whose matter My Matters opens to), `onOpen` and an optional `link`;
+  without one an entry is a button that calls `onOpen`. It has two modes:
+  - **`browse`** is the User app's pane. What the app adds comes in through `browse`: Checked Out to Me before the
+    sections and the Trash at the foot, My Matters' **+**, the right-click menus around Recent Matters and My
+    Favorites, each tree row's ⋯ and a folder's name that becomes a field, the tree's menu, rename, delete and drag
+    and drop, and each favorite's entry. `frame/LeftPane.tsx` is that caller: it turns the address into `current`
+    and draws the router's `Link`s.
+  - **`pick`** lists only places to choose from: Recent's Folders and Clients, Recent Matters, My Matters and the
+    folders of My Favorites, with no menus, rename, drag and drop, **+**, Checked Out to Me or Trash.
 
 ## A Secure Address Only
 
@@ -945,9 +970,9 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
   which a move takes) is left alone, and a drop of a link or text says to drag the email to Finder first. A dragover of a
   link or text is cancelled too, or the browser would follow the link and leave the page.
 - **The form.** `GET /v1/folders/{id}/form` says what a new document would have. When a required property has no value, or
-  Option is held, `FilingForm` appears first: a title for each file, and `details/FieldsForm.tsx`, the form of a document's
+  Option is held, `FilingForm` appears first: a title for each file, and `FieldsForm` (`@healdan/shell`'s, which `details/FieldsForm.tsx` re-exports), the form of a document's
   properties (`PropertiesForm` is the same form over `PATCH`), so the two share their rules (required marks, lists, Subclass
-  narrowing, dates, number checks). A user property, such as Author or Typist, is `details/UserField.tsx`: `@healdan/ui`'s
+  narrowing, dates, number checks). A user property, such as Author or Typist, is the shell's `UserField`: `@healdan/ui`'s
   `PickField` (React Aria's ComboBox with its label above it), which asks `GET /v1/users?q=` once the typing pauses
   (one character is enough; the server answers 20 at most), offers the field's own person first, and sends `{ id }`,
   as the helper does. A folder or document property stays text. React Aria opens a combo box's list only as the text

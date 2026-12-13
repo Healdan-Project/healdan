@@ -14,7 +14,25 @@ export { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type
 export { directionOf, shownSort, sortSearch, useBrowserSort, type AddressSort, type BrowserSortOptions } from './lists/browserSort'
 export { compareKeys, numberKey, sortByKeys, textKey, textPart, timeKey, type SortKey, type SortKeys, type SortPart } from './lists/sortRows'
 export { parseSearch, stringifySearch } from './search'
-export { fetchSubfolders, idFrom, shellKeys, useFolder, useMe, useRecentMatters } from './queries'
+export {
+  createFolder,
+  fetchSubfolders,
+  idFrom,
+  shellKeys,
+  useDocument,
+  useFavorites,
+  useFolder,
+  useFolderContents,
+  useFolderForm,
+  useMe,
+  useMyMatters,
+  useProperties,
+  useRecentClients,
+  useRecentFolders,
+  useRecentMatters,
+} from './queries'
+export { useFavorite, type Favorite, type Starred } from './places/favorite'
+export { PlacesNav, type MenuSection, type NavPlace, type PlacesNavBrowse, type PlacesNavProps, type PlacesRows, type RecentOf } from './places/PlacesNav'
 export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from './frame/errors'
 export { FRAME_KEPT, launchDownload } from './download'
 export { MessagesProvider, useMessageFor } from './frame/messages'
@@ -41,3 +59,9 @@ export { AccessRows, type AccessLimit, type AccessRowsProps } from './access/Acc
 export { LevelPicker, levelLabel, type LevelPickerProps } from './access/LevelPicker'
 export { AddPersonOrGroup, type AddPersonOrGroupProps, type Found, type Search } from './access/AddPersonOrGroup'
 export { TYPED_MAX, TYPING_DELAY_MS, typed, useDebounced } from './access/typing'
+export { isEditable, propertyDraft, propertyValue, textOf } from './properties/propertyValues'
+export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
+export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'
+export { UserField, type UserFieldProps } from './properties/UserField'
+export { PropertyList, type PropertyRow } from './properties/PropertyList'
+export { isEmpty, missingRequired, withUntickedAsNo } from './properties/required'

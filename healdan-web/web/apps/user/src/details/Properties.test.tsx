@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { letter, propertiesOf } from '../test/details'
 import { document, field } from '../test/fakeApi'
 import { renderWithRouter } from '../test/renderWithRouter'
-import css from './details.module.css?raw'
+import css from '../../../../packages/shell/src/properties/properties.module.css?raw'
 import { Properties } from './Properties'
 
 type S = components['schemas']

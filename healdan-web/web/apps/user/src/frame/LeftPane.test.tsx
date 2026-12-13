@@ -11,7 +11,7 @@ import { comeBack, settle } from '../test/comeBack'
 import { document as documentView, favorite, folder, matter, page, problem } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import { tooltipOf } from '../test/tooltip'
-import paneCss from './LeftPane.module.css?raw'
+import paneCss from '../../../../packages/shell/src/places/PlacesNav.module.css?raw'
 
 type S = components['schemas']
 
@@ -68,7 +68,7 @@ describe('LeftPane', () => {
     expect(entry.getAttribute('href')).toBe('/app/folders/120')
     expect(entry.textContent).toBe('1002.1 – Commercial Lease Brightwell')
     const client = within(entry).getByText('Brightwell')
-    expect(client.className).toContain('client')
+    expect(client.className).toContain('placesNavClient')
     // The matter's briefcase, whole however long the entry, in the matters' colour
     const icon = entry.querySelector('svg')!
     expect(icon.getAttribute('data-kind')).toBe('matter')
@@ -438,7 +438,7 @@ describe('LeftPane', () => {
     expect(getComputedStyle(open).color).toBe('rgb(10, 79, 148)')
     // Its bar is @healdan/ui's NavPane's, whose own tests check it. The muted client beside an open matter takes the open
     // entry's colour
-    expect(paneCss).toMatch(/\[aria-current='page'\] \.client,\s*\[data-current='true'\] \.client\s*\{[^}]*color:\s*var\(--hd-current-text\)/)
+    expect(paneCss).toMatch(/\[aria-current\] \.placesNavClient,\s*\[data-current='true'\] \.placesNavClient\s*\{[^}]*color:\s*var\(--hd-current-text\)/)
   })
 
   it("fills Checked Out to Me's count with the accent", async () => {
