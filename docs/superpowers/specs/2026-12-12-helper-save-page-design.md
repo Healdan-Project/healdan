@@ -2,8 +2,9 @@
 
 - **Date:** 2026-12-12
 - **Status:** designed with the owner on 2026-12-12, for Healdan-Project/healdan#383's step 2, and read by a builder
-  check whose findings are in §7. Waiting for the owner's approval. A trial on a test branch: nothing here is released
-  until the trial is judged (§12).
+  check whose findings are in §7. Built (pull requests 413 to 416) and tried by the owner on 2026-12-13: the result is
+  §12.1. Still a trial behind the helper's hidden setting: nothing here is released until the owner decides what
+  follows (§12).
 - **Changed:** 2026-12-12, in review of pull request 414: the redeem also refuses a load from another host of the
   site and a load in a browser signed in already (§7.1), and the sign-in page's routes take a handed-over session,
   whose sign-in replaces it (§7.1a).
@@ -362,6 +363,36 @@ By hand on the owner's Mac, with the helper logging the time from the office app
 The owner then decides which windows move (Save, Properties and Open are the likely ones), whether Ubuntu follows, and
 whether a milestone spec for a release is written. Until then the native Save window stays the default and stays in
 the code.
+
+### 12.1 The trial's result (2026-12-13)
+
+The owner ran the checklist (the Developer Guide's Desktop Clients page, Trying the Save Page) on a Mac, first with a
+Debug helper against a local stack over plain HTTP, then with the unsigned packaged app against a server with HTTPS
+built from `master`. It was the first time the window ran in a real web view.
+
+| What | What was found |
+|---|---|
+| How fast the window opens | 310 to 657 ms from the office app's request to `ready`, over some twenty opens; the first of a run is the slowest. Every window loads afresh, so there is no warm open apart from WebKit's processes already running |
+| Keyboard focus | Passed from LibreOffice and Word (Excel and PowerPoint weren't looked at for it): Name focused and selected, Tab order sensible, Esc cancels; Esc in File Format's list and in the search box stays in the page |
+| Sign-in | No sign-in page was ever shown. A token revoked while the window was open made the page say so, and Cancel still closed it; one revoked before a Save gave the native window and the helper's sign-in, and the page came back with the next Save after signing in |
+| Dark mode | Passed |
+| Memory | Passed by the owner's look in Activity Monitor; nothing of WebKit's was left on disk for the helper |
+| The save itself | Filed from all four apps as through the native window, and the cycle after it (a second save's minor version, Save as New Version, Properties, the title and the footer) went on as before. Save as New Document started from the original's name and properties |
+
+Also passed: Save to Local Computer, Cancel, Esc and the red button, a name with `/`, Reload refused once the page is
+ready, a dragged file (WebKit attempted no load), no session left open and no device piling up, the fallback with
+the server stopped (the native window within a third of a second of the refusal, with the keyboard in Name), and
+`"savePage": false`. Not tried: a server without the handover routes, and one with them but without the page.
+Nothing fell back that shouldn't have, and the helper logged no error.
+
+What the trial changed or raised:
+
+- A Save window's search starts on Matters (§6.2), on the page and in the native window.
+- Adding the open matter to My Matters from the page is Healdan-Project/healdan#418.
+- PowerPoint's title keeps the version it was saved at, as before the page (M3.5's known limit): Healdan-Project/healdan#419.
+- A Debug helper with its files elsewhere can't run the whole checklist, which now says so.
+
+The owner's decisions on which windows move, on Ubuntu and on a milestone spec are still to come.
 
 ## 13. Left to the builder
 

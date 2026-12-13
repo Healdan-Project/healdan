@@ -978,8 +978,9 @@ has the page. Then, in order:
   app's own name.
 - [ ] **After any fallback** the native window comes to the front with the keyboard: typing goes into its Name.
 - [ ] **The page stays put.** Drag a file from Finder onto the page, and use the context menu's Reload: the page
-  stays, signed in, and the log says `Save page: a load of a file address was refused` and `Save page: a reload or
-  another page's load was refused, as the page was ready`, each once. Nothing opens outside the window but one link
+  stays, signed in, and the log says `Save page: a reload or another page's load was refused, as the page was ready`,
+  once. A dragged file may leave no line: in the first trial WebKit attempted no load of it; had it tried, the log
+  would say `Save page: a load of a file address was refused`. Nothing opens outside the window but one link
   to another host, in the browser; a second says it was refused.
 - [ ] **The packaged app.** Build it unsigned with `clients/helper/packaging/mac/package.sh 0.0.0-savepage`, quit
   any other helper, and open `clients/helper/packaging/mac/out/Healdan Helper.app`. It starts and signs in as the
