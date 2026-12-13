@@ -20,8 +20,8 @@ public static class SavePageBridge
     /// <summary>The longest message read, in characters; anything longer is ignored unread.</summary>
     public const int MaxMessageLength = 1024 * 1024;
 
-    /// <summary>The page window's answer when the native Save window should open in its place.</summary>
-    public static readonly JsonObject Fallback = new() { ["action"] = "fallback" };
+    /// <summary>The page window's answer when the native Save window should open in its place: a new one each time.</summary>
+    public static JsonObject Fallback() => new() { ["action"] = "fallback" };
 
     /// <summary>The address the handover's code is redeemed at, and the page it lands on.</summary>
     private const string HandoverPath = "/api/v1/auth/handover/";
@@ -36,9 +36,15 @@ public static class SavePageBridge
     /// <summary>
     /// The address the web view loads first: the handover's, with <paramref name="code"/> as its path's last segment,
     /// which the server redirects to the Save page with a web session of this device's. The device token is never in it.
+    /// A code that is empty, <c>.</c> or <c>..</c> is refused: as a segment it would vanish or climb out of the
+    /// handover's address, and escaping its dots doesn't help, as .NET unescapes <c>%2E</c> and resolves the segment.
     /// </summary>
-    public static Uri HandoverAddress(Uri server, string code) =>
-        new(ServerAddress.Of(server) + HandoverPath + Uri.EscapeDataString(code) + "?to=%2Fhelper%2Fsave");
+    public static Uri HandoverAddress(Uri server, string code)
+    {
+        if (code is "" or "." or "..")
+            throw new ArgumentException("A handover code can't be empty, . or ..", nameof(code));
+        return new Uri(ServerAddress.Of(server) + HandoverPath + Uri.EscapeDataString(code) + "?to=%2Fhelper%2Fsave");
+    }
 
     /// <summary>
     /// Whether the web view may load <paramref name="address"/>: the server's own scheme, host and port, and a path under
@@ -85,17 +91,22 @@ public static class SavePageBridge
     {
         if (!OnPage(address, server) || text is null || text.Length > MaxMessageLength)
             return null;
-        JsonObject message;
         try
         {
-            if (JsonNode.Parse(text, documentOptions: Parsing) is not JsonObject parsed)
-                return null;
-            message = parsed;
+            return Parse(text, request, paths);
         }
-        catch (Exception e) when (e is JsonException or ArgumentException) // not JSON, a duplicate name, or a lone surrogate
+        // Not JSON, a duplicate name, or a lone surrogate, raw (ArgumentException) or escaped (InvalidOperationException)
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    private static Message? Parse(string text, SaveNewRequest request, HelperPaths paths)
+    {
+        if (JsonNode.Parse(text, documentOptions: Parsing) is not JsonObject message)
+            return null;
+        Unescape(message);
         return Text(message, "type") switch
         {
             "ready" => new Ready(),
@@ -108,14 +119,15 @@ public static class SavePageBridge
 
     private static Answer? Save(JsonObject message, SaveNewRequest request, HelperPaths paths)
     {
-        if (JsonNumbers.Whole(message["folderId"]) is not long folderId)
+        if (JsonNumbers.Whole(message["folderId"]) is not (long folderId and > 0))
             return null;
         if (Text(message, "format") is not { } format || !request.Formats.Contains(format, StringComparer.Ordinal))
             return null;
         if (Text(message, "name") is not { } typed)
             return null;
-        var name = request.FinalName(typed); // as the native window's: trimmed, an offered format's extension dropped
-        if (string.IsNullOrWhiteSpace(name) || OnlyAnExtension(name, request.Formats))
+        // As the native window's: trimmed, an offered format's extension dropped, and refused as it refuses a name
+        var name = request.FinalName(typed);
+        if (DocumentNames.Problem(name, format) is not null || OnlyAnExtension(name, request.Formats))
             return null;
         if (message["properties"] is not JsonObject properties)
             return null;
@@ -130,6 +142,29 @@ public static class SavePageBridge
     private static bool OnlyAnExtension(string name, IReadOnlyList<string> formats) =>
         name.StartsWith('.') && formats.Contains(name[1..], StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Reads every name and string in <paramref name="node"/> once, so text the reader took but that can't be a .NET
+    /// string (an escaped lone surrogate, <c>\ud800</c>) throws here, inside <see cref="Read"/>'s <c>try</c>, and not
+    /// later, when an answer holding it is written out.
+    /// </summary>
+    private static void Unescape(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var (_, value) in o)
+                    Unescape(value);
+                break;
+            case JsonArray a:
+                foreach (var item in a)
+                    Unescape(item);
+                break;
+            case JsonValue v when v.GetValueKind() == JsonValueKind.String:
+                v.GetValue<string>();
+                break;
+        }
+    }
+
     private static string? Text(JsonObject message, string key) =>
         message[key] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
 
@@ -138,7 +173,7 @@ public static class SavePageBridge
         address.IsAbsoluteUri && server.IsAbsoluteUri
         && (server.Scheme == Uri.UriSchemeHttps || server.Scheme == Uri.UriSchemeHttp)
         && address.Scheme == server.Scheme
-        && string.Equals(address.Host, server.Host, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(address.IdnHost, server.IdnHost, StringComparison.OrdinalIgnoreCase)
         && address.Port == server.Port;
 
     /// <summary>

@@ -28,8 +28,13 @@ public sealed class SavePageBridgeTests
     private static SavePageBridge.Message? Read(string text, Uri? address = null) =>
         SavePageBridge.Read(text, address ?? SavePage, Server, Request, Paths);
 
-    private static JsonObject Answer(string text, Uri? address = null) =>
-        Assert.IsType<SavePageBridge.Answer>(Read(text, address)).Value;
+    /// <summary>The answer to <paramref name="text"/>, checked to serialise, as the window and the route write it out.</summary>
+    private static JsonObject Answer(string text, Uri? address = null)
+    {
+        var answer = Assert.IsType<SavePageBridge.Answer>(Read(text, address)).Value;
+        JsonNode.Parse(answer.ToJsonString());
+        return answer;
+    }
 
     // --- save --------------------------------------------------------------------------------------------------------
 
@@ -114,12 +119,22 @@ public sealed class SavePageBridgeTests
         """{"type":"save","folderId":1.5,"name":"Lease","format":"odt","properties":{}}""",
         """{"type":"save","name":"Lease","format":"odt","properties":{}}""",
         """{"type":"save","folderId":null,"name":"Lease","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":0,"name":"Lease","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":-1,"name":"Lease","format":"odt","properties":{}}""",
+        // 1e2 is whole in value, but JsonNumbers.Whole reads only a number written as an integer, as the page's are
+        """{"type":"save","folderId":1e2,"name":"Lease","format":"odt","properties":{}}""",
         """{"type":"save","folderId":99999999999999999999,"name":"Lease","format":"odt","properties":{}}""",
         // name
         """{"type":"save","folderId":12,"name":"","format":"odt","properties":{}}""",
         """{"type":"save","folderId":12,"name":"   ","format":"odt","properties":{}}""",
         """{"type":"save","folderId":12,"name":".docx","format":"odt","properties":{}}""",
         """{"type":"save","folderId":12,"name":" .ODT ","format":"odt","properties":{}}""",
+        // what the native window's DocumentNames.Problem refuses
+        """{"type":"save","folderId":12,"name":"Leases/2026","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":12,"name":"Leases\\2026","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":12,"name":"Lease\u0007","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":12,"name":"Lease\nagreement","format":"odt","properties":{}}""",
+        GoodSave.Replace("\"Lease agreement\"", $"\"{new string('a', 252)}\"", StringComparison.Ordinal), // 256 with ".odt"
         """{"type":"save","folderId":12,"format":"odt","properties":{}}""",
         """{"type":"save","folderId":12,"name":5,"format":"odt","properties":{}}""",
         // properties
@@ -191,6 +206,40 @@ public sealed class SavePageBridgeTests
         Assert.Null(Read(padded));
     }
 
+    /// <summary>
+    /// A lone surrogate written as a JSON escape (the six characters <c>\ud800</c>), which the JSON reader takes and
+    /// only unescaping refuses: in the type, the name, a property's value or a property's name.
+    /// </summary>
+    public static TheoryData<string> EscapedLoneSurrogates() => new()
+    {
+        """{"type":"\ud800"}""",
+        """{"type":"\udc00"}""",
+        """{"type":"save","folderId":12,"name":"Lease\ud800","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":12,"name":"\udc00","format":"odt","properties":{}}""",
+        """{"type":"save","folderId":12,"name":"Lease","format":"odt\ud800","properties":{}}""",
+        """{"type":"save","folderId":12,"name":"Lease","format":"odt","properties":{"Client":"Acme\ud800"}}""",
+        """{"type":"save","folderId":12,"name":"Lease","format":"odt","properties":{"Client\udc00":"Acme"}}""",
+        """{"type":"save","folderId":12,"name":"Lease","format":"odt","properties":{"Parties":[{"name":"\ud800"}]}}""",
+        """{"type\ud800":"cancel","type":"cancel"}""",
+        """{"type":"cancel","\udc00":1}""",
+    };
+
+    [Theory]
+    [MemberData(nameof(EscapedLoneSurrogates))]
+    public void AnEscapedLoneSurrogateIsIgnored(string text) => Assert.Null(Read(text));
+
+    [Fact]
+    public void EscapedTextThatIsWholeIsRead()
+    {
+        var answer = Answer("""
+            {"type":"save","folderId":12,"name":"L\u00e9ase \ud83d\ude00","format":"odt","properties":{"Cli\u00e9nt":"Acme \ud83d\ude00"}}
+            """);
+
+        Assert.Equal("L\u00e9ase \U0001F600", (string?)answer["name"]);
+        Assert.Equal("Acme \U0001F600", (string?)answer["properties"]!["Cli\u00e9nt"]);
+        Assert.Contains("Acme", answer.ToJsonString(), StringComparison.Ordinal);
+    }
+
     // --- ready, local and cancel -------------------------------------------------------------------------------------
 
     [Fact]
@@ -209,8 +258,29 @@ public sealed class SavePageBridgeTests
     }
 
     [Fact]
-    public void TheFallbackAnswerSaysSo() =>
-        Assert.Equal("""{"action":"fallback"}""", SavePageBridge.Fallback.ToJsonString());
+    public void TheFallbackAnswerSaysSo()
+    {
+        Assert.Equal("""{"action":"fallback"}""", SavePageBridge.Fallback().ToJsonString());
+        Assert.NotSame(SavePageBridge.Fallback(), SavePageBridge.Fallback()); // each can go into a node of its own
+    }
+
+    [Fact]
+    public void TheLongestNameTheNativeWindowTakesIsTaken()
+    {
+        var longest = new string('a', 251); // with ".odt", the API's 255
+        Assert.Equal(longest, (string?)Answer(GoodSave.Replace("\"Lease agreement\"", $"\"{longest}\"", StringComparison.Ordinal))["name"]);
+    }
+
+    [Fact]
+    public void ABigFolderIdIsTaken() =>
+        Assert.Equal(long.MaxValue, (long?)Answer(GoodSave.Replace("12", long.MaxValue.ToString(), StringComparison.Ordinal))["folderId"]);
+
+    [Theory]
+    [InlineData("""{"type":"ready"}""")]
+    [InlineData("""{"type":"ready","version":2}""")]
+    [InlineData("""{"type":"ready","version":"one"}""")]
+    public void ReadyIsTakenWhateverItsVersion(string text) => // the brief reads no version; the page sends 1
+        Assert.IsType<SavePageBridge.Ready>(Read(text));
 
     // --- navigation --------------------------------------------------------------------------------------------------
 
@@ -232,6 +302,11 @@ public sealed class SavePageBridgeTests
     [InlineData("https://healdan.test/app/helper/save", false)]
     [InlineData("https://evil.test/helper/save", false)]
     [InlineData("https://healdan.test.evil.test/helper/", false)]
+    [InlineData("https://healdan.test@evil.test/helper/", false)] // user info: the host is evil.test
+    [InlineData("https://healdan.test./helper/save", false)] // a trailing dot is another host name to .NET
+    // .NET leaves %2F encoded, so "..%2fapp" is one segment under /helper/, not a climb out of it; the server decides
+    // what that path is, and HelperPagesServlet serves only its own pages there
+    [InlineData("https://healdan.test/helper/..%2fapp", true)]
     [InlineData("https://healdan.test:8443/helper/save", false)]
     [InlineData("http://healdan.test/helper/save", false)]
     [InlineData("about:blank", false)]
@@ -239,6 +314,16 @@ public sealed class SavePageBridgeTests
     [InlineData("javascript:alert(1)", false)]
     public void TheWebViewStaysOnTheServersHelperPages(string address, bool allowed) =>
         Assert.Equal(allowed, SavePageBridge.MayNavigate(new Uri(address), Server));
+
+    [Fact]
+    public void HostsAreComparedInTheirAsciiForm()
+    {
+        var server = new Uri("https://b\u00fccher.test");
+
+        Assert.True(SavePageBridge.MayNavigate(new Uri("https://xn--bcher-kva.test/helper/save"), server));
+        Assert.True(SavePageBridge.OnPage(new Uri("https://B\u00dcCHER.test/helper/save"), server));
+        Assert.False(SavePageBridge.OnPage(new Uri("https://bucher.test/helper/save"), server));
+    }
 
     [Fact]
     public void ALocalServerOverHttpKeepsItsOwnSchemeAndPort()
@@ -282,6 +367,18 @@ public sealed class SavePageBridgeTests
 
         Assert.Equal("https://healdan.test/api/v1/auth/handover/a%2F..%2F..%2Fapp%3Fx%23y?to=%2Fhelper%2Fsave", address.AbsoluteUri);
     }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("")]
+    public void ACodeThatWouldVanishAsASegmentIsRefused(string code) =>
+        Assert.Throws<ArgumentException>(() => SavePageBridge.HandoverAddress(Server, code));
+
+    [Fact]
+    public void ACodeWithDotsInsideStaysOneSegment() =>
+        Assert.Equal("https://healdan.test/api/v1/auth/handover/...?to=%2Fhelper%2Fsave",
+            SavePageBridge.HandoverAddress(Server, "...").AbsoluteUri);
 
     [Fact]
     public void TheHandoverAddressIgnoresASlashAfterTheServer() =>
