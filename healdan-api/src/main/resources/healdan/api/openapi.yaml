@@ -134,7 +134,8 @@ paths:
       description: |
         Every usable token of the caller, newest first. Never the tokens
         themselves. `current` marks the token making the request; on the web
-        session, which has none, no token is `current`.
+        session, which has none, no token is `current`, but for a session a
+        handover code opened, where it marks the token the code came from.
       tags: [Sign-in]
       responses:
         '200':
@@ -152,7 +153,8 @@ paths:
       description: |
         Revokes the token making the request. Only a token signs out here:
         the web session is `403 token-only`, and signs out with
-        `DELETE /v1/session`.
+        `DELETE /v1/session`. A session a handover code opened is its
+        token's caller, so it revokes that token, which closes the session.
       tags: [Sign-in]
       security:
         - bearerAuth: []
@@ -177,6 +179,111 @@ paths:
       responses:
         '204':
           description: Revoked
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/auth/handover:
+    post:
+      operationId: handOver
+      summary: Get a one-time code that opens a web session for this device
+      description: |
+        For the helper, which opens a page of the server in a web view of its
+        own: it asks for a code with its device token, and the web view
+        redeems it with `redeemHandover`, so the page never sees the token.
+        The code works once, within `expiresIn` seconds (60).
+
+        Only a device token asks: a browser's session, one a code opened
+        included, is `403 token-only`. A token may ask 10 times a minute;
+        past that it's `429 too-many-attempts`, whose `detail` says the
+        device has asked too often and to try again in a minute. Every
+        answer is `no-store`.
+      tags: [Sign-in]
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: The code
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/auth/handover/{code}:
+    get:
+      operationId: redeemHandover
+      summary: Redeem a handover code for a web session
+      description: |
+        The web view loads this address as a page. A code that works opens a
+        web session for the token's person, gives the browser its cookie and
+        sends it to `to` with a `302`, `no-store` and
+        `Referrer-Policy: no-referrer`. The session may do only what the
+        device token may. `to` is a path under `/helper/`; any other, or
+        none, lands on `/helper/save`. A `to` with a NUL or a lone surrogate
+        is `400 bad-request`, as any query parameter is, and the code still
+        works.
+
+        A code that's unknown, used or expired, or whose token no longer
+        works, or whose person can't sign in now, is a `410` page of plain
+        text that says only that the link has expired, also `no-store`. So
+        is a request another site, or another host of this one, started
+        (`Sec-Fetch-Site: cross-site` or `same-site`), and one from a
+        browser that already holds a web session that wasn't handed over,
+        whose session stays open. Both are refused before the code is looked
+        at, so the code still works afterwards; no `Sec-Fetch-Site`, `none`
+        and `same-origin` are served as above.
+      tags: [Sign-in]
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: The code from `handOver`
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: The page to land on, such as `/helper/save`
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Signed in; the browser goes to the page
+          headers:
+            Location:
+              description: The page, a path under `/helper/`
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+            Referrer-Policy:
+              required: true
+              schema:
+                type: string
+                enum: [no-referrer]
+        '410':
+          description: The code doesn't work
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            text/plain;charset=utf-8:
+              schema:
+                type: string
+                const: This link has expired.
         default:
           $ref: '#/components/responses/Problem'
   /v1/session:
@@ -214,6 +321,8 @@ paths:
         A missing `username` or `password` is `422 validation`. A request
         with a Bearer header is `403 web-session-only`, and one that isn't a
         same-origin request of Healdan's own page `403 web-session-refused`.
+        A session a handover code opened (`redeemHandover`) isn't refused:
+        a sign-in replaces it.
       tags: [Sign-in]
       security: []
       requestBody:
@@ -238,7 +347,8 @@ paths:
         Closes the caller's CE session and ends the HTTP session, for
         Healdan's own pages. Only the web session signs out here: a device
         token is `403 web-session-only`, and signs out with
-        `DELETE /v1/auth/tokens/current`.
+        `DELETE /v1/auth/tokens/current`. A session a handover code opened
+        (`redeemHandover`) ends itself here too.
       tags: [Sign-in]
       security:
         - cookieAuth: []
@@ -430,7 +540,9 @@ paths:
 
         1. `400 bad-request` for a body that isn't the JSON expected (`415`
            for one that isn't sent as JSON).
-        2. `403 web-session-only` with a device token.
+        2. `403 web-session-only` with a device token, and from a session a
+           handover code opened (`redeemHandover`), which may do only what
+           its token may.
         3. `409 refused` for an account linked to a sign-in provider, whose
            password is the provider's (`hasPassword` is false in `getMe`),
            and for a session opened as another account, whose password
@@ -3736,6 +3848,11 @@ components:
           taken from a `sid` parameter or header, or from the `ldoc-sid`
           cookie.
 
+        A session a handover code opened (`redeemHandover`) passes the same
+        rule, and may then do only what the device token it came from may:
+        it is that token's caller, so routes that refuse a token refuse it,
+        but it may end itself with `DELETE /v1/session`.
+
         A same-origin request that breaks one of these rules is
         `403 web-session-refused`. One with no open session, or that no
         browser made from this origin, is `401 unauthenticated`. A request
@@ -4112,6 +4229,19 @@ components:
           description: When the token stops working at the latest
         user:
           $ref: '#/components/schemas/UserView'
+    Handover:
+      type: object
+      additionalProperties: false
+      required: [code, expiresIn]
+      properties:
+        code:
+          type: string
+          pattern: '^hd_handover_[A-Za-z0-9_-]{43}$'
+          description: The one-time code. It works once.
+        expiresIn:
+          type: integer
+          description: How many seconds the code works for
+          const: 60
     TokenView:
       type: object
       additionalProperties: false

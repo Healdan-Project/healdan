@@ -39,13 +39,18 @@ public final class BrowserSignIn {
 	/** Spring Security's {@code HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY} */
 	private static final String SECURITY_CONTEXT = "SPRING_SECURITY_CONTEXT";
 
+	private static final String WEB_SESSION_ONLY = "Only Healdan's own pages sign in, never a device token.";
+
 	private BrowserSignIn() {
 	}
 
 	/**
 	 * Refuses a request the sign-in page's routes can't serve: one with a
 	 * Bearer token, or one that isn't a same-origin request of the page's own
-	 * (the rules of {@link WebSessionRoute#refusal}).
+	 * (the rules of {@link WebSessionRoute#refusal}). A session a handover code
+	 * opened isn't refused: none of these routes acts as it, and a sign-in
+	 * replaces it ({@link #handOver}), as the sign-in page is shown to it (the
+	 * helper's Save page spec, section 7.1a).
 	 *
 	 * @param request the request
 	 * @throws ApiProblem {@code 403 web-session-only} or
@@ -53,7 +58,7 @@ public final class BrowserSignIn {
 	 */
 	static void checkPageRequest(HttpServletRequest request) {
 		if (TokenFilter.bearerScheme(request.getHeader(HttpHeaders.AUTHORIZATION)))
-			throw new ApiProblem(403, "web-session-only", "Only Healdan's own pages sign in, never a device token.");
+			throw new ApiProblem(403, "web-session-only", WEB_SESSION_ONLY);
 		Optional<String> refusal = WebSessionRoute.refusal(request);
 		if (refusal.isPresent())
 			throw new ApiProblem(403, WebSessionRoute.REFUSED,

@@ -27,7 +27,9 @@ import com.logicaldoc.util.spring.Context;
  * CE's own routes never accept a token: its {@code loginApiKey} over REST
  * (SOAP's is gone), and the key of a Basic sign-in. Any other key is left to the
  * authenticators after this one, a provider sign-in's one-time key
- * ({@link SignIns#PREFIX}) included: {@code SignInAuthenticator} owns those.
+ * ({@link SignIns#PREFIX}) and a handover's ({@link Handovers#PREFIX})
+ * included: {@code SignInAuthenticator} and {@link HandoverAuthenticator} own
+ * those.
  */
 @Component("healdanTokenAuthenticator")
 public class HealdanTokenAuthenticator extends AbstractAuthenticator {
@@ -106,8 +108,9 @@ public class HealdanTokenAuthenticator extends AbstractAuthenticator {
 	@Override
 	public User authenticate(String username, String password, String key, Client client)
 			throws AuthenticationException {
-		// A provider sign-in's key starts in Healdan's form too, but isn't a token's to refuse
-		if (key == null || !key.startsWith(ApiTokens.PREFIX) || key.startsWith(SignIns.PREFIX))
+		// A provider sign-in's key and a handover's start in Healdan's form too, but aren't a token's to refuse
+		if (key == null || !key.startsWith(ApiTokens.PREFIX) || key.startsWith(SignIns.PREFIX)
+				|| key.startsWith(Handovers.PREFIX))
 			return null;
 		// Refused as a stale token is: it doesn't count against the address, nor put the key in a counter's name
 		Pending pending = PENDING.get();

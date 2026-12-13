@@ -19,6 +19,7 @@ import com.logicaldoc.core.security.SessionListener;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.threading.ThreadPools;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.token.HealdanTokenAuthenticator;
 
 /**
@@ -116,7 +117,7 @@ public class AdminSignInAlert implements SessionListener {
 	 * Decides, from what the session and this thread hold, whether a password
 	 * may have opened the session for {@code admin}: it's {@code admin}'s with no
 	 * impersonator, or someone impersonates its account; and it isn't one a
-	 * device token or a provider sign-in is opening on this thread.
+	 * device token, a provider sign-in or a handover is opening on this thread.
 	 *
 	 * @return what the rest of the decision needs, or null if it can't be
 	 *         {@code admin}'s password
@@ -128,7 +129,7 @@ public class AdminSignInAlert implements SessionListener {
 		if (impersonator == null && session.getUserId() != User.USERID_ADMIN)
 			return null;
 		String key = StringUtils.trimToNull(session.getDecodedKey());
-		if (HealdanTokenAuthenticator.opening(key) || SignIns.opening(key))
+		if (HealdanTokenAuthenticator.opening(key) || SignIns.opening(key) || Handovers.opening(key))
 			return null;
 		if (key != null && key.contains(IMPERSONATION))
 			key = StringUtils.trimToNull(StringUtils.substringBefore(key, IMPERSONATION));

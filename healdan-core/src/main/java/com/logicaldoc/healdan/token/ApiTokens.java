@@ -72,8 +72,9 @@ public class ApiTokens {
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	/**
-	 * The dictionary entry that marks a CE session the API opened for a token:
-	 * the token's id
+	 * The dictionary entry that marks a CE session the API opened for a token,
+	 * or a handover code of the token's opened ({@link Handovers}): the
+	 * token's id
 	 */
 	static final String SESSION_TOKEN = "healdan.apiToken";
 
@@ -250,6 +251,33 @@ public class ApiTokens {
 	 */
 	public Optional<ApiToken> findUsable(String token, Date now) {
 		return find(token).filter(t -> usable(t, now));
+	}
+
+	/**
+	 * @param id a token's id
+	 * @param now the time to judge it at
+	 * @return its row, or empty if it's unknown or isn't {@link #usable
+	 *         usable} at that time; read from the database, so a revocation
+	 *         since an earlier read counts
+	 */
+	public Optional<ApiToken> usableById(long id, Date now) {
+		try {
+			return dao.findByWhere("_entity.id = :id and _entity.deleted = 0", Map.of("id", id), null, null).stream()
+					.findFirst().filter(t -> usable(t, now));
+		} catch (PersistenceException e) {
+			throw new IllegalStateException("Can't look up a device token", e);
+		}
+	}
+
+	/**
+	 * @param session a CE session, possibly null
+	 * @return the id of the token the API opened it for, or whose handover
+	 *         code opened it; empty for any other session
+	 */
+	public static Optional<Long> tokenOf(Session session) {
+		if (session == null)
+			return Optional.empty();
+		return session.getDictionary().get(SESSION_TOKEN) instanceof Long id ? Optional.of(id) : Optional.empty();
 	}
 
 	/**
@@ -448,7 +476,8 @@ public class ApiTokens {
 	}
 
 	/**
-	 * The device tokens behind sessions: for each session the API opened for a token ({@link #openSession}), or that
+	 * The device tokens behind sessions: for each session the API opened for a token ({@link #openSession}) or a
+	 * handover code of the token's opened ({@link Handovers#redeem}), or that
 	 * a token is bound to, as its sign-in's is, that token, revoked ones left out. Signed In tells a device's session
 	 * from the browser's by it.
 	 *
@@ -522,7 +551,8 @@ public class ApiTokens {
 
 	/**
 	 * Closes the open sessions the API opened for these tokens
-	 * ({@link #openSession}).
+	 * ({@link #openSession}), and those their handover codes opened
+	 * ({@link Handovers#redeem}): both carry {@link #SESSION_TOKEN}.
 	 * 
 	 * @param ids the tokens' ids
 	 */

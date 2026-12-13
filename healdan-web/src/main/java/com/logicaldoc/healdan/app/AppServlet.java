@@ -40,10 +40,11 @@ public class AppServlet extends BuiltAppServlet {
 	/**
 	 * Whether the request's HTTP session holds an open LogicalDOC session whose user may still sign in, as the API's
 	 * web-session route asks, which a page load needs (the app's files are public code and need none). A session the
-	 * API would refuse goes to the sign-in page, not to an app that can't load anything.
+	 * API would refuse goes to the sign-in page, not to an app that can't load anything, and so does one a handover
+	 * code opened, which may do only what its device token may (the helper's Save page spec, section 7.1a).
 	 */
 	static boolean hasWebSession(HttpServletRequest request) {
-		return WebSessionRoute.session(request).map(WebSessionRoute::user).isPresent();
+		return WebSessionRoute.pageSession(request).map(WebSessionRoute::user).isPresent();
 	}
 
 	/** Whether a page load may be answered; tests replace it */

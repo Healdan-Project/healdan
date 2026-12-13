@@ -227,12 +227,14 @@ public class SessionResource {
 	 *
 	 * @param request the HTTP request, for its HTTP session
 	 * @return {@code 204}, or {@code 403 web-session-only} with a device
-	 *         token
+	 *         token; a session a handover code opened, whose caller is its
+	 *         token, ends itself here (the helper's Save page spec, section
+	 *         7.1a)
 	 */
 	@DELETE
 	public Response signOut(@Context HttpServletRequest request) {
 		Caller caller = Caller.current();
-		if (caller.token() != null)
+		if (caller.token() != null && !caller.handedOver())
 			throw new ApiProblem(403, "web-session-only",
 					"Only Healdan's own pages sign out here. A device token signs out with DELETE /v1/auth/tokens/current.");
 

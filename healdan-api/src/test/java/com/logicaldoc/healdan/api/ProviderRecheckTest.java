@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpSession;
 
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.Group;
@@ -218,6 +219,30 @@ public class ProviderRecheckTest extends ApiTestCase {
 		SignInTestHooks.passRecheckTime(Duration.ofMinutes(2));
 		assertEquals(200, me(token).status());
 		assertEquals(asked + 2, fake.tokenRequests());
+	}
+
+	// A session the helper handed over acts for its token (the helper's Save page spec, section 7.1a), so it is
+	// checked as the token is: a refusal revokes the token and ends the session, though no Bearer call came
+	@Test
+	public void testRefusalEndsAHandedOverSession() throws Exception {
+		String token = helperToken();
+		ApiResponse issued = post("/api/v1/auth/handover").token(token).send();
+		assertEquals(issued.toString(), 201, issued.status());
+		MockHttpSession http = new MockHttpSession();
+		ApiResponse redeemed = get("/api/v1/auth/handover/" + issued.json().path("code").textValue())
+				.session(http).send();
+		assertEquals(redeemed.toString(), 302, redeemed.status());
+		String sid = (String) http.getAttribute(SessionManager.PARAM_SID);
+		assertEquals(200, get(ME).webSession(http).send().status());
+
+		SignInTestHooks.passRecheckTime(Duration.ofMinutes(481));
+		fake.refuseRefresh();
+		ApiResponse refused = get(ME).webSession(http).send();
+
+		assertEquals(refused.toString(), 401, refused.status());
+		assertEquals("unauthenticated", refused.code());
+		assertEquals("the token's row is revoked", 1, deleted(token));
+		assertFalse(SessionManager.get().isOpen(sid));
 	}
 
 	/*

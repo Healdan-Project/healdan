@@ -78,7 +78,8 @@ public class OldLinkFilter implements Filter {
 		response.setHeader("Cache-Control", "no-store");
 		// The deployed context path, never the request's spelling of it
 		String context = request.getServletContext().getContextPath();
-		User user = WebSessionRoute.session(request).map(WebSessionRoute::user).orElse(null);
+		// A handover code's session is none here: no page of the User app takes it (the helper's Save page spec, 7.1a)
+		User user = WebSessionRoute.pageSession(request).map(WebSessionRoute::user).orElse(null);
 		response.sendRedirect(context + (user == null ? link.get().signInPath() : destination(link.get(), user)));
 	}
 

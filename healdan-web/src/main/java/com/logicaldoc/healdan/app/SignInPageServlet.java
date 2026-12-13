@@ -36,7 +36,11 @@ public class SignInPageServlet extends BuiltAppServlet {
 			+ "img-src 'self' data: blob:; font-src 'self' data:; worker-src 'none'; connect-src 'self'; "
 			+ "frame-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
-	/** Whether the request has a web session the API would take; tests replace it */
+	/**
+	 * Whether the request has a web session the API would take for a page ({@link AppServlet#hasWebSession}): a
+	 * session a handover code opened is none, so it is shown the page (the helper's Save page spec, section 7.1a);
+	 * tests replace it
+	 */
 	boolean signedIn(HttpServletRequest request) {
 		return AppServlet.hasWebSession(request);
 	}

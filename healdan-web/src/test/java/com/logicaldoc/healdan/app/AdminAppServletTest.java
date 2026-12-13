@@ -32,6 +32,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 
 /**
  * The Admin app's servlet (spec 6.1), with real people signed in to real CE web sessions on the test database, so the
@@ -69,6 +71,19 @@ public class AdminAppServletTest extends AbstractHealdanTestCase {
 	private MockHttpSession signIn(User user) throws Exception {
 		Session session = SessionManager.get().newSession(user.getUsername(), HealdanFixtures.PASSWORD,
 				new Client("web", "127.0.0.1", "localhost"));
+		MockHttpSession http = new MockHttpSession(servletContext);
+		http.setAttribute(SessionManager.PARAM_SID, session.getSid());
+		return http;
+	}
+
+	/**
+	 * @return an HTTP session holding the CE session a handover code of the user's new device token opened, as the
+	 *         helper's web view holds it (the helper's Save page spec, section 7.1a)
+	 */
+	private MockHttpSession handOver(User user) throws Exception {
+		Handovers handovers = Handovers.get();
+		Session session = handovers.redeem(handovers.issue(ApiTokens.get().issue(user, "Invented Laptop", null).row()),
+				new Client("helper", "127.0.0.1", "localhost")).orElseThrow();
 		MockHttpSession http = new MockHttpSession(servletContext);
 		http.setAttribute(SessionManager.PARAM_SID, session.getSid());
 		return http;
@@ -154,6 +169,32 @@ public class AdminAppServletTest extends AbstractHealdanTestCase {
 			assertEquals(0, response.getContentAsByteArray().length);
 			assertHeaders(response);
 		}
+	}
+
+	// A session the helper handed over may do only what its device token may, which has no page here: it is no web
+	// session to the Admin app or the User app, an administrator's included (the helper's Save page spec, 7.1a)
+	@Test
+	public void testHandedOverSessionIsNone() throws Exception {
+		MockHttpSession http = handOver(fixtures.user("boss", Group.GROUP_ADMIN));
+
+		MockHttpServletResponse page = get("/matters", http);
+		assertEquals(302, page.getStatus());
+		assertEquals("/signin/", page.getRedirectedUrl());
+		assertEquals("no-store", page.getHeader("Cache-Control"));
+
+		MockHttpServletResponse asset = get(ASSET, http);
+		assertPlainStatus(asset, 401);
+		assertEquals(0, asset.getContentAsByteArray().length);
+
+		MockHttpServletRequest request = new MockHttpServletRequest(servletContext, "GET", "/app/doc/1");
+		request.setContextPath("");
+		request.setServletPath("/app");
+		request.setPathInfo("/doc/1");
+		request.setSession(http);
+		MockHttpServletResponse app = new MockHttpServletResponse();
+		new AppServlet().service(request, app);
+		assertEquals(302, app.getStatus());
+		assertEquals("/signin/", app.getRedirectedUrl());
 	}
 
 	@Test
