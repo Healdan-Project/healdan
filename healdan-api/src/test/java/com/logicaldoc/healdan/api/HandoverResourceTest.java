@@ -6,6 +6,7 @@ package com.logicaldoc.healdan.api;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.time.Duration;
@@ -15,6 +16,7 @@ import org.junit.After;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpSession;
 
+import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserEvent;
 import com.logicaldoc.healdan.support.HealdanFixtures;
@@ -107,6 +109,29 @@ public class HandoverResourceTest extends ApiTestCase {
 		}
 		ApiResponse none = redeem(code(token), null, new MockHttpSession());
 		assertEquals("/helper/save", none.header("Location"));
+	}
+
+	@Test
+	public void testCrossSiteNeitherSignsInNorUsesTheCode() throws Exception {
+		String token = signIn(fx.user("clerk"));
+		String code = code(token);
+		int open = SessionManager.get().countOpened("clerk");
+
+		MockHttpSession http = new MockHttpSession();
+		assertExpired(get(HANDOVER + "/" + code + "?to=/helper/save").session(http)
+				.header("Sec-Fetch-Site", "cross-site").send());
+		assertNull(sid(http));
+		assertEquals(open, SessionManager.get().countOpened("clerk"));
+
+		// The other values go on, and the code still works
+		for (String site : new String[] { "none", "same-origin", "same-site" }) {
+			ApiResponse redeemed = get(HANDOVER + "/" + code(token) + "?to=/helper/save")
+					.session(new MockHttpSession()).header("Sec-Fetch-Site", site).send();
+			assertEquals(site, 302, redeemed.status());
+		}
+		ApiResponse redeemed = redeem(code, "/helper/save", http);
+		assertEquals(redeemed.toString(), 302, redeemed.status());
+		assertNotNull(sid(http));
 	}
 
 	@Test

@@ -240,7 +240,8 @@ mustn't see the token, so the client hands its sign-in over with a one-time code
    `/helper/save`.
 
 - **A code works once,** within 60 seconds, while its token still works and its person may sign in. Anything else is
-  a `410` page of plain text that says only that the link has expired.
+  a `410` page of plain text that says only that the link has expired. So is a load another site started
+  (`Sec-Fetch-Site: cross-site`), which is refused before the code is looked at, so the code still works.
 - **Only a device token asks for a code.** The web session, and a session a code opened, are `403 token-only`. A
   token may ask 10 times a minute; past that it's `429 too-many-attempts`.
 - **The session is the device's.** The account's history records the sign-in with the token's name, and the Admin

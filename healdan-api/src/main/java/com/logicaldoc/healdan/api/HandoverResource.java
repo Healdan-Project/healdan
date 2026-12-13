@@ -48,6 +48,9 @@ public class HandoverResource {
 	/** A token past {@code Handovers}' limit of codes a minute */
 	static final String TOO_MANY = "This device has asked for too many handover codes. Try again in a minute.";
 
+	/** The {@code Sec-Fetch-Site} of a request a page on another site started */
+	private static final String CROSS_SITE = "cross-site";
+
 	private static final String NO_STORE = "no-store";
 
 	private static final Logger log = LoggerFactory.getLogger(HandoverResource.class);
@@ -74,7 +77,8 @@ public class HandoverResource {
 
 	/**
 	 * Redeems a code: gives the browser a web session for the token's person and sends it to a page under
-	 * {@code /helper/}.
+	 * {@code /helper/}. A request another site started ({@code Sec-Fetch-Site: cross-site}) is refused as an expired
+	 * code is, before the code is looked at, so it stays unused.
 	 *
 	 * @param code the code
 	 * @param to where to land: a path under {@code /helper/}, else {@code /helper/save}
@@ -87,9 +91,19 @@ public class HandoverResource {
 	@Public
 	public Response redeem(@PathParam("code") String code, @QueryParam("to") String to,
 			@Context HttpServletRequest request, @Context HttpServletResponse response) {
+		// Before the code is looked at: a link from another site neither plants a session nor uses the code up
+		if (CROSS_SITE.equals(request.getHeader(WebSessionRoute.FETCH_SITE)))
+			return expired();
 		Client client = SessionManager.get().buildClient(request);
 		client.setId(CLIENT_ID);
-		Optional<Session> session = Handovers.get().redeem(code, client);
+		Optional<Session> session;
+		try {
+			session = Handovers.get().redeem(code, client);
+		} catch (RuntimeException e) {
+			// Only the class, as its message could name the session
+			log.warn("A handover couldn't be redeemed ({})", e.getClass().getName());
+			return expired();
+		}
 		if (session.isEmpty())
 			return expired();
 		try {

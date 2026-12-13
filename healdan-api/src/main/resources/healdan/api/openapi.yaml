@@ -228,7 +228,11 @@ paths:
 
         A code that's unknown, used or expired, or whose token no longer
         works, or whose person can't sign in now, is a `410` page of plain
-        text that says only that the link has expired, also `no-store`.
+        text that says only that the link has expired, also `no-store`. So
+        is a request another site started (`Sec-Fetch-Site: cross-site`),
+        which is refused before the code is looked at, so the code still
+        works afterwards; no `Sec-Fetch-Site`, `none`, `same-origin` and
+        `same-site` are served as above.
       tags: [Sign-in]
       security: []
       parameters:

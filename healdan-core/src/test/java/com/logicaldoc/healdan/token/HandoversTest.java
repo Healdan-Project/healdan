@@ -218,11 +218,27 @@ public class HandoversTest extends AbstractHealdanTestCase {
 			Optional<Session> second = results.get(1).get(30, TimeUnit.SECONDS);
 			// One wins, and the other's result is empty
 			assertTrue(first.isPresent() != second.isPresent());
-			assertTrue((first.isPresent() ? second : first).isEmpty());
 		} finally {
 			pool.shutdownNow();
 		}
 		assertEquals(1, SessionManager.get().countOpened("clerk"));
+	}
+
+	@Test
+	public void testADeviceNameThatCantBeWrittenLeavesTheSession() throws Exception {
+		// The database refuses only the update that names the device, so CE's own writes of the row go through
+		jdbc().execute("create function refuse_device_name() returns trigger language plpgsql as "
+				+ "$$ begin raise exception 'refused for the test'; end $$");
+		jdbc().execute("create trigger refuse_device_name before update on ld_user_history for each row "
+				+ "when (new.ld_device = 'Laptop') execute function refuse_device_name()");
+
+		Session session = handovers().redeem(handovers().issue(issued.row()), client).orElseThrow();
+
+		assertTrue(SessionManager.get().isOpen(session.getSid()));
+		assertTrue(Handovers.handedOver(session));
+		assertNotEquals("Laptop", jdbc().queryForObject(
+				"select ld_device from ld_user_history where ld_sessionid = ? and ld_event = 'event.user.login'",
+				String.class, session.getSid()));
 	}
 
 	@Test
