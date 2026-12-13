@@ -392,7 +392,10 @@ What the trial changed or raised:
 - PowerPoint's title keeps the version it was saved at, as before the page (M3.5's known limit): Healdan-Project/healdan#419.
 - A Debug helper with its files elsewhere can't run the whole checklist, which now says so.
 
-The owner's decisions on which windows move, on Ubuntu and on a milestone spec are still to come.
+The owner's decisions (2026-12-13): Properties and Open move to pages too (Healdan-Project/healdan#421), and Ubuntu
+follows (Healdan-Project/healdan#422). Both are prerequisites for the helper's next release, as are adding the open
+matter to My Matters from the Save page (Healdan-Project/healdan#418) and the panel in place of the menu-bar menu
+(Healdan-Project/healdan#412). Until they're done the Save page stays behind its hidden setting.
 
 ## 13. Left to the builder
 
