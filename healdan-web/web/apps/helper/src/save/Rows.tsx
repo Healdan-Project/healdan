@@ -50,13 +50,13 @@ interface Answer {
   refetch: () => unknown
 }
 
-/** What moves the keyboard's focus with the person when the list's keys take them elsewhere */
+/** The focus that follows Enter on a row into the place it opens */
 export interface RowsFocus {
-  /** The list's keys moved to this place: the focus goes into its list once it's drawn */
+  /** Enter on a row opened the place shown, and its list hasn't taken the focus yet */
   wanted: boolean
-  /** Moves, and asks for the focus to follow */
-  follow: (move: () => void) => void
-  /** The focus has gone where it was wanted */
+  /** Opens the place, asking for the focus to follow into its list */
+  follow: (place: Shown) => void
+  /** The focus went where it was wanted, or the person took it elsewhere: it no longer follows */
   taken: () => void
   /** Holds the focus while the place loads, or when it has no list to take it: the place's heading */
   stand: RefObject<HTMLElement | null>
@@ -72,31 +72,24 @@ interface RowsProps {
 }
 
 /**
- * The move a key asks for in the list, as file browsers have them: Back (Alt+Left, or Cmd+[ on a Mac), Forward
- * (Alt+Right, Cmd+]) and Up (Alt+Up, Cmd+Up). Undefined for any other key; null when there's nowhere to go that way.
- */
-function moveOf(event: KeyboardEvent, browse: Browse): (() => void) | null | undefined {
-  const alt = event.altKey && !event.metaKey && !event.ctrlKey
-  const cmd = event.metaKey && !event.altKey && !event.ctrlKey
-  if ((alt && event.key === 'ArrowLeft') || (cmd && event.key === '[')) return browse.canBack ? browse.back : null
-  if ((alt && event.key === 'ArrowRight') || (cmd && event.key === ']')) return browse.canForward ? browse.forward : null
-  if ((alt || cmd) && event.key === 'ArrowUp') return browse.canUp ? browse.up : null
-  return undefined
-}
-
-/**
  * The list, a grid of rows: one Tab stop, the arrow keys move between rows, a click or Space selects a folder, and a
  * double-click or Enter opens a folder, matter or client. A document is there to see what the place holds, greyed, and
- * does neither (the helper's Save page spec, section 6.2). When Enter or a move's key takes the person to another place,
- * the focus follows: the heading holds it while the place loads, then the new list's Tab stop takes it.
+ * does neither (the helper's Save page spec, section 6.2). When Enter opens a place, the focus follows: the heading holds
+ * it while the place loads, then the new list's Tab stop takes it.
  */
 export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
   const [focused, setFocused] = useState<string>()
   const table = useRef<HTMLTableElement>(null)
   useEffect(() => {
     if (!focus.wanted) return
+    // Only while the focus is still the list's: nowhere (the row it left is gone), on the heading, or in the middle. Once
+    // the person has put it elsewhere (Name, the top bar, the pane), it stays there and no longer follows.
+    const now = document.activeElement
+    const stand = focus.stand.current
+    const middle = stand?.closest('main')
+    if (!(now === null || now === document.body || now === stand || middle?.contains(now))) return focus.taken()
     const stop = table.current?.querySelector<HTMLElement>('tbody tr[tabindex="0"]')
-    ;(stop ?? focus.stand.current)?.focus()
+    ;(stop ?? stand)?.focus()
     if (!answer.isPending) focus.taken()
   })
   if (answer.isError) return <ErrorPanel error={answer.error} onRetry={() => void answer.refetch()} />
@@ -113,19 +106,13 @@ export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
     if (place) browse.open(place)
   }
   function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, row: Row) {
-    const move = moveOf(event, browse)
-    if (move !== undefined) {
-      // Taken even when there's nowhere to go, as a browser's Alt+Left would leave the page
-      event.preventDefault()
-      if (move) focus.follow(move)
-      return
-    }
     const element = event.currentTarget
     const next = event.key === 'ArrowDown' ? element.nextElementSibling : event.key === 'ArrowUp' ? element.previousElementSibling : undefined
     if (next !== undefined) {
       if (next instanceof HTMLElement) next.focus()
     } else if (event.key === 'Enter') {
-      if (placeOf(row)) focus.follow(() => open(row))
+      const place = placeOf(row)
+      if (place) focus.follow(place)
     }
     else if (event.key === ' ') select(row)
     else return

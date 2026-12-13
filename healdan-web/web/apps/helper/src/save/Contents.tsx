@@ -20,7 +20,7 @@ import {
 import { Breadcrumbs, Button, DialogButtons, Icon, IconButton, Notice, TextField, type Crumb } from '@healdan/ui'
 import { t } from '../strings'
 import { rowOf, Rows, type Row, type RowsFocus } from './Rows'
-import { SCOPE_NAMES, type Browse, type Shown } from './useBrowse'
+import { SCOPE_NAMES, sameShown, type Browse, type Shown } from './useBrowse'
 import styles from './save.module.css'
 
 type S = components['schemas']
@@ -160,10 +160,12 @@ function trailOf(folder: S['FolderView']): Crumb<NavPlace>[] {
 export function Contents({ browse }: { browse: Browse }) {
   const me = useMe()
   const [naming, setNaming] = useState<number>()
-  // Whether the list's keys moved the person, so the focus follows them into the next place's list
-  const [following, setFollowing] = useState(false)
+  // The place Enter on a row opened, whose list the focus follows into. A move from anywhere else (the top bar, the pane,
+  // a crumb) shows another place, which forgets it.
+  const [following, setFollowing] = useState<Shown | null>(null)
   const stand = useRef<HTMLHeadingElement>(null)
   const { shown, folder } = browse
+  if (following !== null && !sameShown(following, shown)) setFollowing(null)
   const heading = headingOf(shown, folder)
   const label = t('helper.contents.label', { name: heading })
   // New Folder inside a matter's folders, and at a matter's top level only for an administrator, as the User app offers it
@@ -171,12 +173,12 @@ export function Contents({ browse }: { browse: Browse }) {
 
   let rows: ReactNode
   const focus: RowsFocus = {
-    wanted: following,
-    follow: (move) => {
-      setFollowing(true)
-      move()
+    wanted: following !== null && sameShown(following, shown),
+    follow: (place) => {
+      setFollowing(place)
+      browse.open(place)
     },
-    taken: () => setFollowing(false),
+    taken: () => setFollowing(null),
     stand,
   }
   const list = { label, browse, focus }

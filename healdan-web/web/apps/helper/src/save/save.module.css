@@ -89,9 +89,18 @@
   --hd-hover-edge: var(--hd-topbar-hover-edge);
 }
 
-/* A move with nowhere to go: still a Tab stop, looking as a disabled button does */
+/* A move with nowhere to go: still a Tab stop (aria-disabled, so a press that leaves it with nowhere to go keeps the
+   focus), looking as a disabled button does, with no hover or press face. The shared Button's hover and press rules
+   outweigh any selector a page's module would write, so these override them here, for these three buttons alone. */
 .saveNav [aria-disabled='true'] {
   opacity: 0.5;
+}
+
+.saveNav [aria-disabled='true'][data-hovered],
+.saveNav [aria-disabled='true'][data-pressed] {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
 }
 
 /* The scope and the box are one control: one edge, a rule between, as the User app's search */

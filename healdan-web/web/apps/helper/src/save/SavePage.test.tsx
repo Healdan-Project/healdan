@@ -300,26 +300,51 @@ describe('Save to Healdan', () => {
 
   it("opens a place from the keyboard, the focus following into the new place's list", async () => {
     draw()
-    const grid = async () => (await contents()).contains(document.activeElement)
+    const inGrid = async () => (await contents()).contains(document.activeElement)
     const first = await row(/Documents/)
     first.focus()
     fireEvent.keyDown(first, { key: 'Enter' })
     await row(/Drafts/)
-    await waitFor(async () => expect(await grid()).toBe(true))
-
-    // Alt+Up goes up to the matter, and Alt+Left back to Documents, the focus staying in the list
-    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp', altKey: true })
-    expect(await screen.findByRole('heading', { level: 1, name: '1.1 – Smoke Matter' })).toBeTruthy()
-    await waitFor(async () => expect(await grid()).toBe(true))
-    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft', altKey: true })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
-    await waitFor(async () => expect(await grid()).toBe(true))
+    await waitFor(async () => expect(await inGrid()).toBe(true))
 
     // A place with nothing in it gives the focus to its heading
     fireEvent.keyDown(await row(/Drafts/), { key: 'Enter' })
     const heading = await screen.findByRole('heading', { level: 1, name: 'Drafts' })
     await screen.findByText('Nothing here yet.')
     await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it('leaves the focus where the person puts it while the place opened from the keyboard loads', async () => {
+    let answer!: (items: unknown) => void
+    draw({}, { 'GET /v1/folders/111/children': () => new Promise((resolve) => (answer = resolve)) })
+    const first = await row(/Documents/)
+    first.focus()
+    fireEvent.keyDown(first, { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+
+    // Into Name, typing, while Documents loads, and after it has
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    await userEvent.click(name)
+    await userEvent.type(name, ' draft')
+    expect(document.activeElement).toBe(name)
+    answer(page([drafts, letter]))
+    await row(/Drafts/)
+    await userEvent.type(name, ' two')
+    expect(document.activeElement).toBe(name)
+    expect((name as HTMLInputElement).value).toBe('Engagement letter draft two')
+  })
+
+  it('leaves the focus on Back when it is pressed while the place opened from the keyboard loads', async () => {
+    draw({}, { 'GET /v1/folders/111/children': () => new Promise(() => {}) })
+    const first = await row(/Documents/)
+    first.focus()
+    fireEvent.keyDown(first, { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    const back = screen.getByRole('button', { name: 'Back' })
+    await userEvent.click(back)
+    // Recent Folders is known already, so its list draws at once
+    await row(/Documents/)
+    expect(document.activeElement).toBe(back)
   })
 
   it('goes back, forward and up from the top bar, the focus staying on the button pressed', async () => {

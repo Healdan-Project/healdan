@@ -36,7 +36,8 @@ function parentOf(folder: S['FolderView'] | undefined): NavPlace | null {
   return { kind: 'folder', id: step.id, name: step.name }
 }
 
-const same = (a: Shown, b: Shown) => JSON.stringify(a) === JSON.stringify(b)
+/** Whether two places shown are the same place */
+export const sameShown = (a: Shown, b: Shown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * Where the Save page is, with Back, Forward and Up: a history kept in memory, as the native window's Browser keeps its,
@@ -59,7 +60,7 @@ export function useBrowse(start: Shown) {
 
   function open(place: Shown) {
     setSelected(null)
-    if (same(place, shown)) return
+    if (sameShown(place, shown)) return
     setHistory({ at: history.at + 1, places: [...history.places.slice(0, history.at + 1), place] })
   }
 
