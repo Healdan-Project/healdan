@@ -221,11 +221,6 @@ public class ProviderRecheckTest extends ApiTestCase {
 		assertEquals(asked + 2, fake.tokenRequests());
 	}
 
-	/*
-	 * After the clock was set back, the 15 minutes after a check that decided
-	 * nothing would lie in the future: the wait is over, rather than holding
-	 * the checks off until the clock caught up
-	 */
 	// A session the helper handed over acts for its token (the helper's Save page spec, section 7.1a), so it is
 	// checked as the token is: a refusal revokes the token and ends the session, though no Bearer call came
 	@Test
@@ -250,6 +245,11 @@ public class ProviderRecheckTest extends ApiTestCase {
 		assertFalse(SessionManager.get().isOpen(sid));
 	}
 
+	/*
+	 * After the clock was set back, the 15 minutes after a check that decided
+	 * nothing would lie in the future: the wait is over, rather than holding
+	 * the checks off until the clock caught up
+	 */
 	@Test
 	public void testWaitAfterAnOutageEndsWhenTheClockGoesBack() throws Exception {
 		String token = helperToken();

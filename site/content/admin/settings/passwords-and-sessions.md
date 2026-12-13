@@ -50,14 +50,15 @@ see [Device Sign-Ins](#device-sign-ins).
 
 ## Device Sign-Ins
 
-A device that signs in through the API, such as Healdan Helper on a Mac, keeps a token instead of the password. (The
-Office add-ins and the LibreOffice extension hold no token: they work through the helper.) The token works only in the
-API: LogicalDOC's own addresses refuse it. A device can hand its sign-in, through the API, to a page of Healdan's
-under `/helper/`, without giving the page the token: that page's session may do only what the token may, so it can't
-reach the Admin app or change the password, and revoking the token closes it. A person's own **Signed-in Devices**, in
-their menu in the User app, lists their sign-ins and revokes each one. An administrator sees the same list on the person's page in the Admin app, under
-**Users**, and revokes any of them with **Revoke**: see [Devices](../../users-and-groups/#devices). How long a device's
-sign-in lasts, unused and at most, is set in [Sessions and Devices](#sessions-and-devices), above.
+A device that signs in through the API, such as Healdan Helper on a Mac, keeps a token instead of the password.
+(The Office add-ins and the LibreOffice extension hold no token: they work through the helper.) The token works
+only in the API: LogicalDOC's own addresses refuse it. A device can hand its sign-in, through the API, to a page of
+Healdan's under `/helper/`, without giving the page the token: that page's session may do only what the token may,
+so it can't reach the Admin app or change the password, and revoking the token closes it. A person's own
+**Signed-in Devices**, in their menu in the User app, lists their sign-ins and revokes each one. An administrator
+sees the same list on the person's page in the Admin app, under **Users**, and revokes any of them with **Revoke**:
+see [Devices](../../users-and-groups/#devices). How long a device's sign-in lasts, unused and at most, is set in
+[Sessions and Devices](#sessions-and-devices), above.
 
 To sign out every device a person has signed in on, use **Sign Out Everywhere** on their page, which also closes
 every session they opened: see [Sign Out Everywhere](../../users-and-groups/#sign-out-everywhere). **Reset Password**
