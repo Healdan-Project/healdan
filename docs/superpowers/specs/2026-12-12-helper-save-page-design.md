@@ -10,6 +10,9 @@
 - **Changed:** 2026-12-13, in review of pull request 415: a `save` the helper refuses closes the page's window and
   opens the native Save window, as the page has ended its session and can't answer again (§8.3), and `/helper/` is
   refused to a handed-over session whose device token no longer works, which is closed, as the API closes it (§7.1a).
+- **Changed:** 2026-12-13, from the owner's first trial: a Save window's search starts on Matters, on the page and in
+  the native window alike, as the matter is what a person looks for first (§6.2). Adding the open matter to My Matters
+  from the page is Healdan-Project/healdan#418.
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal. Step 1 of #383, the helper's colours
 from the web apps' tokens, is Healdan-Project/healdan#411 and isn't needed by this.
@@ -106,7 +109,7 @@ One window-filling page, no app frame of its own beyond these parts:
 
 ```
 +--------------------------------------------------------------------------------+
-| Healdan   < > ^   [Folders v][ Search folders, matters or clients            ]  |  top bar, --hd-topbar
+| Healdan   < > ^   [Matters v][ Search matters                                ]  |  top bar, --hd-topbar
 +------------------+-------------------------------------+-----------------------+
 | RECENT           | Smoke Client > 1.1 - Smoke Matter > | New Document          |
 |   Folders        | Documents                           | Properties            |
@@ -127,7 +130,8 @@ One window-filling page, no app frame of its own beyond these parts:
 ```
 
 - **Top bar:** `@healdan/shell`'s `TopBar` with the mark and name (not a link), Back, Forward and Up, and the search
-  with its scope, the scopes the native window offers today (`SearchScope`). No Help or person menu.
+  with its scope, the scopes the native window offers today (`SearchScope`), starting on Matters (owner, 2026-12-13).
+  No Help or person menu.
 - **Left pane (owner):** `@healdan/ui`'s `NavPane` with the User app's sections in a pick mode: **Recent** (Folders,
   Clients), **Recent Matters**, **My Matters** (each matter opens to its folders, as a tree) and **My Favorites**
   (folders only, as the native window shows). Checked Out to Me, Trash, and Recent's Documents and Emails are left

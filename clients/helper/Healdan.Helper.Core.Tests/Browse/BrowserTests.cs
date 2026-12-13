@@ -84,7 +84,7 @@ public class BrowserTests
 
         // Another place goes back to the window's own scope.
         await browser.ShowAsync(Place.RecentFolders);
-        Assert.Equal(SearchScope.Folders, browser.Scope);
+        Assert.Equal(SearchScope.Matters, browser.Scope);
     }
 
     [Fact]
@@ -105,6 +105,7 @@ public class BrowserTests
     public async Task AFolderShowsItsBreadcrumbAndChildren()
     {
         var browser = Make(BrowseMode.Save);
+        browser.Scope = SearchScope.Folders;
 
         await browser.OpenFolderAsync(11);
 
@@ -205,7 +206,7 @@ public class BrowserTests
         Assert.Equal("Search documents, or type #1234", open.SearchPlaceholder);
         open.Scope = SearchScope.Matters;
         Assert.Equal("Search matters", open.SearchPlaceholder); // the other scopes stay short (call 2)
-        Assert.Equal("Search folders", Make(BrowseMode.Save).SearchPlaceholder);
+        Assert.Equal("Search matters", Make(BrowseMode.Save).SearchPlaceholder); // Save starts on Matters: the matter is looked for first
     }
 
     [Fact]
@@ -221,6 +222,7 @@ public class BrowserTests
     public async Task SearchesWithinTheMatterShown()
     {
         var browser = Make(BrowseMode.Save);
+        browser.Scope = SearchScope.Folders;
         await browser.OpenFolderAsync(12);
         _api.Answer("GET /v1/search?scope=folders&q=draft&within=10&limit=50", Page(Folder(12)));
 

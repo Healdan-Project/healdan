@@ -427,10 +427,11 @@ describe('Save to Healdan', () => {
     expect(screen.getByText('Showing the first 50: add words to narrow the search.')).toBeTruthy()
   })
 
-  it('searches in the scope chosen, and opens a matter found to its folders', async () => {
+  it('starts the search on Matters, and opens a matter found to its folders', async () => {
     const { api } = draw()
     await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Search In' }), { target: { value: 'matters' } })
+    // A Save window starts on Matters: the matter is what a person looks for first
+    expect((screen.getByRole('combobox', { name: 'Search In' }) as HTMLSelectElement).value).toBe('matters')
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'smoke{Enter}')
     expect(await screen.findByRole('heading', { level: 1, name: 'Matters matching “smoke”' })).toBeTruthy()
     expect(api.callsTo('GET /v1/search')[0]!.query).toMatchObject({ scope: 'matters', q: 'smoke', zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
