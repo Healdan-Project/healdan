@@ -12,6 +12,7 @@ import java.util.Optional;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.spring.LDDeferredSecurityContext;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.healdan.web.PublicAddress.Address;
@@ -39,13 +40,17 @@ public final class BrowserSignIn {
 	/** Spring Security's {@code HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY} */
 	private static final String SECURITY_CONTEXT = "SPRING_SECURITY_CONTEXT";
 
+	private static final String WEB_SESSION_ONLY = "Only Healdan's own pages sign in, never a device token.";
+
 	private BrowserSignIn() {
 	}
 
 	/**
 	 * Refuses a request the sign-in page's routes can't serve: one with a
-	 * Bearer token, or one that isn't a same-origin request of the page's own
-	 * (the rules of {@link WebSessionRoute#refusal}).
+	 * Bearer token, one that isn't a same-origin request of the page's own
+	 * (the rules of {@link WebSessionRoute#refusal}), and one from a session a
+	 * handover code opened, which may do only what its device token may (the
+	 * helper's Save page spec, section 7.1a).
 	 *
 	 * @param request the request
 	 * @throws ApiProblem {@code 403 web-session-only} or
@@ -53,11 +58,13 @@ public final class BrowserSignIn {
 	 */
 	static void checkPageRequest(HttpServletRequest request) {
 		if (TokenFilter.bearerScheme(request.getHeader(HttpHeaders.AUTHORIZATION)))
-			throw new ApiProblem(403, "web-session-only", "Only Healdan's own pages sign in, never a device token.");
+			throw new ApiProblem(403, "web-session-only", WEB_SESSION_ONLY);
 		Optional<String> refusal = WebSessionRoute.refusal(request);
 		if (refusal.isPresent())
 			throw new ApiProblem(403, WebSessionRoute.REFUSED,
 					"This request can't use the browser's session: %s.".formatted(refusal.get()));
+		if (WebSessionRoute.session(request).filter(Handovers::handedOver).isPresent())
+			throw new ApiProblem(403, "web-session-only", WEB_SESSION_ONLY);
 	}
 
 	/**

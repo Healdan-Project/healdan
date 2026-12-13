@@ -15,6 +15,7 @@ import com.logicaldoc.core.security.authentication.AuthenticationException;
 import com.logicaldoc.core.security.authentication.DefaultAuthenticator;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.web.PublicAddress;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,8 +44,12 @@ import jakarta.ws.rs.core.HttpHeaders;
  * {@code sid} is never taken from a parameter, a header or the
  * {@code ldoc-sid} cookie, as {@link SessionManager#getSessionId} would.</li>
  * </ol>
- * {@code AppServlet} asks {@link #session} and {@link #user} too, so a page
- * load the API would refuse goes to the sign-in page instead.
+ * {@code AppServlet} asks {@link #pageSession} and {@link #user} too, so a
+ * page load the API would refuse goes to the sign-in page instead.
+ * <p>
+ * A session a handover code opened (the helper's Save page spec, section
+ * 7.1a) passes the same rule, and {@link TokenFilter} then makes its device
+ * token the caller's, so it may do only what that token may.
  */
 public final class WebSessionRoute {
 
@@ -129,6 +134,20 @@ public final class WebSessionRoute {
 			return Optional.empty();
 		SessionManager sessions = SessionManager.get();
 		return sessions.isOpen(sid) ? Optional.ofNullable(sessions.get(sid)) : Optional.empty();
+	}
+
+	/**
+	 * The open CE session a page load may use: {@link #session}'s, unless a
+	 * handover code opened it (the helper's Save page spec, section 7.1a).
+	 * Such a session may do only what its device token may, which is no page
+	 * of the User app's, the Admin app's or the sign-in page's, so to those it
+	 * is no session at all.
+	 *
+	 * @param request the request
+	 * @return the CE session, if it's open and wasn't handed over
+	 */
+	public static Optional<Session> pageSession(HttpServletRequest request) {
+		return session(request).filter(session -> !Handovers.handedOver(session));
 	}
 
 	/**

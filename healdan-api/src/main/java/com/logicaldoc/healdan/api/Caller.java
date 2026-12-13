@@ -18,7 +18,8 @@ import com.logicaldoc.healdan.token.Handovers;
  * @param session the CE session the token is bound to, or the browser's web
  *        session
  * @param token the token's row; null on the web-session route, which is no
- *        device
+ *        device, but for a session a handover code opened, whose caller is the
+ *        token it came from
  */
 public record Caller(User user, Session session, ApiToken token) {
 

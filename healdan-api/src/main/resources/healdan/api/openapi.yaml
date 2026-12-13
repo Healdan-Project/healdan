@@ -134,7 +134,8 @@ paths:
       description: |
         Every usable token of the caller, newest first. Never the tokens
         themselves. `current` marks the token making the request; on the web
-        session, which has none, no token is `current`.
+        session, which has none, no token is `current`, but for a session a
+        handover code opened, where it marks the token the code came from.
       tags: [Sign-in]
       responses:
         '200':
@@ -152,7 +153,8 @@ paths:
       description: |
         Revokes the token making the request. Only a token signs out here:
         the web session is `403 token-only`, and signs out with
-        `DELETE /v1/session`.
+        `DELETE /v1/session`. A session a handover code opened is its
+        token's caller, so it revokes that token, which closes the session.
       tags: [Sign-in]
       security:
         - bearerAuth: []
@@ -311,6 +313,8 @@ paths:
         A missing `username` or `password` is `422 validation`. A request
         with a Bearer header is `403 web-session-only`, and one that isn't a
         same-origin request of Healdan's own page `403 web-session-refused`.
+        A request from a session a handover code opened (`redeemHandover`)
+        is `403 web-session-only` too, as its token's would be.
       tags: [Sign-in]
       security: []
       requestBody:
@@ -335,7 +339,8 @@ paths:
         Closes the caller's CE session and ends the HTTP session, for
         Healdan's own pages. Only the web session signs out here: a device
         token is `403 web-session-only`, and signs out with
-        `DELETE /v1/auth/tokens/current`.
+        `DELETE /v1/auth/tokens/current`. A session a handover code opened
+        (`redeemHandover`) ends itself here too.
       tags: [Sign-in]
       security:
         - cookieAuth: []
@@ -527,7 +532,9 @@ paths:
 
         1. `400 bad-request` for a body that isn't the JSON expected (`415`
            for one that isn't sent as JSON).
-        2. `403 web-session-only` with a device token.
+        2. `403 web-session-only` with a device token, and from a session a
+           handover code opened (`redeemHandover`), which may do only what
+           its token may.
         3. `409 refused` for an account linked to a sign-in provider, whose
            password is the provider's (`hasPassword` is false in `getMe`),
            and for a session opened as another account, whose password
@@ -3832,6 +3839,11 @@ components:
         - The HTTP session holds an open web-page session. Its id is never
           taken from a `sid` parameter or header, or from the `ldoc-sid`
           cookie.
+
+        A session a handover code opened (`redeemHandover`) passes the same
+        rule, and may then do only what the device token it came from may:
+        it is that token's caller, so routes that refuse a token refuse it,
+        but it may end itself with `DELETE /v1/session`.
 
         A same-origin request that breaks one of these rules is
         `403 web-session-refused`. One with no open session, or that no

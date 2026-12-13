@@ -20,6 +20,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 
 /** The sign-in page's servlet with a real person signed in to a real web session */
 public class SignInPageServletSessionTest extends AbstractHealdanTestCase {
@@ -31,6 +33,19 @@ public class SignInPageServletSessionTest extends AbstractHealdanTestCase {
 	private MockHttpSession signIn(User user) throws Exception {
 		Session session = SessionManager.get().newSession(user.getUsername(), HealdanFixtures.PASSWORD,
 				new Client("web", "127.0.0.1", "localhost"));
+		MockHttpSession http = new MockHttpSession(new MockServletContext());
+		http.setAttribute(SessionManager.PARAM_SID, session.getSid());
+		return http;
+	}
+
+	/**
+	 * @return an HTTP session holding the CE session a handover code of the user's new device token opened, as the
+	 *         helper's web view holds it (the helper's Save page spec, section 7.1a)
+	 */
+	private MockHttpSession handOver(User user) throws Exception {
+		Handovers handovers = Handovers.get();
+		Session session = handovers.redeem(handovers.issue(ApiTokens.get().issue(user, "Invented Laptop", null).row()),
+				new Client("helper", "127.0.0.1", "localhost")).orElseThrow();
 		MockHttpSession http = new MockHttpSession(new MockServletContext());
 		http.setAttribute(SessionManager.PARAM_SID, session.getSid());
 		return http;
@@ -52,6 +67,17 @@ public class SignInPageServletSessionTest extends AbstractHealdanTestCase {
 		servlet.service(page(http, "/"), response);
 		assertEquals(302, response.getStatus());
 		assertEquals("/app/", response.getRedirectedUrl());
+	}
+
+	// A session the helper handed over is no web session here: the page is served as to someone signed out (the
+	// helper's Save page spec, section 7.1a)
+	@Test
+	public void testHandedOverSessionGetsThePage() throws Exception {
+		MockHttpSession http = handOver(fixtures.user("clerk"));
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		servlet.service(page(http, "/"), response);
+		assertEquals(200, response.getStatus());
+		assertEquals(null, response.getRedirectedUrl());
 	}
 
 	@Test

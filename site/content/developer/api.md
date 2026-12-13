@@ -71,7 +71,8 @@ request is answered as a client with no token is, `401` with `WWW-Authenticate: 
   `session.timeout` without one (30 minutes as shipped). No one signs in on this route, so the
   [sign-in throttle](#the-sign-in-throttle) doesn't come into it.
 - **There's no token.** `GET /auth/tokens` lists your tokens with none `current`, and
-  `DELETE /auth/tokens/current` is `403 token-only`.
+  `DELETE /auth/tokens/current` is `403 token-only`. A session a client handed over is the exception (see
+  [Handing a Device's Sign-In to a Web View](#handing-a-devices-sign-in-to-a-web-view)).
 - **Signing out** is `DELETE /session`: it closes the web-page session and ends the HTTP session, so that browser
   is signed out of the web page too. A token gets `403 web-session-only` there.
 - **The web session is no device** (see [Check-Outs and Devices](#check-outs-and-devices)).
@@ -222,6 +223,49 @@ apart; a blank name is "Unnamed device".
   `422 validation` with the field `device.id`. A token with no `device` belongs to no computer (see
   [Check-Outs and Devices](#check-outs-and-devices)).
 
+## Handing a Device's Sign-In to a Web View
+
+A client with a device token can open a page of the server under `/helper/` in a web view of its own. The page
+mustn't see the token, so the client hands its sign-in over with a one-time code instead:
+
+1. **It asks for a code** with `POST /auth/handover` and its token. The answer is `201`, `no-store`:
+
+   ```json
+   { "code": "hd_handover_…", "expiresIn": 60 }
+   ```
+
+2. **The web view loads** `/api/v1/auth/handover/<code>?to=/helper/save` as a page. A code that works opens a web
+   session for the token's person, gives the web view its cookie, and answers `302` to `to`, with `no-store` and
+   `Referrer-Policy: no-referrer`. `to` must be a path under `/helper/`; any other, or none, lands on
+   `/helper/save`.
+
+- **A code works once,** within 60 seconds, while its token still works and its person may sign in. Anything else is
+  a `410` page of plain text that says only that the link has expired.
+- **Only a device token asks for a code.** The web session, and a session a code opened, are `403 token-only`. A
+  token may ask 10 times a minute; past that it's `429 too-many-attempts`.
+- **The session is the device's.** The account's history records the sign-in with the token's name, and the Admin
+  app's **Signed In** lists it as that device's session. Revoking the token, by any route, closes it.
+
+### What a Handed-Over Session May Do
+
+A handed-over session may do anything its device token can do, and nothing more, so a stolen token can't use it to
+reach what tokens are refused:
+
+- **It's the token's caller.** Every API route answers it as it would answer the token: `GET /auth/tokens` marks the
+  token `current`, its check-outs are held on the token's device, and `DELETE /auth/tokens/current` revokes the
+  token, which closes the session.
+- **What a token is refused, it's refused.** The [Admin app's routes](#the-admin-apps-routes),
+  [`POST /me/password`](#changing-your-own-password) and [the sign-in page's routes](#the-sign-in-pages-routes) are
+  `403 web-session-only`.
+- **It may end itself** with `DELETE /session`, as a web page signs out, though a token is refused there.
+- **The web session's rule still binds it,** as it binds any cookie session (see [Two Ways In](#two-ways-in)), since
+  it is a cookie a page could be tricked into sending.
+- **Its token is read again at every request.** Once it no longer works, as when it passes its idle limit, the
+  session is closed and the request is `401 unauthenticated`.
+- **The apps don't take it.** To the User app at `/app/`, the Admin app at `/admin/`, the sign-in page and the
+  Classic Interface's old links it's no session: a page goes to the sign-in page, and the sign-in page is shown, as
+  to someone signed out.
+
 ## Errors
 
 Errors are RFC 9457 problems, sent as `application/problem+json`:
@@ -247,8 +291,8 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 401 | `sign-in-failed` | A wrong username or password, or an account that can't sign in |
 | 401 | `password-expired` | The password has to be changed in the web page first |
 | 403 | `forbidden` | You can see the object, but may not do this to it. A folder move's and a document or folder copy's add `cause`, which says which permission was missing |
-| 403 | `token-only` | `DELETE /auth/tokens/current` on the web session, which has no token |
-| 403 | `web-session-only` | `DELETE /session` with a token, which signs out with `DELETE /auth/tokens/current`; a token on an `/admin` route (see [The Admin App's Routes](#the-admin-apps-routes)) |
+| 403 | `token-only` | `DELETE /auth/tokens/current` on the web session, which has no token; `POST /auth/handover` on any web session |
+| 403 | `web-session-only` | `DELETE /session` with a token, which signs out with `DELETE /auth/tokens/current`; a token, or a session a client handed over, on an `/admin` route (see [The Admin App's Routes](#the-admin-apps-routes)), at `POST /me/password` or on the sign-in page's routes |
 | 403 | `admins-only` | Only an administrator may do this: a folder directly in a matter's workspace, search folders included, or anything in the Templates Store, to rename, move or delete, or a move or copy into a matter's top level; `GET /trash` with `view=everyone` or `view=removed`; an `/admin` route |
 | 403 | `items-not-allowed` | A folder delete or move that needs a permission on something inside that you lack, hidden or not. The detail names nothing |
 | 403 | `web-session-refused` | A same-origin request on the web session that breaks one of its rules, such as a change without `X-Healdan-Client: web` (see [Two Ways In](#two-ways-in)). Signing in again doesn't mend it |
@@ -1306,8 +1350,9 @@ X-Healdan-Client: web
 {"currentPassword": "…", "newPassword": "…"}
 ```
 
-It works only from Healdan's own pages, on the web session (see [Two Ways In](#two-ways-in)): with a device token
-it's `403 web-session-only`, so a stolen token can't take the account over. The answer is `204`. Then:
+It works only from Healdan's own pages, on the web session (see [Two Ways In](#two-ways-in)): with a device token,
+or from a session a client handed over, it's `403 web-session-only`, so a stolen token can't take the account
+over. The answer is `204`. Then:
 
 - **Every device token of the account is revoked,** so the Healdan Helper and other clients ask for the new
   password, and the account's other open sessions on the server are closed. The page that changed it stays
@@ -1332,8 +1377,10 @@ Healdan's own sign-in page, at `/signin/` (see [The Web App](../the-web-app/#the
 routes, all public and JSON, which `openapi.yaml` describes under the tag Sign-in. They're for that page alone. Each
 takes the web session's rule for a change (`Sec-Fetch-Site: same-origin`, an `Origin` that's the server's own,
 `X-Healdan-Client: web`: see [Two Ways In](#two-ways-in)) and answers `403 web-session-refused` when it's broken, so
-another site's page can't sign a browser in. A request with a Bearer header is `403 web-session-only`. A client with a
-device token uses `POST /auth/tokens` instead.
+another site's page can't sign a browser in. A request with a Bearer header is `403 web-session-only`, and so is one
+from a session a client handed over (see
+[What a Handed-Over Session May Do](#what-a-handed-over-session-may-do)). A client with a device token uses
+`POST /auth/tokens` instead.
 
 | Route | Body | Answers |
 |---|---|---|
@@ -1466,7 +1513,8 @@ The routes under `/api/v1/admin` are the [Admin app's](../the-web-app/#the-admin
 against it, as they check the others against `openapi.yaml`.
 
 - **Only the browser's web session signs in there.** A device token is `403 web-session-only`, so a stolen token
-  can't administer anything. No session is `401 unauthenticated`.
+  can't administer anything, and so is a session a client handed over, which may do only what its token may. No
+  session is `401 unauthenticated`.
 - **Only members of the `admin` group get in.** Anyone else is `403 admins-only`, asked again at every request, so
   someone taken out of `admin` is refused at their next one.
 

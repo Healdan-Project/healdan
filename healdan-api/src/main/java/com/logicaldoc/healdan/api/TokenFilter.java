@@ -23,6 +23,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.signin.ProviderRecheck;
 import com.logicaldoc.healdan.token.ApiToken;
 import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.token.HealdanTokenAuthenticator;
 import com.logicaldoc.healdan.token.TokenRefusedException;
 
@@ -47,7 +48,9 @@ import jakarta.ws.rs.core.Response;
  * such as the Basic credentials a browser sends to a proxy in front), from the
  * browser's CE web session, for Healdan's own pages, on
  * {@link WebSessionRoute}'s rule (M6 spec section 8.1). There the caller has
- * no token.</li>
+ * no token, unless a handover code opened the session (the helper's Save page
+ * spec, section 7.1a): then the caller is that session's device token, so it
+ * may do only what the token may.</li>
  * </ul>
  * Nothing else signs a request in: no {@code sid} parameter or header, no
  * {@code ldoc-sid} cookie, no Basic and no {@code X-API-KEY} (section 5.1).
@@ -153,7 +156,8 @@ public class TokenFilter implements ContainerRequestFilter {
 	 * Bearer challenge. A same-origin one that breaks the rule is
 	 * {@code 403 web-session-refused}, so the page doesn't take it for a
 	 * sign-out, and one with no open session is {@code 401} without a
-	 * challenge.
+	 * challenge. A handed-over session whose token no longer works is closed
+	 * and answered as one with no open session.
 	 */
 	private void webSession(ContainerRequestContext requestContext) {
 		if (!WebSessionRoute.sameOrigin(servletRequest)) {
@@ -174,8 +178,21 @@ public class TokenFilter implements ContainerRequestFilter {
 			return;
 		}
 
+		// A handover code's session may do only what its device token may (the helper's Save page spec, section
+		// 7.1a), so the token is its caller's, read afresh: one that no longer works, as by its idle limit, ends it
+		ApiToken token = null;
+		if (Handovers.handedOver(session)) {
+			Date now = new Date();
+			token = ApiTokens.tokenOf(session).flatMap(id -> ApiTokens.get().usableById(id, now)).orElse(null);
+			if (token == null) {
+				SessionManager.get().kill(session.getSid());
+				requestContext.abortWith(webRefused(SIGNED_OUT));
+				return;
+			}
+		}
+
 		SessionManager.get().renew(session.getSid());
-		signIn(user, session, null);
+		signIn(user, session, token);
 	}
 
 	/**
@@ -183,7 +200,8 @@ public class TokenFilter implements ContainerRequestFilter {
 	 * with its CE session in {@link SecurityContextHolder}, for the length of
 	 * the request.
 	 *
-	 * @param token the device token, or null on the web-session route
+	 * @param token the device token, or null on the web-session route but for
+	 *        a handed-over session
 	 */
 	private static void signIn(User user, Session session, ApiToken token) {
 		Caller.set(new Caller(user, session, token));

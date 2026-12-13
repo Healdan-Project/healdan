@@ -36,6 +36,8 @@ import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.web.OldLink;
 import com.logicaldoc.util.spring.Context;
@@ -100,6 +102,19 @@ public class OldLinkFilterTest extends AbstractHealdanTestCase {
 	private MockHttpSession signIn(User user) throws Exception {
 		Session session = SessionManager.get().newSession(user.getUsername(), HealdanFixtures.PASSWORD,
 				new Client("web", "127.0.0.1", "localhost"));
+		MockHttpSession http = new MockHttpSession(servletContext);
+		http.setAttribute(SessionManager.PARAM_SID, session.getSid());
+		return http;
+	}
+
+	/**
+	 * @return an HTTP session holding the CE session a handover code of the user's new device token opened, as the
+	 *         helper's web view holds it (the helper's Save page spec, section 7.1a)
+	 */
+	private MockHttpSession handOver(User user) throws Exception {
+		Handovers handovers = Handovers.get();
+		Session session = handovers.redeem(handovers.issue(ApiTokens.get().issue(user, "Invented Laptop", null).row()),
+				new Client("helper", "127.0.0.1", "localhost")).orElseThrow();
 		MockHttpSession http = new MockHttpSession(servletContext);
 		http.setAttribute(SessionManager.PARAM_SID, session.getSid());
 		return http;
@@ -247,6 +262,16 @@ public class OldLinkFilterTest extends AbstractHealdanTestCase {
 			assertEquals("/login.jsp?folderId=7", follow("/display/folderId/7", session));
 			assertEquals("/login.jsp?folderId=7", follow("/frontend.jsp?folderId=7", session));
 		}
+	}
+
+	// A session the helper handed over is no web session here: the link goes to sign in, as when signed out (the
+	// helper's Save page spec, section 7.1a)
+	@Test
+	public void testHandedOverSessionGoesToSignIn() throws Exception {
+		MockHttpSession http = handOver(clerk);
+		assertEquals("/login.jsp?docId=" + doc.getId(), follow("/display/docId/" + doc.getId(), http));
+		assertEquals("/login.jsp?folderId=" + documents.getId(),
+				follow("/display?folderId=" + documents.getId(), http));
 	}
 
 	// CE answers these as before

@@ -77,13 +77,14 @@ public class AdminAppServlet extends BuiltAppServlet {
 
 	/**
 	 * The person the web session belongs to, as the API's web-session route finds them, and whether they're an
-	 * administrator, asked afresh: nothing is kept between requests. A check that fails lets nobody in, and asks them
-	 * to try again.
+	 * administrator, asked afresh: nothing is kept between requests. A session a handover code opened is none here, as
+	 * its device token can't administer (the helper's Save page spec, section 7.1a). A check that fails lets nobody
+	 * in, and asks them to try again.
 	 */
 	@Override
 	Access access(HttpServletRequest request) {
 		try {
-			Optional<User> user = WebSessionRoute.session(request).map(WebSessionRoute::user);
+			Optional<User> user = WebSessionRoute.pageSession(request).map(WebSessionRoute::user);
 			if (user.isEmpty())
 				return Access.SIGN_IN;
 			return isAdmin(user.get()) ? Access.OPEN : Access.REFUSED;
