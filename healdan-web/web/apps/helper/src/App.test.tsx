@@ -12,10 +12,11 @@ function draw(path: string) {
 }
 
 describe('The helper pages', () => {
-  it('draw Save to Healdan at /helper/save', () => {
+  it('draw Save to Healdan at /helper/save, which opens on Recent Folders', async () => {
     for (const path of ['/helper/save', '/helper/save/']) {
       const { unmount } = draw(path)
-      expect(screen.getByRole('heading', { name: 'Save to Healdan' })).toBeTruthy()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
       unmount()
     }
   })
@@ -24,7 +25,7 @@ describe('The helper pages', () => {
     for (const path of ['/helper/', '/helper/open', '/helper/save/more']) {
       const { unmount } = draw(path)
       expect(screen.getByText("Not found, or you can't see it.")).toBeTruthy()
-      expect(screen.queryByRole('heading', { name: 'Save to Healdan' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
       unmount()
     }
   })

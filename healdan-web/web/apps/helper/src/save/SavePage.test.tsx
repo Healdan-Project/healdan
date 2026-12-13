@@ -1,0 +1,284 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient, createSignedOut, MessagesProvider, ServicesProvider } from '@healdan/shell'
+import { describe, expect, it, vi } from 'vitest'
+import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
+import type { PageMessage, SaveRequest } from '../bridge'
+import { problemLookup } from '../strings'
+import { documents, drafts, fakeApi, folder, letter, page, problem, type Routes } from '../test/fakeApi'
+import { SavePage } from './SavePage'
+
+const REQUEST: SaveRequest = { app: 'LibreOffice', name: 'Engagement letter', formats: ['odt', 'docx'], defaultFormat: 'odt', docNumber: null }
+
+function draw(request: Partial<SaveRequest> = {}, routes: Routes = {}) {
+  const signedOut = createSignedOut()
+  const api = fakeApi(routes, signedOut.mark)
+  const send = vi.fn<(message: PageMessage) => void>()
+  render(
+    <ServicesProvider api={api} signedOut={signedOut}>
+      <QueryClientProvider client={createQueryClient({ retry: false })}>
+        <MessagesProvider lookup={problemLookup}>
+          <SavePage bridge={{ request: Promise.resolve({ ...REQUEST, ...request }), send }} />
+        </MessagesProvider>
+      </QueryClientProvider>
+    </ServicesProvider>,
+  )
+  return { api, send }
+}
+
+// The list, which shows Loading… in its place while a place's contents come
+const contents = () => screen.findByRole('grid')
+const row = async (name: RegExp | string) => within(await contents()).findByRole('row', { name })
+const saveButton = () => screen.getByRole('button', { name: 'Save' })
+const foot = () => screen.getByRole('contentinfo')
+
+/** Opens Documents from Recent Folders, as a double-click does */
+async function openDocuments() {
+  fireEvent.doubleClick(await row(/Documents/))
+  await screen.findByRole('heading', { level: 1, name: 'Documents' })
+  await row(/Drafts/)
+}
+
+async function selectDrafts() {
+  await openDocuments()
+  fireEvent.click(await row(/Drafts/))
+  await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+}
+
+describe('Save to Healdan', () => {
+  it('opens on Recent Folders, with the name ready to type over, the format chosen and Save off', async () => {
+    draw()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })).toBeTruthy()
+    expect(await row(/Documents/)).toBeTruthy()
+
+    // The left pane picks places: no Trash, no Checked Out to Me, no Recent Documents
+    const pane = screen.getByRole('navigation', { name: 'Navigation' })
+    expect(within(pane).queryByText('Trash')).toBeNull()
+    expect(within(pane).queryByText('Checked Out to Me')).toBeNull()
+    expect(within(pane).getByRole('button', { name: 'Folders' })).toBeTruthy()
+
+    const name = screen.getByRole('textbox', { name: /Name/ }) as HTMLInputElement
+    expect(name.value).toBe('Engagement letter')
+    await waitFor(() => expect(document.activeElement).toBe(name))
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, 'Engagement letter'.length])
+
+    const format = screen.getByRole('combobox', { name: 'File Format' }) as HTMLSelectElement
+    expect(format.value).toBe('odt')
+    expect(format.selectedOptions[0]!.textContent).toBe('OpenDocument Text (.odt)')
+
+    expect(saveButton().getAttribute('disabled')).not.toBeNull()
+    expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
+  })
+
+  it("lists a folder's contents, documents greyed and never selected, and saves into the folder selected", async () => {
+    draw()
+    await openDocuments()
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+    const document = await row(/Letter to Jane Smith/)
+    expect(document.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(document)
+    expect(document.getAttribute('aria-selected')).toBeNull()
+    // The folder shown is the target until another is selected
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+
+    fireEvent.click(await row(/Drafts/))
+    expect((await row(/Drafts/)).getAttribute('aria-selected')).toBe('true')
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+  })
+
+  it('marks a required field Save finds empty and sends nothing, then sends the save with only what was filled in', async () => {
+    const { send } = draw()
+    await selectDrafts()
+    const type = (await screen.findByRole('combobox', { name: /Document Type/ })) as HTMLSelectElement
+    // Client and Matter are the matter's, read-only
+    expect(screen.getByText('1 – Smoke Client')).toBeTruthy()
+    expect(screen.getByText('1.1 – Smoke Matter', { selector: 'dd' })).toBeTruthy()
+
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    await userEvent.click(saveButton())
+    expect(type.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('This needs a value.')).toBeTruthy()
+    expect(send).not.toHaveBeenCalled()
+
+    fireEvent.change(type, { target: { value: 'Correspondence' } })
+    expect(type.getAttribute('aria-invalid')).toBeNull()
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence' } }]])
+  })
+
+  it('saves in the format chosen, under the name typed, without an offered extension', async () => {
+    const { send } = draw()
+    await selectDrafts()
+    fireEvent.change(await screen.findByRole('combobox', { name: /Document Type/ }), { target: { value: 'Memo' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'File Format' }), { target: { value: 'docx' } })
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    await userEvent.clear(name)
+    await userEvent.type(name, ' Lease.docx ')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Lease', format: 'docx', properties: { documentType: 'Memo' } }]])
+  })
+
+  it('keeps Save off for a name that is an offered extension alone, or spaces', async () => {
+    draw()
+    await selectDrafts()
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    for (const typed of ['.docx', '   ']) {
+      await userEvent.clear(name)
+      await userEvent.type(name, typed)
+      expect(saveButton().getAttribute('disabled')).not.toBeNull()
+      expect(within(foot()).getByText('Give the document a name.')).toBeTruthy()
+    }
+  })
+
+  it('answers Save to Local Computer, Cancel and Esc, and then ends its session', async () => {
+    const fetch = vi.mocked(globalThis.fetch)
+    for (const [press, message] of [
+      [() => userEvent.click(screen.getByRole('button', { name: 'Save to Local Computer…' })), { type: 'local' }],
+      [() => userEvent.click(screen.getByRole('button', { name: 'Cancel' })), { type: 'cancel' }],
+      [() => userEvent.keyboard('{Escape}'), { type: 'cancel' }],
+    ] as const) {
+      fetch.mockClear()
+      const { send } = draw()
+      await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+      expect(fetch).not.toHaveBeenCalled()
+      await press()
+      expect(send.mock.calls).toEqual([[message]])
+      expect(fetch.mock.calls).toEqual([['/api/v1/session', { method: 'DELETE', credentials: 'same-origin', keepalive: true, headers: { 'X-Healdan-Client': 'web' } }]])
+      cleanup()
+    }
+  })
+
+  it('ends its session when the page goes, once', async () => {
+    const fetch = vi.mocked(globalThis.fetch)
+    draw()
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new Event('pagehide'))
+    expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/session')).toHaveLength(1)
+  })
+
+  it('makes a new folder in the folder shown, lists it and selects it', async () => {
+    let made = false
+    const briefs = folder([...documents.path, { id: 113, name: 'Briefs', kind: 'folder' }])
+    const { api } = draw({}, {
+      'POST /v1/folders': () => {
+        made = true
+        return briefs
+      },
+      'GET /v1/folders/111/children': () => page(made ? [briefs, drafts, letter] : [drafts, letter]),
+    })
+    await openDocuments()
+    await userEvent.click(screen.getByRole('button', { name: 'New Folder' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name of the New Folder' }), 'Briefs{Enter}')
+    await waitFor(async () => expect((await row(/Briefs/)).getAttribute('aria-selected')).toBe('true'))
+    expect(api.callsTo('POST /v1/folders').map((call) => call.body)).toEqual([{ parentId: documents.id, name: 'Briefs' }])
+    expect(within(foot()).getByText('Saves into Briefs')).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Name of the New Folder' })).toBeNull()
+  })
+
+  it("says why a new folder wasn't made, and selects nothing", async () => {
+    draw({}, { 'POST /v1/folders': problem(403, 'forbidden') })
+    await openDocuments()
+    await userEvent.click(screen.getByRole('button', { name: 'New Folder' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name of the New Folder' }), 'Briefs{Enter}')
+    expect(await screen.findByText("You don't have permission to do that.")).toBeTruthy()
+    expect(within(await contents()).queryAllByRole('row').filter((one) => one.getAttribute('aria-selected') === 'true')).toEqual([])
+    expect(within(foot()).getByText('Saves into Documents')).toBeTruthy()
+  })
+
+  it('stars the folder shown, and takes the star off', async () => {
+    let starred = false
+    const favorite = { id: 901, type: 'folder', name: 'Documents', item: documents }
+    const { api } = draw({}, {
+      'POST /v1/me/favorites': () => {
+        starred = true
+        return favorite
+      },
+      'DELETE /v1/me/favorites/*': () => {
+        starred = false
+        return undefined
+      },
+      'GET /v1/me/favorites': () => page(starred ? [favorite] : []),
+    })
+    await openDocuments()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to Favorites' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove from Favorites' }))
+    await screen.findByRole('button', { name: 'Add to Favorites' })
+    expect(api.calls.filter((call) => call.path.startsWith('/v1/me/favorites') && call.method !== 'GET').map((call) => `${call.method} ${call.path}`)).toEqual([
+      'POST /v1/me/favorites',
+      'DELETE /v1/me/favorites/901',
+    ])
+    expect(api.callsTo('POST /v1/me/favorites')[0]!.body).toEqual({ folderId: documents.id })
+  })
+
+  it("says LibreOffice offered no formats, in place of the list, and won't save", async () => {
+    draw({ formats: [], defaultFormat: null })
+    await openDocuments()
+    fireEvent.click(await row(/Drafts/))
+    expect(within(foot()).getByText("LibreOffice didn't say which formats it can save in.")).toBeTruthy()
+    expect(screen.getAllByText("LibreOffice didn't say which formats it can save in.").length).toBeGreaterThan(0)
+    expect(screen.queryByRole('combobox', { name: 'File Format' })).toBeNull()
+    expect(saveButton().getAttribute('disabled')).not.toBeNull()
+  })
+
+  it("opens Save as New Document on the original's folder, with its properties and its name", async () => {
+    const { send } = draw({ docNumber: 12, name: 'Letter to Jane Smith #12 v1.0' })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+    const name = screen.getByRole('textbox', { name: /Name/ }) as HTMLInputElement
+    expect(name.value).toBe('Letter to Jane Smith')
+    const type = (await screen.findByRole('combobox', { name: /Document Type/ })) as HTMLSelectElement
+    expect(type.value).toBe('Memo')
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: documents.id, name: 'Letter to Jane Smith', format: 'odt', properties: { documentType: 'Memo' } }]])
+  })
+
+  it('says the helper is no longer signed in once a call answers 401, keeps Save off, and still cancels', async () => {
+    const { send } = draw({}, { 'GET /v1/folders/111/children': problem(401, 'unauthenticated') })
+    fireEvent.doubleClick(await row(/Documents/))
+    expect(await screen.findByText('Healdan Helper is no longer signed in. Close this window and save again.')).toBeTruthy()
+    expect(saveButton().getAttribute('disabled')).not.toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+  })
+
+  it('searches in the scope chosen, and opens a matter found to its folders', async () => {
+    const { api } = draw()
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search In' }), { target: { value: 'matters' } })
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'smoke{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Matters matching “smoke”' })).toBeTruthy()
+    expect(api.callsTo('GET /v1/search')[0]!.query).toMatchObject({ scope: 'matters', q: 'smoke', zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    fireEvent.doubleClick(await row(/1\.1 – Smoke Matter/))
+    expect(await screen.findByRole('heading', { level: 1, name: '1.1 – Smoke Matter' })).toBeTruthy()
+    expect(await row(/Documents/)).toBeTruthy()
+    // The matter's own folder takes no documents
+    expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
+  })
+
+  it('opens a folder from the keyboard, and goes back and up', async () => {
+    draw()
+    const first = await row(/Documents/)
+    first.focus()
+    fireEvent.keyDown(first, { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    fireEvent.keyDown(await row(/Drafts/), { key: 'Enter' })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Drafts' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Up' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Drafts' })).toBeTruthy()
+  })
+
+  it('has no accessibility violations', async () => {
+    draw()
+    await selectDrafts()
+    await screen.findByRole('combobox', { name: /Document Type/ })
+    await expectNoPageAxeViolations(document, 'Healdan Helper')
+  })
+})

@@ -4,9 +4,64 @@
 import type { PluralForms } from '@healdan/ui'
 
 // The helper's pages' own strings, over @healdan/ui's shared catalogue, so the other apps never download them. US
-// English; labels in Title Case. Every key starts helper.
+// English; labels in Title Case. Every key starts helper. A string the helper's native Save window already has keeps
+// its wording (the helper's Save page spec, section 6.2).
 export const helperEnUS = {
-  'helper.save.title': 'Save to Healdan',
+  // Why Save is off, or where it saves, at the window's foot
+  'helper.save.signedOut': 'Healdan Helper is no longer signed in. Close this window and save again.',
+  'helper.save.noFormats': "LibreOffice didn't say which formats it can save in.",
+  'helper.save.chooseFolder': 'Choose a folder to file the document in.',
+  'helper.save.noName': 'Give the document a name.',
+  'helper.save.into': 'Saves into {name}',
+  'helper.save.save': 'Save',
+  'helper.save.cancel': 'Cancel',
+  'helper.save.local': 'Save to Local Computer…',
+  'helper.save.loading': 'Loading…',
+  // The top bar
+  'helper.nav.back': 'Back',
+  'helper.nav.forward': 'Forward',
+  'helper.nav.up': 'Up',
+  'helper.search.scope': 'Search In',
+  'helper.search.label': 'Search',
+  'helper.search.placeholder': 'Search {scope}',
+  'helper.search.within': 'Search {scope} within {name}',
+  'helper.scope.folders': 'Folders',
+  'helper.scope.documents': 'Documents',
+  'helper.scope.matters': '{matters}',
+  'helper.scope.clients': 'Clients',
+  // The middle: the place shown and what it holds
+  'helper.search.heading': '{scope} matching “{words}”',
+  'helper.search.none': 'Nothing found.',
+  'helper.recent.folders': 'Recent Folders',
+  'helper.recent.clients': 'Recent Clients',
+  'helper.contents.label': 'Contents of {name}',
+  'helper.contents.empty': 'Nothing here yet.',
+  'helper.contents.title': 'Title',
+  'helper.contents.docNumber': 'Doc #',
+  'helper.contents.version': 'Version',
+  'helper.contents.edited': 'Edited',
+  'helper.star.add': 'Add to Favorites',
+  'helper.star.remove': 'Remove from Favorites',
+  'helper.newFolder.button': 'New Folder',
+  'helper.newFolder.name': 'Name of the New Folder',
+  'helper.newFolder.create': 'Create',
+  'helper.newFolder.cancel': 'Cancel',
+  // The right: the new document's properties
+  'helper.form.heading': 'New Document Properties',
+  'helper.form.name': 'Name',
+  'helper.form.format': 'File Format',
+  'helper.form.none': 'None',
+  'helper.form.required': 'This needs a value.',
+  'helper.form.notNumber': "That isn't the right kind of value.",
+  // A format's name, as the native window's File Format names it: "OpenDocument Text (.odt)"
+  'helper.format.label': '{name} ({ext})',
+  'helper.format.odt': 'OpenDocument Text',
+  'helper.format.docx': 'Word Document',
+  'helper.format.ods': 'OpenDocument Spreadsheet',
+  'helper.format.xlsx': 'Excel Workbook',
+  'helper.format.odp': 'OpenDocument Presentation',
+  'helper.format.pptx': 'PowerPoint Presentation',
+  'helper.format.odg': 'OpenDocument Drawing',
 } as const satisfies Record<`helper.${string}`, string>
 
 export const helperPlurals = {} as const satisfies Record<`helper.${string}`, PluralForms>

@@ -4,6 +4,7 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { ApiError, type Api } from '@healdan/api'
 import { MessagesProvider, RouteError, ServicesProvider, type SignedOutState } from '@healdan/shell'
+import { ToastRegion } from '@healdan/ui'
 import { SavePage } from './save/SavePage'
 import { problemLookup } from './strings'
 
@@ -32,6 +33,8 @@ export function App({ api, queryClient, signedOut, path = window.location.pathna
       <QueryClientProvider client={queryClient}>
         <MessagesProvider lookup={problemLookup}>
           {SAVE.test(path) ? <SavePage /> : <RouteError error={NOT_FOUND} reset={() => window.location.reload()} />}
+          {/* What a shared part says in passing, such as a star that couldn't be changed */}
+          <ToastRegion />
         </MessagesProvider>
       </QueryClientProvider>
     </ServicesProvider>

@@ -1,0 +1,223 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The Save page fills the window (the helper's Save page spec, section 6.2): the top bar across, then 220 pixels of
+   places, the middle and 290 pixels of the new document's properties, then the foot across. Its classes start with
+   `save`, so none is a shared part's name (tests build CSS Modules with plain class names). */
+.savePage {
+  --left-width: 220px;
+  display: grid;
+  grid-template-rows: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 220px minmax(0, 1fr) 290px;
+  height: 100vh;
+}
+
+/* The top bar, and the foot, go across */
+.savePage > :first-child,
+.saveFoot {
+  grid-column: 1 / -1;
+}
+
+.savePane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.savePane > nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.saveMiddle {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--hd-space-4) var(--hd-space-5);
+}
+
+.saveForm {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--hd-space-4) var(--hd-space-5);
+  border-inline-start: 1px solid var(--hd-line);
+}
+
+.saveForm h2 {
+  margin: 0 0 var(--hd-space-4);
+  font-size: var(--hd-font-size);
+  font-weight: var(--hd-weight-bold);
+}
+
+.saveFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
+.saveFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-5);
+  padding: var(--hd-space-3) var(--hd-space-5);
+  border-top: 1px solid var(--hd-line);
+}
+
+/* Where it saves, or why it can't: between Save to Local Computer… and the buttons */
+.saveLine {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Back, Forward and Up and the search, in the space the top bar gives its search */
+.saveTools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--hd-space-4);
+  min-width: 0;
+}
+
+/* On the bar's blue, as the bar's own controls are (TopBar.module.css) */
+.saveNav {
+  display: flex;
+  align-items: center;
+  color: var(--hd-on-topbar);
+  --hd-text: var(--hd-on-topbar);
+  --hd-hover: var(--hd-topbar-hover);
+  --hd-hover-edge: var(--hd-topbar-hover-edge);
+}
+
+/* The scope and the box are one control: one edge, a rule between, as the User app's search */
+.saveSearch {
+  display: flex;
+  flex: 1;
+  max-width: 560px;
+  height: 34px;
+  border: 1px solid var(--hd-topbar-field-line);
+  border-radius: var(--hd-radius-large);
+  background: var(--hd-field);
+}
+
+.saveSearch select {
+  padding: 0 var(--hd-space-3);
+  border: 0;
+  border-inline-end: 1px solid var(--hd-field-line);
+  border-radius: var(--hd-radius-large) 0 0 var(--hd-radius-large);
+  background: var(--hd-sidebar);
+  color: var(--hd-text);
+  font: inherit;
+  font-weight: var(--hd-weight-medium);
+}
+
+.saveSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--hd-space-4);
+  border: 0;
+  border-radius: 0 var(--hd-radius-large) var(--hd-radius-large) 0;
+  background: transparent;
+  color: var(--hd-text);
+  font: inherit;
+}
+
+.saveSearch select:focus-visible,
+.saveSearch input:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: var(--hd-focus-offset);
+  box-shadow: 0 0 0 5px var(--hd-focus-ring);
+}
+
+/* The place's name, its star, and New Folder at the end */
+.saveHead {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+  margin-bottom: var(--hd-space-3);
+}
+
+.saveHead h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--hd-font-size-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saveHeadEnd {
+  margin-inline-start: auto;
+}
+
+.saveNewFolder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  margin-bottom: var(--hd-space-4);
+}
+
+.saveTable {
+  margin-top: var(--hd-space-2);
+}
+
+.saveRow,
+.saveDocumentRow {
+  cursor: default;
+}
+
+.saveRow:hover {
+  background: var(--hd-hover);
+}
+
+.saveRow[aria-selected='true'] {
+  background: var(--hd-current);
+  color: var(--hd-current-text);
+}
+
+/* A document shows what the place holds, and can't be chosen */
+.saveDocumentRow {
+  color: var(--hd-text-muted);
+}
+
+.saveRow:focus-visible,
+.saveDocumentRow:focus-visible {
+  outline: var(--hd-focus-outline);
+  outline-offset: calc(-1 * var(--hd-focus-offset) - 2px);
+}
+
+.saveTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-3);
+}
+
+.saveNumber {
+  text-align: end;
+}
+
+.saveMuted {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.saveNote {
+  margin: 0;
+  color: var(--hd-text-secondary);
+}
+
+/* Client and Matter, which the matter gives and nothing here changes */
+.saveReadOnly {
+  display: grid;
+  gap: var(--hd-space-1);
+  margin: 0;
+}
+
+.saveReadOnly dt {
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.saveReadOnly dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
