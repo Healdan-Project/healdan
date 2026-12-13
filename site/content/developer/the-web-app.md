@@ -3,8 +3,9 @@ title: The Web App
 weight: 10
 ---
 
-The User app is Healdan's browser app, served at `/app/`, the Admin app is the administrators' own, at `/admin/`, and
-Healdan's sign-in page is a third, small app at `/signin/`.
+The User app is Healdan's browser app, served at `/app/`, the Admin app is the administrators' own, at `/admin/`,
+Healdan's sign-in page is a third, small app at `/signin/`, and the helper's pages, which the Healdan Helper opens in a
+window of its own, are a fourth, at `/helper/`.
 This page is for working on them: how their source is laid out, how to run them against a local stack, how to add a
 view, and the rules their code keeps. To build them and run their tests, see
 [Building from Source](../building-from-source/#the-web-apps) and [Tests](../tests/#the-web-apps-tests). How the
@@ -23,13 +24,14 @@ Router and TanStack Query do the work, and every package version in `package.jso
 | `apps/user` | the User app: what its frame holds (its search, its left pane's own parts), its router and its views |
 | `apps/admin` | `@healdan/admin`, the Admin app (see [The Admin App](#the-admin-app)) |
 | `apps/signin` | `@healdan/signin`, the sign-in page (see [The Sign-In Page](#the-sign-in-page)) |
+| `apps/helper` | `@healdan/helper`, the helper's pages (see [The Helper's Pages](#the-helpers-pages)) |
 | `scripts` | the build's checks, with their own tests, run by Node's test runner |
 | `e2e` | the browser tests ([Tests](../tests/#the-web-apps-tests)) |
 
 Each app is a TypeScript program of its own: `npm run typecheck` runs `tsc -p .` over the packages, then
-`tsc -p apps/user`, `tsc -p apps/admin` and `tsc -p apps/signin`, as each app registers its own router with TanStack
-Router, which one program can't hold twice. `npm run build` builds the three apps, into `apps/user/dist/`,
-`apps/admin/dist/` and `apps/signin/dist/`.
+`tsc -p apps/user`, `tsc -p apps/admin`, `tsc -p apps/signin` and `tsc -p apps/helper`, as each app registers its own
+router with TanStack Router, which one program can't hold twice. `npm run build` builds the four apps, into
+`apps/user/dist/`, `apps/admin/dist/`, `apps/signin/dist/` and `apps/helper/dist/`.
 
 ## Running It Against a Local Stack
 
@@ -153,6 +155,85 @@ and the link in a reset email. The design is
   read.
 - **An address that isn't secure** draws only `InsecureAddress`, with no form, as the apps do (see [A Secure Address
   Only](#a-secure-address-only)).
+
+## The Helper's Pages
+
+`apps/helper` (`@healdan/helper`) holds the pages of the server that the Healdan Helper opens in a web view of its own,
+in place of a window it draws itself. There is one so far, **Save to Healdan**, at `/helper/save`: where LibreOffice's
+new document is filed, and its properties. It's a trial, which the helper uses only when its hidden `savePage` setting
+is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`).
+
+- **Who is served.** `HelperPagesServlet` in `healdan-web` (`@WebServlet("/helper/*")`, on `BuiltAppServlet`) serves
+  the build from the jar's `healdan/app/helper` only to a session the helper handed over (see [Handing a Device's
+  Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)). Anyone else, a person signed in to the
+  User app included, gets a `401` of plain text, never the sign-in page: only the helper opens these pages, and it
+  signs the web view in first. A handed-over session whose device token no longer works, as by its idle limit, gets
+  the same `401`, and is closed, as the API closes it. The handed-over session may do only what the helper's device token may, so the page's
+  calls are the token's. The User app and the Admin app send it to the sign-in page, which is shown to it as to
+  someone signed out, and a sign-in there replaces it. Its policy is the User app's with `frame-src 'none'`,
+  `worker-src 'none'` and `frame-ancestors 'none'`.
+- **The page** is laid out as the helper's own Save window: the top bar with **Back**, **Forward**, **Up** and the
+  search, the left pane's places in `PlacesNav`'s `pick` mode (see [Places and Properties](#places-and-properties)),
+  what the place holds in the middle, **New Document Properties** on the right, built from the shell's properties
+  parts, and at the foot **Save to Local Computer…**, a line saying why **Save** is off or where it saves, **Cancel**
+  and **Save**. **Save** is off until the folder can take documents, its form has loaded, the document has a name the
+  helper files and every required property has a value. The name rule is the helper's: it refuses a save whose name,
+  once it has dropped an offered format's extension, is empty or an extension alone, holds `/`, `\` or a control
+  character, or is longer than 255 characters with the format's extension, and opens its native Save window instead,
+  which starts from the app's original request, losing the name and folder chosen on the page. The page checks the
+  same rule, so that this is rare, in the helper's own words (`apps/helper/src/save/target.ts`), so a change to it is
+  made in both.
+- **The bridge** (`src/bridge.ts`) is a few JSON messages, each with a `type`. The page sends with the web view's
+  `window.invokeCSharpAction`, and the helper calls `window.healdanHelper.receive(json)`:
+
+  | From | Message | Meaning |
+  |---|---|---|
+  | page | `{ "type": "ready", "version": 1 }` | The page has loaded and is listening |
+  | helper | `{ "type": "request", "app", "name", "formats", "defaultFormat", "docNumber" }` | The office app, the starting name, the formats it can save in, and for Save as New Document the original's doc # |
+  | page | `{ "type": "save", "folderId", "name", "format", "properties" }` | **Save**: the folder, the name as typed (trimmed; the helper drops an offered format's extension), the format chosen and the properties that differ from the folder's own |
+  | page | `{ "type": "local" }` | **Save to Local Computer…** |
+  | page | `{ "type": "cancel" }` | **Cancel**, or Esc, from the moment the page is drawn |
+
+  The page answers once: after `save`, `local` or `cancel` it sends nothing more, and ends its own session with
+  `DELETE /api/v1/session`, as the helper files with its token. The web view has to give the page
+  `invokeCSharpAction` before the page's script runs, or the page takes the plain-browser path below and the helper
+  never hears `ready`. The page sends `ready` as its script starts, before it waits for the firm's word for a matter,
+  but not at an address that isn't secure, where it can't work: there the helper, hearing nothing, opens its own window.
+- **In a plain browser** there's no `invokeCSharpAction`, so the page reads its request from the address's query
+  (`name`, `formats` apart by commas, and `app`, `defaultFormat` and `docNumber` if wanted) and keeps what it would
+  send in `window.healdanHelper.sent`. That's the path the browser spec, `e2e/helper-save.spec.ts`, and Vite's dev
+  server (`npm run dev` in `apps/helper`) take.
+- **What it doesn't do yet** that the helper's own Save window does: the search's jump to a doc # (`#1234`), the
+  window's more particular words for a folder that takes no documents, **Recent Clients** switching the search to
+  Clients, and Enter pressing **Save**.
+- **Its words** are a catalogue of its own, `apps/helper/src/strings/en-US.ts`, every key `helper.`, which keeps the
+  helper's own wording where its window has it. **Its build** is `npm run build`'s fourth output, which
+  `healdan-web/pom.xml`'s `copy-helper-app` copies into the jar, and `scripts/check-dist.mjs helper` fails on PDF.js
+  or the Admin app's code in it.
+
+### Opening the Save Page by Hand
+
+To see the page in a browser against a stack on your own machine, sign in as the helper would, with a device token
+and a handover code, then load the code's address within 60 seconds, in a private window or a browser that isn't
+signed in to Healdan: a browser that holds a web session of its own gets the `410` page, and the code stays unused.
+
+```bash
+BASE=http://127.0.0.1:8080
+TOKEN=$(curl -s -X POST "$BASE/api/v1/auth/tokens" -H 'Content-Type: application/json' \
+  -d '{"username": "pnair", "password": "…", "name": "Save page by hand"}' | jq -r .token)
+CODE=$(curl -s -X POST "$BASE/api/v1/auth/handover" -H "Authorization: Bearer $TOKEN" | jq -r .code)
+echo "$BASE/api/v1/auth/handover/$CODE?to=%2Fhelper%2Fsave%3Fname%3DLetter%26formats%3Dodt%252Cdocx"
+```
+
+Open the address it prints. The page asks for a name of `Letter` and offers `odt` and `docx`. `to` is encoded once
+for the address, and the comma between the formats twice (`%252C`), as `to` takes no comma: one lands on
+`/helper/save` with nothing in its query, where the page has no name and says LibreOffice offered no formats. Once you
+press **Save**, type `window.healdanHelper.sent` in the browser's console to see what the helper would get. Revoke the token
+when you're done, which closes the page's session too:
+
+```bash
+curl -s -X DELETE "$BASE/api/v1/auth/tokens/current" -H "Authorization: Bearer $TOKEN"
+```
 
 ## The Admin App
 

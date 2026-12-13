@@ -95,6 +95,17 @@ export function authorized(token: string) {
 }
 
 /**
+ * Signs `page` in as the Healdan Helper signs its web view in (the helper's Save page spec, section 7.1): a one-time code
+ * for the device token (`POST /auth/handover`), then the code redeemed as a page load, which lands on `to`, a path under
+ * `/helper/`. The page's session is then the token's, and revoking the token ends it.
+ */
+export async function handOver(page: Page, api: APIRequestContext, token: string, to: string): Promise<void> {
+  const handover = await call<{ code: string }>(api.post('/api/v1/auth/handover', authorized(token)), 'a handover code')
+  // A top-level page load, as the web view's, so the browser sends Sec-Fetch-Site: none, which the redeem takes
+  await page.goto(`/api/v1/auth/handover/${encodeURIComponent(handover.code)}?to=${encodeURIComponent(to)}`)
+}
+
+/**
  * Files a document and gives its doc #. `properties`, by name, are values for its properties (the filing's `properties`): a
  * value it would inherit inherits, any other becomes its own.
  */

@@ -13,6 +13,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import javax.sql.DataSource;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -24,6 +25,8 @@ import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
 import com.logicaldoc.core.security.Permission;
+import com.logicaldoc.core.security.Session;
+import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.GroupDAO;
@@ -40,9 +43,13 @@ import com.logicaldoc.healdan.matter.NewMatter;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.AclMath;
 import com.logicaldoc.healdan.setting.HealdanSettings;
+import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.crypt.Encrypter;
 import com.logicaldoc.util.spring.Context;
+
+import jakarta.servlet.ServletContext;
 
 /**
  * Builds the users, groups, Stores, clients, matters, folders and documents
@@ -358,6 +365,30 @@ public class HealdanFixtures {
 	 */
 	public User admin() throws Exception {
 		return UserDAO.get().findByUsername("admin", true);
+	}
+
+	/**
+	 * @param user the person
+	 * @return the CE session a handover code of the user's new device token opened, as the helper's web view gets it
+	 *         (the helper's Save page spec, section 7.1a)
+	 * @throws Exception if the token, the code or the session can't be made
+	 */
+	public Session handOver(User user) throws Exception {
+		Handovers handovers = Handovers.get();
+		return handovers.redeem(handovers.issue(ApiTokens.get().issue(user, "Invented Laptop", null).row()),
+				new com.logicaldoc.core.security.Client("helper", "127.0.0.1", "localhost")).orElseThrow();
+	}
+
+	/**
+	 * @param user the person
+	 * @param context the servlet context the HTTP session belongs to
+	 * @return an HTTP session holding {@link #handOver(User)}'s CE session, as the helper's web view holds it
+	 * @throws Exception if the token, the code or the session can't be made
+	 */
+	public MockHttpSession handOver(User user, ServletContext context) throws Exception {
+		MockHttpSession http = new MockHttpSession(context);
+		http.setAttribute(SessionManager.PARAM_SID, handOver(user).getSid());
+		return http;
 	}
 
 	/**

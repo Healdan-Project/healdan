@@ -155,7 +155,8 @@ or the icons rebuilds it.
 2. **`User app (ubuntu-24.04)`** sets up the Node version in `healdan-web/web/.nvmrc` and, in `healdan-web/web`,
    runs `npm ci --ignore-scripts`, `npm run generate` (the APIs' types, from `openapi.yaml` and
    `openapi-admin.yaml`), `npm run typecheck` (each app on its own), `npm run lint`, `npm test` and `npm run build`.
-   Despite its name, it covers both apps.
+   Despite its name, it covers every app in the workspace: the User app, the Admin app, the sign-in page and the
+   helper's pages.
 3. **`Web`** is the check to require. It passes when the app job passed, or when it was skipped because nothing under
    `healdan-web/`, nor `web.yml`, nor either contract, nor the server's kinds of file changed. A cancelled run fails it.
 

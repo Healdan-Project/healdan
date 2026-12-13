@@ -21,8 +21,6 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
-import com.logicaldoc.healdan.token.ApiTokens;
-import com.logicaldoc.healdan.token.Handovers;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.annotation.WebFilter;
@@ -40,13 +38,6 @@ public class HandedOverFilterTest extends AbstractHealdanTestCase {
 	private final HandedOverFilter filter = new HandedOverFilter();
 
 	private final MockServletContext servletContext = new MockServletContext();
-
-	/** @return the CE session a handover code of the user's new device token opened */
-	private static Session handOver(User user) throws Exception {
-		Handovers handovers = Handovers.get();
-		return handovers.redeem(handovers.issue(ApiTokens.get().issue(user, "Invented Laptop", null).row()),
-				new Client("helper", "127.0.0.1", "localhost")).orElseThrow();
-	}
 
 	/** @return the user's new CE web session, as signing in leaves it */
 	private static Session signIn(User user) throws Exception {
@@ -89,7 +80,7 @@ public class HandedOverFilterTest extends AbstractHealdanTestCase {
 
 	@Test
 	public void testHandedOverSessionIsRefused() throws Exception {
-		Session handedOver = handOver(fx.user("clerk"));
+		Session handedOver = fx.handOver(fx.user("clerk"));
 
 		assertRefused(filter(download(handedOver), false));
 
@@ -105,7 +96,7 @@ public class HandedOverFilterTest extends AbstractHealdanTestCase {
 		filter(download(null), true);
 
 		// A handed-over session that's closed is no session to CE either, which refuses it itself
-		Session closed = handOver(fx.user("other"));
+		Session closed = fx.handOver(fx.user("other"));
 		SessionManager.get().kill(closed.getSid());
 		filter(download(closed), true);
 	}
