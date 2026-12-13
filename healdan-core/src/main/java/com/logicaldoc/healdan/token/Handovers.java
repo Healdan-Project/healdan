@@ -224,11 +224,13 @@ public class Handovers {
 	 */
 	private static void nameTheDevice(Session session, ApiToken token) {
 		try {
-			// A raw update: it leaves the row's ld_lastmodified and ld_recordversion as they are
+			// A raw update: it leaves the row's ld_lastmodified and ld_recordversion as they are. By the user too, as
+			// only ld_userid is indexed
 			UserHistoryDAO.get().jdbcUpdate(
-					"update ld_user_history set ld_device = :device where ld_sessionid = :sid and ld_event = :event",
-					Map.of("device", Objects.requireNonNullElse(token.getName(), ApiTokens.UNNAMED), "sid",
-							session.getSid(), "event", UserEvent.LOGIN.toKey()));
+					"update ld_user_history set ld_device = :device where ld_userid = :userId and ld_sessionid = :sid"
+							+ " and ld_event = :event",
+					Map.of("device", Objects.requireNonNullElse(token.getName(), ApiTokens.UNNAMED), "userId",
+							session.getUserId(), "sid", session.getSid(), "event", UserEvent.LOGIN.toKey()));
 		} catch (PersistenceException | RuntimeException e) {
 			// Hibernate turns a database error here into a runtime JDBCException. Only the class: the database's
 			// message could quote the row, the session's id included

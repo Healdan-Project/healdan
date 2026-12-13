@@ -238,11 +238,13 @@ mustn't see the token, so the client hands its sign-in over with a one-time code
 2. **The web view loads** `/api/v1/auth/handover/<code>?to=/helper/save` as a page. A code that works opens a web
    session for the token's person, gives the web view its cookie, and answers `302` to `to`, with `no-store` and
    `Referrer-Policy: no-referrer`. `to` must be a path under `/helper/`; any other, or none, lands on
-   `/helper/save`.
+   `/helper/save`. A `to` with a NUL or a lone surrogate is `400 bad-request`, as any query parameter is.
 
 - **A code works once,** within 60 seconds, while its token still works and its person may sign in. Anything else is
-  a `410` page of plain text that says only that the link has expired. So is a load another site started
-  (`Sec-Fetch-Site: cross-site`), which is refused before the code is looked at, so the code still works.
+  a `410` page of plain text that says only that the link has expired. So is a load another site, or another host
+  of this one, started (`Sec-Fetch-Site: cross-site` or `same-site`), and a load in a browser that already holds a
+  web session that wasn't handed over, whose session stays open. Both are refused before the code is looked at, so
+  the code still works.
 - **Only a device token asks for a code.** The web session, and a session a code opened, are `403 token-only`. A
   token may ask 10 times a minute; past that it's `429 too-many-attempts`.
 - **The session is the device's.** The account's history records the sign-in with the token's name, and the Admin
@@ -256,9 +258,8 @@ reach what tokens are refused:
 - **It's the token's caller.** Every API route answers it as it would answer the token: `GET /auth/tokens` marks the
   token `current`, its check-outs are held on the token's device, and `DELETE /auth/tokens/current` revokes the
   token, which closes the session.
-- **What a token is refused, it's refused.** The [Admin app's routes](#the-admin-apps-routes),
-  [`POST /me/password`](#changing-your-own-password) and [the sign-in page's routes](#the-sign-in-pages-routes) are
-  `403 web-session-only`.
+- **What a token is refused, it's refused.** The [Admin app's routes](#the-admin-apps-routes) and
+  [`POST /me/password`](#changing-your-own-password) are `403 web-session-only`.
 - **It may end itself** with `DELETE /session`, as a web page signs out, though a token is refused there.
 - **The web session's rule still binds it,** as it binds any cookie session (see [Two Ways In](#two-ways-in)), since
   it is a cookie a page could be tricked into sending.
@@ -268,7 +269,8 @@ reach what tokens are refused:
   is `401 unauthenticated`.
 - **The apps don't take it.** To the User app at `/app/`, the Admin app at `/admin/`, the sign-in page and the
   Classic Interface's old links it's no session: a page goes to the sign-in page, and the sign-in page is shown, as
-  to someone signed out.
+  to someone signed out. [The sign-in page's routes](#the-sign-in-pages-routes) take it as any web session, and a
+  sign-in replaces it.
 - **LogicalDOC's `/download` refuses it,** `401` with no body, as it can't take a token either.
 
 ## Errors
@@ -297,7 +299,7 @@ Switch on `code`, which is stable. `detail` is an English sentence you can show 
 | 401 | `password-expired` | The password has to be changed in the web page first |
 | 403 | `forbidden` | You can see the object, but may not do this to it. A folder move's and a document or folder copy's add `cause`, which says which permission was missing |
 | 403 | `token-only` | `DELETE /auth/tokens/current` on the web session, which has no token; `POST /auth/handover` on any web session |
-| 403 | `web-session-only` | `DELETE /session` with a token, which signs out with `DELETE /auth/tokens/current`; a token, or a session a client handed over, on an `/admin` route (see [The Admin App's Routes](#the-admin-apps-routes)), at `POST /me/password` or on the sign-in page's routes |
+| 403 | `web-session-only` | `DELETE /session` with a token, which signs out with `DELETE /auth/tokens/current`; a token, or a session a client handed over, on an `/admin` route (see [The Admin App's Routes](#the-admin-apps-routes)) or at `POST /me/password` |
 | 403 | `admins-only` | Only an administrator may do this: a folder directly in a matter's workspace, search folders included, or anything in the Templates Store, to rename, move or delete, or a move or copy into a matter's top level; `GET /trash` with `view=everyone` or `view=removed`; an `/admin` route |
 | 403 | `items-not-allowed` | A folder delete or move that needs a permission on something inside that you lack, hidden or not. The detail names nothing |
 | 403 | `web-session-refused` | A same-origin request on the web session that breaks one of its rules, such as a change without `X-Healdan-Client: web` (see [Two Ways In](#two-ways-in)). Signing in again doesn't mend it |
@@ -1382,8 +1384,8 @@ Healdan's own sign-in page, at `/signin/` (see [The Web App](../the-web-app/#the
 routes, all public and JSON, which `openapi.yaml` describes under the tag Sign-in. They're for that page alone. Each
 takes the web session's rule for a change (`Sec-Fetch-Site: same-origin`, an `Origin` that's the server's own,
 `X-Healdan-Client: web`: see [Two Ways In](#two-ways-in)) and answers `403 web-session-refused` when it's broken, so
-another site's page can't sign a browser in. A request with a Bearer header is `403 web-session-only`, and so is one
-from a session a client handed over (see
+another site's page can't sign a browser in. A request with a Bearer header is `403 web-session-only`. A session a
+client handed over isn't refused: a sign-in replaces it (see
 [What a Handed-Over Session May Do](#what-a-handed-over-session-may-do)). A client with a device token uses
 `POST /auth/tokens` instead.
 

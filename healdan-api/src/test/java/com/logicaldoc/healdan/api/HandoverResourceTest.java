@@ -118,13 +118,14 @@ public class HandoverResourceTest extends ApiTestCase {
 		int open = SessionManager.get().countOpened("clerk");
 
 		MockHttpSession http = new MockHttpSession();
-		assertExpired(get(HANDOVER + "/" + code + "?to=/helper/save").session(http)
-				.header("Sec-Fetch-Site", "cross-site").send());
+		for (String site : new String[] { "cross-site", "same-site" })
+			assertExpired(get(HANDOVER + "/" + code + "?to=/helper/save").session(http)
+					.header("Sec-Fetch-Site", site).send());
 		assertNull(sid(http));
 		assertEquals(open, SessionManager.get().countOpened("clerk"));
 
 		// The other values go on, and the code still works
-		for (String site : new String[] { "none", "same-origin", "same-site" }) {
+		for (String site : new String[] { "none", "same-origin" }) {
 			ApiResponse redeemed = get(HANDOVER + "/" + code(token) + "?to=/helper/save")
 					.session(new MockHttpSession()).header("Sec-Fetch-Site", site).send();
 			assertEquals(site, 302, redeemed.status());
@@ -132,6 +133,21 @@ public class HandoverResourceTest extends ApiTestCase {
 		ApiResponse redeemed = redeem(code, "/helper/save", http);
 		assertEquals(redeemed.toString(), 302, redeemed.status());
 		assertNotNull(sid(http));
+	}
+
+	// A link opened in a browser someone is signed in to leaves their session alone, and the code unused
+	@Test
+	public void testSignedInBrowserKeepsItsSession() throws Exception {
+		User colleague = fx.user("colleague");
+		MockHttpSession http = signInWeb(colleague);
+		String sid = sid(http);
+		String code = code(signIn(fx.user("clerk")));
+
+		assertExpired(redeem(code, "/helper/save", http));
+		assertEquals(sid, sid(http));
+		assertTrue(SessionManager.get().isOpen(sid));
+
+		assertEquals(302, redeem(code, "/helper/save", new MockHttpSession()).status());
 	}
 
 	@Test

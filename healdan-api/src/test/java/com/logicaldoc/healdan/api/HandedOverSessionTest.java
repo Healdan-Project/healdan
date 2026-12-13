@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Date;
@@ -30,6 +31,7 @@ import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.navigation.MyMatters;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.healdan.token.Handovers;
 
 /**
  * A session a handover code opened (the helper's Save page spec, section 7.1a) may do anything its device token can
@@ -130,20 +132,24 @@ public class HandedOverSessionTest extends ApiTestCase {
 	}
 
 	@Test
-	public void testSignInRoutesRefuse() {
+	public void testSignInReplacesIt() {
 		HandedOver handedOver = handOver();
 		String sid = sid(handedOver.http());
 
-		assertWebSessionOnly(post(SESSION).webSession(handedOver.http())
-				.json(Map.of("username", "boss", "password", HealdanFixtures.PASSWORD)).send());
-		assertWebSessionOnly(post(SESSION + "/password").webSession(handedOver.http()).json(Map.of("username", "boss",
-				"currentPassword", HealdanFixtures.PASSWORD, "newPassword", "Pw9#Hlt-Qd4zR")).send());
-		// The reset's routes share the sign-in page's check
-		assertWebSessionOnly(
-				post("/api/v1/password-reset").webSession(handedOver.http()).json(Map.of("username", "boss")).send());
-		// None replaced the handed-over session
-		assertEquals(sid, sid(handedOver.http()));
-		assertTrue(SessionManager.get().isOpen(sid));
+		// The sign-in page is shown to it, so its routes take the request, and a sign-in replaces the session
+		ApiResponse reset = post("/api/v1/password-reset").webSession(handedOver.http())
+				.json(Map.of("username", "boss")).send();
+		assertEquals(reset.toString(), 202, reset.status());
+		ApiResponse signedIn = post(SESSION).webSession(handedOver.http())
+				.json(Map.of("username", "boss", "password", HealdanFixtures.PASSWORD)).send();
+		assertEquals(signedIn.toString(), 200, signedIn.status());
+
+		assertFalse(SessionManager.get().isOpen(sid));
+		String replaced = sid(handedOver.http());
+		assertNotEquals(sid, replaced);
+		assertFalse(Handovers.handedOver(SessionManager.get().get(replaced)));
+		// A person's own session, so the Admin API takes it
+		assertEquals(200, get("/api/v1/admin/about").webSession(handedOver.http()).send().status());
 	}
 
 	@Test
