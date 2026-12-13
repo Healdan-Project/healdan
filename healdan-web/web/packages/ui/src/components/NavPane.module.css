@@ -69,20 +69,20 @@
 }
 
 /* Pointed at: a faint face and a 1-pixel edge inside it (web polish spec 4.4); the open entry keeps its own look */
-.navEntry:hover:not([aria-current='page']) {
+.navEntry:hover:not([aria-current]) {
   background: var(--hd-hover);
   box-shadow: inset 0 0 0 1px var(--hd-hover-edge);
 }
 
-/* The open entry (web polish spec 4.3): its own face, words in --hd-current-text, and a bar at its start */
-.navEntry[aria-current='page'] {
+/* The open entry (web polish spec 4.3), the current page or, a button's, the current place: its own face, words in --hd-current-text, and a bar at its start */
+.navEntry[aria-current] {
   background: var(--hd-current);
   color: var(--hd-current-text);
   font-weight: var(--hd-weight-bold);
 }
 
 /* The open entry's 3-pixel bar at its start, clear of its rounded corners */
-.navEntry[aria-current='page']::before {
+.navEntry[aria-current]::before {
   content: '';
   position: absolute;
   inset-block: 6px;
@@ -100,7 +100,7 @@
 
 /* Focused and pointed at: the hover's rule outweighs the focus's, so the focus ring is drawn with its edge here, else the
    edge would take the ring's place */
-.navEntry:hover:not([aria-current='page']):focus-visible {
+.navEntry:hover:not([aria-current]):focus-visible {
   outline: var(--hd-focus-outline);
   outline-offset: var(--hd-focus-offset);
   box-shadow:

@@ -10,17 +10,16 @@
   text-overflow: ellipsis;
 }
 
-/* The client after a matter, smaller and muted. Named `client`, not after the part, as the User app's pane test reads this
-   rule and the class by that name */
-.client {
+/* The client after a matter, smaller and muted */
+.placesNavClient {
   margin-inline-start: var(--hd-space-1);
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);
 }
 
 /* The muted client beside an open matter takes the open entry's colour, in a list (an entry) and in the tree alike */
-[aria-current='page'] .client,
-[data-current='true'] .client {
+[aria-current] .placesNavClient,
+[data-current='true'] .placesNavClient {
   color: var(--hd-current-text);
 }
 

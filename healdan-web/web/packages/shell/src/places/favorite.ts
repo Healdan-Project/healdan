@@ -4,7 +4,7 @@
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiPath, type components } from '@healdan/api'
 import { toast } from '@healdan/ui'
-import { messageFor } from '../frame/errors'
+import { useMessageFor } from '../frame/messages'
 import { shellKeys, useFavorites } from '../queries'
 import { useApi } from '../services'
 
@@ -39,6 +39,7 @@ const favoriteKey = (what: Starred | undefined) => ['favorite', what && ('folder
 export function useFavorite(what: Starred | undefined): Favorite {
   const api = useApi()
   const queryClient = useQueryClient()
+  const messageFor = useMessageFor()
   const favorites = useFavorites()
   const favorite = what && favorites.data?.items.find((one) => isIt(one, what))
   const busy = useIsMutating({ mutationKey: favoriteKey(what) }) > 0 && what !== undefined

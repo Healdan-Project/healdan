@@ -163,6 +163,13 @@ describe('PlacesNav', () => {
     expect(api.callsTo('GET /v1/folders/120/children')).toHaveLength(0)
   })
 
+  it('marks the current place of a pick as its location, not a page', async () => {
+    renderNav({ current: { kind: 'recent', of: 'folders' } })
+    expect(within(section('Recent')).getByRole('button', { name: 'Folders' }).getAttribute('aria-current')).toBe('location')
+    expect(within(section('Recent')).getByRole('button', { name: 'Clients' }).getAttribute('aria-current')).toBeNull()
+    await within(pane()).findByRole('treegrid', { name: 'My Matters' })
+  })
+
   it('in browse mode draws what comes before the sections and the foot, and Recent has all four entries', async () => {
     renderNav({ mode: 'browse', browse: { before: <p>Before the sections</p>, foot: <p>At the foot</p> } })
     expect(within(pane()).getByText('Before the sections')).toBeTruthy()

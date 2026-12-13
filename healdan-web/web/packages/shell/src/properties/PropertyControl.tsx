@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { useState } from 'react'
 import type { components } from '@healdan/api'
 import { CheckField, DatePicker, SelectField, t, TextField } from '@healdan/ui'
 import { UserField } from './UserField'
@@ -24,6 +25,8 @@ export interface PropertyControlProps {
 
 /** The control a property is edited with, by its kind: a list of options, a tick box, a person, a day, or text */
 export function PropertyControl({ field, draft, onChange, error, choices, personName, onPerson }: PropertyControlProps) {
+  // The person last picked here, which names the draft when the caller gives no name
+  const [picked, setPicked] = useState<S['UserRef'] | null>(null)
   const options = choices ?? field.options ?? []
   if (field.options) {
     return (
@@ -41,13 +44,17 @@ export function PropertyControl({ field, draft, onChange, error, choices, person
   }
   if (field.type === 'boolean') return <CheckField label={field.label} required={field.required} error={error} checked={draft === 'true'} onChange={(checked) => onChange(String(checked))} />
   if (field.type === 'user') {
+    // Without a name given, the person picked here or the field's own names the draft, only while the draft is that person
+    const known = [picked, personOf(field.value)].find((person) => person !== null && String(person.id) === draft)
+    const name = personName ?? known?.name ?? null
     return (
       <UserField
         label={field.label}
         required={field.required}
         error={error}
-        value={draft === '' ? null : { id: Number(draft), name: personName ?? personOf(field.value)?.name ?? null }}
+        value={draft === '' ? null : { id: Number(draft), name }}
         onChange={(person) => {
+          setPicked(person)
           onPerson?.(person)
           onChange(person ? String(person.id) : '')
         }}

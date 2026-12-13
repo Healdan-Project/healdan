@@ -48,8 +48,8 @@ Inputs the spec implies and a person would meet, each pinned by a test in the ta
 **Interfaces:**
 - Produces, from `@healdan/shell`:
   - `isEditable(field: ProfileField): boolean`
-  - `propertyDraft(field: ProfileField, value?: PropertyValue): Draft` (today's private `draftOf`), `propertyValue(field: ProfileField, draft: Draft): PropertyValue | undefined` (today's `valueOf`), `textOf` (moved from `Properties.tsx` with its `moments` set)
-  - `PropertyControl({ field, draft, onChange, error })`: the control today drawn inline at `FieldsForm.tsx:181-214`
+  - `propertyDraft(field: ProfileField): string` (today's private `draftOf`: the form's text for the field's own value), `propertyValue(field: ProfileField, draft: string): PropertyValue` (today's `valueOf`: null clears it), `textOf` (moved from `Properties.tsx` with its `moments` set). Save as New Document seeds the form by handing `FieldsForm` the original's properties as its `fields`; neither helper takes another value.
+  - `PropertyControl({ field, draft, onChange, error?, choices?, personName?, onPerson? })`: the control today drawn inline at `FieldsForm.tsx:181-214`; without `personName`, a user field names the person picked in it, or the field's own while the draft is still that person
   - `FieldsForm(props: FieldsFormProps)` and `FieldsFormProps`, unchanged in shape
   - `UserField`, `UserFieldProps`, `PropertyList`, `PropertyRow`, unchanged
   - `isEmpty`, `withUntickedAsNo`, `missingRequired`, unchanged
@@ -75,13 +75,13 @@ Inputs the spec implies and a person would meet, each pinned by a test in the ta
 - Produces, from `@healdan/shell`, each with its key in the shell's `keys`:
   - `useRecentFolders()`, `useRecentClients()`, `useMyMatters()`, `useFavorites()`, `useDocument(docNumber, placeholder?)`, `useProperties(docNumber)`: moved unchanged
   - `useFolderForm(folderId: number | undefined)`: `GET /v1/folders/{id}/form`, key `keys.form(id)`, enabled only with an id
-  - `useFolderContents(folderId: number | undefined)`: `GET /v1/folders/{id}/children`, every page (200 a page, as `fetchSubfolders` pages), folders first then documents, server order; key `keys.contents(id)`
+  - `useFolderContents(folderId: number | undefined)`: `GET /v1/folders/{id}/children`, every page (200 a page, as `fetchSubfolders` pages, each with `zone`), folders first then documents, server order, `ASK_ON_RETURN`, stopping when the query is cancelled; key `shellKeys.contents(id)`, `['folders', id, 'contents', 'all']`, apart from the User app's own `keys.contents(id)` (the delete question's counts, another answer)
   - `createFolder(api, parentId: number, name: string): Promise<FolderView>`: `POST /v1/folders`
-  - `useFavorite(what: Starred): { starred: boolean; toggle(): Promise<void> }` and the `Starred` type, moved from `FavoriteStar.tsx:40`
+  - `useFavorite(what: Starred | undefined): Favorite` (`{ favorite, isUnknown, isBusy, toggle(): Promise<void> }`) and the `Starred` and `Favorite` types, moved unchanged from `FavoriteStar.tsx:40`
 
 - [ ] **Step 1: Write `queries.places.test.tsx`:** `useFolderForm(11)` asks `/v1/folders/11/form` once and gives its fields; `useFolderForm(undefined)` asks nothing; `useFolderContents(11)` with 250 children asks two pages and returns 250 rows; `createFolder` posts `{ parentId: 11, name: 'Drafts' }`; `useFavorite(...).toggle()` posts, then deletes.
 - [ ] **Step 2: Run; they fail.**
-- [ ] **Step 3: Move and add** as listed. `FilingProvider`'s inline form query becomes `useFolderForm`; `NewFolderDialog` calls `createFolder`; `FavoriteStar` keeps its component and takes `useFavorite` from the shell. The User app's `useListing` stays: it is the app's own list with filters.
+- [ ] **Step 3: Move and add** as listed. `FilingProvider`'s form query stays its own `queryClient.fetchQuery` (a drop asks it imperatively, so it can't be a hook), under the same key as `useFolderForm`; `NewFolderDialog` calls `createFolder`; `FavoriteStar` keeps its component and takes `useFavorite` from the shell. The User app's `useListing` stays: it is the app's own list with filters.
 - [ ] **Step 4: Run the shell's and the User app's tests; typecheck; lint.** All pass with no edit to an existing test.
 - [ ] **Step 5: Commit:** `Shared place queries: the User app's place queries move to @healdan/shell (#382 step 4, #383)`.
 
@@ -101,17 +101,28 @@ export type NavPlace =
   | { kind: 'matter'; id: number; name: string }
   | { kind: 'folder'; id: number; name: string }
 
+/** A row of My Matters, by its id: the matter whose own folder it is, or the folder */
+export interface PlacesRows {
+  matter: (id: string) => MatterView | undefined
+  folder: (id: string) => FolderView | undefined
+}
+
 export interface PlacesNavBrowse {
   /** Drawn before Recent: the User app's Checked Out to Me */
   before?: ReactNode
+  /** The pane's foot: the User app's Trash */
   foot?: ReactNode
   /** My Matters' "+" */
   myMattersAction?: ReactNode
-  /** A section's context menu, a matter's and a folder's menu items, rename, delete, drag and drop: the app's own */
-  sectionMenu?: (section: 'recentMatters' | 'myMatters' | 'favorites', children: ReactNode) => ReactNode
-  treeNode?: (node: TreeNode, place: NavPlace) => Partial<TreeNode>
-  tree?: Partial<Pick<TreeProps, 'onRename' | 'onDelete' | 'drag' | 'acceptsDrop' | 'onDrop'>>
-  favorite?: (favorite: Favorite, entry: ReactElement) => ReactNode
+  /** Wraps a section's list, as the app's right-click menu does */
+  sectionMenu?: (section: 'recentMatters' | 'favorites', children: ReactNode) => ReactNode
+  /** A matter's and a folder's row of My Matters: its ⋯, and a folder's label, which may become a field */
+  matterNode?: (matter: MatterView) => Partial<Pick<TreeNode, 'label' | 'menu'>>
+  folderNode?: (folder: FolderView) => Partial<Pick<TreeNode, 'label' | 'menu'>>
+  /** My Matters' right-click menu, rename, delete and drag and drop, by the rows' ids */
+  tree?: (rows: PlacesRows) => Partial<Pick<TreeProps, 'contextMenu' | 'onRename' | 'onDelete' | 'drag' | 'acceptsDrop' | 'onDrop'>>
+  /** A favorite's entry, inside its `<li>`, with its kind's icon; without it a document favorite is left out */
+  favorite?: (favorite: FavoriteView, icon: ReactNode) => ReactNode
 }
 
 export interface PlacesNavProps {
@@ -127,7 +138,7 @@ export interface PlacesNavProps {
 export function PlacesNav(props: PlacesNavProps): ReactElement
 ```
 
-- In `pick` mode: sections Recent (Folders, Clients only), Recent Matters, My Matters (the tree, a matter opening to its folders through `fetchSubfolders`, auto-opening the trail of `current`), My Favorites (folders only). No `before`, no `foot`, no menus, no rename, no drag, no "+". `browse` is ignored.
+- In `pick` mode: sections Recent (Folders, Clients only), Recent Matters, My Matters (the tree, a matter opening to its folders through `fetchSubfolders`, auto-opening the trail of `current`), My Favorites (folders only). No `before`, no `foot`, no menus, no rename, no drag, no "+". `browse` is ignored. Without `link`, an entry is a button, and the marked one is `aria-current="location"`.
 
 - [ ] **Step 1: Write `PlacesNav.test.tsx`** with `fakeApiOf` (two matters, one with folders Documents and Email; a folder favorite and a document favorite):
   - pick mode shows headings Recent, Recent Matters, My Matters, My Favorites; entries Folders and Clients; no "Documents", "Emails", "Checked Out to Me" or "Trash"; the document favorite is absent;

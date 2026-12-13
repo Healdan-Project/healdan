@@ -136,16 +136,25 @@ export function useFolderContents(folderId: number | undefined) {
   const api = useApi()
   return useQuery({
     queryKey: shellKeys.contents(folderId ?? -1),
-    queryFn: async () => {
+    // Each page carries the browser's time zone, as every list does (R90), and leaving the folder stops the paging
+    queryFn: async ({ signal }) => {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
       const all: (S['FolderView'] | S['DocumentView'])[] = []
       for (let offset = 0; ; ) {
-        const page = await api.get<PageOf<S['FolderView'] | S['DocumentView']>>(`/v1/folders/${folderId ?? -1}/children`, { limit: CHILDREN_PAGE, offset })
+        if (signal.aborted) throw new DOMException('The folder was left', 'AbortError')
+        const page = await api.get<PageOf<S['FolderView'] | S['DocumentView']>>(
+          apiPath`/v1/folders/${folderId ?? -1}/children`,
+          { limit: CHILDREN_PAGE, offset, ...(zone ? { zone } : {}) },
+          { signal },
+        )
         all.push(...page.items)
         offset += page.items.length
         if (page.items.length < CHILDREN_PAGE || (page.total != null && offset >= page.total)) return all
       }
     },
     enabled: folderId !== undefined,
+    // A folder's list stands in for push updates, so a return to the window asks it again (spec 10.2)
+    meta: ASK_ON_RETURN,
   })
 }
 

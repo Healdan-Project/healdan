@@ -50,8 +50,26 @@ describe('place queries', () => {
     const { result } = renderHook(() => useFolderContents(11), { wrapper })
     await waitFor(() => expect(result.current.data).toHaveLength(250))
     expect(api.callsTo('GET /v1/folders/11/children')).toHaveLength(2)
+    // Each page carries the browser's time zone, as every list does
+    expect(api.callsTo('GET /v1/folders/11/children').every((call) => typeof call.query?.zone === 'string')).toBe(true)
     expect(result.current.data?.[0]).toMatchObject({ type: 'folder', name: 'Folder 0' })
     expect(result.current.data?.[249]).toMatchObject({ type: 'document', title: 'Doc 249' })
+  })
+
+  it("stops reading a folder's pages once nothing shows it", async () => {
+    let answer: (page: unknown) => void = () => {}
+    const { api, wrapper } = setup({
+      'GET /v1/folders/11/children': () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    })
+    const { unmount } = renderHook(() => useFolderContents(11), { wrapper })
+    await waitFor(() => expect(api.callsTo('GET /v1/folders/11/children')).toHaveLength(1))
+    unmount()
+    answer({ items: Array.from({ length: 200 }, (_, i) => ({ type: 'folder', id: i, name: `Folder ${i}` })), total: 400, offset: 0 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(api.callsTo('GET /v1/folders/11/children')).toHaveLength(1)
   })
 
   it('makes a folder with a post of its parent and name', async () => {

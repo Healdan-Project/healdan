@@ -25,7 +25,7 @@ import {
   type TreeProps,
 } from '@healdan/ui'
 import { ErrorPanel } from '../frame/ErrorPanel'
-import { messageFor } from '../frame/errors'
+import { useMessageFor } from '../frame/messages'
 import { fetchSubfolders, shellKeys, useFavorites, useFolder, useMyMatters, useRecentMatters } from '../queries'
 import { useApi } from '../services'
 import styles from './PlacesNav.module.css'
@@ -112,7 +112,7 @@ function stateOf(query: { isPending: boolean; isError: boolean; error: unknown; 
 function MatterLabel({ matter }: { matter: S['MatterView'] }) {
   return (
     <>
-      {matter.display} <span className={styles.client}>{matter.client.name}</span>
+      {matter.display} <span className={styles.placesNavClient}>{matter.client.name}</span>
     </>
   )
 }
@@ -175,6 +175,7 @@ function RecentMattersSection({ current, entry, browse }: Shared) {
 
 function MyMattersSection({ current, onOpen, browse }: Shared) {
   const api = useApi()
+  const messageFor = useMessageFor()
   const mine = useMyMatters()
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const matters = mine.data?.items ?? []
@@ -216,7 +217,7 @@ function MyMattersSection({ current, onOpen, browse }: Shared) {
     if (answer?.data) return answer.data.map(folderNode)
     if (answer?.isError) {
       const text = messageFor(answer.error)
-      return [{ id: `${id}:error`, textValue: text, label: <span className={styles.client}>{text}</span> }]
+      return [{ id: `${id}:error`, textValue: text, label: <span className={styles.placesNavClient}>{text}</span> }]
     }
     return undefined
   }
@@ -337,7 +338,16 @@ export function PlacesNav({ mode, current, onOpen, link, browse }: PlacesNavProp
     entry: (place) =>
       link
         ? (props) => link(place, props)
-        : (props) => <button type="button" {...props} className={`${props.className} ${styles.placesNavButton}`} onClick={() => onOpen(place)} />,
+        : // A button opens no page, so the marked one is the current place, not the current page
+          (props) => (
+            <button
+              type="button"
+              {...props}
+              aria-current={props['aria-current'] ? 'location' : undefined}
+              className={`${props.className} ${styles.placesNavButton}`}
+              onClick={() => onOpen(place)}
+            />
+          ),
   }
   return (
     <NavPane foot={shared.browse?.foot}>
