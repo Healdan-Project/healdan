@@ -38,7 +38,10 @@ abstract class BuiltAppServlet extends HttpServlet {
 	enum Access {
 		/** Pages and files */
 		OPEN,
-		/** No one is signed in: a page goes to the sign-in page, a file is <code>401</code> */
+		/**
+		 * No one is signed in: {@link BuiltAppServlet#answerSignIn} answers a page (by default, the sign-in page), and
+		 * a file is <code>401</code>
+		 */
 		SIGN_IN,
 		/** Signed in, and not allowed: {@link BuiltAppServlet#answerRefused} answers, whatever the path */
 		REFUSED,
@@ -149,6 +152,20 @@ abstract class BuiltAppServlet extends HttpServlet {
 	}
 
 	/**
+	 * Answers a page load from someone who isn't signed in ({@link Access#SIGN_IN}), with <code>Cache-Control</code>
+	 * already <code>no-store</code>: by default it remembers the address and redirects to the sign-in page, which brings
+	 * the browser back here after signing in.
+	 */
+	protected void answerSignIn(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		String path = request.getRequestURI().substring(request.getContextPath().length());
+		if (request.getQueryString() != null)
+			path += "?" + request.getQueryString();
+		ReturnPath.remember(request, path);
+		// the deployed context path, never the request's spelling of it, which the client controls
+		response.sendRedirect(request.getServletContext().getContextPath() + "/signin/");
+	}
+
+	/**
 	 * Answers a request whose access couldn't be checked, as when the database doesn't answer: <code>503</code>, never
 	 * kept, with a line of plain text to try again, and the same answer for every path, so it sends none of the app's
 	 * bytes and tells nothing of what its build holds. Nothing was decided about the person, so it tells them nothing
@@ -241,13 +258,7 @@ abstract class BuiltAppServlet extends HttpServlet {
 				response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 				return;
 			}
-			// the sign-in page brings the browser back to this address after signing in
-			String path = request.getRequestURI().substring(request.getContextPath().length());
-			if (request.getQueryString() != null)
-				path += "?" + request.getQueryString();
-			ReturnPath.remember(request, path);
-			// the deployed context path, never the request's spelling of it, which the client controls
-			response.sendRedirect(request.getServletContext().getContextPath() + "/signin/");
+			answerSignIn(request, response);
 			return;
 		}
 

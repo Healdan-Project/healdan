@@ -316,8 +316,8 @@
 					</execution>
 				</executions>
 			</plugin>
-			<!-- Copies each app's build into the jar, the User app's where AppServlet reads it and the Admin app's for
-				AdminAppServlet. With the skip flag web/apps/*/dist/ may not exist (or may be a stale build): each copy
+			<!-- Copies each app's build into the jar, the User app's where AppServlet reads it, the Admin app's for
+				AdminAppServlet, the sign-in page's for SignInPageServlet and the helper pages' for HelperPagesServlet. With the skip flag web/apps/*/dist/ may not exist (or may be a stale build): each copy
 				skips a missing folder and so nothing fails. -->
 			<plugin>
 				<artifactId>maven-resources-plugin</artifactId>
@@ -364,6 +364,21 @@
 							<resources>
 								<resource>
 									<directory>web/apps/signin/dist</directory>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
+					<execution>
+						<id>copy-helper-app</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.outputDirectory}/healdan/app/helper</outputDirectory>
+							<resources>
+								<resource>
+									<directory>web/apps/helper/dist</directory>
 								</resource>
 							</resources>
 						</configuration>

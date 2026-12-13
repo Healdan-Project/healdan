@@ -131,6 +131,28 @@ test("refuses a sign-in page's build with PDF.js or the Admin app's code in it",
   assert.match(distProblems(admin, { app: 'signin' }).join('\n'), /assets\/admin-AbCd1234\.js.*admin\.dashboard\.title/)
 })
 
+// The helper pages' build: as the sign-in page's, under /helper/, with no PDF.js and none of the Admin app's code
+const goodHelper = good.replace('/app/', '/helper/')
+
+test("accepts the helper pages' build under /helper/, without PDF.js or the Admin app's code", () => {
+  assert.deepEqual(distProblems(signinDist(goodHelper), { app: 'helper' }), [])
+})
+
+test("refuses a helper pages' build whose pressable link isn't under /helper/, or that has no pressable file", () => {
+  assert.match(distProblems(signinDist(goodSignin), { app: 'helper' }).join('\n'), /not \/helper\/pressable\.css/)
+  assert.equal(distProblems(signinDist(goodHelper, { css: false }), { app: 'helper' }).length, 1)
+})
+
+test("refuses a helper pages' build with PDF.js or the Admin app's code in it", () => {
+  const worker = signinDist(goodHelper)
+  writeFileSync(join(worker, 'assets', 'pdf.worker.min-AbCd1234.mjs'), '')
+  assert.match(distProblems(worker, { app: 'helper' }).join('\n'), /PDF\.js.*helper pages never load/)
+
+  const admin = signinDist(goodHelper)
+  writeFileSync(join(admin, 'assets', 'admin-AbCd1234.js'), `const s={"${ADMIN_MARKER}":"Dashboard"}`)
+  assert.match(distProblems(admin, { app: 'helper' }).join('\n'), /assets\/admin-AbCd1234\.js.*admin\.dashboard\.title.*helper pages/)
+})
+
 test('refuses an app it doesn\'t know', () => {
   assert.match(distProblems(adminDist(goodAdmin), { app: 'reports' }).join('\n'), /reports/)
 })
