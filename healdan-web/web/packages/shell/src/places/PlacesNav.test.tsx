@@ -103,6 +103,44 @@ describe('PlacesNav', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('in pick mode ignores a browse given to it, whole', async () => {
+    const asked: string[] = []
+    renderNav({
+      current: { kind: 'folder', id: 112, name: 'Email' },
+      browse: {
+        before: <p>Before the sections</p>,
+        foot: <p>At the foot</p>,
+        myMattersAction: <button type="button">Add This Matter</button>,
+        sectionMenu: (section, children) => (
+          <div data-section-menu={section}>
+            {children}
+            <p>Menu for {section}</p>
+          </div>
+        ),
+        matterNode: (one) => ({ menu: <button type="button">More for {one.display}</button> }),
+        folderNode: (one) => ({ label: <span>Renamed {one.name}</span>, menu: <button type="button">More for {one.name}</button> }),
+        tree: () => ({
+          contextMenu: { label: () => 'Tree menu', items: () => <span role="menuitem">Tree item</span> },
+          onRename: (id) => asked.push(`rename ${id}`),
+          drag: { type: 'text/plain', can: () => true, data: (id) => id },
+        }),
+        favorite: (one) => <span>Own entry {one.name}</span>,
+      },
+    })
+    const tree = await within(pane()).findByRole('treegrid', { name: 'My Matters' })
+    const row = await within(tree).findByRole('row', { name: /Email/ })
+    await within(section('My Favorites')).findByRole('button', { name: 'Smoke Letters' })
+
+    for (const text of [/Before the sections/, /At the foot/, /Add This Matter/, /Menu for/, /^More for/, /Renamed/, /Own entry/]) expect(within(pane()).queryByText(text)).toBeNull()
+    expect(pane().querySelector('[data-section-menu]')).toBeNull()
+    fireEvent.contextMenu(row)
+    expect(screen.queryByRole('menu')).toBeNull()
+    row.focus()
+    fireEvent.keyDown(row, { key: 'F2' })
+    expect(asked).toEqual([])
+    expect(row.draggable).toBe(false)
+  })
+
   it('opens a recent matter, and a folder of a matter opened in My Matters', async () => {
     const { onOpen } = renderNav()
     fireEvent.click(await within(section('Recent Matters')).findByRole('button', { name: /1\.1 – Smoke Matter/ }))

@@ -68,7 +68,8 @@ export interface PlacesNavBrowse {
   tree?: (rows: PlacesRows) => Partial<Pick<TreeProps, 'contextMenu' | 'onRename' | 'onDelete' | 'drag' | 'acceptsDrop' | 'onDrop'>>
   /**
    * A favorite's entry, inside its `<li>`, with the icon of its item's kind. Without it a folder is an entry like any other,
-   * and a document, which isn't a place, is left out.
+   * and a document, which isn't a place, is left out. A caller whose `sectionMenu` gives My Favorites a menu passes this
+   * too, so each entry carries the key its menu finds it by.
    */
   favorite?: (favorite: S['FavoriteView'], icon: ReactNode) => ReactNode
 }
@@ -86,6 +87,7 @@ export interface PlacesNavProps {
 }
 
 /** Each of Recent's lists, with its icon: a scope's, in its kind's colour (Documents' takes in every kind) */
+// The kinds and icons are the User app's Recent kinds and scope icons (apps/user/src/search/scopes.ts): change both together
 const RECENT: { of: RecentOf; icon: KindIcon; picks: boolean }[] = [
   { of: 'documents', icon: documentIcon, picks: false },
   { of: 'emails', icon: emailIcon, picks: false },
