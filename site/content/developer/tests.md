@@ -1226,7 +1226,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     calls (`helpers.ts`' `handOver`), and opens `/helper/save` with a name and two formats in its address, which the
     page reads with no helper to talk to. It checks the page asks for that name and the first format, shows the
     left pane's places with nothing of the User app's own (no Trash, Checked Out to Me or menus), keeps **Save** off
-    until matter 1.1's Documents folder is opened from **My Matters**, and then, after **Save**, holds one `save`
+    until matter 1.1's Documents folder is opened from **My Matters**, turns it off again, with the helper's own
+    words for it, while the name holds a `/`, and then, after **Save**, holds one `save`
     message in `window.healdanHelper.sent` with that folder, the name and the format, and has ended its own session.
     Before **Save**, another page of the same browser goes to `/app/` and lands on the sign-in page, as the
     handed-over session is no session there. Axe runs on the page with Documents open, in the light theme and the dark one. In a window

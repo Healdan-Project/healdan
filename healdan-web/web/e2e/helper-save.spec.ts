@@ -9,8 +9,9 @@ import { expectNoViolations } from './axe'
 // as the Healdan Helper signs its web view in: a device token of this run's own, then the handover's two calls. With no
 // helper to talk to, the page reads its request from the address and keeps what it would send in
 // window.healdanHelper.sent (the bridge's test path). The page opens in the pick-mode pane, files into matter 1.1's
-// Documents folder (which the smoke fixture makes), opened from My Matters, and sends one save message; the session it was
-// handed is no session to the User app, and it ends once the page has answered. Axe checks the page with a folder open, in
+// Documents folder (which the smoke fixture makes), opened from My Matters, keeps Save off for a name with a / in it, and
+// sends one save message; the session it was handed is no session to the User app, and it ends once the page has
+// answered. Axe checks the page with a folder open, in
 // both themes, and File Format, the form's last field, comes above the foot when tabbed to at the window's size. A browser
 // with no session, or with an ordinary web session, gets 401 at the page. Nothing is filed: the page only says where the
 // helper should file.
@@ -94,6 +95,16 @@ test('opens as the helper opens it, files into the folder chosen in My Matters, 
   await expect(foot(page).getByRole('status')).toHaveText('Choose a folder to file the document in.')
 
   await openDocuments(page)
+  await expect(foot(page).getByRole('status')).toHaveText('Saves into Documents')
+  await expect(save(page)).toBeEnabled()
+
+  // The helper's own name rule, which the page checks first: a / is refused in the native window's words, and the name
+  // put back turns Save on again
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await name.fill('Spec/letter')
+  await expect(foot(page).getByRole('status')).toHaveText("A name can't contain / or \\.")
+  await expect(save(page)).toBeDisabled()
+  await name.fill(NAME)
   await expect(foot(page).getByRole('status')).toHaveText('Saves into Documents')
   await expect(save(page)).toBeEnabled()
 

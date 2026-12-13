@@ -176,10 +176,12 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
   what the place holds in the middle, **New Document Properties** on the right, built from the shell's properties
   parts, and at the foot **Save to Local Computer…**, a line saying why **Save** is off or where it saves, **Cancel**
   and **Save**. **Save** is off until the folder can take documents, its form has loaded, the document has a name the
-  helper files and every required property has a value. The name rule is the helper's: it ignores a save whose name,
+  helper files and every required property has a value. The name rule is the helper's: it refuses a save whose name,
   once it has dropped an offered format's extension, is empty or an extension alone, holds `/`, `\` or a control
-  character, or is longer than 255 characters with the format's extension. The page checks the same rule, in the
-  helper's own words (`apps/helper/src/save/target.ts`), so a change to it is made in both.
+  character, or is longer than 255 characters with the format's extension, and opens its native Save window instead,
+  which starts from the app's original request, losing the name and folder chosen on the page. The page checks the
+  same rule, so that this is rare, in the helper's own words (`apps/helper/src/save/target.ts`), so a change to it is
+  made in both.
 - **The bridge** (`src/bridge.ts`) is a few JSON messages, each with a `type`. The page sends with the web view's
   `window.invokeCSharpAction`, and the helper calls `window.healdanHelper.receive(json)`:
 
