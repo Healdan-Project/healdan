@@ -75,7 +75,8 @@ request is answered as a client with no token is, `401` with `WWW-Authenticate: 
   [Handing a Device's Sign-In to a Web View](#handing-a-devices-sign-in-to-a-web-view)).
 - **Signing out** is `DELETE /session`: it closes the web-page session and ends the HTTP session, so that browser
   is signed out of the web page too. A token gets `403 web-session-only` there.
-- **The web session is no device** (see [Check-Outs and Devices](#check-outs-and-devices)).
+- **The web session is no device** (see [Check-Outs and Devices](#check-outs-and-devices)), but for a session a
+  client handed over, whose check-outs are held on its token's device.
 
 ## Signing In
 
@@ -261,11 +262,14 @@ reach what tokens are refused:
 - **It may end itself** with `DELETE /session`, as a web page signs out, though a token is refused there.
 - **The web session's rule still binds it,** as it binds any cookie session (see [Two Ways In](#two-ways-in)), since
   it is a cookie a page could be tricked into sending.
-- **Its token is read again at every request.** Once it no longer works, as when it passes its idle limit, the
-  session is closed and the request is `401 unauthenticated`.
+- **Its token is read again at every request,** and checked back with its sign-in provider when that's due, as for
+  the token's own calls (see [Signing In Through a Provider](#signing-in-through-a-provider)). Once the token no
+  longer works, as when it passes its idle limit or the provider refuses it, the session is closed and the request
+  is `401 unauthenticated`.
 - **The apps don't take it.** To the User app at `/app/`, the Admin app at `/admin/`, the sign-in page and the
   Classic Interface's old links it's no session: a page goes to the sign-in page, and the sign-in page is shown, as
   to someone signed out.
+- **LogicalDOC's `/download` refuses it,** `401` with no body, as it can't take a token either.
 
 ## Errors
 

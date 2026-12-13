@@ -361,9 +361,10 @@ paths:
         For Healdan's own sign-in page, after `POST /v1/session` answered
         `401 password-must-change`. Checks, in this order:
 
-        1. `403 web-session-only` with a Bearer header, and
+        1. `403 web-session-only` with a Bearer header,
            `403 web-session-refused` for a request that isn't a same-origin
-           request of Healdan's own page.
+           request of Healdan's own page, and `403 web-session-only` for one
+           from a session a handover code opened (`redeemHandover`).
         2. `422 validation` for a missing `username`, `currentPassword` or
            `newPassword`.
         3. `401 sign-in-failed` for a username in the impersonation form
@@ -418,7 +419,9 @@ paths:
 
         A request with a Bearer header is `403 web-session-only`, and one
         that isn't a same-origin request of Healdan's own page
-        `403 web-session-refused`. A missing username is `422 validation`.
+        `403 web-session-refused`; one from a session a handover code opened
+        (`redeemHandover`) is `403 web-session-only` too. A missing username
+        is `422 validation`.
         While the sign-in throttle blocks the request's address, or once the
         address has asked ten times in 15 minutes, whatever the usernames, it
         is `429 too-many-attempts` and nothing is sent.

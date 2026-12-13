@@ -156,8 +156,9 @@ public class TokenFilter implements ContainerRequestFilter {
 	 * Bearer challenge. A same-origin one that breaks the rule is
 	 * {@code 403 web-session-refused}, so the page doesn't take it for a
 	 * sign-out, and one with no open session is {@code 401} without a
-	 * challenge. A handed-over session whose token no longer works is closed
-	 * and answered as one with no open session.
+	 * challenge. A handed-over session whose token no longer works, or whose
+	 * provider refuses it at a check that's due, is closed and answered as one
+	 * with no open session.
 	 */
 	private void webSession(ContainerRequestContext requestContext) {
 		if (!WebSessionRoute.sameOrigin(servletRequest)) {
@@ -179,11 +180,13 @@ public class TokenFilter implements ContainerRequestFilter {
 		}
 
 		// A handover code's session may do only what its device token may (the helper's Save page spec, section
-		// 7.1a), so the token is its caller's, read afresh: one that no longer works, as by its idle limit, ends it
+		// 7.1a), so the token is its caller's, read afresh and checked with its provider when that's due, as a Bearer
+		// call's is: one that no longer works, as by its idle limit or the provider's refusal, ends it
 		ApiToken token = null;
 		if (Handovers.handedOver(session)) {
 			Date now = new Date();
-			token = ApiTokens.tokenOf(session).flatMap(id -> ApiTokens.get().usableById(id, now)).orElse(null);
+			token = ApiTokens.tokenOf(session).flatMap(id -> ApiTokens.get().usableById(id, now))
+					.filter(usable -> ProviderRecheck.get().keep(usable, false)).orElse(null);
 			if (token == null) {
 				SessionManager.get().kill(session.getSid());
 				requestContext.abortWith(webRefused(SIGNED_OUT));

@@ -138,7 +138,10 @@ public class HandedOverSessionTest extends ApiTestCase {
 				.json(Map.of("username", "boss", "password", HealdanFixtures.PASSWORD)).send());
 		assertWebSessionOnly(post(SESSION + "/password").webSession(handedOver.http()).json(Map.of("username", "boss",
 				"currentPassword", HealdanFixtures.PASSWORD, "newPassword", "Pw9#Hlt-Qd4zR")).send());
-		// Neither replaced the handed-over session
+		// The reset's routes share the sign-in page's check
+		assertWebSessionOnly(
+				post("/api/v1/password-reset").webSession(handedOver.http()).json(Map.of("username", "boss")).send());
+		// None replaced the handed-over session
 		assertEquals(sid, sid(handedOver.http()));
 		assertTrue(SessionManager.get().isOpen(sid));
 	}
