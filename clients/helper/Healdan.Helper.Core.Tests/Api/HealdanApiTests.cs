@@ -112,6 +112,34 @@ public class HealdanApiTests : IDisposable
     }
 
     [Fact]
+    public async Task HandOverPostsWithTheTokenAndReadsTheCode()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60}""");
+        var api = Api();
+
+        var handover = await api.HandOverAsync();
+
+        Assert.Equal("hd_handover_abc", handover.Code);
+        Assert.Equal(60, handover.ExpiresIn);
+        var seen = _handler.Requests[0];
+        Assert.Equal(HttpMethod.Post, seen.Method);
+        Assert.Equal("https://healdan.example/api/v1/auth/handover", seen.Uri.ToString());
+        Assert.Equal("Bearer hd_tok", seen.Authorization);
+        Assert.Empty(seen.Body);
+        Assert.Equal("hd_tok", api.Token); // the code is for the page; the token stays the helper's
+    }
+
+    [Fact]
+    public async Task HandOverOnAnOlderServerIsAnApiException()
+    {
+        _handler.Enqueue(HttpStatusCode.NotFound, "<html>not found</html>", "text/html");
+
+        var e = await Assert.ThrowsAsync<ApiException>(() => Api().HandOverAsync());
+
+        Assert.Equal(404, e.Status);
+    }
+
+    [Fact]
     public async Task ServerInfoReadsTheProvidersAndThePasswordLabel()
     {
         _handler.Enqueue(HttpStatusCode.OK,

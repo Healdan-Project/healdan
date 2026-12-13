@@ -77,6 +77,14 @@ public sealed class HealdanApi
         Token = null;
     }
 
+    /// <summary>
+    /// A one-time code for a web session of this device's, which the Save page's web view redeems at
+    /// <c>/api/v1/auth/handover/{code}</c>, so the page never sees <see cref="Token"/>. A server from before the Save
+    /// page answers <c>404</c>.
+    /// </summary>
+    public Task<Handover> HandOverAsync(CancellationToken ct = default) =>
+        SendJsonAsync<Handover>(HttpMethod.Post, "v1/auth/handover", null, ct);
+
     public Task<DocumentView> DocumentAsync(long n, CancellationToken ct = default) =>
         SendJsonAsync<DocumentView>(HttpMethod.Get, $"v1/documents/{n}", null, ct);
 
