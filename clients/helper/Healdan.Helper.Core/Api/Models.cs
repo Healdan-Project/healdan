@@ -69,6 +69,13 @@ public sealed record DocumentView(
 [Schema("SignedIn")]
 public sealed record SignedIn(string Token, long Id, string Name, DateTimeOffset ExpiresAt, UserView User);
 
+/// <summary>
+/// A one-time code that opens a web session for this device, for the Save page's web view: good once, for
+/// <see cref="ExpiresIn"/> seconds.
+/// </summary>
+[Schema("Handover")]
+public sealed record Handover(string Code, int ExpiresIn);
+
 /// <summary>The <c>version</c> part of a save.</summary>
 [Schema("NewVersion")]
 public sealed record SaveRequest(string Kind, bool KeepCheckedOut, string Name, string IfVersion, bool IfHeld, string SaveId);

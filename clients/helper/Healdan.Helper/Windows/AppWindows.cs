@@ -37,10 +37,16 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
 {
     private readonly OpenWindows _open = new();
     private readonly Dictionary<string, Window> _single = [];
+
+    /// <summary>The kinds whose window is on its way (the Save page's handover): a request for one meanwhile is cancelled.</summary>
+    private readonly HashSet<string> _starting = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CrashWindow> _crashShown = new(StringComparer.Ordinal);
     private Task<bool>? _signIn;
     private Task<bool>? _setUpOffice;
     private PairingWindow? _pairing;
+
+    /// <summary>What showing a window asks of the system: macOS's Dock and focus, or, for the tests, nothing.</summary>
+    internal WindowPlatform Platform { get; init; } = WindowPlatform.Mac;
 
     /// <summary>The running helper, set once it's made (it needs these windows to be made first).</summary>
     public HelperSession? Session { get; set; }
@@ -112,8 +118,103 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             return dev.SaveNewAsync(request, devApi, paths);
 #endif
         return OnUi(() => Ready("save-new") is { } api
-            ? Answering("save", () => new SaveWindow(SaveNewRequest.From(request), api, paths), w => w.Answer)
+            ? SaveNewAsync(SaveNewRequest.From(request), api)
             : Task.FromResult(WindowAnswers.NotReady("save-new")));
+    }
+
+    /// <summary>
+    /// UI thread: the Save page's window (helper Save page spec §8.1) when the hidden <c>savePage</c> setting is on, on
+    /// macOS, and the server hands over a session; otherwise, or when the page gives way, its window fails or never
+    /// opens, the native Save window with the same request. Off macOS the setting isn't even read. A Save window already
+    /// open, or on its way, is brought up or cancelled as before, with no handover asked for.
+    /// <para>From the handover's call to the page's window showing, and from a page window that gives way to the native
+    /// one showing, the Save is held in the open windows (<see cref="Hold"/>): links wait, as they do for a window, and the
+    /// focus and the Dock stay with the helper across the switch. While the handover is asked for, the Save is on its way
+    /// (<see cref="_starting"/>), so another Save meanwhile is cancelled, as it is once the window is up.</para>
+    /// </summary>
+    private async Task<JsonObject> SaveNewAsync(SaveNewRequest request, HealdanApi api)
+    {
+        Func<bool>? waiting = null, switching = null;
+        try
+        {
+            if (OperatingSystem.IsMacOS() && SavePageBridge.Wanted(HelperSettings.Load(paths), macOS: true)
+                && !_single.ContainsKey("save") && !_starting.Contains("save"))
+            {
+                _starting.Add("save");
+                waiting = Hold();
+                Handover? handover;
+                try
+                {
+                    handover = await SavePageBridge.HandOverAsync(api, log);
+                }
+                finally
+                {
+                    _starting.Remove("save");
+                }
+                if (handover is not null)
+                {
+                    SavePageWindow? page = null;
+                    var pageShown = false;
+                    try
+                    {
+                        var answer = await Answering("save", () => page = new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w =>
+                            {
+                                // Held as the page's window closes, before the last window's steps would give the focus away
+                                if (SavePageBridge.IsFallback(w.Answer))
+                                    switching = Hold();
+                                return w.Answer;
+                            },
+                            shown: () =>
+                            {
+                                pageShown = true;
+                                Release(ref waiting);
+                            });
+                        if (!SavePageBridge.NativeWindowNext(answer, pageShown))
+                            return answer;
+                        if (!pageShown)
+                        {
+                            log.Warn("Save page not used: its window didn't open");
+                            page?.Abandon();
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        log.Warn($"Save page not used: its window failed ({e.GetType().Name}: {e.Message})");
+                        page?.Abandon();
+                    }
+                }
+            }
+            return await Answering("save", () => new SaveWindow(request, api, paths), w => w.Answer, shown: () =>
+            {
+                Release(ref waiting);
+                Release(ref switching);
+            });
+        }
+        finally
+        {
+            // The native window that didn't show, or a return before it: what's still held goes, as the last window would
+            Release(ref waiting);
+            Release(ref switching);
+        }
+    }
+
+    /// <summary>
+    /// UI thread: counts a window on its way among the open ones, waiting, with no line in the menu, so links wait and a
+    /// window closing meanwhile isn't the last. <see cref="Release"/> lets it go.
+    /// </summary>
+    private Func<bool> Hold() => _open.Show(() => { }, waits: true);
+
+    /// <summary>UI thread: lets a <see cref="Hold"/> go, once; when nothing else is open, the focus goes back as after the last window.</summary>
+    private void Release(ref Func<bool>? held)
+    {
+        if (held is not { } release)
+            return;
+        held = null;
+        if (release())
+        {
+            Platform.GiveBackFocus();
+            Platform.ShowInDock(false);
+        }
     }
 
     /// <summary>
@@ -399,8 +500,15 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     // --- Showing windows -------------------------------------------------------------------------------------------
 
     /// <summary>UI thread: shows a window that answers a channel request when it closes, one of each kind at a time.</summary>
-    private Task<JsonObject> Answering<T>(string key, Func<T> make, Func<T, JsonObject> answer) where T : Window
+    /// <param name="shown">Called once the window is shown and counted, so a caller can tell its answer from the Cancel a
+    /// window that failed to show gets.</param>
+    private Task<JsonObject> Answering<T>(string key, Func<T> make, Func<T, JsonObject> answer, Action? shown = null) where T : Window
     {
+        if (_starting.Contains(key))
+        {
+            log.Info($"A {key} window is on its way already: the new request is cancelled");
+            return Task.FromResult(WindowAnswers.Cancel());
+        }
         if (Bring(key))
         {
             log.Info($"The {_single[key].Title} window is open already: the new request is cancelled");
@@ -409,7 +517,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         var window = make();
         var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
         _single[key] = window;
-        var shown = Show(window, waits: true, () =>
+        var isShown = Show(window, waits: true, () =>
         {
             _single.Remove(key);
             JsonObject result;
@@ -425,11 +533,12 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             log.Info($"{window.Title}: {result["action"]}");
             done.TrySetResult(result);
         });
-        if (!shown)
+        if (!isShown)
         {
             _single.Remove(key);
             return Task.FromResult(WindowAnswers.Cancel());
         }
+        shown?.Invoke();
         log.Info($"{window.Title} window shown");
         return done.Task;
     }
@@ -439,7 +548,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     {
         if (!_single.TryGetValue(key, out var open))
             return false;
-        MacPlatform.Activate();
+        Platform.Activate();
         open.Activate();
         return true;
     }
@@ -463,50 +572,67 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     /// UI thread: shows a window over the app, with the helper in the Dock, and hands the focus back and leaves the Dock
     /// once the last one closes. A window is counted only once it's shown; one that fails to show is logged, counts for
     /// nothing, and returns false.
+    /// <para>Avalonia raises <c>Opened</c> inside <c>Window.Show</c>, so a window can close before <c>Show</c> returns,
+    /// as one that closes from its <c>Opened</c> does. Its close is heard from the start and handled once the window is
+    /// counted, so it is answered, and leaves no entry behind holding links back.</para>
     /// </summary>
-    private bool Show(Window window, bool waits, Action closed)
+    internal bool Show(Window window, bool waits, Action closed)
     {
-        Func<bool> close;
+        Func<bool>? close = null;
+        var closedWhileShowing = false;
+        void Closed(object? sender, EventArgs e)
+        {
+            if (close is null)
+                closedWhileShowing = true; // handled below, once the window is counted
+            else
+                AfterClose(window, close, closed);
+        }
+        window.Closed += Closed;
         try
         {
             close = _open.Show(() =>
             {
-                MacPlatform.ShowInDock(true); // before the window takes the focus, so the app menu comes with it
-                MacPlatform.Activate();
+                Platform.ShowInDock(true); // before the window takes the focus, so the app menu comes with it
+                Platform.Activate();
                 window.Show();
                 window.Activate();
             }, waits, bring: () =>
             {
-                MacPlatform.Activate();
+                Platform.Activate();
                 window.Activate();
             }, title: window.Title);
         }
         catch (Exception e)
         {
+            window.Closed -= Closed;
             log.Error($"The {window.Title} window couldn't be shown", e);
             if (_open.Count == 0)
-                MacPlatform.ShowInDock(false); // it joined the Dock for a window that never showed
+                Platform.ShowInDock(false); // it joined the Dock for a window that never showed
             return false;
         }
-        window.Closed += (_, _) =>
-        {
-            // No longer waiting before the answer goes out, so a link the answer lets through isn't dropped.
-            var last = close();
-            try
-            {
-                closed();
-            }
-            catch (Exception e)
-            {
-                log.Error($"After the {window.Title} window closed", e);
-            }
-            if (last)
-            {
-                MacPlatform.GiveBackFocus();
-                MacPlatform.ShowInDock(false);
-            }
-        };
+        if (closedWhileShowing)
+            AfterClose(window, close, closed);
         return true;
+    }
+
+    private void AfterClose(Window window, Func<bool> close, Action closed)
+    {
+        // No longer waiting before the answer goes out, so a link the answer lets through isn't dropped.
+        var last = close();
+        try
+        {
+            closed();
+        }
+        catch (Exception e)
+        {
+            log.Error($"After the {window.Title} window closed", e);
+        }
+        // Unless closing it held another on its way (the Save page giving way to the native window)
+        if (last && _open.Count == 0)
+        {
+            Platform.GiveBackFocus();
+            Platform.ShowInDock(false);
+        }
     }
 
     /// <summary>Runs <paramref name="show"/> on the UI thread, from any thread, and returns what it returns.</summary>
@@ -526,4 +652,12 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         });
         return shown.Task.Unwrap();
     }
+}
+
+/// <summary>The calls <see cref="AppWindows"/> makes as windows open and close (#143), apart so a test can show windows without them.</summary>
+internal sealed record WindowPlatform(Action Activate, Action<bool> ShowInDock, Action GiveBackFocus)
+{
+    public static readonly WindowPlatform Mac = new(MacPlatform.Activate, MacPlatform.ShowInDock, MacPlatform.GiveBackFocus);
+
+    public static readonly WindowPlatform None = new(() => { }, _ => { }, () => { });
 }

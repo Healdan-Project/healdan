@@ -40,6 +40,24 @@ public sealed class HelperSettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheSavePageIsOffUnlessSetByHand()
+    {
+        Assert.False(HelperSettings.Load(Paths).SavePage); // nothing saved yet
+        new HelperSettings { Server = "https://healdan.example" }.Save(Paths);
+        Assert.False(HelperSettings.Load(Paths).SavePage);
+        Assert.Contains("\"savePage\": false", File.ReadAllText(Paths.Settings), StringComparison.Ordinal);
+
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example", "savePage": true }"""); // set by hand
+        Assert.True(HelperSettings.Load(Paths).SavePage);
+
+        HelperSettings.Update(Paths, s => s.LoginItemRegistered = true);
+        Assert.True(HelperSettings.Load(Paths).SavePage); // kept by an update
+
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example" }"""); // a file from before it was kept
+        Assert.False(HelperSettings.Load(Paths).SavePage);
+    }
+
+    [Fact]
     public void AnOlderSettingsFileHasNoKinds()
     {
         Directory.CreateDirectory(Paths.Support);

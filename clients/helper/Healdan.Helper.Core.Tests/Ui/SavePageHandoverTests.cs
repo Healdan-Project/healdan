@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+using System.Net;
+using System.Net.Sockets;
+using Healdan.Helper.Core.Api;
+using Healdan.Helper.Core.Logging;
+using Healdan.Helper.Core.Tests.Api;
+using Healdan.Helper.Core.Ui;
+
+namespace Healdan.Helper.Core.Tests.Ui;
+
+/// <summary>
+/// The handover the Save page opens with (helper Save page spec §8.1): any failure, an older server's <c>404</c>, a
+/// server that isn't there or doesn't answer in time, or a code the page's address can't carry, is a line in the log and
+/// no handover, so the native Save window opens as before.
+/// </summary>
+public sealed class SavePageHandoverTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("healdan-handover-").FullName;
+    private readonly FakeHandler _handler = new();
+    private readonly HelperLog _log;
+
+    public SavePageHandoverTests() => _log = new HelperLog(Path.Combine(_dir, "helper.log"));
+
+    public void Dispose() => TempFolder.Delete(_dir);
+
+    private HealdanApi Api(HttpMessageHandler? handler = null) =>
+        new(new Uri("https://healdan.test"), handler ?? _handler) { Token = "hd_device_token" };
+
+    private string[] LogLines() => File.Exists(_log.Path) ? File.ReadAllLines(_log.Path) : [];
+
+    /// <summary>The one line the failure wrote, which never holds the device's token.</summary>
+    private string TheReason()
+    {
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Save page not used: ", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("hd_device_token", line, StringComparison.Ordinal);
+        return line;
+    }
+
+    [Fact]
+    public async Task AGoodHandoverIsUsedAndNothingIsLogged()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60}""");
+
+        var handover = await SavePageBridge.HandOverAsync(Api(), _log);
+
+        Assert.Equal(new Handover("hd_handover_abc", 60), handover);
+        Assert.Empty(LogLines());
+    }
+
+    [Fact]
+    public async Task AnOlderServersRefusalIsLoggedAndTheNativeWindowOpens()
+    {
+        _handler.Enqueue(HttpStatusCode.NotFound, "<html>not found</html>", "text/html");
+
+        Assert.Null(await SavePageBridge.HandOverAsync(Api(), _log));
+
+        Assert.Contains("the server answered 404", TheReason(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AServerNothingListensOnIsLoggedAndTheNativeWindowOpens()
+    {
+        var api = new HealdanApi(new Uri($"http://127.0.0.1:{UnusedPort()}")) { Token = "hd_device_token" };
+
+        Assert.Null(await SavePageBridge.HandOverAsync(api, _log));
+
+        TheReason();
+    }
+
+    [Fact]
+    public async Task AServerThatDoesntAnswerInTimeIsLoggedAndTheNativeWindowOpens()
+    {
+        var started = DateTime.UtcNow;
+
+        Assert.Null(await SavePageBridge.HandOverAsync(Api(new SilentHandler()), _log, TimeSpan.FromMilliseconds(100)));
+
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(5));
+        Assert.Contains("didn't answer within", TheReason(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(".")]
+    [InlineData("..")]
+    public async Task ACodeThePagesAddressCantCarryIsLoggedAndTheNativeWindowOpens(string code)
+    {
+        _handler.Enqueue(HttpStatusCode.Created, $$"""{"code":"{{code}}","expiresIn":60}""");
+
+        Assert.Null(await SavePageBridge.HandOverAsync(Api(), _log));
+
+        Assert.Contains("handover code", TheReason(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnAnswerThatIsntAHandoverIsLoggedAndTheNativeWindowOpens()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, "not json", "text/plain");
+
+        Assert.Null(await SavePageBridge.HandOverAsync(Api(), _log));
+
+        TheReason();
+    }
+
+    /// <summary>A loopback port that was free a moment ago, so a connection to it is refused.</summary>
+    private static int UnusedPort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    private sealed class SilentHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new InvalidOperationException("Never reached.");
+        }
+    }
+}

@@ -82,6 +82,29 @@ internal static class MacPlatform
         return text == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(text);
     }
 
+    /// <summary>
+    /// A <c>WKWebView</c>'s address as it is now (<c>[[webView URL] absoluteString]</c>), or null for none. The Save page's
+    /// window reads it as a message arrives: Avalonia's <c>NativeWebView.Source</c> follows only finished loads, and the
+    /// page speaks while it's still loading.
+    /// </summary>
+    public static Uri? WebViewAddress(IntPtr webView)
+    {
+        if (!OperatingSystem.IsMacOS() || webView == IntPtr.Zero)
+            return null;
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            var url = Send(webView, Selector("URL"));
+            var text = url == IntPtr.Zero ? IntPtr.Zero : Send(url, Selector("absoluteString"));
+            var utf8 = text == IntPtr.Zero ? IntPtr.Zero : Send(text, Selector("UTF8String"));
+            return utf8 != IntPtr.Zero && Uri.TryCreate(Marshal.PtrToStringUTF8(utf8), UriKind.Absolute, out var address) ? address : null;
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
+    }
+
     public static IntPtr Class(string name) => objc_getClass(name);
 
     public static IntPtr Selector(string name) => sel_registerName(name);

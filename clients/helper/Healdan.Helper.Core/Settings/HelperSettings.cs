@@ -48,6 +48,12 @@ public sealed class HelperSettings
     public List<string>? CopiesAnnounced { get; set; }
 
     /// <summary>
+    /// Save to Healdan opens the server's Save page in a web view of the helper's, on macOS, in place of its own window
+    /// (helper Save page spec §8.4). Off unless set by hand: the Settings window doesn't show it during the trial.
+    /// </summary>
+    public bool SavePage { get; set; }
+
+    /// <summary>
     /// The app chosen for the kind with this label, or null when none was, or when the settings name one that isn't an
     /// app the helper opens copies in (an older or edited file): that is no choice.
     /// </summary>

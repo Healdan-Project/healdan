@@ -18,6 +18,9 @@ public class ContractTests
         { "get", "/v1/server" },
         { "post", "/v1/auth/tokens" },
         { "delete", "/v1/auth/tokens/current" },
+        // The Save page's (helper Save page spec §7.1): the code, and the address the web view loads.
+        { "post", "/v1/auth/handover" },
+        { "get", "/v1/auth/handover/{code}" },
         { "get", "/v1/documents/{docNumber}" },
         { "post", "/v1/documents/{docNumber}/checkout" },
         { "delete", "/v1/documents/{docNumber}/checkout" },
