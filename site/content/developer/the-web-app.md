@@ -167,7 +167,8 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
   the build from the jar's `healdan/app/helper` only to a session the helper handed over (see [Handing a Device's
   Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)). Anyone else, a person signed in to the
   User app included, gets a `401` of plain text, never the sign-in page: only the helper opens these pages, and it
-  signs the web view in first. The handed-over session may do only what the helper's device token may, so the page's
+  signs the web view in first. A handed-over session whose device token no longer works, as by its idle limit, gets
+  the same `401`, and is closed, as the API closes it. The handed-over session may do only what the helper's device token may, so the page's
   calls are the token's. The User app and the Admin app send it to the sign-in page, which is shown to it as to
   someone signed out, and a sign-in there replaces it. Its policy is the User app's with `frame-src 'none'`,
   `worker-src 'none'` and `frame-ancestors 'none'`.

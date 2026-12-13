@@ -4,13 +4,18 @@
 package com.logicaldoc.healdan.app;
 
 import java.io.IOException;
+import java.util.Date;
 import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.logicaldoc.core.security.Session;
+import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.api.WebSessionRoute;
+import com.logicaldoc.healdan.signin.ProviderRecheck;
+import com.logicaldoc.healdan.token.ApiTokens;
 import com.logicaldoc.healdan.token.Handovers;
 
 import jakarta.servlet.annotation.WebServlet;
@@ -67,11 +72,23 @@ public class HelperPagesServlet extends BuiltAppServlet {
 	}
 
 	/**
-	 * The person of the open session a handover code opened, if they may still sign in, as the API's web-session route
-	 * asks; tests make it fail
+	 * The person of the open session a handover code opened, as the API's web-session route asks: if they may still
+	 * sign in, and the device token the session came from still works and its provider, when a check is due, keeps it.
+	 * A session whose token no longer works is closed, as the API closes it. Tests make it fail.
 	 */
 	Optional<User> handedOverUser(HttpServletRequest request) {
-		return WebSessionRoute.session(request).filter(Handovers::handedOver).map(WebSessionRoute::user);
+		Session session = WebSessionRoute.session(request).filter(Handovers::handedOver).orElse(null);
+		User user = session != null ? WebSessionRoute.user(session) : null;
+		if (user == null)
+			return Optional.empty();
+		Date now = new Date();
+		boolean working = ApiTokens.tokenOf(session).flatMap(id -> ApiTokens.get().usableById(id, now))
+				.filter(token -> ProviderRecheck.get().keep(token, false)).isPresent();
+		if (!working) {
+			SessionManager.get().kill(session.getSid());
+			return Optional.empty();
+		}
+		return Optional.of(user);
 	}
 
 	/** Open to a handed-over session's person, asked afresh at every request; a check that fails asks to try again */

@@ -9,9 +9,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.Optional;
 
+import javax.sql.DataSource;
+
 import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -24,6 +28,8 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+import com.logicaldoc.healdan.token.ApiTokens;
+import com.logicaldoc.util.spring.Context;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -56,6 +62,10 @@ public class HelperPagesServletTest extends AbstractHealdanTestCase {
 	private final HelperPagesServlet servlet = new HelperPagesServlet();
 
 	private final MockServletContext servletContext = new MockServletContext();
+
+	private static JdbcTemplate jdbc() {
+		return new JdbcTemplate(Context.get(DataSource.class));
+	}
 
 	private MockHttpSession handedOver() throws Exception {
 		return fixtures.handOver(fixtures.user("clerk"), servletContext);
@@ -220,6 +230,25 @@ public class HelperPagesServletTest extends AbstractHealdanTestCase {
 		MockHttpServletResponse asset = call("GET", ASSET, http);
 		assertPlainStatus(asset, 401);
 		assertEquals(0, asset.getContentAsByteArray().length);
+	}
+
+	// As the API's web-session route: a token that stops working without a revocation, as by its idle limit, loses the
+	// pages, and its session is closed
+	@Test
+	public void testIdleTokenIsRefusedAndItsSessionClosed() throws Exception {
+		MockHttpSession http = handedOver();
+		String sid = (String) http.getAttribute(SessionManager.PARAM_SID);
+		assertEquals(200, call("GET", "/save", http).getStatus());
+
+		long token = ApiTokens.tokenOf(SessionManager.get().get(sid)).orElseThrow();
+		jdbc().update("update hd_api_token set hd_lastused = ? where ld_id = ?",
+				new Date(System.currentTimeMillis() - 400L * 24 * 60 * 60 * 1000), token);
+		assertTrue(SessionManager.get().isOpen(sid));
+
+		MockHttpServletResponse page = call("GET", "/save", http);
+		assertRefusedPage("/save", page);
+		assertEquals(REFUSAL, page.getContentAsString());
+		assertFalse(SessionManager.get().isOpen(sid));
 	}
 
 	/**

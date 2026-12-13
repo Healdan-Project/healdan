@@ -8,7 +8,7 @@ import { Button, DialogButtons, Notice } from '@healdan/ui'
 import { connectBridge, type Bridge, type PageMessage, type SaveRequest } from '../bridge'
 import { t } from '../strings'
 import { Contents } from './Contents'
-import { NewDocumentForm, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
+import { NewDocumentForm, carriedEdits, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
 import { sessionEnder } from './session'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
 import { Toolbar } from './Toolbar'
@@ -122,12 +122,20 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   const [name, setName] = useState(request.name)
   const [format, setFormat] = useState(() => firstFormat(request))
   const [edits, setEdits] = useState(() => editsOf(original))
-  const [people] = useState(() => peopleOf(original))
+  const [people, setPeople] = useState(() => peopleOf(original))
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map())
 
   const target = targetOf(browse.shown, browse.selected, browse.folder)
   const form = useFolderForm(takesDocuments(target) ? target.id : undefined)
   const fields = takesDocuments(target) ? form.data?.items : undefined
+  // The form the edits were made on. Another folder's form takes only those that differ from it, as the native window's
+  // Carry does, so a value left as that folder gave it (or as Save as New Document's original had it from its folder)
+  // gives way to the new folder's own. The first form takes them all, as the native window's Prefill.
+  const [basis, setBasis] = useState<{ id: number; fields: S['ProfileField'][] }>()
+  if (fields && target && basis?.id !== target.id) {
+    if (basis) setEdits(carriedEdits(basis.fields, edits))
+    setBasis({ id: target.id, fields })
+  }
   const filed = finalName(name, request.formats)
   const why = whySaveIsOff({
     target,
@@ -191,6 +199,7 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
           onEdit={edit}
           problems={problems}
           people={people}
+          onPerson={(person) => setPeople((now) => new Map(now).set(String(person.id), person.name ?? ''))}
         />
       </section>
       <footer className={styles.saveFoot}>

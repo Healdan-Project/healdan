@@ -45,9 +45,12 @@ function asRequest(text: string): SaveRequest | null {
   const v = value as Record<string, unknown>
   if (v.type !== 'request' || typeof v.app !== 'string' || typeof v.name !== 'string') return null
   if (!Array.isArray(v.formats) || !v.formats.every((f) => typeof f === 'string')) return null
-  if (v.defaultFormat !== null && typeof v.defaultFormat !== 'string') return null
-  if (v.docNumber !== null && !Number.isInteger(v.docNumber)) return null
-  return { app: v.app, name: v.name, formats: v.formats as string[], defaultFormat: v.defaultFormat as string | null, docNumber: v.docNumber as number | null }
+  // A null the helper's JSON leaves out (its options skip nulls) is the same as one it writes
+  const defaultFormat = v.defaultFormat ?? null
+  const docNumber = v.docNumber ?? null
+  if (defaultFormat !== null && typeof defaultFormat !== 'string') return null
+  if (docNumber !== null && !Number.isInteger(docNumber)) return null
+  return { app: v.app, name: v.name, formats: v.formats as string[], defaultFormat: defaultFormat as string | null, docNumber: docNumber as number | null }
 }
 
 function requestFromAddress(search: string): SaveRequest {
@@ -69,8 +72,9 @@ export function connectBridge(win: Window = window): Bridge {
   const outcome = (m: PageMessage) => m.type !== 'ready'
   const guard = (deliver: (m: PageMessage) => void) => (m: PageMessage) => {
     if (answered) return
-    if (outcome(m)) answered = true
+    // Answered only once the answer is delivered: one that throws can be sent again
     deliver(m)
+    if (outcome(m)) answered = true
   }
 
   const invoke = win.invokeCSharpAction

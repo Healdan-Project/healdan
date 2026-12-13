@@ -7,6 +7,9 @@
 - **Changed:** 2026-12-12, in review of pull request 414: the redeem also refuses a load from another host of the
   site and a load in a browser signed in already (§7.1), and the sign-in page's routes take a handed-over session,
   whose sign-in replaces it (§7.1a).
+- **Changed:** 2026-12-13, in review of pull request 415: a `save` the helper refuses closes the page's window and
+  opens the native Save window, as the page has ended its session and can't answer again (§8.3), and `/helper/` is
+  refused to a handed-over session whose device token no longer works, which is closed, as the API closes it (§7.1a).
 
 **(owner)** marks what the owner decided, and **(call)** marks Claude's proposal. Step 1 of #383, the helper's colours
 from the web apps' tokens, is Healdan-Project/healdan#411 and isn't needed by this.
@@ -221,7 +224,9 @@ grow (Properties and Open are the likely next), so the limit is by what the toke
   it. The web-session rule still applies to it as to any cookie session (`Sec-Fetch-Site`, `Origin`,
   `X-Healdan-Client` on writes), since it is a cookie a page could be tricked into sending.
 - **The pages (call, from the owner's rule).** `HelperPagesServlet` serves only marked sessions: an ordinary web session at `/helper/` is the same
-  `401` as none, so the pages are reached only through the helper. `AppServlet`, `AdminAppServlet` and
+  `401` as none, so the pages are reached only through the helper. It asks of the session's token what the API's
+  web-session route asks (usable, and kept by its provider when a check is due), and closes a session whose token
+  no longer works. `AppServlet`, `AdminAppServlet` and
   `SignInPageServlet` treat a marked session as no session (`WebSessionRoute.session` and `user` leave it out for
   them): `/app/` and `/admin/` redirect to `/signin/`, and `/signin/` shows the sign-in page.
 - The history records the sign-in with the device's name, so the Audit Trail shows who opened what from where.
@@ -280,8 +285,11 @@ server is. The helper still checks what it acts on, in `Healdan.Helper.Core` so 
 
 - A message counts only while the WebView's address is under `<server>/helper/`.
 - `save`: `folderId` is a whole number; `format` is one of the request's formats; `name` goes through
-  `SaveNewRequest.FinalName` and must be non-empty; `properties` is an object. The temporary path is the helper's own
-  (`WindowAnswers.TempPath`), never the page's. Anything else is ignored with a log line, and the window stays open.
+  `SaveNewRequest.FinalName` and must pass `DocumentNames.Problem` and not be an offered extension alone; `properties`
+  is an object. The temporary path is the helper's own (`WindowAnswers.TempPath`), never the page's. A `save` that
+  fails any of these is logged, the page's window closes, and the native Save window opens instead, from the app's
+  original request: the page has answered once and ended its session, so it can't be asked again. The page checks
+  the name the same way first, so this is rare.
 - A second `save`, `local` or `cancel` after the first is ignored.
 
 ### 8.4 The setting and the package

@@ -36,6 +36,25 @@ describe('the bridge inside the helper', () => {
     await expect(bridge.request).resolves.toMatchObject({ name: 'Engagement letter' })
   })
 
+  it('takes a request whose nulls are left out', async () => {
+    const { win } = helperWindow()
+    const bridge = connectBridge(win)
+    win.healdanHelper!.receive('{"type":"request","app":"LibreOffice","name":"Letter","formats":["odt"]}')
+    await expect(bridge.request).resolves.toEqual({ app: 'LibreOffice', name: 'Letter', formats: ['odt'], defaultFormat: null, docNumber: null })
+  })
+
+  it('lets an answer that could not be delivered be sent again', () => {
+    const { win, invoke } = helperWindow()
+    const bridge = connectBridge(win)
+    invoke.mockImplementationOnce(() => {
+      throw new Error('not ready')
+    })
+    expect(() => bridge.send({ type: 'cancel' })).toThrow('not ready')
+    bridge.send({ type: 'cancel' })
+    bridge.send({ type: 'local' })
+    expect(invoke.mock.calls.map(([text]) => JSON.parse(text))).toEqual([{ type: 'ready', version: 1 }, { type: 'cancel' }, { type: 'cancel' }])
+  })
+
   it('sends one outcome only', () => {
     const { win, invoke } = helperWindow()
     const bridge = connectBridge(win)

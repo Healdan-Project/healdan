@@ -26,7 +26,8 @@ type Field = S['ProfileField']
 
 /**
  * What the person (or, for Save as New Document, the original) put in the form, by property name. A folder's form shows
- * these over its own values, so they carry over when another folder is chosen, as the native window's Carry does.
+ * these over its own values; when another folder is chosen, those that differ from the form they were made on carry
+ * over (carriedEdits).
  */
 export type Edits = ReadonlyMap<string, string>
 
@@ -39,6 +40,14 @@ export const draftOf = (edits: Edits, field: Field) => edits.get(field.name) ?? 
  */
 export function editsOf(original: Field[]): Map<string, string> {
   return new Map(original.filter((field) => field.name !== 'legacydocnum' && isEditable(field)).map((field) => [field.name, propertyDraft(field)]))
+}
+
+/**
+ * What carries over to another folder's form, as the native window's Carry: the edits that differ from the values of
+ * `fields`, the form they were made on. One left as that folder gave it doesn't carry, so the next folder's own shows.
+ */
+export function carriedEdits(fields: Field[], edits: Edits): Map<string, string> {
+  return new Map(fields.filter((field) => isEditable(field) && edits.has(field.name) && edits.get(field.name) !== propertyDraft(field)).map((field) => [field.name, edits.get(field.name)!]))
 }
 
 /** The properties a save sends: what differs from the folder's own values, and No for a required yes-or-no left unticked */
@@ -87,7 +96,10 @@ export interface NewDocumentFormProps {
   onEdit: (name: string, draft: string) => void
   /** What Save marked, by property name */
   problems: ReadonlyMap<string, string>
+  /** The names of the people the user fields hold, by id: the original's, and those picked since */
   people: ReadonlyMap<string, string>
+  /** A person picked in a user field, whose name the form keeps for when another folder's form shows the field */
+  onPerson: (person: S['UserRef']) => void
 }
 
 /**
@@ -95,7 +107,7 @@ export interface NewDocumentFormProps {
  * read-only) and File Format, the formats the office app offered (the helper's Save page spec, section 6.2). The name is
  * ready to type over as the window opens.
  */
-export function NewDocumentForm({ headingId, name, onName, app, formats, format, onFormat, target, form, edits, onEdit, problems, people }: NewDocumentFormProps) {
+export function NewDocumentForm({ headingId, name, onName, app, formats, format, onFormat, target, form, edits, onEdit, problems, people, onPerson }: NewDocumentFormProps) {
   const nameBox = useRef<HTMLInputElement>(null)
   useEffect(() => {
     nameBox.current?.focus()
@@ -132,6 +144,9 @@ export function NewDocumentForm({ headingId, name, onName, app, formats, format,
         onChange={(value) => onEdit(field.name, value)}
         choices={choicesOf(field, docClass ? draftOf(edits, docClass) : '')}
         personName={people.get(draft)}
+        onPerson={(person) => {
+          if (person) onPerson(person)
+        }}
       />
     )
   }

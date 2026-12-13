@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
+import type { components } from '@healdan/api'
 import { createQueryClient, createSignedOut, MessagesProvider, ServicesProvider } from '@healdan/shell'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
@@ -11,6 +12,8 @@ import type { PageMessage, SaveRequest } from '../bridge'
 import { problemLookup } from '../strings'
 import { documents, drafts, fakeApi, folder, form, letter, page, problem, type Routes } from '../test/fakeApi'
 import { SavePage } from './SavePage'
+
+type S = components['schemas']
 
 const REQUEST: SaveRequest = { app: 'LibreOffice', name: 'Engagement letter', formats: ['odt', 'docx'], defaultFormat: 'odt', docNumber: null }
 
@@ -278,6 +281,38 @@ describe('Save to Healdan', () => {
     expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy()
   })
 
+  it("closes New Folder's bar when the person leaves the folder, so it isn't there on return", async () => {
+    draw({}, NOTHING_REQUIRED)
+    await openDocuments()
+    await userEvent.click(screen.getByRole('button', { name: 'New Folder' }))
+    expect(screen.getByRole('textbox', { name: 'Name of the New Folder' })).toBeTruthy()
+    fireEvent.doubleClick(await row(/Drafts/))
+    await screen.findByRole('heading', { level: 1, name: 'Drafts' })
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    await row(/Drafts/)
+    expect(screen.queryByRole('textbox', { name: 'Name of the New Folder' })).toBeNull()
+  })
+
+  it("keeps a picked person's name when another folder's form shows the field, and saves that person", async () => {
+    const author: S['ProfileField'] = { name: 'author', label: 'Author', type: 'user', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null }
+    const { send } = draw({}, {
+      'GET /v1/folders/*/form': page([...form.filter((field) => !field.required), author]),
+      'GET /v1/users': page([{ id: 7, username: 'pat', name: 'Pat Example' }]),
+    })
+    await openDocuments()
+    const field = (await screen.findByRole('combobox', { name: 'Author' })) as HTMLInputElement
+    await userEvent.type(field, 'pa')
+    await userEvent.click(await within(await screen.findByRole('listbox')).findByRole('option', { name: 'Pat Example' }))
+    expect(field.value).toBe('Pat Example')
+    // Drafts' form, not read yet, takes the place of Documents': the field is drawn afresh, still naming the person
+    fireEvent.click(await row(/Drafts/))
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+    expect(((await screen.findByRole('combobox', { name: 'Author' })) as HTMLInputElement).value).toBe('Pat Example')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { author: { id: 7 } } }]])
+  })
+
   it("says why a new folder wasn't made, and selects nothing", async () => {
     draw({}, { ...NOTHING_REQUIRED, 'POST /v1/folders': problem(403, 'forbidden') })
     await openDocuments()
@@ -340,6 +375,32 @@ describe('Save to Healdan', () => {
     await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
     await userEvent.click(saveButton())
     expect(send.mock.calls).toEqual([[{ type: 'save', folderId: documents.id, name: 'Letter to Jane Smith', format: 'odt', properties: { documentType: 'Memo' } }]])
+  })
+
+  // As the native window's Carry: only what differs from the form it was made on goes to another folder's form
+  it("gives another folder's own value to a property the original had from its folder, and carries one it changed", async () => {
+    const withType = (value: string) => page(form.map((one) => (one.name === 'documentType' ? { ...one, value, source: 'inherited' as const } : one)))
+    const { send } = draw({ docNumber: 12 }, {
+      // Documents gives Memo, which the original has from it; Drafts gives Pleading
+      'GET /v1/folders/111/form': withType('Memo'),
+      'GET /v1/folders/112/form': withType('Pleading'),
+    })
+    expect(((await screen.findByRole('combobox', { name: /Document Type/ })) as HTMLSelectElement).value).toBe('Memo')
+    fireEvent.click(await row(/Drafts/))
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+    expect((screen.getByRole('combobox', { name: /Document Type/ }) as HTMLSelectElement).value).toBe('Pleading')
+
+    // A value changed on Drafts' form differs from it, so it carries back to Documents', reached by opening Drafts and
+    // going up
+    fireEvent.change(screen.getByRole('combobox', { name: /Document Type/ }), { target: { value: 'Correspondence' } })
+    fireEvent.doubleClick(await row(/Drafts/))
+    await screen.findByRole('heading', { level: 1, name: 'Drafts' })
+    await userEvent.click(screen.getByRole('button', { name: 'Up' }))
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+    expect((screen.getByRole('combobox', { name: /Document Type/ }) as HTMLSelectElement).value).toBe('Correspondence')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: documents.id, name: 'Letter to Jane Smith', format: 'odt', properties: { documentType: 'Correspondence' } }]])
   })
 
   it('says the helper is no longer signed in once a call answers 401, turns Save off, and still cancels', async () => {

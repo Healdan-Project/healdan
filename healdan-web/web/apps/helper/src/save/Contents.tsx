@@ -177,6 +177,8 @@ export function Contents({ browse }: { browse: Browse }) {
   const stand = useRef<HTMLHeadingElement>(null)
   const { shown, folder } = browse
   if (following !== null && !sameShown(following, shown)) setFollowing(null)
+  // New Folder's bar belongs to the folder it was opened in: leaving that folder closes it, so it isn't there on return
+  if (naming !== undefined && naming !== folder?.id) setNaming(undefined)
   const heading = headingOf(shown, folder)
   const label = t('helper.contents.label', { name: heading })
   // New Folder inside a matter's folders, and at a matter's top level only for an administrator, as the User app offers it
