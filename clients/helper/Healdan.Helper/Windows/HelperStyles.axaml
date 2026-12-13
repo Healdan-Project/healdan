@@ -456,7 +456,7 @@
     <Setter Property="Foreground" Value="{DynamicResource HdTextSecondaryBrush}" />
   </Style>
 
-  <!-- Versions: the pill, as the places (polish spec §6.2). -->
+  <!-- Versions: the pill, which the places had before they took the open entry's look (polish spec §6.2). -->
   <Style Selector="ListBox.versions ListBoxItem">
     <Setter Property="Padding" Value="7,4" />
     <Setter Property="CornerRadius" Value="5" />
@@ -485,7 +485,7 @@
   </Style>
 
   <!-- Text on a pale selection is the Text colour, whatever class it has: Secondary, and Yours green, fall below AA on the
-       pill and on the inactive selection. The place shown takes the open entry's colour instead, as the web apps' does. Icons keep their own colours. A focused list's accent selection is not here:
+       pill and on the inactive selection. The place shown takes the open entry's colour instead, as the web apps' does, and so does its icon. Other icons keep their own colours. A focused list's accent selection is not here:
        its white text rule above stays. These come after the class rules, so they win over them. -->
   <Style Selector="ListBox.versions ListBoxItem:selected TextBlock, ListBox.rows:not(:focus-within) ListBoxItem:selected TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource HdTextBrush}" />

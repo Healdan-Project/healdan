@@ -51,7 +51,8 @@ for every app.
     styles are in `Windows/HelperStyles.axaml`, over Fluent. The colours are the web apps' tokens, in
     `Windows/HelperTokens.axaml`, which `python3 clients/helper/tools/write-helper-tokens.py` writes from
     `healdan-web/web/packages/ui/src/tokens.css`: each token under its own name, `--hd-text-secondary` as
-    `HdTextSecondaryBrush` (`TokensTests` fails until it's run). The few colours the web apps have no token for stay
+    `HdTextSecondaryBrush` (`TokensTests` fails until it's run). The script stops at a token it can't read, such as a
+    colour written as `#fff` or `rgba()`, unless its `LEFT_OUT` names it. The few colours the web apps have no token for stay
     in `HelperStyles.axaml`. The web apps' spacing, type sizes, weights and radii are in the file too, though the
     windows keep the Mac's control sizes. The place shown in a window's left pane is drawn as the web apps'
     open entry: its face, its words' colour and weight, and a bar at its start. The icons are Tabler's, in
@@ -911,8 +912,12 @@ Release builds have none of the variables. For links, notifications and the exte
   shapes, or when the SVGs aren't the spec's list, `SpecNames`. After adding or changing an icon, run
   `python3 clients/icons/write-helper-icons.py`, and add a new one to `SpecNames`.
 - **`TokensTests`** fail when `Windows/HelperTokens.axaml` and the web apps' `tokens.css` differ, in either theme.
-  After a token changes, run `python3 clients/helper/tools/write-helper-tokens.py`. `HelperTokensTests` checks that
-  the styles find the tokens, and that each of Fluent's colours `HelperStyles.axaml` names a token for follows it.
+  After a token changes, run `python3 clients/helper/tools/write-helper-tokens.py`. They also fail when the helper's
+  windows or code name an `Hd` resource that neither `HelperStyles.axaml` nor `HelperTokens.axaml` has, as a token
+  renamed or removed would otherwise take a colour away without a word. `HelperTokensTests` checks that
+  the styles find the tokens, that each of Fluent's colours `HelperStyles.axaml` names a token for follows it, that
+  the focus ring and the open entry's bar are their tokens' colours, and that the place shown is drawn as the open
+  entry.
 - **`AttentionTests`** pin when the menu bar icon shows its dot, and the reason its tooltip gives.
 - **Dates and times** follow the computer's region (`CultureInfo.CurrentCulture`, which .NET reads from macOS), so a
   test of `When`, `DocumentDetails`, `Browser` or `Warnings` names its culture as it names its time zone, en-GB or

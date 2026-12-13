@@ -111,7 +111,7 @@ jobs:
         run: node --test 'clients/office/test/*.test.js'
 
   # The check to require in master's ruleset. It passes when the test jobs passed, or when they were skipped because
-  # the clients didn't change (nothing under clients/, this workflow or the API contract). It runs even when the run is
+  # the clients didn't change (nothing under clients/, this workflow, the API contract or the web apps' tokens.css). It runs even when the run is
   # cancelled, and then fails, so a cancelled run can't count as a pass.
   clients:
     name: Clients

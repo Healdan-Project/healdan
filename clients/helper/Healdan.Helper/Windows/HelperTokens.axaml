@@ -141,7 +141,6 @@
   <x:Double x:Key="HdFontSize">13</x:Double>
   <x:Double x:Key="HdFontSizeSmall">12</x:Double>
   <x:Double x:Key="HdFontSizeTitle">17</x:Double>
-  <x:Double x:Key="HdLineHeight">1.4</x:Double>
   <FontWeight x:Key="HdWeightMedium">Medium</FontWeight>
   <FontWeight x:Key="HdWeightBold">SemiBold</FontWeight>
   <x:Double x:Key="HdSpace1">2</x:Double>

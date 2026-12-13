@@ -13,8 +13,11 @@ Each --hd- token with one value becomes a resource named after it: --hd-text-sec
     and the Dark theme dictionaries;
   - --hd-radius* in pixels is a CornerRadius, and --hd-weight-* a FontWeight;
   - any other length in pixels or plain number is an x:Double.
-A token with several values (a shadow, an outline, a font stack, a calc()) has no Avalonia counterpart and is left out.
-TokensTests reads tokens.css by the same rules, and fails until this has run after a token changes.
+A token with several values (a shadow, an outline, a font stack, a calc()) has no Avalonia counterpart and is left out,
+as is a multiplier (the line height: Avalonia's is a length). LEFT_OUT names each of them; any other token this script
+can't read stops it, so a colour written in a form it doesn't know (#fff, #rrggbbaa, rgba(), hsl()) isn't dropped
+without a word. TokensTests reads tokens.css by the same rules, with the same list, and fails until this has run after a
+token changes.
 """
 import pathlib
 import re
@@ -27,6 +30,8 @@ OUT = HERE.parent / "Healdan.Helper" / "Windows" / "HelperTokens.axaml"
 
 DARK = "@media (prefers-color-scheme: dark)"
 WEIGHTS = {"400": "Normal", "500": "Medium", "600": "SemiBold", "700": "Bold"}
+# The tokens left out on purpose. TokensTests has the same list.
+LEFT_OUT = {"focus-outline", "focus-inset", "font", "field-box-top", "shadow-popup", "line-height"}
 
 
 def declarations(css):
@@ -34,7 +39,12 @@ def declarations(css):
     block = re.search(r":root\s*\{([^}]*)\}", css)
     if not block:
         sys.exit("tokens.css: no :root block")
-    return dict(re.findall(r"--hd-([a-z0-9-]+)\s*:\s*([^;]+?)\s*;", block.group(1)))
+    found = re.findall(r"--hd-([a-z0-9-]+)\s*:\s*([^;]+?)\s*;", block.group(1))
+    tokens = dict(found)
+    if len(tokens) != len(found):
+        twice = sorted(name for name, _ in found if [n for n, _ in found].count(name) > 1)
+        sys.exit("tokens.css: --hd-%s is set twice in one block" % twice[0])
+    return tokens
 
 
 def colour(value, tokens, depth=0):
@@ -89,8 +99,16 @@ def main():
     for name in names:
         if not colour(dark[name], dark):
             sys.exit("tokens.css: --hd-%s is a colour in light and not in dark" % name)
+    for name in light:
+        if name not in names and name not in LEFT_OUT and not plain(name, light[name]):
+            sys.exit("tokens.css: --hd-%s is %s, which this script can't read; write it as #rrggbb or rgb(r g b / a%%), "
+                     "or add it to LEFT_OUT here and in TokensTests" % (name, light[name]))
     for name in dark_only:
-        if name not in names and plain(name, light[name]):
+        if name in names:
+            continue
+        if colour(dark[name], dark):
+            sys.exit("tokens.css: --hd-%s is a colour in dark and not in light" % name)
+        if name not in LEFT_OUT:
             sys.exit("tokens.css: dark sets --hd-%s, a size or a number; the helper has one value for those" % name)
 
     lines = [
@@ -111,10 +129,8 @@ def main():
         lines.append("    </ResourceDictionary>")
     lines.append("  </ResourceDictionary.ThemeDictionaries>")
     for name in light:
-        if name not in names:
-            line = plain(name, light[name])
-            if line:
-                lines.append("  " + line)
+        if name not in names and name not in LEFT_OUT:
+            lines.append("  " + plain(name, light[name]))
     lines.append("</ResourceDictionary>")
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
