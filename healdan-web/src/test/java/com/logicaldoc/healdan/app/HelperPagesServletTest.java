@@ -4,10 +4,12 @@
 package com.logicaldoc.healdan.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -18,8 +20,12 @@ import org.springframework.mock.web.MockServletContext;
 import com.logicaldoc.core.security.Client;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
+import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.support.HealdanFixtures;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * The helper's pages at <code>/helper/</code> (the helper's Save page spec, section 6.1), served only to a session the
@@ -44,6 +50,8 @@ public class HelperPagesServletTest extends AbstractHealdanTestCase {
 	private static final String REFUSAL = "Open this page from Healdan Helper.";
 
 	private final HealdanFixtures fixtures = new HealdanFixtures();
+
+	private static final String UNCHECKED = "Healdan couldn't check your access just now. Try again in a moment.";
 
 	private final HelperPagesServlet servlet = new HelperPagesServlet();
 
@@ -73,10 +81,14 @@ public class HelperPagesServletTest extends AbstractHealdanTestCase {
 		return request;
 	}
 
-	private MockHttpServletResponse call(MockHttpServletRequest request) throws Exception {
+	private MockHttpServletResponse call(HelperPagesServlet servlet, MockHttpServletRequest request) throws Exception {
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		servlet.service(request, response);
 		return response;
+	}
+
+	private MockHttpServletResponse call(MockHttpServletRequest request) throws Exception {
+		return call(servlet, request);
 	}
 
 	private MockHttpServletResponse call(String method, String pathInfo, MockHttpSession session) throws Exception {
@@ -175,6 +187,77 @@ public class HelperPagesServletTest extends AbstractHealdanTestCase {
 		http.setAttribute("RequestedUrl", "/app/recent");
 		assertRefusedPage("/save", call("GET", "/save", http));
 		assertEquals("/app/recent", http.getAttribute("RequestedUrl"));
+	}
+
+	// Asked afresh at every request: a person who may no longer sign in loses the pages at their next load
+	@Test
+	public void testHandedOverPersonWhoCanNoLongerSignInIsRefused() throws Exception {
+		MockHttpSession http = handedOver();
+		assertEquals(200, call("GET", "/save", http).getStatus());
+
+		User clerk = UserDAO.get().findByUsername("clerk", true);
+		clerk.setEnabled(false);
+		UserDAO.get().store(clerk);
+
+		MockHttpServletResponse page = call("GET", "/save", http);
+		assertRefusedPage("/save", page);
+		assertEquals(REFUSAL, page.getContentAsString());
+		MockHttpServletResponse asset = call("GET", ASSET, http);
+		assertPlainStatus(asset, 401);
+		assertEquals(0, asset.getContentAsByteArray().length);
+	}
+
+	@Test
+	public void testKilledHandedOverSessionIsRefused() throws Exception {
+		MockHttpSession http = handedOver();
+		assertEquals(200, call("GET", "/save", http).getStatus());
+
+		SessionManager.get().kill((String) http.getAttribute(SessionManager.PARAM_SID));
+
+		MockHttpServletResponse page = call("GET", "/save", http);
+		assertRefusedPage("/save", page);
+		assertEquals(REFUSAL, page.getContentAsString());
+		MockHttpServletResponse asset = call("GET", ASSET, http);
+		assertPlainStatus(asset, 401);
+		assertEquals(0, asset.getContentAsByteArray().length);
+	}
+
+	/**
+	 * A check that fails, as when the database doesn't answer, tells nobody they've lost access: a 503 to try again,
+	 * with none of the app's bytes, the same for every path, and the return path left as it was
+	 */
+	@Test
+	public void testFailedCheckAsksToTryAgain() throws Exception {
+		HelperPagesServlet failing = new HelperPagesServlet() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			Optional<User> handedOverUser(HttpServletRequest request) {
+				throw new IllegalStateException("The database is down");
+			}
+		};
+		MockHttpSession http = handedOver();
+		http.setAttribute("RequestedUrl", "/app/recent");
+		MockHttpServletResponse first = call(failing, request("GET", "/save", http));
+		for (String path : new String[] { "/save", "/", ASSET, "/assets/missing-87654321.js", "/pressable.css",
+				"/index.html" }) {
+			MockHttpServletResponse response = call(failing, request("GET", path, http));
+			assertPlainStatus(response, 503);
+			assertTrue(path, response.getContentType().startsWith("text/plain"));
+			assertEquals(path, "no-store", response.getHeader("Cache-Control"));
+			assertEquals(path, UNCHECKED, response.getContentAsString());
+			assertFalse(path, response.getContentAsString().contains(PAGE));
+			assertNull(path, response.getRedirectedUrl());
+			assertEquals(path, first.getContentLength(), response.getContentLength());
+			assertHeaders(response);
+		}
+		assertEquals("/app/recent", http.getAttribute("RequestedUrl"));
+
+		// HEAD learns as much, with no body
+		MockHttpServletResponse head = call(failing, request("HEAD", ASSET, http));
+		assertPlainStatus(head, 503);
+		assertEquals(0, head.getContentAsByteArray().length);
+		assertEquals("no-store", head.getHeader("Cache-Control"));
 	}
 
 	@Test

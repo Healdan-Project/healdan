@@ -317,8 +317,9 @@
 				</executions>
 			</plugin>
 			<!-- Copies each app's build into the jar, the User app's where AppServlet reads it, the Admin app's for
-				AdminAppServlet, the sign-in page's for SignInPageServlet and the helper pages' for HelperPagesServlet. With the skip flag web/apps/*/dist/ may not exist (or may be a stale build): each copy
-				skips a missing folder and so nothing fails. -->
+				AdminAppServlet, the sign-in page's for SignInPageServlet and the helper pages' for HelperPagesServlet.
+				With the skip flag web/apps/*/dist/ may not exist (or may be a stale build): each copy skips a missing
+				folder and so nothing fails. -->
 			<plugin>
 				<artifactId>maven-resources-plugin</artifactId>
 				<version>3.5.0</version>

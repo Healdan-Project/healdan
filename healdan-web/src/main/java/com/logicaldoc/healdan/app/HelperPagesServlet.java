@@ -4,9 +4,12 @@
 package com.logicaldoc.healdan.app;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.api.WebSessionRoute;
 import com.logicaldoc.healdan.token.Handovers;
 
@@ -15,19 +18,23 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Serves the built helper pages, which sit in this jar under {@link #ROOT}, at <code>/helper/</code> (the helper's Save
- * page spec, section 6.1), only to a session the Healdan Helper handed over (section 7.1a): the helper opens them in its
- * web view and signs that in first. Every address under it is its <code>index.html</code>, which routes it in the
- * browser, except the build's files.
+ * Serves the built helper pages, which sit in this jar under {@link #ROOT}, at <code>/helper/</code> (the helper's
+ * Save page spec, section 6.1), only to a session the Healdan Helper handed over (section 7.1a): the helper opens them
+ * in its web view and signs that in first. Every address under it is its <code>index.html</code>, which routes it in
+ * the browser, except the build's files.
  * <p>
  * Without such a session, an ordinary web session included, a page is a <code>401</code> with a line of plain text and
  * a file an empty <code>401</code>, both never kept: it never redirects to <code>/signin/</code> and never stores or
- * forgets a return path. Hashed files are <code>private</code>, and the page <code>no-store</code>.
+ * forgets a return path. If the check itself fails, as when the database doesn't answer, every path is the same
+ * <code>no-store</code> <code>503</code>, a line of plain text to try again. Hashed files are <code>private</code>, and
+ * the page <code>no-store</code>.
  */
 @WebServlet(urlPatterns = "/helper/*", loadOnStartup = 3)
 public class HelperPagesServlet extends BuiltAppServlet {
 
 	private static final long serialVersionUID = 1L;
+
+	private static final Logger log = LoggerFactory.getLogger(HelperPagesServlet.class);
 
 	public static final String ROOT = "healdan/app/helper/";
 
@@ -59,12 +66,24 @@ public class HelperPagesServlet extends BuiltAppServlet {
 		return "The helper's pages weren't built into this server.";
 	}
 
-	/** Open to a session a handover code opened whose person may still sign in, as the API's web-session route asks */
+	/**
+	 * The person of the open session a handover code opened, if they may still sign in, as the API's web-session route
+	 * asks; tests make it fail
+	 */
+	Optional<User> handedOverUser(HttpServletRequest request) {
+		return WebSessionRoute.session(request).filter(Handovers::handedOver).map(WebSessionRoute::user);
+	}
+
+	/** Open to a handed-over session's person, asked afresh at every request; a check that fails asks to try again */
 	@Override
 	Access access(HttpServletRequest request) {
-		return WebSessionRoute.session(request).filter(Handovers::handedOver).map(WebSessionRoute::user).isPresent()
-				? Access.OPEN
-				: Access.SIGN_IN;
+		try {
+			return handedOverUser(request).isPresent() ? Access.OPEN : Access.SIGN_IN;
+		} catch (RuntimeException e) {
+			log.warn("Can't tell whether a request to the helper's pages has a handed-over session, so it is asked to "
+					+ "try again", e);
+			return Access.UNCHECKED;
+		}
 	}
 
 	/** Files by the same rule as the Admin app's: under {@link #ASSETS}, or an extension the build has */
@@ -83,15 +102,6 @@ public class HelperPagesServlet extends BuiltAppServlet {
 	/** A line of plain text, with no redirect and no return path: only the helper opens these pages */
 	@Override
 	protected void answerSignIn(HttpServletRequest request, HttpServletResponse response) throws IOException {
-		byte[] text = REFUSAL.getBytes(StandardCharsets.UTF_8);
-		response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-		response.setHeader("Cache-Control", "no-store");
-		response.setContentType(TYPES.get("txt"));
-		response.setContentLength(text.length);
-		if ("GET".equals(request.getMethod())) {
-			try (OutputStream out = response.getOutputStream()) {
-				out.write(text);
-			}
-		}
+		answerText(request, response, HttpServletResponse.SC_UNAUTHORIZED, REFUSAL);
 	}
 }

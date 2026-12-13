@@ -152,9 +152,9 @@ abstract class BuiltAppServlet extends HttpServlet {
 	}
 
 	/**
-	 * Answers a page load from someone who isn't signed in ({@link Access#SIGN_IN}), with <code>Cache-Control</code>
-	 * already <code>no-store</code>: by default it remembers the address and redirects to the sign-in page, which brings
-	 * the browser back here after signing in.
+	 * Answers a page load from someone who isn't signed in ({@link Access#SIGN_IN}), with
+	 * <code>Cache-Control</code> already <code>no-store</code>: by default it remembers the address and redirects to
+	 * the sign-in page, which brings the browser back here after signing in.
 	 */
 	protected void answerSignIn(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		String path = request.getRequestURI().substring(request.getContextPath().length());
@@ -172,8 +172,17 @@ abstract class BuiltAppServlet extends HttpServlet {
 	 * about their access, and the return path stays as it was.
 	 */
 	void answerUnchecked(HttpServletRequest request, HttpServletResponse response) throws IOException {
-		byte[] text = UNCHECKED_TEXT.getBytes(StandardCharsets.UTF_8);
-		response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+		answerText(request, response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, UNCHECKED_TEXT);
+	}
+
+	/**
+	 * Answers a status with a line of plain text, set, never sent as an error, and never kept; <code>HEAD</code> gets
+	 * the same headers with no body
+	 */
+	void answerText(HttpServletRequest request, HttpServletResponse response, int status, String line)
+			throws IOException {
+		byte[] text = line.getBytes(StandardCharsets.UTF_8);
+		response.setStatus(status);
 		response.setHeader("Cache-Control", NO_STORE);
 		response.setContentType(TYPES.get("txt"));
 		response.setContentLength(text.length);
