@@ -329,9 +329,52 @@ describe('Save to Healdan', () => {
     expect(document.activeElement).toBe(name)
     answer(page([drafts, letter]))
     await row(/Drafts/)
-    await userEvent.type(name, ' two')
+    // Typed wherever the focus is (userEvent.type would click Name first, giving the focus back)
+    expect(document.activeElement).toBe(name)
+    await userEvent.keyboard(' two')
     expect(document.activeElement).toBe(name)
     expect((name as HTMLInputElement).value).toBe('Engagement letter draft two')
+  })
+
+  it("leaves the focus in New Folder's name when it is opened while the place opened from the keyboard loads", async () => {
+    let answer!: (items: unknown) => void
+    draw({}, { 'GET /v1/folders/111/children': () => new Promise((resolve) => (answer = resolve)) })
+    const first = await row(/Documents/)
+    first.focus()
+    fireEvent.keyDown(first, { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New Folder' }))
+    const field = screen.getByRole('textbox', { name: 'Name of the New Folder' }) as HTMLInputElement
+    await userEvent.type(field, 'Bri')
+    expect(document.activeElement).toBe(field)
+    answer(page([drafts, letter]))
+    await row(/Drafts/)
+    // Typed wherever the focus is (userEvent.type would click the field first, giving the focus back)
+    expect(document.activeElement).toBe(field)
+    await userEvent.keyboard('efs')
+    expect(document.activeElement).toBe(field)
+    expect(field.value).toBe('Briefs')
+  })
+
+  it('stops following a place opened from the keyboard once another place is shown some other way', async () => {
+    let answer!: (items: unknown) => void
+    draw({}, { 'GET /v1/folders/111/children': () => new Promise((resolve) => (answer = resolve)) })
+    const first = await row(/Documents/)
+    first.focus()
+    fireEvent.keyDown(first, { key: 'Enter' })
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    // The heading holds the focus while Documents loads
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+
+    // The pane shows Recent Clients, by a click that leaves the focus where it is
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Navigation' })).getByRole('button', { name: 'Clients' }))
+    await screen.findByRole('heading', { level: 1, name: 'Recent Clients' })
+    await row(/Smoke Client/)
+    answer(page([drafts, letter]))
+    await row(/Smoke Client/)
+    expect(document.activeElement).toBe(heading)
+    expect((await contents()).contains(document.activeElement)).toBe(false)
   })
 
   it('leaves the focus on Back when it is pressed while the place opened from the keyboard loads', async () => {

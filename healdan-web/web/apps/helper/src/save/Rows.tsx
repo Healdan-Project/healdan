@@ -82,12 +82,12 @@ export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
   const table = useRef<HTMLTableElement>(null)
   useEffect(() => {
     if (!focus.wanted) return
-    // Only while the focus is still the list's: nowhere (the row it left is gone), on the heading, or in the middle. Once
-    // the person has put it elsewhere (Name, the top bar, the pane), it stays there and no longer follows.
+    // Only while the focus is still the list's: nowhere (the row it left is gone), on the heading that holds it, or in the
+    // list itself. Once the person has put it anywhere else (Name, New Folder, the star, a crumb, the top bar, the pane),
+    // it stays there and no longer follows.
     const now = document.activeElement
     const stand = focus.stand.current
-    const middle = stand?.closest('main')
-    if (!(now === null || now === document.body || now === stand || middle?.contains(now))) return focus.taken()
+    if (!(now === null || now === document.body || now === stand || table.current?.contains(now))) return focus.taken()
     const stop = table.current?.querySelector<HTMLElement>('tbody tr[tabindex="0"]')
     ;(stop ?? stand)?.focus()
     if (!answer.isPending) focus.taken()
