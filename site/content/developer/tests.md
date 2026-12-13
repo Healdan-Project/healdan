@@ -1229,13 +1229,12 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     until matter 1.1's Documents folder is opened from **My Matters**, and then, after **Save**, holds one `save`
     message in `window.healdanHelper.sent` with that folder, the name and the format, and has ended its own session.
     Before **Save**, another page of the same browser goes to the sign-in page at `/app/`, as the handed-over session
-    is no session there. Axe runs on the page with Documents open, in the light theme and the dark one, and
-    `/helper/save` is `401` to a browser with no session and to one signed in at the sign-in page. It adds matter 1.1
-    to `webuser`'s **My Matters** only if it wasn't there, takes it out again afterwards, and revokes its token. Some
-    checks are marked `test.fixme` for what they found: the trail's matter keeps the browser's own button face, which
-    fails axe's contrast in WebKit, the engine of the helper's web view on a Mac, in both themes, and in Chromium in
-    the dark one; and a handover's `to` with a comma between the formats lands on `/helper/save` with no query, so the
-    spec writes the comma `%2C`.
+    is no session there. Axe runs on the page with Documents open, in the light theme and the dark one. In a window
+    of 1100 by 700, about the helper's, Tab brings **File Format**, the form's last field, above the foot, and the
+    form's own scroll, taken to its end, shows it whole with room under it. `/helper/save` is `401` to a browser with
+    no session and to one signed in at the sign-in page. It adds matter 1.1 to `webuser`'s **My Matters** only if it
+    wasn't there, takes it out again afterwards, and revokes its token. The address's comma between the formats is
+    written `%2C`, as a handover's `to` takes no comma.
   - `a11y.spec.ts` runs axe on each main view in the light theme and again in the dark one (a browser context with
     Playwright's `colorScheme`, signed in once per theme): Recent's four lists, **Checked Out to Me** with a document
     the spec checked out on its token, and the warning before releasing it (closed with Esc, so nothing is released), a

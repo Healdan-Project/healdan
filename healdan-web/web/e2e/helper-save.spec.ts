@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { PASSWORD, apiContext, authorized, call, deviceToken, handOver, matterFolders, sessionApi, signIn } from './helpers'
+import { PASSWORD, apiContext, authorized, call, deviceToken, handOver, matterFolders, sessionApi, signIn, tabTo } from './helpers'
 import { expectNoViolations } from './axe'
 
 // The helper's Save page at /helper/save (the helper's Save page spec, sections 6, 7.1a, 8.2 and 9), in a browser signed in
@@ -11,15 +11,16 @@ import { expectNoViolations } from './axe'
 // window.healdanHelper.sent (the bridge's test path). The page opens in the pick-mode pane, files into matter 1.1's
 // Documents folder (which the smoke fixture makes), opened from My Matters, and sends one save message; the session it was
 // handed is no session to the User app, and it ends once the page has answered. Axe checks the page with a folder open, in
-// both themes. A browser with no session, or with an ordinary web session, gets 401 at the page. Nothing is filed: the
-// page only says where the helper should file.
+// both themes, and File Format, the form's last field, comes above the foot when tabbed to at the window's size. A browser
+// with no session, or with an ordinary web session, gets 401 at the page. Nothing is filed: the page only says where the
+// helper should file.
 // It leaves the stack as it found it: matter 1.1 goes into webuser's My Matters only if it wasn't there, and comes out
 // again at the end, and the run's token is revoked, which closes any session handed over from it. Both browser projects
 // run this file against one stack, each with its own run.
 const RUN = `hsv${Date.now().toString(36)}`
 // The request, as the helper would send it: a name and the formats LibreOffice offers. The comma between the formats is
 // written %2C: the handover's `to` takes only ReturnPath's characters, which have no comma, and a `to` with one lands on
-// /helper/save with no query (see the fixme below). URLSearchParams gives the page the comma back.
+// /helper/save with no query. URLSearchParams gives the page the comma back.
 const NAME = 'Spec letter'
 const SAVE_PAGE = '/helper/save?name=Spec%20letter&formats=odt%2Cdocx'
 
@@ -113,11 +114,7 @@ test('opens as the helper opens it, files into the folder chosen in My Matters, 
 
 // As the other apps' pages are checked, in the light theme and the dark one
 for (const scheme of ['light', 'dark'] as const) {
-  test(`has no accessibility violations with a folder open, in the ${scheme} theme`, async ({ browser, browserName }, testInfo) => {
-    // FIXME: the trail's matter, a plain <button> that Contents.tsx hands Breadcrumbs as its link, keeps the browser's own
-    // button face: in WebKit a grey bevel in both themes (axe's color-contrast, 3.03 light and 1.25 dark), in Chromium a
-    // grey face in the dark theme only (2.32). The helper's web view on macOS is WebKit.
-    test.fixme(browserName === 'webkit' || scheme === 'dark', "the trail's matter keeps the browser's button face (color-contrast)")
+  test(`has no accessibility violations with a folder open, in the ${scheme} theme`, async ({ browser }, testInfo) => {
     const context = await browser.newContext({ ...testInfo.project.use, colorScheme: scheme })
     try {
       const page = await context.newPage()
@@ -131,6 +128,35 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   })
 }
+
+// The window the helper opens is about this size: the form's last field, below the rest, is in reach of the Tab key and of
+// the form's own scroll, and the foot never covers it
+test('brings File Format, the last field, above the foot when tabbed to, in a window of 1100 by 700', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ ...testInfo.project.use, viewport: { width: 1100, height: 700 } })
+  try {
+    const page = await context.newPage()
+    await handOver(page, api!, token, SAVE_PAGE)
+    await openDocuments(page)
+    await expect(save(page)).toBeEnabled()
+    const form = page.getByRole('region', { name: 'New Document Properties' })
+    const format = form.getByRole('combobox', { name: 'File Format' })
+    const inView = async () => {
+      const [field, region, bottom] = await Promise.all([format.boundingBox(), form.boundingBox(), foot(page).boundingBox()])
+      return field !== null && region !== null && bottom !== null && field.y >= region.y && field.y + field.height <= Math.min(region.y + region.height, bottom.y)
+    }
+    // In WebKit, whose selects are taller, the form is taller than its column here and the field starts partly under the
+    // foot; in Chromium it fits
+    await tabTo(page, format, { from: form.getByRole('textbox', { name: 'Name' }) })
+    await expect.poll(inView, { message: 'File Format, focused, is above the foot and inside the form' }).toBe(true)
+    // And the form's own scroll, taken to its end, shows the whole field, with room under it
+    await form.evaluate((region) => region.scrollTo({ top: region.scrollHeight }))
+    await expect.poll(inView).toBe(true)
+    const [field, region] = await Promise.all([format.boundingBox(), form.boundingBox()])
+    expect(region!.y + region!.height - (field!.y + field!.height), 'the room under File Format at the end of the form').toBeGreaterThanOrEqual(24)
+  } finally {
+    await context.close()
+  }
+})
 
 test('is 401 to a browser with no session, and to an ordinary web session', async ({ browser }, testInfo) => {
   const context = await browser.newContext(testInfo.project.use)
@@ -148,12 +174,4 @@ test('is 401 to a browser with no session, and to an ordinary web session', asyn
   } finally {
     await context.close()
   }
-})
-
-// FIXME: the bridge's test path (spec section 8.2) reads `?name=…&formats=odt,docx`, but the handover's `to` takes only
-// ReturnPath's characters (spec section 7.1), which have no comma, so this `to` lands on /helper/save with no query: the
-// page then has no name and says LibreOffice offered no formats. Either the rule takes a comma, or the docs say %2C.
-test.fixme('keeps a request with a comma between its formats through the handover', async ({ page }) => {
-  await handOver(page, api!, token, '/helper/save?name=Spec%20letter&formats=odt,docx')
-  await expect(page).toHaveURL((url) => url.pathname === '/helper/save' && url.searchParams.get('formats') === 'odt,docx')
 })

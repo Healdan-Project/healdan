@@ -37,10 +37,12 @@
   padding: var(--hd-space-4) var(--hd-space-5);
 }
 
+/* The form scrolls on its own, above the foot, which is a row of its own and so never covers a field; the room below
+   the last field lets it come wholly into view, with space under it, when scrolled to the end or tabbed to */
 .saveForm {
   min-height: 0;
   overflow: auto;
-  padding: var(--hd-space-4) var(--hd-space-5);
+  padding: var(--hd-space-4) var(--hd-space-5) var(--hd-space-7);
   border-inline-start: 1px solid var(--hd-line);
 }
 
@@ -167,6 +169,13 @@
 
 .saveHeadEnd {
   margin-inline-start: auto;
+}
+
+/* A button's icon and its label, apart, as the other apps' labelled buttons with an icon have them */
+.saveWithIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-2);
 }
 
 .saveNewFolder {

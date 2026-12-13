@@ -197,8 +197,10 @@ export function Contents({ browse }: { browse: Browse }) {
         {canMake && (
           <span className={styles.saveHeadEnd}>
             <Button onPress={() => setNaming(folder.id)}>
-              <Icon name="folderPlus" />
-              {t('helper.newFolder.button')}
+              <span className={styles.saveWithIcon}>
+                <Icon name="folderPlus" size={14} />
+                {t('helper.newFolder.button')}
+              </span>
             </Button>
           </span>
         )}

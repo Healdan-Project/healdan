@@ -31,6 +31,20 @@
   font-weight: var(--hd-weight-medium);
 }
 
+/* A crumb an app draws as a button, as the helper's Save page does, having no router: none of the browser's own face, so
+   it looks as a link crumb does, in both themes and every engine. Its font is the trail's, and the kind's weight, which
+   a path's rule below puts back to the trail's. */
+button.breadcrumbsLink {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--hd-weight-medium);
+  cursor: pointer;
+}
+
 .breadcrumbsLink:focus-visible {
   outline: var(--hd-focus-outline);
   outline-offset: var(--hd-focus-offset);

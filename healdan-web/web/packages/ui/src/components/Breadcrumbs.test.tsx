@@ -61,4 +61,19 @@ describe('Breadcrumbs', () => {
     expect(getComputedStyle(trail()).marginBottom).toBe('4px')
     await expectNoAxeViolations(container)
   })
+
+  // The helper's Save page has no router, so its crumbs are buttons: they take none of the browser's own button face (a
+  // grey bevel in WebKit, a grey face in Chromium's dark theme), and look as a link crumb of their kind does
+  it('draws a crumb given as a button as a link crumb of its kind, with no face of its own', () => {
+    const button = (_to: string, props: CrumbLinkProps) => <button type="button" {...props} />
+    const reset = rule('button.breadcrumbsLink')
+    for (const declaration of ['appearance: none', 'padding: 0', 'border: 0', 'background: none', 'font: inherit', 'cursor: pointer']) expect(reset).toContain(`${declaration};`)
+    const { unmount } = render(<Breadcrumbs kind="path" crumbs={[{ text: '1001.1 – Charter Dispute', to: '/folders/110' }, { text: 'Drafts' }]} link={button} />)
+    const matter = getComputedStyle(within(trail()).getByRole('button', { name: '1001.1 – Charter Dispute' }))
+    expect([matter.color, matter.textDecorationLine, matter.fontWeight, matter.fontSize]).toEqual(['rgb(12, 105, 192)', 'none', '400', '12px'])
+    unmount()
+    render(<Breadcrumbs crumbs={[{ text: 'Users', to: '/users' }, { text: 'Priya Nair' }]} link={button} />)
+    const back = getComputedStyle(within(trail()).getByRole('button', { name: 'Users' }))
+    expect([back.color, back.fontWeight, back.fontSize]).toEqual(['rgb(12, 105, 192)', '500', '12px'])
+  })
 })
