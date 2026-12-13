@@ -224,15 +224,19 @@ paths:
         sends it to `to` with a `302`, `no-store` and
         `Referrer-Policy: no-referrer`. The session may do only what the
         device token may. `to` is a path under `/helper/`; any other, or
-        none, lands on `/helper/save`.
+        none, lands on `/helper/save`. A `to` with a NUL or a lone surrogate
+        is `400 bad-request`, as any query parameter is, and the code still
+        works.
 
         A code that's unknown, used or expired, or whose token no longer
         works, or whose person can't sign in now, is a `410` page of plain
         text that says only that the link has expired, also `no-store`. So
-        is a request another site started (`Sec-Fetch-Site: cross-site`),
-        which is refused before the code is looked at, so the code still
-        works afterwards; no `Sec-Fetch-Site`, `none`, `same-origin` and
-        `same-site` are served as above.
+        is a request another site, or another host of this one, started
+        (`Sec-Fetch-Site: cross-site` or `same-site`), and one from a
+        browser that already holds a web session that wasn't handed over,
+        whose session stays open. Both are refused before the code is looked
+        at, so the code still works afterwards; no `Sec-Fetch-Site`, `none`
+        and `same-origin` are served as above.
       tags: [Sign-in]
       security: []
       parameters:
@@ -317,8 +321,8 @@ paths:
         A missing `username` or `password` is `422 validation`. A request
         with a Bearer header is `403 web-session-only`, and one that isn't a
         same-origin request of Healdan's own page `403 web-session-refused`.
-        A request from a session a handover code opened (`redeemHandover`)
-        is `403 web-session-only` too, as its token's would be.
+        A session a handover code opened (`redeemHandover`) isn't refused:
+        a sign-in replaces it.
       tags: [Sign-in]
       security: []
       requestBody:
@@ -361,10 +365,9 @@ paths:
         For Healdan's own sign-in page, after `POST /v1/session` answered
         `401 password-must-change`. Checks, in this order:
 
-        1. `403 web-session-only` with a Bearer header,
+        1. `403 web-session-only` with a Bearer header, and
            `403 web-session-refused` for a request that isn't a same-origin
-           request of Healdan's own page, and `403 web-session-only` for one
-           from a session a handover code opened (`redeemHandover`).
+           request of Healdan's own page.
         2. `422 validation` for a missing `username`, `currentPassword` or
            `newPassword`.
         3. `401 sign-in-failed` for a username in the impersonation form
@@ -419,9 +422,7 @@ paths:
 
         A request with a Bearer header is `403 web-session-only`, and one
         that isn't a same-origin request of Healdan's own page
-        `403 web-session-refused`; one from a session a handover code opened
-        (`redeemHandover`) is `403 web-session-only` too. A missing username
-        is `422 validation`.
+        `403 web-session-refused`. A missing username is `422 validation`.
         While the sign-in throttle blocks the request's address, or once the
         address has asked ten times in 15 minutes, whatever the usernames, it
         is `429 too-many-attempts` and nothing is sent.

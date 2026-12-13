@@ -12,7 +12,6 @@ import java.util.Optional;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.spring.LDDeferredSecurityContext;
-import com.logicaldoc.healdan.token.Handovers;
 import com.logicaldoc.healdan.web.Landing;
 import com.logicaldoc.healdan.web.PublicAddress;
 import com.logicaldoc.healdan.web.PublicAddress.Address;
@@ -47,9 +46,10 @@ public final class BrowserSignIn {
 
 	/**
 	 * Refuses a request the sign-in page's routes can't serve: one with a
-	 * Bearer token, one that isn't a same-origin request of the page's own
-	 * (the rules of {@link WebSessionRoute#refusal}), and one from a session a
-	 * handover code opened, which may do only what its device token may (the
+	 * Bearer token, or one that isn't a same-origin request of the page's own
+	 * (the rules of {@link WebSessionRoute#refusal}). A session a handover code
+	 * opened isn't refused: none of these routes acts as it, and a sign-in
+	 * replaces it ({@link #handOver}), as the sign-in page is shown to it (the
 	 * helper's Save page spec, section 7.1a).
 	 *
 	 * @param request the request
@@ -63,8 +63,6 @@ public final class BrowserSignIn {
 		if (refusal.isPresent())
 			throw new ApiProblem(403, WebSessionRoute.REFUSED,
 					"This request can't use the browser's session: %s.".formatted(refusal.get()));
-		if (WebSessionRoute.session(request).filter(Handovers::handedOver).isPresent())
-			throw new ApiProblem(403, "web-session-only", WEB_SESSION_ONLY);
 	}
 
 	/**

@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.api;
 
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,8 +49,8 @@ public class HandoverResource {
 	/** A token past {@code Handovers}' limit of codes a minute */
 	static final String TOO_MANY = "This device has asked for too many handover codes. Try again in a minute.";
 
-	/** The {@code Sec-Fetch-Site} of a request a page on another site started */
-	private static final String CROSS_SITE = "cross-site";
+	/** The {@code Sec-Fetch-Site} values of a request a page on another site, or another host of it, started */
+	private static final Set<String> OTHER_SITES = Set.of("cross-site", "same-site");
 
 	private static final String NO_STORE = "no-store";
 
@@ -77,8 +78,10 @@ public class HandoverResource {
 
 	/**
 	 * Redeems a code: gives the browser a web session for the token's person and sends it to a page under
-	 * {@code /helper/}. A request another site started ({@code Sec-Fetch-Site: cross-site}) is refused as an expired
-	 * code is, before the code is looked at, so it stays unused.
+	 * {@code /helper/}. A request another site, or another host of this one, started ({@code Sec-Fetch-Site:
+	 * cross-site} or {@code same-site}), and one from a browser that already holds a web session that wasn't handed
+	 * over, are refused as an expired code is, before the code is looked at, so it stays unused and the browser's own
+	 * session stays open.
 	 *
 	 * @param code the code
 	 * @param to where to land: a path under {@code /helper/}, else {@code /helper/save}
@@ -91,8 +94,10 @@ public class HandoverResource {
 	@Public
 	public Response redeem(@PathParam("code") String code, @QueryParam("to") String to,
 			@Context HttpServletRequest request, @Context HttpServletResponse response) {
-		// Before the code is looked at: a link from another site neither plants a session nor uses the code up
-		if (CROSS_SITE.equals(request.getHeader(WebSessionRoute.FETCH_SITE)))
+		// Before the code is looked at: a link from another site neither plants a session nor uses the code up, and a
+		// link opened in a browser someone is signed in to never replaces their session with another's
+		if (otherSite(request.getHeader(WebSessionRoute.FETCH_SITE))
+				|| WebSessionRoute.pageSession(request).isPresent())
 			return expired();
 		Client client = SessionManager.get().buildClient(request);
 		client.setId(CLIENT_ID);
@@ -114,8 +119,13 @@ public class HandoverResource {
 			return expired();
 		}
 		return Response.status(Response.Status.FOUND)
-				.header(HttpHeaders.LOCATION, request.getContextPath() + ReturnPath.safeHelper(to))
+				.header(HttpHeaders.LOCATION, request.getServletContext().getContextPath() + ReturnPath.safeHelper(to))
 				.header(HttpHeaders.CACHE_CONTROL, NO_STORE).header("Referrer-Policy", "no-referrer").build();
+	}
+
+	/** Set.of's contains refuses a null, as for a request without the header */
+	private static boolean otherSite(String fetchSite) {
+		return fetchSite != null && OTHER_SITES.contains(fetchSite);
 	}
 
 	private static Response refuse(ApiProblem problem) {
