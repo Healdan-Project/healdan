@@ -15,6 +15,8 @@ export const shellKeys = {
   devices: ['auth', 'tokens'] as const,
   recentMatters: ['matters', 'recent'] as const,
   folder: (id: number) => ['folders', id] as const,
+  // The people a property or a picker asks for by what was typed
+  users: (q: string) => ['users', q] as const,
 }
 
 /**

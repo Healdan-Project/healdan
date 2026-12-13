@@ -53,7 +53,7 @@ export const keys = {
   // A view of the Trash, in an order: everything under ['trash'] is asked again after a restore, a remove or a delete
   trash: (view: TrashViewName, sort?: TrashSort, order?: 'asc' | 'desc') => ['trash', view, sort, order] as const,
   suggest: (q: string) => ['suggest', q] as const,
-  users: (q: string) => ['users', q] as const,
+  users: shellKeys.users,
 }
 
 /** The documents the person worked on lately, or only the emails among them. */

@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import type { components } from '@healdan/api'
+import { formatDateTime, formatDay, t } from '@healdan/ui'
+
+type S = components['schemas']
+type Field = S['ProfileField']
+
+// Client and Matter come from the matter, and the email fields from the message: never edited here, whatever `editable` says.
+// The Message-ID is the server's alone (it is read from the message and indexed), so no form shows it, as the read view doesn't
+export const NEVER = new Set(['client', 'matter', 'emailmessageid', 'emailfrom', 'emailto', 'emailcc', 'emailsubject', 'emailsent', 'emailreceived'])
+// A user field (Author, Typist) is a picker of people (R92); a folder or a document field stays text, as it is shown
+const FORM_TYPES = new Set<Field['type']>(['string', 'integer', 'decimal', 'date', 'boolean', 'user'])
+
+export const isEditable = (field: Field) => field.editable && !NEVER.has(field.name) && FORM_TYPES.has(field.type)
+
+/** A person a user field holds, as the API lists it */
+export function personOf(value: Field['value']): S['UserRef'] | null {
+  return value !== null && typeof value === 'object' && 'id' in value ? value : null
+}
+
+/**
+ * What the form shows for a field, as text: the day of a date (its UTC day, as `textOf` shows it), `true` or `false` for
+ * a yes or no, a person's id for a user field
+ */
+export function propertyDraft(field: Field): string {
+  const value = field.value
+  if (field.type === 'boolean') return value === true ? 'true' : 'false'
+  if (field.type === 'user') return String(personOf(value)?.id ?? '')
+  if (value === null || value === undefined) return ''
+  if (field.type === 'date') return typeof value === 'string' ? value.slice(0, 10) : ''
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+}
+
+export const isNumber = (field: Field) => field.type === 'integer' || field.type === 'decimal'
+
+/** Whether what was typed into a number field is a number of its kind: a whole number for an integer */
+export function numberOk(field: Field, draft: string): boolean {
+  const number = Number(draft)
+  return draft.trim() !== '' && Number.isFinite(number) && (field.type !== 'integer' || Number.isInteger(number))
+}
+
+/** What a changed field sends: null to clear it, or to follow the folder again */
+export function propertyValue(field: Field, draft: string): S['PropertyValue'] {
+  if (field.type === 'boolean') return draft === 'true'
+  if (draft.trim() === '') return null
+  // A person by id, as the helper sends one
+  if (field.type === 'user') return { id: Number(draft) }
+  if (isNumber(field)) return Number(draft)
+  return field.type === 'date' ? `${draft}T00:00:00Z` : draft
+}
+
+// The date properties that are moments, the message's own; every other date property is a day, kept as its UTC midnight
+// (as the form and the helper write it), so it shows as that day wherever the person is
+const moments = new Set(['emailsent', 'emailreceived'])
+
+export function textOf(field: Field | undefined): string {
+  const value = field?.value
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'string' && field?.type === 'date') return moments.has(field.name) ? formatDateTime(value) : formatDay(value.slice(0, 10))
+  if (typeof value === 'string') return value
+  if (typeof value === 'number') return String(value)
+  if (typeof value === 'boolean') return t(value ? 'details.yes' : 'details.no')
+  return value.name ?? t('details.unnamedUser')
+}
