@@ -63,6 +63,13 @@ describe('The Properties page', () => {
     await waitFor(() => expect(document.activeElement).toBe(input))
   })
 
+  it("writes the file's version, as the native window, the Open page and the User app do, not the newest row's", async () => {
+    // A Properties save made 1.1, which kept 1.0's file
+    draw({ 'GET /v1/documents/12': { ...letter, version: '1.1', fileVersion: '1.0' } })
+    await author()
+    expect(screen.getByText('#12 · v1.0 · 21 KB')).toBeTruthy()
+  })
+
   it('has Save off until a value changes; Save sends the PATCH, then saved', async () => {
     const fetch = vi.mocked(globalThis.fetch)
     const { api, send } = draw({ [patch]: page(properties) })
