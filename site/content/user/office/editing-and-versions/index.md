@@ -82,9 +82,11 @@ Choose where it goes, change what you need to, and save. Then:
 Choose **Healdan › Properties…**, or **Properties** on the Healdan toolbar (the Healdan tab, in Word, Excel and
 PowerPoint), to see or change the document's properties without leaving the app. They're the properties the **Properties** tab of the document's details shows in the web page.
 
-![The Properties window for #31: a header with the document's icon, Subscription Agreement – Draft.docx, and #31 · v2.0 · 13 KB, then the read-only Client 1003 – Kestrel Software Ltd and Matter 1003.1 – Series A Investment, then Author Helen Ashcombe, Typist Chris Doyle, Class Agreements, Subclass Draft, Comments and Legacy doc #, with Cancel and Save](properties.png)
+![The Properties window for #31: a header with the document's icon, Subscription Agreement – Draft.docx, and #31 · v2.0 · 13 KB, then the read-only Client 1003 – Kestrel Software Ltd and Matter 1003.1 – Series A Investment, then Author Helen Ashcombe, Typist Chris Doyle, Class Agreements, marked required with a star, Subclass Draft, Comments and Legacy doc #, with Cancel and Save, which is greyed out as nothing has changed yet](properties.png)
 
-- **The header** gives the document's doc #, version and size, as in `#32 · v2.0 · 48.2 KB`.
+On Ubuntu, the helper still shows a window of its own, laid out a little differently: the picture is the Mac's.
+
+- **The header** gives the document's doc #, version and size, as in `#31 · v2.0 · 13 KB`.
 - **Client and Matter** are read-only: they show the matter the document is filed in and its client, and can't be
   changed here.
 - **A date,** such as a filed email's Sent, is in your Mac's region's order: "Mar 3, 2026" in the US, "3 Mar 2026" in
