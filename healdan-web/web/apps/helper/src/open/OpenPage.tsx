@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useId, useState } from 'react'
-import type { components } from '@healdan/api'
-import { PlacesNav, useDocument, useVersions } from '@healdan/shell'
-import { Button, CheckField, DialogButtons } from '@healdan/ui'
+import { ApiError, type components } from '@healdan/api'
+import { PlacesNav, useDocument, useMessageFor, useVersions } from '@healdan/shell'
+import { Button, CheckField, DialogButtons, Notice } from '@healdan/ui'
 import { openRequest, type Bridge, type OpenRequest } from '../bridge'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
@@ -44,8 +44,12 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
   const selected = browse.selected?.kind === 'document' ? browse.selected : null
   const row = selected?.document
   const docNumber = row?.docNumber
-  // Its details once they've come, which are newer than the list's row, and its row until then
-  const document = useDocument(docNumber, row).data ?? row
+  const messageFor = useMessageFor()
+  // Its details once they've come, which are newer than the list's row, and its row until then. One the server no longer
+  // gives (gone, or no longer the person's to see) opens nothing, whatever its row says.
+  const details = useDocument(docNumber, row)
+  const gone = details.isError && details.error instanceof ApiError && details.error.status === 404 ? details.error : null
+  const document = gone ? undefined : (details.data ?? row)
   const [tab, setTab] = useState<DetailsTab>('properties')
   // A pick belongs to the document it was made on: choosing another forgets it, and a doc # that named a version picks
   // that one, in Versions, which then shows
@@ -74,6 +78,7 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
   // Open, or a double-click or Enter on a document's row: the chosen one as its details and pick say, or any other as its
   // row says, as it is
   function open(listed: S['DocumentView']) {
+    if (gone && listed.docNumber === docNumber) return
     const chosen = listed.docNumber === docNumber && document !== undefined
     const doc = chosen ? document : listed
     if (!doc.canOpen || (chosen && pickPending)) return
@@ -110,6 +115,8 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
             onTab={setTab}
             context={context}
           />
+        ) : gone ? (
+          <Notice className={styles.openGone}>{messageFor(gone)}</Notice>
         ) : (
           <p className={styles.openEmpty}>{t(browse.selected?.kind === 'folder' ? 'helper.details.folder' : 'helper.details.none')}</p>
         )}

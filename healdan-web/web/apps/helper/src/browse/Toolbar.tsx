@@ -71,10 +71,8 @@ export function Toolbar({ browse, startScope, jump }: ToolbarProps) {
           aria-label={t('helper.search.label')}
           placeholder={
             within
-              ? t('helper.search.within', { scope: scopeWords, name: within.name })
-              : jump
-                ? t('helper.search.placeholderJump', { scope: scopeWords })
-                : t('helper.search.placeholder', { scope: scopeWords })
+              ? t(jump ? 'helper.search.withinJump' : 'helper.search.within', { scope: scopeWords, name: within.name })
+              : t(jump ? 'helper.search.placeholderJump' : 'helper.search.placeholder', { scope: scopeWords })
           }
           value={words}
           onChange={(event) => setWords(event.target.value)}

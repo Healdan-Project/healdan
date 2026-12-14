@@ -202,9 +202,11 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
       const moved = rows[next.sectionRowIndex]
       if (documents === 'selectable' && moved) select(moved)
     } else if (event.key === 'Enter') {
+      // One press of Enter, as pressesEnter says: one held down goes one place down, not a place a key repeat
+      if (!pressesEnter(event)) return event.preventDefault()
       const place = placeOf(row)
       if (place) focus.follow(place)
-      else if (row.kind === 'document' && documents === 'selectable' && pressesEnter(event)) onOpenDocument?.(row.document)
+      else if (row.kind === 'document' && documents === 'selectable') onOpenDocument?.(row.document)
     }
     else if (event.key === ' ') select(row)
     else return

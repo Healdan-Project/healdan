@@ -422,6 +422,27 @@ describe('Open from Healdan', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it("keeps Open off for a document the server no longer gives, and says it can't be found", async () => {
+    const { send } = draw({}, { 'GET /v1/documents/10377': problem(404, 'not-found') })
+    const gone = await row(/Engagement letter/)
+    fireEvent.click(gone)
+    expect(await within(details()).findByText("Not found, or you can't see it.")).toBeTruthy()
+    expect(isOff(openButton())).toBe(true)
+    fireEvent.doubleClick(gone)
+    fireEvent.keyDown(gone, { key: 'Enter' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('goes into a folder once for an Enter held down on its row', async () => {
+    draw()
+    await row(/Engagement letter/)
+    await userEvent.click(within(pane()).getByRole('button', { name: 'Folders' }))
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    fireEvent.keyDown(await row(/Drafts/), { key: 'Enter', repeat: true })
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+  })
+
   it('opens a document on a double-click or Enter on its row, once for an Enter held down', async () => {
     for (const press of [(one: HTMLElement) => fireEvent.doubleClick(one), (one: HTMLElement) => {
       fireEvent.keyDown(one, { key: 'Enter' })

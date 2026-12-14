@@ -9,6 +9,7 @@ import { ApiError, type components } from '@healdan/api'
 import { fakeApiOf, type Routes } from '../../../api/src/test/fakeApi'
 import { createSignedOut } from '../signedOut'
 import { ServicesProvider } from '../services'
+import { MessagesProvider } from '../frame/messages'
 import { PropertiesForm, type PropertiesFormProps } from './PropertiesForm'
 
 type S = components['schemas']
@@ -143,6 +144,24 @@ describe('PropertiesForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onProblem).toHaveBeenCalledTimes(2))
     expect(onProblem.mock.calls[1]![0]).toMatchObject({ marksFields: false })
+  })
+
+  it("says a refusal in the app's own words, from its catalogue", async () => {
+    const held = new ApiError(409, 'conflict', 'Held.', null)
+    const onProblem = vi.fn()
+    const api = fakeApiOf({ [patch]: held })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ServicesProvider api={api} signedOut={createSignedOut()}>
+          <MessagesProvider lookup={(key) => (key === 'problems.conflict' ? 'Someone has it checked out.' : undefined)}>
+            <PropertiesForm document={document} fields={fields} onClose={vi.fn()} onProblem={onProblem} />
+          </MessagesProvider>
+        </ServicesProvider>
+      </QueryClientProvider>,
+    )
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onProblem).toHaveBeenLastCalledWith({ message: 'Someone has it checked out.', marksFields: false }))
   })
 
   it('a foot is drawn beside the buttons of a dialog', () => {

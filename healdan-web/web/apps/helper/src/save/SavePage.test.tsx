@@ -522,6 +522,17 @@ describe('Save to Healdan', () => {
     expect(document.getAttribute('aria-disabled')).toBe('true')
   })
 
+  it('goes into a folder once for an Enter held down, and not for one that ends a composition', async () => {
+    draw()
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter', keyCode: 229 })
+    expect(screen.getByRole('heading', { level: 1, name: 'Recent Folders' })).toBeTruthy()
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    fireEvent.keyDown(await row(/Drafts/), { key: 'Enter', repeat: true })
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+  })
+
   it("opens a place from the keyboard, the focus following into the new place's list", async () => {
     draw()
     const inGrid = async () => (await contents()).contains(document.activeElement)

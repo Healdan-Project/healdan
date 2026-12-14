@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createQueryClient, createSignedOut, ServicesProvider } from '@healdan/shell'
@@ -13,8 +13,8 @@ import { useBrowse, type SearchScope, type Shown } from './useBrowse'
 const RECENT_FOLDERS: Shown = { kind: 'recent', of: 'folders' }
 
 /** The top bar over what it shows, which the test reads from the page */
-function Bar({ startScope, jump }: { startScope: SearchScope; jump: boolean }) {
-  const browse = useBrowse(RECENT_FOLDERS)
+function Bar({ startScope, jump, start }: { startScope: SearchScope; jump: boolean; start: Shown }) {
+  const browse = useBrowse(start)
   return (
     <>
       <Toolbar browse={browse} startScope={startScope} jump={jump} />
@@ -23,11 +23,11 @@ function Bar({ startScope, jump }: { startScope: SearchScope; jump: boolean }) {
   )
 }
 
-function draw(startScope: SearchScope, jump: boolean) {
+function draw(startScope: SearchScope, jump: boolean, start: Shown = RECENT_FOLDERS) {
   render(
     <ServicesProvider api={fakeApi()} signedOut={createSignedOut()}>
       <QueryClientProvider client={createQueryClient({ retry: false })}>
-        <Bar startScope={startScope} jump={jump} />
+        <Bar startScope={startScope} jump={jump} start={start} />
       </QueryClientProvider>
     </ServicesProvider>,
   )
@@ -57,6 +57,17 @@ describe('The top bar', () => {
     draw('documents', true)
     await userEvent.type(search(), '#twelve{Enter}')
     expect(shown()).toEqual({ kind: 'search', scope: 'documents', words: '#twelve' })
+  })
+
+  it('says what it searches within, and that it takes a doc # when it may jump', async () => {
+    const atDrafts: Shown = { kind: 'folder', id: 112, name: 'Drafts' }
+    draw('documents', true, atDrafts)
+    await waitFor(() => expect(search().getAttribute('placeholder')).toBe('Search documents within 1.1 – Smoke Matter, or # and a doc number'))
+  })
+
+  it('says what it searches within, with no doc #, when it may not jump', async () => {
+    draw('folders', false, { kind: 'folder', id: 112, name: 'Drafts' })
+    await waitFor(() => expect(search().getAttribute('placeholder')).toBe('Search folders within 1.1 – Smoke Matter'))
   })
 
   it("searches on Enter for a doc #, as words, when it may not jump (the Save page's)", async () => {

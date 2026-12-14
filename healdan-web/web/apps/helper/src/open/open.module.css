@@ -53,6 +53,11 @@
   text-align: center;
 }
 
+/* A chosen document the server no longer gives: the refusal's own colour, where the details would be */
+.openGone {
+  margin: var(--hd-space-7) var(--hd-space-5) 0;
+}
+
 /* The tinted header (the User app's), edge to edge: the thumbnail, the name and what it is, the star at the end, and the
    native note under the thumbnail across the header's foot */
 .openHeader {

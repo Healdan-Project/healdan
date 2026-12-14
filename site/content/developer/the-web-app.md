@@ -227,7 +227,7 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
   | helper | `{ "type": "request", "fromApp", "editable" }` | Open: whether an office app asked, and the extensions (with their dot) it can edit |
   | helper | `{ "type": "request", "docNumber" }` | Properties: the document to show |
   | page | `{ "type": "save", "folderId", "name", "format", "properties" }` | **Save**: the folder, the name as typed (trimmed; the helper drops an offered format's extension), the format chosen and the properties that differ from the folder's own |
-  | page | `{ "type": "open", "docNumber", "version", "readOnly" }` | **Open**: the document, the version's number or `null` for its own file, and whether to open it read-only |
+  | page | `{ "type": "open", "docNumber", "version", "readOnly" }` | **Open**: the document, the file version of the row picked in **Versions** or `null` for the document's own file, and whether to open it read-only |
   | page | `{ "type": "saved" }` | Properties' **Save** worked: the page has saved the values itself |
   | page | `{ "type": "local" }` | **Save to Local Computer…** or **Open from Local Computer…** |
   | page | `{ "type": "cancel" }` | **Cancel**, **Close** or Esc, from the moment the page is drawn |

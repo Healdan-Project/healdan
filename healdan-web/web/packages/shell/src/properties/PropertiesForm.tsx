@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { apiPath, type components } from '@healdan/api'
 import { t, toast } from '@healdan/ui'
-import { fieldErrors, messageFor } from '../frame/errors'
+import { fieldErrors } from '../frame/errors'
+import { useMessageFor } from '../frame/messages'
 import { shellKeys } from '../queries'
 import { useApi } from '../services'
 import { FieldsForm } from './FieldsForm'
@@ -47,6 +48,8 @@ export interface PropertiesFormProps {
 export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged, foot, onProblem, onSaving }: PropertiesFormProps) {
   const api = useApi()
   const queryClient = useQueryClient()
+  // A refusal in the app's own words, as its MessagesProvider gives them
+  const messageFor = useMessageFor()
   const form = useRef<HTMLDivElement>(null)
   // A save on its way, which Esc doesn't abandon
   const saving = useRef(false)

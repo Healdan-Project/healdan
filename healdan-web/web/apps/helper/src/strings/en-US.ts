@@ -35,6 +35,7 @@ export const helperEnUS = {
   // The Open page's, whose search also goes to a doc #
   'helper.search.placeholderJump': 'Search {scope}, or # and a doc number',
   'helper.search.within': 'Search {scope} within {name}',
+  'helper.search.withinJump': 'Search {scope} within {name}, or # and a doc number',
   'helper.scope.folders': 'Folders',
   'helper.scope.documents': 'Documents',
   'helper.scope.matters': '{matters}',
