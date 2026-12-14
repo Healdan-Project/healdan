@@ -17,6 +17,8 @@ On a document that isn't in Healdan yet, any of these opens Save to Healdan:
 
 ![The Save to Healdan window: a blue bar with the search box and its Matters choice on top, Recent, Recent Matters and My Matters on the left, matter 1002.1 – Commercial Lease in the middle under its client Brightwell Bakeries Ltd, with the Drafts folder selected, and the new document's properties on the right: Name Rent Deposit Deed, Client and Matter, Author and Typist Priya Nair, Class Docs, Subclass, Comments and Legacy doc #. At the foot are Save to Local Computer…, the line Saves into Drafts, Cancel and Save](save-to-healdan.png)
 
+On Ubuntu, the helper still shows a window of its own, laid out a little differently: the picture is the Mac's.
+
 ## Choosing a Folder
 
 The window is a page of Healdan, as in your browser, and starts on **Folders** under **Recent**. Choose where the
@@ -68,11 +70,10 @@ from the folder you chose. Required ones are marked with a red star.
 
 - **Name:** the document's name. It starts from the name LibreOffice gave it, or the file's name if it was saved on
   your Mac before. Healdan adds the extension.
-- **Client / Matter,** marked "from the matter", shows the matter, with its client's name under it. It can't be
-  changed.
+- **Client and Matter** are read-only: they show the matter of the folder you chose and its client, and can't be
+  changed here.
 - **Author** and **Typist** are you, unless you change them. Type part of a name to find someone else.
-- **Class** and **Subclass** follow the folder. A chip such as "from Drafts" says where the value comes from.
-  Choosing another Class narrows the Subclass list to its own.
+- **Class** and **Subclass** follow the folder. Choosing another Class narrows the Subclass list to its own.
 - **Comments:** anything you want to note about the document, up to 4000 characters. A search of the Documents
   scope finds the document by any word in it, here and in the web page.
 - **Any other property** your administrator added. A date is a calendar date: pick it from the calendar.
