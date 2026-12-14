@@ -172,9 +172,10 @@ and the link in a reset email. The design is
 `apps/helper` (`@healdan/helper`) holds the pages of the server that the Healdan Helper opens in a web view of its own,
 in place of a window it draws itself. There are three: **Save to Healdan** at `/helper/save`, where an office app's
 new document is filed, and its properties; **Open from Healdan** at `/helper/open`, where a document is chosen to open;
-and **Properties** at `/helper/properties`, a document's properties, edited and saved. Save is a trial, which the helper
-uses only when its hidden `savePage` setting is on (the design is
-`docs/superpowers/specs/2026-12-12-helper-save-page-design.md`); the Open and Properties pages and the browsing the Save
+and **Properties** at `/helper/properties`, a document's properties, edited and saved. The helper opens them by default
+on macOS, and `"serverPages": false` in `settings.json` gives the native windows back (see
+[The Save Page](../desktop-clients/#the-save-page)). The Save page's design is
+`docs/superpowers/specs/2026-12-12-helper-save-page-design.md`; the Open and Properties pages and the browsing the Save
 and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-design.md`.
 
 - **Who is served.** `HelperPagesServlet` in `healdan-web` (`@WebServlet("/helper/*")`, on `BuiltAppServlet`) serves
