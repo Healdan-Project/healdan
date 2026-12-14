@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@healdan/api'
 import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
@@ -9,6 +9,7 @@ import { connectBridge, saveRequest, type Bridge, type PageMessage, type SaveReq
 import { t } from '../strings'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
+import { entersSave } from './enter'
 import { NewDocumentForm, carriedEdits, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
 import { sessionEnder } from '../session'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
@@ -114,17 +115,6 @@ interface SaveWindowProps {
   start: Shown
   /** Save as New Document's original's properties */
   original?: S['ProfileField'][]
-}
-
-/**
- * Whether a key is Enter in a one-line text field of the form, Name's or a property's, which presses Save when it's on, as
- * the native window's default button (the helper pages' spec, section 4.2). A list, a person's field and a date keep Enter
- * for themselves, and so does anything that took it first or is still composing.
- */
-function entersSave(event: ReactKeyboardEvent<HTMLElement>): boolean {
-  const field = event.target
-  if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing) return false
-  return field instanceof HTMLInputElement && field.type === 'text' && field.getAttribute('role') !== 'combobox'
 }
 
 /** The format chosen at first: the one the helper names, if it offered it, else the first it offered */
