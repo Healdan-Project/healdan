@@ -90,17 +90,38 @@ describe('PropertiesForm', () => {
     expect(onSaving.mock.calls).toEqual([[true], [false]])
   })
 
-  it('with submitWhenChanged, Save stays off while a required field has no value, though another changed', async () => {
+  it('with submitWhenChanged, Save stays off while a required field has no value, though another changed, and the field says so', async () => {
     const required = [field({ name: 'author', label: 'Author', type: 'string', value: 'Ann' }), field({ name: 'title', label: 'Title', type: 'string', required: true })]
     draw({ [patch]: { items: required } }, { submitWhenChanged: true }, required)
     const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    const title = () => screen.getByRole('textbox', { name: /Title/ })
     expect(save.disabled).toBe(true)
+    // Nothing is marked before anything changed
+    expect(screen.queryByText('This needs a value.')).toBeNull()
     await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'x')
     expect(save.disabled).toBe(true)
-    await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), 'Plan')
+    // Marked as a refused field is: why Save is off
+    expect(screen.getByText('This needs a value.')).toBeTruthy()
+    expect(title().getAttribute('aria-invalid')).toBe('true')
+    await userEvent.type(title(), 'Plan')
     expect(save.disabled).toBe(false)
-    await userEvent.clear(screen.getByRole('textbox', { name: /Title/ }))
+    expect(screen.queryByText('This needs a value.')).toBeNull()
+    await userEvent.clear(title())
     expect(save.disabled).toBe(true)
+    expect(screen.getByText('This needs a value.')).toBeTruthy()
+  })
+
+  it('with submitWhenChanged, a required field set to follow its folder has its value, so Save goes on', async () => {
+    const folder = { id: 7, name: 'Correspondence', kind: 'folder' as const }
+    const required = [field({ name: 'title', label: 'Title', type: 'string', required: true, value: 'Own', source: 'local', overrides: folder })]
+    const { api } = draw({ [patch]: { items: required } }, { submitWhenChanged: true }, required)
+    const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Follow Folder: Title' }))
+    expect(save.disabled).toBe(false)
+    expect(screen.queryByText('This needs a value.')).toBeNull()
+    await userEvent.click(save)
+    await waitFor(() => expect(api.callsTo(patch).map((call) => call.body)).toEqual([{ values: { title: null } }]))
   })
 
   it('with onProblem, a refusal goes to it and not to a toast; a field it marks is said so', async () => {

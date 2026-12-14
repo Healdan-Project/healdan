@@ -92,10 +92,12 @@ describe('The Properties page', () => {
     expect(save().closest('[class*="propertyFormFoot"]')).toBeTruthy()
   })
 
-  it('keeps Save off while a required field has no value', async () => {
+  it('keeps Save off while a required field has no value, and marks it', async () => {
     draw({ 'GET /v1/documents/12/properties': page([...properties, field({ name: 'title', label: 'Title', required: true })]) })
     await userEvent.type(await author(), 'x')
     expect(save().disabled).toBe(true)
+    expect(screen.getByRole('textbox', { name: /Title/ }).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('This needs a value.')).toBeTruthy()
     await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), 'Plan')
     expect(save().disabled).toBe(false)
   })

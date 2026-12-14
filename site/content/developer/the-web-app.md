@@ -211,7 +211,8 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
   own words. **Open** answers with the version to open, none for the document's own file.
 - **The Properties page** is the form alone: a header with the document's icon and name and `#12 · v1.0 · 21 KB`, the
   shell's `PropertiesForm` (the User app's Edit Properties form), and the foot's **Cancel** and **Save**. **Save** is off
-  until a value has changed and every required property has a value. The page saves through the API itself, answers
+  until a value has changed and every required property has a value (one set to follow its folder has the folder's);
+  meanwhile an empty required property says "This needs a value." under it, as a refused one says why. The page saves through the API itself, answers
   `saved` and ends its session; **Cancel**, **Close** and Esc answer `cancel`, though Esc does nothing while the save is
   on its way, which answers `saved` when it's done. A refusal that marks fields says so in
   the foot, in place of a toast. A document with nothing editable shows the read-only list with a note and **Close**
