@@ -29,7 +29,7 @@ export interface FieldsFormProps {
   inDialog?: boolean
   /** Submit is off until a value differs from what the form opened with, and while a required field has no value; unset, it is on from the start */
   submitWhenChanged?: boolean
-  /** Drawn at the start of the buttons' row in a dialog, as a line about the form (a refusal); the row keeps to the foot of its scroller */
+  /** Drawn at the start of the buttons' row in a dialog, as a line about the form (a refusal); given at all, even as null, the row keeps to the foot of its scroller */
   foot?: ReactNode
 }
 
@@ -112,6 +112,17 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
     )
   }
 
+  const buttons = (
+    <DialogButtons>
+      <Button isDisabled={isBusy} onPress={onCancel}>
+        {t('details.cancel')}
+      </Button>
+      <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>
+        {submitLabel}
+      </Button>
+    </DialogButtons>
+  )
+
   return (
     <form className={styles.propertyForm} onSubmit={(event) => void submit(event)} noValidate>
       {children}
@@ -161,17 +172,15 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
         )
       })}
       {inDialog ? (
-        <div className={foot ? styles.propertyFormFoot : undefined}>
-          {foot && <div className={styles.propertyFormFootLine}>{foot}</div>}
-          <DialogButtons>
-            <Button isDisabled={isBusy} onPress={onCancel}>
-              {t('details.cancel')}
-            </Button>
-            <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>
-              {submitLabel}
-            </Button>
-          </DialogButtons>
-        </div>
+        foot === undefined ? (
+          buttons
+        ) : (
+          // Given a foot, even an empty one (null), the row keeps to the foot of whatever scrolls the form
+          <div className={styles.propertyFormFoot}>
+            <div className={styles.propertyFormFootLine}>{foot}</div>
+            {buttons}
+          </div>
+        )
       ) : (
         <div className={styles.propertyFormActions}>
           <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>

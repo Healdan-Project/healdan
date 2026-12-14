@@ -79,6 +79,12 @@ describe('The Properties page', () => {
     expect(fetch.mock.calls).toEqual([SESSION_END])
   })
 
+  it('keeps its buttons on the sticky foot with no problem showing', async () => {
+    draw()
+    await author()
+    expect(save().closest('[class*="propertyFormFoot"]')).toBeTruthy()
+  })
+
   it('keeps Save off while a required field has no value', async () => {
     draw({ 'GET /v1/documents/12/properties': page([...properties, field({ name: 'title', label: 'Title', required: true })]) })
     await userEvent.type(await author(), 'x')
@@ -116,7 +122,7 @@ describe('The Properties page', () => {
     const { send } = draw({ [patch]: problem(409, 'conflict') })
     await userEvent.type(await author(), 'x')
     await userEvent.click(save())
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong.')
     expect(send).not.toHaveBeenCalled()
   })
 

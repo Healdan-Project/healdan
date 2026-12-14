@@ -111,4 +111,15 @@ describe('PropertiesForm', () => {
     draw({}, { inDialog: true, foot: <p>Nothing doing</p> })
     expect(screen.getByText('Nothing doing')).toBeTruthy()
   })
+
+  it('draws the buttons in no wrapper of their own without a foot', () => {
+    draw({}, { inDialog: true })
+    expect(screen.getByRole('button', { name: 'Save' }).closest('[class*="propertyFormFoot"]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' }).parentElement?.parentElement?.tagName).toBe('FORM')
+  })
+
+  it('a null foot still makes the buttons the sticky row', () => {
+    draw({}, { inDialog: true, foot: null })
+    expect(screen.getByRole('button', { name: 'Save' }).closest('[class*="propertyFormFoot"]')).toBeTruthy()
+  })
 })

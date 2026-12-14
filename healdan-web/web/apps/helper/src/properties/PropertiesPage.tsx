@@ -112,7 +112,7 @@ function DocumentWindow({ document, answer }: { document: S['DocumentView']; ans
             inDialog
             submitWhenChanged
             onProblem={(next) => setProblem(next === null ? null : next.marksFields ? t('helper.properties.refused') : next.message)}
-            foot={problem === null ? undefined : <Notice>{problem}</Notice>}
+            foot={problem === null ? null : <Notice>{problem}</Notice>}
           />
         ) : (
           <DocumentProperties document={document} fields={fields} />
