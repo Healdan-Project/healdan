@@ -13,23 +13,27 @@ export { createColumnLayouts, type ColumnLayout, type ColumnLayoutOptions, type 
 export { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type TableWidths } from './lists/useTableColumns'
 export { directionOf, shownSort, sortSearch, useBrowserSort, type AddressSort, type BrowserSortOptions } from './lists/browserSort'
 export { compareKeys, numberKey, sortByKeys, textKey, textPart, timeKey, type SortKey, type SortKeys, type SortPart } from './lists/sortRows'
-export { parseSearch, stringifySearch } from './search'
+export { docReferenceOf, parseSearch, stringifySearch } from './search'
 export {
   createFolder,
   fetchSubfolders,
   idFrom,
   shellKeys,
+  useCheckouts,
   useDocument,
   useFavorites,
   useFolder,
   useFolderContents,
   useFolderForm,
+  useLookup,
   useMe,
   useMyMatters,
   useProperties,
   useRecentClients,
+  useRecentDocuments,
   useRecentFolders,
   useRecentMatters,
+  useVersions,
 } from './queries'
 export { useFavorite, type Favorite, type Starred } from './places/favorite'
 export { PlacesNav, type MenuSection, type NavPlace, type PlacesNavBrowse, type PlacesNavProps, type PlacesRows, type RecentOf } from './places/PlacesNav'

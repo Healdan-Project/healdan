@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { parseSearch, stringifySearch } from './search'
+import { docReferenceOf, parseSearch, stringifySearch } from './search'
 
 describe("The apps' addresses' parameters", () => {
   it('are plain strings, not JSON', () => {
@@ -20,4 +20,16 @@ describe("The apps' addresses' parameters", () => {
     expect(stringifySearch({ type: ['pdf', 'word'], q: '', sel: undefined, sort: null })).toBe('?type=pdf&type=word')
     expect(stringifySearch({})).toBe('')
   })
+})
+
+describe('A typed doc #', () => {
+  it.each([
+    ['#10388', '10388'],
+    ['#10388.2', '10388.2'],
+    ['#10388v2', '10388v2'],
+    ['#10388 V2.1', '10388v2.1'],
+    ['# 10388.2.1', '10388.2.1'],
+  ])('docReferenceOf(%s) is %s', (typed, ref) => expect(docReferenceOf(typed)).toBe(ref))
+
+  it.each(['10388', '#', '#abc', '#10388 v', 'matter 1.1'])('docReferenceOf(%s) is no reference', (typed) => expect(docReferenceOf(typed)).toBeUndefined())
 })
