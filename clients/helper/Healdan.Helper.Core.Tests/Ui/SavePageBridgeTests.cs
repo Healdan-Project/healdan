@@ -467,7 +467,7 @@ public sealed class SavePageBridgeTests
     [InlineData(false, true, false)]
     [InlineData(false, false, false)]
     public void ThePageIsWantedOnlyWithTheSettingOnAMac(bool setting, bool macOS, bool wanted) =>
-        Assert.Equal(wanted, SavePageBridge.Wanted(new HelperSettings { SavePage = setting }, macOS));
+        Assert.Equal(wanted, SavePageBridge.Wanted(new HelperSettings { ServerPages = setting }, macOS));
 
     // --- the window's choices ----------------------------------------------------------------------------------------
 

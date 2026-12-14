@@ -405,15 +405,16 @@ program can claim a URL scheme, but not a port the helper is listening on, and P
 wire useless without the verifier. The code, the verifier and the state live in memory for that one call. Nothing
 logs them or the token: the log says which provider and how the sign-in ended, and no more.
 
-### The Save Page, a Trial
+### The Save Page
 
 Save to Healdan and Save as New Document can open the server's own page, `/helper/save`, in a helper window in place
-of the native Save window. It's a trial, behind a setting with no place in the Settings window, and on macOS only
+of the native Save window. It's the default on macOS, and only there
 (design: `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`).
 
-- **The setting** is `"savePage": true` in `settings.json`, false unless set by hand. The helper reads it at each
-  Save, so a change needs no restart. With it off, or on Linux, nothing differs from the native window.
-- **The handover.** With the setting on, `AppWindows.SaveNewAsync` asks the server for a one-time code with the
+- **The setting** is `"serverPages": false` in `settings.json`, which gives the native window back; it's true unless
+  set so, and has no place in the Settings window. The helper reads it at each Save, so a change needs no restart.
+  With it off, or on Linux, nothing differs from the native window.
+- **The handover.** Unless the setting is off, `AppWindows.SaveNewAsync` asks the server for a one-time code with the
   helper's token (`SavePageBridge.HandOverAsync`, see
   [Handing a Device's Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)), waiting 5 seconds at
   most. Any failure (an older server's `404`, a server that isn't there or doesn't answer, a refused token, a code an
@@ -911,10 +912,10 @@ Release builds have none of the variables. For links, notifications and the exte
 
 ### Trying the Save Page
 
-[The Save page](#the-save-page-a-trial) is checked by hand on a Mac: a window with a web view can't be driven by the
+[The Save page](#the-save-page) is checked by hand on a Mac: a window with a web view can't be driven by the
 tests, which never open one. You need a stack built from `master`, with the handover routes and the page, and a
-Debug helper run as above and signed in to it, with LibreOffice and the extension. Set `"savePage": true` in
-`$HEALDAN_HELPER_DEV_ROOT/settings.json`, and keep `$HEALDAN_HELPER_DEV_ROOT/helper.log` open.
+Debug helper run as above and signed in to it, with LibreOffice and the extension. Keep `$HEALDAN_HELPER_DEV_ROOT/helper.log` open: the page is the default, and `"serverPages": false` in
+`$HEALDAN_HELPER_DEV_ROOT/settings.json` gives the native window.
 
 A Debug helper with its files elsewhere reaches only part of this (found in the first trial, 2026-12-13):
 
@@ -951,12 +952,13 @@ has the page. Then, in order:
 - [ ] **With the stack stopped,** Save to Healdan: the log says `Save page not used:` with why (the connection was
   refused, or the server didn't answer within 5 seconds), then `Save to Healdan window shown`, with no
   `Save page ready` line, and the native window opens.
-- [ ] **Against a server without the handover routes,** one from before the Save page: the log says
-  `Save page not used: the server answered 404`, and the native window opens.
-- [ ] **Against a server with the handover routes but without the page:** the window shows the server's error for
-  `/helper/save`, then after 5 seconds the log says
-  `Save page not used: the page didn't say it was ready within 5 seconds`, and the native window opens.
-- [ ] **With `"savePage": false`,** Save to Healdan opens the native window, and the log has no `Save page` line.
+- [ ] **Against a server without the handover routes,** one from before the Save page, the native window opens at
+  once, and the log says `Save page not used: the server answered 404`.
+- [ ] **Against a server with the handover routes but without the helper app:** the window lands on a `404`, and
+  within 5 seconds the log says `Save page not used: the page didn't say it was ready within 5 seconds`, and the
+  native window opens.
+- [ ] **With `"serverPages": false`,** Save to Healdan opens the native window, and the log has no handover and no
+  `Save page` line.
 - [ ] **Name is focused and selected** as the window opens, so typing replaces it.
 - [ ] **From Word, Excel and PowerPoint** *(packaged app)* too, not only LibreOffice: Save to Healdan from each opens the page, and a
   save files the document.
@@ -984,9 +986,8 @@ has the page. Then, in order:
   to another host, in the browser; a second says it was refused.
 - [ ] **The packaged app.** Build it unsigned with `clients/helper/packaging/mac/package.sh 0.0.0-savepage`, quit
   any other helper, and open `clients/helper/packaging/mac/out/Healdan Helper.app`. It starts and signs in as the
-  installed helper does. A Release build has no `HEALDAN_HELPER_DEV_ROOT`, so set `"savePage": true` in
-  `~/Library/Application Support/Healdan Helper/settings.json`, and read `~/Library/Logs/Healdan Helper/helper.log`.
-  Save to Healdan opens the page, with the same log lines as above. Set it back to `false` afterwards.
+  installed helper does. A Release build has no `HEALDAN_HELPER_DEV_ROOT`, so read
+  `~/Library/Logs/Healdan Helper/helper.log`. Save to Healdan opens the page, with the same log lines as above.
 
 The spec's trial (§12) then judges what a user would notice: how fast the window opens beside the native one (from
 the `Save page ready` lines), the keyboard focus from Word and from LibreOffice, dark mode, and WebKit's memory in
@@ -1021,7 +1022,7 @@ disk for the helper under `~/Library/WebKit/` and `~/Library/Caches/` after the 
   (read once, as it stops), so the time a key was paired equals the test's own reading to the tick. `MailStatusTests` and `SuggestionsTests` cover Outlook's `mail/status`,
   and `MailFileTests` its `mail/file`, against `FakeApi`, which also answers `GET /emails`, `GET /folders`, a folder's
   form, `POST /emails/inspect` and `POST /emails`; `SaveEmailWindowTests` drive the Save window's email mode headless.
-- **`SavePageBridgeTests` and `SavePageHandoverTests`** cover [the Save page's](#the-save-page-a-trial) rules: the
+- **`SavePageBridgeTests` and `SavePageHandoverTests`** cover [the Save page's](#the-save-page) rules: the
   addresses the web view may load, which of the page's messages count and the answers they make, text that isn't a
   message, the request's script, and each way the handover fails over to the native window. No test makes a
   `SavePageWindow`, as a web view needs a display and WebKit, so the window is checked by hand

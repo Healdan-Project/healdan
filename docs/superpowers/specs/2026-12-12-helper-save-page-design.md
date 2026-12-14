@@ -11,6 +11,7 @@
 - **Changed:** 2026-12-13, in review of pull request 415: a `save` the helper refuses closes the page's window and
   opens the native Save window, as the page has ended its session and can't answer again (§8.3), and `/helper/` is
   refused to a handed-over session whose device token no longer works, which is closed, as the API closes it (§7.1a).
+- **Changed:** 2026-12-14: the page is the default, behind `serverPages` (helper pages spec §6.4).
 - **Changed:** 2026-12-13, from the owner's first trial: a Save window's search starts on Matters, on the page and in
   the native window alike, as the matter is what a person looks for first (§6.2). Adding the open matter to My Matters
   from the page is Healdan-Project/healdan#418.

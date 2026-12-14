@@ -50,8 +50,8 @@ public static class SavePageBridge
 
     private static readonly JsonDocumentOptions Parsing = new() { AllowDuplicateProperties = false };
 
-    /// <summary>Whether Save to Healdan opens the Save page: only with the hidden setting on, and only on macOS.</summary>
-    public static bool Wanted(HelperSettings settings, bool macOS) => settings.SavePage && macOS;
+    /// <summary>Whether Save to Healdan opens the Save page: unless the setting is off, and only on macOS.</summary>
+    public static bool Wanted(HelperSettings settings, bool macOS) => settings.ServerPages && macOS;
 
     /// <summary>
     /// The address the web view loads first: the handover's, with <paramref name="code"/> as its path's last segment,
