@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, apiPath, type components } from '@healdan/api'
+import { PropertiesForm } from '@healdan/shell'
 import { ButtonGroup, fileIcon, formatSize, formatVersion, Icon, IconButton, plural, t, Tabs } from '@healdan/ui'
 import { AccessTab } from '../access/AccessTab'
+import { invalidateDocumentLists } from '../actions/refresh'
 import { ActionIconButton } from '../actions/ActionControls'
 import { FavoriteStar } from '../actions/FavoriteStar'
 import { useOpenInApp } from '../actions/OpenInAppState'
@@ -21,7 +24,6 @@ import { clearEditRequest, useEditRequest } from './editRequest'
 import { HoldInfo } from './HoldInfo'
 import { Links } from './Links'
 import { Properties, type DetailsContext } from './Properties'
-import { PropertiesForm } from './PropertiesForm'
 import { Versions } from './Versions'
 import styles from './details.module.css'
 
@@ -58,6 +60,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
   useEffect(() => {
     if (gone) forget()
   }, [gone])
+  const queryClient = useQueryClient()
   const properties = useProperties(docNumber)
   const versions = useVersions(docNumber, version)
   const quickLook = useQuickLook()
@@ -132,6 +135,8 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                   <PropertiesForm
                     document={doc}
                     fields={properties.data.items}
+                    // The save is a new version, and the lists show its date and number
+                    onSaved={async () => void (await invalidateDocumentLists(queryClient))}
                     onClose={() => {
                       giveFocusBack.current = true
                       setEditing(false)

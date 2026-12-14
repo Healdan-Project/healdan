@@ -6,10 +6,10 @@ import { useEffect, useRef } from 'react'
 import { apiPath, type components } from '@healdan/api'
 import { t, toast } from '@healdan/ui'
 import { fieldErrors, messageFor } from '../frame/errors'
-import { invalidateDocumentLists } from '../actions/refresh'
-import { keys } from '../queries'
+import { shellKeys } from '../queries'
 import { useApi } from '../services'
-import { FieldsForm, isEditable } from './FieldsForm'
+import { FieldsForm } from './FieldsForm'
+import { isEditable } from './propertyValues'
 
 type S = components['schemas']
 type Field = S['ProfileField']
@@ -18,6 +18,12 @@ export interface PropertiesFormProps {
   document: S['DocumentView']
   fields: Field[]
   onClose: () => void
+  /** Runs after a save that worked, before the form closes: the User app refreshes its lists, which show the new version */
+  onSaved?: () => void | Promise<void>
+  /** Drawn in a dialog: its buttons are the dialog's (`FieldsForm`) */
+  inDialog?: boolean
+  /** Save is off until a value differs from what the form opened with (`FieldsForm`) */
+  submitWhenChanged?: boolean
 }
 
 /**
@@ -25,7 +31,7 @@ export interface PropertiesFormProps {
  * and a 422 marks each field. By keyboard (spec 10.5), the form takes the focus in its first field when it opens, since the
  * Edit Properties that opened it goes grey, and Esc cancels it. The Properties tab names it (DetailsPanel).
  */
-export function PropertiesForm({ document, fields, onClose }: PropertiesFormProps) {
+export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged }: PropertiesFormProps) {
   const api = useApi()
   const queryClient = useQueryClient()
   const form = useRef<HTMLDivElement>(null)
@@ -38,9 +44,8 @@ export function PropertiesForm({ document, fields, onClose }: PropertiesFormProp
     if (Object.keys(values).length === 0) return onClose()
     try {
       const saved = await api.send<{ items: Field[] }>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
-      queryClient.setQueryData(keys.properties(document.docNumber), saved)
-      // The save is a new version, and the lists show its date and number
-      await invalidateDocumentLists(queryClient)
+      queryClient.setQueryData(shellKeys.properties(document.docNumber), saved)
+      await onSaved?.()
       onClose()
     } catch (error) {
       const marked = fieldErrors(error)
@@ -63,7 +68,7 @@ export function PropertiesForm({ document, fields, onClose }: PropertiesFormProp
         }
       }}
     >
-      <FieldsForm fields={fields} matter={document.matter} submitLabel={t('details.save')} onSubmit={save} onCancel={onClose} />
+      <FieldsForm fields={fields} matter={document.matter} submitLabel={t('details.save')} onSubmit={save} onCancel={onClose} inDialog={inDialog} submitWhenChanged={submitWhenChanged} />
     </div>
   )
 }

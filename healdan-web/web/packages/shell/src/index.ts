@@ -77,6 +77,7 @@ export {
 } from './properties/propertyValues'
 export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
 export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'
+export { PropertiesForm, type PropertiesFormProps } from './properties/PropertiesForm'
 export { UserField, type UserFieldProps } from './properties/UserField'
 export { PropertyList, type PropertyRow } from './properties/PropertyList'
 export { isEmpty, missingRequired, withUntickedAsNo } from './properties/required'
