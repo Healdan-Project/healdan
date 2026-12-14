@@ -61,6 +61,15 @@ public sealed class AppChooser(HelperSettings settings, InstalledApps installed,
     public bool OpensReadOnly(string fileName) => For(fileName) == DefaultApp.AppName;
 
     /// <summary>
+    /// The extensions, lower case with their dot, that open for editing: each of <see cref="FileKinds.All"/>'s and
+    /// <c>.pdf</c> that <see cref="OpensReadOnly"/> says no to. The Open page judges read-only by them, so it agrees with
+    /// the window it replaces, CoffeePDF's setting for PDFs included.
+    /// </summary>
+    public IReadOnlyList<string> Editable() =>
+        [.. FileKinds.All.SelectMany(k => k.Extensions).Append(".pdf")
+            .Select(e => e.ToLowerInvariant()).Distinct().Where(e => !OpensReadOnly("a" + e))];
+
+    /// <summary>
     /// The app a new copy of a file of this kind opens in, as <see cref="For"/> says for the kind's first extension: what
     /// Settings show for the kind.
     /// </summary>

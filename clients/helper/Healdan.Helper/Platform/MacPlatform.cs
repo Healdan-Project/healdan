@@ -83,9 +83,9 @@ internal static class MacPlatform
     }
 
     /// <summary>
-    /// A <c>WKWebView</c>'s address as it is now (<c>[[webView URL] absoluteString]</c>), or null for none. The Save page's
-    /// window reads it as a message arrives: Avalonia's <c>NativeWebView.Source</c> follows only finished loads, and the
-    /// page speaks while it's still loading.
+    /// A <c>WKWebView</c>'s address as it is now (<c>[[webView URL] absoluteString]</c>), or null for none. Every page's
+    /// window (<c>HelperPageWindow</c>) reads it as a message arrives: Avalonia's <c>NativeWebView.Source</c> follows only
+    /// finished loads, and the page speaks while it's still loading.
     /// </summary>
     public static Uri? WebViewAddress(IntPtr webView)
     {
