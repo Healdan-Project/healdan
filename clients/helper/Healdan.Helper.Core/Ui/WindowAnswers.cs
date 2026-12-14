@@ -55,7 +55,7 @@ public static class WindowAnswers
         ["attachments"] = new JsonArray([.. attachments.Select(i => (JsonNode)i)])
     };
 
-    /// <summary>"Save to local computer" or "Open from local computer": the app's own box, at once.</summary>
+    /// <summary>"Save to local computer" or "Open from Local Computer…": the app's own box, at once.</summary>
     public static JsonObject Local() => Action("local");
 
     public static JsonObject Cancel() => Action("cancel");

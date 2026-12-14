@@ -48,7 +48,8 @@ On Ubuntu, the helper still shows a window of its own, laid out a little differe
 
 - **On the left:** Checked Out to Me, with how many you have, then Recent (Documents, where it starts, Folders and
   Clients), Recent Matters, My Matters and My Favorites, with the documents and folders you've starred. A matter opens
-  to its folders. Choosing Recent › Clients also switches the search to Clients.
+  to its folders, and a starred document to its folder, with the document selected. Choosing Recent › Clients also
+  switches the search to Clients.
 - **In the middle:** each document's title, doc #, version, matter, and when it was last edited. Under the title of a
   document someone has checked out, who has it: "Checked out to you on Office PC", or "Checked out to Jamie Clarke".
   The Matter column shows the matter's number and name, cut short when the column is narrow: point at it to see it
@@ -70,10 +71,11 @@ On Ubuntu, the helper still shows a window of its own, laid out a little differe
   "Oct 12, 2026" in the US and "12 Oct 2026" in the UK. A date that's today shows the time instead: "10:42 AM" in the
   US, "10:42" in the UK.
 - **To find a document,** type in the search box: it searches documents, unless you choose another scope beside it.
-  `#1234` and Enter shows document 1234, and `#1234 v2.1` selects that version. That's what the box's hint, "or # and
-  a doc number", means, and a typed doc # works from any scope.
-- **To open it,** double-click it, press Enter on it, or select it and choose **Open**. On a folder, a matter or a
-  client, a double-click or Enter goes into it. **Esc** is Cancel.
+  `#1234` and Enter shows document 1234, and `#1234 v2.1` selects that version, or says the document has no such
+  version. That's what the box's hint, "or # and a doc number", means, and a typed doc # works from any scope.
+- **To open it,** double-click it, press Enter on it, or select it and choose **Open**. The arrow keys move the
+  selection up and down the list, and the details follow it. On a folder, a matter or a client, a double-click or
+  Enter goes into it. **Esc** is Cancel.
 
 At the bottom:
 
