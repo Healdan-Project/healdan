@@ -4,32 +4,32 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Healdan.Helper.Core.Api;
-using Healdan.Helper.Core.Forms;
 using Healdan.Helper.Core.Logging;
 using Healdan.Helper.Core.Settings;
 
 namespace Healdan.Helper.Core.Ui;
 
 /// <summary>
-/// The rules of the Save page's window (helper Save page spec §8): which addresses its web view may load, what the helper
-/// sends the page, and which of the page's messages it acts on. The page is the server's, but the helper still treats
-/// what it says as untrusted: it acts only on a well-formed message from a page under <c>&lt;server&gt;/helper/</c>,
-/// and chooses the file's temporary path and final name itself. The window holds none of these rules.
+/// The rules every helper page's window shares (helper pages spec §6.1; first the Save page's, helper Save page spec §8):
+/// which addresses its web view may load, what the helper sends the page, and which of the page's messages it acts on.
+/// The page is the server's, but the helper still treats what it says as untrusted: it acts only on a well-formed
+/// message from the window's own page (<see cref="IHelperPage.Path"/> on the server), and the page decides only what its
+/// own <see cref="IHelperPage.ReadAnswer"/> takes. The window holds none of these rules.
 /// </summary>
-public static class SavePageBridge
+public static class HelperPageBridge
 {
     /// <summary>The longest message read, in characters; anything longer is ignored unread.</summary>
     public const int MaxMessageLength = 1024 * 1024;
 
-    /// <summary>The page window's answer when the native Save window should open in its place: a new one each time.</summary>
+    /// <summary>The page window's answer when the native window should open in its place: a new one each time.</summary>
     public static JsonObject Fallback() => new() { ["action"] = "fallback" };
 
-    /// <summary>Whether <paramref name="answer"/> is <see cref="Fallback"/>'s, on which the native Save window opens.</summary>
+    /// <summary>Whether <paramref name="answer"/> is <see cref="Fallback"/>'s, on which the native window opens.</summary>
     public static bool IsFallback(JsonObject answer) =>
         answer["action"] is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() == "fallback";
 
     /// <summary>
-    /// Whether the native Save window opens after the page's window: when the page gave way (<see cref="Fallback"/>), or
+    /// Whether the native window opens after the page's window: when the page gave way (<see cref="Fallback"/>), or
     /// when its window was never shown, whose answer is then only the Cancel a window that failed to show gets.
     /// </summary>
     public static bool NativeWindowNext(JsonObject answer, bool pageShown) => !pageShown || IsFallback(answer);
@@ -46,45 +46,45 @@ public static class SavePageBridge
     /// <summary>The address the handover's code is redeemed at, and the page it lands on.</summary>
     private const string HandoverPath = "/api/v1/auth/handover/";
 
-    private const string PagesPath = "/helper/";
-
     private static readonly JsonDocumentOptions Parsing = new() { AllowDuplicateProperties = false };
 
-    /// <summary>Whether Save to Healdan opens the Save page: unless the setting is off, and only on macOS.</summary>
+    /// <summary>Whether a helper page opens in place of the native window: unless the setting is off, and only on macOS.</summary>
     public static bool Wanted(HelperSettings settings, bool macOS) => settings.ServerPages && macOS;
 
     /// <summary>
     /// The address the web view loads first: the handover's, with <paramref name="code"/> as its path's last segment,
-    /// which the server redirects to the Save page with a web session of this device's. The device token is never in it.
+    /// which the server redirects to <paramref name="page"/> (<c>?to=</c> its path, escaped) with a web session of this
+    /// device's. The device token is never in it.
     /// A code that is empty, <c>.</c> or <c>..</c> is refused: as a segment it would vanish or climb out of the
     /// handover's address, and escaping its dots doesn't help, as .NET unescapes <c>%2E</c> and resolves the segment.
     /// </summary>
-    public static Uri HandoverAddress(Uri server, string code)
+    public static Uri HandoverAddress(Uri server, string code, IHelperPage page)
     {
         if (code is "" or "." or "..")
             throw new ArgumentException("A handover code can't be empty, . or ..", nameof(code));
-        return new Uri(ServerAddress.Of(server) + HandoverPath + Uri.EscapeDataString(code) + "?to=%2Fhelper%2Fsave");
+        return new Uri(ServerAddress.Of(server) + HandoverPath + Uri.EscapeDataString(code) + "?to=" + Uri.EscapeDataString(page.Path));
     }
 
     /// <summary>
-    /// The handover for the Save page's window (spec §8.1, step 1), or null when the native window should open instead:
+    /// The handover for <paramref name="page"/>'s window (Save page spec §8.1, step 1), or null when the native window should
+    /// open instead:
     /// the server refused it (one from before the page answers <c>404</c>), wasn't there or didn't answer within
     /// <paramref name="timeout"/> (<see cref="HandoverTimeout"/> unless given), or sent a code <see cref="HandoverAddress"/>
-    /// can't carry. Each of those is one line in the log, <c>Save page not used: …</c>, which never holds the token.
+    /// can't carry. Each of those is one line in the log, <c>&lt;Name&gt; page not used: …</c>, which never holds the token.
     /// </summary>
-    public static async Task<Handover?> HandOverAsync(HealdanApi api, HelperLog log, TimeSpan? timeout = null)
+    public static async Task<Handover?> HandOverAsync(HealdanApi api, IHelperPage page, HelperLog log, TimeSpan? timeout = null)
     {
         var limit = timeout ?? HandoverTimeout;
         using var cancel = new CancellationTokenSource(limit);
         try
         {
             var handover = await api.HandOverAsync(cancel.Token);
-            HandoverAddress(api.Server, handover.Code);
+            HandoverAddress(api.Server, handover.Code, page);
             return handover;
         }
         catch (Exception e)
         {
-            log.Warn("Save page not used: " + WhyNot(e, cancel.IsCancellationRequested, limit));
+            log.Warn($"{page.Name} page not used: " + WhyNot(e, cancel.IsCancellationRequested, limit));
             return null;
         }
     }
@@ -99,11 +99,12 @@ public static class SavePageBridge
     };
 
     /// <summary>
-    /// Whether the web view may load <paramref name="address"/>: the server's own scheme, host and port, and a path under
-    /// its <c>/helper/</c> pages or the handover's address. Anything else is cancelled.
+    /// Whether the web view may load <paramref name="address"/>: the server's own scheme, host and port, and the handover's
+    /// address or <paramref name="page"/>'s own path (helper pages spec §6.1; not another of the <c>/helper/</c> pages).
+    /// Anything else is cancelled.
     /// </summary>
-    public static bool MayNavigate(Uri address, Uri server) =>
-        SameOrigin(address, server) && (Under(address, server, PagesPath) || Under(address, server, HandoverPath));
+    public static bool MayNavigate(Uri address, Uri server, IHelperPage page) =>
+        SameOrigin(address, server) && (Under(address, server, HandoverPath) || OnPage(address, server, page));
 
     /// <summary>
     /// How many links one window opens in the browser (<see cref="OpensInBrowser"/>). The web view can't tell a click from
@@ -123,15 +124,18 @@ public static class SavePageBridge
         && !string.Equals(address.IdnHost.TrimEnd('.'), server.IdnHost.TrimEnd('.'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Whether a load the web view finished reached the pages: one that failed, or that ended anywhere else (the
+    /// Whether a load the web view finished reached the page: one that failed, or that ended anywhere else (the
     /// handover's own address answers a refused code with a page of its own, not a redirect), means the page won't come,
     /// and the native window opens without waiting out <see cref="PageTimeout"/>.
     /// </summary>
-    public static bool Landed(bool success, Uri? address, Uri server) => success && OnPage(address, server);
+    public static bool Landed(bool success, Uri? address, Uri server, IHelperPage page) => success && OnPage(address, server, page);
 
-    /// <summary>Whether <paramref name="address"/>, the web view's, is one of the server's <c>/helper/</c> pages.</summary>
-    public static bool OnPage(Uri? address, Uri server) =>
-        address is not null && SameOrigin(address, server) && Under(address, server, PagesPath);
+    /// <summary>
+    /// Whether <paramref name="address"/>, the web view's, is <paramref name="page"/>'s own: its path on the server, or
+    /// it with a trailing <c>/</c>, and no other page's.
+    /// </summary>
+    public static bool OnPage(Uri? address, Uri server, IHelperPage page) =>
+        address is not null && SameOrigin(address, server) && IsPath(address, server, page.Path);
 
     /// <summary>
     /// Whether the web view may still go to <paramref name="address"/> once the page has said it's ready: only within the
@@ -157,26 +161,11 @@ public static class SavePageBridge
     public static readonly TimeSpan SessionEndTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// The <c>request</c> message the helper sends the page once it's ready: the app, the name the window starts with, the
-    /// formats, the one chosen at first and the original's doc #. The last two are <c>null</c> when there's none, never
-    /// left out, as the page takes the message only when every field has its kind.
+    /// The script that hands the page the request once it's ready: <see cref="IHelperPage.RequestMessage"/> as one
+    /// JavaScript string literal, written by the serialiser, so no name can end the literal or the script.
     /// </summary>
-    public static string RequestMessage(SaveNewRequest request) => new JsonObject
-    {
-        ["type"] = "request",
-        ["app"] = request.App,
-        ["name"] = request.Name,
-        ["formats"] = new JsonArray([.. request.Formats.Select(f => (JsonNode?)f)]),
-        ["defaultFormat"] = request.DefaultFormat(),
-        ["docNumber"] = request.DocNumber
-    }.ToJsonString();
-
-    /// <summary>
-    /// The script that hands the page the request once it's ready: <see cref="RequestMessage"/> as one JavaScript string
-    /// literal, written by the serialiser, so no name can end the literal or the script.
-    /// </summary>
-    public static string RequestScript(SaveNewRequest request) =>
-        "window.healdanHelper.receive(" + JsonSerializer.Serialize(RequestMessage(request)) + ")";
+    public static string RequestScript(IHelperPage page) =>
+        "window.healdanHelper.receive(" + JsonSerializer.Serialize(page.RequestMessage()) + ")";
 
     /// <summary>A message from the page that the helper acts on.</summary>
     public abstract record Message;
@@ -189,17 +178,18 @@ public static class SavePageBridge
 
     /// <summary>
     /// The page's message <paramref name="text"/>, read while the web view is at <paramref name="address"/>; null, to be
-    /// ignored, unless the address is one of the server's <c>/helper/</c> pages and the text is a JSON object with a known
-    /// <c>type</c> whose fields are well formed. A <c>save</c>'s answer is made here, with the name the helper files
-    /// under and a temporary path of its own: nothing else the page sends is copied into it. Never throws on any text.
+    /// ignored, unless the address is <paramref name="page"/>'s own and the text is a JSON object with a known
+    /// <c>type</c> whose fields are well formed. <c>ready</c> and <c>cancel</c> are read here; any other type goes to
+    /// <see cref="IHelperPage.ReadAnswer"/>, which makes the answer itself: nothing else the page sends is copied into
+    /// it. Never throws on any text.
     /// </summary>
-    public static Message? Read(string text, Uri? address, Uri server, SaveNewRequest request, HelperPaths paths)
+    public static Message? Read(string text, Uri? address, Uri server, IHelperPage page)
     {
-        if (!OnPage(address, server) || text is null || text.Length > MaxMessageLength)
+        if (!OnPage(address, server, page) || text is null || text.Length > MaxMessageLength)
             return null;
         try
         {
-            return Parse(text, request, paths);
+            return Parse(text, page);
         }
         // Not JSON, a duplicate name, or a lone surrogate, raw (ArgumentException) or escaped (InvalidOperationException)
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
@@ -209,16 +199,18 @@ public static class SavePageBridge
     }
 
     /// <summary>
-    /// Whether <paramref name="text"/> is a <c>save</c> message, taken or not, so a Save <see cref="Read"/> refused can be
-    /// logged as one (without its content) and the trial's log explains a Save that did nothing. Never throws.
+    /// Whether <paramref name="text"/> is one of <paramref name="page"/>'s answers (<see cref="IHelperPage.IsAnswerType"/>),
+    /// taken or not, so one <see cref="Read"/> refused can be logged as such (without its content) and the trial's log
+    /// explains a Save that did nothing. Never throws.
     /// </summary>
-    public static bool IsSave(string? text)
+    public static bool IsAnswer(string? text, IHelperPage page)
     {
         if (text is null || text.Length > MaxMessageLength)
             return false;
         try
         {
-            return JsonNode.Parse(text, documentOptions: Parsing) is JsonObject message && Text(message, "type") == "save";
+            return JsonNode.Parse(text, documentOptions: Parsing) is JsonObject message
+                && Text(message, "type") is { } type && page.IsAnswerType(type);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
@@ -227,14 +219,14 @@ public static class SavePageBridge
     }
 
     /// <summary>
-    /// Whether the page's window gives way to the native one after a message: a <c>save</c> that <see cref="Read"/>
+    /// Whether the page's window gives way to the native one after a message: an answer that <see cref="Read"/>
     /// refused (<paramref name="read"/> null). The page has then given its one answer and ended its session, so its
-    /// window would be left with nothing working; any drift between the page's name rule and the helper's ends at the
+    /// window would be left with nothing working; any drift between the page's rules and the helper's ends at the
     /// native window instead. Any other message that isn't read is ignored, and the window stays.
     /// </summary>
-    public static bool GivesWay(Message? read, string? text) => read is null && IsSave(text);
+    public static bool GivesWay(Message? read, string? text, IHelperPage page) => read is null && IsAnswer(text, page);
 
-    private static Message? Parse(string text, SaveNewRequest request, HelperPaths paths)
+    private static Message? Parse(string text, IHelperPage page)
     {
         if (JsonNode.Parse(text, documentOptions: Parsing) is not JsonObject message)
             return null;
@@ -242,37 +234,11 @@ public static class SavePageBridge
         return Text(message, "type") switch
         {
             "ready" => new Ready(),
-            "local" => new Answer(WindowAnswers.Local()),
             "cancel" => new Answer(WindowAnswers.Cancel()),
-            "save" => Save(message, request, paths),
+            { } type => page.ReadAnswer(type, message),
             _ => null
         };
     }
-
-    private static Answer? Save(JsonObject message, SaveNewRequest request, HelperPaths paths)
-    {
-        if (JsonNumbers.Whole(message["folderId"]) is not (long folderId and > 0))
-            return null;
-        if (Text(message, "format") is not { } format || !request.Formats.Contains(format, StringComparer.Ordinal))
-            return null;
-        if (Text(message, "name") is not { } typed)
-            return null;
-        // As the native window's: trimmed, an offered format's extension dropped, and refused as it refuses a name
-        var name = request.FinalName(typed);
-        if (DocumentNames.Problem(name, format) is not null || OnlyAnExtension(name, request.Formats))
-            return null;
-        if (message["properties"] is not JsonObject properties)
-            return null;
-        // WindowAnswers.Save copies the properties, so the answer holds none of the page's message.
-        return new Answer(WindowAnswers.Save(folderId, name, format, properties, WindowAnswers.TempPath(paths, format)));
-    }
-
-    /// <summary>
-    /// An offered format's extension alone, such as <c>.docx</c>, which the page's own rule makes no name, though
-    /// <see cref="SaveNewRequest.FinalName"/> keeps it.
-    /// </summary>
-    private static bool OnlyAnExtension(string name, IReadOnlyList<string> formats) =>
-        name.StartsWith('.') && formats.Contains(name[1..], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Reads every name and string in <paramref name="node"/> once, so text the reader took but that can't be a .NET
@@ -297,7 +263,8 @@ public static class SavePageBridge
         }
     }
 
-    private static string? Text(JsonObject message, string key) =>
+    /// <summary>The string at <paramref name="key"/> in <paramref name="message"/>; null when there's none or it isn't a string.</summary>
+    internal static string? Text(JsonObject message, string key) =>
         message[key] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
 
     /// <summary>The same scheme, host and port as the server's, which is <c>https</c> or <c>http</c>.</summary>
@@ -314,4 +281,14 @@ public static class SavePageBridge
     /// </summary>
     private static bool Under(Uri address, Uri server, string path) =>
         address.AbsolutePath.StartsWith(server.AbsolutePath.TrimEnd('/') + path, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the address's path, resolved as <see cref="Under"/>'s is, is the server's own path and then
+    /// <paramref name="path"/> exactly, or it and a trailing <c>/</c>.
+    /// </summary>
+    private static bool IsPath(Uri address, Uri server, string path)
+    {
+        var page = server.AbsolutePath.TrimEnd('/') + path;
+        return address.AbsolutePath == page || address.AbsolutePath == page + "/";
+    }
 }
