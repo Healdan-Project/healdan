@@ -1,24 +1,23 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import type { components } from '@healdan/api'
 import { formatDay } from '@healdan/ui'
 import { describe, expect, it } from 'vitest'
-import { letter, propertiesOf } from '../test/details'
-import { document, field } from '../test/fakeApi'
-import { renderWithRouter } from '../test/renderWithRouter'
-import css from '../../../../packages/shell/src/properties/properties.module.css?raw'
-import { Properties } from './Properties'
+import { document, field, letter, propertiesOf } from '../test/details'
+import css from '../properties/properties.module.css?raw'
+import { DocumentProperties } from './DocumentProperties'
 
 type S = components['schemas']
 
 // The Properties tab names the list (DetailsPanel), so it's found by its first label
 const listed = async () => (await screen.findAllByRole('term'))[0]!.closest('dl') as HTMLElement
+const folderLink = (folder: { id: number; name: string }) => <a href={`/app/folders/${folder.id}`}>{folder.name}</a>
 
-describe('Properties', () => {
-  it('starts with Location in search results, linking to the folder', async () => {
-    await renderWithRouter(<Properties document={letter} fields={propertiesOf()} context="search" />)
+describe('DocumentProperties', () => {
+  it('starts with Location in search results, drawn as the app draws its link to the folder', async () => {
+    render(<DocumentProperties document={letter} fields={propertiesOf()} context="search" locationLink={folderLink} />)
 
     const list = await listed()
     expect(within(list).getAllByRole('term')[0]!.textContent).toBe('Location')
@@ -26,8 +25,17 @@ describe('Properties', () => {
     expect(link.getAttribute('href')).toBe('/app/folders/111')
   })
 
+  it('says Location in words when the app gives no link, as the shell has no router', async () => {
+    render(<DocumentProperties document={letter} fields={propertiesOf()} context="search" />)
+
+    const list = await listed()
+    expect(within(list).getAllByRole('term')[0]!.textContent).toBe('Location')
+    expect(within(list).getByText('Correspondence')).toBeTruthy()
+    expect(within(list).queryByRole('link')).toBeNull()
+  })
+
   it('has no Location in a folder, where the folder is the view', async () => {
-    await renderWithRouter(<Properties document={letter} fields={propertiesOf()} context="folder" />)
+    render(<DocumentProperties document={letter} fields={propertiesOf()} context="folder" />)
 
     const list = await listed()
     expect(within(list).queryByText('Location')).toBeNull()
@@ -36,8 +44,8 @@ describe('Properties', () => {
 
   it("shows what a property has not got as None, and leaves out what isn't in the list", async () => {
     const bare = document({ docNumber: 1, matter: null, author: null })
-    await renderWithRouter(
-      <Properties document={bare} fields={propertiesOf({ docsubclass: null, author: null }).filter((f) => f.name !== 'typist')} context="folder" />,
+    render(
+      <DocumentProperties document={bare} fields={propertiesOf({ docsubclass: null, author: null }).filter((f) => f.name !== 'typist')} context="folder" />,
     )
 
     const list = await listed()
@@ -49,7 +57,7 @@ describe('Properties', () => {
 
   it('shows who a user property is when it has no name, and None only when there is no user', async () => {
     const bare = document({ docNumber: 1, author: { username: 'jclarke', displayName: 'jclarke' } })
-    await renderWithRouter(<Properties document={bare} fields={propertiesOf({ author: { id: 3, name: null }, typist: { id: 5, name: null } })} context="folder" />)
+    render(<DocumentProperties document={bare} fields={propertiesOf({ author: { id: 3, name: null }, typist: { id: 5, name: null } })} context="folder" />)
 
     const list = await listed()
     const value = (label: string) => within(list).getByText(label).nextElementSibling?.textContent
@@ -74,7 +82,7 @@ describe('Properties', () => {
       custom('privileged', 'Privileged', 'boolean', false),
       custom('reviewer', 'Reviewer', 'user', { id: 7, name: 'Sam Okafor' }),
     ]
-    await renderWithRouter(<Properties document={letter} fields={fields} context="folder" />)
+    render(<DocumentProperties document={letter} fields={fields} context="folder" />)
 
     const list = await listed()
     const terms = within(list).getAllByRole('term').map((term) => term.textContent)
@@ -92,7 +100,7 @@ describe('Properties', () => {
   })
 
   it('shows no email field for a document that has none of them', async () => {
-    await renderWithRouter(<Properties document={letter} fields={propertiesOf()} context="folder" />)
+    render(<DocumentProperties document={letter} fields={propertiesOf()} context="folder" />)
 
     const list = await listed()
     for (const label of ['From', 'To', 'Sent', 'Received']) expect(within(list).queryByText(label)).toBeNull()

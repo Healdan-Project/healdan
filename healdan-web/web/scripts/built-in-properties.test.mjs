@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-// The User app's read view of a document's properties (apps/user/src/details/Properties.tsx) lists each property the
+// The shell's read view of a document's properties (packages/shell/src/details/DocumentProperties.tsx) lists each property the
 // firm added after the built-in ones, which it knows by a set of names copied from healdan-core's
 // ProfileSchema.BUILT_IN. A name added there and not here would show a built-in property twice, or not at all, so this
 // fails until the two hold the same names.
@@ -16,7 +16,7 @@ const web = join(fileURLToPath(import.meta.url), '..', '..')
 const healdan = join(web, '..', '..', 'healdan-core', 'src', 'main', 'java', 'com', 'logicaldoc', 'healdan')
 const schema = readFileSync(join(healdan, 'profile', 'ProfileSchema.java'), 'utf8')
 const constants = readFileSync(join(healdan, 'HealdanConstants.java'), 'utf8')
-const view = readFileSync(join(web, 'apps', 'user', 'src', 'details', 'Properties.tsx'), 'utf8')
+const view = readFileSync(join(web, 'packages', 'shell', 'src', 'details', 'DocumentProperties.tsx'), 'utf8')
 
 /** ProfileSchema.BUILT_IN's names, each HealdanConstants constant read as the name it holds */
 function serverNames() {
@@ -34,7 +34,7 @@ function serverNames() {
 /** The read view's set of built-in names */
 function viewNames() {
   const set = /const builtIn = new Set\(\[([^\]]*)\]\)/.exec(view)
-  assert.ok(set, 'Properties.tsx declares builtIn as a Set of names')
+  assert.ok(set, 'DocumentProperties.tsx declares builtIn as a Set of names')
   return [...set[1].matchAll(/'([a-z0-9]+)'/g)].map(([, name]) => name)
 }
 

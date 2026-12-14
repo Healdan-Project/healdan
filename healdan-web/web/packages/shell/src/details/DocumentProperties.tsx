@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { Link } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { textOf } from '@healdan/shell'
 import { formatDate, t } from '@healdan/ui'
-import { PropertyList, type PropertyRow } from './PropertyList'
+import { PropertyList, type PropertyRow } from '../properties/PropertyList'
+import { textOf } from '../properties/propertyValues'
 
 type S = components['schemas']
 
@@ -41,7 +41,18 @@ const builtIn = new Set([
  * added that has a value, in the order the server lists them. Names and labels come from the properties the server
  * lists, so the firm's own words show.
  */
-export function Properties({ document, fields, context }: { document: S['DocumentView']; fields: S['ProfileField'][]; context: DetailsContext }) {
+export function DocumentProperties({
+  document,
+  fields,
+  context = 'folder',
+  locationLink,
+}: {
+  document: S['DocumentView']
+  fields: S['ProfileField'][]
+  context?: DetailsContext
+  /** Draws Location's folder as a link; the shell has no router, so each app passes its own. Without it Location is the folder's name. */
+  locationLink?: (folder: S['DocumentView']['folder']) => ReactNode
+}) {
   const byName = new Map(fields.map((field) => [field.name, field]))
   const entries: PropertyRow[] = []
   const labelOf = (name: string, fallback: string) => byName.get(name)?.label ?? fallback
@@ -53,11 +64,7 @@ export function Properties({ document, fields, context }: { document: S['Documen
   if (context === 'search') {
     entries.push({
       label: t('details.location'),
-      value: (
-        <Link to="/folders/$id" params={{ id: String(document.folder.id) }}>
-          {document.folder.name}
-        </Link>
-      ),
+      value: locationLink ? locationLink(document.folder) : document.folder.name,
     })
   }
   // Client and Matter come from the document's matter, which names them; the properties hold only their numbers

@@ -3,7 +3,7 @@
 
 import type { components } from '@healdan/api'
 import { Button, ContextMenu, Icon, IconButton, MenuItem, MenuSeparator, formatDateTime, formatVersion, initials, plural, t, type StringKey } from '@healdan/ui'
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import styles from './details.module.css'
 import { groupVersions, isComplete, isSave, type VersionGroup } from './versionGroups'
 
@@ -34,6 +34,11 @@ export interface VersionsProps {
    * newest version has no row yet; without it, the newest row's is taken.
    */
   currentFileVersion?: string
+  /**
+   * A pick use, with no menu or buttons (the helper's Open page): a click on a row, or Enter on it, chooses it, and `selected`
+   * marks the one chosen. Rows then take the Tab key. The disclosure's own button, and the row's icons, don't choose it.
+   */
+  onPick?: (row: Row) => void
 }
 
 /** What a row that isn't a save did, by CE's event (`listVersions`: the rows whose `fileVersion` isn't their `version`) */
@@ -52,7 +57,7 @@ const KEPT_FILE: Record<string, StringKey> = {
  * file tagged; a comment as a note; and each row's Preview, Download and Restore as small icons named by the row, which
  * its right-click menu offers too.
  */
-export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true, onRestore, canRestore = false, currentFileVersion }: VersionsProps) {
+export function Versions({ versions, selected, onShowMore, loading = false, moreFailed = false, onPreview, onDownload, canOpen = true, onRestore, canRestore = false, currentFileVersion, onPick }: VersionsProps) {
   const groups = useMemo(() => groupVersions(versions), [versions])
   // A row that holds the document's current file (the newest, and one with a rename since) has nothing to restore
   const currentFile = currentFileVersion ?? versions[0]?.fileVersion
@@ -181,7 +186,7 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
   return (
     <>
       {groups.length === 0 ? (
-        <p className={styles.note}>{t('details.noVersions')}</p>
+        <p className={styles.versionsNote}>{t('details.noVersions')}</p>
       ) : (
         <ContextMenu<Row>
           target="[data-version]"
@@ -210,6 +215,7 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
                   onToggle={() => toggle(group, partial)}
                   selected={selected}
                   row={row}
+                  onPick={onPick}
                 />
               )
             })}
@@ -217,12 +223,12 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
         </ContextMenu>
       )}
       {onShowMore && (
-        <div ref={more} className={styles.more}>
+        <div ref={more} className={styles.versionsMore}>
           {/* Pending, not disabled, while the page comes: a disabled button loses the focus */}
           <Button isPending={loading} onPress={onShowMore}>
             {t('details.versionsMore')}
           </Button>
-          {moreFailed && !loading && <p className={styles.note}>{t('details.versionsMoreFailed')}</p>}
+          {moreFailed && !loading && <p className={styles.versionsNote}>{t('details.versionsMoreFailed')}</p>}
         </div>
       )}
     </>
@@ -238,13 +244,27 @@ interface GroupProps {
   onToggle: () => void
   selected?: string
   row: (version: Row, name: string, beside?: ReactNode) => ReactNode
+  onPick?: (row: Row) => void
 }
 
-function Group({ group, newest, partial, isOpen, onToggle, selected, row }: GroupProps) {
+function Group({ group, newest, partial, isOpen, onToggle, selected, row, onPick }: GroupProps) {
   const earlierId = useId()
   const { latest, earlier } = group
   const versionName = formatVersion(`${group.major}.0`)
   const current = (version: Row) => (version.version === selected ? 'true' : undefined)
+  // A pick use: the row is chosen by a click or Enter, and it's a Tab stop; its disclosure and icons are buttons of their own
+  const picks = (version: Row) =>
+    onPick
+      ? {
+          tabIndex: 0,
+          onClick: (event: MouseEvent<HTMLElement>) => {
+            if (!(event.target as Element).closest('button')) onPick(version)
+          },
+          onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter' && event.target === event.currentTarget) onPick(version)
+          },
+        }
+      : { tabIndex: -1 }
   const hasDisclosure = earlier.length > 0 || partial
   const count = partial ? (earlier.length > 0 ? plural('versionsEarlierMore', earlier.length) : t('details.versionsEarlierUnknown')) : plural('versionsEarlier', earlier.length)
   const showsEarlier = isOpen && earlier.length > 0
@@ -262,7 +282,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
 
   return (
     <li className={newest ? `${styles.versionGroup} ${styles.versionNewest}` : styles.versionGroup}>
-      <div ref={versionRow} tabIndex={-1} data-major={group.major} data-version={latest.version} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
+      <div ref={versionRow} {...picks(latest)} data-major={group.major} data-version={latest.version} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
         {row(
           latest,
           t('details.version', { version: versionName }),
@@ -284,7 +304,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
         <ul id={earlierId} className={styles.versionsEarlier}>
           {earlier.map((version) => (
             // Focusable by script only, as the version's row is, so its menu's focus goes to it and back
-            <li key={version.version} tabIndex={-1} data-version={version.version} className={styles.version} aria-current={current(version)}>
+            <li key={version.version} {...picks(version)} data-version={version.version} className={styles.version} aria-current={current(version)}>
               {row(version, t('details.version', { version: formatVersion(version.version) }))}
             </li>
           ))}

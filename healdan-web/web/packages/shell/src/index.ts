@@ -81,3 +81,7 @@ export { PropertiesForm, type PropertiesFormProps } from './properties/Propertie
 export { UserField, type UserFieldProps } from './properties/UserField'
 export { PropertyList, type PropertyRow } from './properties/PropertyList'
 export { isEmpty, missingRequired, withUntickedAsNo } from './properties/required'
+export { Thumbnail, THUMBNAIL_RETRY_MS } from './details/Thumbnail'
+export { DocumentProperties, type DetailsContext } from './details/DocumentProperties'
+export { Versions, type VersionsProps } from './details/Versions'
+export { groupVersions, isComplete, isSave, majorOf, type VersionGroup } from './details/versionGroups'

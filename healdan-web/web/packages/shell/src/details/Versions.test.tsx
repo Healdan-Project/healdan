@@ -5,8 +5,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { formatDateTime } from '@healdan/ui'
-import { expectNoAxeViolations } from '../test/axe'
-import { versionRow } from '../test/fakeApi'
+import { expectNoAxeViolations } from '../../../ui/src/test/axe'
+import { versionRow } from '../test/details'
 import detailsCss from './details.module.css?raw'
 import { Versions } from './Versions'
 
@@ -474,5 +474,49 @@ describe('Versions, restoring', () => {
     render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
     fireEvent.contextMenu(within(groups()[1]!).getByText('Version 2'))
     await expectNoAxeViolations(await screen.findByRole('menu'))
+  })
+
+  describe('with onPick', () => {
+    const pickRows = [row('2.1'), row('2.0'), row('1.0')]
+
+    it('chooses a row by a click or Enter, marks it as selected, and draws no menu or buttons', async () => {
+      const user = userEvent.setup()
+      const onPick = vi.fn()
+      const { rerender } = render(<Versions versions={pickRows} onPick={onPick} />)
+
+      expect(screen.queryByRole('button', { name: /Preview|Download|Restore/ })).toBeNull()
+      await user.click(within(groups()[0]!).getByText('Version 2'))
+      expect(onPick).toHaveBeenLastCalledWith(pickRows[0])
+      // A Tab stop, and Enter on it chooses it
+      const first = groups()[0]!.firstElementChild as HTMLElement
+      expect(first.tabIndex).toBe(0)
+      first.focus()
+      await user.keyboard('{Enter}')
+      expect(onPick).toHaveBeenCalledTimes(2)
+      await user.click(within(groups()[1]!).getByText('Version 1'))
+      expect(onPick).toHaveBeenLastCalledWith(pickRows[2])
+
+      rerender(<Versions versions={pickRows} onPick={onPick} selected="1.0" />)
+      expect(marked().map((one) => one.textContent)).toEqual([expect.stringContaining('Version 1')])
+      fireEvent.contextMenu(within(groups()[0]!).getByText('Version 2'))
+      expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it("doesn't choose a row when its disclosure is pressed, and picks an earlier row once it's open", async () => {
+      const user = userEvent.setup()
+      const onPick = vi.fn()
+      render(<Versions versions={pickRows} onPick={onPick} />)
+
+      await user.click(disclosure(/in Version 2/))
+      expect(onPick).not.toHaveBeenCalled()
+      const earlier = groups()[0]!.querySelector('ul')!
+      await user.click(within(earlier).getByText('Version 2'))
+      expect(onPick).toHaveBeenCalledWith(pickRows[1])
+    })
+
+    it('passes axe', async () => {
+      const { container } = render(<Versions versions={pickRows} onPick={vi.fn()} selected="2.1" />)
+      await expectNoAxeViolations(container)
+    })
   })
 })
