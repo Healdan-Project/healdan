@@ -115,7 +115,8 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
     folders of My Favorites, with no menus, rename, drag and drop, **+**, Checked Out to Me or Trash. With
     `documents` it also draws **Checked Out to Me**, with its count, above the sections (the place
     `{ kind: 'checkedOut' }`), Recent's **Documents** first in Recent (Emails stays out), and the documents among My
-    Favorites, each of which opens the folder it is in. The Open page turns `documents` on and the Save page leaves it off, and the User app's
+    Favorites, each of which opens the folder it is in, naming itself as the one to select there (the place's
+    `select`, its doc #), which the Open page selects once the folder's list has it. The Open page turns `documents` on and the Save page leaves it off, and the User app's
     pane, in `browse`, ignores it.
 
 ## A Secure Address Only

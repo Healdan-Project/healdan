@@ -46,6 +46,26 @@ describe('Browsing', () => {
     expect(result.current.canBack).toBe(false)
   })
 
+  it('keeps a place apart from the document it names to select there, which Back and another place forget', () => {
+    const result = browse(recentFolders)
+    act(() => result.current.open({ ...atDocuments, select: letter.docNumber }))
+    expect(result.current.shown).toEqual(atDocuments)
+    expect(result.current.toSelect).toBe(letter.docNumber)
+    act(() => result.current.back())
+    expect(result.current.toSelect).toBeNull()
+    act(() => result.current.forward())
+    act(() => result.current.open({ ...atDocuments, select: letter.docNumber }))
+    // The same place again goes nowhere new, and keeps what was selected until the list selects the document
+    expect(result.current.canForward).toBe(false)
+    act(() => result.current.select({ kind: 'folder', folder: drafts }))
+    act(() => result.current.open({ ...atDocuments, select: letter.docNumber }))
+    expect(result.current.selected).toEqual({ kind: 'folder', folder: drafts })
+    act(() => result.current.selectedAsAsked())
+    act(() => result.current.open(atDrafts))
+    expect(result.current.toSelect).toBeNull()
+    expect(result.current.selected).toBeNull()
+  })
+
   it('forgets the places ahead when another is opened after going back', () => {
     const result = browse(recentFolders)
     act(() => result.current.open(atDocuments))

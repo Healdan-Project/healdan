@@ -49,14 +49,23 @@ function parentOf(folder: S['FolderView'] | undefined): Shown | null {
 /** Whether two places shown are the same place */
 export const sameShown = (a: Shown, b: Shown) => JSON.stringify(a) === JSON.stringify(b)
 
+/** A place to go, apart from the document it names to select there (a favourite document's folder, from the pane) */
+function placeAndChoice(place: Shown): { place: Shown; select: number | undefined } {
+  if ((place.kind !== 'folder' && place.kind !== 'matter') || place.select === undefined) return { place, select: undefined }
+  const { select, ...bare } = place
+  return { place: bare, select }
+}
+
 /**
  * Where the Save or Open page is, with Back, Forward and Up: a history kept in memory, as the native window's Browser
- * keeps its, and what is selected in the list, which going anywhere forgets. `folder` is the shown folder's view, once
+ * keeps its, and what is selected in the list, which going anywhere forgets, unless the place names a document to select
+ * (`toSelect`, by its doc #), which the list selects once it has it (`Rows`). `folder` is the shown folder's view, once
  * known.
  */
 export function useBrowse(start: Shown) {
   const [history, setHistory] = useState({ at: 0, places: [start] })
   const [selected, setSelected] = useState<Selected | null>(null)
+  const [toSelect, setToSelect] = useState<number | null>(null)
   const shown = history.places[history.at]!
   const id = folderIdOf(shown)
   const answer = useFolder(id).data
@@ -67,11 +76,19 @@ export function useBrowse(start: Shown) {
     if (at < 0 || at >= history.places.length) return
     setHistory({ ...history, at })
     setSelected(null)
+    setToSelect(null)
   }
 
-  function open(place: Shown) {
+  // The history keeps the place alone. A document it names is selected there once the list has it; the place shown
+  // already keeps what is selected until then, so the details don't empty in between.
+  function open(to: Shown) {
+    const { place, select } = placeAndChoice(to)
+    setToSelect(select ?? null)
+    if (sameShown(place, shown)) {
+      if (select === undefined) setSelected(null)
+      return
+    }
     setSelected(null)
-    if (sameShown(place, shown)) return
     setHistory({ at: history.at + 1, places: [...history.places.slice(0, history.at + 1), place] })
   }
 
@@ -79,8 +96,11 @@ export function useBrowse(start: Shown) {
     shown,
     folder,
     selected,
+    toSelect,
     open,
     select: setSelected,
+    /** The list has selected the document the place named, or hasn't it */
+    selectedAsAsked: () => setToSelect(null),
     back: () => move(history.at - 1),
     forward: () => move(history.at + 1),
     up: () => {

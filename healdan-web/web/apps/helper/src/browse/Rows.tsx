@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { components } from '@healdan/api'
 import { ErrorPanel, useMe } from '@healdan/shell'
 import { clientIcon, fileIcon, folderIcon, formatDate, formatVersion, Icon, matterIcon, PlainTable, TableBox } from '@healdan/ui'
@@ -144,6 +144,25 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
   const me = useMe().data?.id
   const [focused, setFocused] = useState<string>()
   const table = useRef<HTMLTableElement>(null)
+  // The document the place named to select (a favourite document's), once the list has come: selected, and its row brought
+  // into view after the draw that marks it. The focus stays where the person chose the place. Before the browser draws,
+  // so a place shown already never shows its old selection's details in between.
+  const reveal = useRef<string | null>(null)
+  const asked = browse.toSelect
+  useLayoutEffect(() => {
+    if (asked === null || answer.isPending) return
+    const row = rows.find((one) => one.kind === 'document' && one.document.docNumber === asked)
+    if (row?.kind === 'document' && documents === 'selectable') {
+      browse.select({ kind: 'document', document: row.document })
+      reveal.current = row.key
+    }
+    browse.selectedAsAsked()
+  })
+  useEffect(() => {
+    if (reveal.current === null || keyOf(browse.selected) !== reveal.current) return
+    reveal.current = null
+    table.current?.querySelector<HTMLElement>('tbody tr[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  })
   useEffect(() => {
     if (!focus.wanted) return
     // Only while the focus is still the list's: nowhere (the row it left is gone), on the heading that holds it, or in the

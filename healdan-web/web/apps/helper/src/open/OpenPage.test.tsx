@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
 import type { OpenRequest, PageMessage } from '../bridge'
 import { problemLookup } from '../strings'
-import { engagement, fakeApi, letter, minutes, page, problem, versionRow, type Routes } from '../test/fakeApi'
+import { drafts, engagement, fakeApi, letter, minutes, page, problem, versionRow, type Routes } from '../test/fakeApi'
 import { OpenPage } from './OpenPage'
 
 /** The extensions the helper says open for editing: office documents, and no PDF */
@@ -250,6 +250,39 @@ describe('Open from Healdan', () => {
     await userEvent.click(await within(details()).findByRole('button', { name: 'Add to Favorites' }))
     expect(await within(details()).findByRole('button', { name: 'Remove from Favorites' })).toBeTruthy()
     expect(api.callsTo('POST /v1/me/favorites').map((call) => call.body)).toEqual([{ docNumber: 10377 }])
+  })
+
+  it('a favourite document opens its folder with the document selected, its details shown and its row in view', async () => {
+    const scrolled = vi.fn<(this: HTMLElement) => void>(function (this: HTMLElement) {})
+    HTMLElement.prototype.scrollIntoView = scrolled
+    try {
+      const favorite = { id: 902, type: 'document', name: engagement.name, item: engagement }
+      draw({}, { 'GET /v1/me/favorites': page([favorite]), 'GET /v1/folders/111/children': page([drafts, letter, engagement]) })
+      await screen.findByRole('heading', { level: 1, name: 'Recent Documents' })
+      const entry = await within(pane()).findByRole('button', { name: 'Engagement letter.docx' })
+      await userEvent.click(entry)
+      expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+      const chosen = await row(/Engagement letter/)
+      await waitFor(() => expect(chosen.getAttribute('aria-selected')).toBe('true'))
+      expect(await within(details()).findByRole('heading', { name: 'Engagement letter.docx' })).toBeTruthy()
+      expect(scrolled.mock.contexts).toContain(chosen)
+      // The focus stays in the pane, where the person chose
+      expect(document.activeElement).toBe(entry)
+
+      // With the folder shown and another document chosen, the favourite chooses its document, not nothing
+      fireEvent.click(await row(/Letter to Jane Smith/))
+      await within(details()).findByRole('heading', { name: 'Letter to Jane Smith.odt' })
+      await userEvent.click(entry)
+      await waitFor(() => expect(chosen.getAttribute('aria-selected')).toBe('true'))
+      expect(await within(details()).findByRole('heading', { name: 'Engagement letter.docx' })).toBeTruthy()
+
+      // And with it chosen already, it stays chosen
+      await userEvent.click(entry)
+      expect(chosen.getAttribute('aria-selected')).toBe('true')
+      expect(within(details()).getByRole('heading', { name: 'Engagement letter.docx' })).toBeTruthy()
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+    }
   })
 
   it('Open has no New Folder', async () => {
