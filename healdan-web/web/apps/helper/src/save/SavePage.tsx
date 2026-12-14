@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
 import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
-import { connectBridge, saveRequest, type Bridge, type SaveRequest } from '../bridge'
+import { saveRequest, type Bridge, type SaveRequest } from '../bridge'
 import { t } from '../strings'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
@@ -24,14 +24,6 @@ const RECENT_FOLDERS: Shown = { kind: 'recent', of: 'folders' }
 /** The list's columns: no Matter, as the place shown is in one matter, or is a list of folders or matters */
 const COLUMNS: readonly Column[] = ['title', 'docNumber', 'version', 'edited']
 
-let pageBridge: Bridge<SaveRequest> | undefined
-
-/** The page's bridge to the helper, connected once per page load, at the first draw */
-function connected(): Bridge<SaveRequest> {
-  pageBridge ??= connectBridge(saveRequest)
-  return pageBridge
-}
-
 const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
 
 /**
@@ -39,10 +31,9 @@ const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
  * 6.2): the page waits for the helper's request, then draws the window. The window's title is the helper's.
  */
 export function SavePage({ bridge }: { bridge?: Bridge<SaveRequest> }) {
-  const [helper] = useState(() => bridge ?? connected())
   // The request, and the one answer, which ends the session (the helper files with its own token); Esc is Cancel from the
   // first draw, while the page waits for the request or the original too
-  const { request, answer } = usePage(helper)
+  const { request, answer } = usePage(saveRequest, bridge)
 
   if (!request) return waiting
   if (request.docNumber === null) return <SaveWindow request={request} answer={answer} start={RECENT_FOLDERS} />

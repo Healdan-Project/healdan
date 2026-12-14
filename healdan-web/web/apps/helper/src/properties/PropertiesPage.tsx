@@ -6,7 +6,7 @@ import { ApiError } from '@healdan/api'
 import { DocumentProperties, isEditable, messageFor, PropertiesForm, useDocument, useProperties } from '@healdan/shell'
 import type { components } from '@healdan/api'
 import { Button, DialogButtons, fileIcon, formatSize, Icon, Notice } from '@healdan/ui'
-import { connectBridge, propertiesRequest, type Bridge, type PropertiesRequest } from '../bridge'
+import { propertiesRequest, type Bridge, type PropertiesRequest } from '../bridge'
 import { entersSave } from '../enter'
 import { problemLookup, t } from '../strings'
 import { usePage, type Answer } from '../usePage'
@@ -17,22 +17,13 @@ type S = components['schemas']
 /** What a document that is no document says: the shared catalogue's not-found problem, as a gone one does */
 const NOT_FOUND = new ApiError(404, 'not-found', '', null)
 
-let pageBridge: Bridge<PropertiesRequest> | undefined
-
-/** The page's bridge to the helper, connected once per page load, at the first draw */
-function connected(): Bridge<PropertiesRequest> {
-  pageBridge ??= connectBridge(propertiesRequest)
-  return pageBridge
-}
-
 /**
  * Properties, which the helper opens at /helper/properties for the document the office app has open (the helper pages'
  * spec, section 5): the page waits for the helper's request, then draws the document's properties as the User app's
  * Edit Properties form does, and saves through the API itself. The window's title is the helper's.
  */
 export function PropertiesPage({ bridge }: { bridge?: Bridge<PropertiesRequest> }) {
-  const [helper] = useState(() => bridge ?? connected())
-  const { request, answer } = usePage(helper)
+  const { request, answer } = usePage(propertiesRequest, bridge)
   if (!request) return <p className={styles.propertiesNote}>{t('common.loading')}</p>
   return <PropertiesWindow docNumber={request.docNumber} answer={answer} />
 }

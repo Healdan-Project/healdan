@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { components } from '@healdan/api'
 import { PlacesNav, useDocument, useVersions } from '@healdan/shell'
 import { Button, CheckField, DialogButtons } from '@healdan/ui'
-import { connectBridge, openRequest, type Bridge, type OpenRequest } from '../bridge'
+import { openRequest, type Bridge, type OpenRequest } from '../bridge'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
 import { Toolbar } from '../browse/Toolbar'
@@ -23,21 +23,12 @@ const RECENT_DOCUMENTS: Shown = { kind: 'recent', of: 'documents' }
 /** The list's columns: the Save page's four, and Matter, as documents come from many matters here */
 const COLUMNS: readonly Column[] = ['title', 'docNumber', 'version', 'matter', 'edited']
 
-let pageBridge: Bridge<OpenRequest> | undefined
-
-/** The page's bridge to the helper, connected once per page load, at the first draw */
-function connected(): Bridge<OpenRequest> {
-  pageBridge ??= connectBridge(openRequest)
-  return pageBridge
-}
-
 /**
  * Open from Healdan, which the helper opens at /helper/open (the helper pages' spec, section 4): the page waits for the
  * helper's request, then draws the window. The window's title is the helper's.
  */
 export function OpenPage({ bridge }: { bridge?: Bridge<OpenRequest> }) {
-  const [helper] = useState(() => bridge ?? connected())
-  const { request, answer } = usePage(helper)
+  const { request, answer } = usePage(openRequest, bridge)
   if (!request) return <p className={styles.openNote}>{t('common.loading')}</p>
   return <OpenWindow request={request} answer={answer} />
 }

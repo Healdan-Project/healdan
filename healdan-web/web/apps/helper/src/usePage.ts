@@ -2,19 +2,34 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Bridge, PageMessage } from './bridge'
+import { connectBridge, type Bridge, type PageMessage, type RequestReader } from './bridge'
 import { sessionEnder } from './session'
 
 /** A page's one answer to the helper, which ends its session too */
 export type Answer = (message: PageMessage) => void
 
+/** The bridges pages connected themselves, by their request's reader: one per page load, whatever draws the page again */
+const ownBridges = new WeakMap<RequestReader<unknown>, Bridge<unknown>>()
+
+/** The page's own bridge to the helper, when main gave it none: connected once per page load, at its first draw */
+function ownBridge<R>(reader: RequestReader<R>): Bridge<R> {
+  let bridge = ownBridges.get(reader) as Bridge<R> | undefined
+  if (!bridge) {
+    bridge = connectBridge(reader)
+    ownBridges.set(reader, bridge)
+  }
+  return bridge
+}
+
 /**
  * What every page does with its bridge (the helper pages' spec, section 8): it waits for the helper's request, answers
- * once and then ends its session, as the helper goes on with its own token. Esc is Cancel from the first draw, while the
+ * once and then ends its session, as the helper goes on with its own token. The bridge is the one main connected
+ * (`given`), else the page's own, which reads the request with `reader`. Esc is Cancel from the first draw, while the
  * page waits for the request too, unless something inside took it first: New Folder's bar, the search box, or a list or
  * menu that Esc closes (React Aria's stop it). The window closing ends the session.
  */
-export function usePage<R>(helper: Bridge<R>): { request: R | undefined; answer: Answer } {
+export function usePage<R>(reader: RequestReader<R>, given: Bridge<R> | undefined): { request: R | undefined; answer: Answer } {
+  const [helper] = useState(() => given ?? ownBridge(reader))
   const [request, setRequest] = useState<R>()
   const [endSession] = useState(sessionEnder)
   useEffect(() => {
