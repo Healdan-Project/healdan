@@ -64,19 +64,24 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
     if (selected?.version !== undefined) setTab('versions')
   }
   const versions = useVersions(docNumber, pick.version)
-  // The row picked, once the timeline has it; until then the document opens as it is (Review Focus 4)
-  const picked = pick.docNumber === docNumber && pick.version !== undefined ? (versions.items?.find((one) => one.version === pick.version) ?? null) : null
+  // The row picked, once the timeline has it. A document chosen with no pick opens as it is, though its timeline hasn't
+  // come (Review Focus 4).
+  const named = pick.docNumber === docNumber && pick.version !== undefined
+  const picked = named ? (versions.items?.find((one) => one.version === pick.version) ?? null) : null
+  // A version a doc # named that the timeline hasn't given: still to come, never to come (it failed), or not among its
+  // rows. Nothing opens until it's there or the person picks a row, as the current file isn't what was asked for.
+  const pickPending = named && picked === null
   // The person's own Open Read-Only, kept from one document to the next; a document that must open read-only shows it ticked
   const [readOnlyChosen, setReadOnlyChosen] = useState(false)
   const why = document ? readOnlyWhy(document, picked?.fileVersion ?? null, request.editable) : null
-  const canOpen = document?.canOpen === true
+  const canOpen = document?.canOpen === true && !pickPending
 
   // Open, or a double-click or Enter on a document's row: the chosen one as its details and pick say, or any other as its
   // row says, as it is
   function open(listed: S['DocumentView']) {
     const chosen = listed.docNumber === docNumber && document !== undefined
     const doc = chosen ? document : listed
-    if (!doc.canOpen) return
+    if (!doc.canOpen || (chosen && pickPending)) return
     const version = chosen ? picked : null
     const forced = readOnlyWhy(doc, version?.fileVersion ?? null, request.editable) !== null
     answer({ type: 'open', docNumber: doc.docNumber, version: versionToSend(doc, version), readOnly: readOnlyChosen || forced })

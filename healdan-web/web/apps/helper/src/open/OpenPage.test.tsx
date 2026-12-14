@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
 import type { OpenRequest, PageMessage } from '../bridge'
 import { problemLookup } from '../strings'
-import { engagement, fakeApi, letter, minutes, page, versionRow, type Routes } from '../test/fakeApi'
+import { engagement, fakeApi, letter, minutes, page, problem, versionRow, type Routes } from '../test/fakeApi'
 import { OpenPage } from './OpenPage'
 
 /** The extensions the helper says open for editing: office documents, and no PDF */
@@ -125,6 +125,67 @@ describe('Open from Healdan', () => {
     expect(readOnly().checked).toBe(false)
     await userEvent.click(openButton())
     expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+  })
+
+  it('#10377 v1 and Enter, once its versions have come, opens that older version read-only and says so', async () => {
+    const { send } = draw()
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v1{Enter}')
+    const picked = await within(details()).findByRole('button', { pressed: true })
+    expect(picked.textContent).toMatch(/^Version 1/)
+    expect(readOnly().checked).toBe(true)
+    expect(readOnly().disabled).toBe(true)
+    expect(within(details()).getByText('Older version: opens read-only')).toBeTruthy()
+    // A double-click on the row opens what the Open button would
+    fireEvent.doubleClick(await row(/Engagement letter/))
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: '1.0', readOnly: true }]])
+  })
+
+  it('opens nothing for a # that names a version until its versions have come, and a bare # opens the document as it is', async () => {
+    const { send } = draw({}, { 'GET /v1/documents/10377/versions': () => new Promise(() => {}) })
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v1{Enter}')
+    const found = await row(/Engagement letter/)
+    await waitFor(() => expect(found.getAttribute('aria-selected')).toBe('true'))
+    await within(details()).findByRole('heading', { name: 'Engagement letter.docx' })
+    expect(isOff(openButton())).toBe(true)
+    await userEvent.click(openButton())
+    fireEvent.doubleClick(found)
+    fireEvent.keyDown(found, { key: 'Enter' })
+    expect(send).not.toHaveBeenCalled()
+
+    // A # with no version picks none: the document opens as it is
+    await userEvent.clear(search())
+    await userEvent.type(search(), '#10377{Enter}')
+    await waitFor(() => expect(isOff(openButton())).toBe(false))
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+  })
+
+  it("opens nothing for a # whose version the document doesn't have, or whose versions can't be read, until one is picked", async () => {
+    // A version the timeline ends without
+    const { send } = draw({}, { 'GET /v1/lookup': { docNumber: 10377, version: '1.5' } })
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v1.5{Enter}')
+    expect(await within(details()).findByRole('button', { name: /^Version 1/ })).toBeTruthy()
+    expect(within(details()).queryByRole('button', { pressed: true })).toBeNull()
+    expect(isOff(openButton())).toBe(true)
+    fireEvent.keyDown(await row(/Engagement letter/), { key: 'Enter' })
+    expect(send).not.toHaveBeenCalled()
+    // Picking one opens that one
+    await userEvent.click(within(details()).getByRole('button', { name: /^Version 2.*Latest 2\.1/ }))
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+    cleanup()
+
+    // Versions that can't be read
+    const failed = draw({}, { 'GET /v1/documents/10377/versions': problem(500, 'server-error') })
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v1{Enter}')
+    expect(await within(details()).findByText("The versions aren't available right now.")).toBeTruthy()
+    expect(isOff(openButton())).toBe(true)
+    fireEvent.doubleClick(await row(/Engagement letter/))
+    expect(failed.send).not.toHaveBeenCalled()
   })
 
   it("a # the server doesn't know says so in the middle", async () => {
