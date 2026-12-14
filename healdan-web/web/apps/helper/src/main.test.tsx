@@ -30,10 +30,18 @@ describe('Starting the pages', () => {
     expect(sent).toEqual([{ type: 'ready', version: 1 }])
   })
 
-  it("tells the helper nothing at an address that isn't secure, or that isn't the Save page's, so it opens its own window", async () => {
+  it('tells the helper the Open and Properties pages are ready before the first draw too', async () => {
+    for (const path of ['/helper/open', '/helper/properties/']) {
+      const { sent } = await started(true, path)
+      expect(sent).toEqual([{ type: 'ready', version: 1 }])
+      document.body.replaceChildren()
+    }
+  })
+
+  it("tells the helper nothing at an address that isn't secure, or that isn't a page's, so it opens its own window", async () => {
     for (const [secure, path] of [
       [false, '/helper/save'],
-      [true, '/helper/open'],
+      [true, '/helper/elsewhere'],
     ] as const) {
       const { invoke } = await started(secure, path)
       expect(invoke).not.toHaveBeenCalled()

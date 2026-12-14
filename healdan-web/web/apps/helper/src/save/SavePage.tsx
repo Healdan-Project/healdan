@@ -5,11 +5,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { components } from '@healdan/api'
 import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
-import { connectBridge, type Bridge, type PageMessage, type SaveRequest } from '../bridge'
+import { connectBridge, saveRequest, type Bridge, type PageMessage, type SaveRequest } from '../bridge'
 import { t } from '../strings'
 import { Contents } from './Contents'
 import { NewDocumentForm, carriedEdits, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
-import { sessionEnder } from './session'
+import { sessionEnder } from '../session'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
 import { Toolbar } from './Toolbar'
 import { useBrowse, type Shown } from './useBrowse'
@@ -19,11 +19,11 @@ type S = components['schemas']
 
 const RECENT_FOLDERS: Shown = { kind: 'recent', of: 'folders' }
 
-let pageBridge: Bridge | undefined
+let pageBridge: Bridge<SaveRequest> | undefined
 
 /** The page's bridge to the helper, connected once per page load, at the first draw */
-function connected(): Bridge {
-  pageBridge ??= connectBridge()
+function connected(): Bridge<SaveRequest> {
+  pageBridge ??= connectBridge(saveRequest)
   return pageBridge
 }
 
@@ -33,7 +33,7 @@ const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
  * Save to Healdan, and Save as New Document, which the helper opens at /helper/save (the helper's Save page spec, section
  * 6.2): the page waits for the helper's request, then draws the window. The window's title is the helper's.
  */
-export function SavePage({ bridge }: { bridge?: Bridge }) {
+export function SavePage({ bridge }: { bridge?: Bridge<SaveRequest> }) {
   const [helper] = useState(() => bridge ?? connected())
   const [request, setRequest] = useState<SaveRequest>()
   const [endSession] = useState(sessionEnder)

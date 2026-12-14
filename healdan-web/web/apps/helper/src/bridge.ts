@@ -16,12 +16,41 @@ export interface SaveRequest {
 export type PageMessage =
   | { type: 'ready'; version: 1 }
   | { type: 'save'; folderId: number; name: string; format: string; properties: Record<string, PropertyValue> }
+  | { type: 'open'; docNumber: number; version: string | null; readOnly: boolean }
+  | { type: 'saved' }
   | { type: 'local' }
   | { type: 'cancel' }
 
-export interface Bridge {
-  request: Promise<SaveRequest>
+export interface Bridge<R> {
+  request: Promise<R>
   send(message: PageMessage): void
+}
+
+/** What one page reads of the helper's "request" message, and where a plain browser gets the same from */
+export interface RequestReader<R> {
+  /** The request's fields checked, or null for anything else */
+  read(value: Record<string, unknown>): R | null
+  /** The plain-browser test path: the request from the address's query */
+  fromAddress(query: URLSearchParams): R
+}
+
+export type PageName = 'save' | 'open' | 'properties'
+
+const PAGES: Record<string, PageName> = { '/helper/save': 'save', '/helper/open': 'open', '/helper/properties': 'properties' }
+
+/** The page an address is, a trailing slash too, or null for any other */
+export function pageOf(path: string): PageName | null {
+  return PAGES[path.replace(/\/$/, '')] ?? null
+}
+
+export interface OpenRequest {
+  fromApp: boolean
+  /** Extensions with their dot, lower case */
+  editable: string[]
+}
+
+export interface PropertiesRequest {
+  docNumber: number
 }
 
 declare global {
@@ -33,8 +62,58 @@ declare global {
   }
 }
 
-/** The request the helper sends, or null for anything else */
-function asRequest(text: string): SaveRequest | null {
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((f) => typeof f === 'string')
+
+/** The Save page's request */
+export const saveRequest: RequestReader<SaveRequest> = {
+  read(v) {
+    if (typeof v.app !== 'string' || typeof v.name !== 'string' || !isStrings(v.formats)) return null
+    // A null the helper's JSON leaves out (its options skip nulls) is the same as one it writes
+    const defaultFormat = v.defaultFormat ?? null
+    const docNumber = v.docNumber ?? null
+    if (defaultFormat !== null && typeof defaultFormat !== 'string') return null
+    if (docNumber !== null && !Number.isInteger(docNumber)) return null
+    return { app: v.app, name: v.name, formats: v.formats, defaultFormat: defaultFormat as string | null, docNumber: docNumber as number | null }
+  },
+  fromAddress(q) {
+    const number = q.get('docNumber')
+    const docNumber = number !== null && /^-?\d+$/.test(number.trim()) ? Number(number) : null
+    return {
+      app: q.get('app') || 'LibreOffice',
+      name: q.get('name') ?? '',
+      formats: (q.get('formats') ?? '').split(',').filter((f) => f !== ''),
+      defaultFormat: q.get('defaultFormat'),
+      docNumber,
+    }
+  },
+}
+
+/** The Open page's request */
+export const openRequest: RequestReader<OpenRequest> = {
+  read(v) {
+    if (typeof v.fromApp !== 'boolean' || !isStrings(v.editable)) return null
+    return { fromApp: v.fromApp, editable: v.editable }
+  },
+  fromAddress(q) {
+    return { fromApp: q.get('fromApp') === '1', editable: (q.get('editable') ?? '').split(',').filter((e) => e !== '') }
+  },
+}
+
+/** The Properties page's request */
+export const propertiesRequest: RequestReader<PropertiesRequest> = {
+  read(v) {
+    const n = v.docNumber
+    return typeof n === 'number' && Number.isInteger(n) && n > 0 ? { docNumber: n } : null
+  },
+  fromAddress(q) {
+    const number = q.get('docNumber')?.trim() ?? ''
+    // 0 is no document: the page then says so, as it does for any request the helper never sent
+    return { docNumber: /^\d+$/.test(number) ? Number(number) : 0 }
+  },
+}
+
+/** The request the helper sends, read by the page's reader, or null for anything else */
+function asRequest<R>(reader: RequestReader<R>, text: string): R | null {
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -43,31 +122,11 @@ function asRequest(text: string): SaveRequest | null {
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   const v = value as Record<string, unknown>
-  if (v.type !== 'request' || typeof v.app !== 'string' || typeof v.name !== 'string') return null
-  if (!Array.isArray(v.formats) || !v.formats.every((f) => typeof f === 'string')) return null
-  // A null the helper's JSON leaves out (its options skip nulls) is the same as one it writes
-  const defaultFormat = v.defaultFormat ?? null
-  const docNumber = v.docNumber ?? null
-  if (defaultFormat !== null && typeof defaultFormat !== 'string') return null
-  if (docNumber !== null && !Number.isInteger(docNumber)) return null
-  return { app: v.app, name: v.name, formats: v.formats as string[], defaultFormat: defaultFormat as string | null, docNumber: docNumber as number | null }
+  return v.type === 'request' ? reader.read(v) : null
 }
 
-function requestFromAddress(search: string): SaveRequest {
-  const q = new URLSearchParams(search)
-  const number = q.get('docNumber')
-  const docNumber = number !== null && /^-?\d+$/.test(number.trim()) ? Number(number) : null
-  return {
-    app: q.get('app') || 'LibreOffice',
-    name: q.get('name') ?? '',
-    formats: (q.get('formats') ?? '').split(',').filter((f) => f !== ''),
-    defaultFormat: q.get('defaultFormat'),
-    docNumber,
-  }
-}
-
-/** Connects the page to the helper, once per page load. The first of save, local and cancel is the page's answer; after it, send does nothing. */
-export function connectBridge(win: Window = window): Bridge {
+/** Connects the page to the helper, once per page load. The first of its answers (anything but ready) is the page's answer; after it, send does nothing. */
+export function connectBridge<R>(reader: RequestReader<R>, win: Window = window): Bridge<R> {
   let answered = false
   const outcome = (m: PageMessage) => m.type !== 'ready'
   const guard = (deliver: (m: PageMessage) => void) => (m: PageMessage) => {
@@ -79,13 +138,13 @@ export function connectBridge(win: Window = window): Bridge {
 
   const invoke = win.invokeCSharpAction
   if (typeof invoke === 'function') {
-    let resolve!: (r: SaveRequest) => void
-    const request = new Promise<SaveRequest>((r) => { resolve = r })
+    let resolve!: (r: R) => void
+    const request = new Promise<R>((r) => { resolve = r })
     let got = false
     win.healdanHelper = {
       receive(json: string) {
         if (got) return
-        const r = asRequest(json)
+        const r = asRequest(reader, json)
         if (r) {
           got = true
           resolve(r)
@@ -99,5 +158,5 @@ export function connectBridge(win: Window = window): Bridge {
 
   const sent: PageMessage[] = []
   win.healdanHelper = { receive: () => {}, sent }
-  return { request: Promise.resolve(requestFromAddress(win.location.search)), send: guard((m) => { sent.push(m) }) }
+  return { request: Promise.resolve(reader.fromAddress(new URLSearchParams(win.location.search))), send: guard((m) => { sent.push(m) }) }
 }
