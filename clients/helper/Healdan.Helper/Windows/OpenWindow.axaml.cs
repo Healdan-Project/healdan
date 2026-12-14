@@ -19,7 +19,7 @@ namespace Healdan.Helper.Windows;
 /// <c>#1234</c> and Enter jumps to it. An older version opens read-only. The window only chooses: the open itself runs
 /// after it closes (<see cref="Chosen"/>), through the cycle, which checks the document out or opens it read-only.
 /// </summary>
-public partial class OpenWindow : Window
+public partial class OpenWindow : Window, IOpenWindow
 {
     private readonly HealdanApi? _api;
     private readonly Func<string, bool> _opensReadOnly = _ => false;
@@ -88,10 +88,10 @@ public partial class OpenWindow : Window
     }
 
     /// <summary>What the window answers <c>/v1/open-dialog</c>; Cancel until the user chooses otherwise.</summary>
-    internal JsonObject Answer { get; private set; } = WindowAnswers.Cancel();
+    public JsonObject Answer { get; private set; } = WindowAnswers.Cancel();
 
     /// <summary>The document to open once the window has closed, read-only or not, and the older version if one was picked.</summary>
-    internal (long DocNumber, bool ReadOnly, string? Version)? Chosen { get; private set; }
+    public OpenChoice? Chosen { get; private set; }
 
     private sealed record VersionRow(VersionView Save, string Title, string Line);
 
@@ -287,7 +287,7 @@ public partial class OpenWindow : Window
             return; // a double-click or Enter, with Open off: the header says why
         var version = _details?.Document.DocNumber == doc.DocNumber ? SelectedVersion() : null;
         var readOnly = ReadOnlyBox.IsChecked == true || ForcedReadOnly(doc, version);
-        Chosen = (doc.DocNumber, readOnly, version);
+        Chosen = new OpenChoice(doc.DocNumber, readOnly, version);
         Finish(WindowAnswers.Opened());
     }
 
