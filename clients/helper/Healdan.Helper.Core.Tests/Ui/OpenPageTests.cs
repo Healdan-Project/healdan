@@ -7,7 +7,7 @@ using Healdan.Helper.Core.Ui;
 namespace Healdan.Helper.Core.Tests.Ui;
 
 /// <summary>
-/// The Open page's own rules (helper pages spec §5, §6.3): the window, the request the helper sends and which
+/// The Open page's own rules (helper pages spec §4, §6.3): the window, the request the helper sends and which
 /// <c>open</c> and <c>local</c> answers it takes. The page is untrusted input.
 /// </summary>
 public sealed class OpenPageTests

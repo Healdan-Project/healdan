@@ -11,11 +11,11 @@ namespace Healdan.Helper.Core.Ui;
 public sealed record OpenChoice(long DocNumber, bool ReadOnly, string? Version);
 
 /// <summary>
-/// The Open page (helper pages spec §5): its window, the request the helper sends it, and the checks an <c>open</c> or
+/// The Open page (helper pages spec §4): its window, the request the helper sends it, and the checks an <c>open</c> or
 /// <c>local</c> answer goes through. The page says which document, version and mode; the helper does the opening, so the
 /// answer is the route's usual <c>opened</c> and the choice is kept here for the route to read.
 /// </summary>
-/// <param name="fromApp">Whether an app asked for the window, so "Open from local computer" is offered (<c>local</c>).</param>
+/// <param name="fromApp">Whether an app asked for the window, so "Open from Local Computer…" is offered (<c>local</c>).</param>
 /// <param name="editable">The extensions that open for editing (<see cref="Settings.AppChooser.Editable"/>); the page judges read-only by them.</param>
 public sealed partial class OpenPage(bool fromApp, IReadOnlyList<string> editable) : IHelperPage
 {

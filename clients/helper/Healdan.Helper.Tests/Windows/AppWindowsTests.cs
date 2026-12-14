@@ -342,6 +342,28 @@ public sealed class AppWindowsTests : IDisposable
     });
 
     [MacFact]
+    public Task APagesCancelOrANativeWindowThatChoseNothingStartsNoOpen() => Headless.RunAsync(async () =>
+    {
+        var started = new List<OpenChoice>();
+        Task Start(OpenChoice choice)
+        {
+            started.Add(choice);
+            return Task.CompletedTask;
+        }
+
+        var cancel = WindowAnswers.Cancel();
+        Assert.Same(cancel, await Windows((_, _) => Handing(AHandover), (_, _, _) => new FakePageWindow(cancel), startOpen: Start)
+            .OpenAsync(true, Api));
+
+        var nativeCancel = WindowAnswers.Cancel();
+        Assert.Same(nativeCancel, await Windows((_, _) => Handing(AHandover), (_, _, _) => new FakePageWindow(HelperPageBridge.Fallback()),
+            startOpen: Start, makeOpen: (_, _) => new FakeOpenWindow(null, nativeCancel)).OpenAsync(true, Api));
+
+        Assert.Empty(started);
+        return 0;
+    });
+
+    [MacFact]
     public Task APropertiesPagesSavedIsTheRoutesAnswer() => Headless.RunAsync(async () =>
     {
         var saved = WindowAnswers.Saved();
@@ -376,8 +398,9 @@ public sealed class AppWindowsTests : IDisposable
         public void Abandon() => Close();
     }
 
-    /// <summary>The native Open window, which has chosen as soon as it's up.</summary>
-    private sealed class FakeOpenWindow(OpenChoice chosen) : AnsweringWindow(WindowAnswers.Opened()), IOpenWindow
+    /// <summary>The native Open window, which has chosen as soon as it's up, or answered <paramref name="answer"/> with no choice.</summary>
+    private sealed class FakeOpenWindow(OpenChoice? chosen, JsonObject? answer = null)
+        : AnsweringWindow(answer ?? WindowAnswers.Opened()), IOpenWindow
     {
         public OpenChoice? Chosen { get; } = chosen;
     }
