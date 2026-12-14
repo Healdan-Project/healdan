@@ -163,9 +163,64 @@
   gap: var(--hd-space-3);
 }
 
+/* A row's words after its icon, cut short when its column is (a list that fits its width) */
+.browseName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The Open page's list, which fits its width (Rows' `fitted`): every column but Title as wide as its words need, Title
+   taking what they leave, each cutting its words short. At the window's 1000 pixels the middle leaves the list about 458;
+   narrower, Edited goes below 420 and Matter below 360, so Title keeps its room down to the window's narrowest (820, a
+   list of about 278). Widths are the words' and the cell's 12-pixel end padding is added to them. */
+.browseFittedBox {
+  container-type: inline-size;
+}
+
+.browseFitted {
+  table-layout: fixed;
+}
+
+.browseFitted th,
+.browseFitted td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browseFitted .browseColDocNumber {
+  width: 48px;
+}
+
+.browseFitted .browseColVersion {
+  width: 46px;
+}
+
+.browseFitted .browseColMatter {
+  width: 76px;
+}
+
+.browseFitted .browseColEdited {
+  width: 78px;
+}
+
+@container (max-width: 419px) {
+  .browseFitted .browseColEdited {
+    display: none;
+  }
+}
+
+@container (max-width: 359px) {
+  .browseFitted .browseColMatter {
+    display: none;
+  }
+}
+
 /* Who holds a document, on a line of its own under its title, in line with the title's words */
 .browseHolder {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-inline-start: calc(16px + var(--hd-space-3));
   color: var(--hd-text-secondary);
   font-size: var(--hd-font-size-small);

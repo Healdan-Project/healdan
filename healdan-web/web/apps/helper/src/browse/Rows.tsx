@@ -41,23 +41,49 @@ function placeOf(row: Row): Shown | null {
 /** The list's columns, in the order a page gives them: the Save page's four, or the Open page's five with Matter */
 export type Column = 'title' | 'docNumber' | 'version' | 'matter' | 'edited'
 
-/** A column's heading, and whether it holds a number, set at the end */
+/**
+ * A column's heading, whether it holds a number, set at the end, and its class, which a list that fits its width sizes
+ * it by (browse.module.css)
+ */
 const COLUMNS = {
-  title: { heading: 'helper.contents.title', number: false },
-  docNumber: { heading: 'helper.contents.docNumber', number: true },
-  version: { heading: 'helper.contents.version', number: true },
-  matter: { heading: 'helper.contents.matter', number: false },
-  edited: { heading: 'helper.contents.edited', number: false },
-} as const satisfies Record<Column, { heading: `helper.contents.${string}`; number: boolean }>
+  // Title has none: it takes what the others leave
+  title: { heading: 'helper.contents.title', number: false, className: undefined },
+  docNumber: { heading: 'helper.contents.docNumber', number: true, className: styles.browseColDocNumber },
+  version: { heading: 'helper.contents.version', number: true, className: styles.browseColVersion },
+  matter: { heading: 'helper.contents.matter', number: false, className: styles.browseColMatter },
+  edited: { heading: 'helper.contents.edited', number: false, className: styles.browseColEdited },
+} as const satisfies Record<Column, { heading: `helper.contents.${string}`; number: boolean; className: string | undefined }>
+
+/** A column's classes: its own, and the number's, or Edited's muted words */
+function classesOf(column: Column, cell: 'th' | 'td'): string | undefined {
+  const own = COLUMNS[column]
+  const extra = own.number ? styles.browseNumber : cell === 'td' && column === 'edited' ? styles.browseMuted : undefined
+  return [own.className, extra].filter(Boolean).join(' ') || undefined
+}
 
 /** The key of the row that shows what is selected */
 const keyOf = (selected: Selected | null) => selected && (selected.kind === 'folder' ? `f${selected.folder.id}` : `d${selected.document.docNumber}`)
 
+/** A row's words after its icon, which a list that fits its width cuts short, saying them in full as their tooltip */
+function Name({ text, children }: { text: string; children?: ReactNode }) {
+  return (
+    <span className={styles.browseName} title={text}>
+      {children ?? text}
+    </span>
+  )
+}
+
 function Title({ row }: { row: Row }) {
-  if (row.kind === 'folder') return <><Icon {...folderIcon(row.folder.kind)} />{row.folder.name}</>
-  if (row.kind === 'matter') return <><Icon {...matterIcon} />{row.matter.display} <span className={styles.browseMuted}>{row.matter.client.name}</span></>
-  if (row.kind === 'client') return <><Icon {...clientIcon} />{row.client.name} <span className={styles.browseMuted}>{row.client.number}</span></>
-  return <><Icon {...fileIcon(row.document.name)} />{row.document.name}</>
+  if (row.kind === 'folder') return <><Icon {...folderIcon(row.folder.kind)} /><Name text={row.folder.name} /></>
+  if (row.kind === 'matter') {
+    const { display, client } = row.matter
+    return <><Icon {...matterIcon} /><Name text={`${display} ${client.name}`}>{display} <span className={styles.browseMuted}>{client.name}</span></Name></>
+  }
+  if (row.kind === 'client') {
+    const { name, number } = row.client
+    return <><Icon {...clientIcon} /><Name text={`${name} ${number}`}>{name} <span className={styles.browseMuted}>{number}</span></Name></>
+  }
+  return <><Icon {...fileIcon(row.document.name)} /><Name text={row.document.name} /></>
 }
 
 interface Answer {
@@ -89,6 +115,12 @@ export interface ListKind {
   /** What a double-click or Enter on a selectable document does: the Open page answers `open` with it */
   onOpenDocument?: (document: S['DocumentView']) => void
   columns: readonly Column[]
+  /**
+   * The columns fit the list's width, the Open page's, whose middle is narrow: Title takes what the others leave, each
+   * cuts its words short, and in a narrower window Edited goes, then Matter (browse.module.css). The Save page's are as
+   * wide as their words.
+   */
+  fitted?: boolean
 }
 
 interface RowsProps extends ListKind {
@@ -108,7 +140,7 @@ interface RowsProps extends ListKind {
  * When Enter opens a place, the focus follows: the heading holds it while the place loads, then the new list's Tab stop
  * takes it.
  */
-export function Rows({ label, rows, answer, empty, browse, focus, documents, onOpenDocument, columns }: RowsProps) {
+export function Rows({ label, rows, answer, empty, browse, focus, documents, onOpenDocument, columns, fitted = false }: RowsProps) {
   const me = useMe().data?.id
   const [focused, setFocused] = useState<string>()
   const table = useRef<HTMLTableElement>(null)
@@ -155,12 +187,12 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
   }
 
   return (
-    <TableBox className={styles.browseTable}>
-      <PlainTable ref={table} role="grid" aria-label={label} wrap="never">
+    <TableBox className={fitted ? `${styles.browseTable} ${styles.browseFittedBox}` : styles.browseTable}>
+      <PlainTable ref={table} role="grid" aria-label={label} wrap="never" className={fitted ? styles.browseFitted : undefined}>
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column} scope="col" className={COLUMNS[column].number ? styles.browseNumber : undefined}>
+              <th key={column} scope="col" className={classesOf(column, 'th')}>
                 {t(COLUMNS[column].heading)}
               </th>
             ))}
@@ -172,6 +204,8 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
             const greyed = document !== null && documents === 'greyed'
             const selectable = row.kind === 'folder' || (document !== null && !greyed)
             const holder = document ? holderLine(document.hold, me) : undefined
+            // A matter's own row names it in its title
+            const matter = row.kind === 'folder' ? row.folder.matter?.display : document?.matter?.display
             const cells: Record<Column, ReactNode> = {
               title: (
                 <>
@@ -183,8 +217,7 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
               ),
               docNumber: document && document.docNumber,
               version: document && formatVersion(document.fileVersion),
-              // A matter's own row names it in its title
-              matter: row.kind === 'folder' ? row.folder.matter?.display : document?.matter?.display,
+              matter: matter && <span title={matter}>{matter}</span>,
               edited: document && formatDate(document.lastModified),
             }
             return (
@@ -200,7 +233,7 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
                 onKeyDown={(event) => onKeyDown(event, row)}
               >
                 {columns.map((column) => (
-                  <td key={column} className={column === 'edited' ? styles.browseMuted : COLUMNS[column].number ? styles.browseNumber : undefined}>
+                  <td key={column} className={classesOf(column, 'td')}>
                     {cells[column]}
                   </td>
                 ))}

@@ -241,7 +241,7 @@ export interface ContentsProps extends ListKind {
  * The middle of the Save and Open pages: the trail, the place's name with its star and New Folder (the Save page's), and
  * what the place holds (the helper's Save page spec, section 6.2), or the document a doc # names (the Open page's).
  */
-export function Contents({ browse, documents, onOpenDocument, columns, newFolder }: ContentsProps) {
+export function Contents({ browse, documents, onOpenDocument, columns, fitted, newFolder }: ContentsProps) {
   const me = useMe()
   const [naming, setNaming] = useState<number>()
   // The place Enter on a row opened, whose list the focus follows into. A move from anywhere else (the top bar, the pane,
@@ -267,7 +267,7 @@ export function Contents({ browse, documents, onOpenDocument, columns, newFolder
     taken: () => setFollowing(null),
     stand,
   }
-  const list = { label, browse, focus, documents, onOpenDocument, columns }
+  const list = { label, browse, focus, documents, onOpenDocument, columns, fitted }
   if (shown.kind === 'recent') {
     if (shown.of === 'clients') rows = <RecentClientRows {...list} />
     else if (shown.of === 'folders') rows = <RecentFolderRows {...list} />

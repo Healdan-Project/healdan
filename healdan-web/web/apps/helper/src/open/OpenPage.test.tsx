@@ -72,9 +72,10 @@ describe('Open from Healdan', () => {
     const { send } = draw()
     await choose(/Engagement letter/)
     expect((await row(/Engagement letter/)).getAttribute('aria-selected')).toBe('true')
-    // The details: the name, its number, the version that opens and its size, and its properties
+    // The details: the name, its number, the version that opens and its size, as the Properties page writes them, and its
+    // properties
     expect(within(details()).getByRole('heading', { name: 'Engagement letter.docx' })).toBeTruthy()
-    expect(within(details()).getByText('# 10377 · Version 2 · 47 KB')).toBeTruthy()
+    expect(within(details()).getByText('#10377 · v2.0 · 47 KB')).toBeTruthy()
     expect(await within(details()).findByText('Memo')).toBeTruthy()
     expect(fetch).not.toHaveBeenCalled()
 
@@ -123,6 +124,20 @@ describe('Open from Healdan', () => {
 
     // 2.0's file is the document's current one, so it opens for editing, as itself
     expect(readOnly().checked).toBe(false)
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+  })
+
+  it('a second # for the same document picks the version it names, not the last one', async () => {
+    const { send } = draw()
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v1{Enter}')
+    expect((await within(details()).findByRole('button', { pressed: true })).textContent).toMatch(/^Version 1/)
+    await userEvent.clear(search())
+    await userEvent.type(search(), '#10377 v2{Enter}')
+    await waitFor(() => expect(within(details()).getByRole('button', { pressed: true }).textContent).toMatch(/^Version 2/))
+    expect(within(details()).getByRole('button', { pressed: true }).textContent).not.toContain('Latest')
+    await waitFor(() => expect(readOnly().checked).toBe(false))
     await userEvent.click(openButton())
     expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
   })
@@ -280,7 +295,7 @@ describe('Open from Healdan', () => {
     expect(readOnly().checked).toBe(true)
     expect(readOnly().disabled).toBe(true)
     expect(within(details()).getByText('Older version: opens read-only')).toBeTruthy()
-    expect(within(details()).getByText('# 10377 · Version 1 · 47 KB')).toBeTruthy()
+    expect(within(details()).getByText('#10377 · v1.0 · 47 KB')).toBeTruthy()
 
     // The newest row holds the current file, though its number is newer (Review Focus 2)
     await userEvent.click(within(details()).getByRole('button', { name: /^Version 2.*Latest 2\.1/ }))

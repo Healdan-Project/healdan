@@ -97,7 +97,7 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
         <PlacesNav mode="pick" documents current={shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown} onOpen={browse.open} />
       </div>
       <main className={styles.openMiddle}>
-        <Contents browse={browse} documents="selectable" onOpenDocument={open} columns={COLUMNS} newFolder={false} />
+        <Contents browse={browse} documents="selectable" onOpenDocument={open} columns={COLUMNS} fitted newFolder={false} />
       </main>
       <aside className={styles.openDetails} aria-label={t('helper.details.label')}>
         {document ? (

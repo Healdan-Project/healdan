@@ -199,9 +199,11 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
 - **The Open page** is laid out as the helper's own Open window: the top bar with **Back**, **Forward**, **Up** and the
   search, which starts on Documents and takes a doc # (`#1234`, `#1234 v2`) to that document, the left pane's places in
   `pick` mode with `documents` on, so that **Recent ▸ Documents** comes first and **Checked Out to Me** is there, the
-  documents in the middle (with a Matter column, to be chosen from, not greyed), and on the right the chosen document's
-  **Details**: its thumbnail, **Properties** and **Versions**. At the foot are **Open from Local Computer…** (only when the
-  office app asked), **Open Read-Only**, **Cancel** and **Open**. A double-click or Enter on a row opens it too. A document
+  documents in the middle (with a Matter column, to be chosen from, not greyed; the list fits its width, Title taking what
+  the other columns leave and each cutting its words short, and in a narrower window Edited goes, then Matter), and on
+  the right the chosen document's **Details**: its thumbnail, `#12 · v1.0 · 21 KB` as on the Properties page,
+  **Properties** and **Versions**. At the foot are **Open from Local Computer…** (only when the office app asked), **Open
+  Read-Only**, **Cancel** and **Open**. A double-click or Enter on a row opens it too. A document
   opens read-only, whatever the box says, when it is an older version (a version that kept the document's file, as a
   properties-only save does, isn't older), when the person may not edit it, or when its kind isn't one the office app
   edits (the request's `editable` extensions): the box is then ticked and greyed, and the page says why, in the helper's

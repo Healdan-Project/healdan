@@ -3,7 +3,7 @@
 
 import type { components } from '@healdan/api'
 import { DocumentProperties, Thumbnail, useFavorite, useProperties, Versions, type DetailsContext, type useVersions } from '@healdan/shell'
-import { formatSize, formatVersion, IconButton, Notice, plural, Tabs } from '@healdan/ui'
+import { formatSize, IconButton, Notice, plural, Tabs } from '@healdan/ui'
 import { t } from '../strings'
 import { opensReadOnly, type ReadOnlyWhy } from './readOnly'
 import styles from './open.module.css'
@@ -74,7 +74,7 @@ export function Details({ document, versions, picked, onPick, opens, why, editab
         </div>
         <div className={styles.openTitle}>
           <h2 className={styles.openName}>{document.name}</h2>
-          <p className={styles.openMeta}>{t('details.meta', { n: document.docNumber, version: formatVersion(opens), size: formatSize(document.size) })}</p>
+          <p className={styles.openMeta}>{t('helper.document.meta', { n: document.docNumber, version: opens, size: formatSize(document.size) })}</p>
           {line && (
             <Notice tone="caution" className={styles.openWhy}>
               {line}

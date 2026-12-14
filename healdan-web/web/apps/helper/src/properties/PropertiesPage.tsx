@@ -93,7 +93,7 @@ function DocumentWindow({ document, answer }: { document: S['DocumentView']; ans
         <Icon {...fileIcon(document.name)} size={32} />
         <div className={styles.propertiesTitle}>
           <h1 className={styles.propertiesName}>{document.name}</h1>
-          <p className={styles.propertiesMeta}>{t('helper.properties.meta', { n: document.docNumber, version: document.version, size: formatSize(document.size) })}</p>
+          <p className={styles.propertiesMeta}>{t('helper.document.meta', { n: document.docNumber, version: document.version, size: formatSize(document.size) })}</p>
         </div>
       </header>
       {/* The form scrolls on its own below the header, and its buttons keep to the foot of what scrolls */}

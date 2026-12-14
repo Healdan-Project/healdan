@@ -10,12 +10,13 @@ import { problemLookup } from '../strings'
 import { documents, drafts, fakeApi, letter, me, page, type Routes } from '../test/fakeApi'
 import { Contents, type ContentsProps } from './Contents'
 import { useBrowse, type Shown } from './useBrowse'
+import browseCss from './browse.module.css?raw'
 
 type S = components['schemas']
 
 // The two pages' lists: the Save page's, whose documents are greyed, and the Open page's
 const SAVE = { documents: 'greyed', columns: ['title', 'docNumber', 'version', 'edited'], newFolder: true } as const
-const OPEN = { documents: 'selectable', columns: ['title', 'docNumber', 'version', 'matter', 'edited'], newFolder: false } as const
+const OPEN = { documents: 'selectable', columns: ['title', 'docNumber', 'version', 'matter', 'edited'], fitted: true, newFolder: false } as const
 type Page = Omit<ContentsProps, 'browse'>
 
 function hold(by: S['UserRef'], device: string | null): S['HoldView'] {
@@ -108,6 +109,28 @@ describe("The middle's list", () => {
   it("draws the Save page's four columns", async () => {
     draw(SAVE)
     expect(await headings()).toEqual(['Title', 'Doc #', 'Version', 'Edited'])
+  })
+
+  it("fits the Open page's columns to the list's width, a cut-short title or matter saying itself in full", async () => {
+    draw(OPEN)
+    const grid = await screen.findByRole('grid')
+    expect(grid.classList.contains('browseFitted')).toBe(true)
+    // Title has no width of its own: it takes what the others leave
+    expect(within(grid).getAllByRole('columnheader').map((one) => one.getAttribute('class'))).toEqual([null, 'browseColDocNumber browseNumber', 'browseColVersion browseNumber', 'browseColMatter', 'browseColEdited'])
+    const letterRow = await row(/Letter to Jane Smith/)
+    expect(within(letterRow).getByText('1.1 – Smoke Matter').getAttribute('title')).toBe('1.1 – Smoke Matter')
+    expect(within(letterRow).getByText('Letter to Jane Smith.odt').getAttribute('title')).toBe('Letter to Jane Smith.odt')
+    // Title takes what the others leave; narrower than the window's 1000 pixels leave, Edited goes, then Matter, so Title
+    // keeps its room down to the window's narrowest
+    expect(browseCss).toMatch(/\.browseFitted\s*\{[^}]*table-layout:\s*fixed/)
+    expect(browseCss).toMatch(/@container[^{]*\{\s*\.browseFitted \.browseColEdited\s*\{[^}]*display:\s*none/)
+    expect(browseCss).toMatch(/@container[^{]*\{\s*\.browseFitted \.browseColMatter\s*\{[^}]*display:\s*none/)
+  })
+
+  it("leaves the Save page's columns as wide as their words", async () => {
+    draw(SAVE)
+    const grid = await screen.findByRole('grid')
+    expect(grid.classList.contains('browseFitted')).toBe(false)
   })
 
   it("says who holds a held document, on a line under its title, in the native window's words", async () => {
