@@ -102,6 +102,8 @@ export const helperEnUS = {
   'helper.open.older': 'Older version: opens read-only',
   'helper.open.mayNotEdit': "Opens read-only: you can't edit this document",
   'helper.open.cantOpen': "You can't open this document here",
+  // A version a doc # named that the document's whole timeline hasn't, which keeps Open off
+  'helper.open.noVersion': 'This document has no version {version}.',
   'helper.open.pdfNote': "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.",
   'helper.open.officeNote': 'Only office documents can be edited from here: this one opens read-only.',
   // The Properties page (the helper pages' spec, section 5): the foot's line, the native window's note, and Close

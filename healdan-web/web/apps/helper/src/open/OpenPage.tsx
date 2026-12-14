@@ -62,6 +62,8 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
   // A version a doc # named that the timeline hasn't given: still to come, never to come (it failed), or not among its
   // rows. Nothing opens until it's there or the person picks a row, as the current file isn't what was asked for.
   const pickPending = named && picked === null
+  // One the whole timeline has come without, which the details say, as it keeps Open off
+  const lacking = pickPending && versions.items !== undefined && !versions.hasMore && !versions.moreFailed ? pick.version : undefined
   // The person's own Open Read-Only, kept from one document to the next; a document that must open read-only shows it ticked
   const [readOnlyChosen, setReadOnlyChosen] = useState(false)
   const why = document ? readOnlyWhy(document, picked?.fileVersion ?? null, request.editable) : null
@@ -102,6 +104,7 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
             opens={versionToSend(document, picked) ?? document.fileVersion}
             why={why}
             whyId={whyId}
+            lacking={lacking}
             editable={request.editable}
             tab={tab}
             onTab={setTab}

@@ -166,6 +166,8 @@ describe('Open from Healdan', () => {
     await waitFor(() => expect(found.getAttribute('aria-selected')).toBe('true'))
     await within(details()).findByRole('heading', { name: 'Engagement letter.docx' })
     expect(isOff(openButton())).toBe(true)
+    // The versions haven't come: it isn't known yet that the version isn't there
+    expect(within(details()).queryByText(/has no version/)).toBeNull()
     await userEvent.click(openButton())
     fireEvent.doubleClick(found)
     fireEvent.keyDown(found, { key: 'Enter' })
@@ -187,10 +189,13 @@ describe('Open from Healdan', () => {
     expect(await within(details()).findByRole('button', { name: /^Version 1/ })).toBeTruthy()
     expect(within(details()).queryByRole('button', { pressed: true })).toBeNull()
     expect(isOff(openButton())).toBe(true)
+    // The header says why Open is off
+    expect(within(details()).getByText('This document has no version 1.5.')).toBeTruthy()
     fireEvent.keyDown(await row(/Engagement letter/), { key: 'Enter' })
     expect(send).not.toHaveBeenCalled()
     // Picking one opens that one
     await userEvent.click(within(details()).getByRole('button', { name: /^Version 2.*Latest 2\.1/ }))
+    expect(within(details()).queryByText('This document has no version 1.5.')).toBeNull()
     await userEvent.click(openButton())
     expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
     cleanup()

@@ -28,6 +28,8 @@ export interface DetailsProps {
   why: ReadOnlyWhy
   /** The id the line that says why takes, which describes Open Read-Only */
   whyId: string
+  /** A version a doc # named that the document doesn't have, which keeps Open off */
+  lacking?: string
   /** The extensions the helper opens for editing */
   editable: readonly string[]
   tab: DetailsTab
@@ -36,9 +38,13 @@ export interface DetailsProps {
   context: DetailsContext
 }
 
-/** The header's line on why the document opens read-only, or can't be opened at all, in the native Open window's words */
-function lineOf(document: S['DocumentView'], why: ReadOnlyWhy): string | undefined {
+/**
+ * The header's line on why the document opens read-only, or can't be opened at all, in the native Open window's words,
+ * or doesn't have the version a doc # named
+ */
+function lineOf(document: S['DocumentView'], why: ReadOnlyWhy, lacking: string | undefined): string | undefined {
   if (!document.canOpen) return t('helper.open.cantOpen')
+  if (lacking !== undefined) return t('helper.open.noVersion', { version: lacking })
   if (why === 'older') return t('helper.open.older')
   if (why === 'mayNotEdit') return t('helper.open.mayNotEdit')
   return undefined
@@ -50,9 +56,9 @@ function lineOf(document: S['DocumentView'], why: ReadOnlyWhy): string | undefin
  * the version that opens and the size, and why it opens read-only; then Properties and Versions, where picking a row
  * picks the version that opens.
  */
-export function Details({ document, versions, picked, onPick, opens, why, whyId, editable, tab, onTab, context }: DetailsProps) {
+export function Details({ document, versions, picked, onPick, opens, why, whyId, lacking, editable, tab, onTab, context }: DetailsProps) {
   const properties = useProperties(document.docNumber)
-  const line = lineOf(document, why)
+  const line = lineOf(document, why, lacking)
   const items = versions.items
   return (
     <>
