@@ -213,9 +213,11 @@ is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.
   (`name`, `formats` apart by commas, and `app`, `defaultFormat` and `docNumber` if wanted) and keeps what it would
   send in `window.healdanHelper.sent`. That's the path the browser spec, `e2e/helper-save.spec.ts`, and Vite's dev
   server (`npm run dev` in `apps/helper`) take.
-- **What it doesn't do yet** that the helper's own Save window does: the search's jump to a doc # (`#1234`), the
-  window's more particular words for a folder that takes no documents, **Recent Clients** switching the search to
-  Clients, and Enter pressing **Save**.
+- **Two of the window's habits** it keeps: choosing **Recent ▸ Clients** switches the search to Clients, for the
+  person who reaches for the search next, and Enter in a one-line field (**Name**, or a property's) presses **Save**
+  when it's on. A list, a person's field and a date keep Enter for themselves.
+- **What it doesn't do yet** that the helper's own Save window does: the search's jump to a doc # (`#1234`), and the
+  window's more particular words for a folder that takes no documents.
 - **Its words** are a catalogue of its own, `apps/helper/src/strings/en-US.ts`, every key `helper.`, which keeps the
   helper's own wording where its window has it. **Its build** is `npm run build`'s fourth output, which
   `healdan-web/pom.xml`'s `copy-helper-app` copies into the jar, and `scripts/check-dist.mjs helper` fails on PDF.js

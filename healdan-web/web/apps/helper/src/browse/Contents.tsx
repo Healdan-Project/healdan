@@ -8,31 +8,46 @@ import {
   createFolder,
   shellKeys,
   useApi,
+  useCheckouts,
   useFavorite,
   useFolderContents,
   useMe,
   useMessageFor,
   useRecentClients,
+  useRecentDocuments,
   useRecentFolders,
   type PageOf,
+  type RecentOf,
 } from '@healdan/shell'
 import { Breadcrumbs, Button, DialogButtons, Icon, IconButton, Notice, TextField, type Crumb } from '@healdan/ui'
 import { t } from '../strings'
-import { rowOf, Rows, type Row, type RowsFocus } from './Rows'
+import { rowOf, Rows, type ListKind, type Row, type RowsFocus } from './Rows'
 import { SCOPE_NAMES, sameShown, type Browse, type Shown } from './useBrowse'
-import styles from './save.module.css'
+import styles from './browse.module.css'
 
 type S = components['schemas']
 
-/** What the middle's heading says the place is: a folder's or matter's name, a Recent list's, or what was searched */
-function headingOf(shown: Shown, folder: S['FolderView'] | undefined): string {
-  if (shown.kind === 'recent') return t(shown.of === 'clients' ? 'helper.recent.clients' : 'helper.recent.folders')
+/** Each of Recent's lists' headings */
+const RECENT_HEADINGS = {
+  documents: 'helper.recent.documents',
+  emails: 'helper.recent.emails',
+  folders: 'helper.recent.folders',
+  clients: 'helper.recent.clients',
+} as const satisfies Record<RecentOf, `helper.recent.${RecentOf}`>
+
+/**
+ * What the middle's heading says the place is: a folder's or matter's name, a Recent list's, Checked Out to Me, or what
+ * was searched
+ */
+function headingOf(shown: Exclude<Shown, { kind: 'jump' }>, folder: S['FolderView'] | undefined): string {
+  if (shown.kind === 'recent') return t(RECENT_HEADINGS[shown.of])
+  if (shown.kind === 'checkedOut') return t('helper.checkedOut.heading')
   if (shown.kind === 'search') return t('helper.search.heading', { scope: t(SCOPE_NAMES[shown.scope]), words: shown.words })
   return shown.kind === 'folder' ? (folder?.name ?? shown.name) : shown.name
 }
 
-/** What every list of the middle takes: its name, the browsing, and the focus that follows the list's keys */
-interface ListProps {
+/** What every list of the middle takes: its name, the browsing, the focus that follows the list's keys, and the page's kind of list */
+interface ListProps extends ListKind {
   label: string
   browse: Browse
   focus: RowsFocus
@@ -52,6 +67,18 @@ function RecentClientRows(list: ListProps) {
   const recent = useRecentClients()
   const rows: Row[] = (recent.data ?? []).map((client) => ({ key: `c${client.number}`, kind: 'client', client }))
   return <Rows {...list} rows={rows} answer={recent} empty={t('helper.contents.empty')} />
+}
+
+/** Recent Documents, the Open page's (or Recent Emails, which neither page's pane offers) */
+function RecentDocumentRows({ of, ...list }: ListProps & { of: 'documents' | 'emails' }) {
+  const recent = useRecentDocuments(of === 'emails' ? 'email' : undefined)
+  return <Rows {...list} rows={(recent.data?.items ?? []).map(rowOf)} answer={recent} empty={t('helper.contents.empty')} />
+}
+
+/** Checked Out to Me, the Open page's: the latest first, asked again at every return to the window, as the User app's */
+function CheckedOutRows(list: ListProps) {
+  const checkouts = useCheckouts({ live: true })
+  return <Rows {...list} rows={(checkouts.data?.items ?? []).map(rowOf)} answer={checkouts} empty={t('helper.checkedOut.empty')} />
 }
 
 /** The most a search shows, as the native window's (Browser.SearchLimit) */
@@ -74,7 +101,7 @@ function SearchRows({ search, ...list }: ListProps & { search: Extract<Shown, { 
     <>
       <Rows {...list} rows={items.map(rowOf)} answer={found} empty={t('helper.search.none')} />
       {items.length >= SEARCH_LIMIT && (
-        <Notice tone="info" className={styles.saveMore}>
+        <Notice tone="info" className={styles.browseMore}>
           {t('helper.search.more', { n: SEARCH_LIMIT })}
         </Notice>
       )}
@@ -119,7 +146,7 @@ function NewFolderBar({ parent, onDone }: { parent: S['FolderView']; onDone: (ma
 
   return (
     <form
-      className={styles.saveNewFolder}
+      className={styles.browseNewFolder}
       onSubmit={(event) => {
         event.preventDefault()
         if (name.trim() !== '' && !busy) void create()
@@ -163,11 +190,17 @@ function trailOf(folder: S['FolderView']): Crumb<Shown>[] {
   ]
 }
 
+export interface ContentsProps extends ListKind {
+  browse: Browse
+  /** Whether the heading offers New Folder: the Save page's does, the Open page's doesn't, as the native windows */
+  newFolder: boolean
+}
+
 /**
- * The middle of the Save page: the trail, the place's name with its star and New Folder, and what the place holds (the
- * helper's Save page spec, section 6.2).
+ * The middle of the Save and Open pages: the trail, the place's name with its star and New Folder (the Save page's), and
+ * what the place holds (the helper's Save page spec, section 6.2). A doc # shows nothing here yet.
  */
-export function Contents({ browse }: { browse: Browse }) {
+export function Contents({ browse, documents, columns, newFolder }: ContentsProps) {
   const me = useMe()
   const [naming, setNaming] = useState<number>()
   // The place Enter on a row opened, whose list the focus follows into. A move from anywhere else (the top bar, the pane,
@@ -178,10 +211,11 @@ export function Contents({ browse }: { browse: Browse }) {
   if (following !== null && !sameShown(following, shown)) setFollowing(null)
   // New Folder's bar belongs to the folder it was opened in: leaving that folder closes it, so it isn't there on return
   if (naming !== undefined && naming !== folder?.id) setNaming(undefined)
+  if (shown.kind === 'jump') return null
   const heading = headingOf(shown, folder)
   const label = t('helper.contents.label', { name: heading })
   // New Folder inside a matter's folders, and at a matter's top level only for an administrator, as the User app offers it
-  const canMake = folder !== undefined && (folder.kind === 'folder' || (folder.kind === 'matter' && me.data?.admin === true))
+  const canMake = newFolder && folder !== undefined && (folder.kind === 'folder' || (folder.kind === 'matter' && me.data?.admin === true))
 
   let rows: ReactNode
   const focus: RowsFocus = {
@@ -193,23 +227,27 @@ export function Contents({ browse }: { browse: Browse }) {
     taken: () => setFollowing(null),
     stand,
   }
-  const list = { label, browse, focus }
-  if (shown.kind === 'recent') rows = shown.of === 'clients' ? <RecentClientRows {...list} /> : <RecentFolderRows {...list} />
+  const list = { label, browse, focus, documents, columns }
+  if (shown.kind === 'recent') {
+    if (shown.of === 'clients') rows = <RecentClientRows {...list} />
+    else if (shown.of === 'folders') rows = <RecentFolderRows {...list} />
+    else rows = <RecentDocumentRows {...list} of={shown.of} />
+  } else if (shown.kind === 'checkedOut') rows = <CheckedOutRows {...list} />
   else if (shown.kind === 'search') rows = <SearchRows {...list} search={shown} />
   else rows = <FolderRows {...list} id={shown.id} />
 
   return (
     <>
       {folder && <Breadcrumbs kind="path" crumbs={trailOf(folder)} link={(to, props) => <button type="button" {...props} onClick={() => browse.open(to)} />} />}
-      <div className={styles.saveHead}>
+      <div className={styles.browseHead}>
         <h1 ref={stand} tabIndex={-1}>
           {heading}
         </h1>
         {folder && <Star folder={folder} />}
         {canMake && (
-          <span className={styles.saveHeadEnd}>
+          <span className={styles.browseHeadEnd}>
             <Button onPress={() => setNaming(folder.id)}>
-              <span className={styles.saveWithIcon}>
+              <span className={styles.browseWithIcon}>
                 <Icon name="folderPlus" size={14} />
                 {t('helper.newFolder.button')}
               </span>
@@ -222,7 +260,7 @@ export function Contents({ browse }: { browse: Browse }) {
           parent={folder}
           onDone={(made) => {
             setNaming(undefined)
-            if (made) browse.select(made)
+            if (made) browse.select({ kind: 'folder', folder: made })
           }}
         />
       )}

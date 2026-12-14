@@ -6,7 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
 import { createQueryClient, createSignedOut, ServicesProvider } from '@healdan/shell'
 import { describe, expect, it } from 'vitest'
-import { documents, drafts, fakeApi, workspace } from '../test/fakeApi'
+import { documents, drafts, fakeApi, letter, workspace } from '../test/fakeApi'
 import { useBrowse, type Shown } from './useBrowse'
 
 function browse(start: Shown) {
@@ -56,13 +56,31 @@ describe('Browsing', () => {
 
   it('selects a folder, and forgets it on going elsewhere', () => {
     const result = browse(atDocuments)
-    act(() => result.current.select(drafts))
-    expect(result.current.selected).toBe(drafts)
+    act(() => result.current.select({ kind: 'folder', folder: drafts }))
+    expect(result.current.selected).toEqual({ kind: 'folder', folder: drafts })
     act(() => result.current.open(atMatter))
     expect(result.current.selected).toBeNull()
-    act(() => result.current.select(drafts))
+    act(() => result.current.select({ kind: 'folder', folder: drafts }))
     act(() => result.current.back())
     expect(result.current.selected).toBeNull()
+  })
+
+  it('selects a document, which the Open page opens, and forgets it on going elsewhere', () => {
+    const result = browse(atDocuments)
+    act(() => result.current.select({ kind: 'document', document: letter }))
+    expect(result.current.selected).toEqual({ kind: 'document', document: letter })
+    act(() => result.current.open(atDrafts))
+    expect(result.current.selected).toBeNull()
+  })
+
+  it("goes to a doc #, which isn't a folder and has nowhere up", () => {
+    const result = browse(atDocuments)
+    act(() => result.current.open({ kind: 'jump', ref: '12v1.0' }))
+    expect(result.current.shown).toEqual({ kind: 'jump', ref: '12v1.0' })
+    expect(result.current.folder).toBeUndefined()
+    expect(result.current.canUp).toBe(false)
+    act(() => result.current.back())
+    expect(result.current.shown).toEqual(atDocuments)
   })
 
   it("goes up from a folder to its parent, from a matter's first folder to the matter, and no higher", async () => {

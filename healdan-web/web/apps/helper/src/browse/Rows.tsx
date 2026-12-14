@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { components } from '@healdan/api'
-import { ErrorPanel } from '@healdan/shell'
+import { ErrorPanel, useMe } from '@healdan/shell'
 import { clientIcon, fileIcon, folderIcon, formatDate, formatVersion, Icon, matterIcon, PlainTable, TableBox } from '@healdan/ui'
 import { t } from '../strings'
-import type { Browse, Shown } from './useBrowse'
-import styles from './save.module.css'
+import { holderLine } from './holds'
+import type { Browse, Selected, Shown } from './useBrowse'
+import styles from './browse.module.css'
 
 type S = components['schemas']
 
-/** A row of the list: a folder, which can be selected, or a matter or a client to open, or a document, greyed */
+/** A row of the list: a folder, which can be selected, or a matter or a client to open, or a document */
 export type Row =
   | { key: string; kind: 'folder'; folder: S['FolderView'] }
   | { key: string; kind: 'matter'; matter: S['MatterView'] }
@@ -36,10 +37,25 @@ function placeOf(row: Row): Shown | null {
   return null
 }
 
+/** The list's columns, in the order a page gives them: the Save page's four, or the Open page's five with Matter */
+export type Column = 'title' | 'docNumber' | 'version' | 'matter' | 'edited'
+
+/** A column's heading, and whether it holds a number, set at the end */
+const COLUMNS = {
+  title: { heading: 'helper.contents.title', number: false },
+  docNumber: { heading: 'helper.contents.docNumber', number: true },
+  version: { heading: 'helper.contents.version', number: true },
+  matter: { heading: 'helper.contents.matter', number: false },
+  edited: { heading: 'helper.contents.edited', number: false },
+} as const satisfies Record<Column, { heading: `helper.contents.${string}`; number: boolean }>
+
+/** The key of the row that shows what is selected */
+const keyOf = (selected: Selected | null) => selected && (selected.kind === 'folder' ? `f${selected.folder.id}` : `d${selected.document.docNumber}`)
+
 function Title({ row }: { row: Row }) {
   if (row.kind === 'folder') return <><Icon {...folderIcon(row.folder.kind)} />{row.folder.name}</>
-  if (row.kind === 'matter') return <><Icon {...matterIcon} />{row.matter.display} <span className={styles.saveMuted}>{row.matter.client.name}</span></>
-  if (row.kind === 'client') return <><Icon {...clientIcon} />{row.client.name} <span className={styles.saveMuted}>{row.client.number}</span></>
+  if (row.kind === 'matter') return <><Icon {...matterIcon} />{row.matter.display} <span className={styles.browseMuted}>{row.matter.client.name}</span></>
+  if (row.kind === 'client') return <><Icon {...clientIcon} />{row.client.name} <span className={styles.browseMuted}>{row.client.number}</span></>
   return <><Icon {...fileIcon(row.document.name)} />{row.document.name}</>
 }
 
@@ -62,7 +78,17 @@ export interface RowsFocus {
   stand: RefObject<HTMLElement | null>
 }
 
-interface RowsProps {
+/** What a page's list is: whether its documents can be selected, and its columns */
+export interface ListKind {
+  /**
+   * `greyed`, the Save page's: a document is there to see what the place holds, and can't be selected; `selectable`, the
+   * Open page's
+   */
+  documents: 'greyed' | 'selectable'
+  columns: readonly Column[]
+}
+
+interface RowsProps extends ListKind {
   label: string
   rows: Row[]
   answer: Answer
@@ -72,12 +98,14 @@ interface RowsProps {
 }
 
 /**
- * The list, a grid of rows: one Tab stop, the arrow keys move between rows, a click or Space selects a folder, and a
- * double-click or Enter opens a folder, matter or client. A document is there to see what the place holds, greyed, and
- * does neither (the helper's Save page spec, section 6.2). When Enter opens a place, the focus follows: the heading holds
- * it while the place loads, then the new list's Tab stop takes it.
+ * The list, a grid of rows: one Tab stop, the arrow keys move between rows, a click or Space selects a folder (or a
+ * document, where documents are selectable), and a double-click or Enter opens a folder, matter or client. A greyed
+ * document does neither (the helper's Save page spec, section 6.2). A held document says who holds it, under its title.
+ * When Enter opens a place, the focus follows: the heading holds it while the place loads, then the new list's Tab stop
+ * takes it.
  */
-export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
+export function Rows({ label, rows, answer, empty, browse, focus, documents, columns }: RowsProps) {
+  const me = useMe().data?.id
   const [focused, setFocused] = useState<string>()
   const table = useRef<HTMLTableElement>(null)
   useEffect(() => {
@@ -93,13 +121,14 @@ export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
     if (!answer.isPending) focus.taken()
   })
   if (answer.isError) return <ErrorPanel error={answer.error} onRetry={() => void answer.refetch()} />
-  if (answer.isPending) return <p className={styles.saveNote}>{t('common.loading')}</p>
-  if (rows.length === 0) return <p className={styles.saveNote}>{empty}</p>
-  const selectedKey = browse.selected && `f${browse.selected.id}`
+  if (answer.isPending) return <p className={styles.browseNote}>{t('common.loading')}</p>
+  if (rows.length === 0) return <p className={styles.browseNote}>{empty}</p>
+  const selectedKey = keyOf(browse.selected)
   const stop = [focused, selectedKey].find((key) => rows.some((row) => row.key === key)) ?? rows[0]!.key
 
   const select = (row: Row) => {
-    if (row.kind === 'folder') browse.select(row.folder)
+    if (row.kind === 'folder') browse.select({ kind: 'folder', folder: row.folder })
+    else if (row.kind === 'document' && documents === 'selectable') browse.select({ kind: 'document', document: row.document })
   }
   const open = (row: Row) => {
     const place = placeOf(row)
@@ -120,39 +149,55 @@ export function Rows({ label, rows, answer, empty, browse, focus }: RowsProps) {
   }
 
   return (
-    <TableBox className={styles.saveTable}>
+    <TableBox className={styles.browseTable}>
       <PlainTable ref={table} role="grid" aria-label={label} wrap="never">
         <thead>
           <tr>
-            <th scope="col">{t('helper.contents.title')}</th>
-            <th scope="col" className={styles.saveNumber}>{t('helper.contents.docNumber')}</th>
-            <th scope="col" className={styles.saveNumber}>{t('helper.contents.version')}</th>
-            <th scope="col">{t('helper.contents.edited')}</th>
+            {columns.map((column) => (
+              <th key={column} scope="col" className={COLUMNS[column].number ? styles.browseNumber : undefined}>
+                {t(COLUMNS[column].heading)}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
             const document = row.kind === 'document' ? row.document : null
+            const greyed = document !== null && documents === 'greyed'
+            const selectable = row.kind === 'folder' || (document !== null && !greyed)
+            const holder = document ? holderLine(document.hold, me) : undefined
+            const cells: Record<Column, ReactNode> = {
+              title: (
+                <>
+                  <span className={styles.browseTitle}>
+                    <Title row={row} />
+                  </span>
+                  {holder && <span className={styles.browseHolder}>{holder}</span>}
+                </>
+              ),
+              docNumber: document && document.docNumber,
+              version: document && formatVersion(document.fileVersion),
+              // A matter's own row names it in its title
+              matter: row.kind === 'folder' ? row.folder.matter?.display : document?.matter?.display,
+              edited: document && formatDate(document.lastModified),
+            }
             return (
               <tr
                 key={row.key}
                 tabIndex={row.key === stop ? 0 : -1}
-                className={document ? styles.saveDocumentRow : styles.saveRow}
-                aria-selected={row.kind === 'folder' ? row.key === selectedKey : undefined}
-                aria-disabled={document ? true : undefined}
+                className={greyed ? styles.browseDocumentRow : styles.browseRow}
+                aria-selected={selectable ? row.key === selectedKey : undefined}
+                aria-disabled={greyed ? true : undefined}
                 onFocus={() => setFocused(row.key)}
                 onClick={() => select(row)}
                 onDoubleClick={() => open(row)}
                 onKeyDown={(event) => onKeyDown(event, row)}
               >
-                <td>
-                  <span className={styles.saveTitle}>
-                    <Title row={row} />
-                  </span>
-                </td>
-                <td className={styles.saveNumber}>{document && document.docNumber}</td>
-                <td className={styles.saveNumber}>{document && formatVersion(document.fileVersion)}</td>
-                <td className={styles.saveMuted}>{document && formatDate(document.lastModified)}</td>
+                {columns.map((column) => (
+                  <td key={column} className={column === 'edited' ? styles.browseMuted : COLUMNS[column].number ? styles.browseNumber : undefined}>
+                    {cells[column]}
+                  </td>
+                ))}
               </tr>
             )
           })}

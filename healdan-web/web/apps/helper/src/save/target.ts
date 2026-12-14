@@ -3,7 +3,7 @@
 
 import type { components } from '@healdan/api'
 import { t } from '../strings'
-import { folderIdOf, type Shown } from './useBrowse'
+import { folderIdOf, type Selected, type Shown } from '../browse/useBrowse'
 
 type S = components['schemas']
 
@@ -11,8 +11,8 @@ type S = components['schemas']
  * The folder a new document goes in: the folder selected in the list, else the folder shown, else none. A matter's own
  * folder shown is none, as its top level takes no documents (the native window's Browser.TargetFolder).
  */
-export function targetOf(shown: Shown, selected: S['FolderView'] | null, folder: S['FolderView'] | undefined): S['FolderView'] | null {
-  if (selected) return selected
+export function targetOf(shown: Shown, selected: Selected | null, folder: S['FolderView'] | undefined): S['FolderView'] | null {
+  if (selected?.kind === 'folder') return selected.folder
   return shown.kind === 'folder' && folder !== undefined && folder.id === folderIdOf(shown) ? folder : null
 }
 

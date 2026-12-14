@@ -22,9 +22,15 @@ export const SCOPE_NAMES = {
 /** Only folders and documents can be searched within a place (the helper's SearchScopes.TakesWithin) */
 export const takesWithin = (scope: SearchScope) => scope === 'folders' || scope === 'documents'
 
-/** What the middle shows: a place of the left pane's, or what was searched, within a folder when `within` is given */
-// Checked Out to Me is a place only when PlacesNav draws documents, which the Save page doesn't
-export type Shown = Exclude<NavPlace, { kind: 'checkedOut' }> | { kind: 'search'; scope: SearchScope; words: string; within?: number }
+/**
+ * What the middle shows: a place of the left pane's (Checked Out to Me and Recent Documents only on the Open page, whose
+ * pane draws documents), what was searched, within a folder when `within` is given, or the document a doc # names (`ref`,
+ * as docReferenceOf gives it), which only the Open page's search box goes to
+ */
+export type Shown = NavPlace | { kind: 'search'; scope: SearchScope; words: string; within?: number } | { kind: 'jump'; ref: string }
+
+/** What is selected in the list: a folder, or a document where documents can be chosen (the Open page's) */
+export type Selected = { kind: 'folder'; folder: S['FolderView'] } | { kind: 'document'; document: S['DocumentView'] }
 
 /** The folder `/v1/folders/{id}` opens for what is shown: a matter's own, or a folder; none for a list */
 export const folderIdOf = (shown: Shown): number | undefined => (shown.kind === 'matter' || shown.kind === 'folder' ? shown.id : undefined)
@@ -41,12 +47,13 @@ function parentOf(folder: S['FolderView'] | undefined): Shown | null {
 export const sameShown = (a: Shown, b: Shown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
- * Where the Save page is, with Back, Forward and Up: a history kept in memory, as the native window's Browser keeps its,
- * and the folder selected in the list, which going anywhere forgets. `folder` is the shown folder's view, once known.
+ * Where the Save or Open page is, with Back, Forward and Up: a history kept in memory, as the native window's Browser
+ * keeps its, and what is selected in the list, which going anywhere forgets. `folder` is the shown folder's view, once
+ * known.
  */
 export function useBrowse(start: Shown) {
   const [history, setHistory] = useState({ at: 0, places: [start] })
-  const [selected, setSelected] = useState<S['FolderView'] | null>(null)
+  const [selected, setSelected] = useState<Selected | null>(null)
   const shown = history.places[history.at]!
   const id = folderIdOf(shown)
   const answer = useFolder(id).data

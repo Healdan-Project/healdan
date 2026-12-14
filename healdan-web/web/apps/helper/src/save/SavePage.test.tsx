@@ -442,6 +442,45 @@ describe('Save to Healdan', () => {
     expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
   })
 
+  it('on the Save page, choosing Recent ▸ Clients switches the search to Clients', async () => {
+    draw()
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    const scope = screen.getByRole('combobox', { name: 'Search In' }) as HTMLSelectElement
+    expect(scope.value).toBe('matters')
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Navigation' })).getByRole('button', { name: 'Clients' }))
+    await screen.findByRole('heading', { level: 1, name: 'Recent Clients' })
+    expect(scope.value).toBe('clients')
+    expect(screen.getByRole('searchbox', { name: 'Search' }).getAttribute('placeholder')).toBe('Search clients')
+  })
+
+  it('on the Save page, Enter in Name presses Save when it is on, and does nothing when it is off', async () => {
+    const { send } = draw()
+    await selectDrafts()
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    // Off: Document Type is required and empty
+    await userEvent.type(name, '{Enter}')
+    expect(send).not.toHaveBeenCalled()
+    expect(within(foot()).getByText('Fill in Document Type.')).toBeTruthy()
+
+    fireEvent.change(screen.getByRole('combobox', { name: /Document Type/ }), { target: { value: 'Correspondence' } })
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    // A list keeps Enter for itself
+    screen.getByRole('combobox', { name: 'File Format' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(send).not.toHaveBeenCalled()
+    await userEvent.type(name, '{Enter}')
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence' } }]])
+  })
+
+  it("says who holds a held document in a folder's list", async () => {
+    const held: S['DocumentView'] = { ...letter, docNumber: 13, reference: '13', name: 'Lease heads.docx', hold: { kind: 'checkout', by: { id: 2, name: 'Jane Smith' }, since: null, device: null, heldOn: null } }
+    draw({}, { 'GET /v1/folders/111/children': page([drafts, letter, held]) })
+    await openDocuments()
+    const document = await row(/Lease heads/)
+    expect(within(document).getByText('Checked out to Jane Smith')).toBeTruthy()
+    expect(document.getAttribute('aria-disabled')).toBe('true')
+  })
+
   it("opens a place from the keyboard, the focus following into the new place's list", async () => {
     draw()
     const inGrid = async () => (await contents()).contains(document.activeElement)

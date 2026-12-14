@@ -9,7 +9,7 @@ import { installCommonTestSetup } from '../../../../packages/ui/src/test/common'
 installCommonTestSetup()
 
 beforeEach(() => {
-  // The Save page ends its session with a plain fetch (save/session.ts), which never leaves a test: a test reads its calls
+  // A page ends its session with a plain fetch (session.ts), which never leaves a test: a test reads its calls
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
 })
 
