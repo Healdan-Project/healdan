@@ -461,11 +461,11 @@ Save, stays native.
   - once the page has said `ready`, the web view stays on its page (`MayNavigateOnceReady`), but for its own
     anchors: a reload, or another page, would end the page's session as it left (`pagehide`) and bring it back
     signed out.
-  - a message counts only while the web view's main frame is on its own page (`OnPage`), checked
-    against the main frame's address as WebKit has it at that moment (`MacPlatform.WebViewAddress`).
-    `NativeWebView.Source` follows only finished loads, and the page says `ready` while it's still loading: that was
-    read from the package's code (it reports a load only once it's finished), and the trial confirms it.
-  - A window takes messages from its own page's path only: an Open window ignores one from `/helper/save`.
+  - a message counts only while the web view's main frame is on its own page (`OnPage`), checked against the main
+    frame's address as WebKit has it at that moment (`MacPlatform.WebViewAddress`), so an Open window ignores one from
+    `/helper/save`. `NativeWebView.Source` follows only finished loads, and the page says `ready` while it's still
+    loading: that was read from the package's code (it reports a load only once it's finished), and the trial
+    confirms it.
   - `SavePage` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
     `save` it refuses, or an `open` `OpenPage` refuses, gives way to the native window (`GivesWay`), with
     `<Name> page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
@@ -960,8 +960,8 @@ A Debug helper with its files elsewhere reaches only part of this (found in the 
   refuses one from another server than its own (`bad-origin` in the log), so the add-in from a real server doesn't
   pair with a helper signed in to `http://localhost`.
 
-The items below marked *(packaged app)* need the packaged app (the item that builds it is the last of the Save page's
-items), against a test server with HTTPS that has the pages. Then, in order, the Save page's:
+The items and parts below marked *(packaged app)* need the packaged app (the item that builds it is the last of the
+Save page's items), against a test server with HTTPS that has the pages. The Save page's items come first, in order:
 
 - [ ] **The Save page opens.** In LibreOffice, **Save to Healdan**. A window titled Save to Healdan shows the page, signed
   in, with no sign-in page. The log says `Save to Healdan window shown`, then `Save page ready in <n> ms`.
@@ -1017,19 +1017,20 @@ items), against a test server with HTTPS that has the pages. Then, in order, the
 
 - [ ] **The page opens** on Recent, Documents, with the search on Documents. The log says `Open page ready in <n> ms`.
 - [ ] **The jump.** `#n` and Enter shows that document alone, selected; `#n v2` selects that version in Versions.
-- [ ] **Enter and double-click** on a document open it; on a folder, a matter or a client they go into it. Recent,
-  Clients searches clients.
+- [ ] **Enter and double-click** on a document open it; on a folder, a matter or a client they go into it. Choosing
+  Recent › Clients switches the search to Clients.
 - [ ] **Each read-only case.** An older version ("Older version: opens read-only"), a document you may not edit, a PDF
   with CoffeePDF's Healdan switch off (it opens read-only in the default app, with the note) and on (it edits), and a
   file for the default app ("Only office documents can be edited from here: this one opens read-only."). The box is
-  ticked and greyed, and Open opens it read-only.
+  ticked and greyed, and Open opens it read-only. Close the Open window and open it again after turning CoffeePDF's
+  switch on or off: the page has the list of what opens for editing (`editable`) from when its window opened.
 - [ ] **A document held on another computer** opens the Checked Out on Another Computer window, as the native window's
   choice does.
 - [ ] **Open from Local Computer…** shows from an app, and closes the page for the app's own Open box; from the menu it
   isn't there.
 
-**Properties** (from LibreOffice, then from Word *(packaged app)*). On a Debug helper Properties offers to file the
-document as new, so the checks below need the packaged app:
+**Properties** *(packaged app)* (from LibreOffice, then from Word). On a Debug helper Properties offers to file the
+document as new, so every check below needs the packaged app:
 
 - [ ] **The page opens** at 440 × 600 for the document, with `Properties page ready in <n> ms` in the log.
 - [ ] **A change is saved** and shows in the app's title or footer as before; the log says what the route answered.
@@ -1046,6 +1047,9 @@ document as new, so the checks below need the packaged app:
   app, whose not-found page never says `ready`. Either way the page shows for up to 5 seconds, then the native window
   opens.
 - [ ] **`"serverPages": false`** gives every native window, with no handover in the log.
+- [ ] **Dates follow the Mac's region,** not only its language: with the region set to the United Kingdom and the
+  language to English (US) in System Settings › General › Language & Region, the Open page's Edited column and Date
+  Filed, and a filed email's Sent on the Properties page, read in the UK's order ("12 Oct 2026"), as the user manual says.
 - [ ] **The keyboard, dark mode, memory, a revoked token and the session's end,** as the Save page's trial judged
   them, for Open and Properties too.
 
