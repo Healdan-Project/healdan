@@ -236,6 +236,29 @@ public sealed class HelperPageBridgeTests
         Assert.False(HelperPageBridge.OnPage(new Uri("http://localhost:9090/helper/save"), local, Page));
     }
 
+    [Fact]
+    public void AServerUnderABasePathHasItsPageUnderIt()
+    {
+        var server = new Uri("https://healdan.test/base/");
+        var underBase = new Uri("https://healdan.test/base/helper/save");
+        var atRoot = new Uri("https://healdan.test/helper/save");
+
+        Assert.True(HelperPageBridge.OnPage(underBase, server, Page));
+        Assert.True(HelperPageBridge.MayNavigate(underBase, server, Page));
+        Assert.True(HelperPageBridge.Landed(true, underBase, server, Page));
+        Assert.IsType<HelperPageBridge.Ready>(HelperPageBridge.Read("""{"type":"ready","version":1}""", underBase, server, Page));
+
+        Assert.False(HelperPageBridge.OnPage(atRoot, server, Page));
+        Assert.False(HelperPageBridge.MayNavigate(atRoot, server, Page));
+        Assert.False(HelperPageBridge.Landed(true, atRoot, server, Page));
+        Assert.Null(HelperPageBridge.Read("""{"type":"ready","version":1}""", atRoot, server, Page));
+
+        var handover = HelperPageBridge.HandoverAddress(server, "c", Page);
+        Assert.Equal("https://healdan.test/base/api/v1/auth/handover/c?to=%2Fhelper%2Fsave", handover.AbsoluteUri);
+        Assert.True(HelperPageBridge.MayNavigate(handover, server, Page));
+        Assert.False(HelperPageBridge.MayNavigate(new Uri("https://healdan.test/api/v1/auth/handover/c?to=%2Fhelper%2Fsave"), server, Page));
+    }
+
     [Theory]
     [InlineData("https://healdan.test/helper/save", true)]
     [InlineData("https://healdan.test:443/helper/save/", true)]
