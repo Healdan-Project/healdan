@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { ApiError } from '@healdan/api'
+import { DocumentProperties, isEditable, messageFor, PropertiesForm, useDocument, useProperties } from '@healdan/shell'
+import type { components } from '@healdan/api'
+import { Button, DialogButtons, fileIcon, formatSize, Icon, Notice } from '@healdan/ui'
+import { connectBridge, propertiesRequest, type Bridge, type PropertiesRequest } from '../bridge'
+import { entersSave } from '../enter'
+import { problemLookup, t } from '../strings'
+import { usePage, type Answer } from '../usePage'
+import styles from './properties.module.css'
+
+type S = components['schemas']
+
+/** What a document that is no document says: the shared catalogue's not-found problem, as a gone one does */
+const NOT_FOUND = new ApiError(404, 'not-found', '', null)
+
+let pageBridge: Bridge<PropertiesRequest> | undefined
+
+/** The page's bridge to the helper, connected once per page load, at the first draw */
+function connected(): Bridge<PropertiesRequest> {
+  pageBridge ??= connectBridge(propertiesRequest)
+  return pageBridge
+}
+
+/**
+ * Properties, which the helper opens at /helper/properties for the document the office app has open (the helper pages'
+ * spec, section 5): the page waits for the helper's request, then draws the document's properties as the User app's
+ * Edit Properties form does, and saves through the API itself. The window's title is the helper's.
+ */
+export function PropertiesPage({ bridge }: { bridge?: Bridge<PropertiesRequest> }) {
+  const [helper] = useState(() => bridge ?? connected())
+  const { request, answer } = usePage(helper)
+  if (!request) return <p className={styles.propertiesNote}>{t('common.loading')}</p>
+  return <PropertiesWindow docNumber={request.docNumber} answer={answer} />
+}
+
+/** A page that can only be closed: what is wrong, and Close */
+function Unreadable({ message, answer }: { message: string; answer: Answer }) {
+  return (
+    <div className={styles.propertiesPage}>
+      <main className={styles.propertiesBody}>
+        <Notice>{message}</Notice>
+      </main>
+      <footer className={styles.propertiesFoot}>
+        <DialogButtons>
+          <Button variant="default" onPress={() => answer({ type: 'cancel' })}>
+            {t('helper.properties.close')}
+          </Button>
+        </DialogButtons>
+      </footer>
+    </div>
+  )
+}
+
+function PropertiesWindow({ docNumber, answer }: { docNumber: number; answer: Answer }) {
+  // 0 is no document (the plain-browser path's bad number): nothing is asked for it
+  const document = useDocument(docNumber > 0 ? docNumber : undefined)
+  if (docNumber <= 0) return <Unreadable message={messageFor(NOT_FOUND, problemLookup)} answer={answer} />
+  if (document.data) return <DocumentWindow document={document.data} answer={answer} />
+  if (document.isError) return <Unreadable message={messageFor(document.error, problemLookup)} answer={answer} />
+  return <p className={styles.propertiesNote}>{t('common.loading')}</p>
+}
+
+function DocumentWindow({ document, answer }: { document: S['DocumentView']; answer: Answer }) {
+  const properties = useProperties(document.docNumber)
+  const [problem, setProblem] = useState<string | null>(null)
+  // PropertiesForm closes after a save that worked, which must not answer again
+  const saved = useRef(false)
+  const cancel = () => {
+    if (!saved.current) answer({ type: 'cancel' })
+  }
+  const fields = properties.data?.items
+  const editable = fields?.some(isEditable) === true
+
+  // Enter in a one-line field presses Save when it is on, once, and never as the end of a composition (enter.ts); the
+  // form's own Enter, which a disabled Save would stop, is taken here so a held key can't send it twice
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (entersSave(event)) {
+      event.preventDefault()
+      const button = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]')
+      if (button && !button.disabled) button.click()
+    } else if (event.key === 'Enter' && event.repeat && event.target instanceof HTMLInputElement) {
+      event.preventDefault()
+    }
+  }
+
+  return (
+    <div className={styles.propertiesPage}>
+      <header className={styles.propertiesHeader}>
+        <Icon {...fileIcon(document.name)} size={32} />
+        <div className={styles.propertiesTitle}>
+          <h1 className={styles.propertiesName}>{document.name}</h1>
+          <p className={styles.propertiesMeta}>{t('helper.properties.meta', { n: document.docNumber, version: document.version, size: formatSize(document.size) })}</p>
+        </div>
+      </header>
+      {/* The form scrolls on its own below the header, and its buttons keep to the foot of what scrolls */}
+      <main className={styles.propertiesBody} onKeyDown={onKeyDown}>
+        {fields === undefined ? (
+          <p className={styles.propertiesNote}>{properties.isError ? t('details.propertiesUnavailable') : t('common.loading')}</p>
+        ) : editable ? (
+          <PropertiesForm
+            document={document}
+            fields={fields}
+            onClose={cancel}
+            onSaved={() => {
+              saved.current = true
+              answer({ type: 'saved' })
+            }}
+            inDialog
+            submitWhenChanged
+            onProblem={(next) => setProblem(next === null ? null : next.marksFields ? t('helper.properties.refused') : next.message)}
+            foot={problem === null ? undefined : <Notice>{problem}</Notice>}
+          />
+        ) : (
+          <DocumentProperties document={document} fields={fields} />
+        )}
+      </main>
+      {!editable && (
+        <footer className={styles.propertiesFoot}>
+          {fields !== undefined && <Notice tone="info" className={styles.propertiesLine}>{t('helper.properties.cantChange')}</Notice>}
+          <DialogButtons>
+            <Button variant="default" onPress={cancel}>
+              {t('helper.properties.close')}
+            </Button>
+          </DialogButtons>
+        </footer>
+      )}
+    </div>
+  )
+}

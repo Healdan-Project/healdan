@@ -18,15 +18,14 @@ export function start(root: HTMLElement, secure = window.isSecureContext, path =
   const page = secure ? pageOf(path) : null
   const saveBridge = page === 'save' ? connectBridge(saveRequest) : undefined
   const openBridge = page === 'open' ? connectBridge(openRequest) : undefined
-  // The Properties page takes its bridge from here when Task 11 draws it
-  if (page === 'properties') connectBridge(propertiesRequest)
+  const propertiesBridge = page === 'properties' ? connectBridge(propertiesRequest) : undefined
   return startApp(root, {
     secure,
     prepare: () => {
       const signedOut = createSignedOut()
       const queryClient = createQueryClient()
       const api = createApi({ onSignedOut: signedOut.mark })
-      return { api, app: () => <App api={api} queryClient={queryClient} signedOut={signedOut} path={path} saveBridge={saveBridge} openBridge={openBridge} /> }
+      return { api, app: () => <App api={api} queryClient={queryClient} signedOut={signedOut} path={path} saveBridge={saveBridge} openBridge={openBridge} propertiesBridge={propertiesBridge} /> }
     },
   })
 }

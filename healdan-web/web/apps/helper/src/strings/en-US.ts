@@ -101,6 +101,11 @@ export const helperEnUS = {
   'helper.open.cantOpen': "You can't open this document here",
   'helper.open.pdfNote': "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.",
   'helper.open.officeNote': 'Only office documents can be edited from here: this one opens read-only.',
+  // The Properties page (the helper pages' spec, section 5): the header's line, the foot's, and the native window's note
+  'helper.properties.meta': '#{n} · v{version} · {size}',
+  'helper.properties.refused': "Healdan didn't take some of the values: see the fields marked.",
+  'helper.properties.cantChange': "These properties can't be changed now: you may not edit this document, or it's checked out to someone else.",
+  'helper.properties.close': 'Close',
 } as const satisfies Record<`helper.${string}`, string>
 
 export const helperPlurals = {} as const satisfies Record<`helper.${string}`, PluralForms>

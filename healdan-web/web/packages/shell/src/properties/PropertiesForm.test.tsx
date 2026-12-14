@@ -9,7 +9,7 @@ import { ApiError, type components } from '@healdan/api'
 import { fakeApiOf, type Routes } from '../../../api/src/test/fakeApi'
 import { createSignedOut } from '../signedOut'
 import { ServicesProvider } from '../services'
-import { PropertiesForm } from './PropertiesForm'
+import { PropertiesForm, type PropertiesFormProps } from './PropertiesForm'
 
 type S = components['schemas']
 type Field = S['ProfileField']
@@ -24,13 +24,13 @@ const fields: Field[] = [
 ]
 const document = { docNumber: 10377 } as S['DocumentView']
 
-function draw(routes: Routes, props: { onSaved?: () => void; submitWhenChanged?: boolean } = {}) {
+function draw(routes: Routes, props: Partial<PropertiesFormProps> = {}, shown: Field[] = fields) {
   const api = fakeApiOf(routes)
   const onClose = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ServicesProvider api={api} signedOut={createSignedOut()}>
-        <PropertiesForm document={document} fields={fields} onClose={onClose} {...props} />
+        <PropertiesForm document={document} fields={shown} onClose={onClose} {...props} />
       </ServicesProvider>
     </QueryClientProvider>,
   )
@@ -72,5 +72,43 @@ describe('PropertiesForm', () => {
     await userEvent.click(save)
     expect(api.callsTo(patch)).toHaveLength(1)
     release({ items: fields })
+  })
+  it('with submitWhenChanged, Save stays off while a required field has no value, though another changed', async () => {
+    const required = [field({ name: 'author', label: 'Author', type: 'string', value: 'Ann' }), field({ name: 'title', label: 'Title', type: 'string', required: true })]
+    draw({ [patch]: { items: required } }, { submitWhenChanged: true }, required)
+    const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'x')
+    expect(save.disabled).toBe(true)
+    await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), 'Plan')
+    expect(save.disabled).toBe(false)
+    await userEvent.clear(screen.getByRole('textbox', { name: /Title/ }))
+    expect(save.disabled).toBe(true)
+  })
+
+  it('with onProblem, a refusal goes to it and not to a toast; a field it marks is said so', async () => {
+    const refused = new ApiError(422, 'validation', 'No.', { status: 422, code: 'validation', detail: 'No.', fields: [{ field: 'author', code: 'too-long' }] })
+    const onProblem = vi.fn()
+    draw({ [patch]: refused }, { onProblem })
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onProblem).toHaveBeenLastCalledWith({ message: 'That is too long.', marksFields: true }))
+    expect(onProblem.mock.calls[0]).toEqual([null])
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('with onProblem, a refusal that marks no field gives the catalogue message', async () => {
+    const held = new ApiError(409, 'conflict', 'Held.', null)
+    const onProblem = vi.fn()
+    draw({ [patch]: held }, { onProblem })
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onProblem).toHaveBeenCalledTimes(2))
+    expect(onProblem.mock.calls[1]![0]).toMatchObject({ marksFields: false })
+  })
+
+  it('a foot is drawn beside the buttons of a dialog', () => {
+    draw({}, { inDialog: true, foot: <p>Nothing doing</p> })
+    expect(screen.getByText('Nothing doing')).toBeTruthy()
   })
 })

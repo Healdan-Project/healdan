@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { apiPath, type components } from '@healdan/api'
 import { t, toast } from '@healdan/ui'
 import { fieldErrors, messageFor } from '../frame/errors'
@@ -24,6 +24,13 @@ export interface PropertiesFormProps {
   inDialog?: boolean
   /** Save is off until a value differs from what the form opened with (`FieldsForm`) */
   submitWhenChanged?: boolean
+  /** Drawn beside the buttons of a dialog (`FieldsForm`) */
+  foot?: ReactNode
+  /**
+   * Where a refusal goes in place of a toast: null as a save begins, then what the person is told and whether the form
+   * marked a field of its own (a 422), so the page can say to look at the fields
+   */
+  onProblem?: (problem: { message: string; marksFields: boolean } | null) => void
 }
 
 /**
@@ -31,7 +38,7 @@ export interface PropertiesFormProps {
  * and a 422 marks each field. By keyboard (spec 10.5), the form takes the focus in its first field when it opens, since the
  * Edit Properties that opened it goes grey, and Esc cancels it. The Properties tab names it (DetailsPanel).
  */
-export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged }: PropertiesFormProps) {
+export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged, foot, onProblem }: PropertiesFormProps) {
   const api = useApi()
   const queryClient = useQueryClient()
   const form = useRef<HTMLDivElement>(null)
@@ -42,6 +49,7 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
 
   async function save(values: Record<string, S['PropertyValue']>): Promise<Map<string, string> | void> {
     if (Object.keys(values).length === 0) return onClose()
+    onProblem?.(null)
     try {
       const saved = await api.send<{ items: Field[] }>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
       queryClient.setQueryData(shellKeys.properties(document.docNumber), saved)
@@ -51,7 +59,10 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
       const marked = fieldErrors(error)
       // A refusal that marks no field of the form (a hold, a permission) is a message of its own
       const names = new Set(fields.filter(isEditable).map((field) => field.name))
-      if (![...marked.keys()].some((name) => names.has(name))) toast([...marked.values()][0] ?? messageFor(error))
+      const marksFields = [...marked.keys()].some((name) => names.has(name))
+      const message = [...marked.values()][0] ?? messageFor(error)
+      if (onProblem) onProblem({ message, marksFields })
+      else if (!marksFields) toast(message)
       return marked
     }
   }
@@ -68,7 +79,7 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
         }
       }}
     >
-      <FieldsForm fields={fields} matter={document.matter} submitLabel={t('details.save')} onSubmit={save} onCancel={onClose} inDialog={inDialog} submitWhenChanged={submitWhenChanged} />
+      <FieldsForm fields={fields} matter={document.matter} submitLabel={t('details.save')} onSubmit={save} onCancel={onClose} inDialog={inDialog} submitWhenChanged={submitWhenChanged} foot={foot} />
     </div>
   )
 }
