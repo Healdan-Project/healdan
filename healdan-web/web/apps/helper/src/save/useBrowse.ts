@@ -23,13 +23,14 @@ export const SCOPE_NAMES = {
 export const takesWithin = (scope: SearchScope) => scope === 'folders' || scope === 'documents'
 
 /** What the middle shows: a place of the left pane's, or what was searched, within a folder when `within` is given */
-export type Shown = NavPlace | { kind: 'search'; scope: SearchScope; words: string; within?: number }
+// Checked Out to Me is a place only when PlacesNav draws documents, which the Save page doesn't
+export type Shown = Exclude<NavPlace, { kind: 'checkedOut' }> | { kind: 'search'; scope: SearchScope; words: string; within?: number }
 
 /** The folder `/v1/folders/{id}` opens for what is shown: a matter's own, or a folder; none for a list */
 export const folderIdOf = (shown: Shown): number | undefined => (shown.kind === 'matter' || shown.kind === 'folder' ? shown.id : undefined)
 
 /** The place above a folder: its parent folder, or the matter for a matter's first folder; none above a matter */
-function parentOf(folder: S['FolderView'] | undefined): NavPlace | null {
+function parentOf(folder: S['FolderView'] | undefined): Shown | null {
   const step = folder?.path[folder.path.length - 2]
   if (!folder || !step || step.kind === 'store') return null
   if (step.kind === 'matter') return { kind: 'matter', id: step.id, name: folder.matter?.display ?? step.name }
