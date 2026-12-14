@@ -37,6 +37,8 @@ const row = async (name: RegExp | string) => within(await contents()).findByRole
 const openButton = () => screen.getByRole('button', { name: 'Open' })
 const isOff = (button: HTMLElement) => button.getAttribute('disabled') !== null
 const readOnly = () => screen.getByRole('checkbox', { name: 'Open Read-Only' }) as HTMLInputElement
+/** Open Read-Only greyed, as the page has decided it: still in the Tab order, and described by the line that says why */
+const isGreyed = () => readOnly().getAttribute('aria-disabled') === 'true'
 const details = () => screen.getByRole('complementary', { name: 'Details' })
 const pane = () => screen.getByRole('navigation', { name: 'Navigation' })
 const search = () => screen.getByRole('searchbox', { name: 'Search' })
@@ -149,7 +151,7 @@ describe('Open from Healdan', () => {
     const picked = await within(details()).findByRole('button', { pressed: true })
     expect(picked.textContent).toMatch(/^Version 1/)
     expect(readOnly().checked).toBe(true)
-    expect(readOnly().disabled).toBe(true)
+    expect(isGreyed()).toBe(true)
     expect(within(details()).getByText('Older version: opens read-only')).toBeTruthy()
     // A double-click on the row opens what the Open button would
     fireEvent.doubleClick(await row(/Engagement letter/))
@@ -300,17 +302,17 @@ describe('Open from Healdan', () => {
     const { send } = draw({}, { 'GET /v1/documents/recent': page([locked, letter]), 'GET /v1/documents/10377': locked })
     // Otherwise the box is the person's, and stays as they left it from one document to the next
     await choose(/Letter to Jane Smith/)
-    expect(readOnly().disabled).toBe(false)
+    expect(isGreyed()).toBe(false)
     await userEvent.click(readOnly())
     expect(readOnly().checked).toBe(true)
 
     await choose(/Engagement letter/)
-    await waitFor(() => expect(readOnly().disabled).toBe(true))
+    await waitFor(() => expect(isGreyed()).toBe(true))
     expect(readOnly().checked).toBe(true)
     expect(within(details()).getByText("Opens read-only: you can't edit this document")).toBeTruthy()
 
     await choose(/Letter to Jane Smith/)
-    await waitFor(() => expect(readOnly().disabled).toBe(false))
+    await waitFor(() => expect(isGreyed()).toBe(false))
     expect(readOnly().checked).toBe(true)
     await userEvent.click(readOnly())
     expect(within(details()).queryByText("Opens read-only: you can't edit this document")).toBeNull()
@@ -321,13 +323,52 @@ describe('Open from Healdan', () => {
     expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: true }]])
   })
 
+  it('greys Open Read-Only without taking it out of the Tab order, and gives it the line that says why as its description', async () => {
+    const locked = { ...engagement, canEdit: false }
+    draw({}, { 'GET /v1/documents/recent': page([locked, minutes, letter]), 'GET /v1/documents/10377': locked })
+    const why = (text: string) => within(details()).getByText(text).id
+    await choose(/Engagement letter/)
+    await waitFor(() => expect(isGreyed()).toBe(true))
+    expect(readOnly().disabled).toBe(false)
+    expect(readOnly().tabIndex).toBe(0)
+    expect(readOnly().getAttribute('aria-describedby')).toBe(why("Opens read-only: you can't edit this document"))
+    // It stays as the page decided
+    await userEvent.click(readOnly())
+    expect(readOnly().checked).toBe(true)
+
+    // A PDF's note under the thumbnail, for a file the Mac's default app opens
+    await choose(/Board minutes/)
+    await waitFor(() => expect(readOnly().getAttribute('aria-describedby')).toBe(why("PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.")))
+
+    // The person's own box has no such line
+    await choose(/Letter to Jane Smith/)
+    await waitFor(() => expect(isGreyed()).toBe(false))
+    expect(readOnly().getAttribute('aria-describedby')).toBeNull()
+  })
+
+  it('the arrow keys choose the document they move to, so Enter and Open act on the one the details show', async () => {
+    for (const act of [() => userEvent.keyboard('{Enter}'), () => userEvent.click(openButton())]) {
+      const { send } = draw()
+      await choose(/Engagement letter/)
+      ;(await row(/Engagement letter/)).focus()
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+      const chosen = await row(/Letter to Jane Smith/)
+      expect(document.activeElement).toBe(chosen)
+      expect(chosen.getAttribute('aria-selected')).toBe('true')
+      expect(await within(details()).findByRole('heading', { name: 'Letter to Jane Smith.odt' })).toBeTruthy()
+      await act()
+      expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: letter.docNumber, version: null, readOnly: false }]])
+      cleanup()
+    }
+  })
+
   it('picking an older version ticks and greys Open Read-Only, says so, and sends that version', async () => {
     const { send } = draw()
     await choose(/Engagement letter/)
     await userEvent.click(versionsTab())
     await userEvent.click(await within(details()).findByRole('button', { name: /^Version 1/ }))
     expect(readOnly().checked).toBe(true)
-    expect(readOnly().disabled).toBe(true)
+    expect(isGreyed()).toBe(true)
     expect(within(details()).getByText('Older version: opens read-only')).toBeTruthy()
     expect(within(details()).getByText('#10377 · v1.0 · 47 KB')).toBeTruthy()
 
@@ -347,13 +388,13 @@ describe('Open from Healdan', () => {
     await choose(/Board minutes/)
     expect(within(details()).getByText(note)).toBeTruthy()
     expect(readOnly().checked).toBe(true)
-    expect(readOnly().disabled).toBe(true)
+    expect(isGreyed()).toBe(true)
     cleanup()
 
     draw({ editable: [...REQUEST.editable, '.pdf'] })
     await choose(/Board minutes/)
     expect(within(details()).queryByText(note)).toBeNull()
-    expect(readOnly().disabled).toBe(false)
+    expect(isGreyed()).toBe(false)
   })
 
   it('says a document that is no office document opens read-only', async () => {

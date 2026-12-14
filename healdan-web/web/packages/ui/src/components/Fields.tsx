@@ -154,16 +154,22 @@ export interface CheckFieldProps extends FieldProps {
   onChange: (checked: boolean) => void
   /** A line under the box that says more of it, which a screen reader reads after its name, as a text field's does */
   description?: string
-  /** Greyed, and stays as it is: an answer something else has given, such as the helper's Open Read-Only for an older version */
+  /**
+   * Greyed, and stays as it is: an answer something else has given, such as the helper's Open Read-Only for an older
+   * version. It stays in the Tab order (`aria-disabled`, not `disabled`), so a person who tabs to it hears it's
+   * unavailable, and why from `describedBy`.
+   */
   disabled?: boolean
+  /** The id of a line elsewhere on the page that says more of it, such as why it's greyed: read after its name, before `description` */
+  describedBy?: string
 }
 
 /** A yes or no. `required` marks it as one to answer: either answer is an answer, so it doesn't have to be ticked. */
-export function CheckField({ label, checked, onChange, description, required, error, disabled = false }: CheckFieldProps) {
+export function CheckField({ label, checked, onChange, description, required, error, disabled = false, describedBy: elsewhere }: CheckFieldProps) {
   const id = useId()
   const descriptionId = `${id}-description`
   const errorId = `${id}-error`
-  const describedBy = [description !== undefined ? descriptionId : undefined, error ? errorId : undefined].filter((one) => one !== undefined).join(' ')
+  const describedBy = [elsewhere, description !== undefined ? descriptionId : undefined, error ? errorId : undefined].filter((one) => one !== undefined).join(' ')
   return (
     <div className={styles.field}>
       <label className={styles.check} htmlFor={id}>
@@ -171,10 +177,14 @@ export function CheckField({ label, checked, onChange, description, required, er
           id={id}
           type="checkbox"
           checked={checked}
-          disabled={disabled}
+          aria-disabled={disabled ? true : undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          onChange={(event) => onChange(event.target.checked)}
+          // A click or Space on a greyed box changes nothing: React puts the box back as `checked` says (a click's
+          // preventDefault would leave it out of step)
+          onChange={(event) => {
+            if (!disabled) onChange(event.target.checked)
+          }}
         />
         <span>
           {label}

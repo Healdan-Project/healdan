@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
 import { PlacesNav, useDocument, useVersions } from '@healdan/shell'
 import { Button, CheckField, DialogButtons } from '@healdan/ui'
@@ -65,6 +65,8 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
   // The person's own Open Read-Only, kept from one document to the next; a document that must open read-only shows it ticked
   const [readOnlyChosen, setReadOnlyChosen] = useState(false)
   const why = document ? readOnlyWhy(document, picked?.fileVersion ?? null, request.editable) : null
+  // The details' line that says why, which describes the greyed box
+  const whyId = useId()
   const canOpen = document?.canOpen === true && !pickPending
 
   // Open, or a double-click or Enter on a document's row: the chosen one as its details and pick say, or any other as its
@@ -99,6 +101,7 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
             onPick={(one) => setPick({ docNumber, version: one.version })}
             opens={versionToSend(document, picked) ?? document.fileVersion}
             why={why}
+            whyId={whyId}
             editable={request.editable}
             tab={tab}
             onTab={setTab}
@@ -115,7 +118,13 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
           </Button>
         )}
         <span className={styles.openFootEnd}>
-          <CheckField label={t('helper.open.readOnly')} checked={why !== null || readOnlyChosen} disabled={why !== null} onChange={setReadOnlyChosen} />
+          <CheckField
+            label={t('helper.open.readOnly')}
+            checked={why !== null || readOnlyChosen}
+            disabled={why !== null}
+            describedBy={why !== null ? whyId : undefined}
+            onChange={setReadOnlyChosen}
+          />
           <DialogButtons>
             <Button onPress={() => answer({ type: 'cancel' })}>{t('helper.open.cancel')}</Button>
             <Button variant="default" isDisabled={!canOpen} onPress={() => row && open(row)}>

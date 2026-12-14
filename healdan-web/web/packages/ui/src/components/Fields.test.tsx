@@ -171,12 +171,22 @@ describe('Fields', () => {
     expect(described).toEqual(['Recommended.', 'It has to be answered.'])
   })
 
-  it('is greyed and stays as it is when it is disabled', async () => {
+  it('is greyed and stays as it is when it is disabled, still in the Tab order, and described by the line that says why', async () => {
     const onChange = vi.fn()
-    const { container } = render(<CheckField label="Open Read-Only" checked onChange={onChange} disabled />)
+    const { container } = render(
+      <>
+        <p id="why">Older version: opens read-only</p>
+        <CheckField label="Open Read-Only" checked onChange={onChange} disabled describedBy="why" />
+      </>,
+    )
     const box = screen.getByRole('checkbox', { name: 'Open Read-Only' }) as HTMLInputElement
-    expect(box.disabled).toBe(true)
+    expect(box.getAttribute('aria-disabled')).toBe('true')
+    expect(box.disabled).toBe(false)
+    expect(box.getAttribute('aria-describedby')).toBe('why')
+    await userEvent.tab()
+    expect(document.activeElement).toBe(box)
     await userEvent.click(box)
+    await userEvent.keyboard(' ')
     expect(onChange).not.toHaveBeenCalled()
     expect(box.checked).toBe(true)
     await expectNoAxeViolations(container)

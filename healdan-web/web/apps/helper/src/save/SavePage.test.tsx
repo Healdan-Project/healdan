@@ -502,6 +502,17 @@ describe('Save to Healdan', () => {
     expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence', subject: 'Lease' } }]])
   })
 
+  it('moves the focus with the arrow keys and leaves the selection, the folder Save saves into, as it was', async () => {
+    draw()
+    await openDocuments()
+    fireEvent.click(await row(/Drafts/))
+    ;(await row(/Drafts/)).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(await row(/Letter to Jane Smith/))
+    expect((await row(/Drafts/)).getAttribute('aria-selected')).toBe('true')
+    expect((await row(/Letter to Jane Smith/)).getAttribute('aria-selected')).toBeNull()
+  })
+
   it("says who holds a held document in a folder's list", async () => {
     const held: S['DocumentView'] = { ...letter, docNumber: 13, reference: '13', name: 'Lease heads.docx', hold: { kind: 'checkout', by: { id: 2, name: 'Jane Smith' }, since: null, device: null, heldOn: null } }
     draw({}, { 'GET /v1/folders/111/children': page([drafts, letter, held]) })

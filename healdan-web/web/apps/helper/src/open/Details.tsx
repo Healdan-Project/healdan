@@ -26,6 +26,8 @@ export interface DetailsProps {
   opens: string
   /** Why it opens read-only, whatever the box says */
   why: ReadOnlyWhy
+  /** The id the line that says why takes, which describes Open Read-Only */
+  whyId: string
   /** The extensions the helper opens for editing */
   editable: readonly string[]
   tab: DetailsTab
@@ -48,7 +50,7 @@ function lineOf(document: S['DocumentView'], why: ReadOnlyWhy): string | undefin
  * the version that opens and the size, and why it opens read-only; then Properties and Versions, where picking a row
  * picks the version that opens.
  */
-export function Details({ document, versions, picked, onPick, opens, why, editable, tab, onTab, context }: DetailsProps) {
+export function Details({ document, versions, picked, onPick, opens, why, whyId, editable, tab, onTab, context }: DetailsProps) {
   const properties = useProperties(document.docNumber)
   const line = lineOf(document, why)
   const items = versions.items
@@ -62,7 +64,7 @@ export function Details({ document, versions, picked, onPick, opens, why, editab
           <h2 className={styles.openName}>{document.name}</h2>
           <p className={styles.openMeta}>{t('helper.document.meta', { n: document.docNumber, version: opens, size: formatSize(document.size) })}</p>
           {line && (
-            <Notice tone="caution" className={styles.openWhy}>
+            <Notice tone="caution" className={styles.openWhy} id={why === 'older' || why === 'mayNotEdit' ? whyId : undefined}>
               {line}
             </Notice>
           )}
@@ -70,7 +72,9 @@ export function Details({ document, versions, picked, onPick, opens, why, editab
         <Star of={{ docNumber: document.docNumber }} />
         {/* The native window's note under the thumbnail, for a file the Mac's default app opens */}
         {opensReadOnly(document.name, editable) && (
-          <p className={styles.openKind}>{t(/\.pdf$/i.test(document.name) ? 'helper.open.pdfNote' : 'helper.open.officeNote')}</p>
+          <p className={styles.openKind} id={why === 'defaultApp' ? whyId : undefined}>
+            {t(/\.pdf$/i.test(document.name) ? 'helper.open.pdfNote' : 'helper.open.officeNote')}
+          </p>
         )}
       </div>
       <div className={styles.openTabs}>

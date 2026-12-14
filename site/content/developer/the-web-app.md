@@ -547,7 +547,9 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   `SelectField` a `description` too, drawn under the box (the Path-Style Addressing and Encrypt notes, New Matter's next
   free number and its "no templates" note), and `RadioChoices` a choice `disabled`, each `description` tied to its
   control by `aria-describedby`, with the error's id after it when both show, a `TextField`'s even when it comes after
-  the field first draws. `BackendDialog` holds its fields in a disabled `<fieldset>` while Test is on its way, as while it saves, so
+  the field first draws. `CheckField` also takes `describedBy`, the id of a line elsewhere on the page, read first, and
+  `disabled`, a box greyed with `aria-disabled` that stays in the Tab order and as `checked` says, as the helper's Open
+  Read-Only is when the Open page has decided, described by the details' line that says why. `BackendDialog` holds its fields in a disabled `<fieldset>` while Test is on its way, as while it saves, so
   what Test says is about the settings shown. A backend's page knows what keeps the backend (`stores`,
   `storesInTrash`, `inUse`), so its **Remove** opens, while anything does, a dialog that says what and how to free it,
   with only **Close**, and the question with **Remove** only when nothing does; the server's refusal still shows in

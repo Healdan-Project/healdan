@@ -56,7 +56,7 @@
 }
 
 /* A box that stays as it is, greyed with its words */
-.check:has(input:disabled) {
+.check:has(input[aria-disabled='true']) {
   color: var(--hd-text-muted);
 }
 

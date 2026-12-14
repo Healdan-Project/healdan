@@ -133,7 +133,8 @@ interface RowsProps extends ListKind {
 }
 
 /**
- * The list, a grid of rows: one Tab stop, the arrow keys move between rows, a click or Space selects a folder (or a
+ * The list, a grid of rows: one Tab stop, the arrow keys move between rows (and, where documents are selectable, select
+ * the row they move to, as the native Open window's list does), a click or Space selects a folder (or a
  * document, where documents are selectable), and a double-click or Enter opens a folder, matter or client, or a
  * selectable document (`onOpenDocument`; one press of Enter, as `pressesEnter` says). A greyed document does neither
  * (the helper's Save page spec, section 6.2). A held document says who holds it, under its title.
@@ -194,7 +195,12 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
     const element = event.currentTarget
     const next = event.key === 'ArrowDown' ? element.nextElementSibling : event.key === 'ArrowUp' ? element.previousElementSibling : undefined
     if (next !== undefined) {
-      if (next instanceof HTMLElement) next.focus()
+      if (!(next instanceof HTMLTableRowElement)) return event.preventDefault()
+      next.focus()
+      // The Open page's list chooses the row the arrows move to, as the native list does, so Enter and Open act on the
+      // document the details show; the Save page's keeps its selection, the folder it saves into
+      const moved = rows[next.sectionRowIndex]
+      if (documents === 'selectable' && moved) select(moved)
     } else if (event.key === 'Enter') {
       const place = placeOf(row)
       if (place) focus.follow(place)
