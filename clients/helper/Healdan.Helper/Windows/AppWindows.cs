@@ -38,7 +38,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     private readonly OpenWindows _open = new();
     private readonly Dictionary<string, Window> _single = [];
 
-    /// <summary>The kinds whose window is on its way (the Save page's handover): a request for one meanwhile is cancelled.</summary>
+    /// <summary>The kinds whose window is on its way (a page's handover): a request for one meanwhile is cancelled.</summary>
     private readonly HashSet<string> _starting = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CrashWindow> _crashShown = new(StringComparer.Ordinal);
     private Task<bool>? _signIn;
@@ -47,6 +47,21 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
 
     /// <summary>What showing a window asks of the system: macOS's Dock and focus, or, for the tests, nothing.</summary>
     internal WindowPlatform Platform { get; init; } = WindowPlatform.Mac;
+
+    /// <summary>Whether the helper's pages may open here: on macOS only (helper pages spec §6.4). Elsewhere the setting isn't read.</summary>
+    internal bool PagesHere { get; init; } = OperatingSystem.IsMacOS();
+
+    /// <summary>
+    /// Asks the server for a page's handover, or null for the native window: <see cref="HelperPageBridge.HandOverAsync"/>
+    /// unless a test sets it.
+    /// </summary>
+    internal Func<IHelperPage, HealdanApi, Task<Handover?>>? HandOver { get; init; }
+
+    /// <summary>
+    /// Makes a page's window, which is an <see cref="IPageWindow"/>: <see cref="HelperPageWindow"/> unless a test sets it,
+    /// as a web view needs WebKit and a display.
+    /// </summary>
+    internal Func<IHelperPage, HealdanApi, Handover, Window>? MakePageWindow { get; init; }
 
     /// <summary>The running helper, set once it's made (it needs these windows to be made first).</summary>
     public HelperSession? Session { get; set; }
@@ -122,69 +137,90 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             : Task.FromResult(WindowAnswers.NotReady("save-new")));
     }
 
+    /// <summary>UI thread: the Save page's window, or the native Save window with the same request (<see cref="PageOrNativeAsync"/>).</summary>
+    private Task<JsonObject> SaveNewAsync(SaveNewRequest request, HealdanApi api) =>
+        PageOrNativeAsync("save", new SavePage(request, paths), api, () => new SaveWindow(request, api, paths), w => w.Answer);
+
     /// <summary>
-    /// UI thread: the Save page's window (helper Save page spec §8.1) when the hidden <c>savePage</c> setting is on, on
-    /// macOS, and the server hands over a session; otherwise, or when the page gives way, its window fails or never
-    /// opens, the native Save window with the same request. Off macOS the setting isn't even read. A Save window already
-    /// open, or on its way, is brought up or cancelled as before, with no handover asked for.
+    /// UI thread: the path every helper page takes (helper pages spec §6.5; first the Save page's, helper Save page spec
+    /// §8.1). <paramref name="page"/>'s window opens when the hidden <c>serverPages</c> setting isn't off, on macOS
+    /// (<see cref="PagesHere"/>), and the server hands over a session; otherwise, or when the page gives way, its window
+    /// fails or never opens, the native window of the same kind (<paramref name="native"/>) with the same request. Off
+    /// macOS the setting isn't even read. A window of <paramref name="kind"/> already open, or on its way, is brought up or
+    /// cancelled as before, with no handover asked for.
     /// <para>From the handover's call to the page's window showing, and from a page window that gives way to the native
-    /// one showing, the Save is held in the open windows (<see cref="Hold"/>): links wait, as they do for a window, and the
-    /// focus and the Dock stay with the helper across the switch. While the handover is asked for, the Save is on its way
-    /// (<see cref="_starting"/>), so another Save meanwhile is cancelled, as it is once the window is up.</para>
+    /// one showing, the request is held in the open windows (<see cref="Hold"/>): links wait, as they do for a window, and
+    /// the focus and the Dock stay with the helper across the switch. While the handover is asked for, the kind is on its
+    /// way (<see cref="_starting"/>), so another request of that kind meanwhile is cancelled, as it is once the window is
+    /// up; another kind's isn't held back.</para>
     /// </summary>
-    private async Task<JsonObject> SaveNewAsync(SaveNewRequest request, HealdanApi api)
+    /// <param name="nativeAnswer">The route's answer from the native window, once it has closed.</param>
+    /// <param name="pageAnswered">Hears the page window's answer as the window closes, unless it's the fallback, as
+    /// <paramref name="nativeAnswer"/> hears the native window's: for what the helper does after the window (Open's
+    /// document).</param>
+    internal async Task<JsonObject> PageOrNativeAsync<T>(string kind, IHelperPage page, HealdanApi api,
+        Func<T> native, Func<T, JsonObject> nativeAnswer, Action<JsonObject>? pageAnswered = null) where T : Window
     {
         Func<bool>? waiting = null, switching = null;
         try
         {
-            if (OperatingSystem.IsMacOS() && SavePageBridge.Wanted(HelperSettings.Load(paths), macOS: true)
-                && !_single.ContainsKey("save") && !_starting.Contains("save"))
+            if (PagesHere && HelperPageBridge.Wanted(HelperSettings.Load(paths), macOS: true)
+                && !_single.ContainsKey(kind) && !_starting.Contains(kind))
             {
-                _starting.Add("save");
+                _starting.Add(kind);
                 waiting = Hold();
                 Handover? handover;
                 try
                 {
-                    handover = await SavePageBridge.HandOverAsync(api, log);
+                    handover = await (HandOver ?? ((p, a) => HelperPageBridge.HandOverAsync(a, p, log)))(page, api);
                 }
                 finally
                 {
-                    _starting.Remove("save");
+                    _starting.Remove(kind);
                 }
                 if (handover is not null)
                 {
-                    SavePageWindow? page = null;
+                    var makePageWindow = MakePageWindow ?? ((p, a, h) => new HelperPageWindow(p, a, h, log, OpenWebPage));
+                    IPageWindow? pageWindow = null;
                     var pageShown = false;
                     try
                     {
-                        var answer = await Answering("save", () => page = new SavePageWindow(request, api, paths, handover, log, OpenWebPage), w =>
+                        var answer = await Answering(kind, () =>
                             {
+                                var window = makePageWindow(page, api, handover);
+                                pageWindow = (IPageWindow)window;
+                                return window;
+                            }, w =>
+                            {
+                                var given = ((IPageWindow)w).Answer;
                                 // Held as the page's window closes, before the last window's steps would give the focus away
-                                if (SavePageBridge.IsFallback(w.Answer))
+                                if (HelperPageBridge.IsFallback(given))
                                     switching = Hold();
-                                return w.Answer;
+                                else
+                                    pageAnswered?.Invoke(given);
+                                return given;
                             },
                             shown: () =>
                             {
                                 pageShown = true;
                                 Release(ref waiting);
                             });
-                        if (!SavePageBridge.NativeWindowNext(answer, pageShown))
+                        if (!HelperPageBridge.NativeWindowNext(answer, pageShown))
                             return answer;
                         if (!pageShown)
                         {
-                            log.Warn("Save page not used: its window didn't open");
-                            page?.Abandon();
+                            log.Warn($"{page.Name} page not used: its window didn't open");
+                            pageWindow?.Abandon();
                         }
                     }
                     catch (Exception e)
                     {
-                        log.Warn($"Save page not used: its window failed ({e.GetType().Name}: {e.Message})");
-                        page?.Abandon();
+                        log.Warn($"{page.Name} page not used: its window failed ({e.GetType().Name}: {e.Message})");
+                        pageWindow?.Abandon();
                     }
                 }
             }
-            return await Answering("save", () => new SaveWindow(request, api, paths), w => w.Answer, shown: () =>
+            return await Answering(kind, native, nativeAnswer, shown: () =>
             {
                 Release(ref waiting);
                 Release(ref switching);
@@ -627,7 +663,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         {
             log.Error($"After the {window.Title} window closed", e);
         }
-        // Unless closing it held another on its way (the Save page giving way to the native window)
+        // Unless closing it held another on its way (a page giving way to its native window)
         if (last && _open.Count == 0)
         {
             Platform.GiveBackFocus();

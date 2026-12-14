@@ -414,13 +414,14 @@ of the native Save window. It's the default on macOS, and only there
 - **The setting** is `"serverPages": false` in `settings.json`, which gives the native window back; it's true unless
   set so, and has no place in the Settings window. The helper reads it at each Save, so a change needs no restart.
   With it off, or on Linux, nothing differs from the native window.
-- **The handover.** Unless the setting is off, `AppWindows.SaveNewAsync` asks the server for a one-time code with the
-  helper's token (`SavePageBridge.HandOverAsync`, see
+- **The handover.** Unless the setting is off, `AppWindows.PageOrNativeAsync`, the path each of the helper's pages
+  takes, asks the server for a one-time code with the helper's token (`HelperPageBridge.HandOverAsync`, see
   [Handing a Device's Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)), waiting 5 seconds at
   most. Any failure (an older server's `404`, a server that isn't there or doesn't answer, a refused token, a code an
   address can't carry) writes `Save page not used: <reason>` in the log, and the native window opens as before.
-- **The window** is `SavePageWindow`: the native window's title and size, holding one `NativeWebView` from the
-  `Avalonia.Controls.WebView` package, which is macOS's own WebKit. It loads
+- **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size (Save's
+  are the native window's), with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's
+  own WebKit. It loads
   `<server>/api/v1/auth/handover/<code>?to=/helper/save`, which signs the web view in as this device and lands on
   the page. The token never reaches the page, in an address, a message, a header or a script.
 - **The bridge** is text messages, each a JSON object with a `type`. The package injects `invokeCSharpAction` into
@@ -428,32 +429,33 @@ of the native Save window. It's the default on macOS, and only there
   page sends with it: `ready` once loaded, then one of `save`, `local` or
   `cancel`. On `ready` the helper logs `Save page ready in <n> ms` (from the window being made), and sends the
   request with `window.healdanHelper.receive(…)`, the message written as one JavaScript string literal by the
-  serialiser (`SavePageBridge.RequestScript`). The page's answer is the window's, once.
-- **The rules are `SavePageBridge`'s,** in `Healdan.Helper.Core`, so its tests cover them, and the window holds none:
-  - the web view loads only the server's own `/helper/` pages and the handover's address (`MayNavigate`). A web
-    link to another host is refused and opens in the usual browser (`OpensInBrowser`). Nothing on the server's own
-    host opens there, whatever its scheme or port, so a redirect can't hand the browser the handover's one-time
-    address, and anything else, such as `file:`, is refused too. A new window is refused, but for a web link to
-    another host, which opens in the browser too. A window opens the browser once at most
+  serialiser (`HelperPageBridge.RequestScript`). The page's answer is the window's, once.
+- **The rules are `HelperPageBridge`'s,** which every page shares, and `SavePage`'s, Save's own, in
+  `Healdan.Helper.Core`, so their tests cover them, and the window holds none:
+  - the web view loads only its own page, `/helper/save` on the server, and the handover's address
+    (`MayNavigate`). A web link to another host is refused and opens in the usual browser (`OpensInBrowser`).
+    Nothing on the server's own host opens there, whatever its scheme or port, so a redirect can't hand the browser
+    the handover's one-time address, and anything else, such as `file:`, is refused too. A new window is refused,
+    but for a web link to another host, which opens in the browser too. A window opens the browser once at most
     (`BrowserOpensPerWindow`), as WebKit can't tell a click from a script's load, a redirect or a frame's.
   - once the page has said `ready`, the web view stays on its page (`MayNavigateOnceReady`), but for its own
     anchors: a reload, or another page, would end the page's session as it left (`pagehide`) and bring it back
     signed out.
-  - a message counts only while the web view's main frame is on one of the `/helper/` pages (`OnPage`), checked
+  - a message counts only while the web view's main frame is on its own page (`OnPage`), checked
     against the main frame's address as WebKit has it at that moment (`MacPlatform.WebViewAddress`).
     `NativeWebView.Source` follows only finished loads, and the page says `ready` while it's still loading: that was
     read from the package's code (it reports a load only once it's finished), and the trial confirms it.
-  - `Read` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
+  - `SavePage` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
     `save` it refuses gives way to the native window (`GivesWay`), with
-    `Save page not used: the page's Save didn't pass the helper's checks` in the log and never the message itself: by
+    `Save page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
     then the page has given its one answer and ended its session, so its window would have nothing left working. Any
     other message it doesn't read is ignored. A refused load and a refused new window are logged once a window.
 - **The native window takes over,** with `Save page not used: <reason>` in the log, when the page hasn't said
-  `ready` within 5 seconds of the window being made, a load ends off the pages (the handover's `410` for a refused
+  `ready` within 5 seconds of the window being made, a load ends off the page (the handover's `410` for a refused
   code), the web view can't be made (Avalonia makes it only once the window shows, and throws nothing when it
   can't, so the log says so at the 5 seconds), or its WebKit process ends. The window then closes, answering `fallback`, and
   `AppWindows` opens the native window with the same request. It also opens when the page's window fails or never
-  opens (`SavePageBridge.NativeWindowNext`); one that never opened is abandoned, its timer stopped. The native window
+  opens (`HelperPageBridge.NativeWindowNext`); one that never opened is abandoned, its timer stopped. The native window
   starts from the app's original request, not from what was chosen on the page: a name typed there, and the folder,
   are lost. From the handover's call to the page's window showing, and across a switch to the native window, the
   Save is held among the open windows: links wait, another Save is cancelled, and the focus and the Dock stay with
@@ -465,7 +467,7 @@ of the native Save window. It's the default on macOS, and only there
   disk: the cookie goes with the window, and each window signs in afresh. The page ends its session itself after
   answering (`DELETE /v1/session`). A window that closes without the page's answer (its red button, a fallback)
   ends it first, with the same call run in the page and waited for, 2 seconds at most
-  (`SavePageBridge.EndSessionScript`), as WebKit needn't fire the page's `pagehide` as the web view goes. Whether WebKit leaves empty folders of its own for the helper, under
+  (`HelperPageBridge.EndSessionScript`), as WebKit needn't fire the page's `pagehide` as the web view goes. Whether WebKit leaves empty folders of its own for the helper, under
   `~/Library/WebKit/` or `~/Library/Caches/`, hasn't been checked yet: [the trial](#trying-the-save-page) looks.
 - **On Linux** the package is referenced but no `NativeWebView` is ever made. Its publish adds one managed assembly
   and no native library, so the `.deb`'s `Depends` don't change.
@@ -976,7 +978,7 @@ has the page. Then, in order:
 - [ ] **Esc inside the page** with File Format's list open, and in the search box, doesn't close the window: the
   list closes, and the search box keeps the focus.
 - [ ] **A name with `/`** keeps Save off on the page. Should a Save the helper refuses still get through, the log
-  says `Save page not used: the page's Save didn't pass the helper's checks` and the native window opens, from the
+  says `Save page not used: the page's answer didn't pass the helper's checks` and the native window opens, from the
   app's own name.
 - [ ] **After any fallback** the native window comes to the front with the keyboard: typing goes into its Name.
 - [ ] **The page stays put.** Drag a file from Finder onto the page, and use the context menu's Reload: the page
@@ -1022,13 +1024,16 @@ disk for the helper under `~/Library/WebKit/` and `~/Library/Caches/` after the 
   (read once, as it stops), so the time a key was paired equals the test's own reading to the tick. `MailStatusTests` and `SuggestionsTests` cover Outlook's `mail/status`,
   and `MailFileTests` its `mail/file`, against `FakeApi`, which also answers `GET /emails`, `GET /folders`, a folder's
   form, `POST /emails/inspect` and `POST /emails`; `SaveEmailWindowTests` drive the Save window's email mode headless.
-- **`SavePageBridgeTests` and `SavePageHandoverTests`** cover [the Save page's](#the-save-page) rules: the
-  addresses the web view may load, which of the page's messages count and the answers they make, text that isn't a
-  message, the request's script, and each way the handover fails over to the native window. No test makes a
-  `SavePageWindow`, as a web view needs a display and WebKit, so the window is checked by hand
-  ([Trying the Save Page](#trying-the-save-page)). `AppWindowsTests` show plain windows headless, without the Dock
-  and focus calls (`WindowPlatform.None`): Avalonia raises `Opened` inside `Window.Show`, so a window that closes as
-  it opens must still be answered and hold no links back.
+- **`HelperPageBridgeTests`, `HelperPageHandoverTests` and `SavePageTests`** cover [the Save page's](#the-save-page)
+  rules, the shared ones and Save's own: the addresses the web view may load, which of the page's messages count and
+  the answers they make, text that isn't a message, the request's script, and each way the handover fails over to
+  the native window. No test makes a `HelperPageWindow`, as a web view needs a display and WebKit, so the window is
+  checked by hand ([Trying the Save Page](#trying-the-save-page)). `AppWindowsTests` show plain windows headless,
+  without the Dock and focus calls (`WindowPlatform.None`): Avalonia raises `Opened` inside `Window.Show`, so a window
+  that closes as it opens must still be answered and hold no links back. They drive `PageOrNativeAsync` with a fake
+  handover and a fake page window: a page's answer is the route's, a fallback or no handover opens the native window
+  of the same kind, holding the focus across the switch, a request of a kind on its way is cancelled while another
+  kind's isn't, and with the setting off, or off macOS, no handover is asked for.
 - **`ContractTests`** fail when the client calls a route `openapi.yaml` doesn't have, or a record (`[Schema]`) reads
   a field its schema lacks. A server change that would break the helper changes it in the same pull request.
 - **`LoopbackReceiverTests` and `ProviderSignInTests`** run the receiver on real sockets, at ports the system gives, so

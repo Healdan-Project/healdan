@@ -9,8 +9,10 @@ using Healdan.Helper.Core.Ui;
 namespace Healdan.Helper.Core.Tests.Ui;
 
 /// <summary>
-/// The Save page's bridge (helper Save page spec §8.2 and §8.3): which addresses the web view may load, what the helper
-/// sends the page, and which of the page's messages it acts on. The page is untrusted input.
+/// The rules every helper page's window shares (helper pages spec §6.1; first the Save page's, helper Save page spec
+/// §8.2 and §8.3): which addresses the web view may load, what the helper sends the page, and which of the page's
+/// messages it acts on. They're tried through the Save page, whose own rules <see cref="SavePageTests"/> covers. The
+/// page is untrusted input.
 /// </summary>
 public sealed class HelperPageBridgeTests
 {
