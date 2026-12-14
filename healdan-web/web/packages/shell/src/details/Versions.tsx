@@ -3,7 +3,7 @@
 
 import type { components } from '@healdan/api'
 import { Button, ContextMenu, Icon, IconButton, MenuItem, MenuSeparator, formatDateTime, formatVersion, initials, plural, t, type StringKey } from '@healdan/ui'
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import styles from './details.module.css'
 import { groupVersions, isComplete, isSave, type VersionGroup } from './versionGroups'
 
@@ -35,8 +35,9 @@ export interface VersionsProps {
    */
   currentFileVersion?: string
   /**
-   * A pick use, with no menu or buttons (the helper's Open page): a click on a row, or Enter on it, chooses it, and `selected`
-   * marks the one chosen. Rows then take the Tab key. The disclosure's own button, and the row's icons, don't choose it.
+   * A pick use, with no menu or buttons (the helper's Open page): each row is a button, named by what it shows and pressed
+   * while it's the `selected` one, which a click, Enter or Space chooses. The disclosure's own button, and the row's icons,
+   * are separate buttons that don't choose it.
    */
   onPick?: (row: Row) => void
 }
@@ -109,50 +110,66 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
     before.current = new Set(groups.map((group) => group.major))
   })
 
-  const row = (version: Row, name: string, beside?: ReactNode) => (
-    <>
-      <span className={styles.versionLine}>
-        <span className={styles.versionName}>{name}</span>
-        {beside}
-        {(onPreview || onDownload || restorable(version)) && (
-          <span className={styles.versionActions}>
-            {onPreview && (
-              <IconButton size="small" variant="quiet" icon="eye" label={t('details.versionPreview', { version: formatVersion(version.version) })} onPress={() => onPreview(version.version)} />
-            )}
-            {onDownload && (
-              <IconButton
-                size="small"
-                variant="quiet"
-                icon="download"
-                label={t('details.versionDownload', { version: formatVersion(version.version) })}
-                isDisabled={!canOpen}
-                onPress={() => onDownload(version.version)}
-              />
-            )}
-            {restorable(version) && (
-              <IconButton size="small" variant="quiet" icon="restore" label={t('details.versionRestore', { version: formatVersion(version.version) })} onPress={() => onRestore?.(version)} />
-            )}
-          </span>
+  const row = (version: Row, name: string, beside?: ReactNode) => {
+    const actions = (onPreview || onDownload || restorable(version)) && (
+      <span className={styles.versionActions}>
+        {onPreview && (
+          <IconButton size="small" variant="quiet" icon="eye" label={t('details.versionPreview', { version: formatVersion(version.version) })} onPress={() => onPreview(version.version)} />
+        )}
+        {onDownload && (
+          <IconButton
+            size="small"
+            variant="quiet"
+            icon="download"
+            label={t('details.versionDownload', { version: formatVersion(version.version) })}
+            isDisabled={!canOpen}
+            onPress={() => onDownload(version.version)}
+          />
+        )}
+        {restorable(version) && (
+          <IconButton size="small" variant="quiet" icon="restore" label={t('details.versionRestore', { version: formatVersion(version.version) })} onPress={() => onRestore?.(version)} />
         )}
       </span>
-      {(version.by?.name || version.date) && (
-        <span className={styles.versionWho}>
-          {/* No name, no circle */}
-          {version.by?.name && (
-            <span className={styles.versionAvatar} aria-hidden="true">
-              {initials(version.by.name)}
-            </span>
-          )}
-          <span className={styles.versionWhoText}>
-            {version.by?.name && <span>{version.by.name}</span>}
-            {version.date && <span className={styles.versionMeta}>{formatDateTime(version.date)}</span>}
-          </span>
+    )
+    const content = (
+      <>
+        <span className={styles.versionLine}>
+          <span className={styles.versionName}>{name}</span>
+          {beside}
+          {/* A pick row keeps its icons outside the button, as one button can't hold another */}
+          {!onPick && actions}
         </span>
-      )}
-      {!isSave(version) && <span className={styles.versionKind}>{keptFile(version)}</span>}
-      {version.comment && <span className={styles.versionComment}>{version.comment}</span>}
-    </>
-  )
+        {(version.by?.name || version.date) && (
+          <span className={styles.versionWho}>
+            {/* No name, no circle */}
+            {version.by?.name && (
+              <span className={styles.versionAvatar} aria-hidden="true">
+                {initials(version.by.name)}
+              </span>
+            )}
+            <span className={styles.versionWhoText}>
+              {version.by?.name && <span>{version.by.name}</span>}
+              {version.date && <span className={styles.versionMeta}>{formatDateTime(version.date)}</span>}
+            </span>
+          </span>
+        )}
+        {!isSave(version) && <span className={styles.versionKind}>{keptFile(version)}</span>}
+        {version.comment && <span className={styles.versionComment}>{version.comment}</span>}
+      </>
+    )
+    // A pick row is one real button, named by what it shows (the version, who and when) and pressed while it's the chosen
+    // one, so Enter and Space choose it; the disclosure stays a button of its own beside it
+    return onPick ? (
+      <>
+        <button type="button" className={styles.versionPick} aria-pressed={version.version === selected} onClick={() => onPick(version)}>
+          {content}
+        </button>
+        {actions}
+      </>
+    ) : (
+      content
+    )
+  }
 
   // A row's menu (spec 5.3, R2): what its icons offer, by the row's `data-version`; none where it offers nothing
   const menuItems = (version: Row) => {
@@ -215,7 +232,6 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
                   onToggle={() => toggle(group, partial)}
                   selected={selected}
                   row={row}
-                  onPick={onPick}
                 />
               )
             })}
@@ -244,27 +260,13 @@ interface GroupProps {
   onToggle: () => void
   selected?: string
   row: (version: Row, name: string, beside?: ReactNode) => ReactNode
-  onPick?: (row: Row) => void
 }
 
-function Group({ group, newest, partial, isOpen, onToggle, selected, row, onPick }: GroupProps) {
+function Group({ group, newest, partial, isOpen, onToggle, selected, row }: GroupProps) {
   const earlierId = useId()
   const { latest, earlier } = group
   const versionName = formatVersion(`${group.major}.0`)
   const current = (version: Row) => (version.version === selected ? 'true' : undefined)
-  // A pick use: the row is chosen by a click or Enter, and it's a Tab stop; its disclosure and icons are buttons of their own
-  const picks = (version: Row) =>
-    onPick
-      ? {
-          tabIndex: 0,
-          onClick: (event: MouseEvent<HTMLElement>) => {
-            if (!(event.target as Element).closest('button')) onPick(version)
-          },
-          onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-            if (event.key === 'Enter' && event.target === event.currentTarget) onPick(version)
-          },
-        }
-      : { tabIndex: -1 }
   const hasDisclosure = earlier.length > 0 || partial
   const count = partial ? (earlier.length > 0 ? plural('versionsEarlierMore', earlier.length) : t('details.versionsEarlierUnknown')) : plural('versionsEarlier', earlier.length)
   const showsEarlier = isOpen && earlier.length > 0
@@ -282,7 +284,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row, onPick
 
   return (
     <li className={newest ? `${styles.versionGroup} ${styles.versionNewest}` : styles.versionGroup}>
-      <div ref={versionRow} {...picks(latest)} data-major={group.major} data-version={latest.version} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
+      <div ref={versionRow} tabIndex={-1} data-major={group.major} data-version={latest.version} className={styles.version} aria-current={holdsSelected ? 'true' : current(latest)}>
         {row(
           latest,
           t('details.version', { version: versionName }),
@@ -304,7 +306,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row, onPick
         <ul id={earlierId} className={styles.versionsEarlier}>
           {earlier.map((version) => (
             // Focusable by script only, as the version's row is, so its menu's focus goes to it and back
-            <li key={version.version} {...picks(version)} data-version={version.version} className={styles.version} aria-current={current(version)}>
+            <li key={version.version} tabIndex={-1} data-version={version.version} className={styles.version} aria-current={current(version)}>
               {row(version, t('details.version', { version: formatVersion(version.version) }))}
             </li>
           ))}
