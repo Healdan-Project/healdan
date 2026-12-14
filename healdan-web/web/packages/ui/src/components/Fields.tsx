@@ -154,10 +154,12 @@ export interface CheckFieldProps extends FieldProps {
   onChange: (checked: boolean) => void
   /** A line under the box that says more of it, which a screen reader reads after its name, as a text field's does */
   description?: string
+  /** Greyed, and stays as it is: an answer something else has given, such as the helper's Open Read-Only for an older version */
+  disabled?: boolean
 }
 
 /** A yes or no. `required` marks it as one to answer: either answer is an answer, so it doesn't have to be ticked. */
-export function CheckField({ label, checked, onChange, description, required, error }: CheckFieldProps) {
+export function CheckField({ label, checked, onChange, description, required, error, disabled = false }: CheckFieldProps) {
   const id = useId()
   const descriptionId = `${id}-description`
   const errorId = `${id}-error`
@@ -165,7 +167,15 @@ export function CheckField({ label, checked, onChange, description, required, er
   return (
     <div className={styles.field}>
       <label className={styles.check} htmlFor={id}>
-        <input id={id} type="checkbox" checked={checked} aria-invalid={error ? true : undefined} aria-describedby={describedBy || undefined} onChange={(event) => onChange(event.target.checked)} />
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          onChange={(event) => onChange(event.target.checked)}
+        />
         <span>
           {label}
           <Mark required={required} />

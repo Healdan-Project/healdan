@@ -3,14 +3,16 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { components } from '@healdan/api'
+import { ApiError, type components } from '@healdan/api'
 import {
   createFolder,
   shellKeys,
   useApi,
   useCheckouts,
+  useDocument,
   useFavorite,
   useFolderContents,
+  useLookup,
   useMe,
   useMessageFor,
   useRecentClients,
@@ -35,14 +37,19 @@ const RECENT_HEADINGS = {
   clients: 'helper.recent.clients',
 } as const satisfies Record<RecentOf, `helper.recent.${RecentOf}`>
 
+/** The number a doc # (`10377v2`, `10377.2`) starts with, as the person typed it */
+const numberOf = (ref: string) => /^\d+/.exec(ref)?.[0] ?? ref
+
 /**
- * What the middle's heading says the place is: a folder's or matter's name, a Recent list's, Checked Out to Me, or what
- * was searched
+ * What the middle's heading says the place is: a folder's or matter's name, a Recent list's, Checked Out to Me, what
+ * was searched, or the document a doc # names
  */
-function headingOf(shown: Exclude<Shown, { kind: 'jump' }>, folder: S['FolderView'] | undefined): string {
+function headingOf(shown: Shown, folder: S['FolderView'] | undefined): string {
   if (shown.kind === 'recent') return t(RECENT_HEADINGS[shown.of])
   if (shown.kind === 'checkedOut') return t('helper.checkedOut.heading')
   if (shown.kind === 'search') return t('helper.search.heading', { scope: t(SCOPE_NAMES[shown.scope]), words: shown.words })
+  // The User app's words for the answer to a typed #
+  if (shown.kind === 'jump') return t('doc.heading', { n: numberOf(shown.ref) })
   return shown.kind === 'folder' ? (folder?.name ?? shown.name) : shown.name
 }
 
@@ -79,6 +86,40 @@ function RecentDocumentRows({ of, ...list }: ListProps & { of: 'documents' | 'em
 function CheckedOutRows(list: ListProps) {
   const checkouts = useCheckouts({ live: true })
   return <Rows {...list} rows={(checkouts.data?.items ?? []).map(rowOf)} answer={checkouts} empty={t('helper.checkedOut.empty')} />
+}
+
+/** A lookup or a document that answers 404, which is the same for one that isn't there and one the person can't read */
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
+
+/** The User app's words for a # nothing answers: the number as typed, which is all the person knows */
+const notFound = (ref: string) => <p className={styles.browseNote}>{t('doc.notFound', { n: numberOf(ref) })}</p>
+
+/**
+ * The Open page's doc # (helper pages spec, section 4.2): the server's lookup resolves it as the User app's search box
+ * does, and the list is that one document, selected, with the version the # named, if it named one, for the page to pick
+ */
+function JumpRows({ jump, ...list }: ListProps & { jump: string }) {
+  const lookup = useLookup(jump)
+  if (lookup.isError && isNotFound(lookup.error)) return notFound(jump)
+  // Loading…, or the panel that offers to try again, until the lookup answers
+  if (!lookup.data) return <Rows {...list} rows={[]} answer={lookup} empty="" />
+  // A version is picked only when the # named one, as the User app marks one
+  const named = !/^\d+$/.test(jump)
+  return <FoundRows {...list} jump={jump} docNumber={lookup.data.docNumber} version={named ? lookup.data.version : undefined} />
+}
+
+function FoundRows({ jump, docNumber, version, ...list }: ListProps & { jump: string; docNumber: number; version: string | undefined }) {
+  const answer = useDocument(docNumber)
+  const document = answer.data
+  const { selected, select } = list.browse
+  const chosen = selected?.kind === 'document' ? selected.document.docNumber : undefined
+  // The one row is the selection, and stays it while the # is shown: showing the same # again selects it again
+  useEffect(() => {
+    if (document && chosen !== document.docNumber) select({ kind: 'document', document, version })
+  }, [document, chosen, version, select])
+  // The document went away after the lookup found it: the same words as a lookup that found nothing
+  if (answer.isError && isNotFound(answer.error)) return notFound(jump)
+  return <Rows {...list} rows={document ? [rowOf(document)] : []} answer={answer} empty="" />
 }
 
 /** The most a search shows, as the native window's (Browser.SearchLimit) */
@@ -198,9 +239,9 @@ export interface ContentsProps extends ListKind {
 
 /**
  * The middle of the Save and Open pages: the trail, the place's name with its star and New Folder (the Save page's), and
- * what the place holds (the helper's Save page spec, section 6.2). A doc # shows nothing here yet.
+ * what the place holds (the helper's Save page spec, section 6.2), or the document a doc # names (the Open page's).
  */
-export function Contents({ browse, documents, columns, newFolder }: ContentsProps) {
+export function Contents({ browse, documents, onOpenDocument, columns, newFolder }: ContentsProps) {
   const me = useMe()
   const [naming, setNaming] = useState<number>()
   // The place Enter on a row opened, whose list the focus follows into. A move from anywhere else (the top bar, the pane,
@@ -211,7 +252,6 @@ export function Contents({ browse, documents, columns, newFolder }: ContentsProp
   if (following !== null && !sameShown(following, shown)) setFollowing(null)
   // New Folder's bar belongs to the folder it was opened in: leaving that folder closes it, so it isn't there on return
   if (naming !== undefined && naming !== folder?.id) setNaming(undefined)
-  if (shown.kind === 'jump') return null
   const heading = headingOf(shown, folder)
   const label = t('helper.contents.label', { name: heading })
   // New Folder inside a matter's folders, and at a matter's top level only for an administrator, as the User app offers it
@@ -227,13 +267,14 @@ export function Contents({ browse, documents, columns, newFolder }: ContentsProp
     taken: () => setFollowing(null),
     stand,
   }
-  const list = { label, browse, focus, documents, columns }
+  const list = { label, browse, focus, documents, onOpenDocument, columns }
   if (shown.kind === 'recent') {
     if (shown.of === 'clients') rows = <RecentClientRows {...list} />
     else if (shown.of === 'folders') rows = <RecentFolderRows {...list} />
     else rows = <RecentDocumentRows {...list} of={shown.of} />
   } else if (shown.kind === 'checkedOut') rows = <CheckedOutRows {...list} />
   else if (shown.kind === 'search') rows = <SearchRows {...list} search={shown} />
+  else if (shown.kind === 'jump') rows = <JumpRows {...list} jump={shown.ref} />
   else rows = <FolderRows {...list} id={shown.id} />
 
   return (

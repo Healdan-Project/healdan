@@ -171,6 +171,17 @@ describe('Fields', () => {
     expect(described).toEqual(['Recommended.', 'It has to be answered.'])
   })
 
+  it('is greyed and stays as it is when it is disabled', async () => {
+    const onChange = vi.fn()
+    const { container } = render(<CheckField label="Open Read-Only" checked onChange={onChange} disabled />)
+    const box = screen.getByRole('checkbox', { name: 'Open Read-Only' }) as HTMLInputElement
+    expect(box.disabled).toBe(true)
+    await userEvent.click(box)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(box.checked).toBe(true)
+    await expectNoAxeViolations(container)
+  })
+
   it('is a yes or no', async () => {
     const onChange = vi.fn()
     const { container } = render(<CheckField label="Signed" checked={false} onChange={onChange} />)

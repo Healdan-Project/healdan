@@ -69,7 +69,13 @@ export function Toolbar({ browse, startScope, jump }: ToolbarProps) {
         <input
           type="search"
           aria-label={t('helper.search.label')}
-          placeholder={within ? t('helper.search.within', { scope: scopeWords, name: within.name }) : t('helper.search.placeholder', { scope: scopeWords })}
+          placeholder={
+            within
+              ? t('helper.search.within', { scope: scopeWords, name: within.name })
+              : jump
+                ? t('helper.search.placeholderJump', { scope: scopeWords })
+                : t('helper.search.placeholder', { scope: scopeWords })
+          }
           value={words}
           onChange={(event) => setWords(event.target.value)}
           // Esc here empties the box, as a search box's Esc does, and never cancels the window

@@ -32,6 +32,8 @@ export const helperEnUS = {
   'helper.search.scope': 'Search In',
   'helper.search.label': 'Search',
   'helper.search.placeholder': 'Search {scope}',
+  // The Open page's, whose search also goes to a doc #
+  'helper.search.placeholderJump': 'Search {scope}, or # and a doc number',
   'helper.search.within': 'Search {scope} within {name}',
   'helper.scope.folders': 'Folders',
   'helper.scope.documents': 'Documents',
@@ -83,6 +85,22 @@ export const helperEnUS = {
   'helper.format.odp': 'OpenDocument Presentation',
   'helper.format.pptx': 'PowerPoint Presentation',
   'helper.format.odg': 'OpenDocument Drawing',
+  // The Open page's foot
+  'helper.open.local': 'Open from Local Computer…',
+  'helper.open.readOnly': 'Open Read-Only',
+  'helper.open.cancel': 'Cancel',
+  'helper.open.open': 'Open',
+  // The Open page's details: what they say with no document chosen, and why a document opens read-only, or not at all,
+  // in the native Open window's words
+  'helper.details.label': 'Details',
+  'helper.details.tabs': 'Properties and Versions',
+  'helper.details.none': 'Choose a document to see its properties and versions.',
+  'helper.details.folder': 'Double-click to open it.',
+  'helper.open.older': 'Older version: opens read-only',
+  'helper.open.mayNotEdit': "Opens read-only: you can't edit this document",
+  'helper.open.cantOpen': "You can't open this document here",
+  'helper.open.pdfNote': "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.",
+  'helper.open.officeNote': 'Only office documents can be edited from here: this one opens read-only.',
 } as const satisfies Record<`helper.${string}`, string>
 
 export const helperPlurals = {} as const satisfies Record<`helper.${string}`, PluralForms>

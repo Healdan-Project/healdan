@@ -1,0 +1,337 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient, createSignedOut, MessagesProvider, ServicesProvider } from '@healdan/shell'
+import { describe, expect, it, vi } from 'vitest'
+import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
+import type { OpenRequest, PageMessage } from '../bridge'
+import { problemLookup } from '../strings'
+import { engagement, fakeApi, letter, minutes, page, versionRow, type Routes } from '../test/fakeApi'
+import { OpenPage } from './OpenPage'
+
+/** The extensions the helper says open for editing: office documents, and no PDF */
+const REQUEST: OpenRequest = { fromApp: true, editable: ['.docx', '.xlsx', '.pptx', '.odt'] }
+
+/** Draws the page; `answer` is the helper's request, which by default comes at once */
+function draw(request: Partial<OpenRequest> = {}, routes: Routes = {}, answer = Promise.resolve({ ...REQUEST, ...request })) {
+  const signedOut = createSignedOut()
+  const api = fakeApi(routes, signedOut.mark)
+  const send = vi.fn<(message: PageMessage) => void>()
+  render(
+    <ServicesProvider api={api} signedOut={signedOut}>
+      <QueryClientProvider client={createQueryClient({ retry: false })}>
+        <MessagesProvider lookup={problemLookup}>
+          <OpenPage bridge={{ request: answer, send }} />
+        </MessagesProvider>
+      </QueryClientProvider>
+    </ServicesProvider>,
+  )
+  return { api, send }
+}
+
+const contents = () => screen.findByRole('grid')
+const row = async (name: RegExp | string) => within(await contents()).findByRole('row', { name })
+const openButton = () => screen.getByRole('button', { name: 'Open' })
+const isOff = (button: HTMLElement) => button.getAttribute('disabled') !== null
+const readOnly = () => screen.getByRole('checkbox', { name: 'Open Read-Only' }) as HTMLInputElement
+const details = () => screen.getByRole('complementary', { name: 'Details' })
+const pane = () => screen.getByRole('navigation', { name: 'Navigation' })
+const search = () => screen.getByRole('searchbox', { name: 'Search' })
+const versionsTab = () => screen.getByRole('tab', { name: /^Versions/ })
+const SESSION_END = ['/api/v1/session', { method: 'DELETE', credentials: 'same-origin', keepalive: true, headers: { 'X-Healdan-Client': 'web' } }]
+
+/** Selects a document of Recent Documents, and waits for its details */
+async function choose(name: RegExp) {
+  fireEvent.click(await row(name))
+  await within(details()).findByRole('tab', { name: 'Properties' })
+}
+
+describe('Open from Healdan', () => {
+  it('opens on Recent Documents with the search on Documents', async () => {
+    draw()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Recent Documents' })).toBeTruthy()
+    expect(await row(/Engagement letter/)).toBeTruthy()
+    expect((screen.getByRole('combobox', { name: 'Search In' }) as HTMLSelectElement).value).toBe('documents')
+    expect(search().getAttribute('placeholder')).toBe('Search documents, or # and a doc number')
+
+    // The left pane picks places, documents among them: Checked Out to Me above Recent, and Recent's Documents marked
+    expect(within(pane()).getByRole('button', { name: /^Checked Out to Me/ })).toBeTruthy()
+    expect(within(pane()).getByRole('button', { name: 'Documents' }).getAttribute('aria-current')).toBe('location')
+    expect(within(pane()).queryByText('Trash')).toBeNull()
+
+    expect(within(details()).getByText('Choose a document to see its properties and versions.')).toBeTruthy()
+    expect(isOff(openButton())).toBe(true)
+    expect(readOnly().checked).toBe(false)
+  })
+
+  it('Open sends { type: "open", docNumber, version: null, readOnly: false } for the selected document', async () => {
+    const fetch = vi.mocked(globalThis.fetch)
+    const { send } = draw()
+    await choose(/Engagement letter/)
+    expect((await row(/Engagement letter/)).getAttribute('aria-selected')).toBe('true')
+    // The details: the name, its number, the version that opens and its size, and its properties
+    expect(within(details()).getByRole('heading', { name: 'Engagement letter.docx' })).toBeTruthy()
+    expect(within(details()).getByText('# 10377 · Version 2 · 47 KB')).toBeTruthy()
+    expect(await within(details()).findByText('Memo')).toBeTruthy()
+    expect(fetch).not.toHaveBeenCalled()
+
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+    expect(fetch.mock.calls).toEqual([SESSION_END])
+  })
+
+  // The helper pages' Review Focus 4
+  it("Open before the details load sends the row's doc # and no version", async () => {
+    const hanging = () => new Promise(() => {})
+    for (const routes of [
+      // Nothing of the letter's has come
+      { 'GET /v1/documents/12': hanging, 'GET /v1/documents/12/versions': hanging },
+      // Its versions have, with a 1.0 of its own, older than its file, which the last document's pick named too
+      { 'GET /v1/documents/12': hanging, 'GET /v1/documents/12/versions': page([versionRow('1.1'), versionRow('1.0')]) },
+    ]) {
+      const { send } = draw({}, { ...routes, 'GET /v1/documents/recent': page([engagement, { ...letter, version: '1.1', fileVersion: '1.1' }]) })
+      await choose(/Engagement letter/)
+      await userEvent.click(versionsTab())
+      await userEvent.click(await within(details()).findByRole('button', { name: /^Version 1/ }))
+      expect(readOnly().checked).toBe(true)
+
+      fireEvent.click(await row(/Letter to Jane Smith/))
+      await waitFor(() => expect(readOnly().checked).toBe(false))
+      await userEvent.click(openButton())
+      expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: letter.docNumber, version: null, readOnly: false }]])
+      cleanup()
+    }
+  })
+
+  it('#10377 v2 and Enter shows that document selected, with its version picked', async () => {
+    const { send } = draw()
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v2{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Document # 10377' })).toBeTruthy()
+    const found = await row(/Engagement letter/)
+    expect(within(await contents()).getAllByRole('row')).toHaveLength(2)
+    await waitFor(() => expect(found.getAttribute('aria-selected')).toBe('true'))
+
+    // Versions shows it, its row pressed: 2.0, inside version 2, whose newest row (2.1) kept its file
+    await waitFor(() => expect(versionsTab().getAttribute('aria-selected')).toBe('true'))
+    const picked = await within(details()).findByRole('button', { pressed: true })
+    expect(picked.textContent).toMatch(/^Version 2/)
+    expect(picked.textContent).not.toContain('Latest')
+
+    // 2.0's file is the document's current one, so it opens for editing, as itself
+    expect(readOnly().checked).toBe(false)
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+  })
+
+  it("a # the server doesn't know says so in the middle", async () => {
+    draw()
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#99999{Enter}')
+    expect(await screen.findByText('No document # 99999 that you can see.')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Document # 99999' })).toBeTruthy()
+    expect(screen.queryByRole('grid')).toBeNull()
+    expect(within(details()).getByText('Choose a document to see its properties and versions.')).toBeTruthy()
+    expect(isOff(openButton())).toBe(true)
+  })
+
+  it('with nothing selected the details say "Choose a document to see its properties and versions."; with a folder, "Double-click to open it."', async () => {
+    draw()
+    await row(/Engagement letter/)
+    expect(within(details()).getByText('Choose a document to see its properties and versions.')).toBeTruthy()
+    await userEvent.click(within(pane()).getByRole('button', { name: 'Folders' }))
+    fireEvent.click(await row(/Documents/))
+    expect(await within(details()).findByText('Double-click to open it.')).toBeTruthy()
+    expect(isOff(openButton())).toBe(true)
+  })
+
+  it('the Versions tab stays chosen while another document is chosen', async () => {
+    draw()
+    await choose(/Engagement letter/)
+    await userEvent.click(versionsTab())
+    expect(await within(details()).findByRole('button', { name: /^Version 1/ })).toBeTruthy()
+    fireEvent.click(await row(/Letter to Jane Smith/))
+    await within(details()).findByRole('heading', { name: 'Letter to Jane Smith.odt' })
+    expect(versionsTab().getAttribute('aria-selected')).toBe('true')
+    expect(await within(details()).findByRole('button', { name: /^Version 1/ })).toBeTruthy()
+  })
+
+  it("the details' star adds the document to My Favorites", async () => {
+    let starred = false
+    const favorite = { id: 902, type: 'document', name: engagement.name, item: engagement }
+    const { api } = draw({}, {
+      'POST /v1/me/favorites': () => {
+        starred = true
+        return favorite
+      },
+      'GET /v1/me/favorites': () => page(starred ? [favorite] : []),
+    })
+    await choose(/Engagement letter/)
+    await userEvent.click(await within(details()).findByRole('button', { name: 'Add Document to Favorites' }))
+    expect(await within(details()).findByRole('button', { name: 'Remove Document from Favorites' })).toBeTruthy()
+    expect(api.callsTo('POST /v1/me/favorites').map((call) => call.body)).toEqual([{ docNumber: 10377 }])
+  })
+
+  it('Open has no New Folder', async () => {
+    draw()
+    await row(/Engagement letter/)
+    await userEvent.click(within(pane()).getByRole('button', { name: 'Folders' }))
+    fireEvent.doubleClick(await row(/Documents/))
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    await row(/Drafts/)
+    expect(screen.queryByRole('button', { name: 'New Folder' })).toBeNull()
+  })
+
+  it('Open Read-Only is ticked and greyed for a document the person may not edit, and says why', async () => {
+    const locked = { ...engagement, canEdit: false }
+    const { send } = draw({}, { 'GET /v1/documents/recent': page([locked, letter]), 'GET /v1/documents/10377': locked })
+    // Otherwise the box is the person's, and stays as they left it from one document to the next
+    await choose(/Letter to Jane Smith/)
+    expect(readOnly().disabled).toBe(false)
+    await userEvent.click(readOnly())
+    expect(readOnly().checked).toBe(true)
+
+    await choose(/Engagement letter/)
+    await waitFor(() => expect(readOnly().disabled).toBe(true))
+    expect(readOnly().checked).toBe(true)
+    expect(within(details()).getByText("Opens read-only: you can't edit this document")).toBeTruthy()
+
+    await choose(/Letter to Jane Smith/)
+    await waitFor(() => expect(readOnly().disabled).toBe(false))
+    expect(readOnly().checked).toBe(true)
+    await userEvent.click(readOnly())
+    expect(within(details()).queryByText("Opens read-only: you can't edit this document")).toBeNull()
+
+    await choose(/Engagement letter/)
+    await waitFor(() => expect(readOnly().checked).toBe(true))
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: true }]])
+  })
+
+  it('picking an older version ticks and greys Open Read-Only, says so, and sends that version', async () => {
+    const { send } = draw()
+    await choose(/Engagement letter/)
+    await userEvent.click(versionsTab())
+    await userEvent.click(await within(details()).findByRole('button', { name: /^Version 1/ }))
+    expect(readOnly().checked).toBe(true)
+    expect(readOnly().disabled).toBe(true)
+    expect(within(details()).getByText('Older version: opens read-only')).toBeTruthy()
+    expect(within(details()).getByText('# 10377 · Version 1 · 47 KB')).toBeTruthy()
+
+    // The newest row holds the current file, though its number is newer (Review Focus 2)
+    await userEvent.click(within(details()).getByRole('button', { name: /^Version 2.*Latest 2\.1/ }))
+    expect(readOnly().checked).toBe(false)
+    expect(within(details()).queryByText('Older version: opens read-only')).toBeNull()
+
+    await userEvent.click(within(details()).getByRole('button', { name: /^Version 1/ }))
+    await userEvent.click(openButton())
+    expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: '1.0', readOnly: true }]])
+  })
+
+  it("a PDF opens read-only in the computer's default app unless the helper can edit PDFs, and says so", async () => {
+    const note = "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there."
+    draw()
+    await choose(/Board minutes/)
+    expect(within(details()).getByText(note)).toBeTruthy()
+    expect(readOnly().checked).toBe(true)
+    expect(readOnly().disabled).toBe(true)
+    cleanup()
+
+    draw({ editable: [...REQUEST.editable, '.pdf'] })
+    await choose(/Board minutes/)
+    expect(within(details()).queryByText(note)).toBeNull()
+    expect(readOnly().disabled).toBe(false)
+  })
+
+  it('says a document that is no office document opens read-only', async () => {
+    const picture = { ...minutes, docNumber: 10361, reference: '10361', name: 'Site plan.png', kind: 'picture' as const }
+    draw({}, { 'GET /v1/documents/recent': page([picture]), 'GET /v1/documents/10361': picture })
+    await choose(/Site plan/)
+    expect(within(details()).getByText('Only office documents can be edited from here: this one opens read-only.')).toBeTruthy()
+    expect(readOnly().checked).toBe(true)
+  })
+
+  it("Open is off for a document that can't be opened, which says so", async () => {
+    const shut = { ...engagement, canOpen: false }
+    const { send } = draw({}, { 'GET /v1/documents/recent': page([shut]), 'GET /v1/documents/10377': shut })
+    await choose(/Engagement letter/)
+    expect(within(details()).getByText("You can't open this document here")).toBeTruthy()
+    expect(isOff(openButton())).toBe(true)
+    const document = await row(/Engagement letter/)
+    fireEvent.doubleClick(document)
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('opens a document on a double-click or Enter on its row, once for an Enter held down', async () => {
+    for (const press of [(one: HTMLElement) => fireEvent.doubleClick(one), (one: HTMLElement) => {
+      fireEvent.keyDown(one, { key: 'Enter' })
+      fireEvent.keyDown(one, { key: 'Enter', repeat: true })
+    }]) {
+      const { send } = draw()
+      await choose(/Engagement letter/)
+      press(await row(/Engagement letter/))
+      expect(send.mock.calls).toEqual([[{ type: 'open', docNumber: 10377, version: null, readOnly: false }]])
+      cleanup()
+    }
+  })
+
+  it('Open from Local Computer… shows only with fromApp, and sends local', async () => {
+    draw({ fromApp: false })
+    await row(/Engagement letter/)
+    expect(screen.queryByRole('button', { name: 'Open from Local Computer…' })).toBeNull()
+    cleanup()
+
+    const { send } = draw({ fromApp: true })
+    await row(/Engagement letter/)
+    await userEvent.click(screen.getByRole('button', { name: 'Open from Local Computer…' }))
+    expect(send.mock.calls).toEqual([[{ type: 'local' }]])
+  })
+
+  it('Esc sends cancel', async () => {
+    const fetch = vi.mocked(globalThis.fetch)
+    for (const press of [() => userEvent.keyboard('{Escape}'), () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))]) {
+      fetch.mockClear()
+      const { send } = draw()
+      await row(/Engagement letter/)
+      await press()
+      expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+      expect(fetch.mock.calls).toEqual([SESSION_END])
+      cleanup()
+    }
+
+    // While the page waits for the helper's request too
+    const { send } = draw({}, {}, new Promise<OpenRequest>(() => {}))
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+  })
+
+  it('empties the search box on Esc, and stays open', async () => {
+    const { send } = draw()
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377')
+    await userEvent.keyboard('{Escape}')
+    expect((search() as HTMLInputElement).value).toBe('')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('the held document\'s line says "Checked out to <name>" for someone else\'s', async () => {
+    draw()
+    const held = await row(/Lease heads/)
+    expect(within(held).getByText('Checked out to Jane Smith')).toBeTruthy()
+    // Selectable, as every document here is, though it opens read-only when the time comes
+    fireEvent.click(held)
+    expect(held.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('has no accessibility violations', async () => {
+    draw()
+    await choose(/Engagement letter/)
+    await within(details()).findByText('Memo')
+    await expectNoPageAxeViolations(document, 'Healdan Helper')
+  })
+})

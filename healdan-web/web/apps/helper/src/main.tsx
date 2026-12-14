@@ -16,9 +16,9 @@ import { connectBridge, openRequest, pageOf, propertiesRequest, saveRequest } fr
  */
 export function start(root: HTMLElement, secure = window.isSecureContext, path = window.location.pathname): Promise<() => void> {
   const page = secure ? pageOf(path) : null
-  // The Open and Properties pages take the bridge from here when Tasks 10 and 11 draw them
   const saveBridge = page === 'save' ? connectBridge(saveRequest) : undefined
-  if (page === 'open') connectBridge(openRequest)
+  const openBridge = page === 'open' ? connectBridge(openRequest) : undefined
+  // The Properties page takes its bridge from here when Task 11 draws it
   if (page === 'properties') connectBridge(propertiesRequest)
   return startApp(root, {
     secure,
@@ -26,7 +26,7 @@ export function start(root: HTMLElement, secure = window.isSecureContext, path =
       const signedOut = createSignedOut()
       const queryClient = createQueryClient()
       const api = createApi({ onSignedOut: signedOut.mark })
-      return { api, app: () => <App api={api} queryClient={queryClient} signedOut={signedOut} path={path} bridge={saveBridge} /> }
+      return { api, app: () => <App api={api} queryClient={queryClient} signedOut={signedOut} path={path} saveBridge={saveBridge} openBridge={openBridge} /> }
     },
   })
 }

@@ -21,8 +21,17 @@ describe('The helper pages', () => {
     }
   })
 
+  it('draw Open from Healdan at /helper/open, which opens on Recent Documents', async () => {
+    for (const path of ['/helper/open', '/helper/open/']) {
+      const { unmount } = draw(path)
+      expect(await screen.findByRole('heading', { level: 1, name: 'Recent Documents' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy()
+      unmount()
+    }
+  })
+
   it("say an address they don't have isn't found", () => {
-    for (const path of ['/helper/', '/helper/open', '/helper/save/more']) {
+    for (const path of ['/helper/', '/helper/open/more', '/helper/save/more']) {
       const { unmount } = draw(path)
       expect(screen.getByText("Not found, or you can't see it.")).toBeTruthy()
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()

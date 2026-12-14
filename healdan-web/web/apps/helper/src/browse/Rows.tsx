@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 import type { components } from '@healdan/api'
 import { ErrorPanel, useMe } from '@healdan/shell'
 import { clientIcon, fileIcon, folderIcon, formatDate, formatVersion, Icon, matterIcon, PlainTable, TableBox } from '@healdan/ui'
+import { pressesEnter } from '../enter'
 import { t } from '../strings'
 import { holderLine } from './holds'
 import type { Browse, Selected, Shown } from './useBrowse'
@@ -78,13 +79,15 @@ export interface RowsFocus {
   stand: RefObject<HTMLElement | null>
 }
 
-/** What a page's list is: whether its documents can be selected, and its columns */
+/** What a page's list is: whether its documents can be selected, what opening one does, and its columns */
 export interface ListKind {
   /**
    * `greyed`, the Save page's: a document is there to see what the place holds, and can't be selected; `selectable`, the
    * Open page's
    */
   documents: 'greyed' | 'selectable'
+  /** What a double-click or Enter on a selectable document does: the Open page answers `open` with it */
+  onOpenDocument?: (document: S['DocumentView']) => void
   columns: readonly Column[]
 }
 
@@ -99,12 +102,13 @@ interface RowsProps extends ListKind {
 
 /**
  * The list, a grid of rows: one Tab stop, the arrow keys move between rows, a click or Space selects a folder (or a
- * document, where documents are selectable), and a double-click or Enter opens a folder, matter or client. A greyed
- * document does neither (the helper's Save page spec, section 6.2). A held document says who holds it, under its title.
+ * document, where documents are selectable), and a double-click or Enter opens a folder, matter or client, or a
+ * selectable document (`onOpenDocument`; one press of Enter, as `pressesEnter` says). A greyed document does neither
+ * (the helper's Save page spec, section 6.2). A held document says who holds it, under its title.
  * When Enter opens a place, the focus follows: the heading holds it while the place loads, then the new list's Tab stop
  * takes it.
  */
-export function Rows({ label, rows, answer, empty, browse, focus, documents, columns }: RowsProps) {
+export function Rows({ label, rows, answer, empty, browse, focus, documents, onOpenDocument, columns }: RowsProps) {
   const me = useMe().data?.id
   const [focused, setFocused] = useState<string>()
   const table = useRef<HTMLTableElement>(null)
@@ -133,6 +137,7 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, col
   const open = (row: Row) => {
     const place = placeOf(row)
     if (place) browse.open(place)
+    else if (row.kind === 'document' && documents === 'selectable') onOpenDocument?.(row.document)
   }
   function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, row: Row) {
     const element = event.currentTarget
@@ -142,6 +147,7 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, col
     } else if (event.key === 'Enter') {
       const place = placeOf(row)
       if (place) focus.follow(place)
+      else if (row.kind === 'document' && documents === 'selectable' && pressesEnter(event)) onOpenDocument?.(row.document)
     }
     else if (event.key === ' ') select(row)
     else return

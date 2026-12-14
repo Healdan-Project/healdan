@@ -41,7 +41,9 @@ function Middle({ start, kind }: { start: Shown; kind: Page }) {
   return (
     <>
       <Contents browse={browse} {...kind} />
-      <output aria-label="Selected">{selected ? (selected.kind === 'folder' ? `folder ${selected.folder.id}` : `document ${selected.document.docNumber}`) : 'nothing'}</output>
+      <output aria-label="Selected">
+        {selected ? (selected.kind === 'folder' ? `folder ${selected.folder.id}` : `document ${selected.document.docNumber}${selected.version ? ` v${selected.version}` : ''}`) : 'nothing'}
+      </output>
     </>
   )
 }
@@ -141,10 +143,23 @@ describe("The middle's list", () => {
     expect(await screen.findByText('You have nothing checked out.')).toBeTruthy()
   })
 
-  it('draws nothing in the middle for a doc # yet', async () => {
-    draw(OPEN, { kind: 'jump', ref: '12' })
-    await waitFor(() => expect(selected()).toBe('nothing'))
-    expect(screen.queryByRole('heading')).toBeNull()
+  it('shows the document a doc # names, alone and selected, with the version the # names', async () => {
+    draw(OPEN, { kind: 'jump', ref: '10377v2' })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Document # 10377' })).toBeTruthy()
+    expect(within(await screen.findByRole('grid')).getAllByRole('row')).toHaveLength(2)
+    expect(await row(/Engagement letter/)).toBeTruthy()
+    await waitFor(() => expect(selected()).toBe('document 10377 v2.0'))
+  })
+
+  it('selects the document a doc # with no version names, with none', async () => {
+    draw(OPEN, { kind: 'jump', ref: '10377' })
+    await waitFor(() => expect(selected()).toBe('document 10377'))
+  })
+
+  it("says when the server doesn't know a doc #, and selects nothing", async () => {
+    draw(OPEN, { kind: 'jump', ref: '99999v2' })
+    expect(await screen.findByText('No document # 99999 that you can see.')).toBeTruthy()
     expect(screen.queryByRole('grid')).toBeNull()
+    expect(selected()).toBe('nothing')
   })
 })

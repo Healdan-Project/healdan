@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { entersSave, type EnterKey } from './enter'
+import { entersSave, pressesEnter, type EnterKey } from './enter'
 
 /** A field drawn in the page, inside `around` (a role) when given */
 function field(html: string, around?: string): Element {
@@ -56,5 +56,20 @@ describe('Enter in the form', () => {
 
   it('takes nothing but Enter', () => {
     expect(entersSave(key(field('<input type="text">'), { key: 'a' }))).toBe(false)
+  })
+})
+
+describe('Enter as a default action', () => {
+  // A list's row, which opens the document on the Open page
+  const row = () => field('<table><tbody><tr tabindex="0"><td>Lease</td></tr></tbody></table>').querySelector('tr')!
+
+  it('is one press of Enter, wherever it is made', () => {
+    expect(pressesEnter(key(row()))).toBe(true)
+  })
+
+  it('is no repeat of a held Enter, no part of a composition, nothing taken first, and nothing but Enter', () => {
+    for (const over of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }, { defaultPrevented: true }, { key: ' ' }]) {
+      expect(pressesEnter(key(row(), over))).toBe(false)
+    }
   })
 })

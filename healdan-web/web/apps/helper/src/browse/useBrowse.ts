@@ -29,8 +29,11 @@ export const takesWithin = (scope: SearchScope) => scope === 'folders' || scope 
  */
 export type Shown = NavPlace | { kind: 'search'; scope: SearchScope; words: string; within?: number } | { kind: 'jump'; ref: string }
 
-/** What is selected in the list: a folder, or a document where documents can be chosen (the Open page's) */
-export type Selected = { kind: 'folder'; folder: S['FolderView'] } | { kind: 'document'; document: S['DocumentView'] }
+/**
+ * What is selected in the list: a folder, or a document where documents can be chosen (the Open page's), with the
+ * version a doc # named when the search box went to it (`#10377 v2`), which the Open page picks in Versions at first
+ */
+export type Selected = { kind: 'folder'; folder: S['FolderView'] } | { kind: 'document'; document: S['DocumentView']; version?: string }
 
 /** The folder `/v1/folders/{id}` opens for what is shown: a matter's own, or a folder; none for a list */
 export const folderIdOf = (shown: Shown): number | undefined => (shown.kind === 'matter' || shown.kind === 'folder' ? shown.id : undefined)
