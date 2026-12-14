@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { ApiError } from '@healdan/api'
 import { DocumentProperties, isEditable, messageFor, PropertiesForm, useDocument, useProperties } from '@healdan/shell'
 import type { components } from '@healdan/api'
@@ -23,9 +23,17 @@ const NOT_FOUND = new ApiError(404, 'not-found', '', null)
  * Edit Properties form does, and saves through the API itself. The window's title is the helper's.
  */
 export function PropertiesPage({ bridge }: { bridge?: Bridge<PropertiesRequest> }) {
-  const { request, answer } = usePage(propertiesRequest, bridge)
+  // A save on its way, which Esc doesn't cancel: it answers saved once it's done
+  const saving = useRef(false)
+  const { request, answer } = usePage(propertiesRequest, bridge, saving)
   if (!request) return <p className={styles.propertiesNote}>{t('common.loading')}</p>
-  return <PropertiesWindow docNumber={request.docNumber} answer={answer} />
+  return <PropertiesWindow docNumber={request.docNumber} answer={answer} savingRef={saving} />
+}
+
+interface WindowProps {
+  answer: Answer
+  /** Set while the form's save is on its way */
+  savingRef: RefObject<boolean>
 }
 
 /** A page that can only be closed: what is wrong, and Close */
@@ -46,22 +54,22 @@ function Unreadable({ message, answer }: { message: string; answer: Answer }) {
   )
 }
 
-function PropertiesWindow({ docNumber, answer }: { docNumber: number; answer: Answer }) {
+function PropertiesWindow({ docNumber, answer, savingRef }: WindowProps & { docNumber: number }) {
   // 0 is no document (the plain-browser path's bad number): nothing is asked for it
   const document = useDocument(docNumber > 0 ? docNumber : undefined)
   if (docNumber <= 0) return <Unreadable message={messageFor(NOT_FOUND, problemLookup)} answer={answer} />
-  if (document.data) return <DocumentWindow document={document.data} answer={answer} />
+  if (document.data) return <DocumentWindow document={document.data} answer={answer} savingRef={savingRef} />
   if (document.isError) return <Unreadable message={messageFor(document.error, problemLookup)} answer={answer} />
   return <p className={styles.propertiesNote}>{t('common.loading')}</p>
 }
 
-function DocumentWindow({ document, answer }: { document: S['DocumentView']; answer: Answer }) {
+function DocumentWindow({ document, answer, savingRef }: WindowProps & { document: S['DocumentView'] }) {
   const properties = useProperties(document.docNumber)
   const [problem, setProblem] = useState<string | null>(null)
-  // PropertiesForm closes after a save that worked, which must not answer again
+  // PropertiesForm closes after a save that worked, which must not answer again; and a save on its way isn't cancelled
   const saved = useRef(false)
   const cancel = () => {
-    if (!saved.current) answer({ type: 'cancel' })
+    if (!saved.current && !savingRef.current) answer({ type: 'cancel' })
   }
   const fields = properties.data?.items
   const editable = fields?.some(isEditable) === true
@@ -97,8 +105,12 @@ function DocumentWindow({ document, answer }: { document: S['DocumentView']; ans
             fields={fields}
             onClose={cancel}
             onSaved={() => {
-              saved.current = true
+              // Saved once the helper has it: an answer that couldn't be sent leaves Cancel and Esc to answer
               answer({ type: 'saved' })
+              saved.current = true
+            }}
+            onSaving={(now) => {
+              savingRef.current = now
             }}
             inDialog
             submitWhenChanged

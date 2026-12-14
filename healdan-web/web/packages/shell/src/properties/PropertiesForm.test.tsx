@@ -73,6 +73,23 @@ describe('PropertiesForm', () => {
     expect(api.callsTo(patch)).toHaveLength(1)
     release({ items: fields })
   })
+  it('Esc while its PATCH is on its way closes nothing, and the save closes the form when it is done', async () => {
+    let release: (value: unknown) => void = () => {}
+    const held = new Promise((resolve) => (release = resolve))
+    const onSaving = vi.fn()
+    const { onClose } = draw({ [patch]: () => held }, { onSaving })
+    const author = screen.getByRole('textbox', { name: /Author/ })
+    await userEvent.type(author, 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSaving.mock.calls).toEqual([[true]])
+    author.focus()
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    release({ items: fields })
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(onSaving.mock.calls).toEqual([[true], [false]])
+  })
+
   it('with submitWhenChanged, Save stays off while a required field has no value, though another changed', async () => {
     const required = [field({ name: 'author', label: 'Author', type: 'string', value: 'Ann' }), field({ name: 'title', label: 'Title', type: 'string', required: true })]
     draw({ [patch]: { items: required } }, { submitWhenChanged: true }, required)

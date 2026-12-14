@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { connectBridge, type Bridge, type PageMessage, type RequestReader } from './bridge'
 import { sessionEnder } from './session'
 
@@ -26,9 +26,10 @@ function ownBridge<R>(reader: RequestReader<R>): Bridge<R> {
  * once and then ends its session, as the helper goes on with its own token. The bridge is the one main connected
  * (`given`), else the page's own, which reads the request with `reader`. Esc is Cancel from the first draw, while the
  * page waits for the request too, unless something inside took it first: New Folder's bar, the search box, or a list or
- * menu that Esc closes (React Aria's stop it). The window closing ends the session.
+ * menu that Esc closes (React Aria's stop it), and while the page `holds` it: the Properties page's save on its way,
+ * which answers `saved` once it's done. The window closing ends the session.
  */
-export function usePage<R>(reader: RequestReader<R>, given: Bridge<R> | undefined): { request: R | undefined; answer: Answer } {
+export function usePage<R>(reader: RequestReader<R>, given: Bridge<R> | undefined, holds?: RefObject<boolean>): { request: R | undefined; answer: Answer } {
   const [helper] = useState(() => given ?? ownBridge(reader))
   const [request, setRequest] = useState<R>()
   const [endSession] = useState(sessionEnder)
@@ -53,11 +54,11 @@ export function usePage<R>(reader: RequestReader<R>, given: Bridge<R> | undefine
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) answer({ type: 'cancel' })
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && holds?.current !== true) answer({ type: 'cancel' })
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [answer])
+  }, [answer, holds])
 
   // React's development mode draws the page twice at first, taking the first away and drawing it again in the same
   // step, so only a removal that no draw follows before the next microtask ends the session

@@ -535,6 +535,20 @@ describe('Editing properties', () => {
       await waitFor(() => expect(globalThis.document.activeElement).toBe(button))
     })
 
+    it('keeps the form on Esc while its save is on its way, and closes it once the save is done', async () => {
+      let release: (value: unknown) => void = () => {}
+      await renderApp('/folders/7?sel=10388', routes(profile(), { 'PATCH /v1/documents/10388/properties': () => new Promise((resolve) => (release = resolve)) }))
+      const { panel } = await editByKey()
+      const comments = await within(panel).findByRole('textbox', { name: 'Comments' })
+      await userEvent.type(comments, ' more')
+      await userEvent.click(within(panel).getByRole('button', { name: 'Save' }))
+      comments.focus()
+      await userEvent.keyboard('{Escape}')
+      expect(within(panel).getByRole('button', { name: 'Save' })).toBeTruthy()
+      release(page(profile()))
+      await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull())
+    })
+
     it('gives the focus back to Edit after Save, and after Cancel', async () => {
       await renderApp('/folders/7?sel=10388', routes(profile(), { 'PATCH /v1/documents/10388/properties': () => page(profile()) }))
       const { panel, button } = await editByKey()

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ApiError, type components } from '@healdan/api'
@@ -164,6 +164,38 @@ describe('The Properties page', () => {
     await userEvent.type(await author(), 'x')
     await userEvent.keyboard('{Escape}')
     expect(send.mock.calls).toEqual([[{ type: 'cancel' }]])
+  })
+
+  it('Esc while the save is on its way answers nothing, and the save then answers saved', async () => {
+    let release: (value: unknown) => void = () => {}
+    const { send } = draw({ [patch]: () => new Promise((resolve) => (release = resolve)) })
+    await userEvent.type(await author(), ' Jr')
+    await userEvent.click(save())
+    await waitFor(() => expect(save().disabled).toBe(true))
+    // From a field, where the form sees it first, and from the page, as when the pressed Save took the focus with it
+    ;(await author()).focus()
+    await userEvent.keyboard('{Escape}')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(send).not.toHaveBeenCalled()
+    release(page(properties))
+    await waitFor(() => expect(send.mock.calls).toEqual([[{ type: 'saved' }]]))
+  })
+
+  it("Cancel and Esc still answer when the saved message couldn't be sent", async () => {
+    for (const press of [() => userEvent.click(screen.getByRole('button', { name: 'Cancel' })), () => userEvent.keyboard('{Escape}')]) {
+      const { send } = draw({ [patch]: page(properties) })
+      send.mockImplementationOnce(() => {
+        throw new Error('The web view went away')
+      })
+      await userEvent.type(await author(), ' Jr')
+      await userEvent.click(save())
+      // The save worked, but the helper didn't hear of it: the window stays, and says something went wrong
+      expect(await screen.findByRole('alert')).toBeTruthy()
+      ;(await author()).focus()
+      await press()
+      expect(send.mock.calls).toEqual([[{ type: 'saved' }], [{ type: 'cancel' }]])
+      cleanup()
+    }
   })
 
   it('Cancel sends cancel', async () => {

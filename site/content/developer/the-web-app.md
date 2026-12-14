@@ -211,7 +211,8 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
 - **The Properties page** is the form alone: a header with the document's icon and name and `#12 · v1.0 · 21 KB`, the
   shell's `PropertiesForm` (the User app's Edit Properties form), and the foot's **Cancel** and **Save**. **Save** is off
   until a value has changed and every required property has a value. The page saves through the API itself, answers
-  `saved` and ends its session; **Cancel**, **Close** and Esc answer `cancel`. A refusal that marks fields says so in
+  `saved` and ends its session; **Cancel**, **Close** and Esc answer `cancel`, though Esc does nothing while the save is
+  on its way, which answers `saved` when it's done. A refusal that marks fields says so in
   the foot, in place of a toast. A document with nothing editable shows the read-only list with a note and **Close**
   alone, and one that can't be read, or a request with no document, shows the problem and **Close**.
 - **The bridge** (`src/bridge.ts`) is a few JSON messages, each with a `type`. The page sends with the web view's
@@ -1459,7 +1460,7 @@ Rows 3 to 9 of the spec's manual acceptance run by keyboard in `e2e/keyboard.spe
 page. A step that can't be done by keys is a finding to fix in the app, never to work round in the spec. The keys are in
 the spec's section 10.5: `/` jumps to the search box, the arrow keys move through a list, Enter opens in the app, Space
 opens Quick Look and Esc closes it, F2 renames, Delete moves to the trash after the question, and the tree, menus and
-dialogs follow React Aria's, the details' tabs too (the arrow keys between them, Tab on into the selected one). The properties form (`details/PropertiesForm.tsx`) takes the focus in its first field when **Edit Properties** opens it, since the button goes grey, cancels on Esc, and gives the focus back to **Edit Properties** when it closes. A list's keys are in `@healdan/ui`'s `Table`, which takes them ahead of React Aria's so
+dialogs follow React Aria's, the details' tabs too (the arrow keys between them, Tab on into the selected one). The properties form (`details/PropertiesForm.tsx`) takes the focus in its first field when **Edit Properties** opens it, since the button goes grey, cancels on Esc (but not while its save is on its way, whose answer, a refusal included, has to find the form), and gives the focus back to **Edit Properties** when it closes. A list's keys are in `@healdan/ui`'s `Table`, which takes them ahead of React Aria's so
 Space previews rather than selects, and leaves them to a field inside a row.
 
 ## The Catalogue

@@ -31,17 +31,25 @@ export interface PropertiesFormProps {
    * marked a field of its own (a 422), so the page can say to look at the fields
    */
   onProblem?: (problem: { message: string; marksFields: boolean } | null) => void
+  /**
+   * Told true as a save goes out and false once it's back: while it's out, Esc closes nothing, as the save's answer, a
+   * refusal included, has to find the form (the helper's Properties page holds its own Esc then too)
+   */
+  onSaving?: (saving: boolean) => void
 }
 
 /**
  * A document's properties as a form (spec 6.2): `FieldsForm` over what the server lists. Save sends only what changed,
  * and a 422 marks each field. By keyboard (spec 10.5), the form takes the focus in its first field when it opens, since the
- * Edit Properties that opened it goes grey, and Esc cancels it. The Properties tab names it (DetailsPanel).
+ * Edit Properties that opened it goes grey, and Esc cancels it, unless a save is on its way. The Properties tab names it
+ * (DetailsPanel).
  */
-export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged, foot, onProblem }: PropertiesFormProps) {
+export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged, foot, onProblem, onSaving }: PropertiesFormProps) {
   const api = useApi()
   const queryClient = useQueryClient()
   const form = useRef<HTMLDivElement>(null)
+  // A save on its way, which Esc doesn't abandon
+  const saving = useRef(false)
 
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, [role="spinbutton"]')?.focus()
@@ -50,6 +58,8 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
   async function save(values: Record<string, S['PropertyValue']>): Promise<Map<string, string> | void> {
     if (Object.keys(values).length === 0) return onClose()
     onProblem?.(null)
+    saving.current = true
+    onSaving?.(true)
     try {
       const saved = await api.send<{ items: Field[] }>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
       queryClient.setQueryData(shellKeys.properties(document.docNumber), saved)
@@ -64,6 +74,9 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
       if (onProblem) onProblem({ message, marksFields })
       else if (!marksFields) toast(message)
       return marked
+    } finally {
+      saving.current = false
+      onSaving?.(false)
     }
   }
 
@@ -73,9 +86,9 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
       ref={form}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
-          // One Esc closes one layer: this form, not the folded region it is in
+          // One Esc closes one layer: this form, not the folded region it is in; and none while a save is on its way
           event.preventDefault()
-          onClose()
+          if (!saving.current) onClose()
         }
       }}
     >
