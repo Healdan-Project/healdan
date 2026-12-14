@@ -71,7 +71,8 @@ test('opens as the helper opens it, takes a doc # and Enter to the document, and
   await expect(page.getByRole('checkbox', { name: 'Open Read-Only' })).not.toBeChecked()
 
   await jumpTo(page, office)
-  await expect(page.getByRole('complementary', { name: 'Details' }).getByText(new RegExp(`^# ${office} · Version `))).toBeVisible()
+  // The header's line under the name, as the Properties page writes it: #doc · vversion · size
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByText(new RegExp(`^#${office} · v`))).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Open Read-Only' })).not.toBeChecked()
 
   await open(page).click()
