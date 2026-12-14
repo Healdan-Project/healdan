@@ -81,6 +81,8 @@ public sealed class OpenPageTests
     [InlineData("""{"type":"open","docNumber":1,"version":"1","readOnly":false}""")]
     [InlineData("""{"type":"open","docNumber":1,"version":"1.2.3.4","readOnly":false}""")]
     [InlineData("""{"type":"open","docNumber":1,"version":1.1,"readOnly":false}""")]
+    [InlineData("""{"type":"open","docNumber":1,"version":"1.1\n","readOnly":false}""")]
+    [InlineData("""{"type":"open","docNumber":1,"version":"\u0661.\u0661","readOnly":false}""")]
     [InlineData("""{"type":"open","docNumber":1,"version":null,"readOnly":"false"}""")]
     [InlineData("""{"type":"open","docNumber":1,"version":null}""")]
     public void ABadOpenIsRefusedAndGivesWay(string text)

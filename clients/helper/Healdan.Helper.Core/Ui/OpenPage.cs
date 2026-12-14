@@ -82,6 +82,7 @@ public sealed partial class OpenPage(bool fromApp, IReadOnlyList<string> editabl
         return new HelperPageBridge.Answer(WindowAnswers.Opened());
     }
 
-    [GeneratedRegex(@"^\d+(\.\d+){1,2}$")]
+    // \z and [0-9], as $ also matches before a final newline and \d any Unicode digit, neither of which is a version
+    [GeneratedRegex(@"^[0-9]+(\.[0-9]+){1,2}\z")]
     private static partial Regex VersionNumber();
 }
