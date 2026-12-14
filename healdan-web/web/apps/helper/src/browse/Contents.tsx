@@ -10,7 +10,6 @@ import {
   useApi,
   useCheckouts,
   useDocument,
-  useFavorite,
   useFolderContents,
   useLookup,
   useMe,
@@ -21,9 +20,10 @@ import {
   type PageOf,
   type RecentOf,
 } from '@healdan/shell'
-import { Breadcrumbs, Button, DialogButtons, Icon, IconButton, Notice, TextField, type Crumb } from '@healdan/ui'
+import { Breadcrumbs, Button, DialogButtons, Icon, Notice, TextField, type Crumb } from '@healdan/ui'
 import { t } from '../strings'
 import { rowOf, Rows, type ListKind, type Row, type RowsFocus } from './Rows'
+import { Star } from './Star'
 import { SCOPE_NAMES, sameShown, type Browse, type Shown } from './useBrowse'
 import styles from './browse.module.css'
 
@@ -211,12 +211,6 @@ function NewFolderBar({ parent, onDone }: { parent: S['FolderView']; onDone: (ma
   )
 }
 
-/** The place's star: in My Favorites or not, as the User app's FavoriteStar */
-function Star({ folder }: { folder: S['FolderView'] }) {
-  const { favorite, isUnknown, isBusy, toggle } = useFavorite({ folderId: folder.id })
-  return <IconButton variant="quiet" icon={favorite ? 'starFilled' : 'star'} label={t(favorite ? 'helper.star.remove' : 'helper.star.add')} isDisabled={isUnknown} isPending={isBusy} onPress={() => void toggle()} />
-}
-
 /** The trail from the client and the matter down to the folder shown, each step but the client's opening it */
 function trailOf(folder: S['FolderView']): Crumb<Shown>[] {
   const steps = folder.path.filter((step) => step.kind !== 'store')
@@ -284,7 +278,7 @@ export function Contents({ browse, documents, onOpenDocument, columns, fitted, n
         <h1 ref={stand} tabIndex={-1}>
           {heading}
         </h1>
-        {folder && <Star folder={folder} />}
+        {folder && <Star of={{ folderId: folder.id }} />}
         {canMake && (
           <span className={styles.browseHeadEnd}>
             <Button onPress={() => setNaming(folder.id)}>

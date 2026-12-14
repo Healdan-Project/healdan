@@ -246,8 +246,9 @@ describe('Open from Healdan', () => {
       'GET /v1/me/favorites': () => page(starred ? [favorite] : []),
     })
     await choose(/Engagement letter/)
-    await userEvent.click(await within(details()).findByRole('button', { name: 'Add Document to Favorites' }))
-    expect(await within(details()).findByRole('button', { name: 'Remove Document from Favorites' })).toBeTruthy()
+    // The native window's words, as the middle's folder star says them
+    await userEvent.click(await within(details()).findByRole('button', { name: 'Add to Favorites' }))
+    expect(await within(details()).findByRole('button', { name: 'Remove from Favorites' })).toBeTruthy()
     expect(api.callsTo('POST /v1/me/favorites').map((call) => call.body)).toEqual([{ docNumber: 10377 }])
   })
 

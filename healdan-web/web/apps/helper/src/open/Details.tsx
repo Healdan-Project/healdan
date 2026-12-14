@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
-import { DocumentProperties, Thumbnail, useFavorite, useProperties, Versions, type DetailsContext, type useVersions } from '@healdan/shell'
-import { formatSize, IconButton, Notice, plural, Tabs } from '@healdan/ui'
+import { DocumentProperties, Thumbnail, useProperties, Versions, type DetailsContext, type useVersions } from '@healdan/shell'
+import { formatSize, Notice, plural, Tabs } from '@healdan/ui'
+import { Star } from '../browse/Star'
 import { t } from '../strings'
 import { opensReadOnly, type ReadOnlyWhy } from './readOnly'
 import styles from './open.module.css'
@@ -41,21 +42,6 @@ function lineOf(document: S['DocumentView'], why: ReadOnlyWhy): string | undefin
   return undefined
 }
 
-/** The details' star: the document in My Favorites or not */
-function Star({ docNumber }: { docNumber: number }) {
-  const { favorite, isUnknown, isBusy, toggle } = useFavorite({ docNumber })
-  return (
-    <IconButton
-      variant="quiet"
-      icon={favorite ? 'starFilled' : 'star'}
-      label={t(favorite ? 'favorites.removeDocument' : 'favorites.addDocument')}
-      isDisabled={isUnknown}
-      isPending={isBusy}
-      onPress={() => void toggle()}
-    />
-  )
-}
-
 /**
  * The chosen document's details on the Open page (helper pages spec, section 4.1), built from the User app's details
  * panel without its buttons or its Access tab: the tinted header, with the thumbnail, the name and its star, the doc #,
@@ -81,7 +67,7 @@ export function Details({ document, versions, picked, onPick, opens, why, editab
             </Notice>
           )}
         </div>
-        <Star docNumber={document.docNumber} />
+        <Star of={{ docNumber: document.docNumber }} />
         {/* The native window's note under the thumbnail, for a file the Mac's default app opens */}
         {opensReadOnly(document.name, editable) && (
           <p className={styles.openKind}>{t(/\.pdf$/i.test(document.name) ? 'helper.open.pdfNote' : 'helper.open.officeNote')}</p>
