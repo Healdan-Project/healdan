@@ -467,8 +467,8 @@ Save, stays native.
     read from the package's code (it reports a load only once it's finished), and the trial confirms it.
   - A window takes messages from its own page's path only: an Open window ignores one from `/helper/save`.
   - `SavePage` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
-    `save` it refuses gives way to the native window (`GivesWay`), with
-    `Save page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
+    `save` it refuses, or an `open` `OpenPage` refuses, gives way to the native window (`GivesWay`), with
+    `<Name> page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
     then the page has given its one answer and ended its session, so its window would have nothing left working. Any
     other message it doesn't read is ignored. A refused load and a refused new window are logged once a window.
 - **The native window takes over,** with `<Name> page not used: <reason>` in the log, when the page hasn't said
@@ -479,9 +479,10 @@ Save, stays native.
   opens (`HelperPageBridge.NativeWindowNext`); one that never opened is abandoned, its timer stopped. The native window
   starts from the app's original request, not from what was chosen on the page: a name typed there, and the folder,
   are lost. From the handover's call to the page's window showing, and across a switch to the native window, the
-  Save is held among the open windows: links wait, another Save is cancelled, and the focus and the Dock stay with
+  request is held among the open windows: links wait, another request of its kind (Save, Open or Properties) is
+  cancelled, and the focus and the Dock stay with
   the helper. Avalonia's macOS adapter reports no failed load, so a load that fails
-  ends at the 5 seconds. At worst the native window appears about 10 seconds after the Save: up to 5 seconds for the
+  ends at the 5 seconds. At worst the native window appears about 10 seconds after the request: up to 5 seconds for the
   handover, then up to 5 for the page. Closing the window by its red button is Cancel.
 - **The session's cookie stays in memory.** The web view uses WebKit's non-persistent store
   (`AppleWKWebViewEnvironmentRequestedEventArgs.NonPersistentDataStore`), which Apple documents as writing nothing to
@@ -959,8 +960,8 @@ A Debug helper with its files elsewhere reaches only part of this (found in the 
   refuses one from another server than its own (`bad-origin` in the log), so the add-in from a real server doesn't
   pair with a helper signed in to `http://localhost`.
 
-The items below marked *(packaged app)* need the packaged app, the last item, against a test server with HTTPS that
-has the page. Then, in order. This first part is the Save page's:
+The items below marked *(packaged app)* need the packaged app (the item that builds it is the last of the Save page's
+items), against a test server with HTTPS that has the pages. Then, in order, the Save page's:
 
 - [ ] **The Save page opens.** In LibreOffice, **Save to Healdan**. A window titled Save to Healdan shows the page, signed
   in, with no sign-in page. The log says `Save to Healdan window shown`, then `Save page ready in <n> ms`.
@@ -1012,7 +1013,7 @@ has the page. Then, in order. This first part is the Save page's:
   installed helper does. A Release build has no `HEALDAN_HELPER_DEV_ROOT`, so read
   `~/Library/Logs/Healdan Helper/helper.log`. Save to Healdan opens the page, with the same log lines as above.
 
-**Open** (from LibreOffice, then from Word, Excel and PowerPoint, and from the menu's Open from Healdan…):
+**Open** (from LibreOffice, then from Word, Excel and PowerPoint *(packaged app)*, and from the menu's Open from Healdan…):
 
 - [ ] **The page opens** on Recent, Documents, with the search on Documents. The log says `Open page ready in <n> ms`.
 - [ ] **The jump.** `#n` and Enter shows that document alone, selected; `#n v2` selects that version in Versions.
@@ -1027,7 +1028,8 @@ has the page. Then, in order. This first part is the Save page's:
 - [ ] **Open from Local Computer…** shows from an app, and closes the page for the app's own Open box; from the menu it
   isn't there.
 
-**Properties** (from LibreOffice and from Word):
+**Properties** (from LibreOffice, then from Word *(packaged app)*). On a Debug helper Properties offers to file the
+document as new, so the checks below need the packaged app:
 
 - [ ] **The page opens** at 440 × 600 for the document, with `Properties page ready in <n> ms` in the log.
 - [ ] **A change is saved** and shows in the app's title or footer as before; the log says what the route answered.
