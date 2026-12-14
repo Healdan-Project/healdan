@@ -156,9 +156,11 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     /// cancelled as before, with no handover asked for.
     /// <para>From the handover's call to the page's window showing, and from a page window that gives way to the native
     /// one showing, the request is held in the open windows (<see cref="Hold"/>): links wait, as they do for a window, and
-    /// the focus and the Dock stay with the helper across the switch. While the handover is asked for, the kind is on its
-    /// way (<see cref="_starting"/>), so another request of that kind meanwhile is cancelled, as it is once the window is
-    /// up; another kind's isn't held back.</para>
+    /// the focus and the Dock stay with the helper across the switch. While the handover is asked for, and from the page's
+    /// window giving way until the native window is counted, the kind is on its way (<see cref="_starting"/>), so another
+    /// request of that kind meanwhile is cancelled, as it is once a window is up; another kind's isn't held back. The
+    /// switch spans a post (the page window's answer reaches this method after its close), and a request posted before it
+    /// would otherwise find neither window, start its own, and leave this one's native window cancelled.</para>
     /// </summary>
     /// <param name="nativeAnswer">The route's answer from the native window, once it has closed.</param>
     /// <param name="pageAnswered">Hears the page window's answer as the window closes, unless it's the fallback, as
@@ -168,6 +170,7 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         Func<T> native, Func<T, JsonObject> nativeAnswer, Action<JsonObject>? pageAnswered = null) where T : Window
     {
         Func<bool>? waiting = null, switching = null;
+        var switchOnItsWay = false; // this request put kind in _starting as its page gave way, and holds it there
         try
         {
             if (PagesHere && HelperPageBridge.Wanted(HelperSettings.Load(paths), macOS: true)
@@ -199,9 +202,13 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
                             }, w =>
                             {
                                 var given = ((IPageWindow)w).Answer;
-                                // Held as the page's window closes, before the last window's steps would give the focus away
+                                // Held as the page's window closes, before the last window's steps would give the focus away,
+                                // and on its way until the native window is counted
                                 if (HelperPageBridge.IsFallback(given))
+                                {
                                     switching = Hold();
+                                    switchOnItsWay = _starting.Add(kind);
+                                }
                                 else
                                     pageAnswered?.Invoke(given);
                                 return given;
@@ -226,15 +233,19 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
                     }
                 }
             }
-            return await Answering(kind, native, nativeAnswer, shown: () =>
+            var nativeAnswering = Answering(kind, native, nativeAnswer, shown: () =>
             {
                 Release(ref waiting);
                 Release(ref switching);
-            });
+            }, onItsWay: switchOnItsWay);
+            switchOnItsWay = false; // Answering took the kind off its way as it counted the native window, or failed to
+            return await nativeAnswering;
         }
         finally
         {
             // The native window that didn't show, or a return before it: what's still held goes, as the last window would
+            if (switchOnItsWay)
+                _starting.Remove(kind);
             Release(ref waiting);
             Release(ref switching);
         }
@@ -571,45 +582,57 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     /// <summary>UI thread: shows a window that answers a channel request when it closes, one of each kind at a time.</summary>
     /// <param name="shown">Called once the window is shown and counted, so a caller can tell its answer from the Cancel a
     /// window that failed to show gets.</param>
-    private Task<JsonObject> Answering<T>(string key, Func<T> make, Func<T, JsonObject> answer, Action? shown = null) where T : Window
+    /// <param name="onItsWay">The caller put <paramref name="key"/> in <see cref="_starting"/> for this window (a page
+    /// giving way to its native window): it isn't cancelled for that, and the kind leaves <see cref="_starting"/> once the
+    /// window is counted, or fails to be.</param>
+    private Task<JsonObject> Answering<T>(string key, Func<T> make, Func<T, JsonObject> answer, Action? shown = null,
+        bool onItsWay = false) where T : Window
     {
-        if (_starting.Contains(key))
+        try
         {
-            log.Info($"A {key} window is on its way already: the new request is cancelled");
-            return Task.FromResult(WindowAnswers.Cancel());
-        }
-        if (Bring(key))
-        {
-            log.Info($"The {_single[key].Title} window is open already: the new request is cancelled");
-            return Task.FromResult(WindowAnswers.Cancel());
-        }
-        var window = make();
-        var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _single[key] = window;
-        var isShown = Show(window, waits: true, () =>
-        {
-            _single.Remove(key);
-            JsonObject result;
-            try
+            if (!onItsWay && _starting.Contains(key))
             {
-                result = answer(window);
+                log.Info($"A {key} window is on its way already: the new request is cancelled");
+                return Task.FromResult(WindowAnswers.Cancel());
             }
-            catch (Exception e)
+            if (Bring(key))
             {
-                log.Error($"The {window.Title} window's answer failed", e);
-                result = WindowAnswers.Cancel();
+                log.Info($"The {_single[key].Title} window is open already: the new request is cancelled");
+                return Task.FromResult(WindowAnswers.Cancel());
             }
-            log.Info($"{window.Title}: {result["action"]}");
-            done.TrySetResult(result);
-        });
-        if (!isShown)
-        {
-            _single.Remove(key);
-            return Task.FromResult(WindowAnswers.Cancel());
+            var window = make();
+            var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _single[key] = window;
+            var isShown = Show(window, waits: true, () =>
+            {
+                _single.Remove(key);
+                JsonObject result;
+                try
+                {
+                    result = answer(window);
+                }
+                catch (Exception e)
+                {
+                    log.Error($"The {window.Title} window's answer failed", e);
+                    result = WindowAnswers.Cancel();
+                }
+                log.Info($"{window.Title}: {result["action"]}");
+                done.TrySetResult(result);
+            });
+            if (!isShown)
+            {
+                _single.Remove(key);
+                return Task.FromResult(WindowAnswers.Cancel());
+            }
+            shown?.Invoke();
+            log.Info($"{window.Title} window shown");
+            return done.Task;
         }
-        shown?.Invoke();
-        log.Info($"{window.Title} window shown");
-        return done.Task;
+        finally
+        {
+            if (onItsWay)
+                _starting.Remove(key);
+        }
     }
 
     /// <summary>UI thread: brings the window of that kind up if one is open.</summary>

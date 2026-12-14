@@ -259,6 +259,46 @@ public sealed class AppWindowsTests : IDisposable
         return 0;
     });
 
+    [MacFact]
+    public Task ARequestOfTheKindDuringTheSwitchToTheNativeWindowIsCancelled() => Headless.RunAsync(async () =>
+    {
+        var saved = WindowAnswers.Save(1, "Lease", "odt", new JsonObject(), "/tmp/lease.odt");
+        var (handOvers, firstAnswered) = (0, false);
+        var stillAsking = new TaskCompletionSource<Handover?>();
+        Task<JsonObject>? second = null;
+        var secondMade = 0;
+        AppWindows? windows = null;
+        windows = Windows((_, _) =>
+        {
+            handOvers++;
+            return handOvers == 1 ? Handing(AHandover) : firstAnswered ? Handing(null) : stillAsking.Task;
+        }, (_, _, _) => new GivingWayWindow(() =>
+            // Another Save, run once the page's window has given way and before the native window shows
+            second = windows!.PageOrNativeAsync("save", ASavePage(), Api, () =>
+            {
+                secondMade++;
+                return new AnsweringWindow(saved);
+            }, w => w.Answer)));
+
+        var first = await windows.PageOrNativeAsync("save", ASavePage(), Api, () => new AnsweringWindow(saved), w => w.Answer);
+        firstAnswered = true;
+        stillAsking.TrySetResult(null);
+
+        Assert.Same(saved, first); // the first request's native window showed and answered
+        Assert.NotNull(second);
+        Assert.True(second.IsCompletedSuccessfully); // at once, with no handover of its own
+        Assert.Equal("cancel", (string?)(await second)["action"]);
+        Assert.Equal(0, secondMade);
+        Assert.Equal(1, handOvers);
+        Assert.False(windows.Waiting);
+
+        // Once the native window was up the kind was no longer on its way: a Save after it gets its own window
+        var later = WindowAnswers.Cancel();
+        Assert.Same(later, await windows.PageOrNativeAsync("save", ASavePage(), Api, () => new AnsweringWindow(later), w => w.Answer));
+        Assert.Equal(2, handOvers);
+        return 0;
+    });
+
     // --- Open and Properties through the same path ----------------------------------------------------------------
 
     [MacFact]
@@ -340,6 +380,19 @@ public sealed class AppWindowsTests : IDisposable
     private sealed class FakeOpenWindow(OpenChoice chosen) : AnsweringWindow(WindowAnswers.Opened()), IOpenWindow
     {
         public OpenChoice? Chosen { get; } = chosen;
+    }
+
+    /// <summary>
+    /// A page's window that gives way as it opens, and runs <c>afterClosed</c> once the helper has heard it close: its
+    /// <c>Opened</c> comes inside <c>Show</c>, after the helper began listening for <c>Closed</c>, so this listener is
+    /// called after the helper's, as a request posted meanwhile would run before the helper goes on to the native window.
+    /// </summary>
+    private sealed class GivingWayWindow : AnsweringWindow, IPageWindow
+    {
+        public GivingWayWindow(Action afterClosed) : base(HelperPageBridge.Fallback()) =>
+            Opened += (_, _) => Closed += (_, _) => afterClosed();
+
+        public void Abandon() => Close();
     }
 
     /// <summary>A page of another kind than Save's, which nothing here loads.</summary>
