@@ -239,6 +239,9 @@ may send `{ "type": "cancel" }`. The rest:
   (call). It has no place in the Settings window (owner: the pages are the default; the switch is for testing).
 - It is read at each window, as `savePage` is, so a change needs no restart, and only on macOS. Off macOS, and with it
   off, every window is the native one, with no handover asked for.
+- The settings file is written whole, so the next save of any setting writes `"serverPages": true` into it. A later
+  release therefore can't turn the pages off by changing the default: an off switch for everyone, in an emergency,
+  would need a new key.
 
 ### 6.5 `AppWindows`
 
