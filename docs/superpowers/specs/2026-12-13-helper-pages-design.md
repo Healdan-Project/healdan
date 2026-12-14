@@ -167,14 +167,16 @@ open:
   marked. It takes the focus in its first editable field.
 - **Save** is off until something changes and every required field has a value. It sends only what changed (`PATCH
   /v1/documents/{n}/properties`); a `422` marks each refused field and the foot says "Healdan didn't take some of the
-  values: see the fields marked."; any other refusal shows the server's detail in the foot, and the window stays. On
-  success the page answers `saved` (§6.3). **The page saves through the API itself** (call, from the issue's two
-  options): the form already does exactly this in the User app, and the handed-over session may change only what the
-  device token may, which is what the native window changes today.
+  values: see the fields marked."; any other refusal says what went wrong in the foot, in the page's own words for the
+  problem, and the window stays (changed in the build: this was "the server's detail", but the web apps never show the
+  server's own text). On success the page answers `saved` (§6.3). **The page saves through the API itself** (call,
+  from the issue's two options): the form already does exactly this in the User app, and the handed-over session may
+  change only what the device token may, which is what the native window changes today.
 - **Can't be changed.** When no field is editable (someone else has it checked out, or the person may not edit it), the
   fields are read-only, the native note shows ("These properties can't be changed now: you may not edit this document,
   or it's checked out to someone else."), and the one button is **Close**.
-- **A document that can't be read** (gone, or no longer the person's to see) shows the server's message and Close.
+- **A document that can't be read** (gone, or no longer the person's to see) says so in the page's own words for the
+  problem, with Close (changed in the build: this was "the server's message", for the same reason).
 - Cancel, Close, Esc and the red button answer `cancel`. No Versions tab, star or check-out line (owner, choice A over
   B): the Properties button asks about properties.
 
