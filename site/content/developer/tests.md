@@ -1236,6 +1236,10 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     no session and to one signed in at the sign-in page. It adds matter 1.1 to `webuser`'s **My Matters** only if it
     wasn't there, takes it out again afterwards, and revokes its token. The address's comma between the formats is
     written `%2C`, as a handover's `to` takes no comma.
+  - `helper-open.spec.ts` and `helper-properties.spec.ts` check the helper's Open and Properties pages the same way. Open: a document of the
+    spec's own is found by its doc # in the search and sent as one `open` message, for editing when its kind is in the
+    request's `editable` extensions and read-only when it isn't. Properties: **Author** is emptied and saved, the API holds
+    the change, the page sends one `saved`, and the Author is put back. Axe runs on each page, in both themes.
   - `a11y.spec.ts` runs axe on each main view in the light theme and again in the dark one (a browser context with
     Playwright's `colorScheme`, signed in once per theme): Recent's four lists, **Checked Out to Me** with a document
     the spec checked out on its token, and the warning before releasing it (closed with Esc, so nothing is released), a
