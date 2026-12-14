@@ -44,8 +44,9 @@ in the Start Center, and **Healdan › Open from Healdan…**. So does **Open fr
 
 ![The Open from Healdan window: Recent Documents listed in the middle, Particulars of Claim – Draft.docx selected and checked out to you on Office PC, and its details on the right, under a header with its name, #54 and v2.0, and Properties and Versions tabs, with Properties showing its thumbnail, its matter 1001.1 – Charter Dispute – MV Northern Star, its client, folder, author, typist, Class and Subclass, that it was filed on 25 October 2026 and last saved on 27 Oct at 09:45, its size, 9.6 KB, and that it's checked out to you on Office PC since 3 November 2026](open-from-healdan.png)
 
-- **On the left:** Recent Documents (where it starts), Checked Out to Me and Favorites, then Recent Matters, My
-  Matters and Recent Folders to browse.
+- **On the left:** Checked Out to Me, with how many you have, then Recent (Documents, where it starts, Folders and
+  Clients), Recent Matters, My Matters and My Favorites, with the documents and folders you've starred. A matter opens
+  to its folders.
 - **In the middle:** each document's title, doc #, version, matter, and when it was last saved. Under the title,
   who has it checked out: "checked out to you on Office PC", or "checked out to Jamie Clarke". The Matter column shows
   the matter's number: point at it to see the matter's name and its client.
@@ -65,7 +66,8 @@ in the Start Center, and **Healdan › Open from Healdan…**. So does **Open fr
 - **To find a document,** type in the search box: it searches documents, unless you choose another scope beside it.
   `#1234` and Enter shows document 1234, and `#1234 v2.1` selects that version. That's what the box's hint, ", or
   type #1234", means. It shows while you search documents, but a typed doc # works from any scope.
-- **To open it,** double-click it, or select it and choose **Open**.
+- **To open it,** double-click it, press Enter on it, or select it and choose **Open**. On a folder, a matter or a
+  client, a double-click or Enter goes into it. **Esc** is Cancel.
 
 At the bottom:
 

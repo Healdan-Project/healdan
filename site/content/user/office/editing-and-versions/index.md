@@ -89,8 +89,12 @@ PowerPoint), to see or change the document's properties without leaving the app.
   changed here.
 - **A date,** such as a filed email's Sent, is in your Mac's region's order: "Mar 3, 2026" in the US, "3 Mar 2026" in
   the UK.
-- **Save** stores your changes in Healdan straight away. It's on once something has changed.
-- **If you may not edit the document,** the properties are shown read-only.
+- **Save** stores your changes in Healdan straight away. It's on once something has changed and every required field
+  (marked with a star) has a value. If Healdan doesn't take a value, the foot says "Healdan didn't take some of the
+  values: see the fields marked." and the window stays open. **Cancel**, **Esc** and the window's red button close it
+  without saving.
+- **If you may not edit the document,** or it's checked out to someone else, the properties are shown read-only with
+  a note saying so, and the one button is **Close**.
 - **On a document that isn't in Healdan yet,** Properties opens Save to Healdan instead.
 
 ## Closing
