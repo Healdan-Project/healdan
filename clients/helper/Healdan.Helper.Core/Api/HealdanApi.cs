@@ -78,9 +78,15 @@ public sealed class HealdanApi
     }
 
     /// <summary>
-    /// A one-time code for a web session of this device's, which the Save page's web view redeems at
-    /// <c>/api/v1/auth/handover/{code}</c>, so the page never sees <see cref="Token"/>. A server from before the Save
-    /// page answers <c>404</c>.
+    /// The helper pages this server's last handover named, and when (<see cref="Ui.HelperPageBridge.HandOverAsync"/>):
+    /// null before the first. Kept here, one per server and sign-in, so a page the server lacks asks for no code.
+    /// </summary>
+    internal Ui.ServedPages? ServedPages { get; set; }
+
+    /// <summary>
+    /// A one-time code for a web session of this device's, which a helper page's web view (Save, Open or Properties)
+    /// redeems at <c>/api/v1/auth/handover/{code}</c>, so the page never sees <see cref="Token"/>. A server from before
+    /// the Save page answers <c>404</c>.
     /// </summary>
     public Task<Handover> HandOverAsync(CancellationToken ct = default) =>
         SendJsonAsync<Handover>(HttpMethod.Post, "v1/auth/handover", null, ct);

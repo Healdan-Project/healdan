@@ -39,6 +39,23 @@ public sealed class OpenPageTests
         Assert.Equal("""{"type":"request","fromApp":true,"editable":[".docx",".pdf"]}""", message.ToJsonString());
     }
 
+    // Making the list asks the Mac about every kind, so a window that never shows the page never makes it
+    [Fact]
+    public void EditableIsReadOnceAndOnlyForTheRequest()
+    {
+        var reads = 0;
+        var page = new OpenPage(false, () =>
+        {
+            reads++;
+            return [".odt"];
+        });
+
+        Assert.Equal(0, reads);
+        Assert.Contains("\"editable\":[\".odt\"]", page.RequestMessage(), StringComparison.Ordinal);
+        page.RequestMessage();
+        Assert.Equal(1, reads);
+    }
+
     [Fact]
     public void AGoodOpenIsOpenedAndChosen()
     {

@@ -447,7 +447,9 @@ Save, stays native.
   built without them (`-Dhealdan.web.skip=true`), and one from before the Open and Properties pages leaves the list
   out, which means the Save page alone. Its line is
   `<Name> page not used: the server has no <Name> page`, and the native window opens at once, with no wait on a page
-  that isn't there.
+  that isn't there. The helper keeps the pages a handover named for that server for 10 minutes (`ServedPages` on its
+  API client, `HelperPageBridge.ServedPagesKept`), and asks for no code for a page they leave out meanwhile, as each
+  code counts towards the server's 30 a minute for the token, which the three pages share.
 - **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size, with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's
   own WebKit. It loads
   `<server>/api/v1/auth/handover/<code>?to=<the page's path>`, which signs the web view in as this device and lands on
@@ -987,9 +989,11 @@ Save page's items), against a test server with HTTPS that has the pages. The Sav
   `Save page ready` line, and the native window opens.
 - [ ] **Against a server without the handover routes,** one from before the Save page, the native window opens at
   once, and the log says `Save page not used: the server answered 404`.
-- [ ] **Against a server with the handover routes but without the helper app:** the window lands on a `404`, and
-  within 5 seconds the log says `Save page not used: the page didn't say it was ready within 5 seconds`, and the
-  native window opens.
+- [ ] **Against a server built from `master` without the helper app** (`-Dhealdan.web.skip=true`), whose handover
+  names no pages: the native window opens at once, and the log says `Save page not used: the server has no Save page`.
+  Only a server from before the Open and Properties pages, built without the helper app, still lands the window on a
+  page that isn't there, and within 5 seconds the log says
+  `Save page not used: the page didn't say it was ready within 5 seconds`, and the native window opens.
 - [ ] **With `"serverPages": false`,** Save to Healdan opens the native window, and the log has no handover and no
   `Save page` line. Then remove the key again: the items after this one need the page.
 - [ ] **Name is focused and selected** as the window opens, so typing replaces it.
@@ -1032,7 +1036,7 @@ Save page's items), against a test server with HTTPS that has the pages. The Sav
   with CoffeePDF's Healdan switch off (it opens read-only in the default app, with the note) and on (it edits), and a
   file for the default app ("Only office documents can be edited from here: this one opens read-only."). The box is
   ticked and greyed, and Open opens it read-only. Close the Open window and open it again after turning CoffeePDF's
-  switch on or off: the page has the list of what opens for editing (`editable`) from when its window opened.
+  switch on or off: the page has the list of what opens for editing (`editable`) from when it loaded.
 - [ ] **A document held on another computer** opens the Checked Out on Another Computer window, as the native window's
   choice does.
 - [ ] **Open from Local Computer…** shows from an app, and closes the page for the app's own Open box; from the menu it
@@ -1054,8 +1058,11 @@ document as new, so every check below needs the packaged app:
 - [ ] **A server with the Save page but not the new pages** (one from between the Save page and these) answers the
   handover without `pages`: Open and Properties open their native windows at once, the log says
   `Open page not used: the server has no Open page` (or Properties'), and Save to Healdan still opens its page.
-- [ ] **A server with the routes but no helper app at all:** the redeem lands on a `404`, which shows for up to 5
-  seconds, then the native Save window opens.
+- [ ] **A server from `master` with the routes but no helper app at all** (`-Dhealdan.web.skip=true`): each page's
+  native window opens at once, and the log says `<Page> page not used: the server has no <Page> page`.
+- [ ] **A server's pages are remembered for 10 minutes:** against a server with the Save page but not the new pages,
+  a Save to Healdan, then Open from Healdan: the Open window opens with no handover asked for (none in the server's
+  log), and the helper's log says `Open page not used: the server has no Open page`.
 - [ ] **`"serverPages": false`** gives every native window, with no handover in the log.
 - [ ] **Dates follow the Mac's region,** not only its language: with the region set to the United Kingdom and the
   language to English (US) in System Settings › General › Language & Region, the Open page's Edited column and Date

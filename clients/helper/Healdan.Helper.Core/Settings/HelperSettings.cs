@@ -49,7 +49,8 @@ public sealed class HelperSettings
     public List<string>? CopiesAnnounced { get; set; }
 
     /// <summary>
-    /// Save to Healdan opens the server's Save page in a web view of the helper's on macOS (helper pages spec §6.4). True
+    /// Save to Healdan, Open from Healdan and Properties open the server's Save, Open and Properties pages in a web view of
+    /// the helper's on macOS, in place of their native windows (helper pages spec §6.4). True
     /// unless set to <c>false</c> by hand, for testing: the Settings window doesn't show it. Only <c>false</c> is
     /// written (<see cref="ServerPagesInFile"/>), so a later release can still change the default.
     /// </summary>

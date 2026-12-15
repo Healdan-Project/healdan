@@ -319,7 +319,8 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     /// </summary>
     internal Task<JsonObject> OpenAsync(bool fromApp, HealdanApi api)
     {
-        var page = new OpenPage(fromApp, OfficeAppSet.Chooser(paths).Editable());
+        // Read only if the page asks, so a native window, a cancelled request or Ubuntu never makes the chooser for it
+        var page = new OpenPage(fromApp, () => OfficeAppSet.Chooser(paths).Editable());
         return PageOrNativeAsync("open", page, api,
             () => MakeOpenWindow?.Invoke(fromApp, api) ?? new OpenWindow(api, fromApp, name => OfficeAppSet.Chooser(paths).OpensReadOnly(name)),
             window =>
@@ -328,7 +329,12 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
                 StartOpen(open.Chosen);
                 return open.Answer;
             },
-            pageAnswered: _ => StartOpen(page.Chosen));
+            pageAnswered: answer =>
+            {
+                // Only the page's own Open opens: a Cancel or Local never does, whatever Chosen holds
+                if (answer["action"] is JsonValue action && action.TryGetValue<string>(out var a) && a == "opened")
+                    StartOpen(page.Chosen);
+            });
     }
 
     /// <summary>Opens what the Open window or page chose, through the cycle, which checks the document out or opens it read-only.</summary>

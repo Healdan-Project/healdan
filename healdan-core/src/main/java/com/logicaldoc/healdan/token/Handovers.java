@@ -63,8 +63,11 @@ public class Handovers {
 	/** The most codes kept at once; past it, the oldest go */
 	static final int MAX = 10_000;
 
-	/** How many codes one token may ask for in {@link #WINDOW} */
-	static final int PER_MINUTE = 10;
+	/**
+	 * How many codes one token may ask for in {@link #WINDOW}: the helper's three pages, Save, Open and Properties, each
+	 * ask for one as their window opens
+	 */
+	static final int PER_MINUTE = 30;
 
 	/** The window {@link #PER_MINUTE} counts in */
 	private static final Duration WINDOW = Duration.ofMinutes(1);

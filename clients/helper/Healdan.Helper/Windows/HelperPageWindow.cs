@@ -93,7 +93,7 @@ internal sealed class HelperPageWindow : Window, IPageWindow
                 // (it would answer one that closes inside Show too). Only a NativeWebView that throws gets here.
                 Dispatcher.UIThread.Post(() => FallBack(broken));
             else
-                _web?.Focus(); // so the page's own focus, its Name field, takes the keyboard
+                _web?.Focus(); // so whatever the page focuses (Save's Name field, say) takes the keyboard
         };
     }
 

@@ -194,7 +194,7 @@ paths:
         the server has; a server without `pages` serves `/helper/save` alone.
 
         Only a device token asks: a browser's session, one a code opened
-        included, is `403 token-only`. A token may ask 10 times a minute;
+        included, is `403 token-only`. A token may ask 30 times a minute;
         past that it's `429 too-many-attempts`, whose `detail` says the
         device has asked too often and to try again in a minute. Every
         answer is `no-store`.

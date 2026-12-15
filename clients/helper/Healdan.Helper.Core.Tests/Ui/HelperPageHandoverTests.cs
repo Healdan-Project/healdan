@@ -161,6 +161,45 @@ public sealed class HelperPageHandoverTests : IDisposable
         Assert.Contains(" WARN Save page not used: the server has no Save page", line, StringComparison.Ordinal);
     }
 
+    // Every code counts towards the server's limit a minute, so a page the last handover left out asks for none
+    [Fact]
+    public async Task APageTheLastHandoverLeftOutAsksForNoCode()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60}""");
+        var api = Api();
+
+        Assert.NotNull(await HelperPageBridge.HandOverAsync(api, Page, _log));
+        Assert.Null(await HelperPageBridge.HandOverAsync(api, Open, _log));
+        Assert.Null(await HelperPageBridge.HandOverAsync(api, Properties, _log));
+
+        Assert.Single(_handler.Requests);
+        Assert.Equal(2, LogLines().Length);
+        Assert.Contains(" WARN Open page not used: the server has no Open page", LogLines()[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AServersPagesAreAskedAgainOnceTheyreOld()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/save","/helper/open"]}""");
+        var api = Api();
+        api.ServedPages = new ServedPages(["/helper/save"], DateTimeOffset.UtcNow - HelperPageBridge.ServedPagesKept - TimeSpan.FromSeconds(1));
+
+        Assert.Equal("hd_handover_abc", (await HelperPageBridge.HandOverAsync(api, Open, _log))?.Code);
+        Assert.Equal(["/helper/save", "/helper/open"], api.ServedPages!.Paths);
+    }
+
+    // A listed page still asks each time: the code is good once
+    [Fact]
+    public async Task APageTheServerListsAsksForACodeEachTime()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/open"]}""");
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_def","expiresIn":60,"pages":["/helper/open"]}""");
+        var api = Api();
+
+        Assert.Equal("hd_handover_abc", (await HelperPageBridge.HandOverAsync(api, Open, _log))?.Code);
+        Assert.Equal("hd_handover_def", (await HelperPageBridge.HandOverAsync(api, Open, _log))?.Code);
+    }
+
     /// <summary>A loopback port that was free a moment ago, so a connection to it is refused.</summary>
     private static int UnusedPort()
     {

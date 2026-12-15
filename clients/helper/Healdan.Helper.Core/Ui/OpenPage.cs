@@ -16,9 +16,19 @@ public sealed record OpenChoice(long DocNumber, bool ReadOnly, string? Version);
 /// answer is the route's usual <c>opened</c> and the choice is kept here for the route to read.
 /// </summary>
 /// <param name="fromApp">Whether an app asked for the window, so "Open from Local Computer…" is offered (<c>local</c>).</param>
-/// <param name="editable">The extensions that open for editing (<see cref="Settings.AppChooser.Editable"/>); the page judges read-only by them.</param>
-public sealed partial class OpenPage(bool fromApp, IReadOnlyList<string> editable) : IHelperPage
+/// <param name="editable">
+/// The extensions that open for editing (<see cref="Settings.AppChooser.Editable"/>); the page judges read-only by them.
+/// Read once, when the page first asks for its request, so a window that never shows the page never reads them.
+/// </param>
+public sealed partial class OpenPage(bool fromApp, Func<IReadOnlyList<string>> editable) : IHelperPage
 {
+    private readonly Lazy<IReadOnlyList<string>> _editable = new(editable);
+
+    /// <summary>An Open page with the extensions already read.</summary>
+    public OpenPage(bool fromApp, IReadOnlyList<string> editable) : this(fromApp, () => editable)
+    {
+    }
+
     /// <inheritdoc />
     public string Path => "/helper/open";
 
@@ -48,7 +58,7 @@ public sealed partial class OpenPage(bool fromApp, IReadOnlyList<string> editabl
     {
         ["type"] = "request",
         ["fromApp"] = fromApp,
-        ["editable"] = new JsonArray([.. editable.Select(e => (JsonNode?)e)])
+        ["editable"] = new JsonArray([.. _editable.Value.Select(e => (JsonNode?)e)])
     }.ToJsonString();
 
     /// <inheritdoc />

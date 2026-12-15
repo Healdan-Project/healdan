@@ -404,6 +404,27 @@ public sealed class AppWindowsTests : IDisposable
         return 0;
     });
 
+    // Only the page's own Open opens: an answer that isn't it opens nothing, whatever the page's Chosen holds
+    [MacFact]
+    public Task AnOpenPageThatAnsweredAnythingButOpenedStartsNoOpen() => Headless.RunAsync(async () =>
+    {
+        var started = new List<OpenChoice>();
+        var cancel = WindowAnswers.Cancel();
+        var windows = Windows((_, _) => Handing(AHandover), (page, _, _) =>
+            {
+                ((OpenPage)page).ReadAnswer("open", JsonNode.Parse("""{"docNumber":54,"version":null,"readOnly":false}""")!.AsObject());
+                return new FakePageWindow(cancel);
+            }, startOpen: c =>
+            {
+                started.Add(c);
+                return Task.CompletedTask;
+            });
+
+        Assert.Same(cancel, await windows.OpenAsync(true, Api));
+        Assert.Empty(started);
+        return 0;
+    });
+
     [MacFact]
     public Task APropertiesPagesSavedIsTheRoutesAnswer() => Headless.RunAsync(async () =>
     {
