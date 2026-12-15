@@ -49,7 +49,13 @@ function folder(id: number, name: string, over: Partial<S['FolderView']> = {}): 
 const documents = folder(111, 'Documents')
 const email = folder(112, 'Email')
 const letters = folder(130, 'Smoke Letters')
-const memo = { type: 'document', docNumber: 10500, name: 'Smoke Memo.odt' } as S['DocumentView']
+const memo = {
+  type: 'document',
+  docNumber: 10500,
+  name: 'Smoke Memo.odt',
+  folder: { id: 111, name: 'Documents', kind: 'folder' },
+  matter: { id: 1, display: smoke.display, client },
+} as S['DocumentView']
 
 const page = <T,>(items: T[]) => ({ items, offset: 0, limit: items.length, total: items.length })
 
@@ -59,6 +65,8 @@ const routes: Routes = {
   'GET /v1/folders/110/children': page([documents, email]),
   'GET /v1/folders/120/children': page([]),
   'GET /v1/folders/112': email,
+  'GET /v1/me/checkouts': page([memo, { type: 'document', docNumber: 10501, name: 'Smoke Brief.odt' } as S['DocumentView']]),
+  'GET /v1/documents/recent': page([memo]),
   'GET /v1/me/favorites': page([
     { id: 901, type: 'folder', name: 'Smoke Letters', item: letters },
     { id: 902, type: 'document', name: 'Smoke Memo.odt', item: memo },
@@ -170,6 +178,48 @@ describe('PlacesNav', () => {
     await within(pane()).findByRole('treegrid', { name: 'My Matters' })
   })
 
+  it('pick mode with documents shows Checked Out to Me with its count, Recent Documents and favourite documents', async () => {
+    renderNav({ documents: true })
+    const checked = await within(pane()).findByRole('button', { name: 'Checked Out to Me, 2 documents' })
+    // Above the sections: the first thing in the pane
+    expect(checked.compareDocumentPosition(section('Recent')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(pane()).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Recent', 'Recent Matters', 'My Matters', 'My Favorites'])
+    expect(within(section('Recent')).getAllByRole('button').map((entry) => entry.textContent)).toEqual(['Documents', 'Folders', 'Clients'])
+    expect(within(pane()).queryByText('Emails')).toBeNull()
+    expect(within(pane()).queryByText('Trash')).toBeNull()
+    expect(await within(section('My Favorites')).findByRole('button', { name: 'Smoke Memo.odt' })).toBeTruthy()
+    expect(within(section('My Favorites')).getByRole('button', { name: 'Smoke Letters' })).toBeTruthy()
+  })
+
+  it('opens a favourite document at the folder it is in, naming the document to select there', async () => {
+    const { onOpen } = renderNav({ documents: true })
+    fireEvent.click(await within(section('My Favorites')).findByRole('button', { name: 'Smoke Memo.odt' }))
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: 'folder', id: 111, name: 'Documents', select: 10500 })
+  })
+
+  it('pick mode without documents is as before', async () => {
+    renderNav()
+    await within(section('My Favorites')).findByRole('button', { name: 'Smoke Letters' })
+    expect(within(pane()).queryByText(/Checked Out to Me/)).toBeNull()
+    expect(within(section('Recent')).getAllByRole('button').map((entry) => entry.textContent)).toEqual(['Folders', 'Clients'])
+    expect(within(pane()).queryByText('Smoke Memo.odt')).toBeNull()
+  })
+
+  it('choosing Checked Out to Me opens { kind: "checkedOut" } and marks it as the current place', async () => {
+    const { onOpen } = renderNav({ documents: true, current: { kind: 'checkedOut' } })
+    const entry = await within(pane()).findByRole('button', { name: 'Checked Out to Me, 2 documents' })
+    expect(entry.getAttribute('aria-current')).toBe('location')
+    fireEvent.click(entry)
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: 'checkedOut' })
+    await within(pane()).findByRole('treegrid', { name: 'My Matters' })
+  })
+
+  it('in browse mode ignores documents', async () => {
+    renderNav({ mode: 'browse', documents: true })
+    await within(pane()).findByRole('treegrid', { name: 'My Matters' })
+    expect(within(pane()).queryByText(/Checked Out to Me/)).toBeNull()
+  })
+
   it('in browse mode draws what comes before the sections and the foot, and Recent has all four entries', async () => {
     renderNav({ mode: 'browse', browse: { before: <p>Before the sections</p>, foot: <p>At the foot</p> } })
     expect(within(pane()).getByText('Before the sections')).toBeTruthy()
@@ -179,7 +229,7 @@ describe('PlacesNav', () => {
   })
 
   it('draws its entries through link when given one', async () => {
-    renderNav({ link: (place, props) => <a href={place.kind === 'recent' ? `/recent/${place.of}` : `/folders/${place.id}`} {...props} /> })
+    renderNav({ link: (place, props) => <a href={place.kind === 'recent' ? `/recent/${place.of}` : place.kind === 'checkedOut' ? '/checked-out' : `/folders/${place.id}`} {...props} /> })
     expect(within(section('Recent')).getByRole('link', { name: 'Folders' }).getAttribute('href')).toBe('/recent/folders')
     expect((await within(section('Recent Matters')).findByRole('link', { name: /1\.1 – Smoke Matter/ })).getAttribute('href')).toBe('/folders/110')
   })

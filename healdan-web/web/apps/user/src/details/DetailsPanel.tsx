@@ -1,10 +1,14 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { ApiError, apiPath, type components } from '@healdan/api'
-import { ButtonGroup, fileIcon, formatSize, formatVersion, Icon, IconButton, plural, t, Tabs } from '@healdan/ui'
+import { ApiError, type components } from '@healdan/api'
+import { Link } from '@tanstack/react-router'
+import { DocumentProperties, PropertiesForm, THUMBNAIL_RETRY_MS, Thumbnail, Versions, type DetailsContext } from '@healdan/shell'
+import { ButtonGroup, formatSize, formatVersion, IconButton, plural, t, Tabs } from '@healdan/ui'
 import { AccessTab } from '../access/AccessTab'
+import { invalidateDocumentLists } from '../actions/refresh'
 import { ActionIconButton } from '../actions/ActionControls'
 import { FavoriteStar } from '../actions/FavoriteStar'
 import { useOpenInApp } from '../actions/OpenInAppState'
@@ -13,16 +17,12 @@ import { useDocumentActions } from '../actions/useDocumentActions'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { useQuickLook } from '../preview/QuickLookState'
 import { useDocument, useProperties, useVersions } from '../queries'
-import { useApi } from '../services'
 import { ConfirmRestore } from './ConfirmRestore'
 import { useDetailsTab, type DetailsTab } from './DetailsTab'
 import { isEditable } from './FieldsForm'
 import { clearEditRequest, useEditRequest } from './editRequest'
 import { HoldInfo } from './HoldInfo'
 import { Links } from './Links'
-import { Properties, type DetailsContext } from './Properties'
-import { PropertiesForm } from './PropertiesForm'
-import { Versions } from './Versions'
 import styles from './details.module.css'
 
 type S = components['schemas']
@@ -58,6 +58,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
   useEffect(() => {
     if (gone) forget()
   }, [gone])
+  const queryClient = useQueryClient()
   const properties = useProperties(docNumber)
   const versions = useVersions(docNumber, version)
   const quickLook = useQuickLook()
@@ -132,13 +133,24 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                   <PropertiesForm
                     document={doc}
                     fields={properties.data.items}
+                    // The save is a new version, and the lists show its date and number
+                    onSaved={async () => void (await invalidateDocumentLists(queryClient))}
                     onClose={() => {
                       giveFocusBack.current = true
                       setEditing(false)
                     }}
                   />
                 ) : properties.data ? (
-                  <Properties document={doc} fields={properties.data.items} context={context} />
+                  <DocumentProperties
+                    document={doc}
+                    fields={properties.data.items}
+                    context={context}
+                    locationLink={(folder) => (
+                      <Link to="/folders/$id" params={{ id: String(folder.id) }}>
+                        {folder.name}
+                      </Link>
+                    )}
+                  />
                 ) : (
                   <p className={styles.note}>{t('common.loading')}</p>
                 )}
@@ -186,10 +198,11 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
  */
 function DetailsHeader({ document }: { document: S['DocumentView'] }) {
   const actions = useDocumentActions({ document, documents: [document] })
+  const quickLook = useQuickLook()
   const free = useCheckout(document).state.kind === 'free'
   return (
     <div className={styles.detailsHeader}>
-      <Thumbnail key={`${document.docNumber}v${document.fileVersion}`} document={document} />
+      <Thumbnail key={`${document.docNumber}v${document.fileVersion}`} document={document} onOpen={() => quickLook.open(document.docNumber)} />
       <div className={styles.header}>
         <h2 className={styles.name}>{document.name}</h2>
         <FavoriteStar what={{ docNumber: document.docNumber }} add={t('favorites.addDocument')} remove={t('favorites.removeDocument')} />
@@ -217,35 +230,5 @@ function failed(query: { isError: boolean; data: unknown; error: unknown }): boo
   return query.isError && (query.data === undefined || (query.error instanceof ApiError && query.error.status === 404))
 }
 
-/** How long a missing thumbnail waits before it's asked for again, and how many times */
-export const THUMBNAIL_RETRY_MS = 5000
-const THUMBNAIL_TRIES = 4
-
-// The server's thumbnail, a PNG of the first page, addressed by the file version so a new version's is never the old one
-// from the browser's cache (the component is keyed by it too). A document with none yet (404), or one the person can't
-// open, shows the icon of its kind instead of a broken image; one that's missing is asked for again a little later, as
-// the server makes it in the background after a filing or a save. Nothing sits on it (web polish spec 6): a click opens
-// Quick Look, and it isn't a Tab stop, as the group's Preview is the keyboard's way.
-function Thumbnail({ document }: { document: S['DocumentView'] }) {
-  const api = useApi()
-  const quickLook = useQuickLook()
-  const [failed, setFailed] = useState(false)
-  const [tries, setTries] = useState(1)
-  useEffect(() => {
-    if (!failed || tries >= THUMBNAIL_TRIES) return
-    const timer = setTimeout(() => {
-      setTries((now) => now + 1)
-      setFailed(false)
-    }, THUMBNAIL_RETRY_MS)
-    return () => clearTimeout(timer)
-  }, [failed, tries])
-  return (
-    <div className={styles.thumb} onClick={() => quickLook.open(document.docNumber)}>
-      {document.canOpen && !failed ? (
-        <img key={tries} src={api.url(apiPath`/v1/documents/${document.docNumber}/thumbnail`, { v: document.fileVersion })} alt="" className={styles.image} onError={() => setFailed(true)} />
-      ) : (
-        <Icon {...fileIcon(document.name)} size={48} />
-      )}
-    </div>
-  )
-}
+// Moved to @healdan/shell with the Thumbnail; the retry's wait is still read from here
+export { THUMBNAIL_RETRY_MS }

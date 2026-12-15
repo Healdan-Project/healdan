@@ -442,6 +442,97 @@ describe('Save to Healdan', () => {
     expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
   })
 
+  it('on the Save page, choosing Recent ▸ Clients switches the search to Clients', async () => {
+    draw()
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    const scope = screen.getByRole('combobox', { name: 'Search In' }) as HTMLSelectElement
+    expect(scope.value).toBe('matters')
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Navigation' })).getByRole('button', { name: 'Clients' }))
+    await screen.findByRole('heading', { level: 1, name: 'Recent Clients' })
+    expect(scope.value).toBe('clients')
+    expect(screen.getByRole('searchbox', { name: 'Search' }).getAttribute('placeholder')).toBe('Search clients')
+  })
+
+  it('on the Save page, Enter in Name presses Save when it is on, and does nothing when it is off', async () => {
+    const { send } = draw()
+    await selectDrafts()
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    // Off: Document Type is required and empty
+    await userEvent.type(name, '{Enter}')
+    expect(send).not.toHaveBeenCalled()
+    expect(within(foot()).getByText('Fill in Document Type.')).toBeTruthy()
+
+    fireEvent.change(screen.getByRole('combobox', { name: /Document Type/ }), { target: { value: 'Correspondence' } })
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    // A list keeps Enter for itself
+    screen.getByRole('combobox', { name: 'File Format' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(send).not.toHaveBeenCalled()
+    await userEvent.type(name, '{Enter}')
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence' } }]])
+  })
+
+  it("doesn't press Save on an Enter in Name that is part of a composition", async () => {
+    const { send } = draw()
+    await readyToSave()
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    fireEvent.keyDown(name, { key: 'Enter', isComposing: true })
+    // WebKit, the helper's web view on macOS, sends the keydown that commits a composition with isComposing false and keyCode 229
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 229 })
+    expect(send).not.toHaveBeenCalled()
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 13 })
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('presses Save once for an Enter held down in Name', async () => {
+    const { send } = draw()
+    await readyToSave()
+    const name = screen.getByRole('textbox', { name: /Name/ })
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 13 })
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 13, repeat: true })
+    fireEvent.keyDown(name, { key: 'Enter', keyCode: 13, repeat: true })
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence' } }]])
+  })
+
+  it("presses Save on Enter in a property's one-line text field when it is on", async () => {
+    const subject: S['ProfileField'] = { name: 'subject', label: 'Subject', type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null }
+    const { send } = draw({}, { 'GET /v1/folders/*/form': page([...form, subject]) })
+    await readyToSave()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Subject' }), 'Lease{Enter}')
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { documentType: 'Correspondence', subject: 'Lease' } }]])
+  })
+
+  it('moves the focus with the arrow keys and leaves the selection, the folder Save saves into, as it was', async () => {
+    draw()
+    await openDocuments()
+    fireEvent.click(await row(/Drafts/))
+    ;(await row(/Drafts/)).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(await row(/Letter to Jane Smith/))
+    expect((await row(/Drafts/)).getAttribute('aria-selected')).toBe('true')
+    expect((await row(/Letter to Jane Smith/)).getAttribute('aria-selected')).toBeNull()
+  })
+
+  it("says who holds a held document in a folder's list", async () => {
+    const held: S['DocumentView'] = { ...letter, docNumber: 13, reference: '13', name: 'Lease heads.docx', hold: { kind: 'checkout', by: { id: 2, name: 'Jane Smith' }, since: null, device: null, heldOn: null } }
+    draw({}, { 'GET /v1/folders/111/children': page([drafts, letter, held]) })
+    await openDocuments()
+    const document = await row(/Lease heads/)
+    expect(within(document).getByText('Checked out to Jane Smith')).toBeTruthy()
+    expect(document.getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('goes into a folder once for an Enter held down, and not for one that ends a composition', async () => {
+    draw()
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter', keyCode: 229 })
+    expect(screen.getByRole('heading', { level: 1, name: 'Recent Folders' })).toBeTruthy()
+    fireEvent.keyDown(await row(/Documents/), { key: 'Enter' })
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    fireEvent.keyDown(await row(/Drafts/), { key: 'Enter', repeat: true })
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+  })
+
   it("opens a place from the keyboard, the focus following into the new place's list", async () => {
     draw()
     const inGrid = async () => (await contents()).contains(document.activeElement)

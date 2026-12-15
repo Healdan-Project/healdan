@@ -32,7 +32,10 @@ export const helperEnUS = {
   'helper.search.scope': 'Search In',
   'helper.search.label': 'Search',
   'helper.search.placeholder': 'Search {scope}',
+  // The Open page's, whose search also goes to a doc #
+  'helper.search.placeholderJump': 'Search {scope}, or # and a doc number',
   'helper.search.within': 'Search {scope} within {name}',
+  'helper.search.withinJump': 'Search {scope} within {name}, or # and a doc number',
   'helper.scope.folders': 'Folders',
   'helper.scope.documents': 'Documents',
   'helper.scope.matters': '{matters}',
@@ -44,12 +47,26 @@ export const helperEnUS = {
   'helper.search.more': 'Showing the first {n}: add words to narrow the search.',
   'helper.recent.folders': 'Recent Folders',
   'helper.recent.clients': 'Recent Clients',
+  'helper.recent.documents': 'Recent Documents',
+  'helper.recent.emails': 'Recent Emails',
+  'helper.checkedOut.heading': 'Checked Out to Me',
+  // The native Open window's words for an empty Checked Out to Me
+  'helper.checkedOut.empty': 'You have nothing checked out.',
   'helper.contents.label': 'Contents of {name}',
   'helper.contents.empty': 'Nothing here yet.',
   'helper.contents.title': 'Title',
   'helper.contents.docNumber': 'Doc #',
   'helper.contents.version': 'Version',
+  'helper.contents.matter': '{matter}',
   'helper.contents.edited': 'Edited',
+  // Who holds a document, under its title: the native window's words (the helper's Holds.Text), capitalised
+  'helper.hold.yoursOn': 'Checked out to you on {device}',
+  'helper.hold.yours': 'Checked out to you',
+  'helper.hold.theirs': 'Checked out to {who}',
+  'helper.hold.lockedByYou': 'Locked by you',
+  'helper.hold.lockedBy': 'Locked by {who}',
+  'helper.hold.someone': 'someone',
+  'helper.hold.anotherComputer': 'another computer',
   'helper.star.add': 'Add to Favorites',
   'helper.star.remove': 'Remove from Favorites',
   'helper.newFolder.button': 'New Folder',
@@ -69,6 +86,31 @@ export const helperEnUS = {
   'helper.format.odp': 'OpenDocument Presentation',
   'helper.format.pptx': 'PowerPoint Presentation',
   'helper.format.odg': 'OpenDocument Drawing',
+  // The Open page's foot
+  'helper.open.local': 'Open from Local Computer…',
+  'helper.open.readOnly': 'Open Read-Only',
+  'helper.open.cancel': 'Cancel',
+  'helper.open.open': 'Open',
+  // A document's number, version and size under its name, as the native windows write them: on the Open page's details
+  // and the Properties page
+  'helper.document.meta': '#{n} · v{version} · {size}',
+  // The Open page's details: what they say with no document chosen, and why a document opens read-only, or not at all,
+  // in the native Open window's words
+  'helper.details.label': 'Details',
+  'helper.details.tabs': 'Properties and Versions',
+  'helper.details.none': 'Choose a document to see its properties and versions.',
+  'helper.details.folder': 'Double-click to open it.',
+  'helper.open.older': 'Older version: opens read-only',
+  'helper.open.mayNotEdit': "Opens read-only: you can't edit this document",
+  'helper.open.cantOpen': "You can't open this document here",
+  // A version a doc # named that the document's whole timeline hasn't, which keeps Open off
+  'helper.open.noVersion': 'This document has no version {version}.',
+  'helper.open.pdfNote': "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.",
+  'helper.open.officeNote': 'Only office documents can be edited from here: this one opens read-only.',
+  // The Properties page (the helper pages' spec, section 5): the foot's line, the native window's note, and Close
+  'helper.properties.refused': "Healdan didn't take some of the values: see the fields marked.",
+  'helper.properties.cantChange': "These properties can't be changed now: you may not edit this document, or it's checked out to someone else.",
+  'helper.properties.close': 'Close',
 } as const satisfies Record<`helper.${string}`, string>
 
 export const helperPlurals = {} as const satisfies Record<`helper.${string}`, PluralForms>

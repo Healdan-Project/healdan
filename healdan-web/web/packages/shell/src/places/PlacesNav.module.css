@@ -32,3 +32,8 @@
   text-align: start;
   cursor: pointer;
 }
+
+/* Checked Out to Me, above the sections: a little apart from them */
+.placesNavCheckedOut {
+  margin-top: var(--hd-space-2);
+}

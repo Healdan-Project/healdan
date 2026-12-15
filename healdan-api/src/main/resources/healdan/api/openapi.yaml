@@ -189,7 +189,9 @@ paths:
         For the helper, which opens a page of the server in a web view of its
         own: it asks for a code with its device token, and the web view
         redeems it with `redeemHandover`, so the page never sees the token.
-        The code works once, within `expiresIn` seconds (60).
+        The code works once, within `expiresIn` seconds (60). `pages` names
+        the helper pages this server serves, so a client opens only a page
+        the server has; a server without `pages` serves `/helper/save` alone.
 
         Only a device token asks: a browser's session, one a code opened
         included, is `403 token-only`. A token may ask 10 times a minute;
@@ -4232,7 +4234,7 @@ components:
     Handover:
       type: object
       additionalProperties: false
-      required: [code, expiresIn]
+      required: [code, expiresIn, pages]
       properties:
         code:
           type: string
@@ -4242,6 +4244,14 @@ components:
           type: integer
           description: How many seconds the code works for
           const: 60
+        pages:
+          type: array
+          description: |
+            The paths of the helper pages this server serves, for `to`:
+            `/helper/save`, `/helper/open` and `/helper/properties`.
+          items:
+            type: string
+            pattern: '^/helper/[a-z]+$'
     TokenView:
       type: object
       additionalProperties: false

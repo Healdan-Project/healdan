@@ -66,6 +66,9 @@ public class HandoverResourceTest extends ApiTestCase {
 		String code = issued.json().path("code").textValue();
 		assertTrue(code, code.startsWith(Handovers.PREFIX));
 		assertEquals(60, issued.json().path("expiresIn").intValue());
+		// The pages the helper may open here (the helper pages spec, section 6.5)
+		assertEquals("[\"/helper/save\",\"/helper/open\",\"/helper/properties\"]",
+				issued.json().path("pages").toString());
 		assertEquals("no-store", issued.header("Cache-Control"));
 		assertFalse(issued.text().contains(token));
 

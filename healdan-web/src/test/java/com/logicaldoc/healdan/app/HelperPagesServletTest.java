@@ -142,6 +142,21 @@ public class HelperPagesServletTest extends AbstractHealdanTestCase {
 	}
 
 	@Test
+	public void testHandedOverGetsTheOpenAndPropertiesPagesAsItGetsSave() throws Exception {
+		MockHttpSession http = handedOver();
+		for (String path : new String[] { "/open", "/open/", "/properties", "/properties/" }) {
+			MockHttpServletResponse response = call("GET", path, http);
+			assertEquals(path, 200, response.getStatus());
+			assertTrue(path, response.getContentType().startsWith("text/html"));
+			assertTrue(path, response.getContentAsString().contains(PAGE));
+			assertEquals(path, "no-store", response.getHeader("Cache-Control"));
+			assertHeaders(response);
+			// With no session, each is the same refusal as /save, never a redirect
+			assertRefusedPage(path, call("GET", path, null));
+		}
+	}
+
+	@Test
 	public void testHandedOverGetsTheHashedFileKeptForGood() throws Exception {
 		MockHttpSession http = handedOver();
 		MockHttpServletResponse asset = call("GET", ASSET, http);

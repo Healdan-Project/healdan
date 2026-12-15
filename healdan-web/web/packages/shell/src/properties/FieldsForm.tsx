@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
 import { Button, DialogButtons, t } from '@healdan/ui'
 import { PropertyControl } from './PropertyControl'
+import { missingRequired, withUntickedAsNo } from './required'
 import { changedValues, choicesOf, clientLine, isEditable, NEVER, notNumbers, peopleOf, propertyDraft, subclassOutside, textOf } from './propertyValues'
 import styles from './properties.module.css'
 
@@ -26,6 +27,14 @@ export interface FieldsFormProps {
   busy?: boolean
   /** Drawn in a dialog: its buttons are the dialog's, Cancel first and the action last, at the right (`DialogButtons`) */
   inDialog?: boolean
+  /**
+   * Submit is off until a value differs from what the form opened with, and while a required field has no value, which
+   * is then marked as a refused one is (a field set to follow its folder takes the folder's, so it has one); unset, it
+   * is on from the start
+   */
+  submitWhenChanged?: boolean
+  /** Drawn at the start of the buttons' row in a dialog, as a line about the form (a refusal); given at all, even as null, the row keeps to the foot of its scroller */
+  foot?: ReactNode
 }
 
 /**
@@ -36,7 +45,7 @@ export interface FieldsFormProps {
  * property follows its folder again. Submit hands over only what changed, and a number field that isn't a number is an
  * error to fix, not a value to clear.
  */
-export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, onCancel, busy = false, inDialog = false }: FieldsFormProps) {
+export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, onCancel, busy = false, inDialog = false, submitWhenChanged = false, foot }: FieldsFormProps) {
   // What the form opened with: Submit compares with it, not with the live list, which a refetch can change under the form
   // (after a check-out, or on returning to the window) and which would then send a value the person never touched
   const [opened] = useState(fields)
@@ -95,6 +104,11 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
   const classDraft = draft('docclass')
   const byName = new Map(fields.map((field) => [field.name, field]))
   const isBusy = busy || working
+  // Off until something changed and every required field has a value, as No for a required box left unticked is one,
+  // and a field set to follow its folder has the folder's. Once something changed, an empty one says it needs a value.
+  const changed = submitWhenChanged && Object.keys(changes()).length > 0
+  const missing = new Set(changed ? missingRequired(opened.filter((field) => !following.has(field.name)), withUntickedAsNo(opened, changes())).map((field) => field.name) : [])
+  const unchanged = submitWhenChanged && (!changed || missing.size > 0)
 
   function readOnly(field: Field, text: string) {
     return (
@@ -104,6 +118,17 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
       </div>
     )
   }
+
+  const buttons = (
+    <DialogButtons>
+      <Button isDisabled={isBusy} onPress={onCancel}>
+        {t('details.cancel')}
+      </Button>
+      <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>
+        {submitLabel}
+      </Button>
+    </DialogButtons>
+  )
 
   return (
     <form className={styles.propertyForm} onSubmit={(event) => void submit(event)} noValidate>
@@ -118,7 +143,7 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
           return NEVER.has(field.name) && text === '' ? null : <dl key={field.name} className={styles.propertyFormReadOnly}>{readOnly(field, text)}</dl>
         }
         const name = field.name
-        const error = errors.get(name)
+        const error = errors.get(name) ?? (missing.has(name) ? t('fields.required') : undefined)
         // A value takes the place of a folder's only when the API names that folder; any other local value is just a value
         const overridden = field.source === 'local' && field.overrides !== null && !following.has(name)
         const choices = choicesOf(field, classDraft)
@@ -154,17 +179,18 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
         )
       })}
       {inDialog ? (
-        <DialogButtons>
-          <Button isDisabled={isBusy} onPress={onCancel}>
-            {t('details.cancel')}
-          </Button>
-          <Button type="submit" variant="default" isDisabled={isBusy}>
-            {submitLabel}
-          </Button>
-        </DialogButtons>
+        foot === undefined ? (
+          buttons
+        ) : (
+          // Given a foot, even an empty one (null), the row keeps to the foot of whatever scrolls the form
+          <div className={styles.propertyFormFoot}>
+            <div className={styles.propertyFormFootLine}>{foot}</div>
+            {buttons}
+          </div>
+        )
       ) : (
         <div className={styles.propertyFormActions}>
-          <Button type="submit" variant="default" isDisabled={isBusy}>
+          <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>
             {submitLabel}
           </Button>
           <Button isDisabled={isBusy} onPress={onCancel}>

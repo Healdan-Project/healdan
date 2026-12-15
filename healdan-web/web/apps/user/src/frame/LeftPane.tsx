@@ -48,6 +48,7 @@ function placeAt(pathname: string, here: S['FolderView'] | undefined): NavPlace 
 
 // A link to a place, the router's. A matter's or a folder's carries its folder as its key, for Recent Matters' menu.
 function placeLink(place: NavPlace, props: NavLinkProps) {
+  if (place.kind === 'checkedOut') return <Link to="/checked-out" {...props} />
   return place.kind === 'recent' ? (
     <Link to="/recent/$kind" params={{ kind: place.of }} {...props} />
   ) : (
@@ -300,9 +301,11 @@ export function LeftPane() {
       current={placeAt(pathname, here)}
       link={placeLink}
       onOpen={(place) =>
-        void (place.kind === 'recent'
-          ? navigate({ to: '/recent/$kind', params: { kind: place.of } })
-          : navigate({ to: '/folders/$id', params: { id: String(place.id) } }))
+        void (place.kind === 'checkedOut'
+          ? navigate({ to: '/checked-out' })
+          : place.kind === 'recent'
+            ? navigate({ to: '/recent/$kind', params: { kind: place.of } })
+            : navigate({ to: '/folders/$id', params: { id: String(place.id) } }))
       }
       browse={{
         // Checked Out to Me stays above the sections, as it isn't one, and the Trash is the pane's foot

@@ -3,7 +3,7 @@
 
 import type { components } from '@healdan/api'
 import { t } from '../strings'
-import { folderIdOf, type Shown } from './useBrowse'
+import { folderIdOf, type Selected, type Shown } from '../browse/useBrowse'
 
 type S = components['schemas']
 
@@ -11,8 +11,8 @@ type S = components['schemas']
  * The folder a new document goes in: the folder selected in the list, else the folder shown, else none. A matter's own
  * folder shown is none, as its top level takes no documents (the native window's Browser.TargetFolder).
  */
-export function targetOf(shown: Shown, selected: S['FolderView'] | null, folder: S['FolderView'] | undefined): S['FolderView'] | null {
-  if (selected) return selected
+export function targetOf(shown: Shown, selected: Selected | null, folder: S['FolderView'] | undefined): S['FolderView'] | null {
+  if (selected?.kind === 'folder') return selected.folder
   return shown.kind === 'folder' && folder !== undefined && folder.id === folderIdOf(shown) ? folder : null
 }
 
@@ -69,7 +69,7 @@ const NOT_IN_A_NAME = /[/\\\u0000-\u001f\u007f-\u009f]/
 /**
  * Why the helper won't file `name` (the final name, finalName's) in `format`, in the native Save window's words, or null
  * when it will. It is the helper's own rule, which it holds too and checks again on every save the page sends
- * (DocumentNames.Problem, and SavePageBridge's refusal of an offered extension alone): the helper doesn't act on a save
+ * (DocumentNames.Problem, and SavePage's refusal of an offered extension alone): the helper doesn't act on a save
  * that breaks it, so a change to the rule is a change on both sides. An empty name, and an offered extension alone,
  * which the native window would let through, are the page's own "Give the document a name."
  */

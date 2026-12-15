@@ -2,14 +2,18 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { documents, drafts, folder, workspace } from '../test/fakeApi'
+import { documents, drafts, folder, letter, workspace } from '../test/fakeApi'
 import { finalName, nameProblem, noFormatsLine, startingName, targetOf, whySaveIsOff } from './target'
 
 const shownDocuments = { kind: 'folder', id: documents.id, name: documents.name } as const
 
 describe('The target folder', () => {
   it('is the folder selected, over the folder shown', () => {
-    expect(targetOf(shownDocuments, drafts, documents)).toBe(drafts)
+    expect(targetOf(shownDocuments, { kind: 'folder', folder: drafts }, documents)).toBe(drafts)
+  })
+
+  it('is the folder shown when a document is selected, which no new document goes in', () => {
+    expect(targetOf(shownDocuments, { kind: 'document', document: letter }, documents)).toBe(documents)
   })
 
   it('is the folder shown when nothing is selected', () => {
@@ -69,7 +73,7 @@ describe('Why Save is off', () => {
 })
 
 // The helper's own cases (Healdan.Helper.Core.Tests: SaveNewTests' NamesAreChecked, ANameMustFitWithItsExtension and
-// ANameTypedWithAnOfferedFormatsExtensionLosesIt, and SavePageBridgeTests' BadSaves), so the page refuses what it refuses
+// ANameTypedWithAnOfferedFormatsExtensionLosesIt, and SavePageTests' BadSaves), so the page refuses what it refuses
 describe("The helper's rule for a name", () => {
   const characters = "A name can't contain / or \\."
   const tooLong = 'The name is too long: at most 255 characters with its extension.'

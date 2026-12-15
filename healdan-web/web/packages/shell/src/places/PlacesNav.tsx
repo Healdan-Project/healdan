@@ -17,6 +17,7 @@ import {
   NavNote,
   NavPane,
   NavSection,
+  plural,
   t,
   Tree,
   type KindIcon,
@@ -26,7 +27,7 @@ import {
 } from '@healdan/ui'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { useMessageFor } from '../frame/messages'
-import { fetchSubfolders, shellKeys, useFavorites, useFolder, useMyMatters, useRecentMatters } from '../queries'
+import { fetchSubfolders, shellKeys, useCheckouts, useFavorites, useFolder, useMyMatters, useRecentMatters } from '../queries'
 import { useApi } from '../services'
 import styles from './PlacesNav.module.css'
 
@@ -36,10 +37,15 @@ type S = components['schemas']
 export type RecentOf = 'documents' | 'emails' | 'folders' | 'clients'
 
 /**
- * A place the pane opens: one of Recent's lists, a matter (`id` its own folder's, the one `/v1/folders/{id}` opens), or a
- * folder.
+ * A place the pane opens: one of Recent's lists, a matter (`id` its own folder's, the one `/v1/folders/{id}` opens), a
+ * folder, or Checked Out to Me (drawn with `documents`). A matter or folder that a favourite document opens names it,
+ * by its doc #, as the one to select there (`select`; pick mode's `documents` alone).
  */
-export type NavPlace = { kind: 'recent'; of: RecentOf } | { kind: 'matter'; id: number; name: string } | { kind: 'folder'; id: number; name: string }
+export type NavPlace =
+  | { kind: 'recent'; of: RecentOf }
+  | { kind: 'matter'; id: number; name: string; select?: number }
+  | { kind: 'folder'; id: number; name: string; select?: number }
+  | { kind: 'checkedOut' }
 
 /** A row of My Matters, by its id: the matter whose own folder it is, or the folder; neither for a failed matter's message */
 export interface PlacesRows {
@@ -84,6 +90,12 @@ export interface PlacesNavProps {
   link?: (place: NavPlace, props: NavLinkProps) => ReactElement
   /** Only read in browse mode */
   browse?: PlacesNavBrowse
+  /**
+   * Read in pick mode only: the pane also draws Checked Out to Me with its count, above the sections, Recent's Documents
+   * and the documents among My Favorites (a document's entry opens the folder it is in, naming it as the place's `select`).
+   * The Save page leaves it off.
+   */
+  documents?: boolean
 }
 
 /** Each of Recent's lists, with its icon: a scope's, in its kind's colour (Documents' takes in every kind) */
@@ -97,7 +109,7 @@ const RECENT: { of: RecentOf; icon: KindIcon; picks: boolean }[] = [
 
 /** The folder the current place is, if it is one */
 function folderOf(place: NavPlace | undefined): number | undefined {
-  return place && place.kind !== 'recent' ? place.id : undefined
+  return place && (place.kind === 'matter' || place.kind === 'folder') ? place.id : undefined
 }
 
 // What a section shows when its list isn't ready, is empty or failed; undefined when the list is there to show. While
@@ -126,6 +138,8 @@ interface Shared {
   /** Draws an entry's link or button for the place */
   entry: (place: NavPlace) => (props: NavLinkProps) => ReactElement
   browse: PlacesNavBrowse | undefined
+  /** Pick mode's documents: Checked Out to Me, Recent's Documents and favourite documents */
+  documents: boolean
 }
 
 /** The app's menu around a section's list, in browse mode */
@@ -133,11 +147,11 @@ function withMenu(browse: PlacesNavBrowse | undefined, section: MenuSection, chi
   return browse?.sectionMenu ? browse.sectionMenu(section, children) : children
 }
 
-function RecentSection({ mode, current, entry }: Shared) {
+function RecentSection({ mode, documents, current, entry }: Shared) {
   return (
     <NavSection title={t('recent.title')}>
       <NavList>
-        {RECENT.filter((recent) => mode === 'browse' || recent.picks).map(({ of, icon }) => (
+        {RECENT.filter((recent) => mode === 'browse' || recent.picks || (documents && recent.of === 'documents')).map(({ of, icon }) => (
           <li key={of}>
             <NavEntry link={entry({ kind: 'recent', of })} icon={<Icon {...icon} />} current={current?.kind === 'recent' && current.of === of}>
               {t(`recent.${of}`)}
@@ -289,13 +303,25 @@ function favoriteIcon(favorite: S['FavoriteView']): ReactNode {
 }
 
 /**
+ * The place a favorite opens: a folder is its own, a document its folder, whose matter's own top folder is the matter,
+ * with the document to select there
+ */
+function favoritePlace(item: S['FavoriteView']['item']): NavPlace {
+  if (item.type === 'document') {
+    const { folder, docNumber: select } = item
+    return folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: item.matter?.display ?? folder.name, select } : { kind: 'folder', id: folder.id, name: folder.name, select }
+  }
+  return { kind: item.kind === 'matter' ? 'matter' : 'folder', id: item.id, name: item.name }
+}
+
+/**
  * My Favorites, by each favorite's own name, in the server's order (changed after M6: the owner's dogfooding punch list,
  * 2026-11-14). The pick mode, and a browse mode that draws none of its own, leave documents out.
  */
-function FavoritesSection({ mode, entry, browse }: Shared) {
+function FavoritesSection({ mode, documents, entry, browse }: Shared) {
   const favorites = useFavorites()
   const own = mode === 'browse' ? browse?.favorite : undefined
-  const items = (favorites.data?.items ?? []).filter((favorite) => own !== undefined || favorite.item.type === 'folder')
+  const items = (favorites.data?.items ?? []).filter((favorite) => own !== undefined || documents || favorite.item.type === 'folder')
   return (
     <NavSection title={t('favorites.mine')}>
       {withMenu(
@@ -307,13 +333,13 @@ function FavoritesSection({ mode, entry, browse }: Shared) {
               const item = favorite.item
               return (
                 <li key={favorite.id}>
-                  {own
-                    ? own(favorite, favoriteIcon(favorite))
-                    : item.type === 'folder' && (
-                        <NavEntry link={entry({ kind: item.kind === 'matter' ? 'matter' : 'folder', id: item.id, name: item.name })} icon={favoriteIcon(favorite)}>
-                          {favorite.name}
-                        </NavEntry>
-                      )}
+                  {own ? (
+                    own(favorite, favoriteIcon(favorite))
+                  ) : (
+                    <NavEntry link={entry(favoritePlace(item))} icon={favoriteIcon(favorite)}>
+                      {favorite.name}
+                    </NavEntry>
+                  )}
                 </li>
               )
             })}
@@ -324,17 +350,36 @@ function FavoritesSection({ mode, entry, browse }: Shared) {
   )
 }
 
+// Checked Out to Me above the sections, as the User app draws it, for the pick mode's documents
+function CheckedOutEntry({ current, entry }: Shared) {
+  const total = useCheckouts().data?.total ?? 0
+  return (
+    <NavEntry
+      link={entry({ kind: 'checkedOut' })}
+      icon={<Icon name="pencil" />}
+      current={current?.kind === 'checkedOut'}
+      count={total}
+      // With a count the name is one string, "Checked Out to Me, 2 documents", read in place of the drawn words and number
+      countLabel={`${t('checkedOut.title')}${plural('checkedOutCount', total)}`}
+      className={styles.placesNavCheckedOut}
+    >
+      {t('checkedOut.title')}
+    </NavEntry>
+  )
+}
+
 /**
  * The places an app's left pane lists: Recent, Recent Matters, My Matters as a tree and My Favorites (shared UI audit
  * §5 step 4). `browse` is the User app's pane, its menus, rename, drag and drop, "+", Checked Out to Me and Trash passed
  * in through `browse`; `pick` lists only places to choose from, for the helper's Save page.
  */
-export function PlacesNav({ mode, current, onOpen, link, browse }: PlacesNavProps): ReactElement {
+export function PlacesNav({ mode, current, onOpen, link, browse, documents = false }: PlacesNavProps): ReactElement {
   const shared: Shared = {
     mode,
     current,
     onOpen,
     browse: mode === 'browse' ? browse : undefined,
+    documents: mode === 'pick' && documents,
     entry: (place) =>
       link
         ? (props) => link(place, props)
@@ -352,6 +397,7 @@ export function PlacesNav({ mode, current, onOpen, link, browse }: PlacesNavProp
   return (
     <NavPane foot={shared.browse?.foot}>
       {shared.browse?.before}
+      {shared.documents && <CheckedOutEntry {...shared} />}
       <RecentSection {...shared} />
       <RecentMattersSection {...shared} />
       <MyMattersSection {...shared} />

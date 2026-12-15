@@ -13,23 +13,27 @@ export { createColumnLayouts, type ColumnLayout, type ColumnLayoutOptions, type 
 export { useShownColumns, useTableChoice, useTableWidths, type TableChoice, type TableWidths } from './lists/useTableColumns'
 export { directionOf, shownSort, sortSearch, useBrowserSort, type AddressSort, type BrowserSortOptions } from './lists/browserSort'
 export { compareKeys, numberKey, sortByKeys, textKey, textPart, timeKey, type SortKey, type SortKeys, type SortPart } from './lists/sortRows'
-export { parseSearch, stringifySearch } from './search'
+export { docReferenceOf, parseSearch, stringifySearch } from './search'
 export {
   createFolder,
   fetchSubfolders,
   idFrom,
   shellKeys,
+  useCheckouts,
   useDocument,
   useFavorites,
   useFolder,
   useFolderContents,
   useFolderForm,
+  useLookup,
   useMe,
   useMyMatters,
   useProperties,
   useRecentClients,
+  useRecentDocuments,
   useRecentFolders,
   useRecentMatters,
+  useVersions,
 } from './queries'
 export { useFavorite, type Favorite, type Starred } from './places/favorite'
 export { PlacesNav, type MenuSection, type NavPlace, type PlacesNavBrowse, type PlacesNavProps, type PlacesRows, type RecentOf } from './places/PlacesNav'
@@ -73,6 +77,11 @@ export {
 } from './properties/propertyValues'
 export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
 export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'
+export { PropertiesForm, type PropertiesFormProps } from './properties/PropertiesForm'
 export { UserField, type UserFieldProps } from './properties/UserField'
 export { PropertyList, type PropertyRow } from './properties/PropertyList'
 export { isEmpty, missingRequired, withUntickedAsNo } from './properties/required'
+export { Thumbnail, THUMBNAIL_RETRY_MS } from './details/Thumbnail'
+export { DocumentProperties, type DetailsContext } from './details/DocumentProperties'
+export { Versions, type VersionsProps } from './details/Versions'
+export { groupVersions, isComplete, isSave, majorOf, type VersionGroup } from './details/versionGroups'
