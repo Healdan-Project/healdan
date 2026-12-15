@@ -443,8 +443,9 @@ Save, stays native.
   [Handing a Device's Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)), waiting 5 seconds at
   most. Any failure (an older server's `404`, a server that isn't there or doesn't answer, a refused token, a code an
   address can't carry) writes `<Name> page not used: <reason>` in the log (`Save`, `Open` or `Properties`), and the native window opens as before.
-  So does a server that doesn't serve the page: the answer's `pages` lists the pages the server has, and one from
-  before the Open and Properties pages names none, which means the Save page alone. Its line is
+  So does a server that doesn't serve the page: the answer's `pages` lists the pages the server has, none from one
+  built without them (`-Dhealdan.web.skip=true`), and one from before the Open and Properties pages leaves the list
+  out, which means the Save page alone. Its line is
   `<Name> page not used: the server has no <Name> page`, and the native window opens at once, with no wait on a page
   that isn't there.
 - **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size, with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's

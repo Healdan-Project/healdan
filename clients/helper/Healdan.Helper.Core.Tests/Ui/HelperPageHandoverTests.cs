@@ -149,6 +149,18 @@ public sealed class HelperPageHandoverTests : IDisposable
         Assert.Contains(" WARN Open page not used: the server has no Open page", line, StringComparison.Ordinal);
     }
 
+    // A server built without the helper pages lists none: even Save opens its native window at once
+    [Fact]
+    public async Task AnEmptyListOfPagesServesNoPageNotEvenSave()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":[]}""");
+
+        Assert.Null(await HelperPageBridge.HandOverAsync(Api(), Page, _log));
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Save page not used: the server has no Save page", line, StringComparison.Ordinal);
+    }
+
     /// <summary>A loopback port that was free a moment ago, so a connection to it is refused.</summary>
     private static int UnusedPort()
     {

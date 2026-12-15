@@ -262,7 +262,8 @@ stays native, as the Save page's design decided.
 meets servers without them. The handover's answer lists the helper pages the server serves (§8), and the page path
 opens a page's window only when the list names it; otherwise the native window opens at once, logging
 `<Page> page not used: the server has no <page> page`. A handover with no list, from a server built before this work,
-serves the Save page alone. So no one waits 5 seconds on a not-found page before every Open or Properties.
+serves the Save page alone; an empty list, from a server built without the helper pages, serves none (changed in
+#427's review). So no one waits 5 seconds on a not-found page before every Open or Properties.
 
 ## 7. What moves into `@healdan/shell`
 
@@ -294,7 +295,8 @@ Matter column, the holder line and selectable documents).
 - Each page ends its session once it has answered (`save/session.ts`'s `sessionEnder`, shared), and on `pagehide`, as
   Save does.
 - **One server change: the handover lists the pages (§6.5).** `POST /v1/auth/handover`'s answer gains `pages`, the
-  paths under `/helper/` the server's helper app serves (`["/helper/save", "/helper/open", "/helper/properties"]`),
+  paths under `/helper/` the server's helper app serves (`["/helper/save", "/helper/open", "/helper/properties"]`, or
+  none when the server was built without its build, `-Dhealdan.web.skip=true`, whose pages answer `503`),
   in `openapi.yaml` and the API's docs, with `HandoverResourceTest` and the helper's `ContractTests` covering it.
   Nothing else changes: `HelperPagesServlet` already serves any path under `/helper/` to a handed-over session, the
   handover's `to` takes any `/helper/` path, and every API route the pages call (lists, a document, its properties, its
