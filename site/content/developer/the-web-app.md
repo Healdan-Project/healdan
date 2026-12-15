@@ -98,8 +98,8 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
 - **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each
   field, `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required
   fields' rules (`missingRequired`, `withUntickedAsNo`). `PropertiesForm`, the Edit Properties form over
-  `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and `FieldsForm`'s `submitWhenChanged` lets a window
-  with no Save button save on its own. The document details' parts are in `packages/shell/src/details/`:
+  `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and with `FieldsForm`'s `submitWhenChanged` its Save stays
+  off until a value differs from what the form opened with. The document details' parts are in `packages/shell/src/details/`:
   `Thumbnail`, `DocumentProperties` (its `locationLink` draws Location's folder as the app's own link) and
   `Versions` (its `onPick` makes a row one button that a click or Enter chooses and `selected` marks).
 - **`PlacesNav`** (`packages/shell/src/places/PlacesNav.tsx`) is the left pane's sections: Recent, Recent Matters,
@@ -1035,7 +1035,7 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
   one of them pending. It
   doesn't wait for the lists to answer, as useCheckout doesn't; the focus moves to the next row once they have, and
   only when the released rows were drawn.
-- **Editing properties** is `details/PropertiesForm.tsx`, made from `GET /v1/documents/{n}/properties` and saved with
+- **Editing properties** is the shell's `properties/PropertiesForm.tsx`, made from `GET /v1/documents/{n}/properties` and saved with
   `PATCH`, sending only the fields that changed. `frame/errors.ts`'s `fieldErrors` gives each field a 422 names its
   message from the catalogue (`fields.<code>`). **Overridden** shows only where the API's `overrides` names the folder a
   `local` value takes the place of, and **Follow Folder** sends `null`; a local value with no folder behind it is a plain
@@ -1429,7 +1429,7 @@ Rows 3 to 9 of the spec's manual acceptance run by keyboard in `e2e/keyboard.spe
 page. A step that can't be done by keys is a finding to fix in the app, never to work round in the spec. The keys are in
 the spec's section 10.5: `/` jumps to the search box, the arrow keys move through a list, Enter opens in the app, Space
 opens Quick Look and Esc closes it, F2 renames, Delete moves to the trash after the question, and the tree, menus and
-dialogs follow React Aria's, the details' tabs too (the arrow keys between them, Tab on into the selected one). The properties form (`details/PropertiesForm.tsx`) takes the focus in its first field when **Edit Properties** opens it, since the button goes grey, cancels on Esc, and gives the focus back to **Edit Properties** when it closes. A list's keys are in `@healdan/ui`'s `Table`, which takes them ahead of React Aria's so
+dialogs follow React Aria's, the details' tabs too (the arrow keys between them, Tab on into the selected one). The properties form (the shell's `properties/PropertiesForm.tsx`) takes the focus in its first field when **Edit Properties** opens it, since the button goes grey, cancels on Esc, and gives the focus back to **Edit Properties** when it closes. A list's keys are in `@healdan/ui`'s `Table`, which takes them ahead of React Aria's so
 Space previews rather than selects, and leaves them to a field inside a row.
 
 ## The Catalogue

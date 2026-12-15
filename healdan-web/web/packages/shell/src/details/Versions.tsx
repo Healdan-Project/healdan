@@ -35,9 +35,11 @@ export interface VersionsProps {
    */
   currentFileVersion?: string
   /**
-   * A pick use, with no menu or buttons (the helper's Open page): each row is a button, named by what it shows and pressed
-   * while it's the `selected` one, which a click, Enter or Space chooses. The disclosure's own button, and the row's icons,
-   * are separate buttons that don't choose it.
+   * A pick use (the helper's Open page): each row is a button, named by what it shows and pressed while it's the `selected`
+   * one (a version's, while it's closed on its selected earlier row), which a click, Enter or Space chooses. The disclosure's
+   * own button is a separate one that doesn't choose it. The row's icons and its menu come only with `onPreview`,
+   * `onDownload` or `onRestore`, as without a pick; the icons are then a line of their own under the row's button, which
+   * can't hold them.
    */
   onPick?: (row: Row) => void
 }
@@ -105,12 +107,13 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
     if (focusAfterMore.current) {
       focusAfterMore.current = false
       const target = groups.find((group) => !before.current.has(group.major)) ?? groups.findLast((group) => before.current.has(group.major))
-      if (target) list.current?.querySelector<HTMLElement>(`[data-major="${target.major}"]`)?.focus()
+      if (target) focusRow(list.current?.querySelector<HTMLElement>(`[data-major="${target.major}"]`))
     }
     before.current = new Set(groups.map((group) => group.major))
   })
 
-  const row = (version: Row, name: string, beside?: ReactNode) => {
+  // `holdsSelected`: the version's row, while it's closed on its selected earlier row, which is pressed in its place
+  const row = (version: Row, name: string, beside?: ReactNode, holdsSelected = false) => {
     const actions = (onPreview || onDownload || restorable(version)) && (
       <span className={styles.versionActions}>
         {onPreview && (
@@ -161,7 +164,7 @@ export function Versions({ versions, selected, onShowMore, loading = false, more
     // one, so Enter and Space choose it; the disclosure stays a button of its own beside it
     return onPick ? (
       <>
-        <button type="button" className={styles.versionPick} aria-pressed={version.version === selected} onClick={() => onPick(version)}>
+        <button type="button" data-pick className={styles.versionPick} aria-pressed={holdsSelected || version.version === selected} onClick={() => onPick(version)}>
           {content}
         </button>
         {actions}
@@ -259,7 +262,7 @@ interface GroupProps {
   isOpen: boolean
   onToggle: () => void
   selected?: string
-  row: (version: Row, name: string, beside?: ReactNode) => ReactNode
+  row: (version: Row, name: string, beside?: ReactNode, holdsSelected?: boolean) => ReactNode
 }
 
 function Group({ group, newest, partial, isOpen, onToggle, selected, row }: GroupProps) {
@@ -278,7 +281,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
   const disclosure = useCallback((node: HTMLSpanElement | null) => {
     if (!node) return
     return () => {
-      if (node.contains(node.ownerDocument.activeElement)) versionRow.current?.focus()
+      if (node.contains(node.ownerDocument.activeElement)) focusRow(versionRow.current)
     }
   }, [])
 
@@ -292,6 +295,7 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
             {latest.version !== `${group.major}.0` && <span className={styles.versionLatest}>{t('details.versionLatest', { version: formatVersion(latest.version) })}</span>}
             {newest && <span className={styles.versionCurrent}>{t('details.versionCurrent')}</span>}
           </>,
+          holdsSelected,
         )}
         {hasDisclosure && (
           <span ref={disclosure} className={styles.versionDisclosure}>
@@ -314,6 +318,12 @@ function Group({ group, newest, partial, isOpen, onToggle, selected, row }: Grou
       )}
     </li>
   )
+}
+
+/** Focuses a version's row, or in a pick use its button, which Enter and Space choose: the row's own, not an earlier one's */
+function focusRow(row: HTMLElement | null | undefined) {
+  const pick = row?.querySelector<HTMLElement>(':scope > [data-pick]')
+  ;(pick ?? row)?.focus()
 }
 
 function keptFile(row: Row): string {

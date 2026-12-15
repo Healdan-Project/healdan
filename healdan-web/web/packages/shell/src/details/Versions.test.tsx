@@ -520,6 +520,14 @@ describe('Versions, restoring', () => {
       expect(onPick).toHaveBeenCalledWith(pickRows[1])
     })
 
+    it("presses the version's button while it's closed on its selected earlier row", async () => {
+      const user = userEvent.setup()
+      render(<Versions versions={pickRows} onPick={vi.fn()} selected="2.0" />)
+
+      await user.click(disclosure(/in Version 2/))
+      expect(pickButton(/^Version 2.*Latest/).getAttribute('aria-pressed')).toBe('true')
+    })
+
     it('shows the shared focus ring on a pick row, the earlier ones too', () => {
       expect(detailsCss).toMatch(/\.versionPick:focus-visible\s*\{(?=[^}]*outline:\s*var\(--hd-focus-outline\))(?=[^}]*outline-offset)/)
     })
