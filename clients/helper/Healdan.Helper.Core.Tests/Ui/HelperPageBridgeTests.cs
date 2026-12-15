@@ -441,6 +441,41 @@ public sealed class HelperPageBridgeTests
         Assert.True(HelperPageBridge.GivesWay(Read(GoodSave, elsewhere), GoodSave, Page));
     }
 
+    [Theory]
+    [InlineData("""{"type":"local","x":"\ud800"}""")] // refused by the reading, as the page has answered
+    public void ALocalTheHelperRefusesGivesWayToo(string text)
+    {
+        Assert.Null(Read(text));
+        Assert.True(HelperPageBridge.GivesWay(Read(text), text, Page));
+        var elsewhere = new Uri("https://healdan.test/app/");
+        Assert.True(HelperPageBridge.GivesWay(Read("""{"type":"local"}""", elsewhere), """{"type":"local"}""", Page));
+    }
+
+    [Fact]
+    public void APageWhoseReaderThrowsHasItsAnswerRefusedAndGivesWay()
+    {
+        var page = new ThrowingPage();
+        const string text = """{"type":"open","version":"99999999999999999999"}""";
+
+        Assert.Null(HelperPageBridge.Read(text, new Uri("https://healdan.test/helper/open"), Server, page));
+        Assert.True(HelperPageBridge.GivesWay(null, text, page));
+    }
+
+    /// <summary>A page whose reader throws what the bridge doesn't expect, as a parse of a number too big might.</summary>
+    private sealed class ThrowingPage : IHelperPage
+    {
+        public string Path => "/helper/open";
+        public string Name => "Open";
+        public string Title => "Open from Healdan";
+        public double Width => 400;
+        public double Height => 400;
+        public double MinWidth => 300;
+        public double MinHeight => 300;
+        public string RequestMessage() => """{"type":"request"}""";
+        public bool IsAnswerType(string type) => type == "open";
+        public HelperPageBridge.Answer? ReadAnswer(string type, JsonObject message) => throw new OverflowException("too big");
+    }
+
     [Fact]
     public void ALoadWithNoAddressHasntLanded() => Assert.False(HelperPageBridge.Landed(true, null, Server, Page));
 

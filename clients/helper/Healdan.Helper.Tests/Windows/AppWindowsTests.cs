@@ -34,7 +34,7 @@ public sealed class AppWindowsTests : IDisposable
 
     /// <summary>The windows, with no Dock or focus calls, and the pages on unless <paramref name="pagesHere"/> says otherwise.</summary>
     private AppWindows Windows(Func<IHelperPage, HealdanApi, Task<Handover?>>? handOver = null,
-        Func<IHelperPage, HealdanApi, Handover, Window>? makePageWindow = null, bool pagesHere = true, WindowPlatform? platform = null)
+        Func<IHelperPage, HealdanApi, Handover, IPageWindow>? makePageWindow = null, bool pagesHere = true, WindowPlatform? platform = null)
     {
         var log = new HelperLog(Path.Combine(_dir, "helper.log"));
         return new AppWindows(new Notifier(log), log, Paths)
@@ -296,6 +296,47 @@ public sealed class AppWindowsTests : IDisposable
         return 0;
     });
 
+    [MacFact]
+    public Task ANativeWindowThatThrowsAfterAFallbackLeavesTheKindFree() => Headless.RunAsync(async () =>
+    {
+        var handOvers = 0;
+        var windows = Windows((_, _) => Handing(++handOvers == 1 ? AHandover : null),
+            (_, _, _) => new FakePageWindow(HelperPageBridge.Fallback()));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => windows.PageOrNativeAsync<AnsweringWindow>("save", ASavePage(), Api,
+            () => throw new InvalidOperationException("no native window"), w => w.Answer));
+        Assert.False(windows.Waiting);
+
+        // The kind isn't left on its way: the next Save gets its own window
+        var later = WindowAnswers.Cancel();
+        Assert.Same(later, await windows.PageOrNativeAsync("save", ASavePage(), Api, () => new AnsweringWindow(later), w => w.Answer));
+        Assert.Equal(2, handOvers);
+        return 0;
+    });
+
+    [MacFact]
+    public Task ANativeWindowThatFailsToShowAfterAFallbackLeavesTheKindFree() => Headless.RunAsync(async () =>
+    {
+        var (handOvers, shows) = (0, 0);
+        // The second window to join the Dock, the native one after the page's, fails to show
+        var platform = new WindowPlatform(() => { }, inDock =>
+        {
+            if (inDock && ++shows == 2)
+                throw new InvalidOperationException("no Dock");
+        }, () => { });
+        var windows = Windows((_, _) => Handing(++handOvers == 1 ? AHandover : null),
+            (_, _, _) => new FakePageWindow(HelperPageBridge.Fallback()), platform: platform);
+
+        var answer = await windows.PageOrNativeAsync("save", ASavePage(), Api, () => new AnsweringWindow(WindowAnswers.Saved()), w => w.Answer);
+
+        Assert.Equal("cancel", (string?)answer["action"]);
+        Assert.False(windows.Waiting);
+        var later = WindowAnswers.Cancel();
+        Assert.Same(later, await windows.PageOrNativeAsync("save", ASavePage(), Api, () => new AnsweringWindow(later), w => w.Answer));
+        Assert.Equal(2, handOvers);
+        return 0;
+    });
+
     /// <summary>A window the user answers as soon as it's up, after <c>Show</c> has returned, with <see cref="Answer"/>.</summary>
     private class AnsweringWindow : Window
     {
@@ -312,6 +353,8 @@ public sealed class AppWindowsTests : IDisposable
     /// <summary>A page's window, which answers as it opens, as a page that's ready and answered would.</summary>
     private sealed class FakePageWindow(JsonObject answer) : AnsweringWindow(answer), IPageWindow
     {
+        public Window Window => this;
+
         public void Abandon() => Close();
     }
 
@@ -324,6 +367,8 @@ public sealed class AppWindowsTests : IDisposable
     {
         public GivingWayWindow(Action afterClosed) : base(HelperPageBridge.Fallback()) =>
             Opened += (_, _) => Closed += (_, _) => afterClosed();
+
+        public Window Window => this;
 
         public void Abandon() => Close();
     }

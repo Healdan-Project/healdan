@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 using System.Text.Json.Nodes;
+using Avalonia.Controls;
 using Healdan.Helper.Core.Ui;
 
 namespace Healdan.Helper.Windows;
@@ -13,6 +14,9 @@ namespace Healdan.Helper.Windows;
 /// </summary>
 internal interface IPageWindow
 {
+    /// <summary>The window itself, which <see cref="AppWindows"/> shows: the page window is one, so nothing is cast.</summary>
+    Window Window { get; }
+
     /// <summary>What the window answers the route: Cancel until the page answers, or <see cref="HelperPageBridge.Fallback"/>.</summary>
     JsonObject Answer { get; }
 

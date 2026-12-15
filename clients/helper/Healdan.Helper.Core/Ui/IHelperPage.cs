@@ -46,7 +46,8 @@ public interface IHelperPage
     /// <summary>
     /// The answer a message of <paramref name="type"/> (not <c>ready</c> or <c>cancel</c>) makes, from the checked
     /// <paramref name="message"/>; null when the message is refused or its type unknown. Nothing the page sent is copied
-    /// into the answer unchecked.
+    /// into the answer unchecked. Anything it throws is taken as a refusal (<see cref="HelperPageBridge.Read"/> never
+    /// throws).
     /// </summary>
     HelperPageBridge.Answer? ReadAnswer(string type, JsonObject message);
 }
