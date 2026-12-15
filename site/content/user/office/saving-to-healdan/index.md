@@ -15,24 +15,33 @@ On a document that isn't in Healdan yet, any of these opens Save to Healdan:
 - **Healdan › Save to Healdan…**, or **Save to Healdan** on the Healdan toolbar;
 - **Save** when LibreOffice asks whether to save your changes as you close the document.
 
-![The Save to Healdan window: places on the left, matter 1002.1 – Commercial Lease in the middle, its client Brightwell Bakeries Ltd and Store Client Work beside the matter, with the Drafts folder selected, and the new document's properties on the right: Name Rent Deposit Deed, Client / Matter showing the matter with Brightwell Bakeries Ltd under it, Author and Typist Priya Nair, Class Docs, Subclass, Comments and Legacy doc #, with a File Format pop-up under the properties showing OpenDocument Text (.odt)](save-to-healdan.png)
+![The Save to Healdan window: a blue bar with the search box and its Matters choice on top, Recent, Recent Matters and My Matters on the left, matter 1002.1 – Commercial Lease in the middle under its client Brightwell Bakeries Ltd, with the Drafts folder selected, and the new document's properties on the right: Name Rent Deposit Deed, Client and Matter, Author and Typist Priya Nair, Class Docs, Subclass, Comments and Legacy doc #. At the foot are Save to Local Computer…, the line Saves into Drafts, Cancel and Save](save-to-healdan.png)
+
+This page describes the Mac's window, a page of Healdan. On Ubuntu, the helper still shows a window of its own, and
+so does a Mac when the page can't be reached. It works the same way, apart from these:
+
+- **Its places** are **Recent Folders**, **Recent Matters**, **My Matters**, **Clients** and **Favorites**.
+  **Clients** lists nothing by itself: it sets the search to Clients, so you can type a client's number or name.
+- **`#1234`** and Enter in its search goes to the folder of document 1234, with the document selected.
+- **Client / Matter** is one field, marked "from the matter", with the client's name under the matter. A chip such
+  as "from Drafts" beside a property says where its value comes from.
 
 ## Choosing a Folder
 
-The window starts on **Recent Folders**. Choose where the document goes from the left:
+The window is a page of Healdan, as in your browser, and starts on **Folders** under **Recent**. Choose where the
+document goes from the left:
 
 | Place | What it lists |
 |---|---|
-| Recent Folders | the folders you've filed in or worked in lately |
+| Recent › Folders | the folders you've filed in or worked in lately |
+| Recent › Clients | the clients you've worked for lately |
 | Recent Matters | the matters you've worked in lately |
-| My Matters | your own list of matters, as in the web page |
-| Clients | nothing by itself: it sets the search to Clients, so you can type a client's number or name |
-| Favorites | your favourite folders: see [Favourites](#favourites) |
+| My Matters | your own list of matters, as in the web page; open one to see its folders |
+| My Favorites | your favourite folders: see [Favourites](#favourites) |
 
-- **Matters** are listed with their client's name after them, in smaller type: `1002.1 – Commercial Lease (Brightwell Bakeries Ltd)`.
-- **Double-click a matter or a folder** to go into it. The bar above the list shows where you are, from the matter
-  down, with the matter's client and Store after it: `1002.1 – Commercial Lease (Brightwell Bakeries Ltd · Client Work) › Drafts`.
-  Click any part of it to go back there. The arrows at the top go back, forward and up.
+- **Double-click a matter or a folder** to go into it. The trail above the list's heading shows where you are, from
+  the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click the matter or a folder in it to go back there. The
+  arrows at the top go back, forward and up.
 - **Click a folder in the list** to file into it, or leave nothing selected to file into the folder shown.
 - **Save turns on** once you've chosen a folder that can hold documents, inside a matter, and every required
   property has a value. A Store, a matter's top folder and a search folder can't hold documents, as in the web page.
@@ -45,7 +54,6 @@ Inside a matter, Folders and Documents search only that matter: the box says so,
 1002.1 – Commercial Lease". Type and press Enter.
 
 - **A matter number** such as `998.1`, with Matters chosen, finds that matter.
-- **`#1234`** and Enter goes to the folder of document 1234, with the document selected.
 
 ### New Folder
 
@@ -57,7 +65,7 @@ to file into.
 
 ### Favourites
 
-The star beside the bar adds the folder shown to your **Favorites**, or takes it off. Your favourites are the same as
+The star beside the heading adds the folder shown to your **My Favorites**, or takes it off. Your favourites are the same as
 your **My Favorites** in the web page, apart from your matters, which are My Matters, and each shows under its own name if
 you've given it one in the app. See [Bookmarks](../../documents/bookmarks/).
 
@@ -68,11 +76,10 @@ from the folder you chose. Required ones are marked with a red star.
 
 - **Name:** the document's name. It starts from the name LibreOffice gave it, or the file's name if it was saved on
   your Mac before. Healdan adds the extension.
-- **Client / Matter,** marked "from the matter", shows the matter, with its client's name under it. It can't be
-  changed.
+- **Client and Matter** are read-only: they show the matter of the folder you chose and its client, and can't be
+  changed here.
 - **Author** and **Typist** are you, unless you change them. Type part of a name to find someone else.
-- **Class** and **Subclass** follow the folder. A chip such as "from Drafts" says where the value comes from.
-  Choosing another Class narrows the Subclass list to its own.
+- **Class** and **Subclass** follow the folder. Choosing another Class narrows the Subclass list to its own.
 - **Comments:** anything you want to note about the document, up to 4000 characters. A search of the Documents
   scope finds the document by any word in it, here and in the web page.
 - **Any other property** your administrator added. A date is a calendar date: pick it from the calendar.

@@ -160,8 +160,8 @@ and the link in a reset email. The design is
 
 `apps/helper` (`@healdan/helper`) holds the pages of the server that the Healdan Helper opens in a web view of its own,
 in place of a window it draws itself. There is one so far, **Save to Healdan**, at `/helper/save`: where LibreOffice's
-new document is filed, and its properties. It's a trial, which the helper uses only when its hidden `savePage` setting
-is on (the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`).
+new document is filed, and its properties. The helper opens it by default on macOS, and `"serverPages": false` in
+`settings.json` gives the native window back (see [The Save Page](../desktop-clients/#the-save-page); the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`).
 
 - **Who is served.** `HelperPagesServlet` in `healdan-web` (`@WebServlet("/helper/*")`, on `BuiltAppServlet`) serves
   the build from the jar's `healdan/app/helper` only to a session the helper handed over (see [Handing a Device's

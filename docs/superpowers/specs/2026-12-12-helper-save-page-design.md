@@ -11,6 +11,7 @@
 - **Changed:** 2026-12-13, in review of pull request 415: a `save` the helper refuses closes the page's window and
   opens the native Save window, as the page has ended its session and can't answer again (§8.3), and `/helper/` is
   refused to a handed-over session whose device token no longer works, which is closed, as the API closes it (§7.1a).
+- **Changed:** 2026-12-14: the page is the default, behind `serverPages` (helper pages spec §6.4).
 - **Changed:** 2026-12-13, from the owner's first trial: a Save window's search starts on Matters, on the page and in
   the native window alike, as the matter is what a person looks for first (§6.2). Adding the open matter to My Matters
   from the page is Healdan-Project/healdan#418.
@@ -299,7 +300,8 @@ server is. The helper still checks what it acts on, in `Healdan.Helper.Core` so 
 
 ### 8.4 The setting and the package
 
-- `HelperSettings.SavePage` (`savePage` in `settings.json`), false unless set by hand. It has no place in the Settings
+- *Superseded on 2026-12-14 by the helper pages spec §6.4: the setting is `serverPages`, on unless `false`.*
+  `HelperSettings.SavePage` (`savePage` in `settings.json`), false unless set by hand. It has no place in the Settings
   window during the trial (call, agreed: a hidden setting).
 - `Avalonia.Controls.WebView` 12.1.2 joins `Directory.Packages.props` and the app's project, with its notice in
   `THIRD-PARTY-NOTICES.txt` (`NoticesTests`). On Ubuntu the package is referenced but no `NativeWebView` is ever made,
@@ -362,7 +364,8 @@ By hand on the owner's Mac, with the helper logging the time from the office app
 
 The owner then decides which windows move (Save, Properties and Open are the likely ones), whether Ubuntu follows, and
 whether a milestone spec for a release is written. Until then the native Save window stays the default and stays in
-the code.
+the code. *(Superseded on 2026-12-14: the page is the default on macOS, helper pages spec §6.4; the native window stays
+in the code as its fallback.)*
 
 ### 12.1 The trial's result (2026-12-13)
 
@@ -395,7 +398,8 @@ What the trial changed or raised:
 The owner's decisions (2026-12-13): Properties and Open move to pages too (Healdan-Project/healdan#421), and Ubuntu
 follows (Healdan-Project/healdan#422). Both are prerequisites for the helper's next release, as are adding the open
 matter to My Matters from the Save page (Healdan-Project/healdan#418) and the panel in place of the menu-bar menu
-(Healdan-Project/healdan#412). Until they're done the Save page stays behind its hidden setting.
+(Healdan-Project/healdan#412). Until they're done the Save page stays behind its hidden setting. *(Superseded the
+same day by the helper pages spec §2: the owner made the page the default first, before the others are done.)*
 
 ## 13. Left to the builder
 

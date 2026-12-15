@@ -40,21 +40,48 @@ public sealed class HelperSettingsTests : IDisposable
     }
 
     [Fact]
-    public void TheSavePageIsOffUnlessSetByHand()
+    public void TheServerPagesAreOnUnlessSetOff()
     {
-        Assert.False(HelperSettings.Load(Paths).SavePage); // nothing saved yet
+        Assert.True(HelperSettings.Load(Paths).ServerPages); // nothing saved yet
         new HelperSettings { Server = "https://healdan.example" }.Save(Paths);
-        Assert.False(HelperSettings.Load(Paths).SavePage);
-        Assert.Contains("\"savePage\": false", File.ReadAllText(Paths.Settings), StringComparison.Ordinal);
+        Assert.DoesNotContain("serverPages", File.ReadAllText(Paths.Settings), StringComparison.Ordinal); // the default isn't written
 
-        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example", "savePage": true }"""); // set by hand
-        Assert.True(HelperSettings.Load(Paths).SavePage);
-
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example", "serverPages": false }"""); // set by hand
+        Assert.False(HelperSettings.Load(Paths).ServerPages);
         HelperSettings.Update(Paths, s => s.LoginItemRegistered = true);
-        Assert.True(HelperSettings.Load(Paths).SavePage); // kept by an update
+        Assert.False(HelperSettings.Load(Paths).ServerPages); // kept by an update
+        Assert.Contains("\"serverPages\": false", File.ReadAllText(Paths.Settings), StringComparison.Ordinal);
 
-        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example" }"""); // a file from before it was kept
-        Assert.False(HelperSettings.Load(Paths).SavePage);
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example", "serverPages": true }"""); // on, by hand
+        Assert.True(HelperSettings.Load(Paths).ServerPages);
+        HelperSettings.Update(Paths, s => s.LoginItemRegistered = true);
+        Assert.DoesNotContain("serverPages", File.ReadAllText(Paths.Settings), StringComparison.Ordinal);
+
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example", "savePage": false }"""); // the trial's key
+        Assert.True(HelperSettings.Load(Paths).ServerPages);
+    }
+
+    [Theory]
+    [InlineData("""{ "server": "https://healdan.example", "serverPages": "false" }""")]
+    [InlineData("""{ "server": "https://healdan.example", "serverPages": False }""")]
+    [InlineData("""{ "server": "https://healdan.example", "serverPages": false, }""")]
+    public void AFileThatCantBeReadIsNeverWrittenOver(string text)
+    {
+        Directory.CreateDirectory(Paths.Support);
+        File.WriteAllText(Paths.Settings, text); // a hand edit with a typo
+
+        Assert.Null(HelperSettings.Load(Paths).Server); // read as empty settings
+        HelperSettings.Update(Paths, s => s.LoginItemRegistered = true);
+
+        Assert.Equal(text, File.ReadAllText(Paths.Settings)); // left as it was, for a person to mend
+    }
+
+    [Fact]
+    public void UpdateWritesAFileWhereThereIsNone()
+    {
+        HelperSettings.Update(Paths, s => s.Server = "https://healdan.example");
+
+        Assert.Equal("https://healdan.example", HelperSettings.Load(Paths).Server);
     }
 
     [Fact]
