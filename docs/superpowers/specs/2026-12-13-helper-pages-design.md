@@ -3,7 +3,9 @@
 - **Date:** 2026-12-13
 - **Status:** designed with the owner on 2026-12-13, for Healdan-Project/healdan#421, with mockups in the browser, and
   read the same day by a builder check, which left nothing open and found three things wrong against the code, now
-  corrected (the holder line, §4.1; versions by file version, §4.2; the missing page's case, §10). Built in PRs 1–5.
+  corrected (the holder line, §4.1; versions by file version, §4.2; the missing page's case, §10). Built in five pull
+  requests, merged in this order: #424 (the Save page the default), #425 (one window), #426 (the shell's shared parts),
+  #427 (the web pages) and #428 (the helper's Open and Properties).
 - **Follows:** the Save page's design, `docs/superpowers/specs/2026-12-12-helper-save-page-design.md` (cited below as
   "the Save page's design"), whose trial passed on 2026-12-13 (its §12.1). Everything that design settled holds here
   unless this one changes it: the handover, what a handed-over session may do (its §7.1a), the page app and its servlet,
