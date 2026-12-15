@@ -55,6 +55,11 @@
   gap: var(--hd-space-3);
 }
 
+/* A box that stays as it is, greyed with its words */
+.check:has(input[aria-disabled='true']) {
+  color: var(--hd-text-muted);
+}
+
 .error {
   color: var(--hd-required);
   font-size: var(--hd-font-size-small);

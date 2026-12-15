@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeApiOf, type Routes } from '../../api/src/test/fakeApi'
 import { createSignedOut } from './signedOut'
 import { ServicesProvider } from './services'
-import { shellKeys, useCheckouts, useLookup, useRecentDocuments, useVersions } from './index'
+import { shellKeys, useCheckouts, useDocument, useLookup, useRecentDocuments, useVersions } from './index'
 
 function setup(routes: Routes) {
   const api = fakeApiOf(routes)
@@ -46,6 +46,17 @@ describe('document queries', () => {
     await waitFor(() => expect(result.current.items).toHaveLength(1))
     expect(api.callsTo('GET /v1/documents/10377/versions')[0]?.query).toMatchObject({ limit: 200, offset: 0 })
     expect(shellKeys.versions(10377)).toEqual(['documents', 10377, 'versions'])
+  })
+
+  it("asks nothing for a document, or its versions, without a doc #, as the helper's Open page has none while nothing is chosen", async () => {
+    const { api, wrapper } = setup({})
+    const document = renderHook(() => useDocument(undefined), { wrapper })
+    const versions = renderHook(() => useVersions(undefined), { wrapper })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(document.result.current.data).toBeUndefined()
+    expect(document.result.current.fetchStatus).toBe('idle')
+    expect(versions.result.current.items).toBeUndefined()
+    expect(api.calls).toEqual([])
   })
 
   it('looks a typed # up', async () => {

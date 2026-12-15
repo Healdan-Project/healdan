@@ -107,13 +107,14 @@ export function useFavorites() {
   return useQuery({ queryKey: shellKeys.favorites, queryFn: () => api.get<PageOf<S['FavoriteView']>>('/v1/me/favorites') })
 }
 
-/** A document; `placeholder` (its row in a list) shows at once while the answer comes. */
-export function useDocument(docNumber: number, placeholder?: S['DocumentView']) {
+/** A document; `placeholder` (its row in a list) shows at once while the answer comes. Nothing is asked without a doc #. */
+export function useDocument(docNumber: number | undefined, placeholder?: S['DocumentView']) {
   const api = useApi()
   return useQuery({
-    queryKey: shellKeys.document(docNumber),
-    queryFn: () => api.get<S['DocumentView']>(apiPath`/v1/documents/${docNumber}`),
+    queryKey: shellKeys.document(docNumber ?? -1),
+    queryFn: () => api.get<S['DocumentView']>(apiPath`/v1/documents/${docNumber ?? -1}`),
     placeholderData: placeholder?.docNumber === docNumber ? placeholder : undefined,
+    enabled: docNumber !== undefined,
     meta: ASK_ON_RETURN,
   })
 }
@@ -194,14 +195,15 @@ const VERSIONS_PAGE = 200
 
 /**
  * A document's timeline, 200 rows a page. `wanted` is a version a # named: pages load on until it's among them, so it
- * shows and is marked however far back it is.
+ * shows and is marked however far back it is. Nothing is asked without a doc #.
  */
-export function useVersions(docNumber: number, wanted?: string) {
+export function useVersions(docNumber: number | undefined, wanted?: string) {
   const api = useApi()
   const query = useInfiniteQuery({
-    queryKey: shellKeys.versions(docNumber),
+    queryKey: shellKeys.versions(docNumber ?? -1),
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get<PageOf<S['VersionView']>>(apiPath`/v1/documents/${docNumber}/versions`, { limit: VERSIONS_PAGE, offset: pageParam }),
+    queryFn: ({ pageParam }) => api.get<PageOf<S['VersionView']>>(apiPath`/v1/documents/${docNumber ?? -1}/versions`, { limit: VERSIONS_PAGE, offset: pageParam }),
+    enabled: docNumber !== undefined,
     getNextPageParam: (last, all) => {
       const loaded = all.reduce((n, page) => n + page.items.length, 0)
       return last.items.length > 0 && loaded < (last.total ?? 0) ? loaded : undefined

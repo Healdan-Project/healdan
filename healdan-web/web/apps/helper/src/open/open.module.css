@@ -1,0 +1,133 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The Open page fills the window (the helper pages' spec, section 4.1), as the Save page does: the top bar across, then
+   220 pixels of places, the middle and 290 pixels of the chosen document's details, then the foot across. Its classes
+   start with `open`, so none is a shared part's name (tests build CSS Modules with plain class names). The top bar's and
+   the middle's own are the browsing's (browse/browse.module.css). */
+.openPage {
+  --left-width: 220px;
+  display: grid;
+  grid-template-rows: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 220px minmax(0, 1fr) 290px;
+  height: 100vh;
+}
+
+/* The top bar, and the foot, go across */
+.openPage > :first-child,
+.openFoot {
+  grid-column: 1 / -1;
+}
+
+.openPane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.openPane > nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.openMiddle {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--hd-space-4) var(--hd-space-5);
+}
+
+/* The details scroll on their own, above the foot */
+.openDetails {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-inline-start: 1px solid var(--hd-line);
+}
+
+/* What the details say with no document chosen, as the native window says it: in the middle of the pane's top */
+.openEmpty {
+  margin: var(--hd-space-7) var(--hd-space-5) 0;
+  color: var(--hd-text-secondary);
+  text-align: center;
+}
+
+/* A chosen document the server no longer gives: the refusal's own colour, where the details would be */
+.openGone {
+  margin: var(--hd-space-7) var(--hd-space-5) 0;
+}
+
+/* The tinted header (the User app's), edge to edge: the thumbnail, the name and what it is, the star at the end, and the
+   native note under the thumbnail across the header's foot */
+.openHeader {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--hd-space-3) var(--hd-space-4);
+  padding: var(--hd-space-4) var(--hd-space-5);
+  border-bottom: 1px solid var(--hd-line);
+  background: var(--hd-header-tint);
+}
+
+/* The shared thumbnail, a page's height drawn small, as the native window's header has it: `> div` outweighs the shared
+   part's own class, whichever of the two the build puts last */
+.openThumb > div {
+  width: 54px;
+  height: 70px;
+  margin: 0;
+}
+
+.openTitle {
+  min-width: 0;
+}
+
+.openName {
+  margin: 0;
+  font-size: var(--hd-font-size);
+  font-weight: var(--hd-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.openMeta {
+  margin: var(--hd-space-1) 0 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.openWhy {
+  margin-top: var(--hd-space-2);
+  font-size: var(--hd-font-size-small);
+}
+
+.openKind {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.openTabs {
+  padding: var(--hd-space-4) var(--hd-space-5) var(--hd-space-7);
+}
+
+.openNote {
+  margin: 0;
+  color: var(--hd-text-secondary);
+}
+
+.openFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-5);
+  padding: var(--hd-space-3) var(--hd-space-5);
+  border-top: 1px solid var(--hd-line);
+}
+
+/* Open Read-Only and the buttons, at the end, with or without Open from Local Computer… before them */
+.openFootEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-5);
+  margin-inline-start: auto;
+}

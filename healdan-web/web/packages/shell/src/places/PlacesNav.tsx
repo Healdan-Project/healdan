@@ -38,12 +38,13 @@ export type RecentOf = 'documents' | 'emails' | 'folders' | 'clients'
 
 /**
  * A place the pane opens: one of Recent's lists, a matter (`id` its own folder's, the one `/v1/folders/{id}` opens), a
- * folder, or Checked Out to Me (drawn with `documents`).
+ * folder, or Checked Out to Me (drawn with `documents`). A matter or folder that a favourite document opens names it,
+ * by its doc #, as the one to select there (`select`; pick mode's `documents` alone).
  */
 export type NavPlace =
   | { kind: 'recent'; of: RecentOf }
-  | { kind: 'matter'; id: number; name: string }
-  | { kind: 'folder'; id: number; name: string }
+  | { kind: 'matter'; id: number; name: string; select?: number }
+  | { kind: 'folder'; id: number; name: string; select?: number }
   | { kind: 'checkedOut' }
 
 /** A row of My Matters, by its id: the matter whose own folder it is, or the folder; neither for a failed matter's message */
@@ -91,7 +92,8 @@ export interface PlacesNavProps {
   browse?: PlacesNavBrowse
   /**
    * Read in pick mode only: the pane also draws Checked Out to Me with its count, above the sections, Recent's Documents
-   * and the documents among My Favorites (a document's entry opens the folder it is in). The Save page leaves it off.
+   * and the documents among My Favorites (a document's entry opens the folder it is in, naming it as the place's `select`).
+   * The Save page leaves it off.
    */
   documents?: boolean
 }
@@ -300,11 +302,14 @@ function favoriteIcon(favorite: S['FavoriteView']): ReactNode {
   return item.type === 'document' ? <Icon {...fileIcon(item.name)} /> : <Icon {...folderIcon(item.kind)} />
 }
 
-/** The place a favorite opens: a folder is its own, a document its folder, whose matter's own top folder is the matter */
+/**
+ * The place a favorite opens: a folder is its own, a document its folder, whose matter's own top folder is the matter,
+ * with the document to select there
+ */
 function favoritePlace(item: S['FavoriteView']['item']): NavPlace {
   if (item.type === 'document') {
-    const { folder } = item
-    return folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: item.matter?.display ?? folder.name } : { kind: 'folder', id: folder.id, name: folder.name }
+    const { folder, docNumber: select } = item
+    return folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: item.matter?.display ?? folder.name, select } : { kind: 'folder', id: folder.id, name: folder.name, select }
   }
   return { kind: item.kind === 'matter' ? 'matter' : 'folder', id: item.id, name: item.name }
 }

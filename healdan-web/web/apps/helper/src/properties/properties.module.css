@@ -1,0 +1,62 @@
+/* SPDX-FileCopyrightText: 2026 The Healdan Project
+   SPDX-License-Identifier: LGPL-3.0-only */
+
+/* The Properties page fills the window (the helper pages' spec, section 5): the tinted header, then the form, which
+   scrolls on its own with its buttons kept at its foot. Its classes start with `properties`, so none is a shared part's
+   name (tests build CSS Modules with plain class names). */
+.propertiesPage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+}
+
+.propertiesHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-4);
+  padding: var(--hd-space-4) var(--hd-space-5);
+  border-bottom: 1px solid var(--hd-line);
+  background: var(--hd-header-tint);
+}
+
+.propertiesTitle {
+  min-width: 0;
+}
+
+.propertiesName {
+  margin: 0;
+  font-size: var(--hd-font-size);
+  font-weight: var(--hd-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.propertiesMeta {
+  margin: var(--hd-space-1) 0 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.propertiesBody {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--hd-space-4) var(--hd-space-5) 0;
+}
+
+.propertiesNote {
+  margin: var(--hd-space-5);
+  color: var(--hd-text-secondary);
+}
+
+/* The foot of a page that can only be closed: the note, then Close at the end */
+.propertiesFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-4);
+  padding: var(--hd-space-3) var(--hd-space-5);
+  border-top: 1px solid var(--hd-line);
+}
+
+.propertiesLine {
+  flex: 1;
+  min-width: 0;
+}

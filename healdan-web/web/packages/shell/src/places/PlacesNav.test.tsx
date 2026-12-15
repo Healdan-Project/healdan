@@ -191,10 +191,10 @@ describe('PlacesNav', () => {
     expect(within(section('My Favorites')).getByRole('button', { name: 'Smoke Letters' })).toBeTruthy()
   })
 
-  it('opens a favourite document at the folder it is in', async () => {
+  it('opens a favourite document at the folder it is in, naming the document to select there', async () => {
     const { onOpen } = renderNav({ documents: true })
     fireEvent.click(await within(section('My Favorites')).findByRole('button', { name: 'Smoke Memo.odt' }))
-    expect(onOpen).toHaveBeenLastCalledWith({ kind: 'folder', id: 111, name: 'Documents' })
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: 'folder', id: 111, name: 'Documents', select: 10500 })
   })
 
   it('pick mode without documents is as before', async () => {

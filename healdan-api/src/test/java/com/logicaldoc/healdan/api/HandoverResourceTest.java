@@ -9,7 +9,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.After;
@@ -66,6 +71,9 @@ public class HandoverResourceTest extends ApiTestCase {
 		String code = issued.json().path("code").textValue();
 		assertTrue(code, code.startsWith(Handovers.PREFIX));
 		assertEquals(60, issued.json().path("expiresIn").intValue());
+		// The pages the helper may open here (the helper pages spec, section 6.5): none, as healdan-api's tests have no
+		// helper pages' build (testNamesPagesOnlyWithTheirBuild)
+		assertEquals("[]", issued.json().path("pages").toString());
 		assertEquals("no-store", issued.header("Cache-Control"));
 		assertFalse(issued.text().contains(token));
 
@@ -198,5 +206,20 @@ public class HandoverResourceTest extends ApiTestCase {
 		assertEquals("Invented Laptop",
 				jdbc().queryForObject("select ld_device from ld_user_history where ld_sessionid = ? and ld_event = ?",
 						String.class, sid(http), UserEvent.LOGIN.toString()));
+	}
+
+	@Test
+	public void testNamesPagesOnlyWithTheirBuild() throws Exception {
+		// A server built with -Dhealdan.web.skip=true has no helper pages' build, and answers each page 503: it names none
+		Path root = Files.createTempDirectory("helper-build");
+		try (URLClassLoader without = new URLClassLoader(new URL[] { root.toUri().toURL() }, null)) {
+			assertEquals(List.of(), HandoverResource.served(without));
+		}
+		Path index = root.resolve(HandoverResource.HELPER_BUILD);
+		Files.createDirectories(index.getParent());
+		Files.writeString(index, "<!doctype html>");
+		try (URLClassLoader with = new URLClassLoader(new URL[] { root.toUri().toURL() }, null)) {
+			assertEquals(HandoverResource.PAGES, HandoverResource.served(with));
+		}
 	}
 }

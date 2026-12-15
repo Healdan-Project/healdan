@@ -115,7 +115,8 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
     folders of My Favorites, with no menus, rename, drag and drop, **+**, Checked Out to Me or Trash. With
     `documents` it also draws **Checked Out to Me**, with its count, above the sections (the place
     `{ kind: 'checkedOut' }`), Recent's **Documents** first in Recent (Emails stays out), and the documents among My
-    Favorites, each of which opens the folder it is in. The Save page leaves `documents` off, and the User app's
+    Favorites, each of which opens the folder it is in, naming itself as the one to select there (the place's
+    `select`, its doc #), which the Open page selects once the folder's list has it. The Open page turns `documents` on and the Save page leaves it off, and the User app's
     pane, in `browse`, ignores it.
 
 ## A Secure Address Only
@@ -169,9 +170,13 @@ and the link in a reset email. The design is
 ## The Helper's Pages
 
 `apps/helper` (`@healdan/helper`) holds the pages of the server that the Healdan Helper opens in a web view of its own,
-in place of a window it draws itself. There is one so far, **Save to Healdan**, at `/helper/save`: where LibreOffice's
-new document is filed, and its properties. The helper opens it by default on macOS, and `"serverPages": false` in
-`settings.json` gives the native window back (see [The Save Page](../desktop-clients/#the-save-page); the design is `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`).
+in place of a window it draws itself. There are three: **Save to Healdan** at `/helper/save`, where an office app's
+new document is filed, and its properties; **Open from Healdan** at `/helper/open`, where a document is chosen to open;
+and **Properties** at `/helper/properties`, a document's properties, edited and saved. The helper opens them by default
+on macOS, and `"serverPages": false` in `settings.json` gives the native windows back (see
+[The Save Page](../desktop-clients/#the-save-page)). The Save page's design is
+`docs/superpowers/specs/2026-12-12-helper-save-page-design.md`; the Open and Properties pages and the browsing the Save
+and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-design.md`.
 
 - **Who is served.** `HelperPagesServlet` in `healdan-web` (`@WebServlet("/helper/*")`, on `BuiltAppServlet`) serves
   the build from the jar's `healdan/app/helper` only to a session the helper handed over (see [Handing a Device's
@@ -182,7 +187,7 @@ new document is filed, and its properties. The helper opens it by default on mac
   calls are the token's. The User app and the Admin app send it to the sign-in page, which is shown to it as to
   someone signed out, and a sign-in there replaces it. Its policy is the User app's with `frame-src 'none'`,
   `worker-src 'none'` and `frame-ancestors 'none'`.
-- **The page** is laid out as the helper's own Save window: the top bar with **Back**, **Forward**, **Up** and the
+- **The Save page** is laid out as the helper's own Save window: the top bar with **Back**, **Forward**, **Up** and the
   search, the left pane's places in `PlacesNav`'s `pick` mode (see [Places and Properties](#places-and-properties)),
   what the place holds in the middle, **New Document Properties** on the right, built from the shell's properties
   parts, and at the foot **Save to Local Computer…**, a line saying why **Save** is off or where it saves, **Cancel**
@@ -193,29 +198,60 @@ new document is filed, and its properties. The helper opens it by default on mac
   which starts from the app's original request, losing the name and folder chosen on the page. The page checks the
   same rule, so that this is rare, in the helper's own words (`apps/helper/src/save/target.ts`), so a change to it is
   made in both.
+- **The Open page** is laid out as the helper's own Open window: the top bar with **Back**, **Forward**, **Up** and the
+  search, which starts on Documents and takes a doc # (`#1234`, `#1234 v2`) to that document, the left pane's places in
+  `pick` mode with `documents` on, so that **Recent ▸ Documents** comes first and **Checked Out to Me** is there, the
+  documents in the middle (with a Matter column, to be chosen from, not greyed; the list fits its width, Title taking what
+  the other columns leave and each cutting its words short, and in a narrower window Edited goes, then Matter), and on
+  the right the chosen document's **Details**: its thumbnail, `#12 · v1.0 · 21 KB` as on the Properties page,
+  **Properties** and **Versions**. At the foot are **Open from Local Computer…** (only when the office app asked), **Open
+  Read-Only**, **Cancel** and **Open**. A double-click or Enter on a row opens it too. A document
+  opens read-only, whatever the box says, when it is an older version (a version that kept the document's file, as a
+  properties-only save does, isn't older), when the person may not edit it, or when its kind isn't one the office app
+  edits (the request's `editable` extensions): the box is then ticked and greyed, and the page says why, in the helper's
+  own words. **Open** answers with the version to open, none for the document's own file.
+- **The Properties page** is the form alone: a header with the document's icon and name and `#12 · v1.0 · 21 KB`, the
+  shell's `PropertiesForm` (the User app's Edit Properties form), and the foot's **Cancel** and **Save**. **Save** is off
+  until a value has changed and every required property has a value (one set to follow its folder has the folder's);
+  meanwhile an empty required property says "This needs a value." under it, as a refused one says why. The page saves through the API itself, answers
+  `saved`, says "Saved." in place of the form, so nothing saves twice while the helper closes the window, and ends its
+  session; **Cancel**, **Close** and Esc answer `cancel`, though Esc does nothing while the save is
+  on its way, which answers `saved` when it's done. A refusal that marks fields says so in
+  the foot, in place of a toast. A document with nothing editable shows the read-only list with a note and **Close**
+  alone, and one that can't be read, or a request with no document (a `docNumber` of 0 or below, or none), shows the
+  problem and **Close**.
 - **The bridge** (`src/bridge.ts`) is a few JSON messages, each with a `type`. The page sends with the web view's
   `window.invokeCSharpAction`, and the helper calls `window.healdanHelper.receive(json)`:
 
   | From | Message | Meaning |
   |---|---|---|
-  | page | `{ "type": "ready", "version": 1 }` | The page has loaded and is listening |
-  | helper | `{ "type": "request", "app", "name", "formats", "defaultFormat", "docNumber" }` | The office app, the starting name, the formats it can save in, and for Save as New Document the original's doc # |
+  | page | `{ "type": "ready", "version": 1 }` | The page has loaded and is listening (every page) |
+  | helper | `{ "type": "request", "app", "name", "formats", "defaultFormat", "docNumber" }` | Save: the office app, the starting name, the formats it can save in, and for Save as New Document the original's doc # |
+  | helper | `{ "type": "request", "fromApp", "editable" }` | Open: whether an office app asked, and the extensions (with their dot) it can edit |
+  | helper | `{ "type": "request", "docNumber" }` | Properties: the document to show |
   | page | `{ "type": "save", "folderId", "name", "format", "properties" }` | **Save**: the folder, the name as typed (trimmed; the helper drops an offered format's extension), the format chosen and the properties that differ from the folder's own |
-  | page | `{ "type": "local" }` | **Save to Local Computer…** |
-  | page | `{ "type": "cancel" }` | **Cancel**, or Esc, from the moment the page is drawn |
+  | page | `{ "type": "open", "docNumber", "version", "readOnly" }` | **Open**: the document, the file version of the row picked in **Versions** or `null` for the document's own file, and whether to open it read-only |
+  | page | `{ "type": "saved" }` | Properties' **Save** worked: the page has saved the values itself |
+  | page | `{ "type": "local" }` | **Save to Local Computer…** or **Open from Local Computer…** |
+  | page | `{ "type": "cancel" }` | **Cancel**, **Close** or Esc, from the moment the page is drawn |
 
-  The page answers once: after `save`, `local` or `cancel` it sends nothing more, and ends its own session with
+  The page answers once: after `save`, `open`, `saved`, `local` or `cancel` it sends nothing more, and ends its own session with
   `DELETE /api/v1/session`, as the helper files with its token. The web view has to give the page
   `invokeCSharpAction` before the page's script runs, or the page takes the plain-browser path below and the helper
   never hears `ready`. The page sends `ready` as its script starts, before it waits for the firm's word for a matter,
   but not at an address that isn't secure, where it can't work: there the helper, hearing nothing, opens its own window.
-- **In a plain browser** there's no `invokeCSharpAction`, so the page reads its request from the address's query
-  (`name`, `formats` apart by commas, and `app`, `defaultFormat` and `docNumber` if wanted) and keeps what it would
-  send in `window.healdanHelper.sent`. That's the path the browser spec, `e2e/helper-save.spec.ts`, and Vite's dev
-  server (`npm run dev` in `apps/helper`) take.
-- **What it doesn't do yet** that the helper's own Save window does: the search's jump to a doc # (`#1234`), the
-  window's more particular words for a folder that takes no documents, **Recent Clients** switching the search to
-  Clients, and Enter pressing **Save**.
+- **In a plain browser** there's no `invokeCSharpAction`, so the page reads its request from the address's query and keeps what it would
+  send in `window.healdanHelper.sent` (it sends no `ready`, which only the helper hears). Save takes `name`, `formats`
+  apart by commas, and `app`, `defaultFormat` and `docNumber` if wanted; Open takes `fromApp=1` and `editable`, the
+  extensions apart by commas; Properties takes `docNumber`. That's the path the browser specs,
+  `e2e/helper-save.spec.ts`, `helper-open.spec.ts` and `helper-properties.spec.ts`, and Vite's dev server
+  (`npm run dev` in `apps/helper`) take.
+- **Two of the window's habits** it keeps: choosing **Recent ▸ Clients** switches the search to Clients, for the
+  person who reaches for the search next, and Enter in a one-line field (**Name**, or a property's) presses **Save**
+  when it's on, on the Save page and the Properties page. A list, a person's field and a date keep Enter for
+  themselves, and on the Properties page no other Enter in the form submits it. The Save page's search never jumps to a doc #, by choice; the Open page's does.
+- **What it doesn't do yet** that the helper's own windows do: their more particular words for a folder that takes no
+  documents.
 - **Its words** are a catalogue of its own, `apps/helper/src/strings/en-US.ts`, every key `helper.`, which keeps the
   helper's own wording where its window has it. **Its build** is `npm run build`'s fourth output, which
   `healdan-web/pom.xml`'s `copy-helper-app` copies into the jar, and `scripts/check-dist.mjs helper` fails on PDF.js
@@ -515,7 +551,9 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   `SelectField` a `description` too, drawn under the box (the Path-Style Addressing and Encrypt notes, New Matter's next
   free number and its "no templates" note), and `RadioChoices` a choice `disabled`, each `description` tied to its
   control by `aria-describedby`, with the error's id after it when both show, a `TextField`'s even when it comes after
-  the field first draws. `BackendDialog` holds its fields in a disabled `<fieldset>` while Test is on its way, as while it saves, so
+  the field first draws. `CheckField` also takes `describedBy`, the id of a line elsewhere on the page, read first, and
+  `disabled`, a box greyed with `aria-disabled` that stays in the Tab order and as `checked` says, as the helper's Open
+  Read-Only is when the Open page has decided, described by the details' line that says why. `BackendDialog` holds its fields in a disabled `<fieldset>` while Test is on its way, as while it saves, so
   what Test says is about the settings shown. A backend's page knows what keeps the backend (`stores`,
   `storesInTrash`, `inUse`), so its **Remove** opens, while anything does, a dialog that says what and how to free it,
   with only **Close**, and the question with **Remove** only when nothing does; the server's refusal still shows in
@@ -1429,7 +1467,7 @@ Rows 3 to 9 of the spec's manual acceptance run by keyboard in `e2e/keyboard.spe
 page. A step that can't be done by keys is a finding to fix in the app, never to work round in the spec. The keys are in
 the spec's section 10.5: `/` jumps to the search box, the arrow keys move through a list, Enter opens in the app, Space
 opens Quick Look and Esc closes it, F2 renames, Delete moves to the trash after the question, and the tree, menus and
-dialogs follow React Aria's, the details' tabs too (the arrow keys between them, Tab on into the selected one). The properties form (the shell's `properties/PropertiesForm.tsx`) takes the focus in its first field when **Edit Properties** opens it, since the button goes grey, cancels on Esc, and gives the focus back to **Edit Properties** when it closes. A list's keys are in `@healdan/ui`'s `Table`, which takes them ahead of React Aria's so
+dialogs follow React Aria's, the details' tabs too (the arrow keys between them, Tab on into the selected one). The properties form (the shell's `properties/PropertiesForm.tsx`) takes the focus in its first field when **Edit Properties** opens it, since the button goes grey, cancels on Esc (but not while its save is on its way, whose answer, a refusal included, has to find the form), and gives the focus back to **Edit Properties** when it closes. A list's keys are in `@healdan/ui`'s `Table`, which takes them ahead of React Aria's so
 Space previews rather than selects, and leaves them to a field inside a row.
 
 ## The Catalogue

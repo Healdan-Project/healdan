@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.api;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -49,6 +50,27 @@ public class HandoverResource {
 	/** A token past {@code Handovers}' limit of codes a minute */
 	static final String TOO_MANY = "This device has asked for too many handover codes. Try again in a minute.";
 
+	/**
+	 * The helper pages this server serves, the paths {@code apps/helper}'s {@code App.tsx} draws (the helper pages spec,
+	 * section 6.5). The helper opens a page's window only when the handover's answer names its path, so a helper newer
+	 * than the server opens its native window at once for a page the server lacks. A new page joins this list.
+	 */
+	static final List<String> PAGES = List.of("/helper/save", "/helper/open", "/helper/properties");
+
+	/**
+	 * The helper pages' build, which {@code healdan-web}'s jar holds (its {@code HelperPagesServlet.ROOT}): a server built
+	 * without it ({@code -Dhealdan.web.skip=true}) answers every page {@code 503}, so it names none
+	 */
+	static final String HELPER_BUILD = "healdan/app/helper/index.html";
+
+	/** The pages this server names, looked at once */
+	private static final List<String> SERVED = served(HandoverResource.class.getClassLoader());
+
+	/** @return {@link #PAGES} when the loader has the helper pages' build, else none */
+	static List<String> served(ClassLoader loader) {
+		return loader.getResource(HELPER_BUILD) != null ? PAGES : List.of();
+	}
+
 	/** The {@code Sec-Fetch-Site} values of a request a page on another site, or another host of it, started */
 	private static final Set<String> OTHER_SITES = Set.of("cross-site", "same-site");
 
@@ -59,7 +81,7 @@ public class HandoverResource {
 	/**
 	 * Issues a one-time code for the device token making the request.
 	 *
-	 * @return {@code 201} with the code; {@code 403 token-only} for a browser's session, a handed-over one included,
+	 * @return {@code 201} with the code and {@link #PAGES}, or none without the pages' build; {@code 403 token-only} for a browser's session, a handed-over one included,
 	 *         and {@code 429 too-many-attempts} past {@code Handovers}' limit for the token
 	 */
 	@POST
@@ -71,7 +93,7 @@ public class HandoverResource {
 		Handovers handovers = Handovers.get();
 		if (!handovers.allow(token.getId()))
 			return refuse(new ApiProblem(429, "too-many-attempts", TOO_MANY));
-		Handover handover = new Handover(handovers.issue(token), Handovers.LIFETIME.toSeconds());
+		Handover handover = new Handover(handovers.issue(token), Handovers.LIFETIME.toSeconds(), SERVED);
 		return Response.status(Response.Status.CREATED).type(MediaType.APPLICATION_JSON).entity(handover)
 				.header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
 	}

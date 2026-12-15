@@ -1,31 +1,28 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
 import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
-import { connectBridge, type Bridge, type PageMessage, type SaveRequest } from '../bridge'
+import { saveRequest, type Bridge, type SaveRequest } from '../bridge'
 import { t } from '../strings'
-import { Contents } from './Contents'
+import { Contents } from '../browse/Contents'
+import type { Column } from '../browse/Rows'
+import { entersSave } from '../enter'
 import { NewDocumentForm, carriedEdits, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
-import { sessionEnder } from './session'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
-import { Toolbar } from './Toolbar'
-import { useBrowse, type Shown } from './useBrowse'
+import { Toolbar } from '../browse/Toolbar'
+import { useBrowse, type Shown } from '../browse/useBrowse'
+import { usePage, type Answer } from '../usePage'
 import styles from './save.module.css'
 
 type S = components['schemas']
 
 const RECENT_FOLDERS: Shown = { kind: 'recent', of: 'folders' }
 
-let pageBridge: Bridge | undefined
-
-/** The page's bridge to the helper, connected once per page load, at the first draw */
-function connected(): Bridge {
-  pageBridge ??= connectBridge()
-  return pageBridge
-}
+/** The list's columns: no Matter, as the place shown is in one matter, or is a list of folders or matters */
+const COLUMNS: readonly Column[] = ['title', 'docNumber', 'version', 'edited']
 
 const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
 
@@ -33,53 +30,10 @@ const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
  * Save to Healdan, and Save as New Document, which the helper opens at /helper/save (the helper's Save page spec, section
  * 6.2): the page waits for the helper's request, then draws the window. The window's title is the helper's.
  */
-export function SavePage({ bridge }: { bridge?: Bridge }) {
-  const [helper] = useState(() => bridge ?? connected())
-  const [request, setRequest] = useState<SaveRequest>()
-  const [endSession] = useState(sessionEnder)
-  useEffect(() => {
-    let live = true
-    void helper.request.then((answer) => {
-      if (live) setRequest(answer)
-    })
-    return () => {
-      live = false
-    }
-  }, [helper])
-
-  // The page's answer, then the end of its session: the helper files with its own token
-  const answer = useCallback(
-    (message: PageMessage) => {
-      helper.send(message)
-      endSession()
-    },
-    [helper, endSession],
-  )
-
-  // Esc is Cancel from the first draw, while the page waits for the request or the original too, unless something inside
-  // took it first: New Folder's bar, the search box, or a list or menu that Esc closes (React Aria's stop it)
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) answer({ type: 'cancel' })
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [answer])
-
-  // The window closing ends the session. React's development mode draws the page twice at first, taking the first away
-  // and drawing it again in the same step, so only a removal that no draw follows before the next microtask ends it.
-  const drawn = useRef(0)
-  useEffect(() => {
-    drawn.current += 1
-    window.addEventListener('pagehide', endSession)
-    return () => {
-      window.removeEventListener('pagehide', endSession)
-      drawn.current -= 1
-      queueMicrotask(() => {
-        if (drawn.current === 0) endSession()
-      })
-    }
-  }, [endSession])
+export function SavePage({ bridge }: { bridge?: Bridge<SaveRequest> }) {
+  // The request, and the one answer, which ends the session (the helper files with its own token); Esc is Cancel from the
+  // first draw, while the page waits for the request or the original too
+  const { request, answer } = usePage(saveRequest, bridge)
 
   if (!request) return waiting
   if (request.docNumber === null) return <SaveWindow request={request} answer={answer} start={RECENT_FOLDERS} />
@@ -100,9 +54,6 @@ function AsNewDocument({ request, docNumber, answer }: { request: SaveRequest; d
   const start: Shown = !folder ? RECENT_FOLDERS : folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: doc.matter?.display ?? folder.name } : { kind: 'folder', id: folder.id, name: folder.name }
   return <SaveWindow request={doc ? { ...request, name: startingName(doc.name) } : request} answer={answer} start={start} original={properties.data?.items ?? []} />
 }
-
-/** The page's one answer to the helper, which ends its session too */
-type Answer = (message: PageMessage) => void
 
 interface SaveWindowProps {
   request: SaveRequest
@@ -177,14 +128,22 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   const shown = browse.shown
   return (
     <div className={styles.savePage}>
-      <Toolbar browse={browse} />
+      <Toolbar browse={browse} startScope="matters" jump={false} />
       <div className={styles.savePane}>
-        <PlacesNav mode="pick" current={shown.kind === 'search' ? undefined : shown} onOpen={(place) => place.kind !== 'checkedOut' && browse.open(place)} />
+        <PlacesNav mode="pick" current={shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown} onOpen={browse.open} />
       </div>
       <main className={styles.saveMiddle}>
-        <Contents browse={browse} />
+        <Contents browse={browse} documents="greyed" columns={COLUMNS} newFolder />
       </main>
-      <section className={styles.saveForm} aria-labelledby={headingId}>
+      <section
+        className={styles.saveForm}
+        aria-labelledby={headingId}
+        onKeyDown={(event) => {
+          if (!entersSave(event)) return
+          event.preventDefault()
+          save()
+        }}
+      >
         <NewDocumentForm
           headingId={headingId}
           name={name}
