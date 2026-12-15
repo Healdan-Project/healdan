@@ -51,6 +51,30 @@ describe('PropertiesForm', () => {
     expect(onSaved).toHaveBeenCalledOnce()
   })
 
+  it('closes once the save went through, even when onSaved fails', async () => {
+    const onSaved = vi.fn().mockRejectedValue(new Error('refresh failed'))
+    const { api, onClose } = draw({ [patch]: { items: fields } }, { onSaved })
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'ie')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(api.callsTo(patch)).toHaveLength(1)
+  })
+
+  // The helper's Properties page answers Cancel from onClose unless a save is on its way: the form's own close after a save
+  // that went through comes while it still is, onSaved failing or not
+  it('a save that went through is still on its way as onSaved runs and the form closes', async () => {
+    const order: string[] = []
+    const onSaved = vi.fn(() => {
+      order.push('saved')
+      return Promise.reject(new Error('refresh failed'))
+    })
+    const { onClose } = draw({ [patch]: { items: fields } }, { onSaved, onSaving: (now) => order.push(`saving ${now}`) })
+    onClose.mockImplementation(() => order.push('close'))
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'ie')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(order).toEqual(['saving true', 'saved', 'close', 'saving false']))
+  })
+
   it('a 422 marks each refused field and calls no onSaved', async () => {
     const onSaved = vi.fn()
     const refused = new ApiError(422, 'validation', 'No.', { status: 422, code: 'validation', detail: 'No.', fields: [{ field: 'author', code: 'too-long' }] })

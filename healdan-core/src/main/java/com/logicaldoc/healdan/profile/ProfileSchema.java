@@ -40,7 +40,7 @@ public class ProfileSchema {
 	 * The profile's own attributes, which Healdan's seeds make and its rules read, in the seeds' order: the fixed ones,
 	 * the lists and the document-only ones. Any other attribute of the template is one the firm added.
 	 */
-	// The User app's read view copies these names (apps/user/src/details/Properties.tsx); healdan-web's
+	// The web apps' read view copies these names (packages/shell/src/details/DocumentProperties.tsx); healdan-web's
 	// scripts/built-in-properties.test.mjs fails when the two differ
 	private static final List<String> BUILT_IN = List.of(HealdanConstants.ATTR_CLIENT, HealdanConstants.ATTR_MATTER,
 			HealdanConstants.ATTR_AUTHOR, HealdanConstants.ATTR_TYPIST, HealdanConstants.ATTR_DOCCLASS,
