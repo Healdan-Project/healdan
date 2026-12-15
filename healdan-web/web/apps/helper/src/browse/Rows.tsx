@@ -88,6 +88,8 @@ function Title({ row }: { row: Row }) {
 
 interface Answer {
   isPending: boolean
+  /** A fetch under way, a cached list's refetch too */
+  isFetching: boolean
   isError: boolean
   error: unknown
   refetch: () => unknown
@@ -147,7 +149,9 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
   const table = useRef<HTMLTableElement>(null)
   // The document the place named to select (a favourite document's), once the list has come: selected, and its row brought
   // into view after the draw that marks it. The focus stays where the person chose the place. Before the browser draws,
-  // so a place shown already never shows its old selection's details in between.
+  // so a place shown already never shows its old selection's details in between. A list that hasn't it (a cached one,
+  // from before the document came or moved) waits for a refetch under way, and then selects nothing, so Open never acts
+  // on the document selected before.
   const reveal = useRef<string | null>(null)
   const asked = browse.toSelect
   useLayoutEffect(() => {
@@ -156,6 +160,9 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
     if (row?.kind === 'document' && documents === 'selectable') {
       browse.select({ kind: 'document', document: row.document })
       reveal.current = row.key
+    } else if (documents === 'selectable') {
+      if (answer.isFetching) return
+      browse.select(null)
     }
     browse.selectedAsAsked()
   })

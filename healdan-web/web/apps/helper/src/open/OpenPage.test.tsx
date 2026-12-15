@@ -292,6 +292,22 @@ describe('Open from Healdan', () => {
     }
   })
 
+  it("a favourite document its folder's list hasn't selects nothing there, not the document chosen before", async () => {
+    // The favourites still name Documents, but the cached list is from before the letter came
+    const favorite = { id: 902, type: 'document', name: engagement.name, item: engagement }
+    draw({}, { 'GET /v1/me/favorites': page([favorite]), 'GET /v1/folders/111/children': page([drafts, letter]) })
+    await screen.findByRole('heading', { level: 1, name: 'Recent Documents' })
+    const entry = await within(pane()).findByRole('button', { name: 'Engagement letter.docx' })
+    await userEvent.click(entry)
+    await screen.findByRole('heading', { level: 1, name: 'Documents' })
+    const other = await row(/Letter to Jane Smith/)
+    fireEvent.click(other)
+    await within(details()).findByRole('heading', { name: 'Letter to Jane Smith.odt' })
+    await userEvent.click(entry)
+    await waitFor(() => expect(other.getAttribute('aria-selected')).not.toBe('true'))
+    expect(within(details()).queryByRole('heading', { name: 'Letter to Jane Smith.odt' })).toBeNull()
+  })
+
   it('Open has no New Folder', async () => {
     draw()
     await row(/Engagement letter/)
@@ -349,6 +365,16 @@ describe('Open from Healdan', () => {
     await choose(/Letter to Jane Smith/)
     await waitFor(() => expect(isGreyed()).toBe(false))
     expect(readOnly().getAttribute('aria-describedby')).toBeNull()
+  })
+
+  it("doesn't describe Open Read-Only by a line that says something else, a version the document hasn't", async () => {
+    const locked = { ...engagement, canEdit: false }
+    draw({}, { 'GET /v1/documents/recent': page([locked, letter]), 'GET /v1/documents/10377': locked, 'GET /v1/lookup': { docNumber: 10377, version: '1.5' } })
+    await row(/Engagement letter/)
+    await userEvent.type(search(), '#10377 v1.5{Enter}')
+    const line = await within(details()).findByText('This document has no version 1.5.')
+    await waitFor(() => expect(isGreyed()).toBe(true))
+    expect(line.id).not.toBe(readOnly().getAttribute('aria-describedby'))
   })
 
   it('the arrow keys choose the document they move to, so Enter and Open act on the one the details show', async () => {

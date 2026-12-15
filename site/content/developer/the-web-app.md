@@ -214,10 +214,12 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
   shell's `PropertiesForm` (the User app's Edit Properties form), and the foot's **Cancel** and **Save**. **Save** is off
   until a value has changed and every required property has a value (one set to follow its folder has the folder's);
   meanwhile an empty required property says "This needs a value." under it, as a refused one says why. The page saves through the API itself, answers
-  `saved` and ends its session; **Cancel**, **Close** and Esc answer `cancel`, though Esc does nothing while the save is
+  `saved`, says "Saved." in place of the form, so nothing saves twice while the helper closes the window, and ends its
+  session; **Cancel**, **Close** and Esc answer `cancel`, though Esc does nothing while the save is
   on its way, which answers `saved` when it's done. A refusal that marks fields says so in
   the foot, in place of a toast. A document with nothing editable shows the read-only list with a note and **Close**
-  alone, and one that can't be read, or a request with no document, shows the problem and **Close**.
+  alone, and one that can't be read, or a request with no document (a `docNumber` of 0 or below, or none), shows the
+  problem and **Close**.
 - **The bridge** (`src/bridge.ts`) is a few JSON messages, each with a `type`. The page sends with the web view's
   `window.invokeCSharpAction`, and the helper calls `window.healdanHelper.receive(json)`:
 
@@ -247,7 +249,7 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
 - **Two of the window's habits** it keeps: choosing **Recent ▸ Clients** switches the search to Clients, for the
   person who reaches for the search next, and Enter in a one-line field (**Name**, or a property's) presses **Save**
   when it's on, on the Save page and the Properties page. A list, a person's field and a date keep Enter for
-  themselves. The Save page's search never jumps to a doc #, by choice; the Open page's does.
+  themselves, and on the Properties page no other Enter in the form submits it. The Save page's search never jumps to a doc #, by choice; the Open page's does.
 - **What it doesn't do yet** that the helper's own windows do: their more particular words for a folder that takes no
   documents.
 - **Its words** are a catalogue of its own, `apps/helper/src/strings/en-US.ts`, every key `helper.`, which keeps the

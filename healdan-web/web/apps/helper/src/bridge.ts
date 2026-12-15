@@ -91,19 +91,23 @@ export const saveRequest: RequestReader<SaveRequest> = {
 /** The Open page's request */
 export const openRequest: RequestReader<OpenRequest> = {
   read(v) {
-    if (typeof v.fromApp !== 'boolean' || !isStrings(v.editable)) return null
-    return { fromApp: v.fromApp, editable: v.editable }
+    // An editable the helper's JSON leaves out as null (its options skip nulls) is nothing to edit. fromApp, a boolean it
+    // always writes, is what tells this request from another page's.
+    const editable = v.editable ?? []
+    if (typeof v.fromApp !== 'boolean' || !isStrings(editable)) return null
+    return { fromApp: v.fromApp, editable: editable.map((e) => e.toLowerCase()) }
   },
   fromAddress(q) {
-    return { fromApp: q.get('fromApp') === '1', editable: (q.get('editable') ?? '').split(',').filter((e) => e !== '') }
+    return { fromApp: q.get('fromApp') === '1', editable: (q.get('editable') ?? '').split(',').filter((e) => e !== '').map((e) => e.toLowerCase()) }
   },
 }
 
 /** The Properties page's request */
 export const propertiesRequest: RequestReader<PropertiesRequest> = {
   read(v) {
-    const n = v.docNumber
-    return typeof n === 'number' && Number.isInteger(n) && n > 0 ? { docNumber: n } : null
+    // A doc # left out, 0 or below is no document: 0, which the page says isn't found, as the plain-browser path does
+    const n = v.docNumber ?? 0
+    return typeof n === 'number' && Number.isInteger(n) ? { docNumber: n > 0 ? n : 0 } : null
   },
   fromAddress(q) {
     const number = q.get('docNumber')?.trim() ?? ''

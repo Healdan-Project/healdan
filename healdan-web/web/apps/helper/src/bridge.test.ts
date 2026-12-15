@@ -103,17 +103,23 @@ describe('pageOf', () => {
 })
 
 describe('the open and properties requests', () => {
-  it('an open request needs a boolean fromApp and an array of strings for editable', () => {
+  it('an open request needs a boolean fromApp and an array of strings for editable, which null or left out is none', () => {
     expect(openRequest.read({ type: 'request', fromApp: true, editable: ['.docx'] })).toEqual({ fromApp: true, editable: ['.docx'] })
     expect(openRequest.read({ fromApp: false, editable: [] })).toEqual({ fromApp: false, editable: [] })
-    for (const bad of [{}, { fromApp: 1, editable: [] }, { fromApp: true }, { fromApp: true, editable: '.docx' }, { fromApp: true, editable: [1] }]) {
+    // The helper's JSON leaves a null editable out, as from its tray with no office app
+    expect(openRequest.read({ fromApp: false })).toEqual({ fromApp: false, editable: [] })
+    expect(openRequest.read({ fromApp: true, editable: null })).toEqual({ fromApp: true, editable: [] })
+    // Extensions are compared in lower case
+    expect(openRequest.read({ fromApp: true, editable: ['.DOCX', '.Odt'] })).toEqual({ fromApp: true, editable: ['.docx', '.odt'] })
+    for (const bad of [{}, { fromApp: 1, editable: [] }, { fromApp: true, editable: '.docx' }, { fromApp: true, editable: [1] }]) {
       expect(openRequest.read(bad)).toBeNull()
     }
   })
 
-  it('a properties request needs a whole docNumber above 0', () => {
+  it('a properties request needs a whole docNumber, and one left out, 0 or below is 0, no document', () => {
     expect(propertiesRequest.read({ docNumber: 10377 })).toEqual({ docNumber: 10377 })
-    for (const bad of [{}, { docNumber: 0 }, { docNumber: -1 }, { docNumber: 1.5 }, { docNumber: '5' }, { docNumber: null }]) {
+    for (const none of [{}, { docNumber: 0 }, { docNumber: -1 }, { docNumber: null }]) expect(propertiesRequest.read(none)).toEqual({ docNumber: 0 })
+    for (const bad of [{ docNumber: 1.5 }, { docNumber: '5' }]) {
       expect(propertiesRequest.read(bad)).toBeNull()
     }
   })
