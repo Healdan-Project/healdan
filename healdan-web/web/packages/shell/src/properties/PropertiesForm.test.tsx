@@ -24,7 +24,7 @@ const fields: Field[] = [
 ]
 const document = { docNumber: 10377 } as S['DocumentView']
 
-function draw(routes: Routes, props: { onSaved?: () => void; submitWhenChanged?: boolean } = {}) {
+function draw(routes: Routes, props: { onSaved?: () => void | Promise<void>; submitWhenChanged?: boolean } = {}) {
   const api = fakeApiOf(routes)
   const onClose = vi.fn()
   render(
@@ -48,6 +48,15 @@ describe('PropertiesForm', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     expect(api.callsTo(patch).map((call) => call.body)).toEqual([{ values: { author: 'Annie' } }])
     expect(onSaved).toHaveBeenCalledOnce()
+  })
+
+  it('closes once the save went through, even when onSaved fails', async () => {
+    const onSaved = vi.fn().mockRejectedValue(new Error('refresh failed'))
+    const { api, onClose } = draw({ [patch]: { items: fields } }, { onSaved })
+    await userEvent.type(screen.getByRole('textbox', { name: /Author/ }), 'ie')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(api.callsTo(patch)).toHaveLength(1)
   })
 
   it('a 422 marks each refused field and calls no onSaved', async () => {
