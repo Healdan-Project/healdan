@@ -374,6 +374,8 @@ public sealed class HelperSession : ICycleEvents, IDisposable
         try
         {
             var settings = HelperSettings.Load(_paths);
+            if (HelperSettings.Unreadable(_paths) is { } why)
+                _log.Warn($"settings.json can't be read, so it counts as empty and no setting is saved until it's mended or removed: {why}");
             if (!await ResumeSignInAsync(settings.Server) && !await AskSignInAsync(settings.Server, serverFixed: false))
             {
                 _log.Info("Not signed in: waiting for Sign In from the menu");

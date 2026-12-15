@@ -70,11 +70,13 @@ public sealed record DocumentView(
 public sealed record SignedIn(string Token, long Id, string Name, DateTimeOffset ExpiresAt, UserView User);
 
 /// <summary>
-/// A one-time code that opens a web session for this device, for the Save page's web view: good once, for
-/// <see cref="ExpiresIn"/> seconds.
+/// A one-time code that opens a web session for this device, for a helper page's web view: good once, for
+/// <see cref="ExpiresIn"/> seconds. <see cref="Pages"/> names the helper pages the server serves (helper pages spec §6.5),
+/// null from a server built before the Open and Properties pages, which serves the Save page alone, and empty from one
+/// built without the helper pages, which serves none.
 /// </summary>
 [Schema("Handover")]
-public sealed record Handover(string Code, int ExpiresIn);
+public sealed record Handover(string Code, int ExpiresIn, IReadOnlyList<string>? Pages = null);
 
 /// <summary>The <c>version</c> part of a save.</summary>
 [Schema("NewVersion")]

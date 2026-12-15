@@ -9,6 +9,9 @@ using Healdan.Helper.Core.Settings;
 
 namespace Healdan.Helper.Core.Ui;
 
+/// <summary>The paths of the helper pages a server's handover named, and when (<see cref="HealdanApi.ServedPages"/>).</summary>
+public sealed record ServedPages(IReadOnlyList<string> Paths, DateTimeOffset Seen);
+
 /// <summary>
 /// The rules every helper page's window shares (helper pages spec §6.1; first the Save page's, helper Save page spec §8):
 /// which addresses its web view may load, what the helper sends the page, and which of the page's messages it acts on.
@@ -66,27 +69,55 @@ public static class HelperPageBridge
     }
 
     /// <summary>
+    /// The pages a server serves when its handover names none (<see cref="Handover.Pages"/>): one built before the Open and
+    /// Properties pages has the Save page alone.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PagesOfAnOlderServer = ["/helper/save"];
+
+    /// <summary>
+    /// How long the pages a handover named (<see cref="HealdanApi.ServedPages"/>) are trusted to say a page isn't there, so
+    /// no code is asked for it: a server updated meanwhile has its new pages after this.
+    /// </summary>
+    public static readonly TimeSpan ServedPagesKept = TimeSpan.FromMinutes(10);
+
+    /// <summary>
     /// The handover for <paramref name="page"/>'s window (Save page spec §8.1, step 1), or null when the native window should
     /// open instead:
     /// the server refused it (one from before the page answers <c>404</c>), wasn't there or didn't answer within
-    /// <paramref name="timeout"/> (<see cref="HandoverTimeout"/> unless given), or sent a code <see cref="HandoverAddress"/>
-    /// can't carry. Each of those is one line in the log, <c>&lt;Name&gt; page not used: …</c>, which never holds the token.
+    /// <paramref name="timeout"/> (<see cref="HandoverTimeout"/> unless given), sent a code <see cref="HandoverAddress"/>
+    /// can't carry, or doesn't serve the page (helper pages spec §6.5: <see cref="Handover.Pages"/> doesn't name its path,
+    /// so the person never waits on a page that isn't there). Each of those is one line in the log,
+    /// <c>&lt;Name&gt; page not used: …</c>, which never holds the token. The pages a handover named are kept on
+    /// <paramref name="api"/> for <see cref="ServedPagesKept"/>, and a page they leave out asks for no code meanwhile, as
+    /// every code counts towards the server's limit a minute, which the three pages share.
     /// </summary>
     public static async Task<Handover?> HandOverAsync(HealdanApi api, IHelperPage page, HelperLog log, TimeSpan? timeout = null)
     {
+        if (api.ServedPages is { } known && DateTimeOffset.UtcNow - known.Seen < ServedPagesKept
+            && !known.Paths.Contains(page.Path, StringComparer.Ordinal))
+            return NotServed(page, log, ", as its last handover said");
         var limit = timeout ?? HandoverTimeout;
         using var cancel = new CancellationTokenSource(limit);
         try
         {
             var handover = await api.HandOverAsync(cancel.Token);
             HandoverAddress(api.Server, handover.Code, page);
-            return handover;
+            var paths = handover.Pages ?? PagesOfAnOlderServer;
+            api.ServedPages = new ServedPages(paths, DateTimeOffset.UtcNow);
+            return paths.Contains(page.Path, StringComparer.Ordinal) ? handover : NotServed(page, log);
         }
         catch (Exception e)
         {
             log.Warn($"{page.Name} page not used: " + WhyNot(e, cancel.IsCancellationRequested, limit));
             return null;
         }
+    }
+
+    // A page left out by the list kept from an earlier handover says so, as no code was asked for it
+    private static Handover? NotServed(IHelperPage page, HelperLog log, string how = "")
+    {
+        log.Warn($"{page.Name} page not used: the server has no {page.Name} page{how}");
+        return null;
     }
 
     private static string WhyNot(Exception e, bool timedOut, TimeSpan limit) => e switch

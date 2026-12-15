@@ -3,7 +3,9 @@
 - **Date:** 2026-12-13
 - **Status:** designed with the owner on 2026-12-13, for Healdan-Project/healdan#421, with mockups in the browser, and
   read the same day by a builder check, which left nothing open and found three things wrong against the code, now
-  corrected (the holder line, §4.1; versions by file version, §4.2; the missing page's case, §10). Not yet built.
+  corrected (the holder line, §4.1; versions by file version, §4.2; the missing page's case, §10). Built in five pull
+  requests, merged in this order: #424 (the Save page the default), #425 (one window), #426 (the shell's shared parts),
+  #427 (the web pages) and #428 (the helper's Open and Properties).
 - **Follows:** the Save page's design, `docs/superpowers/specs/2026-12-12-helper-save-page-design.md` (cited below as
   "the Save page's design"), whose trial passed on 2026-12-13 (its §12.1). Everything that design settled holds here
   unless this one changes it: the handover, what a handed-over session may do (its §7.1a), the page app and its servlet,
@@ -260,7 +262,11 @@ stays native, as the Save page's design decided.
 meets servers without them. The handover's answer lists the helper pages the server serves (§8), and the page path
 opens a page's window only when the list names it; otherwise the native window opens at once, logging
 `<Page> page not used: the server has no <page> page`. A handover with no list, from a server built before this work,
-serves the Save page alone. So no one waits 5 seconds on a not-found page before every Open or Properties.
+serves the Save page alone; an empty list, from a server built without the helper pages, serves none (changed in
+#427's review). So no one waits 5 seconds on a not-found page before every Open or Properties. The helper keeps the
+list it was last given for 10 minutes and asks for no code for a page it leaves out meanwhile, and the server allows a
+token 30 codes a minute in place of the Save page's 10, as each of the three pages asks for one (both from #428's
+review).
 
 ## 7. What moves into `@healdan/shell`
 
@@ -292,7 +298,8 @@ Matter column, the holder line and selectable documents).
 - Each page ends its session once it has answered (`save/session.ts`'s `sessionEnder`, shared), and on `pagehide`, as
   Save does.
 - **One server change: the handover lists the pages (§6.5).** `POST /v1/auth/handover`'s answer gains `pages`, the
-  paths under `/helper/` the server's helper app serves (`["/helper/save", "/helper/open", "/helper/properties"]`),
+  paths under `/helper/` the server's helper app serves (`["/helper/save", "/helper/open", "/helper/properties"]`, or
+  none when the server was built without its build, `-Dhealdan.web.skip=true`, whose pages answer `503`),
   in `openapi.yaml` and the API's docs, with `HandoverResourceTest` and the helper's `ContractTests` covering it.
   Nothing else changes: `HelperPagesServlet` already serves any path under `/helper/` to a handed-over session, the
   handover's `to` takes any `/helper/` path, and every API route the pages call (lists, a document, its properties, its
@@ -346,8 +353,9 @@ value marked on its field; a document checked out to someone else, read-only wit
 - **The helper (`Healdan.Helper.Core.Tests`):** `HelperPageBridgeTests` (moved), with the page-path rule (an Open
   window ignores a message from `/helper/save`, and refuses to load it); each page's request and answer checks; the
   setting's default and its `false`; `AppWindowsTests` for the page path by kind (one window of a kind at a time, the
-  hold across the switch, the fallback to each native window, a page the handover's `pages` leaves out opening the
-  native window with no page window, and a handover without `pages` meaning Save alone). `ContractTests` check
+  hold across the switch, the fallback to each native window); `HelperPageHandoverTests` for a page the handover's
+  `pages` leaves out giving no handover, so the native window opens with no page window, and a handover without
+  `pages` meaning Save alone. `ContractTests` check
   `Handover`'s `pages`.
 - **The app (Vitest):** the Open page (the pane with documents, the jump, the read-only rule from `editable`, each
   answer and its fields, Local only with `fromApp`), the Properties page (Save's enabling, a `422` on its fields, the

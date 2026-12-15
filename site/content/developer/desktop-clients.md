@@ -405,36 +405,66 @@ program can claim a URL scheme, but not a port the helper is listening on, and P
 wire useless without the verifier. The code, the verifier and the state live in memory for that one call. Nothing
 logs them or the token: the log says which provider and how the sign-in ended, and no more.
 
-### The Save Page
+### The Helper's Pages
 
-Save to Healdan and Save as New Document can open the server's own page, `/helper/save`, in a helper window in place
-of the native Save window. It's the default on macOS, and only there
-(design: `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`).
+Save to Healdan, Open from Healdan and Properties open the server's own pages, `/helper/save`, `/helper/open` and
+`/helper/properties`, in a helper window in place of the native window. They're the default on macOS, and only there
+(designs: `docs/superpowers/specs/2026-12-12-helper-save-page-design.md` for Save and the way a page is held,
+`docs/superpowers/specs/2026-12-13-helper-pages-design.md` for the three). The Save window's email mode, for Outlook's
+Save, stays native.
 
-- **The setting** is `"serverPages": false` in `settings.json`, which gives the native window back; it's true unless
-  set so, and has no place in the Settings window. The helper reads it at each Save, so a change needs no restart.
+- **The three pages.** Each is an `IHelperPage` in `Healdan.Helper.Core`, which names its path, title and size and
+  checks its own answers:
+
+  | Page | Path | Window | Helper's `request` | Page's answers |
+  |---|---|---|---|---|
+  | Save | `/helper/save` | 1000 × 660, minimum 820 × 460 | `app`, `name`, `formats`, `defaultFormat`, `docNumber` | `save`, `local`, `cancel` |
+  | Open | `/helper/open` | 1000 × 600, minimum 820 × 440, "Open from Healdan" | `fromApp`, `editable` | `open`, `local` (only with `fromApp`), `cancel` |
+  | Properties | `/helper/properties` | 440 × 600, minimum 380 × 360, "Properties" | `docNumber` | `saved`, `cancel` |
+
+  Every page sends `{ "type": "ready", "version": 1 }` once loaded, and may send `{ "type": "cancel" }`. Open's `open`
+  carries `docNumber` (a whole number above 0), `version` (null, or a file version as the API writes it) and
+  `readOnly` (a boolean); a `version` means read-only whatever `readOnly` says. `OpenPage` keeps what an `open` it took
+  chose in `Chosen` (an `OpenChoice`), and the route answers `Opened`: `AppWindows.StartOpen` opens it through the
+  cycle once the window has closed, from the page or the native `OpenWindow` alike. `editable` is the extensions
+  (with their dot, lower case) whose copy opens for editing, from `AppChooser.Editable`, as the page can't know the
+  chooser's settings or CoffeePDF's switch. Properties' `saved` has no fields: the page has already saved through the
+  API, and the route answers `Saved`. A message a page's checks refuse gives way to the native window.
+
+- **The setting** is `"serverPages": false` in `settings.json` (the old `savePage` is no longer read), which gives every
+  native window back; it's true unless set so, and has no place in the Settings window. The helper reads it at each window, so a change needs no restart.
   With it off, or on Linux, nothing differs from the native window. Only `false` is written: with the pages on the
   key is left out, so a later release can still change the default. A `settings.json` the helper can't read, as after
-  a typo, is read as empty settings and never written over, so no setting is saved until it's mended.
+  a typo, is read as empty settings and never written over, so no setting is saved until it's mended. The helper says
+  so in its log as it starts: `settings.json can't be read, so it counts as empty and no setting is saved until it's
+  mended or removed`, with the reason.
 - **The handover.** Unless the setting is off, `AppWindows.PageOrNativeAsync`, the path each of the helper's pages
   takes, asks the server for a one-time code with the helper's token (`HelperPageBridge.HandOverAsync`, see
   [Handing a Device's Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)), waiting 5 seconds at
   most. Any failure (an older server's `404`, a server that isn't there or doesn't answer, a refused token, a code an
-  address can't carry) writes `Save page not used: <reason>` in the log, and the native window opens as before.
-- **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size (Save's
-  are the native window's), with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's
+  address can't carry) writes `<Name> page not used: <reason>` in the log (`Save`, `Open` or `Properties`), and the native window opens as before.
+  So does a server that doesn't serve the page: the answer's `pages` lists the pages the server has, none from one
+  built without them (`-Dhealdan.web.skip=true`), and one from before the Open and Properties pages leaves the list
+  out, which means the Save page alone. Its line is
+  `<Name> page not used: the server has no <Name> page`, and the native window opens at once, with no wait on a page
+  that isn't there. The helper keeps the pages a handover named for that server for 10 minutes (`ServedPages` on its
+  API client, `HelperPageBridge.ServedPagesKept`), and asks for no code for a page they leave out meanwhile, as each
+  code counts towards the server's 30 a minute for the token, which the three pages share. That line ends
+  `, as its last handover said`, as no code was asked for.
+- **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size, with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's
   own WebKit. It loads
-  `<server>/api/v1/auth/handover/<code>?to=/helper/save`, which signs the web view in as this device and lands on
+  `<server>/api/v1/auth/handover/<code>?to=<the page's path>`, which signs the web view in as this device and lands on
   the page. The token never reaches the page, in an address, a message, a header or a script.
 - **The bridge** is text messages, each a JSON object with a `type`. The package injects `invokeCSharpAction` into
   every page before its scripts run (read from the package's code: a WebKit user script at document start), and the
-  page sends with it: `ready` once loaded, then one of `save`, `local` or
-  `cancel`. On `ready` the helper logs `Save page ready in <n> ms` (from the window being made), and sends the
+  page sends with it: `ready` once loaded, then one of its answers (the
+  table). On `ready` the helper logs `<Name> page ready in <n> ms` (from the window being made), and sends the
   request with `window.healdanHelper.receive(…)`, the message written as one JavaScript string literal by the
   serialiser (`HelperPageBridge.RequestScript`). The page's answer is the window's, once.
-- **The rules are `HelperPageBridge`'s,** which every page shares, and `SavePage`'s, Save's own, in
+- **The rules are `HelperPageBridge`'s,** which every page shares, and each page's own (`SavePage`, `OpenPage`,
+  `PropertiesPage`), in
   `Healdan.Helper.Core`, so their tests cover them, and the window holds none:
-  - the web view loads only its own page, `/helper/save` on the server, and the handover's address
+  - the web view loads only its own page, its path on the server, and the handover's address
     (`MayNavigate`). A web link to another host is refused and opens in the usual browser (`OpensInBrowser`).
     Nothing on the server's own host opens there, whatever its scheme or port, so a redirect can't hand the browser
     the handover's one-time address, and anything else, such as `file:`, is refused too. A new window is refused,
@@ -443,16 +473,17 @@ of the native Save window. It's the default on macOS, and only there
   - once the page has said `ready`, the web view stays on its page (`MayNavigateOnceReady`), but for its own
     anchors: a reload, or another page, would end the page's session as it left (`pagehide`) and bring it back
     signed out.
-  - a message counts only while the web view's main frame is on its own page (`OnPage`), checked
-    against the main frame's address as WebKit has it at that moment (`MacPlatform.WebViewAddress`).
-    `NativeWebView.Source` follows only finished loads, and the page says `ready` while it's still loading: that was
-    read from the package's code (it reports a load only once it's finished), and the trial confirms it.
+  - a message counts only while the web view's main frame is on its own page (`OnPage`), checked against the main
+    frame's address as WebKit has it at that moment (`MacPlatform.WebViewAddress`), so an Open window ignores one from
+    `/helper/save`. `NativeWebView.Source` follows only finished loads, and the page says `ready` while it's still
+    loading: that was read from the package's code (it reports a load only once it's finished), and the trial
+    confirms it.
   - `SavePage` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
-    `save` or `local` it refuses gives way to the native window (`GivesWay`), with
-    `Save page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
+    `save` or `local` it refuses, or an `open` or `local` `OpenPage` refuses, gives way to the native window (`GivesWay`), with
+    `<Name> page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
     then the page has given its one answer and ended its session, so its window would have nothing left working. Any
     other message it doesn't read is ignored. A refused load and a refused new window are logged once a window.
-- **The native window takes over,** with `Save page not used: <reason>` in the log, when the page hasn't said
+- **The native window takes over,** with `<Name> page not used: <reason>` in the log, when the page hasn't said
   `ready` within 5 seconds of the window being made, a load ends off the page (the handover's `410` for a refused
   code), the web view can't be made (Avalonia makes it only once the window shows, and throws nothing when it
   can't, so the log says so at the 5 seconds), or its WebKit process ends. The window then closes, answering `fallback`, and
@@ -460,9 +491,10 @@ of the native Save window. It's the default on macOS, and only there
   opens (`HelperPageBridge.NativeWindowNext`); one that never opened is abandoned, its timer stopped. The native window
   starts from the app's original request, not from what was chosen on the page: a name typed there, and the folder,
   are lost. From the handover's call to the page's window showing, and across a switch to the native window, the
-  Save is held among the open windows: links wait, another Save is cancelled, and the focus and the Dock stay with
+  request is held among the open windows: links wait, another request of its kind (Save, Open or Properties) is
+  cancelled, and the focus and the Dock stay with
   the helper. Avalonia's macOS adapter reports no failed load, so a load that fails
-  ends at the 5 seconds. At worst the native window appears about 10 seconds after the Save: up to 5 seconds for the
+  ends at the 5 seconds. At worst the native window appears about 10 seconds after the request: up to 5 seconds for the
   handover, then up to 5 for the page. Closing the window by its red button is Cancel.
 - **The session's cookie stays in memory.** The web view uses WebKit's non-persistent store
   (`AppleWKWebViewEnvironmentRequestedEventArgs.NonPersistentDataStore`), which Apple documents as writing nothing to
@@ -470,7 +502,7 @@ of the native Save window. It's the default on macOS, and only there
   answering (`DELETE /v1/session`). A window that closes without the page's answer (its red button, a fallback)
   ends it first, with the same call run in the page and waited for, 2 seconds at most
   (`HelperPageBridge.EndSessionScript`), as WebKit needn't fire the page's `pagehide` as the web view goes. WebKit leaves nothing on disk for the helper under `~/Library/WebKit/` or
-  `~/Library/Caches/`, as the trial found (the Save page's design §12.1); [the checklist](#trying-the-save-page) still looks.
+  `~/Library/Caches/`, as the trial found (the Save page's design §12.1); [the checklist](#trying-the-helpers-pages) still looks.
 - **On Linux** the package is referenced but no `NativeWebView` is ever made. Its publish adds one managed assembly
   and no native library, so the `.deb`'s `Depends` don't change.
 
@@ -914,12 +946,12 @@ Release builds have none of the variables. For links, notifications and the exte
 (through `channel.json` and, on Ubuntu, the lock), hands it any link it was started for, and quits (see
 [The Channel](#the-channel)).
 
-### Trying the Save Page
+### Trying the Helper's Pages
 
-[The Save page](#the-save-page) is checked by hand on a Mac: a window with a web view can't be driven by the
-tests, which never open one. You need a stack built from `master`, with the handover routes and the page, and a
-Debug helper run as above and signed in to it, with LibreOffice and the extension. Keep `$HEALDAN_HELPER_DEV_ROOT/helper.log` open: the page is the default, and `"serverPages": false` in
-`$HEALDAN_HELPER_DEV_ROOT/settings.json` gives the native window.
+[The helper's pages](#the-helpers-pages) are checked by hand on a Mac: a window with a web view can't be driven by the
+tests, which never open one. You need a stack built from `master`, with the handover routes and the three pages, and a
+Debug helper run as above and signed in to it, with LibreOffice and the extension. Keep `$HEALDAN_HELPER_DEV_ROOT/helper.log` open: the pages are the default, and `"serverPages": false` in
+`$HEALDAN_HELPER_DEV_ROOT/settings.json` gives the native windows.
 
 A Debug helper with its files elsewhere reaches only part of this (found in the first trial, 2026-12-13):
 
@@ -940,10 +972,10 @@ A Debug helper with its files elsewhere reaches only part of this (found in the 
   refuses one from another server than its own (`bad-origin` in the log), so the add-in from a real server doesn't
   pair with a helper signed in to `http://localhost`.
 
-The items below marked *(packaged app)* need the packaged app, the last item, against a test server with HTTPS that
-has the page. Then, in order:
+The items and parts below marked *(packaged app)* need the packaged app (the item that builds it is the last of the
+Save page's items), against a test server with HTTPS that has the pages. The Save page's items come first, in order:
 
-- [ ] **The page opens.** In LibreOffice, **Save to Healdan**. A window titled Save to Healdan shows the page, signed
+- [ ] **The Save page opens.** In LibreOffice, **Save to Healdan**. A window titled Save to Healdan shows the page, signed
   in, with no sign-in page. The log says `Save to Healdan window shown`, then `Save page ready in <n> ms`.
 - [ ] **A save files the document.** Choose a folder, fill in the properties and **Save**. The window closes, the log
   says `Save to Healdan: save`, and the document is filed as one saved through the native window is.
@@ -958,9 +990,11 @@ has the page. Then, in order:
   `Save page ready` line, and the native window opens.
 - [ ] **Against a server without the handover routes,** one from before the Save page, the native window opens at
   once, and the log says `Save page not used: the server answered 404`.
-- [ ] **Against a server with the handover routes but without the helper app:** the window lands on a `404`, and
-  within 5 seconds the log says `Save page not used: the page didn't say it was ready within 5 seconds`, and the
-  native window opens.
+- [ ] **Against a server built from `master` without the helper app** (`-Dhealdan.web.skip=true`), whose handover
+  names no pages: the native window opens at once, and the log says `Save page not used: the server has no Save page`.
+  Only a server from before the Open and Properties pages, built without the helper app, still lands the window on a
+  page that isn't there, and within 5 seconds the log says
+  `Save page not used: the page didn't say it was ready within 5 seconds`, and the native window opens.
 - [ ] **With `"serverPages": false`,** Save to Healdan opens the native window, and the log has no handover and no
   `Save page` line. Then remove the key again: the items after this one need the page.
 - [ ] **Name is focused and selected** as the window opens, so typing replaces it.
@@ -992,6 +1026,50 @@ has the page. Then, in order:
   any other helper, and open `clients/helper/packaging/mac/out/Healdan Helper.app`. It starts and signs in as the
   installed helper does. A Release build has no `HEALDAN_HELPER_DEV_ROOT`, so read
   `~/Library/Logs/Healdan Helper/helper.log`. Save to Healdan opens the page, with the same log lines as above.
+
+**Open** (from LibreOffice, then from Word, Excel and PowerPoint *(packaged app)*, and from the menu's Open from Healdan…):
+
+- [ ] **The page opens** on Recent, Documents, with the search on Documents. The log says `Open page ready in <n> ms`.
+- [ ] **The jump.** `#n` and Enter shows that document alone, selected; `#n v2` selects that version in Versions.
+- [ ] **Enter and double-click** on a document open it; on a folder, a matter or a client they go into it. Choosing
+  Recent › Clients switches the search to Clients.
+- [ ] **Each read-only case.** An older version ("Older version: opens read-only"), a document you may not edit, a PDF
+  with CoffeePDF's Healdan switch off (it opens read-only in the default app, with the note) and on (it edits), and a
+  file for the default app ("Only office documents can be edited from here: this one opens read-only."). The box is
+  ticked and greyed, and Open opens it read-only. Close the Open window and open it again after turning CoffeePDF's
+  switch on or off: the page has the list of what opens for editing (`editable`) from when it loaded.
+- [ ] **A document held on another computer** opens the Checked Out on Another Computer window, as the native window's
+  choice does.
+- [ ] **Open from Local Computer…** shows from an app, and closes the page for the app's own Open box; from the menu it
+  isn't there.
+
+**Properties** *(packaged app)* (from LibreOffice, then from Word). On a Debug helper Properties offers to file the
+document as new, so every check below needs the packaged app:
+
+- [ ] **The page opens** at 440 × 600 for the document, with `Properties page ready in <n> ms` in the log.
+- [ ] **A change is saved** and shows in the app's title or footer as before; the log says what the route answered.
+- [ ] **A refused value** is marked on its field, with "Healdan didn't take some of the values: see the fields marked."
+  in the foot, and the window stays.
+- [ ] **A document checked out to someone else** shows read-only, with the note and Close.
+
+**All three pages:**
+
+- [ ] **A server without the handover routes:** the native window opens at once, and the log says
+  `<Page> page not used: the server answered 404`.
+- [ ] **A server with the Save page but not the new pages** (one from between the Save page and these) answers the
+  handover without `pages`: Open and Properties open their native windows at once, the log says
+  `Open page not used: the server has no Open page` (or Properties'), and Save to Healdan still opens its page.
+- [ ] **A server from `master` with the routes but no helper app at all** (`-Dhealdan.web.skip=true`): each page's
+  native window opens at once, and the log says `<Page> page not used: the server has no <Page> page`.
+- [ ] **A server's pages are remembered for 10 minutes:** against a server with the Save page but not the new pages,
+  a Save to Healdan, then Open from Healdan: the Open window opens at once, and the helper's log says
+  `Open page not used: the server has no Open page, as its last handover said`, so no code was asked for.
+- [ ] **`"serverPages": false`** gives every native window, with no handover in the log.
+- [ ] **Dates follow the Mac's region,** not only its language: with the region set to the United Kingdom and the
+  language to English (US) in System Settings › General › Language & Region, the Open page's Edited column and Date
+  Filed, and a filed email's Sent on the Properties page, read in the UK's order ("12 Oct 2026"), as the user manual says.
+- [ ] **The keyboard, dark mode, memory, a revoked token and the session's end,** as the Save page's trial judged
+  them, for Open and Properties too.
 
 The spec's trial (§12) then judges what a user would notice: how fast the window opens beside the native one (from
 the `Save page ready` lines), the keyboard focus from Word and from LibreOffice, dark mode, and WebKit's memory in
@@ -1026,16 +1104,18 @@ disk for the helper under `~/Library/WebKit/` and `~/Library/Caches/` after the 
   (read once, as it stops), so the time a key was paired equals the test's own reading to the tick. `MailStatusTests` and `SuggestionsTests` cover Outlook's `mail/status`,
   and `MailFileTests` its `mail/file`, against `FakeApi`, which also answers `GET /emails`, `GET /folders`, a folder's
   form, `POST /emails/inspect` and `POST /emails`; `SaveEmailWindowTests` drive the Save window's email mode headless.
-- **`HelperPageBridgeTests`, `HelperPageHandoverTests` and `SavePageTests`** cover [the Save page's](#the-save-page)
-  rules, the shared ones and Save's own: the addresses the web view may load, which of the page's messages count and
+- **`HelperPageBridgeTests`, `HelperPageHandoverTests`, `SavePageTests`, `OpenPageTests` and `PropertiesPageTests`** cover [the helper's pages'](#the-helpers-pages)
+  rules, the shared ones and each page's own: the addresses the web view may load, which of the page's messages count and
   the answers they make, text that isn't a message, the request's script, and each way the handover fails over to
   the native window. No test makes a `HelperPageWindow`, as a web view needs a display and WebKit, so the window is
-  checked by hand ([Trying the Save Page](#trying-the-save-page)). `AppWindowsTests` show plain windows headless,
+  checked by hand ([Trying the Helper's Pages](#trying-the-helpers-pages)). `AppWindowsTests` show plain windows headless,
   without the Dock and focus calls (`WindowPlatform.None`): Avalonia raises `Opened` inside `Window.Show`, so a window
   that closes as it opens must still be answered and hold no links back. They drive `PageOrNativeAsync` with a fake
   handover and a fake page window: a page's answer is the route's, a fallback or no handover opens the native window
   of the same kind, holding the focus across the switch, a request of a kind on its way is cancelled while another
-  kind's isn't, and with the setting off, or off macOS, no handover is asked for.
+  kind's isn't, and with the setting off, or off macOS, no handover is asked for. Open's and Properties' routes are
+  driven the same way: a page's `open` reaches the cycle's seam once, a fallback opens the native Open window, and
+  a page's `saved` is Properties' answer.
 - **`ContractTests`** fail when the client calls a route `openapi.yaml` doesn't have, or a record (`[Schema]`) reads
   a field its schema lacks. A server change that would break the helper changes it in the same pull request.
 - **`LoopbackReceiverTests` and `ProviderSignInTests`** run the receiver on real sockets, at ports the system gives, so

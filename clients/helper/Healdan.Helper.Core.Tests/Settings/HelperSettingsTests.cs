@@ -77,6 +77,18 @@ public sealed class HelperSettingsTests : IDisposable
     }
 
     [Fact]
+    public void UnreadableSaysWhyOnlyForAFileThatIsThereAndCantBeRead()
+    {
+        Assert.Null(HelperSettings.Unreadable(Paths)); // no file
+        new HelperSettings { Server = "https://healdan.example" }.Save(Paths);
+        Assert.Null(HelperSettings.Unreadable(Paths));
+
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.example", "serverPages": False }""");
+
+        Assert.StartsWith("JsonException: ", HelperSettings.Unreadable(Paths), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UpdateWritesAFileWhereThereIsNone()
     {
         HelperSettings.Update(Paths, s => s.Server = "https://healdan.example");

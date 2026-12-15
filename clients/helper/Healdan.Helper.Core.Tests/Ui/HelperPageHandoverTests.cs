@@ -107,6 +107,100 @@ public sealed class HelperPageHandoverTests : IDisposable
         TheReason();
     }
 
+    private static readonly OpenPage Open = new(fromApp: true, [".docx", ".odt"]);
+    private static readonly PropertiesPage Properties = new(1234);
+
+    [Fact]
+    public async Task APageTheServerListsIsHandedOver()
+    {
+        _handler.Enqueue(HttpStatusCode.Created,
+            """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/save","/helper/open","/helper/properties"]}""");
+
+        var handover = await HelperPageBridge.HandOverAsync(Api(), Open, _log);
+
+        Assert.Equal("hd_handover_abc", handover?.Code);
+        Assert.Equal(["/helper/save", "/helper/open", "/helper/properties"], handover!.Pages!);
+        Assert.Empty(LogLines());
+    }
+
+    // Helper pages spec §6.5: a server without the page opens the native window at once, never its not-found page
+    [Fact]
+    public async Task APageTheServerDoesntListOpensTheNativeWindowAtOnce()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/save","/helper/open"]}""");
+
+        Assert.Null(await HelperPageBridge.HandOverAsync(Api(), Properties, _log));
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Properties page not used: the server has no Properties page", line, StringComparison.Ordinal);
+    }
+
+    // A server from before the Open and Properties pages names none: it has the Save page alone
+    [Fact]
+    public async Task AHandoverThatNamesNoPagesServesTheSavePageAlone()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60}""");
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_def","expiresIn":60}""");
+
+        Assert.Equal("hd_handover_abc", (await HelperPageBridge.HandOverAsync(Api(), Page, _log))?.Code);
+        Assert.Null(await HelperPageBridge.HandOverAsync(Api(), Open, _log));
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Open page not used: the server has no Open page", line, StringComparison.Ordinal);
+    }
+
+    // A server built without the helper pages lists none: even Save opens its native window at once
+    [Fact]
+    public async Task AnEmptyListOfPagesServesNoPageNotEvenSave()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":[]}""");
+
+        Assert.Null(await HelperPageBridge.HandOverAsync(Api(), Page, _log));
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Save page not used: the server has no Save page", line, StringComparison.Ordinal);
+    }
+
+    // Every code counts towards the server's limit a minute, so a page the last handover left out asks for none
+    [Fact]
+    public async Task APageTheLastHandoverLeftOutAsksForNoCode()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60}""");
+        var api = Api();
+
+        Assert.NotNull(await HelperPageBridge.HandOverAsync(api, Page, _log));
+        Assert.Null(await HelperPageBridge.HandOverAsync(api, Open, _log));
+        Assert.Null(await HelperPageBridge.HandOverAsync(api, Properties, _log));
+
+        Assert.Single(_handler.Requests);
+        Assert.Equal(2, LogLines().Length);
+        Assert.EndsWith(" WARN Open page not used: the server has no Open page, as its last handover said", LogLines()[0], StringComparison.Ordinal);
+        Assert.EndsWith(" WARN Properties page not used: the server has no Properties page, as its last handover said", LogLines()[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AServersPagesAreAskedAgainOnceTheyreOld()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/save","/helper/open"]}""");
+        var api = Api();
+        api.ServedPages = new ServedPages(["/helper/save"], DateTimeOffset.UtcNow - HelperPageBridge.ServedPagesKept - TimeSpan.FromSeconds(1));
+
+        Assert.Equal("hd_handover_abc", (await HelperPageBridge.HandOverAsync(api, Open, _log))?.Code);
+        Assert.Equal(["/helper/save", "/helper/open"], api.ServedPages!.Paths);
+    }
+
+    // A listed page still asks each time: the code is good once
+    [Fact]
+    public async Task APageTheServerListsAsksForACodeEachTime()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/open"]}""");
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_def","expiresIn":60,"pages":["/helper/open"]}""");
+        var api = Api();
+
+        Assert.Equal("hd_handover_abc", (await HelperPageBridge.HandOverAsync(api, Open, _log))?.Code);
+        Assert.Equal("hd_handover_def", (await HelperPageBridge.HandOverAsync(api, Open, _log))?.Code);
+    }
+
     /// <summary>A loopback port that was free a moment ago, so a connection to it is refused.</summary>
     private static int UnusedPort()
     {

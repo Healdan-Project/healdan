@@ -49,7 +49,8 @@ public sealed class HelperSettings
     public List<string>? CopiesAnnounced { get; set; }
 
     /// <summary>
-    /// Save to Healdan opens the server's Save page in a web view of the helper's on macOS (helper pages spec §6.4). True
+    /// Save to Healdan, Open from Healdan and Properties open the server's Save, Open and Properties pages in a web view of
+    /// the helper's on macOS, in place of their native windows (helper pages spec §6.4). True
     /// unless set to <c>false</c> by hand, for testing: the Settings window doesn't show it. Only <c>false</c> is
     /// written (<see cref="ServerPagesInFile"/>), so a later release can still change the default.
     /// </summary>
@@ -98,9 +99,19 @@ public sealed class HelperSettings
     /// <summary>The saved settings, or empty ones when there are none or the file can't be read.</summary>
     public static HelperSettings Load(HelperPaths paths) => Read(paths) ?? new HelperSettings();
 
+    /// <summary>
+    /// Why <c>settings.json</c> can't be read, or null when it can, or isn't there. Such a file reads as empty settings
+    /// (<see cref="Load"/>) and is never written over (<see cref="Update"/>), so the helper says why in its log as it starts.
+    /// </summary>
+    public static string? Unreadable(HelperPaths paths) =>
+        Read(paths, out var problem) is null ? $"{problem!.GetType().Name}: {problem.Message}" : null;
+
+    private static HelperSettings? Read(HelperPaths paths) => Read(paths, out _);
+
     /// <summary>The saved settings, empty ones when there's no file, or null when the file is there but can't be read.</summary>
-    private static HelperSettings? Read(HelperPaths paths)
+    private static HelperSettings? Read(HelperPaths paths, out Exception? problem)
     {
+        problem = null;
         try
         {
             return JsonSerializer.Deserialize<HelperSettings>(File.ReadAllText(paths.Settings), Json) ?? new HelperSettings();
@@ -111,6 +122,7 @@ public sealed class HelperSettings
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
+            problem = e;
             return null;
         }
     }

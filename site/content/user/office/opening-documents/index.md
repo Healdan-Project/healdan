@@ -42,36 +42,46 @@ result of a `#` search.
 Any of LibreOffice's ways of opening shows the **Open from Healdan** window: **⌘O**, **File › Open**, **Open File**
 in the Start Center, and **Healdan › Open from Healdan…**. So does **Open from Healdan…** in the helper's menu.
 
-![The Open from Healdan window: Recent Documents listed in the middle, Particulars of Claim – Draft.docx selected and checked out to you on Office PC, and its details on the right, under a header with its name, #54 and v2.0, and Properties and Versions tabs, with Properties showing its thumbnail, its matter 1001.1 – Charter Dispute – MV Northern Star, its client, folder, author, typist, Class and Subclass, that it was filed on 25 October 2026 and last saved on 27 Oct at 09:45, its size, 9.6 KB, and that it's checked out to you on Office PC since 3 November 2026](open-from-healdan.png)
+![The Open from Healdan window: a blue bar with Back, Forward and Up and the search box with its Documents choice; on the left Checked Out to Me, then Recent with Documents, Folders and Clients, Recent Matters, My Matters and My Favorites; in the middle Recent Documents, in columns Title, Doc #, Version, Matter and Edited, with Particulars of Claim – Draft.docx selected; and on the right its details, under a header with a preview of its first page, its name, a star, and #53 · v2.0 · 9.6 KB, then the Properties and Versions (2) tabs, with Properties showing Location Drafts, Client 1001 – Saltmarsh Shipping Ltd, Matter 1001.1 – Charter Dispute – MV Northern Star, Class Court Documents, Subclass Pleading, Author Tom Reeve, Typist Priya Nair and Date Filed 5 Dec 2026. At the foot are Open from Local Computer…, Open Read-Only, Cancel and Open](open-from-healdan.png)
 
-- **On the left:** Recent Documents (where it starts), Checked Out to Me and Favorites, then Recent Matters, My
-  Matters and Recent Folders to browse.
-- **In the middle:** each document's title, doc #, version, matter, and when it was last saved. Under the title,
-  who has it checked out: "checked out to you on Office PC", or "checked out to Jamie Clarke". The Matter column shows
-  the matter's number: point at it to see the matter's name and its client.
-- **Matters** are listed with their client's name after them, in smaller type: `1002.1 – Commercial Lease (Brightwell Bakeries Ltd)`.
-- **On the right:** the selected document's details. A header names it, with its doc # and version, as in
-  `#1234 · v2.1`. Its star adds the document to your Favorites, or takes it off. Two tabs sit under the header:
-  - **Properties,** where each Open window starts, shows a small preview of the first page, when Healdan has made
-    one, and the document's main properties: its matter, with the matter's client under it, its folder, author,
-    typist, Class and Subclass, when it was filed and last saved, its size, and who has it checked out. A legacy
-    doc #, and a filed email's From, Subject and Sent, show when the document has them. A check-out or lock says
-    since when if it was taken after the document was last saved, so you can tell one that's been forgotten.
+On Ubuntu, the helper still shows a window of its own, laid out a little differently: the picture is the Mac's.
+
+- **On the left:** Checked Out to Me, with how many you have, then Recent (Documents, where it starts, Folders and
+  Clients), Recent Matters, My Matters and My Favorites, with the documents and folders you've starred. A matter opens
+  to its folders, and a starred document to its folder, with the document selected. Choosing Recent › Clients also
+  switches the search to Clients.
+- **In the middle:** each document's title, doc #, version, matter, and when it was last edited. Under the title of a
+  document someone has checked out, who has it: "Checked out to you on Office PC", or "Checked out to Jamie Clarke".
+  The Matter column shows the matter's number and name, cut short when the column is narrow: point at it to see it
+  all. In a narrower window, Edited goes first, then Matter.
+- **Matters** are listed with their client's name after them, in smaller type.
+- **On the right:** the selected document's details. A header shows a small preview of its first page, when Healdan
+  has made one, its name, and its doc #, version and size, as in `#53 · v2.0 · 9.6 KB`. Its star adds the document to
+  your **My Favorites**, or takes it off. Two tabs sit under the header:
+  - **Properties,** where each Open window starts, shows the document's properties: its Location, the folder it's
+    in, when the list comes from more than one folder (Recent, Checked Out to Me, My Favorites or a search), then its
+    Client, Matter, Class, Subclass, Author, Typist and Date Filed. A filed email's From, To, Sent and Received, and
+    any other property your firm added, show when the document has them.
   - **Versions** lists the document's versions, the number of them in brackets.
 
-  The tab stays as you left it while you choose other documents. Before you choose a document, the pane asks you to.
+  The tab stays as you left it while you choose other documents. Before you choose a document, the pane asks you to,
+  and on a folder it says to double-click it. To see since when a document has been checked out, look at its details
+  in the web page: see [Checking Out and Checking In](../../documents/checking-out-and-checking-in/).
 - **Dates and times** follow your Mac's region, which you set in System Settings › General › Language & Region:
-  "Oct 12" and "10:42 AM" in the US, "12 Oct" and "10:42" in the UK.
+  "Oct 12, 2026" in the US and "12 Oct 2026" in the UK. A date that's today shows the time instead: "10:42 AM" in the
+  US, "10:42" in the UK.
 - **To find a document,** type in the search box: it searches documents, unless you choose another scope beside it.
-  `#1234` and Enter shows document 1234, and `#1234 v2.1` selects that version. That's what the box's hint, ", or
-  type #1234", means. It shows while you search documents, but a typed doc # works from any scope.
-- **To open it,** double-click it, or select it and choose **Open**.
+  `#1234` and Enter shows document 1234, and `#1234 v2.1` selects that version, or says the document has no such
+  version. That's what the box's hint, "or # and a doc number", means, and a typed doc # works from any scope.
+- **To open it,** double-click it, press Enter on it, or select it and choose **Open**. The arrow keys move the
+  selection up and down the list, and the details follow it. On a folder, a matter or a client, a double-click or
+  Enter goes into it. **Esc** is Cancel.
 
 At the bottom:
 
 - **Open Read-Only:** tick it, then choose **Open**, for a copy you can read but not save to Healdan, even if you
   could edit it.
-- **An older version** always opens read-only: choose **Versions** above the details, then the version in the list.
+- **An older version** always opens read-only: choose the details' **Versions** tab, then the version in the list.
   The header then shows that version, with the warning **Older version: opens read-only**, and Open Read-Only is
   ticked for you. Choosing another document goes back to its current version.
 - **A document you may not edit** opens read-only too, because you don't have permission to edit it, or it's archived

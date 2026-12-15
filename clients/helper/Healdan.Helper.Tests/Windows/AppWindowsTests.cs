@@ -34,13 +34,16 @@ public sealed class AppWindowsTests : IDisposable
 
     /// <summary>The windows, with no Dock or focus calls, and the pages on unless <paramref name="pagesHere"/> says otherwise.</summary>
     private AppWindows Windows(Func<IHelperPage, HealdanApi, Task<Handover?>>? handOver = null,
-        Func<IHelperPage, HealdanApi, Handover, IPageWindow>? makePageWindow = null, bool pagesHere = true, WindowPlatform? platform = null)
+        Func<IHelperPage, HealdanApi, Handover, IPageWindow>? makePageWindow = null, bool pagesHere = true, WindowPlatform? platform = null,
+        Func<OpenChoice, Task>? startOpen = null, Func<bool, HealdanApi, Window>? makeOpen = null)
     {
         var log = new HelperLog(Path.Combine(_dir, "helper.log"));
         return new AppWindows(new Notifier(log), log, Paths)
         {
             Platform = platform ?? WindowPlatform.None,
             PagesHere = pagesHere,
+            StartOpenSeam = startOpen,
+            MakeOpenWindow = makeOpen,
             HandOver = handOver ?? ((_, _) => throw new InvalidOperationException("No handover was expected")),
             MakePageWindow = makePageWindow ?? ((_, _, _) => throw new InvalidOperationException("No page window was expected"))
         };
@@ -337,6 +340,107 @@ public sealed class AppWindowsTests : IDisposable
         return 0;
     });
 
+    // --- Open and Properties through the same path ----------------------------------------------------------------
+
+    [MacFact]
+    public Task AnOpenPagesChoiceIsOpenedAfterItsWindowCloses() => Headless.RunAsync(async () =>
+    {
+        var started = new List<OpenChoice>();
+        var windows = Windows((_, _) => Handing(AHandover), (page, _, _) =>
+            {
+                // The page took the answer the web page sent, as the bridge does
+                var answer = ((OpenPage)page).ReadAnswer("open", JsonNode.Parse("""{"docNumber":54,"version":null,"readOnly":false}""")!.AsObject());
+                return new FakePageWindow(answer!.Value);
+            }, startOpen: c =>
+            {
+                started.Add(c);
+                return Task.CompletedTask;
+            });
+
+        var answer = await windows.OpenAsync(true, Api);
+
+        Assert.Equal("opened", (string?)answer["action"]);
+        Assert.Equal(new OpenChoice(54, false, null), Assert.Single(started));
+        return 0;
+    });
+
+    [MacFact]
+    public Task ARefusedOpenGivesWayToTheNativeOpenWindow() => Headless.RunAsync(async () =>
+    {
+        var started = new List<OpenChoice>();
+        var windows = Windows((_, _) => Handing(AHandover), (_, _, _) => new FakePageWindow(HelperPageBridge.Fallback()),
+            startOpen: c =>
+            {
+                started.Add(c);
+                return Task.CompletedTask;
+            }, makeOpen: (_, _) => new FakeOpenWindow(new OpenChoice(32, true, "1.0")));
+
+        var answer = await windows.OpenAsync(false, Api);
+
+        Assert.Equal("opened", (string?)answer["action"]);
+        Assert.Equal(new OpenChoice(32, true, "1.0"), Assert.Single(started)); // once: the page's fallback chose nothing
+        return 0;
+    });
+
+    [MacFact]
+    public Task APagesCancelOrANativeWindowThatChoseNothingStartsNoOpen() => Headless.RunAsync(async () =>
+    {
+        var started = new List<OpenChoice>();
+        Task Start(OpenChoice choice)
+        {
+            started.Add(choice);
+            return Task.CompletedTask;
+        }
+
+        var cancel = WindowAnswers.Cancel();
+        Assert.Same(cancel, await Windows((_, _) => Handing(AHandover), (_, _, _) => new FakePageWindow(cancel), startOpen: Start)
+            .OpenAsync(true, Api));
+
+        var nativeCancel = WindowAnswers.Cancel();
+        Assert.Same(nativeCancel, await Windows((_, _) => Handing(AHandover), (_, _, _) => new FakePageWindow(HelperPageBridge.Fallback()),
+            startOpen: Start, makeOpen: (_, _) => new FakeOpenWindow(null, nativeCancel)).OpenAsync(true, Api));
+
+        Assert.Empty(started);
+        return 0;
+    });
+
+    // Only the page's own Open opens: an answer that isn't it opens nothing, whatever the page's Chosen holds
+    [MacFact]
+    public Task AnOpenPageThatAnsweredAnythingButOpenedStartsNoOpen() => Headless.RunAsync(async () =>
+    {
+        var started = new List<OpenChoice>();
+        var cancel = WindowAnswers.Cancel();
+        var windows = Windows((_, _) => Handing(AHandover), (page, _, _) =>
+            {
+                ((OpenPage)page).ReadAnswer("open", JsonNode.Parse("""{"docNumber":54,"version":null,"readOnly":false}""")!.AsObject());
+                return new FakePageWindow(cancel);
+            }, startOpen: c =>
+            {
+                started.Add(c);
+                return Task.CompletedTask;
+            });
+
+        Assert.Same(cancel, await windows.OpenAsync(true, Api));
+        Assert.Empty(started);
+        return 0;
+    });
+
+    [MacFact]
+    public Task APropertiesPagesSavedIsTheRoutesAnswer() => Headless.RunAsync(async () =>
+    {
+        var saved = WindowAnswers.Saved();
+        var pages = new List<string>();
+        var windows = Windows((page, _) =>
+        {
+            pages.Add(page.Path);
+            return Handing(AHandover);
+        }, (_, _, _) => new FakePageWindow(saved));
+
+        Assert.Same(saved, await windows.PropertiesAsync(32, "Lease", Api));
+        Assert.Equal(["/helper/properties"], pages);
+        return 0;
+    });
+
     /// <summary>A window the user answers as soon as it's up, after <c>Show</c> has returned, with <see cref="Answer"/>.</summary>
     private class AnsweringWindow : Window
     {
@@ -356,6 +460,13 @@ public sealed class AppWindowsTests : IDisposable
         public Window Window => this;
 
         public void Abandon() => Close();
+    }
+
+    /// <summary>The native Open window, which has chosen as soon as it's up, or answered <paramref name="answer"/> with no choice.</summary>
+    private sealed class FakeOpenWindow(OpenChoice? chosen, JsonObject? answer = null)
+        : AnsweringWindow(answer ?? WindowAnswers.Opened()), IOpenWindow
+    {
+        public OpenChoice? Chosen { get; } = chosen;
     }
 
     /// <summary>

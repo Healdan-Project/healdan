@@ -35,6 +35,13 @@ public final class HandoverTestHooks {
 		return Handovers.get().size();
 	}
 
+	/**
+	 * @return how many codes one token may ask for in a minute
+	 */
+	public static int perMinute() {
+		return Handovers.PER_MINUTE;
+	}
+
 	/** Goes back to the system's clock */
 	public static void reset() {
 		Handovers.clock = Clock.systemUTC();

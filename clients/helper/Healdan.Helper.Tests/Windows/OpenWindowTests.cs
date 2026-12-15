@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Healdan.Helper.Core.Api;
+using Healdan.Helper.Core.Ui;
 using Healdan.Helper.Windows;
 
 namespace Healdan.Helper.Tests.Windows;
@@ -143,7 +144,7 @@ public sealed class OpenWindowTests
             Assert.True(box is { IsChecked: false, IsEnabled: true });
             Click(Find<Button>(window, "OpenButton"));
 
-            Assert.Equal<(long, bool, string?)?>((2, false, null), window.Chosen);
+            Assert.Equal(new OpenChoice(2, false, null), window.Chosen);
         });
     }
 

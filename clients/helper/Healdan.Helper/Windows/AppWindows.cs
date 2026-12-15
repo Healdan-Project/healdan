@@ -65,6 +65,12 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     /// </summary>
     internal Func<IHelperPage, HealdanApi, Handover, IPageWindow>? MakePageWindow { get; init; }
 
+    /// <summary>Makes the native Open window, which is an <see cref="IOpenWindow"/>, unless a test sets it.</summary>
+    internal Func<bool, HealdanApi, Window>? MakeOpenWindow { get; init; }
+
+    /// <summary>What a test hears of an Open choice instead of the cycle opening it.</summary>
+    internal Func<OpenChoice, Task>? StartOpenSeam { get; init; }
+
     /// <summary>The running helper, set once it's made (it needs these windows to be made first).</summary>
     public HelperSession? Session { get; set; }
 
@@ -288,9 +294,13 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
             if (Ready("properties") is not { } api)
                 return Task.FromResult(WindowAnswers.NotReady("properties"));
             var title = Session?.Cycle?.StateOf(path) is { Known: true } copy ? copy.Title : $"#{docNumber}";
-            return Answering("properties", () => new PropertiesWindow(api, docNumber, title), w => w.Answer);
+            return PropertiesAsync(docNumber, title, api);
         });
     }
+
+    /// <summary>UI thread: the Properties page's window, or the native Properties window (<see cref="PageOrNativeAsync"/>).</summary>
+    internal Task<JsonObject> PropertiesAsync(long docNumber, string title, HealdanApi api) =>
+        PageOrNativeAsync("properties", new PropertiesPage(docNumber), api, () => new PropertiesWindow(api, docNumber, title), w => w.Answer);
 
     private Task<JsonObject> OpenAsync(bool fromApp)
     {
@@ -298,24 +308,53 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
         if (fromApp && DevAnswers.Load(log) is { } dev)
             return Task.FromResult(dev.OpenDialog());
 #endif
-        return OnUi(() =>
-        {
-            if (Ready("open-dialog") is not { } api)
-                return Task.FromResult(WindowAnswers.NotReady("open-dialog"));
-            return Answering("open", () => new OpenWindow(api, fromApp, name => OfficeAppSet.Chooser(paths).OpensReadOnly(name)), window =>
+        return OnUi(() => Ready("open-dialog") is { } api
+            ? OpenAsync(fromApp, api)
+            : Task.FromResult(WindowAnswers.NotReady("open-dialog")));
+    }
+
+    /// <summary>
+    /// UI thread: the Open page's window, or the native Open window (<see cref="PageOrNativeAsync"/>). Whichever the
+    /// person answers, what they chose is opened once the window has closed (<see cref="StartOpen"/>).
+    /// </summary>
+    internal Task<JsonObject> OpenAsync(bool fromApp, HealdanApi api)
+    {
+        // Read only if the page asks, so a native window, a cancelled request or Ubuntu never makes the chooser for it
+        var page = new OpenPage(fromApp, () => OfficeAppSet.Chooser(paths).Editable());
+        return PageOrNativeAsync("open", page, api,
+            () => MakeOpenWindow?.Invoke(fromApp, api) ?? new OpenWindow(api, fromApp, name => OfficeAppSet.Chooser(paths).OpensReadOnly(name)),
+            window =>
             {
-                if (window.Chosen is { } chosen && Session?.Cycle is { } cycle)
-                {
-                    log.Info($"Opening #{chosen.DocNumber}{(chosen.ReadOnly ? " read-only" : "")}{(chosen.Version is { } v ? $" at v{v}" : "")} from Open from Healdan");
-                    _ = Task.Run(async () =>
-                    {
-                        await cycle.OpenAsync(chosen.DocNumber, chosen.ReadOnly, chosen.Version);
-                        if (!chosen.ReadOnly)
-                            LinkHandler.SayIfReadOnly(cycle, chosen.DocNumber, notifier);
-                    });
-                }
-                return window.Answer;
+                var open = (IOpenWindow)window;
+                StartOpen(open.Chosen);
+                return open.Answer;
+            },
+            pageAnswered: answer =>
+            {
+                // Only the page's own Open opens: a Cancel or Local never does, whatever Chosen holds
+                if (answer["action"] is JsonValue action && action.TryGetValue<string>(out var a) && a == "opened")
+                    StartOpen(page.Chosen);
             });
+    }
+
+    /// <summary>Opens what the Open window or page chose, through the cycle, which checks the document out or opens it read-only.</summary>
+    private void StartOpen(OpenChoice? chosen)
+    {
+        if (chosen is null)
+            return;
+        if (StartOpenSeam is { } seam)
+        {
+            _ = seam(chosen);
+            return;
+        }
+        if (Session?.Cycle is not { } cycle)
+            return;
+        log.Info($"Opening #{chosen.DocNumber}{(chosen.ReadOnly ? " read-only" : "")}{(chosen.Version is { } v ? $" at v{v}" : "")} from Open from Healdan");
+        _ = Task.Run(async () =>
+        {
+            await cycle.OpenAsync(chosen.DocNumber, chosen.ReadOnly, chosen.Version);
+            if (!chosen.ReadOnly)
+                LinkHandler.SayIfReadOnly(cycle, chosen.DocNumber, notifier);
         });
     }
 

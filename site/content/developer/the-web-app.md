@@ -174,7 +174,7 @@ in place of a window it draws itself. There are three: **Save to Healdan** at `/
 new document is filed, and its properties; **Open from Healdan** at `/helper/open`, where a document is chosen to open;
 and **Properties** at `/helper/properties`, a document's properties, edited and saved. The helper opens them by default
 on macOS, and `"serverPages": false` in `settings.json` gives the native windows back (see
-[The Save Page](../desktop-clients/#the-save-page)). The Save page's design is
+[The Helper's Pages](../desktop-clients/#the-helpers-pages)). The Save page's design is
 `docs/superpowers/specs/2026-12-12-helper-save-page-design.md`; the Open and Properties pages and the browsing the Save
 and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-design.md`.
 

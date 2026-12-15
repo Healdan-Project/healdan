@@ -250,7 +250,8 @@ mustn't see the token, so the client hands its sign-in over with a one-time code
   web session that wasn't handed over, whose session stays open. Both are refused before the code is looked at, so
   the code still works.
 - **Only a device token asks for a code.** The web session, and a session a code opened, are `403 token-only`. A
-  token may ask 10 times a minute; past that it's `429 too-many-attempts`.
+  token may ask 30 times a minute, as each of the helper's pages asks once as its window opens; past that it's
+  `429 too-many-attempts`.
 - **The session is the device's.** The account's history records the sign-in with the token's name, and the Admin
   app's **Signed In** lists it as that device's session. Revoking the token, by any route, closes it.
 

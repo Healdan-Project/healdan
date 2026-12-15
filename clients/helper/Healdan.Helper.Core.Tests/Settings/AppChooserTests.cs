@@ -228,4 +228,24 @@ public sealed class AppChooserTests
         // Neither LibreOffice nor Office: the cycle opens an office file read-only in the default app, so the window says so.
         Assert.True(Chooser(installed: new InstalledApps(false, false, false, false)).OpensReadOnly("a.docx"));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EditableIsWhatOpensReadOnlyDenies(bool coffeePdf)
+    {
+        var chooser = new AppChooser(new HelperSettings(), Everything with { CoffeePdf = true }, _ => null, coffeePdfOn: coffeePdf);
+
+        var editable = chooser.Editable();
+
+        foreach (var ext in FileKinds.All.SelectMany(k => k.Extensions).Append(".pdf"))
+            Assert.Equal(!chooser.OpensReadOnly("a" + ext), editable.Contains(ext));
+        Assert.Equal(coffeePdf, editable.Contains(".pdf"));
+        Assert.All(editable, e => Assert.Equal(e.ToLowerInvariant(), e));
+        Assert.Equal(editable.Count, editable.Distinct().Count());
+    }
+
+    [Fact]
+    public void NothingIsEditableWithNoOfficeAppAndNoCoffeePdf() =>
+        Assert.Empty(new AppChooser(new HelperSettings(), new InstalledApps(false, false, false, false), _ => null).Editable());
 }
