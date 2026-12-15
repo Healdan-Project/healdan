@@ -69,7 +69,7 @@ describe('Why Save is off', () => {
 })
 
 // The helper's own cases (Healdan.Helper.Core.Tests: SaveNewTests' NamesAreChecked, ANameMustFitWithItsExtension and
-// ANameTypedWithAnOfferedFormatsExtensionLosesIt, and SavePageBridgeTests' BadSaves), so the page refuses what it refuses
+// ANameTypedWithAnOfferedFormatsExtensionLosesIt, and SavePageTests' BadSaves), so the page refuses what it refuses
 describe("The helper's rule for a name", () => {
   const characters = "A name can't contain / or \\."
   const tooLong = 'The name is too long: at most 255 characters with its extension.'
