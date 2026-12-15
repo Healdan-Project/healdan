@@ -263,7 +263,10 @@ meets servers without them. The handover's answer lists the helper pages the ser
 opens a page's window only when the list names it; otherwise the native window opens at once, logging
 `<Page> page not used: the server has no <page> page`. A handover with no list, from a server built before this work,
 serves the Save page alone; an empty list, from a server built without the helper pages, serves none (changed in
-#427's review). So no one waits 5 seconds on a not-found page before every Open or Properties.
+#427's review). So no one waits 5 seconds on a not-found page before every Open or Properties. The helper keeps the
+list it was last given for 10 minutes and asks for no code for a page it leaves out meanwhile, and the server allows a
+token 30 codes a minute in place of the Save page's 10, as each of the three pages asks for one (both from #428's
+review).
 
 ## 7. What moves into `@healdan/shell`
 

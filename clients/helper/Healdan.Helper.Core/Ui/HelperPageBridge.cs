@@ -95,7 +95,7 @@ public static class HelperPageBridge
     {
         if (api.ServedPages is { } known && DateTimeOffset.UtcNow - known.Seen < ServedPagesKept
             && !known.Paths.Contains(page.Path, StringComparer.Ordinal))
-            return NotServed(page, log);
+            return NotServed(page, log, ", as its last handover said");
         var limit = timeout ?? HandoverTimeout;
         using var cancel = new CancellationTokenSource(limit);
         try
@@ -113,9 +113,10 @@ public static class HelperPageBridge
         }
     }
 
-    private static Handover? NotServed(IHelperPage page, HelperLog log)
+    // A page left out by the list kept from an earlier handover says so, as no code was asked for it
+    private static Handover? NotServed(IHelperPage page, HelperLog log, string how = "")
     {
-        log.Warn($"{page.Name} page not used: the server has no {page.Name} page");
+        log.Warn($"{page.Name} page not used: the server has no {page.Name} page{how}");
         return null;
     }
 

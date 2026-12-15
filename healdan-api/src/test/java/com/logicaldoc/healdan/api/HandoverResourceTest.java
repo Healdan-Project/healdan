@@ -178,7 +178,7 @@ public class HandoverResourceTest extends ApiTestCase {
 	@Test
 	public void testThrottled() throws Exception {
 		String token = signIn(fx.user("clerk"));
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < HandoverTestHooks.perMinute(); i++)
 			code(token);
 
 		ApiResponse throttled = post(HANDOVER).token(token).send();

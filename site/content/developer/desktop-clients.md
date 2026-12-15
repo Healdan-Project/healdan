@@ -449,7 +449,8 @@ Save, stays native.
   `<Name> page not used: the server has no <Name> page`, and the native window opens at once, with no wait on a page
   that isn't there. The helper keeps the pages a handover named for that server for 10 minutes (`ServedPages` on its
   API client, `HelperPageBridge.ServedPagesKept`), and asks for no code for a page they leave out meanwhile, as each
-  code counts towards the server's 30 a minute for the token, which the three pages share.
+  code counts towards the server's 30 a minute for the token, which the three pages share. That line ends
+  `, as its last handover said`, as no code was asked for.
 - **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size, with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's
   own WebKit. It loads
   `<server>/api/v1/auth/handover/<code>?to=<the page's path>`, which signs the web view in as this device and lands on
@@ -1061,8 +1062,8 @@ document as new, so every check below needs the packaged app:
 - [ ] **A server from `master` with the routes but no helper app at all** (`-Dhealdan.web.skip=true`): each page's
   native window opens at once, and the log says `<Page> page not used: the server has no <Page> page`.
 - [ ] **A server's pages are remembered for 10 minutes:** against a server with the Save page but not the new pages,
-  a Save to Healdan, then Open from Healdan: the Open window opens with no handover asked for (none in the server's
-  log), and the helper's log says `Open page not used: the server has no Open page`.
+  a Save to Healdan, then Open from Healdan: the Open window opens at once, and the helper's log says
+  `Open page not used: the server has no Open page, as its last handover said`, so no code was asked for.
 - [ ] **`"serverPages": false`** gives every native window, with no handover in the log.
 - [ ] **Dates follow the Mac's region,** not only its language: with the region set to the United Kingdom and the
   language to English (US) in System Settings › General › Language & Region, the Open page's Edited column and Date

@@ -174,7 +174,8 @@ public sealed class HelperPageHandoverTests : IDisposable
 
         Assert.Single(_handler.Requests);
         Assert.Equal(2, LogLines().Length);
-        Assert.Contains(" WARN Open page not used: the server has no Open page", LogLines()[0], StringComparison.Ordinal);
+        Assert.EndsWith(" WARN Open page not used: the server has no Open page, as its last handover said", LogLines()[0], StringComparison.Ordinal);
+        Assert.EndsWith(" WARN Properties page not used: the server has no Properties page, as its last handover said", LogLines()[1], StringComparison.Ordinal);
     }
 
     [Fact]
