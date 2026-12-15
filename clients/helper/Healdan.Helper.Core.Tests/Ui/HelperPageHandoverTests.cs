@@ -107,6 +107,48 @@ public sealed class HelperPageHandoverTests : IDisposable
         TheReason();
     }
 
+    private static readonly OpenPage Open = new(fromApp: true, [".docx", ".odt"]);
+    private static readonly PropertiesPage Properties = new(1234);
+
+    [Fact]
+    public async Task APageTheServerListsIsHandedOver()
+    {
+        _handler.Enqueue(HttpStatusCode.Created,
+            """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/save","/helper/open","/helper/properties"]}""");
+
+        var handover = await HelperPageBridge.HandOverAsync(Api(), Open, _log);
+
+        Assert.Equal("hd_handover_abc", handover?.Code);
+        Assert.Equal(["/helper/save", "/helper/open", "/helper/properties"], handover!.Pages!);
+        Assert.Empty(LogLines());
+    }
+
+    // Helper pages spec §6.5: a server without the page opens the native window at once, never its not-found page
+    [Fact]
+    public async Task APageTheServerDoesntListOpensTheNativeWindowAtOnce()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60,"pages":["/helper/save","/helper/open"]}""");
+
+        Assert.Null(await HelperPageBridge.HandOverAsync(Api(), Properties, _log));
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Properties page not used: the server has no Properties page", line, StringComparison.Ordinal);
+    }
+
+    // A server from before the Open and Properties pages names none: it has the Save page alone
+    [Fact]
+    public async Task AHandoverThatNamesNoPagesServesTheSavePageAlone()
+    {
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_abc","expiresIn":60}""");
+        _handler.Enqueue(HttpStatusCode.Created, """{"code":"hd_handover_def","expiresIn":60}""");
+
+        Assert.Equal("hd_handover_abc", (await HelperPageBridge.HandOverAsync(Api(), Page, _log))?.Code);
+        Assert.Null(await HelperPageBridge.HandOverAsync(Api(), Open, _log));
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(" WARN Open page not used: the server has no Open page", line, StringComparison.Ordinal);
+    }
+
     /// <summary>A loopback port that was free a moment ago, so a connection to it is refused.</summary>
     private static int UnusedPort()
     {

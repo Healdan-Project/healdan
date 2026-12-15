@@ -66,11 +66,19 @@ public static class HelperPageBridge
     }
 
     /// <summary>
+    /// The pages a server serves when its handover names none (<see cref="Handover.Pages"/>): one built before the Open and
+    /// Properties pages has the Save page alone.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PagesOfAnOlderServer = ["/helper/save"];
+
+    /// <summary>
     /// The handover for <paramref name="page"/>'s window (Save page spec §8.1, step 1), or null when the native window should
     /// open instead:
     /// the server refused it (one from before the page answers <c>404</c>), wasn't there or didn't answer within
-    /// <paramref name="timeout"/> (<see cref="HandoverTimeout"/> unless given), or sent a code <see cref="HandoverAddress"/>
-    /// can't carry. Each of those is one line in the log, <c>&lt;Name&gt; page not used: …</c>, which never holds the token.
+    /// <paramref name="timeout"/> (<see cref="HandoverTimeout"/> unless given), sent a code <see cref="HandoverAddress"/>
+    /// can't carry, or doesn't serve the page (helper pages spec §6.5: <see cref="Handover.Pages"/> doesn't name its path,
+    /// so the person never waits on a page that isn't there). Each of those is one line in the log,
+    /// <c>&lt;Name&gt; page not used: …</c>, which never holds the token.
     /// </summary>
     public static async Task<Handover?> HandOverAsync(HealdanApi api, IHelperPage page, HelperLog log, TimeSpan? timeout = null)
     {
@@ -80,6 +88,11 @@ public static class HelperPageBridge
         {
             var handover = await api.HandOverAsync(cancel.Token);
             HandoverAddress(api.Server, handover.Code, page);
+            if (!(handover.Pages ?? PagesOfAnOlderServer).Contains(page.Path, StringComparer.Ordinal))
+            {
+                log.Warn($"{page.Name} page not used: the server has no {page.Name} page");
+                return null;
+            }
             return handover;
         }
         catch (Exception e)

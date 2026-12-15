@@ -435,12 +435,18 @@ Save, stays native.
   native window back; it's true unless set so, and has no place in the Settings window. The helper reads it at each window, so a change needs no restart.
   With it off, or on Linux, nothing differs from the native window. Only `false` is written: with the pages on the
   key is left out, so a later release can still change the default. A `settings.json` the helper can't read, as after
-  a typo, is read as empty settings and never written over, so no setting is saved until it's mended.
+  a typo, is read as empty settings and never written over, so no setting is saved until it's mended. The helper says
+  so in its log as it starts: `settings.json can't be read, so it counts as empty and no setting is saved until it's
+  mended or removed`, with the reason.
 - **The handover.** Unless the setting is off, `AppWindows.PageOrNativeAsync`, the path each of the helper's pages
   takes, asks the server for a one-time code with the helper's token (`HelperPageBridge.HandOverAsync`, see
   [Handing a Device's Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)), waiting 5 seconds at
   most. Any failure (an older server's `404`, a server that isn't there or doesn't answer, a refused token, a code an
   address can't carry) writes `<Name> page not used: <reason>` in the log (`Save`, `Open` or `Properties`), and the native window opens as before.
+  So does a server that doesn't serve the page: the answer's `pages` lists the pages the server has, and one from
+  before the Open and Properties pages names none, which means the Save page alone. Its line is
+  `<Name> page not used: the server has no <Name> page`, and the native window opens at once, with no wait on a page
+  that isn't there.
 - **The window** is `HelperPageWindow`, which holds any of the helper's pages, at the page's title and size, with one `NativeWebView` from the `Avalonia.Controls.WebView` package, which is macOS's
   own WebKit. It loads
   `<server>/api/v1/auth/handover/<code>?to=<the page's path>`, which signs the web view in as this device and lands on
@@ -1044,10 +1050,11 @@ document as new, so every check below needs the packaged app:
 
 - [ ] **A server without the handover routes:** the native window opens at once, and the log says
   `<Page> page not used: the server answered 404`.
-- [ ] **A server with the routes but without the page.** With no helper app at all the redeem lands on a `404`; with
-  the Save page's app but not the new pages (a server from between the Save page and these), the servlet serves the
-  app, whose not-found page never says `ready`. Either way the page shows for up to 5 seconds, then the native window
-  opens.
+- [ ] **A server with the Save page but not the new pages** (one from between the Save page and these) answers the
+  handover without `pages`: Open and Properties open their native windows at once, the log says
+  `Open page not used: the server has no Open page` (or Properties'), and Save to Healdan still opens its page.
+- [ ] **A server with the routes but no helper app at all:** the redeem lands on a `404`, which shows for up to 5
+  seconds, then the native Save window opens.
 - [ ] **`"serverPages": false`** gives every native window, with no handover in the log.
 - [ ] **Dates follow the Mac's region,** not only its language: with the region set to the United Kingdom and the
   language to English (US) in System Settings › General › Language & Region, the Open page's Edited column and Date

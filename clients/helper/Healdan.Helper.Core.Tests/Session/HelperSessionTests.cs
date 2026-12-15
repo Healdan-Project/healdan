@@ -167,6 +167,19 @@ public sealed class HelperSessionTests : IDisposable
         Assert.Empty(_windows.SignIns);
     }
 
+    // A settings file a hand edit broke reads as empty and is never written over, so the log says why the helper is
+    // signed out and why nothing it saves stays
+    [Fact]
+    public async Task ASettingsFileThatCantBeReadIsNamedInTheLogAtTheStart()
+    {
+        Directory.CreateDirectory(Paths.Support);
+        File.WriteAllText(Paths.Settings, """{ "server": "https://healdan.test", }""");
+
+        await Make().StartAsync(); // the user closes the Sign In window
+
+        Assert.Contains(LogLines(), l => l.Contains(" WARN settings.json can't be read, so it counts as empty and no setting is saved until it's mended or removed: JsonException: ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task WaitsForTheSignInWindowWhenThereIsNoToken()
     {

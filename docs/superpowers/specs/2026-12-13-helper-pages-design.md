@@ -348,8 +348,9 @@ value marked on its field; a document checked out to someone else, read-only wit
 - **The helper (`Healdan.Helper.Core.Tests`):** `HelperPageBridgeTests` (moved), with the page-path rule (an Open
   window ignores a message from `/helper/save`, and refuses to load it); each page's request and answer checks; the
   setting's default and its `false`; `AppWindowsTests` for the page path by kind (one window of a kind at a time, the
-  hold across the switch, the fallback to each native window, a page the handover's `pages` leaves out opening the
-  native window with no page window, and a handover without `pages` meaning Save alone). `ContractTests` check
+  hold across the switch, the fallback to each native window); `HelperPageHandoverTests` for a page the handover's
+  `pages` leaves out giving no handover, so the native window opens with no page window, and a handover without
+  `pages` meaning Save alone. `ContractTests` check
   `Handover`'s `pages`.
 - **The app (Vitest):** the Open page (the pane with documents, the jump, the read-only rule from `editable`, each
   answer and its fields, Local only with `fromApp`), the Properties page (Save's enabling, a `422` on its fields, the
