@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Healdan.Helper.Core.Settings;
 
@@ -48,10 +49,24 @@ public sealed class HelperSettings
     public List<string>? CopiesAnnounced { get; set; }
 
     /// <summary>
-    /// Save to Healdan, Open from Healdan and Properties open the server's pages in a web view of the helper's on macOS
-    /// (helper pages spec §6.4). True unless set to <c>false</c> by hand, for testing: the Settings window doesn't show it.
+    /// Save to Healdan opens the server's Save page in a web view of the helper's on macOS (helper pages spec §6.4). True
+    /// unless set to <c>false</c> by hand, for testing: the Settings window doesn't show it. Only <c>false</c> is
+    /// written (<see cref="ServerPagesInFile"/>), so a later release can still change the default.
     /// </summary>
+    [JsonIgnore]
     public bool ServerPages { get; set; } = true;
+
+    /// <summary>
+    /// <see cref="ServerPages"/> as <c>settings.json</c> holds it: <c>false</c>, or left out while the pages are on, so
+    /// the default isn't written into every file. A <c>true</c> set by hand is read, and left out at the next save.
+    /// </summary>
+    [JsonPropertyName("serverPages")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ServerPagesInFile
+    {
+        get => ServerPages ? null : false;
+        set => ServerPages = value ?? true;
+    }
 
     /// <summary>
     /// The app chosen for the kind with this label, or null when none was, or when the settings name one that isn't an
@@ -64,27 +79,39 @@ public sealed class HelperSettings
         return app is Cycle.LibreOfficeApp.AppName or Office.MicrosoftOfficeApp.AppName ? app : null;
     }
 
-    /// <summary>Loads the settings, changes them and saves them, with no other <see cref="Update"/> in between.</summary>
+    /// <summary>
+    /// Loads the settings, changes them and saves them, with no other <see cref="Update"/> in between. A file that is there
+    /// but can't be read (a hand edit with a typo, say) is left as it is, unchanged, so the settings it holds aren't lost
+    /// to empty ones: the change isn't saved until the file is mended or removed.
+    /// </summary>
     public static void Update(HelperPaths paths, Action<HelperSettings> change)
     {
         lock (Writing)
         {
-            var settings = Load(paths);
+            if (Read(paths) is not { } settings)
+                return;
             change(settings);
             settings.Save(paths);
         }
     }
 
     /// <summary>The saved settings, or empty ones when there are none or the file can't be read.</summary>
-    public static HelperSettings Load(HelperPaths paths)
+    public static HelperSettings Load(HelperPaths paths) => Read(paths) ?? new HelperSettings();
+
+    /// <summary>The saved settings, empty ones when there's no file, or null when the file is there but can't be read.</summary>
+    private static HelperSettings? Read(HelperPaths paths)
     {
         try
         {
             return JsonSerializer.Deserialize<HelperSettings>(File.ReadAllText(paths.Settings), Json) ?? new HelperSettings();
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
             return new HelperSettings();
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

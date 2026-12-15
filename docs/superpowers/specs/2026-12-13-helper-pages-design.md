@@ -87,8 +87,9 @@ The native window's size, 1000 × 600 (minimum 820 × 440), titled "Open from He
   email found by search still opens, read-only, in the default app). No item menus, no drag and drop, no "+".
 - **Middle:** the trail, the place's name with its favorite star when it's a folder, and its contents: Title (with a
   matter's client after it, and a held document's holder on a line under it in the native window's words, from
-  `Holds.Text`: "Checked out to you on <device>" for the person's own, and "Checked out to <name>" for someone
-  else's, as the API never gives anyone but the holder the device), Doc #, Version, Matter, Edited. Documents can be selected; folders, matters
+  `Holds.Text`, every case of it: "Checked out to you on <device>" for the person's own, "Checked out to you" for
+  their own without a device, "Checked out to <name>" for someone else's, as the API never gives anyone but the holder
+  the device, and "Locked by you" or "Locked by <name>" for a lock), Doc #, Version, Matter, Edited. Documents can be selected; folders, matters
   and clients open on a double-click or Enter. No New Folder (call: the native Open window has none).
 - **Right:** the selected document's details, built from the User app's details panel without its buttons or its
   Access tab: the tinted header with the thumbnail, the name, its favorite star and `#doc · vversion · size`; then the
@@ -168,7 +169,7 @@ open:
 - **Save** is off until something changes and every required field has a value. It sends only what changed (`PATCH
   /v1/documents/{n}/properties`); a `422` marks each refused field and the foot says "Healdan didn't take some of the
   values: see the fields marked."; any other refusal says what went wrong in the foot, in the page's own words for the
-  problem, and the window stays (changed in the build: this was "the server's detail", but the web apps never show the
+  problem, and the window stays (changed in review: this was "the server's detail", but the web apps never show the
   server's own text). On success the page answers `saved` (§6.3). **The page saves through the API itself** (call,
   from the issue's two options): the form already does exactly this in the User app, and the handed-over session may
   change only what the device token may, which is what the native window changes today.
@@ -176,7 +177,7 @@ open:
   fields are read-only, the native note shows ("These properties can't be changed now: you may not edit this document,
   or it's checked out to someone else."), and the one button is **Close**.
 - **A document that can't be read** (gone, or no longer the person's to see) says so in the page's own words for the
-  problem, with Close (changed in the build: this was "the server's message", for the same reason).
+  problem, with Close (changed in review: this was "the server's message", for the same reason).
 - Cancel, Close, Esc and the red button answer `cancel`. No Versions tab, star or check-out line (owner, choice A over
   B): the Properties button asks about properties.
 
@@ -241,9 +242,10 @@ may send `{ "type": "cancel" }`. The rest:
   (call). It has no place in the Settings window (owner: the pages are the default; the switch is for testing).
 - It is read at each window, as `savePage` is, so a change needs no restart, and only on macOS. Off macOS, and with it
   off, every window is the native one, with no handover asked for.
-- The settings file is written whole, so the next save of any setting writes `"serverPages": true` into it. A later
-  release therefore can't turn the pages off by changing the default: an off switch for everyone, in an emergency,
-  would need a new key.
+- Only `false` is written: with the pages on, the key is left out of the file (`ServerPagesInFile`), so a later
+  release can still turn the pages off for everyone by changing the default (changed in review: the file once took
+  `"serverPages": true` at its next save, which would have fixed the default in every file). A `settings.json` the
+  helper can't read is never written over (`HelperSettings.Update`), so a typo in the hand edit loses no setting.
 
 ### 6.5 `AppWindows`
 
@@ -253,6 +255,12 @@ window is open or on its way is brought up or cancelled, as today. `OpenAsync` (
 `PropertiesAsync` take the page path when the setting is on, the platform is macOS and the helper is signed in, and fall
 back to `OpenWindow` and `PropertiesWindow` with the same request otherwise. The Outlook email mode of the Save window
 stays native, as the Save page's design decided.
+
+**Only a page the server has (call, from review).** Helper and server are released apart, so a helper with these pages
+meets servers without them. The handover's answer lists the helper pages the server serves (§8), and the page path
+opens a page's window only when the list names it; otherwise the native window opens at once, logging
+`<Page> page not used: the server has no <page> page`. A handover with no list, from a server built before this work,
+serves the Save page alone. So no one waits 5 seconds on a not-found page before every Open or Properties.
 
 ## 7. What moves into `@healdan/shell`
 
@@ -283,7 +291,10 @@ Matter column, the holder line and selectable documents).
   `window.healdanHelper.sent`.
 - Each page ends its session once it has answered (`save/session.ts`'s `sessionEnder`, shared), and on `pagehide`, as
   Save does.
-- **No server change.** `HelperPagesServlet` already serves any path under `/helper/` to a handed-over session, the
+- **One server change: the handover lists the pages (§6.5).** `POST /v1/auth/handover`'s answer gains `pages`, the
+  paths under `/helper/` the server's helper app serves (`["/helper/save", "/helper/open", "/helper/properties"]`),
+  in `openapi.yaml` and the API's docs, with `HandoverResourceTest` and the helper's `ContractTests` covering it.
+  Nothing else changes: `HelperPagesServlet` already serves any path under `/helper/` to a handed-over session, the
   handover's `to` takes any `/helper/` path, and every API route the pages call (lists, a document, its properties, its
   versions, its thumbnail, search, the favorites, and Properties' `PATCH`) is one a device token may call, as the
   native windows call them today.
@@ -313,9 +324,10 @@ page and these, which apply to all three:
 
 - **Two server cases the Save page's trial skipped:** a server without the handover routes (the native window at
   once, with `<Page> page not used: the server answered 404`), and one with the routes but without the page. With no
-  helper app at all the redeem lands on a `404`; with the Save page's app but not the new pages (a server from between
-  the Save page and this work) the servlet serves the app, whose not-found page never says `ready`. Either way the
-  person sees that page for up to 5 seconds, then the native window.
+  helper app at all the redeem lands on a `404`, and the person sees it for up to 5 seconds, then the native window
+  (a server from between the handover routes and the Save page, for Save only). A server with the Save page but not
+  the new pages answers the handover without `pages` (§6.5), so Open and Properties open their native windows at
+  once, with `<Page> page not used: the server has no <page> page`, and Save still opens its page.
 - `"serverPages": false` gives every native window, with no handover in the log.
 - The keyboard, dark mode, memory, the revoked token and the session's end, as the Save page's trial judged them (its
   §12).
@@ -334,7 +346,9 @@ value marked on its field; a document checked out to someone else, read-only wit
 - **The helper (`Healdan.Helper.Core.Tests`):** `HelperPageBridgeTests` (moved), with the page-path rule (an Open
   window ignores a message from `/helper/save`, and refuses to load it); each page's request and answer checks; the
   setting's default and its `false`; `AppWindowsTests` for the page path by kind (one window of a kind at a time, the
-  hold across the switch, the fallback to each native window). `ContractTests` need nothing new.
+  hold across the switch, the fallback to each native window, a page the handover's `pages` leaves out opening the
+  native window with no page window, and a handover without `pages` meaning Save alone). `ContractTests` check
+  `Handover`'s `pages`.
 - **The app (Vitest):** the Open page (the pane with documents, the jump, the read-only rule from `editable`, each
   answer and its fields, Local only with `fromApp`), the Properties page (Save's enabling, a `422` on its fields, the
   read-only case, `saved` only after the `PATCH`), the shared bridge, and the Save page's new Recent ▸ Clients and
@@ -356,7 +370,7 @@ In the pull request that changes what they describe (§9):
   pages and what moved into `@healdan/shell`).
 - **The `CLAUDE.md` files:** `clients/helper/CLAUDE.md` (the Save page paragraph becomes the pages' paragraph),
   `healdan-web/CLAUDE.md` and `healdan-web/web/e2e/CLAUDE.md` (the new specs).
-- No upstream file is edited, and the API's docs and `openapi.yaml` don't change.
+- No upstream file is edited. The API's docs and `openapi.yaml` gain the handover's `pages` (§8).
 
 ## 13. Left to the builder
 

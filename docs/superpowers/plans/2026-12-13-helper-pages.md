@@ -4,7 +4,7 @@
 
 **Goal:** Make the helper's server pages the default on macOS, and add Open from Healdan and Properties as pages beside Save, through one shared window and bridge (Healdan-Project/healdan#421).
 
-**Architecture:** The helper's `SavePageWindow` and `SavePageBridge` become `HelperPageWindow` and `HelperPageBridge`, which hold any page under `/helper/`; each page (`SavePage`, `OpenPage`, `PropertiesPage`) adds only its request and the checks on its answers, in `Healdan.Helper.Core`. On the web side, `apps/helper` gains `/helper/open` and `/helper/properties` on one bridge, built from parts moved into `@healdan/shell` from the User app. No server or API change.
+**Architecture:** The helper's `SavePageWindow` and `SavePageBridge` become `HelperPageWindow` and `HelperPageBridge`, which hold any page under `/helper/`; each page (`SavePage`, `OpenPage`, `PropertiesPage`) adds only its request and the checks on its answers, in `Healdan.Helper.Core`. On the web side, `apps/helper` gains `/helper/open` and `/helper/properties` on one bridge, built from parts moved into `@healdan/shell` from the User app. One server change: the handover's answer lists the helper pages the server serves (`pages`, spec §6.5, §8), so a helper opens only a page the server has.
 
 **Tech Stack:** .NET 10 and Avalonia 12 with `Avalonia.Controls.WebView` (xUnit tests); React 19, TanStack Query, `@healdan/ui` and `@healdan/shell` (Vitest, Playwright); Hugo docs.
 
@@ -31,11 +31,11 @@ Then Task 15, the owner's trial.
 - Log lines: `Save page not used: <reason>`, `Open page not used: <reason>`, `Properties page not used: <reason>`, and `<Name> page ready in <n> ms` (spec §6.1). The log never holds the device token.
 - Messages, exactly (spec §6.3): every page sends `{ "type": "ready", "version": 1 }` and may send `{ "type": "cancel" }`. Open's request `{ "type": "request", "fromApp": bool, "editable": [".docx", …] }`, its answers `{ "type": "open", "docNumber", "version", "readOnly" }` and `{ "type": "local" }`. Properties' request `{ "type": "request", "docNumber" }`, its answer `{ "type": "saved" }`. Save's are unchanged.
 - The routes' answers stay `WindowAnswers.Opened()`, `Saved()`, `Local()`, `Cancel()`, `Save(…)` (spec §2).
-- Words the native windows have are kept verbatim (spec §4.2, §5): "Choose a document to see its properties and versions.", "Double-click to open it.", "Older version: opens read-only", "Opens read-only: you can't edit this document", "You can't open this document here", "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.", "Only office documents can be edited from here: this one opens read-only.", "These properties can't be changed now: you may not edit this document, or it's checked out to someone else.", "Healdan didn't take some of the values: see the fields marked.", and the holder lines "checked out to you on <device>" / "checked out to <name>" from `Holds.Text`, capitalised at the start of a line.
+- Words the native windows have are kept verbatim (spec §4.2, §5): "Choose a document to see its properties and versions.", "Double-click to open it.", "Older version: opens read-only", "Opens read-only: you can't edit this document", "You can't open this document here", "PDFs open read-only in the computer's default app. Turn on Healdan support in CoffeePDF to edit them there.", "Only office documents can be edited from here: this one opens read-only.", "These properties can't be changed now: you may not edit this document, or it's checked out to someone else.", "Healdan didn't take some of the values: see the fields marked.", and the holder lines from `Holds.Text`, every case: "checked out to you on <device>", "checked out to you", "checked out to <name>", "locked by you" and "locked by <name>", capitalised at the start of a line.
 - Every helper rule lives in `Healdan.Helper.Core`; the windows hold none (`clients/CLAUDE.md`).
 - Screens use React Aria only through `@healdan/ui`; a shared part's CSS classes carry its name; strings go in `apps/helper/src/strings/en-US.ts` under `helper.` (`healdan-web/CLAUDE.md`, `apps/helper/CLAUDE.md`).
 - Every new source file opens with `SPDX-FileCopyrightText: 2026 The Healdan Project` and `SPDX-License-Identifier: LGPL-3.0-only` in its comment syntax.
-- No server, API, `openapi.yaml` or upstream file changes (spec §8, §12).
+- One server change, in PR 4: `POST /v1/auth/handover`'s answer gains `pages`, the `/helper/` paths the server serves, in `openapi.yaml` and the API's docs (spec §6.5, §8). The helper opens a page's window only when `pages` names it, and a handover without `pages` means the Save page alone. No upstream file changes.
 - Docs change in the pull request whose code they describe; pictures use the demo firm, never real names (spec §12; Writing Docs).
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; pull request bodies end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
@@ -619,7 +619,7 @@ test('Save is off until a value changes; Save sends the PATCH, then saved')
 test('Enter in a single-line field presses Save when it is on')
 test('a refused value is marked, the foot says "Healdan didn\'t take some of the values: see the fields marked.", and nothing is sent')
 test('a document nobody may change shows the note and only Close, which sends cancel')
-test('a document that can\'t be read shows the server\'s message and Close')
+test('a document that can\'t be read says so in the page\'s own words, never the server\'s text, with Close')
 ```
 
 - [ ] **Step 2: Run them and see them fail**
@@ -651,7 +651,7 @@ git commit -m "The Properties page (#421)"
 
 `helper-open.spec.ts`: hand over to `/helper/open?fromApp=1&editable=.docx%2C.odt`; a document in the smoke matter opens (`window.healdanHelper.sent` ends with one `open` for its doc #, `version: null`, `readOnly: false`); `#<n>` and Enter selects it; the accessibility check in both themes. `helper-properties.spec.ts`: hand over to `/helper/properties?docNumber=<n>`; change Author, Save; `sent` is `[ready, saved]`, and `GET /api/v1/documents/<n>/properties` with the token shows the new Author; then put it back; the accessibility check. Each revokes its token in `afterAll`.
 
-`HelperPagesServletTest`: a case that `/helper/open` is served to a handed-over session as `/helper/save` is.
+`HelperPagesServletTest`: a case that `/helper/open` is served to a handed-over session as `/helper/save` is. The handover's answer gains `pages` (spec §8): `HandoverResource` lists the three paths, `openapi.yaml`'s `Handover` and the API page's handover section name it, and `HandoverResourceTest` checks it.
 
 - [ ] **Step 2: Run them on a smoke stack built from the branch**
 
@@ -741,7 +741,7 @@ git commit -m "The Open and Properties pages' rules in the helper's core (#421)"
 **Interfaces:**
 - Consumes: Task 3's `PageOrNativeAsync`, Task 13's `OpenPage`, `PropertiesPage`, `AppChooser.Editable`.
 
-`OpenAsync(fromApp)` calls `PageOrNativeAsync("open", new OpenPage(fromApp, OfficeAppSet.Chooser(paths).Editable()), api, () => new OpenWindow(…as today…), window => { StartOpen(window.Chosen); return window.Answer; }, pageAnswered: _ => StartOpen(page.Chosen))`, where `StartOpen(OpenChoice?)` is today's block after the native window (the log line, `cycle.OpenAsync`, `LinkHandler.SayIfReadOnly`), and the native `Chosen` tuple maps to `OpenChoice`. `PropertiesAsync` calls `PageOrNativeAsync("properties", new PropertiesPage(docNumber), api, () => new PropertiesWindow(api, docNumber, title), w => w.Answer)`. The `DEBUG` `DevAnswers` paths stay first.
+`OpenAsync(fromApp)` calls `PageOrNativeAsync("open", new OpenPage(fromApp, OfficeAppSet.Chooser(paths).Editable()), api, () => new OpenWindow(…as today…), window => { StartOpen(window.Chosen); return window.Answer; }, pageAnswered: _ => StartOpen(page.Chosen))`, where `StartOpen(OpenChoice?)` is today's block after the native window (the log line, `cycle.OpenAsync`, `LinkHandler.SayIfReadOnly`), and the native `Chosen` tuple maps to `OpenChoice`. `PropertiesAsync` calls `PageOrNativeAsync("properties", new PropertiesPage(docNumber), api, () => new PropertiesWindow(api, docNumber, title), w => w.Answer)`. `PageOrNativeAsync` opens the native window at once when the handover's `pages` doesn't name the page's path (a handover without `pages` names `/helper/save` alone), logging `<Name> page not used: the server has no <name> page`, with an `AppWindowsTests` case for each (spec §6.5). The `DEBUG` `DevAnswers` paths stay first.
 
 - [ ] **Step 1: Write the failing tests**
 

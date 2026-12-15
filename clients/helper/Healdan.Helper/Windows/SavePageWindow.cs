@@ -16,8 +16,8 @@ using Healdan.Helper.Platform;
 namespace Healdan.Helper.Windows;
 
 /// <summary>
-/// Save to Healdan as the server's page (helper Save page spec §8), for the trial behind the hidden <c>savePage</c>
-/// setting, on macOS only: a window at the native Save window's size and title holding one web view, macOS's own WebKit.
+/// Save to Healdan as the server's page (helper Save page spec §8), the default unless the hidden <c>serverPages</c>
+/// setting is off, on macOS only: a window at the native Save window's size and title holding one web view, macOS's own WebKit.
 /// It loads the handover's address, which signs the web view in as this device and lands on <c>/helper/save</c>; once
 /// the page says it's ready it is sent the request, and its answer is the window's. Every decision is
 /// <see cref="SavePageBridge"/>'s: where the web view may go, which messages count, and what is answered.

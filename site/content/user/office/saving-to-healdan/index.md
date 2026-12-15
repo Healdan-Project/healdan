@@ -17,7 +17,14 @@ On a document that isn't in Healdan yet, any of these opens Save to Healdan:
 
 ![The Save to Healdan window: a blue bar with the search box and its Matters choice on top, Recent, Recent Matters and My Matters on the left, matter 1002.1 – Commercial Lease in the middle under its client Brightwell Bakeries Ltd, with the Drafts folder selected, and the new document's properties on the right: Name Rent Deposit Deed, Client and Matter, Author and Typist Priya Nair, Class Docs, Subclass, Comments and Legacy doc #. At the foot are Save to Local Computer…, the line Saves into Drafts, Cancel and Save](save-to-healdan.png)
 
-On Ubuntu, the helper still shows a window of its own, laid out a little differently: the picture is the Mac's.
+This page describes the Mac's window, a page of Healdan. On Ubuntu, the helper still shows a window of its own, and
+so does a Mac when the page can't be reached. It works the same way, apart from these:
+
+- **Its places** are **Recent Folders**, **Recent Matters**, **My Matters**, **Clients** and **Favorites**.
+  **Clients** lists nothing by itself: it sets the search to Clients, so you can type a client's number or name.
+- **`#1234`** and Enter in its search goes to the folder of document 1234, with the document selected.
+- **Client / Matter** is one field, marked "from the matter", with the client's name under the matter. A chip such
+  as "from Drafts" beside a property says where its value comes from.
 
 ## Choosing a Folder
 
@@ -33,7 +40,7 @@ document goes from the left:
 | My Favorites | your favourite folders: see [Favourites](#favourites) |
 
 - **Double-click a matter or a folder** to go into it. The trail above the list's heading shows where you are, from
-  the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click any part of it to go back there. The
+  the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click the matter or a folder in it to go back there. The
   arrows at the top go back, forward and up.
 - **Click a folder in the list** to file into it, or leave nothing selected to file into the folder shown.
 - **Save turns on** once you've chosen a folder that can hold documents, inside a matter, and every required
@@ -47,7 +54,6 @@ Inside a matter, Folders and Documents search only that matter: the box says so,
 1002.1 – Commercial Lease". Type and press Enter.
 
 - **A matter number** such as `998.1`, with Matters chosen, finds that matter.
-- **`#1234`** and Enter goes to the folder of document 1234, with the document selected.
 
 ### New Folder
 

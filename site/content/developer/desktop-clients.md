@@ -413,7 +413,9 @@ of the native Save window. It's the default on macOS, and only there
 
 - **The setting** is `"serverPages": false` in `settings.json`, which gives the native window back; it's true unless
   set so, and has no place in the Settings window. The helper reads it at each Save, so a change needs no restart.
-  With it off, or on Linux, nothing differs from the native window.
+  With it off, or on Linux, nothing differs from the native window. Only `false` is written: with the pages on the
+  key is left out, so a later release can still change the default. A `settings.json` the helper can't read, as after
+  a typo, is read as empty settings and never written over, so no setting is saved until it's mended.
 - **The handover.** Unless the setting is off, `AppWindows.SaveNewAsync` asks the server for a one-time code with the
   helper's token (`SavePageBridge.HandOverAsync`, see
   [Handing a Device's Sign-In to a Web View](../api/#handing-a-devices-sign-in-to-a-web-view)), waiting 5 seconds at
@@ -465,8 +467,8 @@ of the native Save window. It's the default on macOS, and only there
   disk: the cookie goes with the window, and each window signs in afresh. The page ends its session itself after
   answering (`DELETE /v1/session`). A window that closes without the page's answer (its red button, a fallback)
   ends it first, with the same call run in the page and waited for, 2 seconds at most
-  (`SavePageBridge.EndSessionScript`), as WebKit needn't fire the page's `pagehide` as the web view goes. Whether WebKit leaves empty folders of its own for the helper, under
-  `~/Library/WebKit/` or `~/Library/Caches/`, hasn't been checked yet: [the trial](#trying-the-save-page) looks.
+  (`SavePageBridge.EndSessionScript`), as WebKit needn't fire the page's `pagehide` as the web view goes. WebKit leaves nothing on disk for the helper under `~/Library/WebKit/` or
+  `~/Library/Caches/`, as the trial found (the Save page's design §12.1); [the checklist](#trying-the-save-page) still looks.
 - **On Linux** the package is referenced but no `NativeWebView` is ever made. Its publish adds one managed assembly
   and no native library, so the `.deb`'s `Depends` don't change.
 
@@ -958,7 +960,7 @@ has the page. Then, in order:
   within 5 seconds the log says `Save page not used: the page didn't say it was ready within 5 seconds`, and the
   native window opens.
 - [ ] **With `"serverPages": false`,** Save to Healdan opens the native window, and the log has no handover and no
-  `Save page` line.
+  `Save page` line. Then remove the key again: the items after this one need the page.
 - [ ] **Name is focused and selected** as the window opens, so typing replaces it.
 - [ ] **From Word, Excel and PowerPoint** *(packaged app)* too, not only LibreOffice: Save to Healdan from each opens the page, and a
   save files the document.
