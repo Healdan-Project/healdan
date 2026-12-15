@@ -475,7 +475,7 @@ Save, stays native.
     loading: that was read from the package's code (it reports a load only once it's finished), and the trial
     confirms it.
   - `SavePage` checks a `save` as the native window does, and makes its answer with the helper's own temporary path. A
-    `save` it refuses, or an `open` `OpenPage` refuses, gives way to the native window (`GivesWay`), with
+    `save` or `local` it refuses, or an `open` or `local` `OpenPage` refuses, gives way to the native window (`GivesWay`), with
     `<Name> page not used: the page's answer didn't pass the helper's checks` in the log and never the message itself: by
     then the page has given its one answer and ended its session, so its window would have nothing left working. Any
     other message it doesn't read is ignored. A refused load and a refused new window are logged once a window.

@@ -38,7 +38,10 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     private readonly OpenWindows _open = new();
     private readonly Dictionary<string, Window> _single = [];
 
-    /// <summary>The kinds whose window is on its way (a page's handover): a request for one meanwhile is cancelled.</summary>
+    /// <summary>
+    /// The kinds whose window is on its way (a page's handover, or the switch from a page that gave way to its native
+    /// window): a request for one meanwhile is cancelled.
+    /// </summary>
     private readonly HashSet<string> _starting = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CrashWindow> _crashShown = new(StringComparer.Ordinal);
     private Task<bool>? _signIn;
@@ -58,10 +61,9 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     internal Func<IHelperPage, HealdanApi, Task<Handover?>>? HandOver { get; init; }
 
     /// <summary>
-    /// Makes a page's window, which is an <see cref="IPageWindow"/>: <see cref="HelperPageWindow"/> unless a test sets it,
-    /// as a web view needs WebKit and a display.
+    /// Makes a page's window: <see cref="HelperPageWindow"/> unless a test sets it, as a web view needs WebKit and a display.
     /// </summary>
-    internal Func<IHelperPage, HealdanApi, Handover, Window>? MakePageWindow { get; init; }
+    internal Func<IHelperPage, HealdanApi, Handover, IPageWindow>? MakePageWindow { get; init; }
 
     /// <summary>Makes the native Open window, which is an <see cref="IOpenWindow"/>, unless a test sets it.</summary>
     internal Func<bool, HealdanApi, Window>? MakeOpenWindow { get; init; }
@@ -196,12 +198,11 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
                     {
                         var answer = await Answering(kind, () =>
                             {
-                                var window = makePageWindow(page, api, handover);
-                                pageWindow = (IPageWindow)window;
-                                return window;
-                            }, w =>
+                                pageWindow = makePageWindow(page, api, handover);
+                                return pageWindow.Window;
+                            }, _ =>
                             {
-                                var given = ((IPageWindow)w).Answer;
+                                var given = pageWindow!.Answer;
                                 // Held as the page's window closes, before the last window's steps would give the focus away,
                                 // and on its way until the native window is counted
                                 if (HelperPageBridge.IsFallback(given))

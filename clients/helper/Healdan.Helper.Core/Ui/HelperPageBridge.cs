@@ -248,9 +248,25 @@ public static class HelperPageBridge
         {
             "ready" => new Ready(),
             "cancel" => new Answer(WindowAnswers.Cancel()),
-            { } type => page.ReadAnswer(type, message),
+            { } type => ReadAnswer(page, type, message),
             _ => null
         };
+    }
+
+    /// <summary>
+    /// <paramref name="page"/>'s answer to a message, or null when its reader throws, whatever it throws: the page's
+    /// window hears messages in an <c>async void</c> handler, where an exception would end the helper.
+    /// </summary>
+    private static Answer? ReadAnswer(IHelperPage page, string type, JsonObject message)
+    {
+        try
+        {
+            return page.ReadAnswer(type, message);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>

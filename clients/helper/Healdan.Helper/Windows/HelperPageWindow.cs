@@ -100,6 +100,9 @@ internal sealed class HelperPageWindow : Window, IPageWindow
     /// <summary>What the window answers its route (<c>/v1/save-new</c> for Save): Cancel until the page answers, or the fallback.</summary>
     public JsonObject Answer { get; private set; } = WindowAnswers.Cancel();
 
+    /// <inheritdoc />
+    public Window Window => this;
+
     /// <summary>
     /// The switch gave up on this window, as showing it failed: its timer stops, so no later line in the log speaks for
     /// it, and it closes if it's up at all.
