@@ -19,7 +19,10 @@ export interface PropertiesFormProps {
   document: S['DocumentView']
   fields: Field[]
   onClose: () => void
-  /** Runs after a save that worked, before the form closes: the User app refreshes its lists, which show the new version */
+  /**
+   * Runs after a save that worked, before the form closes: the User app refreshes its lists, which show the new version.
+   * The form closes even if it fails, as the save was made.
+   */
   onSaved?: () => void | Promise<void>
   /** Drawn in a dialog: its buttons are the dialog's (`FieldsForm`) */
   inDialog?: boolean
@@ -33,8 +36,10 @@ export interface PropertiesFormProps {
    */
   onProblem?: (problem: { message: string; marksFields: boolean } | null) => void
   /**
-   * Told true as a save goes out and false once it's back: while it's out, Esc closes nothing, as the save's answer, a
-   * refusal included, has to find the form (the helper's Properties page holds its own Esc then too)
+   * Told true as a save goes out, and false once it's refused, or once `onSaved` has run and the form has closed: while
+   * it's out, Esc closes nothing, as the save's answer, a refusal included, has to find the form (the helper's Properties
+   * page holds its own Esc then too), and a close the form makes itself after a save comes while it's still out, so a page
+   * whose close answers (the helper's) can tell it from a Cancel
    */
   onSaving?: (saving: boolean) => void
 }
@@ -64,19 +69,27 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
     saving.current = true
     onSaving?.(true)
     try {
-      const saved = await api.send<{ items: Field[] }>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
-      queryClient.setQueryData(shellKeys.properties(document.docNumber), saved)
-      await onSaved?.()
+      try {
+        const saved = await api.send<{ items: Field[] }>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
+        queryClient.setQueryData(shellKeys.properties(document.docNumber), saved)
+      } catch (error) {
+        const marked = fieldErrors(error)
+        // A refusal that marks no field of the form (a hold, a permission) is a message of its own, in the app's words
+        const names = new Set(fields.filter(isEditable).map((field) => field.name))
+        const marksFields = [...marked.keys()].some((name) => names.has(name))
+        const message = [...marked.values()][0] ?? messageFor(error)
+        if (onProblem) onProblem({ message, marksFields })
+        else if (!marksFields) toast(message)
+        return marked
+      }
+      // The save went through, whatever onSaved does: the form closes, so a second Save can't make another version
+      try {
+        await onSaved?.()
+      } catch {
+        // What the app does after a save (a refresh) failing leaves the save made
+      }
+      // Still on its way as the form closes: a page whose close answers Cancel (the helper's) mustn't for a save made
       onClose()
-    } catch (error) {
-      const marked = fieldErrors(error)
-      // A refusal that marks no field of the form (a hold, a permission) is a message of its own
-      const names = new Set(fields.filter(isEditable).map((field) => field.name))
-      const marksFields = [...marked.keys()].some((name) => names.has(name))
-      const message = [...marked.values()][0] ?? messageFor(error)
-      if (onProblem) onProblem({ message, marksFields })
-      else if (!marksFields) toast(message)
-      return marked
     } finally {
       saving.current = false
       onSaving?.(false)

@@ -105,9 +105,14 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
             fields={fields}
             onClose={cancel}
             onSaved={() => {
-              // Saved once the helper has it: an answer that couldn't be sent leaves Cancel and Esc to answer
-              answer({ type: 'saved' })
-              saved.current = true
+              // Saved once the helper has it: an answer that couldn't be sent says so, and leaves Cancel and Esc to answer
+              // (the form swallows what onSaved throws, as its save was made)
+              try {
+                answer({ type: 'saved' })
+                saved.current = true
+              } catch (error) {
+                setProblem(messageFor(error, problemLookup))
+              }
             }}
             onSaving={(now) => {
               savingRef.current = now
