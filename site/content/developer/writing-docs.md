@@ -89,8 +89,7 @@ Hextra's shortcodes cover most needs: `callout` (with `type="info"` or `type="wa
   and save it as a PNG. The channel's routes open the windows the menu bar doesn't (see
   [The Channel](../desktop-clients/#the-channel)). A computer the pictures name is a neutral one, such as a device
   signed in through the API as "Healdan Helper on Office PC".
-- A helper page's picture is the page in headless Chrome at the window's size (1000 × 660 for Save, 1000 × 600 for
-  Open, 440 × 600 for Properties), handed over as `pnair` on the demo stack: a device token from
+- A helper page's picture is the page in headless Chrome at the window's size (1000 × 660 for Save), handed over as `pnair` on the demo stack: a device token from
   `POST /api/v1/auth/tokens`, then the handover, as `e2e/helpers.ts`' `handOver` does, with the request in the address
   (the test path, `apps/helper/CLAUDE.md`). Start Chrome with `TZ=Europe/London`, in light mode. Avalonia's Developer
   Tools can't capture a web view's content.

@@ -123,8 +123,8 @@ internal sealed class AppWindows(Notifier notifier, HelperLog log, HelperPaths p
     }
 
     /// <summary>
-    /// UI thread: the Save page's window (helper Save page spec §8.1) when the hidden <c>savePage</c> setting is on, on
-    /// macOS, and the server hands over a session; otherwise, or when the page gives way, its window fails or never
+    /// UI thread: the Save page's window (helper Save page spec §8.1) unless the hidden <c>serverPages</c> setting is off,
+    /// on macOS, and the server hands over a session; otherwise, or when the page gives way, its window fails or never
     /// opens, the native Save window with the same request. Off macOS the setting isn't even read. A Save window already
     /// open, or on its way, is brought up or cancelled as before, with no handover asked for.
     /// <para>From the handover's call to the page's window showing, and from a page window that gives way to the native
