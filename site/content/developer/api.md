@@ -235,8 +235,9 @@ mustn't see the token, so the client hands its sign-in over with a one-time code
    { "code": "hd_handover_…", "expiresIn": 60, "pages": ["/helper/save", "/helper/open", "/helper/properties"] }
    ```
 
-   `pages` names the helper pages the server serves, so a client opens only a page the server has. A server from
-   before the Open and Properties pages leaves it out, and serves `/helper/save` alone.
+   `pages` names the helper pages the server serves, so a client opens only a page the server has. A server built
+   without them (`-Dhealdan.web.skip=true`) names none. A server from before the Open and Properties pages leaves it
+   out, and serves `/helper/save` alone.
 
 2. **The web view loads** `/api/v1/auth/handover/<code>?to=/helper/save` as a page. A code that works opens a web
    session for the token's person, gives the web view its cookie, and answers `302` to `to`, with `no-store` and

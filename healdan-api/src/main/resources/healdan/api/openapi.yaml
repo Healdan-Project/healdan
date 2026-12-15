@@ -4248,7 +4248,8 @@ components:
           type: array
           description: |
             The paths of the helper pages this server serves, for `to`:
-            `/helper/save`, `/helper/open` and `/helper/properties`.
+            `/helper/save`, `/helper/open` and `/helper/properties`, or
+            none from a server built without them.
           items:
             type: string
             pattern: '^/helper/[a-z]+$'

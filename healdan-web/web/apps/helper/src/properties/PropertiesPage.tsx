@@ -68,20 +68,30 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
   const [problem, setProblem] = useState<string | null>(null)
   // PropertiesForm closes after a save that worked, which must not answer again; and a save on its way isn't cancelled
   const saved = useRef(false)
+  // Once saved is sent the form goes, so a second Save can't make another version while the helper closes the window
+  const [done, setDone] = useState(false)
   const cancel = () => {
     if (!saved.current && !savingRef.current) answer({ type: 'cancel' })
   }
   const fields = properties.data?.items
   const editable = fields?.some(isEditable) === true
 
-  // Enter in a one-line field presses Save when it is on, once, and never as the end of a composition (enter.ts); the
-  // form's own Enter, which a disabled Save would stop, is taken here so a held key can't send it twice
+  // Enter in a one-line field presses Save when it is on, once, and never as the end of a composition (enter.ts). Any
+  // other Enter in one of the form's inputs (a person's field whose list is closed, a yes/no box, a held key) is kept from
+  // the browser's own submit, which would save through an enabled Save: only entersSave presses it. The field's own
+  // handler has run by now, and an Enter that ends a composition is left alone, as no browser submits on it.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (entersSave(event)) {
       event.preventDefault()
       const button = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]')
       if (button && !button.disabled) button.click()
-    } else if (event.key === 'Enter' && event.repeat && event.target instanceof HTMLInputElement) {
+    } else if (
+      event.key === 'Enter' &&
+      !event.nativeEvent.isComposing &&
+      event.keyCode !== 229 &&
+      event.target instanceof HTMLInputElement &&
+      event.target.form !== null
+    ) {
       event.preventDefault()
     }
   }
@@ -97,7 +107,9 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
       </header>
       {/* The form scrolls on its own below the header, and its buttons keep to the foot of what scrolls */}
       <main className={styles.propertiesBody} onKeyDown={onKeyDown}>
-        {fields === undefined ? (
+        {done ? (
+          <Notice tone="info">{t('helper.properties.saved')}</Notice>
+        ) : fields === undefined ? (
           <p className={styles.propertiesNote}>{properties.isError ? t('details.propertiesUnavailable') : t('common.loading')}</p>
         ) : editable ? (
           <PropertiesForm
@@ -110,6 +122,7 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
               try {
                 answer({ type: 'saved' })
                 saved.current = true
+                setDone(true)
               } catch (error) {
                 setProblem(messageFor(error, problemLookup))
               }
@@ -126,7 +139,7 @@ function DocumentWindow({ document, answer, savingRef }: WindowProps & { documen
           <DocumentProperties document={document} fields={fields} />
         )}
       </main>
-      {!editable && (
+      {!editable && !done && (
         <footer className={styles.propertiesFoot}>
           {fields !== undefined && <Notice tone="info" className={styles.propertiesLine}>{t('helper.properties.cantChange')}</Notice>}
           <DialogButtons>

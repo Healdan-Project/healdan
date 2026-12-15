@@ -84,6 +84,9 @@ describe('The Properties page', () => {
     await waitFor(() => expect(send.mock.calls).toEqual([[{ type: 'saved' }]]))
     expect(api.callsTo(patch).map((call) => call.body)).toEqual([{ values: { author: 'Jane Smith Jr' } }])
     expect(fetch.mock.calls).toEqual([SESSION_END])
+    // The form is gone, so nothing can be saved twice while the helper closes the window
+    expect(await screen.findByText('Saved.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
   it('keeps its buttons on the sticky foot with no problem showing', async () => {
@@ -111,6 +114,17 @@ describe('The Properties page', () => {
     await userEvent.type(await author(), ' Jr{Enter}')
     await waitFor(() => expect(send.mock.calls).toEqual([[{ type: 'saved' }]]))
     expect(api.callsTo(patch)).toHaveLength(1)
+  })
+
+  it("doesn't save on Enter in another of the form's inputs, a yes/no box here, though Save is on", async () => {
+    const { api, send } = draw({ 'GET /v1/documents/12/properties': page([...properties, field({ name: 'urgent', label: 'Urgent', type: 'boolean' })]), [patch]: page(properties) })
+    await userEvent.type(await author(), ' Jr')
+    expect(save().disabled).toBe(false)
+    const box = screen.getByRole('checkbox', { name: /Urgent/ })
+    box.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(api.callsTo(patch)).toHaveLength(0)
+    expect(send).not.toHaveBeenCalled()
   })
 
   it("marks a refused value, says so in the foot, and sends nothing", async () => {

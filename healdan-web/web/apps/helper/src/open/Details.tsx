@@ -40,13 +40,14 @@ export interface DetailsProps {
 
 /**
  * The header's line on why the document opens read-only, or can't be opened at all, in the native Open window's words,
- * or doesn't have the version a doc # named
+ * or doesn't have the version a doc # named, with the read-only reason it gives, if it gives one (`said`): only such a line
+ * describes Open Read-Only
  */
-function lineOf(document: S['DocumentView'], why: ReadOnlyWhy, lacking: string | undefined): string | undefined {
-  if (!document.canOpen) return t('helper.open.cantOpen')
-  if (lacking !== undefined) return t('helper.open.noVersion', { version: lacking })
-  if (why === 'older') return t('helper.open.older')
-  if (why === 'mayNotEdit') return t('helper.open.mayNotEdit')
+function lineOf(document: S['DocumentView'], why: ReadOnlyWhy, lacking: string | undefined): { text: string; said: ReadOnlyWhy } | undefined {
+  if (!document.canOpen) return { text: t('helper.open.cantOpen'), said: null }
+  if (lacking !== undefined) return { text: t('helper.open.noVersion', { version: lacking }), said: null }
+  if (why === 'older') return { text: t('helper.open.older'), said: 'older' }
+  if (why === 'mayNotEdit') return { text: t('helper.open.mayNotEdit'), said: 'mayNotEdit' }
   return undefined
 }
 
@@ -70,8 +71,8 @@ export function Details({ document, versions, picked, onPick, opens, why, whyId,
           <h2 className={styles.openName}>{document.name}</h2>
           <p className={styles.openMeta}>{t('helper.document.meta', { n: document.docNumber, version: opens, size: formatSize(document.size) })}</p>
           {line && (
-            <Notice tone="caution" className={styles.openWhy} id={why === 'older' || why === 'mayNotEdit' ? whyId : undefined}>
-              {line}
+            <Notice tone="caution" className={styles.openWhy} id={line.said !== null && line.said === why ? whyId : undefined}>
+              {line.text}
             </Notice>
           )}
         </div>
