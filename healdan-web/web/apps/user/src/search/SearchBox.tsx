@@ -4,6 +4,7 @@
 import { useNavigate, useParams, useRouterState, useSearch } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiPath, type components } from '@healdan/api'
+import { docReferenceOf } from '@healdan/shell'
 import { ComboBox, Icon, Menu, MenuItem, t, toast } from '@healdan/ui'
 import { messageFor } from '../frame/errors'
 import { useApi } from '../services'
@@ -13,16 +14,6 @@ import styles from './SearchBox.module.css'
 
 type S = components['schemas']
 
-// `#10388`, `#10388.2`, `#10388v2`, `#10388.2.1`, a capital V as well, and the doc ID as titles show it, `#10388 v2.1`: what the server's lookup
-// resolves, with the spacing a copied doc ID has. The address takes no spaces, so the reference is made without them.
-const docReference = /^#\s*(\d+)(?:\s*[vV]\s*(\d+(?:\.\d+)?)|((?:\.\d+){1,2}))?$/
-
-/** The address's reference for a typed `#`, or undefined when it isn't a doc #. */
-function referenceOf(text: string): string | undefined {
-  const parts = docReference.exec(text)
-  if (!parts) return undefined
-  return parts[1] + (parts[2] ? `v${parts[2]}` : (parts[3] ?? ''))
-}
 // A matter's number, `1001.1`, which the Matters scope opens
 const matterNumber = /^\d+\.\d+$/
 
@@ -122,7 +113,7 @@ export function SearchBox() {
     const text = typed.trim()
     // A blank search is refused by the server, so the box just stays.
     if (text === '') return
-    const reference = referenceOf(text)
+    const reference = docReferenceOf(text)
     if (reference) {
       void navigate({ to: '/doc/$ref', params: { ref: reference } })
       return

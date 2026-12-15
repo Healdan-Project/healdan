@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { describe, expect, it } from 'vitest'
-import { versionRow } from '../test/fakeApi'
+import { versionRow } from '../test/details'
 import { groupVersions, isComplete, isSave, majorOf } from './versionGroups'
 
 const row = (version: string, fileVersion = version) => versionRow({ version, fileVersion, kind: version.endsWith('.0') ? 'version' : 'snapshot' })

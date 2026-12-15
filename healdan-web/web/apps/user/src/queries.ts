@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
 import { apiPath, type components } from '@healdan/api'
 import { shellKeys } from '@healdan/shell'
 import { listTrash, type TrashSort, type TrashViewName } from './actions/trash'
@@ -20,9 +19,13 @@ export {
   useMe,
   useMyMatters,
   useProperties,
+  useCheckouts,
+  useLookup,
   useRecentClients,
+  useRecentDocuments,
   useRecentFolders,
   useRecentMatters,
+  useVersions,
 } from '@healdan/shell'
 
 type S = components['schemas']
@@ -31,9 +34,9 @@ type S = components['schemas']
 // everything of a folder's starts with ['folders', id], so one invalidation refreshes it all.
 export const keys = {
   me: shellKeys.me,
-  recentDocuments: ['documents', 'recent'] as const,
-  checkouts: ['documents', 'checkouts'] as const,
-  recentEmails: ['documents', 'recent', 'email'] as const,
+  recentDocuments: shellKeys.recentDocuments,
+  checkouts: shellKeys.checkouts,
+  recentEmails: shellKeys.recentEmails,
   recentFolders: shellKeys.recentFolders,
   recentClients: shellKeys.recentClients,
   recentMatters: shellKeys.recentMatters,
@@ -50,13 +53,13 @@ export const keys = {
   unfiltered: (id: number) => ['folders', id, 'unfiltered'] as const,
   document: shellKeys.document,
   properties: shellKeys.properties,
-  versions: (docNumber: number) => ['documents', docNumber, 'versions'] as const,
+  versions: shellKeys.versions,
   // Under ['documents', n], so whatever asks the documents' state again (a filing makes an email's links) asks these too
   links: (docNumber: number) => ['documents', docNumber, 'links'] as const,
   // A filed email's message, by file version: apart from ['documents', n], which every list refresh asks again
   messages: (docNumber: number) => ['messages', docNumber] as const,
   message: (docNumber: number, fileVersion: string) => ['messages', docNumber, fileVersion] as const,
-  lookup: (ref: string) => ['lookup', ref] as const,
+  lookup: shellKeys.lookup,
   children: (id: number, options: Record<string, unknown>) => ['folders', id, 'children', options] as const,
   // A search's pages by what was asked, and the counts of its filters' options apart from them
   search: (options: Record<string, unknown>) => ['search', options] as const,
@@ -66,26 +69,6 @@ export const keys = {
   trash: (view: TrashViewName, sort?: TrashSort, order?: 'asc' | 'desc') => ['trash', view, sort, order] as const,
   suggest: (q: string) => ['suggest', q] as const,
   users: shellKeys.users,
-}
-
-/** The documents the person worked on lately, or only the emails among them. */
-export function useRecentDocuments(kind?: 'email') {
-  const api = useApi()
-  return useQuery({
-    queryKey: kind ? keys.recentEmails : keys.recentDocuments,
-    queryFn: () => api.get<PageOf<S['DocumentView']>>('/v1/documents/recent', kind ? { kind } : undefined),
-    meta: ASK_ON_RETURN,
-  })
-}
-
-/**
- * The documents the person has checked out, the latest first. Checked Out to Me (`live`) asks again at every return to
- * the window, as the lists that show a hold do (ASK_ON_RETURN); the left pane's count, always on screen, only once its
- * answer is 30 seconds old, as each document read costs the server several, and after the person's own changes.
- */
-export function useCheckouts({ live = false }: { live?: boolean } = {}) {
-  const api = useApi()
-  return useQuery({ queryKey: keys.checkouts, queryFn: () => api.get<PageOf<S['DocumentView']>>('/v1/me/checkouts'), refetchOnWindowFocus: live ? 'always' : true })
 }
 
 /** A document's links, typed as the lists' pages are, as the contract's `allOf` leaves the items unknown */
@@ -104,57 +87,6 @@ export function useLinks(docNumber: number) {
     queryKey: keys.links(docNumber),
     queryFn: () => api.get<LinksPage>(apiPath`/v1/documents/${docNumber}/links`, { limit: LINKS_PAGE }),
     meta: ASK_ON_RETURN,
-  })
-}
-
-/** The versions a request asks for at most: the server's own limit */
-const VERSIONS_PAGE = 200
-
-/**
- * A document's timeline, 200 rows a page. `wanted` is a version a # named: pages load on until it's among them, so it
- * shows and is marked however far back it is.
- */
-export function useVersions(docNumber: number, wanted?: string) {
-  const api = useApi()
-  const query = useInfiniteQuery({
-    queryKey: keys.versions(docNumber),
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get<PageOf<S['VersionView']>>(apiPath`/v1/documents/${docNumber}/versions`, { limit: VERSIONS_PAGE, offset: pageParam }),
-    getNextPageParam: (last, all) => {
-      const loaded = all.reduce((n, page) => n + page.items.length, 0)
-      return last.items.length > 0 && loaded < (last.total ?? 0) ? loaded : undefined
-    },
-    meta: ASK_ON_RETURN,
-  })
-  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items), [query.data])
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
-  const missing = wanted !== undefined && items !== undefined && !items.some((row) => row.version === wanted)
-  useEffect(() => {
-    if (missing && hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [missing, hasNextPage, isFetchingNextPage, fetchNextPage])
-  // How many there are, for the Versions tab's label: the first page's count, none while it comes
-  const total = query.data?.pages[0]?.total ?? undefined
-  // A page that didn't come keeps the ones that did (DetailsPanel's failed): moreFailed says the next one didn't
-  return {
-    items,
-    total,
-    isError: query.isError,
-    error: query.error,
-    moreFailed: query.isFetchNextPageError,
-    hasMore: hasNextPage,
-    isLoadingMore: isFetchingNextPage,
-    loadMore: () => void fetchNextPage(),
-  }
-}
-
-/** What a typed # (`10388`, `10388.2`, as the address has it) means: the document and the version it names. */
-export function useLookup(ref: string) {
-  const api = useApi()
-  return useQuery({
-    queryKey: keys.lookup(ref),
-    queryFn: () => api.get<S['LookupView']>('/v1/lookup', { q: `#${ref}` }),
-    // A missing or unreadable document answers 404 for good, and retrying a 400 only repeats it
-    retry: false,
   })
 }
 

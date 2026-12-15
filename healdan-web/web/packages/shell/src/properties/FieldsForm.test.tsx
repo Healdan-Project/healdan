@@ -23,18 +23,26 @@ const fields: Field[] = [
   field({ name: 'privileged', label: 'Privileged', type: 'boolean' }),
 ]
 
-function draw(onSubmit: (values: Record<string, unknown>) => Promise<Map<string, string> | void>) {
+function draw(onSubmit: (values: Record<string, unknown>) => Promise<Map<string, string> | void>, submitWhenChanged = false) {
   const api = fakeApiOf({})
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ServicesProvider api={api} signedOut={createSignedOut()}>
-        <FieldsForm fields={fields} submitLabel="Save" onSubmit={onSubmit} onCancel={() => {}} />
+        <FieldsForm fields={fields} submitLabel="Save" onSubmit={onSubmit} onCancel={() => {}} submitWhenChanged={submitWhenChanged} />
       </ServicesProvider>
     </QueryClientProvider>,
   )
 }
 
 describe('FieldsForm', () => {
+  it('Save is off until a value changes, with submitWhenChanged', async () => {
+    draw(vi.fn().mockResolvedValue(undefined), true)
+    const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await userEvent.type(screen.getByRole('textbox', { name: /Document Type/ }), 'Memo')
+    expect(save.disabled).toBe(false)
+  })
+
   it('shows the error the submit gives back under its field', async () => {
     const onSubmit = vi.fn().mockResolvedValue(new Map([['documentType', 'Give the type of the document.']]))
     draw(onSubmit)

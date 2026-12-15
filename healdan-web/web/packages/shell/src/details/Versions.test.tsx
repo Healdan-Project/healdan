@@ -5,8 +5,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { formatDateTime } from '@healdan/ui'
-import { expectNoAxeViolations } from '../test/axe'
-import { versionRow } from '../test/fakeApi'
+import { expectNoAxeViolations } from '../../../ui/src/test/axe'
+import { versionRow } from '../test/details'
 import detailsCss from './details.module.css?raw'
 import { Versions } from './Versions'
 
@@ -474,5 +474,59 @@ describe('Versions, restoring', () => {
     render(<Versions versions={three} {...actions} canRestore onRestore={vi.fn()} />)
     fireEvent.contextMenu(within(groups()[1]!).getByText('Version 2'))
     await expectNoAxeViolations(await screen.findByRole('menu'))
+  })
+
+  describe('with onPick', () => {
+    const pickRows = [row('2.1'), row('2.0'), row('1.0')]
+    const pickButton = (name: RegExp) => screen.getByRole('button', { name })
+
+    it('draws each row as a button named by what it shows, pressed while selected, with no menu or action icons', () => {
+      render(<Versions versions={pickRows} onPick={vi.fn()} selected="1.0" />)
+
+      expect(screen.queryByRole('button', { name: /Preview|Download|Restore/ })).toBeNull()
+      expect(pickButton(/^Version 2.*Latest 2\.1.*Current/).getAttribute('aria-pressed')).toBe('false')
+      const one = pickButton(/^Version 1/)
+      expect(one.getAttribute('aria-pressed')).toBe('true')
+      expect(one.textContent).toContain('Jamie Clarke')
+      fireEvent.contextMenu(one)
+      expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it('chooses a row by a click, Enter or Space', async () => {
+      const user = userEvent.setup()
+      const onPick = vi.fn()
+      render(<Versions versions={pickRows} onPick={onPick} />)
+
+      await user.click(pickButton(/^Version 1/))
+      expect(onPick).toHaveBeenLastCalledWith(pickRows[2])
+      await user.tab({ shift: true })
+      await user.tab({ shift: true })
+      expect(document.activeElement).toBe(pickButton(/^Version 2.*Latest/))
+      await user.keyboard('{Enter}')
+      expect(onPick).toHaveBeenLastCalledWith(pickRows[0])
+      await user.keyboard(' ')
+      expect(onPick).toHaveBeenCalledTimes(3)
+    })
+
+    it("doesn't choose a row when its disclosure is pressed, and picks an earlier row once it's open", async () => {
+      const user = userEvent.setup()
+      const onPick = vi.fn()
+      render(<Versions versions={pickRows} onPick={onPick} />)
+
+      await user.click(disclosure(/in Version 2/))
+      expect(onPick).not.toHaveBeenCalled()
+      const earlier = groups()[0]!.querySelector('ul')!
+      await user.click(within(earlier).getByRole('button', { name: /^Version 2/ }))
+      expect(onPick).toHaveBeenCalledWith(pickRows[1])
+    })
+
+    it('shows the shared focus ring on a pick row, the earlier ones too', () => {
+      expect(detailsCss).toMatch(/\.versionPick:focus-visible\s*\{(?=[^}]*outline:\s*var\(--hd-focus-outline\))(?=[^}]*outline-offset)/)
+    })
+
+    it('passes axe', async () => {
+      const { container } = render(<Versions versions={pickRows} onPick={vi.fn()} selected="2.1" />)
+      await expectNoAxeViolations(container)
+    })
   })
 })

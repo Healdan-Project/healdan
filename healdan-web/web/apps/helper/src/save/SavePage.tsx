@@ -179,7 +179,7 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
     <div className={styles.savePage}>
       <Toolbar browse={browse} />
       <div className={styles.savePane}>
-        <PlacesNav mode="pick" current={shown.kind === 'search' ? undefined : shown} onOpen={browse.open} />
+        <PlacesNav mode="pick" current={shown.kind === 'search' ? undefined : shown} onOpen={(place) => place.kind !== 'checkedOut' && browse.open(place)} />
       </div>
       <main className={styles.saveMiddle}>
         <Contents browse={browse} />

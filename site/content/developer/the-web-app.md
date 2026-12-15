@@ -91,11 +91,17 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
 - **The place queries** are in `packages/shell/src/queries.ts`: the person, a folder (`useFolder`), Recent Matters,
   My Matters, recent folders and clients, My Favorites, a document and its properties, a folder's form
   (`useFolderForm`) and everything it holds (`useFolderContents`), its subfolders (`fetchSubfolders`, page by page),
-  and `createFolder`. Their keys are `shellKeys`, which the User app's `keys` take, so invalidating one refreshes
-  what the shell asked. `places/favorite.ts` has `useFavorite`, a folder's or a document's star.
+  and `createFolder`. The document queries are there too: `useRecentDocuments`, `useCheckouts`, `useVersions` and
+  `useLookup`. Their keys are `shellKeys`, which the User app's `keys` take, so invalidating one refreshes
+  what the shell asked. `places/favorite.ts` has `useFavorite`, a folder's or a document's star, and `search.ts`
+  has `docReferenceOf`, which reads a doc # the person typed.
 - **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each
   field, `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required
-  fields' rules (`missingRequired`, `withUntickedAsNo`).
+  fields' rules (`missingRequired`, `withUntickedAsNo`). `PropertiesForm`, the Edit Properties form over
+  `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and `FieldsForm`'s `submitWhenChanged` lets a window
+  with no Save button save on its own. The document details' parts are in `packages/shell/src/details/`:
+  `Thumbnail`, `DocumentProperties` (its `locationLink` draws Location's folder as the app's own link) and
+  `Versions` (its `onPick` makes a row one button that a click or Enter chooses and `selected` marks).
 - **`PlacesNav`** (`packages/shell/src/places/PlacesNav.tsx`) is the left pane's sections: Recent, Recent Matters,
   My Matters as a tree that opens a matter to its folders, and My Favorites, on `@healdan/ui`'s `NavPane` and
   `Tree`. It takes the place shown (`current`, whose matter My Matters opens to), `onOpen` and an optional `link`;
@@ -106,7 +112,11 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
     and drop, and each favorite's entry. `frame/LeftPane.tsx` is that caller: it turns the address into `current`
     and draws the router's `Link`s.
   - **`pick`** lists only places to choose from: Recent's Folders and Clients, Recent Matters, My Matters and the
-    folders of My Favorites, with no menus, rename, drag and drop, **+**, Checked Out to Me or Trash.
+    folders of My Favorites, with no menus, rename, drag and drop, **+**, Checked Out to Me or Trash. With
+    `documents` it also draws **Checked Out to Me**, with its count, above the sections (the place
+    `{ kind: 'checkedOut' }`), Recent's **Documents** first in Recent (Emails stays out), and the documents among My
+    Favorites, each of which opens the folder it is in. The Save page leaves `documents` off, and the User app's
+    pane, in `browse`, ignores it.
 
 ## A Secure Address Only
 

@@ -14,7 +14,6 @@ import {
   useMessageFor,
   useRecentClients,
   useRecentFolders,
-  type NavPlace,
   type PageOf,
 } from '@healdan/shell'
 import { Breadcrumbs, Button, DialogButtons, Icon, IconButton, Notice, TextField, type Crumb } from '@healdan/ui'
@@ -151,12 +150,12 @@ function Star({ folder }: { folder: S['FolderView'] }) {
 }
 
 /** The trail from the client and the matter down to the folder shown, each step but the client's opening it */
-function trailOf(folder: S['FolderView']): Crumb<NavPlace>[] {
+function trailOf(folder: S['FolderView']): Crumb<Shown>[] {
   const steps = folder.path.filter((step) => step.kind !== 'store')
-  const crumbs: Crumb<NavPlace>[] = folder.matter ? [{ text: folder.matter.client.name, key: 'client' }] : []
+  const crumbs: Crumb<Shown>[] = folder.matter ? [{ text: folder.matter.client.name, key: 'client' }] : []
   return [
     ...crumbs,
-    ...steps.map((step): Crumb<NavPlace> =>
+    ...steps.map((step): Crumb<Shown> =>
       step.kind === 'matter'
         ? { text: folder.matter?.display ?? step.name, to: { kind: 'matter', id: step.id, name: folder.matter?.display ?? step.name }, key: String(step.id) }
         : { text: step.name, to: { kind: 'folder', id: step.id, name: step.name }, key: String(step.id) },

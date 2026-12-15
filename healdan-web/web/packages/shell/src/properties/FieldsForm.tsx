@@ -26,6 +26,8 @@ export interface FieldsFormProps {
   busy?: boolean
   /** Drawn in a dialog: its buttons are the dialog's, Cancel first and the action last, at the right (`DialogButtons`) */
   inDialog?: boolean
+  /** Submit is off until a value differs from what the form opened with; unset, it is on from the start */
+  submitWhenChanged?: boolean
 }
 
 /**
@@ -36,7 +38,7 @@ export interface FieldsFormProps {
  * property follows its folder again. Submit hands over only what changed, and a number field that isn't a number is an
  * error to fix, not a value to clear.
  */
-export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, onCancel, busy = false, inDialog = false }: FieldsFormProps) {
+export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, onCancel, busy = false, inDialog = false, submitWhenChanged = false }: FieldsFormProps) {
   // What the form opened with: Submit compares with it, not with the live list, which a refetch can change under the form
   // (after a check-out, or on returning to the window) and which would then send a value the person never touched
   const [opened] = useState(fields)
@@ -95,6 +97,7 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
   const classDraft = draft('docclass')
   const byName = new Map(fields.map((field) => [field.name, field]))
   const isBusy = busy || working
+  const unchanged = submitWhenChanged && Object.keys(changes()).length === 0
 
   function readOnly(field: Field, text: string) {
     return (
@@ -158,13 +161,13 @@ export function FieldsForm({ fields, matter, submitLabel, children, onSubmit, on
           <Button isDisabled={isBusy} onPress={onCancel}>
             {t('details.cancel')}
           </Button>
-          <Button type="submit" variant="default" isDisabled={isBusy}>
+          <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>
             {submitLabel}
           </Button>
         </DialogButtons>
       ) : (
         <div className={styles.propertyFormActions}>
-          <Button type="submit" variant="default" isDisabled={isBusy}>
+          <Button type="submit" variant="default" isDisabled={isBusy || unchanged}>
             {submitLabel}
           </Button>
           <Button isDisabled={isBusy} onPress={onCancel}>
