@@ -230,9 +230,8 @@ public class SoapDocumentService extends AbstractService implements DocumentServ
         User user = validateSession(sid);
         DocumentDAO docDao = DocumentDAO.get();
         Document doc = docDao.findById(docId);
-        // Healdan: the document's DELETE, not its folder's (D7), first so a refusal says nothing of the document
-        checkDocumentPermission(Permission.DELETE, user, docId);
         checkUnlocked(user, doc);
+        checkDocumentPermission(Permission.DELETE, user, docId);
         checkPublished(user, doc);
 
         // Create the document history event
