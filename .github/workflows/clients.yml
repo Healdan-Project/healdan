@@ -307,6 +307,10 @@ jobs:
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
     timeout-minutes: 30
+    # A container's steps run under sh (dash) unless told otherwise, and the version check uses bash's [[ =~ ]].
+    defaults:
+      run:
+        shell: bash
     outputs:
       version: ${{ steps.version.outputs.version }}
 
