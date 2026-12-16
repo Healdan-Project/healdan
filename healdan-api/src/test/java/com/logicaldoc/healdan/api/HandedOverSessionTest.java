@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.io.FileUtils;
@@ -28,6 +29,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.matter.Matter;
+import com.logicaldoc.healdan.navigation.MatterEntry;
 import com.logicaldoc.healdan.navigation.MyMatters;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.token.ApiTokens;
@@ -244,5 +246,17 @@ public class HandedOverSessionTest extends ApiTestCase {
 		ApiResponse created = post("/api/v1/folders").webSession(handedOver.http())
 				.json(Map.of("parentId", documents.getId(), "name", "Drafts")).send();
 		assertEquals(created.toString(), 201, created.status());
+	}
+
+	/** The Save page's "+" (#418): the session adds a matter to My Matters, as its device token may */
+	@Test
+	public void testAddsAMatterToMyMatters() throws Exception {
+		HandedOver handedOver = handOver();
+		assertTrue(MyMatters.get().list(boss.getId()).isEmpty());
+
+		ApiResponse added = put("/api/v1/me/matters/" + matter.getFolderId()).webSession(handedOver.http()).send();
+		assertEquals(added.toString(), 204, added.status());
+		assertEquals(List.of(matter.getFolderId()),
+				MyMatters.get().list(boss.getId()).stream().map(MatterEntry::folderId).toList());
 	}
 }

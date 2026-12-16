@@ -62,8 +62,6 @@ export interface PlacesNavBrowse {
   before?: ReactNode
   /** The pane's foot: the User app's Trash */
   foot?: ReactNode
-  /** Beside My Matters' heading: the User app's "+" */
-  myMattersAction?: ReactNode
   /** Wraps a section's list, as the app's right-click menu does; its entries carry their keys through `link` */
   sectionMenu?: (section: MenuSection, children: ReactNode) => ReactNode
   /** A matter's row of My Matters: its ⋯ */
@@ -81,7 +79,7 @@ export interface PlacesNavBrowse {
 }
 
 export interface PlacesNavProps {
-  /** `browse`, the User app's pane; `pick`, its places alone, to choose one: no menus, rename, drag, "+" or Trash */
+  /** `browse`, the User app's pane; `pick`, its places alone, to choose one: no menus, rename, drag or Trash */
   mode: 'browse' | 'pick'
   /** The place shown, which its entry marks as current; My Matters opens to a folder's matter */
   current?: NavPlace
@@ -90,6 +88,8 @@ export interface PlacesNavProps {
   link?: (place: NavPlace, props: NavLinkProps) => ReactElement
   /** Only read in browse mode */
   browse?: PlacesNavBrowse
+  /** Beside My Matters' heading, in either mode: `useAddMatterAction`'s "+", the User app's and the helper's Save page's */
+  myMattersAction?: ReactNode
   /**
    * Read in pick mode only: the pane also draws Checked Out to Me with its count, above the sections, Recent's Documents
    * and the documents among My Favorites (a document's entry opens the folder it is in, naming it as the place's `select`).
@@ -140,6 +140,7 @@ interface Shared {
   browse: PlacesNavBrowse | undefined
   /** Pick mode's documents: Checked Out to Me, Recent's Documents and favourite documents */
   documents: boolean
+  myMattersAction: ReactNode
 }
 
 /** The app's menu around a section's list, in browse mode */
@@ -187,7 +188,7 @@ function RecentMattersSection({ current, entry, browse }: Shared) {
   )
 }
 
-function MyMattersSection({ current, onOpen, browse }: Shared) {
+function MyMattersSection({ current, onOpen, browse, myMattersAction }: Shared) {
   const api = useApi()
   const messageFor = useMessageFor()
   const mine = useMyMatters()
@@ -274,7 +275,7 @@ function MyMattersSection({ current, onOpen, browse }: Shared) {
   })
 
   return (
-    <NavSection title={t('myMatters.title')} action={browse?.myMattersAction}>
+    <NavSection title={t('myMatters.title')} action={myMattersAction}>
       {stateOf(mine, mine.isSuccess && matters.length === 0) ?? (
         <Tree
           aria-label={t('myMatters.tree')}
@@ -373,13 +374,14 @@ function CheckedOutEntry({ current, entry }: Shared) {
  * §5 step 4). `browse` is the User app's pane, its menus, rename, drag and drop, "+", Checked Out to Me and Trash passed
  * in through `browse`; `pick` lists only places to choose from, for the helper's Save page.
  */
-export function PlacesNav({ mode, current, onOpen, link, browse, documents = false }: PlacesNavProps): ReactElement {
+export function PlacesNav({ mode, current, onOpen, link, browse, myMattersAction, documents = false }: PlacesNavProps): ReactElement {
   const shared: Shared = {
     mode,
     current,
     onOpen,
     browse: mode === 'browse' ? browse : undefined,
     documents: mode === 'pick' && documents,
+    myMattersAction,
     entry: (place) =>
       link
         ? (props) => link(place, props)

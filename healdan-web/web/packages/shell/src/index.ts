@@ -36,6 +36,7 @@ export {
   useVersions,
 } from './queries'
 export { useFavorite, type Favorite, type Starred } from './places/favorite'
+export { useAddMatterAction, useMyMattersChange } from './places/myMatters'
 export { PlacesNav, type MenuSection, type NavPlace, type PlacesNavBrowse, type PlacesNavProps, type PlacesRows, type RecentOf } from './places/PlacesNav'
 export { fieldErrors, isLostRequest, isStorageUnreachable, messageFor } from './frame/errors'
 export { FRAME_KEPT, launchDownload } from './download'
