@@ -371,8 +371,9 @@ function CheckedOutEntry({ current, entry }: Shared) {
 
 /**
  * The places an app's left pane lists: Recent, Recent Matters, My Matters as a tree and My Favorites (shared UI audit
- * §5 step 4). `browse` is the User app's pane, its menus, rename, drag and drop, "+", Checked Out to Me and Trash passed
- * in through `browse`; `pick` lists only places to choose from, for the helper's Save page.
+ * §5 step 4). `browse` is the User app's pane, its menus, rename, drag and drop, Checked Out to Me and Trash passed in
+ * through `browse`; `pick` lists only places to choose from, for the helper's pages. `myMattersAction`, the "+", is drawn
+ * beside My Matters' heading in either mode.
  */
 export function PlacesNav({ mode, current, onOpen, link, browse, myMattersAction, documents = false }: PlacesNavProps): ReactElement {
   const shared: Shared = {

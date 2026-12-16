@@ -137,7 +137,9 @@ One window-filling page, no app frame of its own beyond these parts:
 - **Left pane (owner):** `@healdan/ui`'s `NavPane` with the User app's sections in a pick mode: **Recent** (Folders,
   Clients), **Recent Matters**, **My Matters** (each matter opens to its folders, as a tree) and **My Favorites**
   (folders only, as the native window shows). Checked Out to Me, Trash, and Recent's Documents and Emails are left
-  out. No item menus, no drag and drop, no "+" on My Matters. Choosing an entry shows it in the middle.
+  out. No item menus, no drag and drop, no "+" on My Matters. Choosing an entry shows it in the middle. (Changed by
+  #418, 2026-12-16: My Matters has the User app's "+", for the matter of the folder the page saves into, else of the
+  place shown, when it isn't in My Matters; the native window still has none.)
 - **Middle:** the trail (`Breadcrumbs`, kind `path`), the place's name with its favorite star, **New Folder**, and the
   place's contents in a `PlainTable`: Title, Doc #, Version, Edited, as the native window's columns. Folders, matters
   and clients open on a double-click or Enter; a folder is selected on one click. Documents are shown greyed and can't
@@ -166,7 +168,8 @@ The shared UI audit's §5 step 4, done as part of this work, each with its tests
   place queries (`apps/user/src/queries.ts`: My Matters, recent folders, favorites, a folder's listing and form, a
   document and its properties). The User app re-exports what moved, as it did for earlier moves.
 - To `@healdan/shell`: the left pane's sections as `PlacesNav({ mode, link, onOpen, current })`, with `mode` `browse`
-  (the User app's, unchanged in behaviour: its menus, drag targets and "+" stay the app's, passed in) and `pick`. The
+  (the User app's, unchanged in behaviour: its menus, drag targets and "+" stay the app's, passed in) and `pick`
+  (since #418 the "+" is `PlacesNav`'s `myMattersAction` in either mode, `@healdan/shell`'s `useAddMatterAction`). The
   User app's `frame/LeftPane.tsx` becomes a thin caller. The audit's §6.2 asked whether the Move picker was the better
   base for Save: the owner chose the left pane (layout A), so the Move picker stays where it is.
 

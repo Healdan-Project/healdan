@@ -27,9 +27,15 @@ function ownBridge<R>(reader: RequestReader<R>): Bridge<R> {
  * (`given`), else the page's own, which reads the request with `reader`. Esc is Cancel from the first draw, while the
  * page waits for the request too, unless something inside took it first: New Folder's bar, the search box, or a list or
  * menu that Esc closes (React Aria's stop it), and while the page `holds` it: the Properties page's save on its way,
- * which answers `saved` once it's done. The window closing ends the session.
+ * which answers `saved` once it's done. The window closing ends the session. `settled`, when it gives a promise, is a change
+ * still on its way that the answer would cut off (the Save page's My Matters "+"): the answer waits for it.
  */
-export function usePage<R>(reader: RequestReader<R>, given: Bridge<R> | undefined, holds?: RefObject<boolean>): { request: R | undefined; answer: Answer } {
+export function usePage<R>(
+  reader: RequestReader<R>,
+  given: Bridge<R> | undefined,
+  holds?: RefObject<boolean>,
+  settled?: () => Promise<void> | null,
+): { request: R | undefined; answer: Answer } {
   const [helper] = useState(() => given ?? ownBridge(reader))
   const [request, setRequest] = useState<R>()
   const [endSession] = useState(sessionEnder)
@@ -46,10 +52,15 @@ export function usePage<R>(reader: RequestReader<R>, given: Bridge<R> | undefine
   // The page's answer, then the end of its session: the helper goes on with its own token
   const answer = useCallback(
     (message: PageMessage) => {
-      helper.send(message)
-      endSession()
+      const send = () => {
+        helper.send(message)
+        endSession()
+      }
+      const waiting = settled?.()
+      if (waiting) void waiting.then(send)
+      else send()
     },
-    [helper, endSession],
+    [helper, endSession, settled],
   )
 
   useEffect(() => {

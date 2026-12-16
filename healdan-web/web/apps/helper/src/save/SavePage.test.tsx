@@ -417,12 +417,16 @@ describe('Save to Healdan', () => {
     await openDocuments()
     const pane = screen.getByRole('navigation', { name: 'Navigation' })
     const add = await within(pane).findByRole('button', { name: 'Add This Matter to My Matters' })
-    await userEvent.click(add)
+    // Pressed from the keyboard, so the focus is the +'s
+    add.focus()
+    await userEvent.keyboard('{Enter}')
     const tree = await within(pane).findByRole('treegrid', { name: 'My Matters' })
-    expect(within(tree).getByRole('row', { name: /1\.1 – Smoke Matter/ })).toBeTruthy()
+    const matter = within(tree).getByRole('row', { name: /1\.1 – Smoke Matter/ })
     expect(api.callsTo('PUT /v1/me/matters/110')).toHaveLength(1)
     // Once it's there, + has nothing to add, and the window still saves where it did: nothing was sent to the helper
     await waitFor(() => expect(within(pane).queryByRole('button', { name: 'Add This Matter to My Matters' })).toBeNull())
+    // The focus the + held goes to the matter's row, not to the page
+    await waitFor(() => expect(document.activeElement).toBe(matter))
     expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
     expect(within(foot()).getByText('Saves into Documents')).toBeTruthy()
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'save' }))
@@ -433,16 +437,18 @@ describe('Save to Healdan', () => {
     // Recent Folders is no place in a matter, so nothing is offered until a folder in one is chosen
     await row(/Documents/)
     const pane = screen.getByRole('navigation', { name: 'Navigation' })
-    await waitFor(() => expect(within(pane).getAllByText('None yet.').length).toBeGreaterThan(0))
+    // My Matters' own note, so My Matters is known: My Favorites says None yet. too
+    await within(within(pane).getByRole('region', { name: 'My Matters' })).findByText('None yet.')
     expect(within(pane).queryByRole('button', { name: 'Add This Matter to My Matters' })).toBeNull()
     fireEvent.click(await row(/Documents/))
     expect(await within(pane).findByRole('button', { name: 'Add This Matter to My Matters' })).toBeTruthy()
     cleanup()
 
-    // The default My Matters holds the matter already
-    draw()
+    // The default My Matters holds the matter already. Once the tree and the folder shown are known, nothing is offered.
+    draw({}, NOTHING_REQUIRED)
     await openDocuments()
     await within(screen.getByRole('navigation', { name: 'Navigation' })).findByRole('treegrid', { name: 'My Matters' })
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
     expect(screen.queryByRole('button', { name: 'Add This Matter to My Matters' })).toBeNull()
   })
 
@@ -452,9 +458,27 @@ describe('Save to Healdan', () => {
     const { api } = draw({}, { 'GET /v1/matters/mine': page([]), 'PUT /v1/me/matters/*': problem(404, 'not-found') })
     await openDocuments()
     await userEvent.click(await screen.findByRole('button', { name: 'Add This Matter to My Matters' }))
-    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+    // The shared catalogue's words for not-found, as the helper's catalogue has none of its own
+    expect(within(await screen.findByRole('alertdialog')).getByText("Not found, or you can't see it.")).toBeTruthy()
     expect(api.callsTo('PUT /v1/me/matters/110')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Add This Matter to My Matters' })).toBeTruthy()
+  })
+
+  it('answers Save only once a + on its way has come, as the answer ends the session (#418)', async () => {
+    let finish = () => {}
+    const { send } = draw({}, {
+      ...NOTHING_REQUIRED,
+      'GET /v1/matters/mine': page([]),
+      'PUT /v1/me/matters/*': () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))),
+    })
+    await openDocuments()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add This Matter to My Matters' }))
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    fireEvent.click(saveButton())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'save' }))
+    finish()
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'save', folderId: documents.id })))
   })
 
   it('says the helper is no longer signed in once a call answers 401, turns Save off, and still cancels', async () => {

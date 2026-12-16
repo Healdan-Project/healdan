@@ -44,8 +44,8 @@ document goes from the left:
   the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click the matter or a folder in it to go back there. The
   arrows at the top go back, forward and up.
 - **Click a folder in the list** to file into it, or leave nothing selected to file into the folder shown.
-- **+** beside **My Matters** adds the matter you're saving into to your My Matters, when it isn't there yet, so the
-  next document for it is a click away. It's the web page's **+**, and the document isn't saved until you press
+- **+** beside **My Matters** adds the matter you're saving into, or else the matter you're in, to your My Matters,
+  when it isn't there yet, so the next document for it is a click away. It's the web page's **+**, and the document isn't saved until you press
   **Save**.
 - **Save turns on** once you've chosen a folder that can hold documents, inside a matter, and every required
   property has a value. A Store, a matter's top folder and a search folder can't hold documents, as in the web page.

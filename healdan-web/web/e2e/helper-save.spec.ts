@@ -137,8 +137,9 @@ test('adds a matter found by the search to My Matters with the pane\'s +', async
     await handOver(page, api!, token, SAVE_PAGE)
     await expect(page.getByRole('heading', { name: 'New Document Properties' })).toBeVisible()
     const add = pane(page).getByRole('button', { name: 'Add This Matter to My Matters' })
-    // Recent Folders is in no matter: nothing to add
+    // Recent Folders is in no matter: nothing to add, once My Matters (which holds matter 1.1 for the run) is known
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Recent Folders' })).toBeVisible()
+    await expect(pane(page).getByRole('treegrid', { name: 'My Matters' })).toBeVisible()
     await expect(add).toHaveCount(0)
 
     await page.getByRole('searchbox', { name: 'Search' }).fill('Second Matter')

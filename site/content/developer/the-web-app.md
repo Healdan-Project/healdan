@@ -122,7 +122,9 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
   In either mode, `myMattersAction` is drawn beside My Matters' heading. Both callers give it
   `useAddMatterAction(folder)` (`places/myMatters.tsx`, with `useMyMattersChange`), a **+** that adds the folder's
   matter to My Matters when it isn't there yet, and nothing otherwise: the User app's pane for the folder open, the
-  helper's Save page for the folder it saves into, else the folder or matter shown.
+  helper's Save page for the folder it saves into, else the folder or matter shown. Pressed from the keyboard, its
+  focus goes to the matter's row once it's added. The Save page's answers wait for a **+** still on its way
+  (`useMyMattersSettled`), as an answer ends the page's session and the helper closes the window.
 
 ## A Secure Address Only
 

@@ -3,7 +3,7 @@
 
 import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
-import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
+import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useMyMattersSettled, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
 import { saveRequest, type Bridge, type SaveRequest } from '../bridge'
 import { t } from '../strings'
@@ -32,8 +32,10 @@ const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
  */
 export function SavePage({ bridge }: { bridge?: Bridge<SaveRequest> }) {
   // The request, and the one answer, which ends the session (the helper files with its own token); Esc is Cancel from the
-  // first draw, while the page waits for the request or the original too
-  const { request, answer } = usePage(saveRequest, bridge)
+  // first draw, while the page waits for the request or the original too. An answer waits for a My Matters "+" still on
+  // its way, as it ends the session and the helper closes the window (#418)
+  const settled = useMyMattersSettled()
+  const { request, answer } = usePage(saveRequest, bridge, undefined, settled)
 
   if (!request) return waiting
   if (request.docNumber === null) return <SaveWindow request={request} answer={answer} start={RECENT_FOLDERS} />
