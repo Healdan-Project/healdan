@@ -4,8 +4,8 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { components } from '@healdan/api'
-import { PlacesNav, type NavPlace, type PlacesNavBrowse, type PlacesRows } from '@healdan/shell'
-import { folderIcon, Icon, IconButton, ItemContextMenu, Menu, MenuItem, NavEntry, plural, t, toast, type ItemMenu, type NavLinkProps } from '@healdan/ui'
+import { PlacesNav, useAddMatterAction, type NavPlace, type PlacesNavBrowse, type PlacesRows } from '@healdan/shell'
+import { folderIcon, Icon, ItemContextMenu, Menu, MenuItem, NavEntry, plural, t, toast, type ItemMenu, type NavLinkProps } from '@healdan/ui'
 import { favoriteTooltip } from '../actions/favoriteName'
 import { movingFolder, whyNotDelete } from '../actions/folders'
 import { useMyMattersChange } from '../actions/myMatters'
@@ -16,7 +16,7 @@ import { FavoriteMenuItems, FolderChangeItems, folderMenu, MatterMenuItems, Perm
 import { useOrganising } from '../organising/OrganisingProvider'
 import { FolderName } from '../organising/RenameField'
 import { rowsPayload } from '../organising/rows'
-import { idFrom, useCheckouts, useFavorites, useFolder, useMe, useMyMatters, useRecentMatters } from '../queries'
+import { idFrom, useCheckouts, useFavorites, useFolder, useMe, useRecentMatters } from '../queries'
 import { isRecentKind } from '../search/scopes'
 import { FavoriteNameField } from './FavoriteNameField'
 import styles from './LeftPane.module.css'
@@ -99,17 +99,6 @@ function useRecentMattersMenu(): ItemMenu {
       return matter && <MatterMenuItems folderId={matter.folderId} matterId={matter.id} name={matter.display} />
     },
   }
-}
-
-/** My Matters' "+": it adds the open folder's matter, when it's in one that isn't in My Matters yet */
-function useAddMatter(here: S['FolderView'] | undefined): ReactNode {
-  const mine = useMyMatters()
-  const change = useMyMattersChange()
-  const workspace = here?.path.find((step) => step.kind === 'matter')?.id
-  const kept = mine.isSuccess && (mine.data?.items ?? []).some((matter) => matter.folderId === workspace)
-  return workspace !== undefined && mine.isSuccess && !kept ? (
-    <IconButton variant="quiet" size="small" icon="plus" label={t('myMatters.add')} onPress={() => void change('PUT', workspace)} />
-  ) : undefined
 }
 
 /** My Matters' rows of the app's own: their ⋯, a folder's name that becomes a field, and the tree's keys, drag and drop */
@@ -292,13 +281,14 @@ export function LeftPane() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const here = useCurrentFolder(pathname)
   const recentMenu = useRecentMattersMenu()
-  const add = useAddMatter(here)
+  const add = useAddMatterAction(here)
   const tree = useMyMattersTree()
   const favorites = useFavoriteEntries()
   return (
     <PlacesNav
       mode="browse"
       current={placeAt(pathname, here)}
+      myMattersAction={add}
       link={placeLink}
       onOpen={(place) =>
         void (place.kind === 'checkedOut'
@@ -311,7 +301,6 @@ export function LeftPane() {
         // Checked Out to Me stays above the sections, as it isn't one, and the Trash is the pane's foot
         before: <CheckedOutEntry />,
         foot: <TrashEntry />,
-        myMattersAction: add,
         sectionMenu: (section, children) =>
           section === 'favorites' ? (
             favorites.menu(children)

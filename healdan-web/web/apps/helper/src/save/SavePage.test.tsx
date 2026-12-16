@@ -6,11 +6,12 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { components } from '@healdan/api'
 import { createQueryClient, createSignedOut, MessagesProvider, ServicesProvider } from '@healdan/shell'
+import { ToastRegion } from '@healdan/ui'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
 import type { PageMessage, SaveRequest } from '../bridge'
 import { problemLookup } from '../strings'
-import { documents, drafts, fakeApi, folder, form, letter, page, problem, type Routes } from '../test/fakeApi'
+import { documents, drafts, fakeApi, folder, form, letter, page, problem, smokeMatter, type Routes } from '../test/fakeApi'
 import { SavePage } from './SavePage'
 
 type S = components['schemas']
@@ -401,6 +402,83 @@ describe('Save to Healdan', () => {
     expect((screen.getByRole('combobox', { name: /Document Type/ }) as HTMLSelectElement).value).toBe('Correspondence')
     await userEvent.click(saveButton())
     expect(send.mock.calls).toEqual([[{ type: 'save', folderId: documents.id, name: 'Letter to Jane Smith', format: 'odt', properties: { documentType: 'Correspondence' } }]])
+  })
+
+  it('adds the matter it saves into to My Matters with +, and the tree shows it, the window left as it was (#418)', async () => {
+    let mine: S['MatterView'][] = []
+    const { api, send } = draw({}, {
+      ...NOTHING_REQUIRED,
+      'GET /v1/matters/mine': () => page(mine),
+      'PUT /v1/me/matters/*': () => {
+        mine = [smokeMatter]
+        return undefined
+      },
+    })
+    await openDocuments()
+    const pane = screen.getByRole('navigation', { name: 'Navigation' })
+    const add = await within(pane).findByRole('button', { name: 'Add This Matter to My Matters' })
+    // Pressed from the keyboard, so the focus is the +'s
+    add.focus()
+    await userEvent.keyboard('{Enter}')
+    const tree = await within(pane).findByRole('treegrid', { name: 'My Matters' })
+    const matter = within(tree).getByRole('row', { name: /1\.1 – Smoke Matter/ })
+    expect(api.callsTo('PUT /v1/me/matters/110')).toHaveLength(1)
+    // Once it's there, + has nothing to add, and the window still saves where it did: nothing was sent to the helper
+    await waitFor(() => expect(within(pane).queryByRole('button', { name: 'Add This Matter to My Matters' })).toBeNull())
+    // The focus the + held goes to the matter's row, not to the page
+    await waitFor(() => expect(document.activeElement).toBe(matter))
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeTruthy()
+    expect(within(foot()).getByText('Saves into Documents')).toBeTruthy()
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'save' }))
+  })
+
+  it('offers + for the folder chosen in a list, and none outside a matter or for a matter already in My Matters', async () => {
+    draw({}, { 'GET /v1/matters/mine': page([]) })
+    // Recent Folders is no place in a matter, so nothing is offered until a folder in one is chosen
+    await row(/Documents/)
+    const pane = screen.getByRole('navigation', { name: 'Navigation' })
+    // My Matters' own note, so My Matters is known: My Favorites says None yet. too
+    await within(within(pane).getByRole('region', { name: 'My Matters' })).findByText('None yet.')
+    expect(within(pane).queryByRole('button', { name: 'Add This Matter to My Matters' })).toBeNull()
+    fireEvent.click(await row(/Documents/))
+    expect(await within(pane).findByRole('button', { name: 'Add This Matter to My Matters' })).toBeTruthy()
+    cleanup()
+
+    // The default My Matters holds the matter already. Once the tree and the folder shown are known, nothing is offered.
+    draw({}, NOTHING_REQUIRED)
+    await openDocuments()
+    await within(screen.getByRole('navigation', { name: 'Navigation' })).findByRole('treegrid', { name: 'My Matters' })
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'Add This Matter to My Matters' })).toBeNull()
+  })
+
+  it('says a refused + in a toast, and keeps it offered', async () => {
+    // The page's toasts are drawn by App's region, which this test draws beside the page
+    render(<ToastRegion />)
+    const { api } = draw({}, { 'GET /v1/matters/mine': page([]), 'PUT /v1/me/matters/*': problem(404, 'not-found') })
+    await openDocuments()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add This Matter to My Matters' }))
+    // The shared catalogue's words for not-found, as the helper's catalogue has none of its own
+    expect(within(await screen.findByRole('alertdialog')).getByText("Not found, or you can't see it.")).toBeTruthy()
+    expect(api.callsTo('PUT /v1/me/matters/110')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Add This Matter to My Matters' })).toBeTruthy()
+  })
+
+  it('answers Save only once a + on its way has come, as the answer ends the session (#418)', async () => {
+    let finish = () => {}
+    const { send } = draw({}, {
+      ...NOTHING_REQUIRED,
+      'GET /v1/matters/mine': page([]),
+      'PUT /v1/me/matters/*': () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))),
+    })
+    await openDocuments()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add This Matter to My Matters' }))
+    await waitFor(() => expect(saveButton().getAttribute('disabled')).toBeNull())
+    fireEvent.click(saveButton())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'save' }))
+    finish()
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'save', folderId: documents.id })))
   })
 
   it('says the helper is no longer signed in once a call answers 401, turns Save off, and still cancels', async () => {

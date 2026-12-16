@@ -107,17 +107,24 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
   `Tree`. It takes the place shown (`current`, whose matter My Matters opens to), `onOpen` and an optional `link`;
   without one an entry is a button that calls `onOpen`. It has two modes:
   - **`browse`** is the User app's pane. What the app adds comes in through `browse`: Checked Out to Me before the
-    sections and the Trash at the foot, My Matters' **+**, the right-click menus around Recent Matters and My
+    sections and the Trash at the foot, the right-click menus around Recent Matters and My
     Favorites, each tree row's ⋯ and a folder's name that becomes a field, the tree's menu, rename, delete and drag
     and drop, and each favorite's entry. `frame/LeftPane.tsx` is that caller: it turns the address into `current`
     and draws the router's `Link`s.
   - **`pick`** lists only places to choose from: Recent's Folders and Clients, Recent Matters, My Matters and the
-    folders of My Favorites, with no menus, rename, drag and drop, **+**, Checked Out to Me or Trash. With
+    folders of My Favorites, with no menus, rename, drag and drop, Checked Out to Me or Trash. With
     `documents` it also draws **Checked Out to Me**, with its count, above the sections (the place
     `{ kind: 'checkedOut' }`), Recent's **Documents** first in Recent (Emails stays out), and the documents among My
     Favorites, each of which opens the folder it is in, naming itself as the one to select there (the place's
     `select`, its doc #), which the Open page selects once the folder's list has it. The Open page turns `documents` on and the Save page leaves it off, and the User app's
     pane, in `browse`, ignores it.
+
+  In either mode, `myMattersAction` is drawn beside My Matters' heading. Both callers give it
+  `useAddMatterAction(folder)` (`places/myMatters.tsx`, with `useMyMattersChange`), a **+** that adds the folder's
+  matter to My Matters when it isn't there yet, and nothing otherwise: the User app's pane for the folder open, the
+  helper's Save page for the folder it saves into, else the folder or matter shown. Pressed from the keyboard, its
+  focus goes to the matter's row once it's added. The Save page's answers wait for a **+** still on its way
+  (`useMyMattersSettled`), as an answer ends the page's session and the helper closes the window.
 
 ## A Secure Address Only
 
@@ -189,6 +196,7 @@ and Open pages share are in `docs/superpowers/specs/2026-12-13-helper-pages-desi
   `worker-src 'none'` and `frame-ancestors 'none'`.
 - **The Save page** is laid out as the helper's own Save window: the top bar with **Back**, **Forward**, **Up** and the
   search, the left pane's places in `PlacesNav`'s `pick` mode (see [Places and Properties](#places-and-properties)),
+  with My Matters' **+** for the matter it saves into,
   what the place holds in the middle, **New Document Properties** on the right, built from the shell's properties
   parts, and at the foot **Save to Local Computer…**, a line saying why **Save** is off or where it saves, **Cancel**
   and **Save**. **Save** is off until the folder can take documents, its form has loaded, the document has a name the

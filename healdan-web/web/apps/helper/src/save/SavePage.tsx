@@ -3,7 +3,7 @@
 
 import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
-import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useDocument, useFolderForm, useProperties, useSignedOut } from '@healdan/shell'
+import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useMyMattersSettled, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
 import { saveRequest, type Bridge, type SaveRequest } from '../bridge'
 import { t } from '../strings'
@@ -32,8 +32,10 @@ const waiting = <p className={styles.saveNote}>{t('common.loading')}</p>
  */
 export function SavePage({ bridge }: { bridge?: Bridge<SaveRequest> }) {
   // The request, and the one answer, which ends the session (the helper files with its own token); Esc is Cancel from the
-  // first draw, while the page waits for the request or the original too
-  const { request, answer } = usePage(saveRequest, bridge)
+  // first draw, while the page waits for the request or the original too. An answer waits for a My Matters "+" still on
+  // its way, as it ends the session and the helper closes the window (#418)
+  const settled = useMyMattersSettled()
+  const { request, answer } = usePage(saveRequest, bridge, undefined, settled)
 
   if (!request) return waiting
   if (request.docNumber === null) return <SaveWindow request={request} answer={answer} start={RECENT_FOLDERS} />
@@ -99,6 +101,9 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
     signedOut,
   })
   const canSave = why === null && format !== null
+  // My Matters' +, for the matter of the folder it saves into, else of the folder or matter shown, when it isn't in My
+  // Matters yet: more documents for it may follow (#418)
+  const addMatter = useAddMatterAction(target ?? browse.folder)
 
   function edit(field: string, draft: string) {
     setEdits((now) => {
@@ -130,7 +135,7 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
     <div className={styles.savePage}>
       <Toolbar browse={browse} startScope="matters" jump={false} />
       <div className={styles.savePane}>
-        <PlacesNav mode="pick" current={shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown} onOpen={browse.open} />
+        <PlacesNav mode="pick" current={shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown} onOpen={browse.open} myMattersAction={addMatter} />
       </div>
       <main className={styles.saveMiddle}>
         <Contents browse={browse} documents="greyed" columns={COLUMNS} newFolder />

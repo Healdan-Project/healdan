@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { PASSWORD, apiContext, authorized, call, deviceToken, handOver, matterFolders, sessionApi, signIn, tabTo } from './helpers'
+import { PASSWORD, apiContext, authorized, call, deviceToken, handOver, matterFolders, secondMatterFolders, sessionApi, signIn, tabTo } from './helpers'
 import { expectNoViolations } from './axe'
 
 // The helper's Save page at /helper/save (the helper's Save page spec, sections 6, 7.1a, 8.2 and 9), in a browser signed in
@@ -15,8 +15,9 @@ import { expectNoViolations } from './axe'
 // both themes, and File Format, the form's last field, comes above the foot when tabbed to at the window's size. A browser
 // with no session, or with an ordinary web session, gets 401 at the page. Nothing is filed: the page only says where the
 // helper should file.
+// The pane's + adds matter 1.4, found by the search, to My Matters (#418), and the handed-over session may.
 // It leaves the stack as it found it: matter 1.1 goes into webuser's My Matters only if it wasn't there, and comes out
-// again at the end, the run's token is revoked, which closes any session handed over from it, and the web session the
+// again at the end, matter 1.4 is taken out for the + and put back only if it was there, the run's token is revoked, which closes any session handed over from it, and the web session the
 // 401 test signs in is ended. Both browser projects run this file against one stack, each with its own run.
 const RUN = `hsv${Date.now().toString(36)}`
 // The request, as the helper would send it: a name and the formats LibreOffice offers. The comma between the formats is
@@ -123,6 +124,39 @@ test('opens as the helper opens it, files into the folder chosen in My Matters, 
   expect(message).toEqual({ type: 'save', folderId: documentsFolder, name: NAME, format: 'odt', properties: {} })
   // Then the page ends its session: the helper files with its own token
   await expect.poll(async () => (await sessionApi(page, 'GET', '/v1/me')).status).toBe(401)
+})
+
+// #418: saving into a matter that isn't in My Matters, the person adds it from the page, as the User app's + does
+test('adds a matter found by the search to My Matters with the pane\'s +', async ({ page }) => {
+  const second = (await secondMatterFolders(api!, token)).matter
+  const mineHas = async () =>
+    (await call<{ items: { folderId: number }[] }>(api!.get('/api/v1/matters/mine', authorized(token)), 'My Matters')).items.some((one) => one.folderId === second)
+  const hadIt = await mineHas()
+  if (hadIt) await call(api!.delete(`/api/v1/me/matters/${second}`, authorized(token)), 'taking matter 1.4 out of My Matters')
+  try {
+    await handOver(page, api!, token, SAVE_PAGE)
+    await expect(page.getByRole('heading', { name: 'New Document Properties' })).toBeVisible()
+    const add = pane(page).getByRole('button', { name: 'Add This Matter to My Matters' })
+    // Recent Folders is in no matter: nothing to add, once My Matters (which holds matter 1.1 for the run) is known
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Recent Folders' })).toBeVisible()
+    await expect(pane(page).getByRole('treegrid', { name: 'My Matters' })).toBeVisible()
+    await expect(add).toHaveCount(0)
+
+    await page.getByRole('searchbox', { name: 'Search' }).fill('Second Matter')
+    await page.keyboard.press('Enter')
+    await page.getByRole('main').getByRole('row', { name: /Second Matter/ }).dblclick()
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: /Second Matter/ })).toBeVisible()
+    await add.click()
+    const tree = pane(page).getByRole('treegrid', { name: 'My Matters' })
+    await expect(tree.locator(`[data-tree-key="${second}"]`)).toBeVisible()
+    await expect(add).toHaveCount(0)
+    expect(await mineHas(), 'matter 1.4 in My Matters, as the server has it').toBe(true)
+    // Nothing went to the helper: the page is still the person's to save from
+    expect(await sent(page)).toEqual([])
+  } finally {
+    if (!hadIt) await call(api!.delete(`/api/v1/me/matters/${second}`, authorized(token)), 'taking matter 1.4 out of My Matters again')
+    else if (!(await mineHas())) await call(api!.put(`/api/v1/me/matters/${second}`, authorized(token)), 'putting matter 1.4 back in My Matters')
+  }
 })
 
 // As the other apps' pages are checked, in the light theme and the dark one

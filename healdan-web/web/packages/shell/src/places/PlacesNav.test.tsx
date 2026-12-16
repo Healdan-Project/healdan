@@ -111,6 +111,13 @@ describe('PlacesNav', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('in pick mode draws the action given beside My Matters\' heading, as the helper\'s Save page gives its +', async () => {
+    renderNav({ myMattersAction: <button type="button">Add This Matter</button> })
+    const mine = await within(pane()).findByRole('treegrid', { name: 'My Matters' })
+    expect(within(section('My Matters')).getByRole('button', { name: 'Add This Matter' })).toBeTruthy()
+    expect(within(mine).queryByRole('button', { name: 'Add This Matter' })).toBeNull()
+  })
+
   it('in pick mode ignores a browse given to it, whole', async () => {
     const asked: string[] = []
     renderNav({
@@ -118,7 +125,6 @@ describe('PlacesNav', () => {
       browse: {
         before: <p>Before the sections</p>,
         foot: <p>At the foot</p>,
-        myMattersAction: <button type="button">Add This Matter</button>,
         sectionMenu: (section, children) => (
           <div data-section-menu={section}>
             {children}
@@ -139,7 +145,7 @@ describe('PlacesNav', () => {
     const row = await within(tree).findByRole('row', { name: /Email/ })
     await within(section('My Favorites')).findByRole('button', { name: 'Smoke Letters' })
 
-    for (const text of [/Before the sections/, /At the foot/, /Add This Matter/, /Menu for/, /^More for/, /Renamed/, /Own entry/]) expect(within(pane()).queryByText(text)).toBeNull()
+    for (const text of [/Before the sections/, /At the foot/, /Menu for/, /^More for/, /Renamed/, /Own entry/]) expect(within(pane()).queryByText(text)).toBeNull()
     expect(pane().querySelector('[data-section-menu]')).toBeNull()
     fireEvent.contextMenu(row)
     expect(screen.queryByRole('menu')).toBeNull()

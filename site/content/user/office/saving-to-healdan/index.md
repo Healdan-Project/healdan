@@ -22,6 +22,7 @@ so does a Mac when the page can't be reached. It works the same way, apart from 
 
 - **Its places** are **Recent Folders**, **Recent Matters**, **My Matters**, **Clients** and **Favorites**.
   **Clients** lists nothing by itself: it sets the search to Clients, so you can type a client's number or name.
+- **My Matters** has no **+**: add a matter to it in the web page.
 - **`#1234`** and Enter in its search goes to the folder of document 1234, with the document selected.
 - **Client / Matter** is one field, marked "from the matter", with the client's name under the matter. A chip such
   as "from Drafts" beside a property says where its value comes from.
@@ -43,6 +44,9 @@ document goes from the left:
   the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click the matter or a folder in it to go back there. The
   arrows at the top go back, forward and up.
 - **Click a folder in the list** to file into it, or leave nothing selected to file into the folder shown.
+- **+** beside **My Matters** adds the matter you're saving into, or else the matter you're in, to your My Matters,
+  when it isn't there yet, so the next document for it is a click away. It's the web page's **+**, and the document isn't saved until you press
+  **Save**.
 - **Save turns on** once you've chosen a folder that can hold documents, inside a matter, and every required
   property has a value. A Store, a matter's top folder and a search folder can't hold documents, as in the web page.
 
