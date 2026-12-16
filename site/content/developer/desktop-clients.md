@@ -989,7 +989,7 @@ Save page's items), against a test server with HTTPS that has the pages. The Sav
   refused, or the server didn't answer within 5 seconds), then `Save to Healdan window shown`, with no
   `Save page ready` line, and the native window opens.
 - [ ] **Against a server without the handover routes,** one from before the Save page, the native window opens at
-  once, and the log says `Save page not used: the server answered 404`.
+  once, and the log says `Save page not used: the server answered 404 not-found`.
 - [ ] **Against a server built from `master` without the helper app** (`-Dhealdan.web.skip=true`), whose handover
   names no pages: the native window opens at once, and the log says `Save page not used: the server has no Save page`.
   Only a server from before the Open and Properties pages, built without the helper app, still lands the window on a
@@ -1006,8 +1006,8 @@ Save page's items), against a test server with HTTPS that has the pages. The Sav
 - [ ] **No device piles up.** After several saves, no "new device" email has come, and Signed-in Devices lists the
   helper's device once, not a row for each save.
 - [ ] **A token revoked before Save:** revoke the device in Signed-in Devices, then Save to Healdan. The log says
-  `Save page not used: the server answered 401`, the helper asks for the sign-in again, and no page window opens: the
-  rest is the native window's path, as without the page.
+  `Save page not used: the server answered 401 unauthenticated`, the helper asks for the sign-in again, and no page
+  window opens: the rest is the native window's path, as without the page.
 - [ ] **A token revoked while the window is open:** revoke it, then open another folder on the page (or search), as
   the page finds out only when its next call is refused with `401`. It then shows its line saying it's no longer
   signed in, and Cancel still closes the window (`Save to Healdan: cancel`).
@@ -1055,7 +1055,7 @@ document as new, so every check below needs the packaged app:
 **All three pages:**
 
 - [ ] **A server without the handover routes:** the native window opens at once, and the log says
-  `<Page> page not used: the server answered 404`.
+  `<Page> page not used: the server answered 404 not-found`.
 - [ ] **A server with the Save page but not the new pages** (one from between the Save page and these) answers the
   handover without `pages`: Open and Properties open their native windows at once, the log says
   `Open page not used: the server has no Open page` (or Properties'), and Save to Healdan still opens its page.
