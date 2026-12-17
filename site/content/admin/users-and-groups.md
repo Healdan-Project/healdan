@@ -158,8 +158,10 @@ password and a username made of both, as `theirname>yourname`, and what they do 
 it as their own: see the User Guide's
 [Allowed Impersonators](../../user/getting-started/your-profile-and-password/#allowed-impersonators).
 
-**Who Can Sign In as Them** lists who may, by name, each with the username they type. Someone who can't at the moment,
-as their account is disabled or signs in through a provider, says so under their name.
+**Who Can Sign In as Them** lists who may, by name, each with the username they type. Someone who can't at the moment
+says why under their name: their account is disabled, has expired, has to change its password or signs in through a
+provider, or the person's own account is disabled, has expired or has to change its password, as a new one does at its
+first sign-in.
 
 - **Add Someone** finds a person as you type, among the accounts that can sign in. They can then do everything the
   person can. For an administrator the dialog warns that this takes in the Admin app and every document.

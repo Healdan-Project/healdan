@@ -275,6 +275,29 @@ public class EmailMessagesTest extends AbstractHealdanTestCase {
 		return MessageTemplateDAO.get().findByNameAndLanguage(kind.template(), language, Tenant.DEFAULT_ID);
 	}
 
+	/** Each language's text is the one a sender finds for its people: Java calls LogicalDOC's `iw` `he` */
+	@Test
+	public void testASenderFindsTheTextOfEachLanguage() throws Exception {
+		EmailMessageKind kind = EmailMessageKind.RESET_LINK;
+		String offered = config().getProperty("default.lang.iw.gui");
+		config().setProperty("default.lang.iw.gui", "enabled");
+		try {
+			for (EmailMessage.Language language : service().read(kind).languages()) {
+				service().save(kind, language.code(), "Text in " + language.code(), "<b>$url</b>", admin);
+				User person = new User();
+				person.setLanguage(language.code());
+				assertEquals("Text in " + language.code(), inLanguage(kind, person.getLocale().toString()).getSubject());
+				assertEquals("Text in " + language.code(), inLanguage(kind, person.getLanguage()).getSubject());
+			}
+			assertTrue(storedLanguages(service().read(kind)).contains("iw"));
+		} finally {
+			if (offered == null)
+				config().remove("default.lang.iw.gui");
+			else
+				config().setProperty("default.lang.iw.gui", offered);
+		}
+	}
+
 	private static List<String> storedLanguages(EmailMessage message) {
 		return message.languages().stream().filter(EmailMessage.Language::stored).map(EmailMessage.Language::code)
 				.toList();

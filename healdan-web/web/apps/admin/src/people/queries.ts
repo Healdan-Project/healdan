@@ -141,6 +141,8 @@ export function useUserCheckouts(id: number) {
 export function peopleChanged(queryClient: QueryClient, user?: A['User'], also: { devices?: boolean; checkouts?: boolean; matters?: boolean } = {}) {
   if (user !== undefined) queryClient.setQueryData(peopleKeys.user(user.id), user)
   void queryClient.invalidateQueries({ queryKey: peopleKeys.users, predicate: ({ queryKey }) => typeof queryKey[2] === 'object' && queryKey[2] !== null })
+  // Who can sign in as someone says why one can't now, which a change to either account can change
+  void queryClient.invalidateQueries({ queryKey: peopleKeys.users, predicate: ({ queryKey }) => queryKey.at(-1) === 'impersonators' })
   void queryClient.invalidateQueries({ queryKey: adminKey('/v1/admin/find') })
   void queryClient.invalidateQueries({ queryKey: adminKeys.groups })
   if (user !== undefined && also.devices) void queryClient.invalidateQueries({ queryKey: peopleKeys.devices(user.id) })

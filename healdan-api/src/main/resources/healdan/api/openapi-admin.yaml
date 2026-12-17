@@ -4305,8 +4305,9 @@ paths:
         Lets the person `userId` names sign in as the person `id` names, and
         answers `204`. They can then do everything that person can, an
         administrator's work included: the app warns of it first. Someone who
-        may already changes nothing, before the refusals below but the first,
-        and nothing is recorded. Takes no body.
+        may already changes nothing, and nothing is recorded, but a caller
+        whose account is disabled and a person linked to a provider are
+        refused first. Takes no body.
 
         - `404 not-found` as `adminGetUser` answers, for either.
         - `409 refused` first, as `403 admins-only` comes first too, for a
@@ -11605,8 +11606,9 @@ components:
           type: [string, 'null']
           description: |
             Why they can't sign in that way now, as a sentence: their account
-            is disabled, or is linked to a sign-in provider; null when they
-            can
+            is disabled, has expired, must change its password or is linked
+            to a sign-in provider, or the person's own account is disabled,
+            has expired or must change its password; null for none of these
     MatterBrief:
       type: object
       description: A matter named in another object

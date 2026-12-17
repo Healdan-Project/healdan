@@ -86,7 +86,8 @@ export function EmailMessagesView({ messageKey }: { messageKey?: string }) {
 
 /**
  * A message's editor in the language chosen (issue #404), English to begin with, as `english` holds it. Another is read
- * when it's chosen, the one before staying until it has come.
+ * when it's chosen, the one before staying until it has come, held, so nothing typed into it can be lost. The editor is
+ * the same one whatever the language, so its menu keeps the focus.
  */
 function MessageInLanguage({ english }: { english: adminComponents['schemas']['EmailMessage'] }) {
   const [language, setLanguage] = useState(ENGLISH)
@@ -98,7 +99,7 @@ function MessageInLanguage({ english }: { english: adminComponents['schemas']['E
     <>
       {language !== ENGLISH && other.data === undefined && other.isError && <ErrorPanel error={other.error} onRetry={() => void other.refetch()} />}
       {language !== ENGLISH && <StaleNote failed={other.isError && other.data !== undefined} onRetry={() => void other.refetch()} />}
-      <MessageEditor key={shown.language} message={shown} onLanguage={setLanguage} />
+      <MessageEditor message={shown} language={language} unread={other.isError} onLanguage={setLanguage} />
     </>
   )
 }

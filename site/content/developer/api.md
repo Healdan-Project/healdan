@@ -2079,7 +2079,7 @@ The routes:
   `204`; a token that isn't a usable one of theirs is `404`.
 - **`GET /v1/admin/users/{id}/impersonators`** is who may sign in as the person, with their own password, by name, as a
   plain array: `id`, `username`, `name`, `signInAs` (the username they type, `alee>pnair`) and `cannot` (why they can't
-  now, as a sentence, or null). **`PUT …/impersonators/{userId}`** lets someone, and **`DELETE`** stops them and closes
+  now, for a reason in either account, as a sentence, or null). **`PUT …/impersonators/{userId}`** lets someone, and **`DELETE`** stops them and closes
   the sessions they have open as the person; each answers `204`, also when it changes nothing. Adding the person
   themselves, or where either account is linked to a sign-in provider, is `409 refused`.
 - **`GET /v1/admin/users/{id}/checkouts`**, beyond the spec's list, is the documents the person has checked out, the

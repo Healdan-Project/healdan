@@ -72,6 +72,12 @@ public class HibernateMessageTemplateDAO extends HibernatePersistentObjectDAO<Me
         if (CollectionUtils.isNotEmpty(buf))
             return buf.get(0);
 
+        // Healdan: Java gives some languages another code than the one the row is kept by
+        buf = findByWhere(query, Map.of(LANGUAGE, HealdanTemplateLanguages.stored(lang), "name", name, TENANT_ID,
+                tenantId), null, null);
+        if (CollectionUtils.isNotEmpty(buf))
+            return buf.get(0);
+
         buf = findByWhere(query, Map.of(LANGUAGE, "en", "name", name, TENANT_ID, tenantId), null, null);
         if (CollectionUtils.isNotEmpty(buf))
             return buf.get(0);

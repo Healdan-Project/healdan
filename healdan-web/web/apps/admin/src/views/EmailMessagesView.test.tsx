@@ -425,6 +425,56 @@ describe('Settings > Email > Messages', () => {
     await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('heading', { level: 2, name: 'Reset link' })))
   })
 
+  it('holds the text while another language is read, and goes back when it cannot be', async () => {
+    const first = slowAnswer<A['EmailMessage']>()
+    const second = slowAnswer<A['EmailMessage']>()
+    const italian = emailMessage('reset-link', { language: 'it', subject: 'Nuova password', edited: false, stored: true })
+    let asked = 0
+    const { view } = await openMessages('reset-link', {
+      [`GET ${BASE}/reset-link`]: ({ query }: { query?: Record<string, unknown> }) => (query?.language === 'it' ? (++asked === 1 ? first.answered : second.answered) : emailMessage('reset-link')),
+    })
+    const language = () => within(main()).getByRole('combobox', { name: 'Language' }) as HTMLSelectElement
+    language().focus()
+    await userEvent.selectOptions(language(), 'it')
+    expect(language().value).toBe('it')
+    expect(isDisabled(field('Subject'))).toBe(true)
+    expect(isDisabled(button('Send Me a Test'))).toBe(true)
+
+    first.refuse(problem(500, 'server-error'))
+    await waitFor(() => expect(described(language())).toContain("That language's text couldn't be read."))
+    expect(isDisabled(field('Subject'))).toBe(true)
+    await expectNoAxeViolations(view.container)
+
+    await userEvent.selectOptions(language(), 'en')
+    expect(isDisabled(field('Subject'))).toBe(false)
+    await userEvent.selectOptions(language(), 'it')
+    second.answer(italian)
+    await waitFor(() => expect(field('Subject').value).toBe('Nuova password'))
+    expect(isDisabled(field('Subject'))).toBe(false)
+    // The menu is the same one, so the keyboard stays on it
+    expect(document.activeElement).toBe(language())
+  })
+
+  it('goes back to English, and to its heading, once a language the server offers nobody is removed', async () => {
+    const english = { code: 'en', name: 'English', stored: true }
+    let removed = false
+    const languages = () => (removed ? [english] : [english, { code: 'de', name: 'German', stored: true }])
+    await openMessages('reset-link', {
+      [`GET ${BASE}/reset-link`]: ({ query }: { query?: Record<string, unknown> }) => emailMessage('reset-link', query?.language === 'de' ? { language: 'de', subject: 'Alt', edited: false, languages: languages() } : { edited: true, languages: languages() }),
+      [`DELETE ${BASE}/reset-link`]: () => {
+        removed = true
+        return emailMessage('reset-link', { language: 'de', edited: false, stored: false, languages: languages() })
+      },
+    })
+    const language = () => within(main()).getByRole('combobox', { name: 'Language' }) as HTMLSelectElement
+    await userEvent.selectOptions(language(), 'de')
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove German' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(language().value).toBe('en'))
+    await waitFor(() => expect(Array.from(language().options, (one) => one.value)).toEqual(['en']))
+    await waitFor(() => expect(document.activeElement).toBe(within(main()).getByRole('heading', { level: 2, name: 'Reset link' })))
+  })
+
   it('asks before another message is chosen over a change, and before the page is left', async () => {
     const { router } = await openMessages('reset-link')
     await userEvent.type(field('Subject'), '!')

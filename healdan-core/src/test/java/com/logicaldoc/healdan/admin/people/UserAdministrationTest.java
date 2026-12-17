@@ -1640,6 +1640,77 @@ public class UserAdministrationTest extends AbstractHealdanTestCase {
 				service.impersonators(jane.getId(), admin).get(0).cannot());
 	}
 
+	/** The list says why, for each reason CE's sign-in refuses `bob>jane` for, on either account */
+	@Test
+	public void testTheListSaysWhySomeoneCannotSignInNow() throws Exception {
+		User jane = fx.user("jane");
+		User bob = fx.user("bob");
+		assertTrue(service.addImpersonator(jane.getId(), bob.getId(), admin));
+		assertNull(cannot(jane));
+
+		assertCannot(UserAdministration.IMPERSONATOR_MUST_CHANGE, jane, "ld_passwordexpired = 1", bob);
+		assertCannot(UserAdministration.IMPERSONATOR_EXPIRED, jane, "ld_expire = timestamp '2020-01-01 00:00:00'", bob);
+		assertCannot(UserAdministration.IMPERSONATED_MUST_CHANGE, jane, "ld_passwordexpired = 1", jane);
+		assertCannot(UserAdministration.IMPERSONATED_EXPIRED, jane, "ld_expire = timestamp '2020-01-01 00:00:00'",
+				jane);
+		assertCannot(UserAdministration.IMPERSONATED_DISABLED, jane, "ld_enabled = 0", jane);
+		assertNull(cannot(jane));
+	}
+
+	private String cannot(User person) throws PersistenceException {
+		return service.impersonators(person.getId(), admin).get(0).cannot();
+	}
+
+	private void assertCannot(String sentence, User person, String stored, User on) throws Exception {
+		jdbc.update("update ld_user set " + stored + " where ld_id = ?", on.getId());
+		Context.get(SessionFactory.class).getCache().evictAllRegions();
+		assertEquals(sentence, cannot(person));
+		jdbc.update("update ld_user set ld_passwordexpired = 0, ld_expire = null, ld_enabled = 1 where ld_id = ?",
+				on.getId());
+		Context.get(SessionFactory.class).getCache().evictAllRegions();
+	}
+
+	/** A row left on a provider account lets nobody in, so it isn't listed, and doesn't stand for a refusal */
+	@Test
+	public void testAProviderAccountsLeftoverRowIsNotListed() throws Exception {
+		User linked = fx.user("linked");
+		User bob = fx.user("bob");
+		jdbc.update("update ld_user set ld_source = ? where ld_id = ?", UserSource.OIDC.ordinal(), linked.getId());
+		jdbc.update("insert into ld_impersonator(ld_userid, ld_username) values (?, 'bob')", linked.getId());
+		Context.get(SessionFactory.class).getCache().evictAllRegions();
+
+		assertEquals(List.of(), service.impersonators(linked.getId(), admin));
+		assertRefused(UserAdministration.IMPERSONATE_PROVIDER, linked, bob, admin);
+	}
+
+	/** A removal another write overtook unseen is tried again, and never said to be done when it isn't */
+	@Test
+	public void testALostRemovalOfAnImpersonatorIsTriedAgain() throws Exception {
+		User jane = fx.user("jane");
+		User bob = fx.user("bob");
+		assertTrue(service.addImpersonator(jane.getId(), bob.getId(), admin));
+		AtomicInteger tries = new AtomicInteger();
+		UserAdministration.whileLocked = () -> {
+			tries.incrementAndGet();
+			loseTheWrite();
+		};
+		Exception e = assertThrows(Exception.class,
+				() -> service.removeImpersonator(jane.getId(), bob.getId(), admin));
+		assertTrue(e.toString(), e instanceof PersistenceException || UserAdministration.overtaken(e));
+		assertEquals(UserAdministration.CHANGE_TRIES, tries.get());
+		assertEquals(1, service.impersonators(jane.getId(), admin).size());
+
+		tries.set(0);
+		UserAdministration.whileLocked = () -> {
+			if (tries.incrementAndGet() == 1)
+				loseTheWrite();
+		};
+		assertTrue(service.removeImpersonator(jane.getId(), bob.getId(), admin));
+		assertEquals(2, tries.get());
+		assertEquals(List.of(), service.impersonators(jane.getId(), admin));
+		assertEquals(List.of("user.impersonator-added", "user.impersonator-removed"), actions("user"));
+	}
+
 	private void assertRefused(String sentence, User person, User impersonator, User actor) {
 		HealdanRuleException e = assertThrows(HealdanRuleException.class,
 				() -> service.addImpersonator(person.getId(), impersonator.getId(), actor));
