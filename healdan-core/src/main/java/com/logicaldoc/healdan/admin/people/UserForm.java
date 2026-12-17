@@ -160,7 +160,7 @@ public record UserForm(String username, String firstName, String lastName, Strin
 	 * @return the languages a person's screens can be in, as the tenant turns them on
 	 *         ({@code <tenant>.lang.<code>.gui}), by name; English when it turns none on
 	 */
-	static List<UserOptions.Language> languages(long tenantId) {
+	public static List<UserOptions.Language> languages(long tenantId) {
 		String tenant;
 		try {
 			tenant = TenantDAO.get().getTenantName(tenantId);
@@ -178,7 +178,11 @@ public record UserForm(String username, String firstName, String lastName, Strin
 		return languages;
 	}
 
-	private static UserOptions.Language language(String code) {
+	/**
+	 * @param code a language's code, such as {@code it} or {@code pt_BR}
+	 * @return it, with its name in English
+	 */
+	public static UserOptions.Language language(String code) {
 		return new UserOptions.Language(code,
 				StringUtils.capitalize(LocaleUtil.toLocale(code).getDisplayName(Locale.ENGLISH)));
 	}

@@ -89,7 +89,8 @@ every sign-in, with where it came from.
 ## Allowed Impersonators
 
 An allowed impersonator signs in with their own password but acts in your name, such as an assistant working on your
-behalf. They sign in as `theirname>yourname`, and what they do then is done as you. Healdan has no screen that lists
-or sets them: an account given some in LogicalDOC keeps them, and an account that signs in through a provider has
-none. While you couldn't sign in yourself, because your account is disabled or expired, say, or your password has to
+behalf. They sign in as `theirname>yourname`, and what they do then is done as you. Ask your
+administrator to add or remove one: they do it on your
+[page in the Admin app](../../../admin/users-and-groups/#who-can-sign-in-as-them). An account that signs in through a
+provider has none. While you couldn't sign in yourself, because your account is disabled or expired, say, or your password has to
 be changed, nobody can sign in as you either.

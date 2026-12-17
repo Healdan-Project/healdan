@@ -255,10 +255,11 @@ public enum EmailMessageKind {
 	}
 
 	/**
+	 * @param locale the language the message is made in
 	 * @return what the preview gives the message's text: each value's sample by its name, a value with a dot as a map
 	 *         of its properties, and the language
 	 */
-	Map<String, Object> samples() {
+	Map<String, Object> samples(Locale locale) {
 		Map<String, Object> samples = new LinkedHashMap<>();
 		for (Value value : allowed()) {
 			int dot = value.path().indexOf('.');
@@ -273,7 +274,7 @@ public enum EmailMessageKind {
 			if (value.sample() != null)
 				properties.put(value.path().substring(dot + 1), value.sample());
 		}
-		samples.put("locale", Locale.ENGLISH);
+		samples.put("locale", locale);
 		return samples;
 	}
 }

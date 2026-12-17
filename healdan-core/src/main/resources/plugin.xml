@@ -118,6 +118,12 @@
 		<parameter id="class" value="com.logicaldoc.healdan.security.EveryoneUserListener" />
 	</extension>
 
+	<!-- A new account doesn't get a deleted one's leave to sign in as others, which is kept by username (issue 391) -->
+	<extension plugin-id="logicaldoc-core" point-id="UserListener" id="healdanImpersonators">
+		<parameter id="position" value="105" />
+		<parameter id="class" value="com.logicaldoc.healdan.security.ImpersonatorUserListener" />
+	</extension>
+
 	<!-- Device tokens sign in, for the API only, through CE's chain (spec section 5.1) -->
 	<extension plugin-id="logicaldoc-core" point-id="Authentication" id="healdanTokenAuthentication">
 		<parameter id="authenticatorId" value="healdanTokenAuthenticator" />

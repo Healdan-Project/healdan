@@ -546,6 +546,53 @@ describe("A person's page", () => {
     await expectNoAxeViolations(view.container)
   })
 
+  it('lists who can sign in as them, adds someone, and asks before taking one off', async () => {
+    let list: A['Impersonator'][] = [{ id: helenRow.id, username: 'helen', name: 'Helen Ashcombe', signInAs: 'helen>priya', cannot: 'Their account is disabled.' }]
+    const { api, view } = await openPerson(priyaRow.id, {
+      'GET /v1/admin/users/7/impersonators': () => list,
+      'GET /v1/users': { items: [{ id: sallyRow.id, username: sallyRow.username, name: sallyRow.name }], offset: 0, limit: 20, total: 1 },
+      [`PUT /v1/admin/users/7/impersonators/${sallyRow.id}`]: () => {
+        list = [...list, { id: sallyRow.id, username: sallyRow.username, name: sallyRow.name, signInAs: `${sallyRow.username}>priya`, cannot: null }]
+      },
+      [`DELETE /v1/admin/users/7/impersonators/${helenRow.id}`]: () => {
+        list = list.filter((one) => one.id !== helenRow.id)
+      },
+    })
+    const region = within(main()).getByRole('region', { name: 'Who Can Sign In as Them' })
+    const table = await within(region).findByRole('table', { name: 'Who Can Sign In as Priya Nair' })
+    expect(within(table).getAllByRole('row')[1]!.textContent).toBe("Helen AshcombeCan't at the moment. Their account is disabled.helen>priyaRemove")
+    await expectNoAxeViolations(view.container)
+
+    await userEvent.click(within(region).getByRole('button', { name: 'Add Someone' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Let Someone Sign In as Priya Nair' })
+    expect(dialog.textContent).not.toContain('is an administrator')
+    await userEvent.type(within(dialog).getByRole('combobox', { name: /Person/ }), 'sal')
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(sallyRow.name) }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    expect(await within(region).findByText(`${sallyRow.username}>priya`)).toBeTruthy()
+
+    await userEvent.click(within(region).getByRole('button', { name: 'Remove Helen Ashcombe' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Stop Helen Ashcombe Signing In as Priya Nair?' })
+    expect(question.textContent).toContain('Anything they have open as Priya Nair closes.')
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(within(region).queryByText('helen>priya')).toBeNull())
+    expect(api.callsTo(`DELETE /v1/admin/users/7/impersonators/${helenRow.id}`)).toHaveLength(1)
+    await waitFor(() => expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'Who Can Sign In as Them' })))
+  })
+
+  it('warns before someone is let sign in as an administrator, and offers nobody for a provider account', async () => {
+    const first = await openPerson(adminRow.id)
+    await userEvent.click(await within(main()).findByRole('button', { name: 'Add Someone' }))
+    const dialog = await screen.findByRole('dialog', { name: /Let Someone Sign In as/ })
+    expect(dialog.textContent).toContain('is an administrator. Whoever you add can use the Admin app and read every document')
+    first.view.unmount()
+
+    const { api } = await openPerson(helenRow.id)
+    expect(within(main()).getByRole('region', { name: 'Who Can Sign In as Them' }).textContent).toContain('so nobody else can sign in as them.')
+    expect(within(main()).queryByRole('button', { name: 'Add Someone' })).toBeNull()
+    expect(api.callsTo('GET /v1/admin/users/5/impersonators')).toHaveLength(0)
+  })
+
   it('asks before signing out one of their devices', async () => {
     const { api } = await openPerson(helenRow.id, { 'DELETE /v1/admin/users/5/devices/501': undefined })
     const devices = await within(main()).findByRole('table', { name: 'Signed-In Devices of Helen Ashcombe' })

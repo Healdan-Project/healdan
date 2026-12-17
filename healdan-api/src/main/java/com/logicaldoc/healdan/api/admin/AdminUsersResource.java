@@ -33,6 +33,7 @@ import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.Paging;
 import com.logicaldoc.healdan.api.admin.PeopleView.CreatedUser;
+import com.logicaldoc.healdan.api.admin.PeopleView.Impersonator;
 import com.logicaldoc.healdan.api.admin.PeopleView.SignedOutView;
 import com.logicaldoc.healdan.api.admin.PeopleView.TemporaryPassword;
 import com.logicaldoc.healdan.api.admin.PeopleView.UserCheckout;
@@ -445,6 +446,55 @@ public class AdminUsersResource {
 		User actor = caller();
 		if (!run("Can't revoke a device of user #" + id, () -> service().revokeDevice(id, tokenId, actor)))
 			throw ApiProblem.notFound("That device isn't signed in as this person.");
+		return Response.noContent().build();
+	}
+
+	/**
+	 * @param id a person
+	 * @return who may sign in as them, by name
+	 */
+	@GET
+	@Path("{id: [0-9]+}/impersonators")
+	public List<Impersonator> impersonators(@PathParam("id") long id) {
+		checkPerson(id);
+		return run("Can't read who may sign in as user #" + id, () -> service().impersonators(id, caller())).stream()
+				.map(Impersonator::of).toList();
+	}
+
+	/**
+	 * Lets someone sign in as the person; someone who may already changes nothing.
+	 *
+	 * @param id a person
+	 * @param userId who may sign in as them
+	 * @return {@code 204}
+	 */
+	@PUT
+	@Path("{id: [0-9]+}/impersonators/{userId: [0-9]+}")
+	public Response addImpersonator(@PathParam("id") long id, @PathParam("userId") long userId) {
+		checkPerson(id);
+		checkPerson(userId);
+		User actor = caller();
+		run("Can't let user #" + userId + " sign in as user #" + id,
+				() -> service().addImpersonator(id, userId, actor));
+		return Response.noContent().build();
+	}
+
+	/**
+	 * Stops someone signing in as the person, and closes the sessions they have open as them; someone who may not
+	 * already changes nothing.
+	 *
+	 * @param id a person
+	 * @param userId who may no longer sign in as them
+	 * @return {@code 204}
+	 */
+	@DELETE
+	@Path("{id: [0-9]+}/impersonators/{userId: [0-9]+}")
+	public Response removeImpersonator(@PathParam("id") long id, @PathParam("userId") long userId) {
+		checkPerson(id);
+		checkPerson(userId);
+		User actor = caller();
+		run("Can't stop user #" + userId + " signing in as user #" + id,
+				() -> service().removeImpersonator(id, userId, actor));
 		return Response.noContent().build();
 	}
 

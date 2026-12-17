@@ -4,11 +4,14 @@
 package com.logicaldoc.healdan.admin.messages;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -33,10 +36,12 @@ import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.admin.messages.EmailMessage.Preview;
 import com.logicaldoc.healdan.admin.messages.EmailMessage.Summary;
+import com.logicaldoc.healdan.admin.people.UserForm;
 import com.logicaldoc.healdan.admin.settings.EmailSettingsService;
 import com.logicaldoc.healdan.admin.settings.TestEmailResult;
 import com.logicaldoc.healdan.signin.OutgoingEmail;
 import com.logicaldoc.healdan.util.Transactions;
+import com.logicaldoc.util.LocaleUtil;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -47,8 +52,11 @@ import com.logicaldoc.util.spring.Context;
  * Text is kept, previewed or sent only once {@link MessageText} has passed it and a message was made from it with the
  * message's sample values, so nothing typed here reaches LogicalDOC's automation tools. A row whose text was written
  * elsewhere (the Classic Interface) and doesn't pass is shown as it is, with why and no preview; LogicalDOC still
- * sends from it until it is saved or restored here. Rows of the template in other languages, which only the Classic
- * Interface writes, aren't read or changed: a message names them ({@code otherLanguages}), as their people get them.
+ * sends from it until it is saved or restored here.
+ * <p>
+ * A message can also have text in other languages (issue #404), each in a row of its own, which a sender takes first
+ * for a person of that language: each is read, saved, previewed and tested as the English one, and removed where the
+ * English one is restored, as no message ships with any.
  * <p>
  * A save and a restore are recorded in the Settings area ({@link #CHANGED}, {@link #RESTORED}), aimed at the message
  * by its title, with the subject and the body before and after. A preview and a test aren't recorded.
@@ -61,6 +69,8 @@ public class EmailMessages {
 
 	static final String RESTORED = "email-message.restored";
 
+	static final String LANGUAGE_REMOVED = "email-message.language-removed";
+
 	/** The record's target kind; the target's name is the message's title */
 	static final String TARGET_KIND = "email-message";
 
@@ -72,7 +82,7 @@ public class EmailMessages {
 	static final String NOT_MADE = "Healdan couldn't make a message from this text.";
 
 	/** The language of the row the page keeps, which every sender falls back to */
-	private static final String LANGUAGE = "en";
+	public static final String LANGUAGE = "en";
 
 	private static final Logger log = LoggerFactory.getLogger(EmailMessages.class);
 
@@ -112,63 +122,101 @@ public class EmailMessages {
 		List<Summary> messages = new ArrayList<>();
 		for (EmailMessageKind kind : EmailMessageKind.values())
 			messages.add(new Summary(kind.key(), kind.title(), kind.sentWhen(),
-					!stored(kind).same(shipped(kind))));
+					!stored(kind, LANGUAGE).same(shipped(kind)) || rows(kind).size() > 1));
 		return messages;
 	}
 
 	/**
 	 * @param kind the message
-	 * @return the message as stored, with its preview, or with why Healdan wouldn't keep its text
+	 * @return the message's English text as stored
 	 * @throws PersistenceException error at data layer
 	 */
 	public EmailMessage read(EmailMessageKind kind) throws PersistenceException {
+		return read(kind, LANGUAGE);
+	}
+
+	/**
+	 * @param kind the message
+	 * @param language one of the message's languages ({@link #hasLanguage})
+	 * @return the message's text in it as stored, with its preview, or with why Healdan wouldn't keep its text; the
+	 *         English text when it has none in that language
+	 * @throws PersistenceException error at data layer
+	 */
+	public EmailMessage read(EmailMessageKind kind, String language) throws PersistenceException {
 		Objects.requireNonNull(kind, "kind");
-		Text text = stored(kind);
+		List<EmailMessage.Language> languages = languages(kind);
+		boolean english = LANGUAGE.equals(language);
+		boolean stored = row(kind, language) != null;
+		Text text = stored(kind, stored ? language : LANGUAGE);
 		List<String> subjectProblems = new ArrayList<>(subjectProblems(kind, text.subject()));
 		List<String> bodyProblems = new ArrayList<>(MessageText.problems(text.body(), kind.paths()));
 		Preview preview = null;
 		if (subjectProblems.isEmpty() && bodyProblems.isEmpty())
 			try {
-				preview = make(kind, text);
+				preview = make(kind, language, text);
 			} catch (FieldRefusal e) {
 				for (FieldRefusal.Field field : e.fields())
 					(SUBJECT.equals(field.name()) ? subjectProblems : bodyProblems).add(field.message());
 			}
 		return new EmailMessage(kind.key(), kind.title(), kind.sentWhen(), text.subject(), text.body(),
-				!text.same(shipped(kind)),
+				english && !text.same(shipped(kind)),
 				kind.allowed().stream().map(value -> new EmailMessage.Value(value.insert(), value.description()))
 						.toList(),
-				preview, List.copyOf(subjectProblems), List.copyOf(bodyProblems), otherLanguages(kind));
+				preview, List.copyOf(subjectProblems), List.copyOf(bodyProblems), language, stored, languages);
 	}
 
 	/**
-	 * @return the languages, other than English, the message's template has a row in, in order: every sender takes
-	 *         the row in the recipient's language before the English one, so those people don't get this text
+	 * @param kind a message
+	 * @param language a language's code
+	 * @return whether the message can have text in it: English, a language the server offers people, or one the message
+	 *         has text in already, though it's offered no more
+	 * @throws PersistenceException error at data layer
 	 */
-	private static List<String> otherLanguages(EmailMessageKind kind) throws PersistenceException {
-		return MessageTemplateDAO.get().findByName(kind.template(), Tenant.DEFAULT_ID).stream()
-				.map(MessageTemplate::getLanguage).filter(language -> language != null && !LANGUAGE.equals(language))
-				.distinct().sorted().toList();
+	public boolean hasLanguage(EmailMessageKind kind, String language) throws PersistenceException {
+		return languages(kind).stream().anyMatch(one -> one.code().equals(language));
+	}
+
+	private static List<EmailMessage.Language> languages(EmailMessageKind kind) throws PersistenceException {
+		Set<String> stored = new HashSet<>();
+		for (MessageTemplate row : rows(kind))
+			stored.add(row.getLanguage());
+		Set<String> codes = new HashSet<>(stored);
+		UserForm.languages(Tenant.DEFAULT_ID).forEach(one -> codes.add(one.code()));
+		codes.add(LANGUAGE);
+		return codes.stream()
+				.map(code -> new EmailMessage.Language(code, UserForm.language(code).name(), stored.contains(code)))
+				.sorted(Comparator.comparing((EmailMessage.Language one) -> !LANGUAGE.equals(one.code()))
+						.thenComparing(EmailMessage.Language::name).thenComparing(EmailMessage.Language::code))
+				.toList();
 	}
 
 	/**
 	 * Makes a message from text that isn't stored, with the message's sample values.
 	 *
 	 * @param kind the message
+	 * @param language the language LogicalDOC's phrases and dates come out in
 	 * @param subject the subject's text
 	 * @param body the body's text
 	 * @return the message made
 	 * @throws FieldRefusal for text Healdan wouldn't keep ({@code subject}, {@code body}), as {@link #save} refuses it
 	 */
-	public Preview preview(EmailMessageKind kind, String subject, String body) throws FieldRefusal {
+	public Preview preview(EmailMessageKind kind, String language, String subject, String body)
+			throws FieldRefusal {
 		Objects.requireNonNull(kind, "kind");
-		return make(kind, checked(kind, subject, body));
+		return make(kind, language, checked(kind, subject, body));
+	}
+
+	/** {@link #preview(EmailMessageKind, String, String, String)} of the English text */
+	public Preview preview(EmailMessageKind kind, String subject, String body) throws FieldRefusal {
+		return preview(kind, LANGUAGE, subject, body);
 	}
 
 	/**
-	 * Keeps a message's text. Text equal to the stored one changes and records nothing.
+	 * Keeps a message's text in a language, which is the first it has there when it had none. Text equal to the stored
+	 * one changes and records nothing.
 	 *
 	 * @param kind the message
+	 * @param language one of the message's languages ({@link #hasLanguage})
 	 * @param subject the subject's text, stripped first: one line, {@link EmailMessageKind#MAX_SUBJECT} characters
 	 *        at most
 	 * @param body the body's text, HTML, its line ends made {@code \n}: {@link EmailMessageKind#MAX_BODY} characters
@@ -180,14 +228,57 @@ public class EmailMessages {
 	 *         nothing is changed
 	 * @throws PersistenceException error at data layer
 	 */
-	public EmailMessage save(EmailMessageKind kind, String subject, String body, User actor)
+	public EmailMessage save(EmailMessageKind kind, String language, String subject, String body, User actor)
 			throws PersistenceException {
 		Objects.requireNonNull(kind, "kind");
 		Objects.requireNonNull(actor, "actor");
 		Text wanted = checked(kind, subject, body);
-		make(kind, wanted);
-		keep(kind, wanted, CHANGED, actor);
-		return read(kind);
+		make(kind, language, wanted);
+		keep(kind, language, wanted, CHANGED, actor);
+		return read(kind, language);
+	}
+
+	/** {@link #save(EmailMessageKind, String, String, String, User)} of the English text */
+	public EmailMessage save(EmailMessageKind kind, String subject, String body, User actor)
+			throws PersistenceException {
+		return save(kind, LANGUAGE, subject, body, actor);
+	}
+
+	/**
+	 * Removes a message's text in a language other than English, so its people are sent the English text. A message
+	 * with none in it changes and records nothing.
+	 *
+	 * @param kind the message
+	 * @param language the language
+	 * @param actor who removes it
+	 * @return the message in that language, as it would be started again: the English text
+	 * @throws IllegalArgumentException for English, which every other language falls back to
+	 * @throws PersistenceException error at data layer
+	 */
+	public EmailMessage remove(EmailMessageKind kind, String language, User actor) throws PersistenceException {
+		Objects.requireNonNull(kind, "kind");
+		Objects.requireNonNull(actor, "actor");
+		if (LANGUAGE.equals(language))
+			throw new IllegalArgumentException("The English text can't be removed");
+		synchronized (lock) {
+			MessageTemplate row = row(kind, language);
+			if (row != null) {
+				Text before = stored(kind, language);
+				Map<String, Change> changes = new LinkedHashMap<>();
+				changes.put(SUBJECT, new Change(before.subject(), null));
+				changes.put(BODY, new Change(before.body(), null));
+				AdminEvent event = new AdminEvent(AdminArea.SETTINGS, LANGUAGE_REMOVED, TARGET_KIND, null,
+						name(kind, language), changes);
+				Transactions.run(transactions, () -> {
+					MessageTemplateDAO.get().delete(row.getId());
+					events.record(event, actor);
+					return null;
+				});
+				if (row(kind, language) != null)
+					throw new PersistenceException("The text wasn't removed. Try again.");
+			}
+		}
+		return read(kind, language);
 	}
 
 	/**
@@ -202,7 +293,7 @@ public class EmailMessages {
 	public EmailMessage restore(EmailMessageKind kind, User actor) throws PersistenceException {
 		Objects.requireNonNull(kind, "kind");
 		Objects.requireNonNull(actor, "actor");
-		keep(kind, shipped(kind), RESTORED, actor);
+		keep(kind, LANGUAGE, shipped(kind), RESTORED, actor);
 		return read(kind);
 	}
 
@@ -213,6 +304,7 @@ public class EmailMessages {
 	 * recorded.
 	 *
 	 * @param kind the message
+	 * @param language the language LogicalDOC's phrases and dates come out in
 	 * @param subject the subject's text
 	 * @param body the body's text
 	 * @param actor the administrator, with the email address as stored now
@@ -222,35 +314,44 @@ public class EmailMessages {
 	 *         ({@link com.logicaldoc.healdan.admin.settings.EmailNotSetUp}) or the administrator has no email address;
 	 *         nothing is sent
 	 */
-	public TestEmailResult test(EmailMessageKind kind, String subject, String body, User actor)
+	public TestEmailResult test(EmailMessageKind kind, String language, String subject, String body, User actor)
 			throws HealdanRuleException {
 		Objects.requireNonNull(kind, "kind");
 		Objects.requireNonNull(actor, "actor");
-		Preview made = make(kind, checked(kind, subject, body));
+		Preview made = make(kind, language, checked(kind, subject, body));
 		return EmailSettingsService.get().test(actor,
 				() -> OutgoingEmail.sendHtml(actor, made.subject(), made.html()));
 	}
 
+	/** {@link #test(EmailMessageKind, String, String, String, User)} of the English text */
+	public TestEmailResult test(EmailMessageKind kind, String subject, String body, User actor)
+			throws HealdanRuleException {
+		return test(kind, LANGUAGE, subject, body, actor);
+	}
+
 	/** Stores the text unless it is the stored one, and records it, in one transaction */
-	private void keep(EmailMessageKind kind, Text wanted, String action, User actor) throws PersistenceException {
+	private void keep(EmailMessageKind kind, String language, Text wanted, String action, User actor)
+			throws PersistenceException {
 		synchronized (lock) {
-			Text before = stored(kind);
-			if (before.same(wanted))
+			boolean added = !LANGUAGE.equals(language) && row(kind, language) == null;
+			Text before = stored(kind, language);
+			if (!added && before.same(wanted))
 				return;
 			Map<String, Change> changes = new LinkedHashMap<>();
 			if (!before.subject().equals(wanted.subject()))
-				changes.put(SUBJECT, new Change(before.subject(), wanted.subject()));
+				changes.put(SUBJECT, new Change(added ? null : before.subject(), wanted.subject()));
 			if (!before.body().equals(wanted.body()))
-				changes.put(BODY, new Change(before.body(), wanted.body()));
-			AdminEvent event = new AdminEvent(AdminArea.SETTINGS, action, TARGET_KIND, null, kind.title(), changes);
+				changes.put(BODY, new Change(added ? null : before.body(), wanted.body()));
+			AdminEvent event = new AdminEvent(AdminArea.SETTINGS, action, TARGET_KIND, null,
+					name(kind, language), changes);
 			Transactions.run(transactions, () -> {
 				MessageTemplateDAO dao = MessageTemplateDAO.get();
-				MessageTemplate row = row(kind);
+				MessageTemplate row = row(kind, language);
 				if (row == null) {
 					row = new MessageTemplate();
 					row.setTenantId(Tenant.DEFAULT_ID);
 					row.setName(kind.template());
-					row.setLanguage(LANGUAGE);
+					row.setLanguage(language);
 					row.setType(MessageTemplate.Type.SYSTEM);
 				}
 				row.setSubject(wanted.subject());
@@ -260,7 +361,7 @@ public class EmailMessages {
 				return null;
 			});
 			// LogicalDOC's DAO swallows a failed flush, and the transaction then rolls back at its commit, unseen
-			if (!stored(kind).same(wanted)) {
+			if (!stored(kind, language).same(wanted)) {
 				log.warn("The email message {} wasn't stored", kind.key());
 				throw new PersistenceException("The message wasn't saved. Try again.");
 			}
@@ -310,18 +411,18 @@ public class EmailMessages {
 	 * @return the message made from text {@link MessageText} has passed, with the message's sample values
 	 * @throws FieldRefusal for the field no message could be made from ({@code invalid})
 	 */
-	private static Preview make(EmailMessageKind kind, Text text) throws FieldRefusal {
+	private static Preview make(EmailMessageKind kind, String language, Text text) throws FieldRefusal {
 		// Both, so a refusal names every field no message could be made from
 		List<FieldRefusal.Field> refused = new ArrayList<>();
 		String subject = null;
 		String body = null;
 		try {
-			subject = evaluate(kind, SUBJECT, text.subject());
+			subject = evaluate(kind, language, SUBJECT, text.subject());
 		} catch (FieldRefusal e) {
 			refused.addAll(e.fields());
 		}
 		try {
-			body = evaluate(kind, BODY, text.body());
+			body = evaluate(kind, language, BODY, text.body());
 		} catch (FieldRefusal e) {
 			refused.addAll(e.fields());
 		}
@@ -330,9 +431,11 @@ public class EmailMessages {
 		return new Preview(subject, body);
 	}
 
-	private static String evaluate(EmailMessageKind kind, String field, String text) throws FieldRefusal {
+	private static String evaluate(EmailMessageKind kind, String language, String field, String text)
+			throws FieldRefusal {
 		try {
-			return new Automation(kind.template(), Locale.ENGLISH, Tenant.DEFAULT_ID).evaluate(text, kind.samples());
+			Locale locale = LocaleUtil.toLocale(language);
+			return new Automation(kind.template(), locale, Tenant.DEFAULT_ID).evaluate(text, kind.samples(locale));
 		} catch (AutomationException | RuntimeException e) {
 			// The class only: the exception quotes the text
 			log.info("No message could be made from the {} of the email message {} ({})", field, kind.key(),
@@ -345,18 +448,30 @@ public class EmailMessages {
 		return new Text(kind.defaultSubject(), lines(kind.defaultBody()));
 	}
 
-	private static Text stored(EmailMessageKind kind) throws PersistenceException {
-		MessageTemplate row = row(kind);
+	private static Text stored(EmailMessageKind kind, String language) throws PersistenceException {
+		MessageTemplate row = row(kind, language);
 		return row == null ? new Text("", "")
 				: new Text(StringUtils.defaultString(row.getSubject()), lines(StringUtils.defaultString(row.getBody())));
 	}
 
-	/** @return the default tenant's English row of the message's template, null for none */
-	private static MessageTemplate row(EmailMessageKind kind) throws PersistenceException {
-		for (MessageTemplate row : MessageTemplateDAO.get().findByName(kind.template(), Tenant.DEFAULT_ID))
-			if (LANGUAGE.equals(row.getLanguage()))
+	/** @return the message's name in a record: its title, with the language when it isn't English */
+	private static String name(EmailMessageKind kind, String language) {
+		return LANGUAGE.equals(language) ? kind.title()
+				: "%s (%s)".formatted(kind.title(), UserForm.language(language).name());
+	}
+
+	/** @return the default tenant's row of the message's template in the language, null for none */
+	private static MessageTemplate row(EmailMessageKind kind, String language) throws PersistenceException {
+		for (MessageTemplate row : rows(kind))
+			if (row.getLanguage().equals(language))
 				return row;
 		return null;
+	}
+
+	/** @return the default tenant's rows of the message's template, one a language */
+	private static List<MessageTemplate> rows(EmailMessageKind kind) throws PersistenceException {
+		return MessageTemplateDAO.get().findByName(kind.template(), Tenant.DEFAULT_ID).stream()
+				.filter(row -> StringUtils.isNotBlank(row.getLanguage())).toList();
 	}
 
 	/** @return the text with every line end a {@code \n}: LogicalDOC's script stores its own with {@code \r\n} */

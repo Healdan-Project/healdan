@@ -1996,7 +1996,8 @@ is.
 - **Each change is recorded** in the People area, inside its transaction, or straight after it for one with steps
   after its commit: `user.created`, `user.changed`, `user.disabled`, `user.enabled`, `user.password-reset` (`password`
   as a secret, with no value, and `emailed`), `user.signed-out` (the counts), `user.block-cleared`,
-  `user.groups-changed`, `user.device-revoked` (the device's name), `group.created`, `group.changed`,
+  `user.groups-changed`, `user.device-revoked` (the device's name), `user.impersonator-added` and
+  `user.impersonator-removed` (who, named as below), `group.created`, `group.changed`,
   `group.deleted`, `group.member-added` and `group.member-removed`, a person named as `Ann Lee (alee)`.
 
 The routes:
@@ -2076,6 +2077,11 @@ The routes:
   `name`, `device` (the computer's id, or null), `provider` (null for a password sign-in), `created`, `lastUsed` and
   `expires`, never a token or its hash. **`DELETE /v1/admin/users/{id}/devices/{tokenId}`** revokes one and answers
   `204`; a token that isn't a usable one of theirs is `404`.
+- **`GET /v1/admin/users/{id}/impersonators`** is who may sign in as the person, with their own password, by name, as a
+  plain array: `id`, `username`, `name`, `signInAs` (the username they type, `alee>pnair`) and `cannot` (why they can't
+  now, for a reason in either account, as a sentence, or null). **`PUT …/impersonators/{userId}`** lets someone, and **`DELETE`** stops them and closes
+  the sessions they have open as the person; each answers `204`, also when it changes nothing. Adding the person
+  themselves, or where either account is linked to a sign-in provider, is `409 refused`.
 - **`GET /v1/admin/users/{id}/checkouts`**, beyond the spec's list, is the documents the person has checked out, the
   latest check-out first, as a plain array, as `GET /v1/me/checkouts` reads one's own: `docNumber`, `fileVersion` (the
   file version, as `DocumentView` names it), `title`, `matter` (`{ "id", "number", "name" }`, or null), `since`,
@@ -2287,8 +2293,12 @@ The routes:
     answers as `POST /v1/admin/settings/email/test` does, sharing its one test in flight. No copy of it is kept.
   - Text written elsewhere, before Healdan had this page, that Healdan wouldn't keep is answered as it is, with
     `subjectProblems` and `bodyProblems` and a null `preview`; LogicalDOC sends from it until it's saved or restored
-    here. `otherLanguages` names the other languages the template has text in, which their people are sent in place of
-    this text and these routes don't read or change.
+    here.
+  - **Languages.** `GET`, `PUT`, `preview` and `test` take `language` in the query, one of the message's `languages`
+    (`{ "code", "name", "stored" }`: those the server offers people, and any it has text in); without it they're the
+    English text, which everyone whose language has none is sent. Any other is `400`. For one with no text, `stored` is
+    false and the text is the English one. **`DELETE …/messages/{key}?language=it`** removes a language's text, never
+    English's (`email-message.language-removed`).
 - **`GET`, `PUT /v1/admin/settings/indexing`** is Indexing (`IndexingSettings`): `includes` and `excludes`, the
   patterns of the file names whose text is read and never read, each list joined by `, ` (empty `includes` for every
   file; LogicalDOC's Indexer sets a file `excludes` names to Skip at its next run, and a reindex or Try Again that

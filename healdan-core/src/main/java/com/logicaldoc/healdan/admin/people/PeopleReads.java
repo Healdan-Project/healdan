@@ -458,6 +458,18 @@ final class PeopleReads {
 	}
 
 	/**
+	 * @param username who signs in
+	 * @param userId the account signed in as
+	 * @return whether the stored list lets them, as committed now
+	 */
+	boolean mayImpersonate(String username, long userId) {
+		Integer count = jdbc.queryForObject(
+				"select count(*) from ld_impersonator where ld_userid = :id and ld_username = :username",
+				new MapSqlParameterSource("id", userId).addValue("username", username), Integer.class);
+		return count != null && count > 0;
+	}
+
+	/**
 	 * @param userId an account
 	 * @return whether LogicalDOC's delete has marked it deleted, read past the second-level cache
 	 */

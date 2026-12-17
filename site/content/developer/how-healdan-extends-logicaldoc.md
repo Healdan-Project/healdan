@@ -796,7 +796,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
   - **Recording.** Each change is in the administration record, in the People area, a person named as
     `Ann Lee (alee)` (`PersonNames.recorded`) and a group by its name: `user.created` (every field set, the groups by
     name, and `password` as a secret), `user.changed`, `user.disabled`, `user.enabled`, `user.groups-changed` (the
-    groups before and after, by name), `user.block-cleared`, `group.created`, `group.changed`, `group.deleted`,
+    groups before and after, by name), `user.impersonator-added`, `user.impersonator-removed`, `user.block-cleared`, `group.created`, `group.changed`, `group.deleted`,
     `group.member-added` and `group.member-removed` inside the change's transaction, and `user.password-reset`
     (`password` as a secret, and `emailed`), `user.signed-out` (the sessions and devices) and `user.device-revoked`
     (the device's name) straight after it, with `recordAfter`: a reset's record says whether the email went, which is

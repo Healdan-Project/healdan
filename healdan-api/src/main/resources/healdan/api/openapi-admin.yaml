@@ -4264,6 +4264,111 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/users/{id}/impersonators:
+    get:
+      operationId: adminListUserImpersonators
+      summary: Who may sign in as a person
+      description: |
+        The people who may sign in as the person, by name, the whole list
+        (Healdan-Project/healdan#391). Each does it with their own password
+        and the username `signInAs` gives, and what they do then is done as
+        the person. A username on the stored list that is no person's now,
+        such as a deleted account's, lets nobody in and isn't listed. An
+        account linked to a sign-in provider has none.
+
+        `404 not-found` as `adminGetUser` answers.
+      tags: [People]
+      parameters:
+        - $ref: '#/components/parameters/UserPath'
+      responses:
+        '200':
+          description: The people
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Impersonator'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/users/{id}/impersonators/{userId}:
+    put:
+      operationId: adminAddUserImpersonator
+      summary: Let someone sign in as a person
+      description: |
+        Lets the person `userId` names sign in as the person `id` names, and
+        answers `204`. They can then do everything that person can, an
+        administrator's work included: the app warns of it first. Someone who
+        may already changes nothing, and nothing is recorded, but a caller
+        whose account is disabled and a person linked to a provider are
+        refused first. Takes no body.
+
+        - `404 not-found` as `adminGetUser` answers, for either.
+        - `409 refused` first, as `403 admins-only` comes first too, for a
+          caller whose own account was disabled while the change waited its
+          turn.
+        - `409 refused` for the person themselves, and when either account
+          is linked to a sign-in provider: nobody signs in as a provider
+          account, and one has no password here to sign in as another with.
+
+        Recorded as `user.impersonator-added`, on the person signed in as,
+        with who may, named as `Ann Lee (alee)`.
+      tags: [People]
+      parameters:
+        - $ref: '#/components/parameters/UserPath'
+        - $ref: '#/components/parameters/MemberPath'
+      responses:
+        '204':
+          description: They may sign in as the person
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminRemoveUserImpersonator
+      summary: Stop someone signing in as a person
+      description: |
+        Takes away the leave of the person `userId` names to sign in as the
+        person `id` names, closes the sessions they have open as them on
+        this server, and answers `204`. Their other sessions, and the
+        person's own, stay open. Someone who had no leave changes nothing,
+        and nothing is recorded.
+
+        - `404 not-found` as `adminGetUser` answers, for either.
+        - `409 refused` for a caller whose own account was disabled while
+          the change waited its turn.
+
+        Recorded as `user.impersonator-removed`, on the person signed in as,
+        with who could, named as `Ann Lee (alee)`.
+      tags: [People]
+      parameters:
+        - $ref: '#/components/parameters/UserPath'
+        - $ref: '#/components/parameters/MemberPath'
+      responses:
+        '204':
+          description: They may not sign in as the person
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/users/{id}/checkouts:
     get:
       operationId: adminListUserCheckouts
@@ -7318,17 +7423,24 @@ paths:
       operationId: adminGetEmailMessage
       summary: An email message
       description: |
-        A message's subject and body as stored (the English text of the
-        default tenant's template, which every sender falls back to), the
-        values its text can use, and its preview with sample values.
+        A message's subject and body as stored in a language, the values its
+        text can use, and its preview with sample values. The English text
+        is what every sender falls back to; a person whose language the
+        message has text in is sent that instead. For a language it has none
+        in, the answer is the English text with `stored` false, to start
+        from.
 
         Text written elsewhere, as before Healdan had this page, that
         Healdan wouldn't keep is answered as it is, with why in
         `subjectProblems` and `bodyProblems` and no `preview`. LogicalDOC
-        goes on sending from it until it is saved or restored here.
+        goes on sending from it until it is saved, restored or removed here.
 
         - `404 not-found` for a key no message has.
+        - `400 bad-request` for a `language` that isn't among the message's
+          `languages`, here and on the routes below.
       tags: [Settings]
+      parameters:
+        - $ref: '#/components/parameters/MessageLanguage'
       responses:
         '200':
           description: The message
@@ -7336,6 +7448,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmailMessage'
+        '400':
+          $ref: '#/components/responses/Problem'
         '401':
           $ref: '#/components/responses/Problem'
         '403':
@@ -7348,8 +7462,8 @@ paths:
       operationId: adminSaveEmailMessage
       summary: Save an email message
       description: |
-        Keeps the message's subject and body, and answers the message as
-        stored. The next email is written from them: nothing restarts. The
+        Keeps the message's subject and body in the language, the first it
+        has there when it had none, and answers the message as stored. The next email is written from them: nothing restarts. The
         subject is trimmed and the body's line ends become `\n`. Text equal
         to the stored one changes and records nothing.
 
@@ -7374,9 +7488,12 @@ paths:
           (`invalid`).
 
         Recorded as `email-message.changed` in the Settings area, aimed at
-        the message (`email-message`) by its title, with the subject and the
-        body before and after, each only if it changed.
+        the message (`email-message`) by its title, with the language beside
+        it when it isn't English (`Reset link (Italian)`), with the subject
+        and the body before and after, each only if it changed.
       tags: [Settings]
+      parameters:
+        - $ref: '#/components/parameters/MessageLanguage'
       requestBody:
         required: true
         content:
@@ -7402,6 +7519,41 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminRemoveEmailMessageLanguage
+      summary: Remove an email message's text in a language
+      description: |
+        Removes the message's text in a language other than English, so its
+        people are sent the English text, and answers the message in that
+        language, as it would be started again. A message with none in it
+        changes and records nothing.
+
+        - `400 bad-request` for no `language`, English, or one that isn't
+          among the message's `languages`.
+        - `404 not-found` for a key no message has.
+
+        Recorded as `email-message.language-removed`, with the subject and
+        the body it had.
+      tags: [Settings]
+      parameters:
+        - $ref: '#/components/parameters/MessageLanguage'
+      responses:
+        '200':
+          description: The message in that language, now the English text
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/settings/email/messages/{key}/preview:
     parameters:
       - name: key
@@ -7424,6 +7576,8 @@ paths:
 
         The checks, in order, are the save's: `400`, `404`, `422`.
       tags: [Settings]
+      parameters:
+        - $ref: '#/components/parameters/MessageLanguage'
       requestBody:
         required: true
         content:
@@ -7464,7 +7618,7 @@ paths:
       operationId: adminRestoreEmailMessage
       summary: Restore an email message's default
       description: |
-        **Restore Default**: puts back the subject and the body the message
+        **Restore Default**: puts back the English subject and body the message
         shipped with, and answers the message as stored. Takes no body. A
         message that has them already changes and records nothing.
 
@@ -7517,6 +7671,8 @@ paths:
         - `409 refused` when the administrator's account has no email
           address.
       tags: [Settings]
+      parameters:
+        - $ref: '#/components/parameters/MessageLanguage'
       requestBody:
         required: true
         content:
@@ -8391,6 +8547,15 @@ components:
         type: integer
         format: int64
         minimum: 0
+    MessageLanguage:
+      name: language
+      in: query
+      description: |
+        The text's language, one of the message's `languages`; English when
+        it isn't sent. LogicalDOC's phrases and dates come out in it
+      schema:
+        type: string
+      example: it
     UserPath:
       name: id
       in: path
@@ -11418,6 +11583,32 @@ components:
           type: string
           format: date-time
           description: When it stops working of itself, unless it's revoked first
+    Impersonator:
+      type: object
+      description: Someone who may sign in as a person
+      additionalProperties: false
+      required: [id, username, name, signInAs, cannot]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Their user id
+        username:
+          type: string
+        name:
+          type: string
+          description: Their first and last name, or the username when both are blank
+        signInAs:
+          type: string
+          description: The username they type, with their own password, to sign in as the person
+          examples: ['alee>pnair']
+        cannot:
+          type: [string, 'null']
+          description: |
+            Why they can't sign in that way now, as a sentence: their account
+            is disabled, has expired, must change its password or is linked
+            to a sign-in provider, or the person's own account is disabled,
+            has expired or must change its password; null for none of these
     MatterBrief:
       type: object
       description: A matter named in another object
@@ -14013,12 +14204,14 @@ components:
           description: A sentence that says when it is sent, and to whom
         edited:
           type: boolean
-          description: Whether its stored text differs from what it shipped with
+          description: |
+            Whether its stored text differs from what it shipped with, or it
+            has text in a language other than English
     EmailMessage:
       type: object
       description: An email message, as stored
       additionalProperties: false
-      required: [key, title, sentWhen, subject, body, edited, values, preview, subjectProblems, bodyProblems, otherLanguages]
+      required: [key, title, sentWhen, subject, body, edited, values, preview, subjectProblems, bodyProblems, language, stored, languages]
       properties:
         key:
           type: string
@@ -14034,7 +14227,9 @@ components:
           description: The body's text, HTML, with `\n` line ends; empty when the template has none
         edited:
           type: boolean
-          description: Whether the stored text differs from what the message shipped with
+          description: |
+            Whether the stored English text differs from what the message
+            shipped with; false for another language's
         values:
           type: array
           description: The values the text can use, the message's own first
@@ -14069,15 +14264,36 @@ components:
           description: The same for the stored body
           items:
             type: string
-        otherLanguages:
+        language:
+          type: string
+          description: The language this text is for, `en` for English
+        stored:
+          type: boolean
+          description: |
+            Whether the message has text in that language. When it hasn't,
+            `subject` and `body` are the English text, which its people are
+            sent
+        languages:
           type: array
           description: |
-            The languages, other than English, the template also has text
-            in, written before Healdan had this page (`it`, `de`), in order. A
-            person whose language is one of them is sent that text, not this
-            one, and these routes neither read nor change it. Empty for none.
+            The languages the message can have text in, English first, then
+            by name: those the server offers people, and any it has text in
+            already
           items:
-            type: string
+            type: object
+            additionalProperties: false
+            required: [code, name, stored]
+            properties:
+              code:
+                type: string
+                examples: [it]
+              name:
+                type: string
+                description: Its name in English
+                examples: [Italian]
+              stored:
+                type: boolean
+                description: Whether the message has text in it
     EmailMessagePreview:
       type: object
       description: A message made from its text with sample values

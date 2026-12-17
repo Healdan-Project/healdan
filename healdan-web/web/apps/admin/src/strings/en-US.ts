@@ -852,6 +852,7 @@ export const adminEnUS = {
   'admin.user.isAdmin': 'A member of admin: they can use Healdan Admin and read every document.',
   'admin.user.groups': 'Groups',
   'admin.user.devices': 'Signed-In Devices',
+  'admin.user.impersonators': 'Who Can Sign In as Them',
   'admin.user.holds': 'What They Hold',
   'admin.user.ownsNone': 'They own no {matterLower}.',
   // A link to the Matters list, filtered by the person as owner: "Owner of 3 matters"
@@ -995,6 +996,30 @@ export const adminEnUS = {
   'admin.userDevices.revokeTitle': 'Revoke {name}?',
   'admin.userDevices.revokeLine': "That device is signed out at its next request, and signs in again to go on. {name}'s other devices stay signed in.",
   'admin.userDevices.revoked': 'Revoked {name}',
+
+  // Who can sign in as a person (issue #391), with Add, and Remove, which asks first
+  'admin.impersonators.about': "Each signs in with their own password and the username shown, and what they do then is done as {name}.",
+  'admin.impersonators.none': 'Nobody else can sign in as {name}.',
+  'admin.impersonators.provider': 'They sign in through {provider}, so nobody else can sign in as them.',
+  'admin.impersonators.list': 'Who Can Sign In as {name}',
+  'admin.impersonators.name': 'Name',
+  'admin.impersonators.signInAs': 'Signs In With the Username',
+  'admin.impersonators.actions': 'Actions',
+  // Under a name: why they can't now, as the server says it
+  'admin.impersonators.cannot': "Can't at the moment. {why}",
+  'admin.impersonators.add': 'Add Someone',
+  'admin.impersonators.addTitle': 'Let Someone Sign In as {name}',
+  'admin.impersonators.person': 'Person',
+  'admin.impersonators.addLine': 'They can do everything {person} can, and it shows as done by {person}.',
+  'admin.impersonators.admin': '{person} is an administrator. Whoever you add can use the Admin app and read every document while signed in as them.',
+  'admin.impersonators.already': '{name} can sign in as {person} already.',
+  'admin.impersonators.confirm': 'Add',
+  'admin.impersonators.added': '{name} is now allowed to sign in as {person}',
+  'admin.impersonators.remove': 'Remove',
+  'admin.impersonators.removeName': 'Remove {name}',
+  'admin.impersonators.removeTitle': 'Stop {name} Signing In as {person}?',
+  'admin.impersonators.removeLine': 'Anything they have open as {person} closes. Their own sign-in stays.',
+  'admin.impersonators.removed': '{name} can no longer sign in as {person}',
 
   // What a person has checked out, with Release, which asks first
   'admin.userCheckouts.list': 'Checked Out by {name}',
@@ -1898,9 +1923,23 @@ export const adminEnUS = {
   // Settings > Email > Messages (issue #373)
   'admin.settings.messages.title': 'Messages',
   'admin.settings.messages.about':
-    "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end. Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go to everyone as you type them, and the preview shows English.",
-  'admin.settings.messages.otherLanguages':
-    "This message also has text in other languages ({languages}), written before Healdan had this page. People whose language is one of those are sent that text, not this one. Healdan doesn't check it, and it can't be changed here.",
+    "A message's text is HTML. It can use the values listed under it, $I18N.get('key') for one of LogicalDOC's translated phrases, and #if(...) ... #end. Anything else is refused when you save. LogicalDOC's phrases and dates are written in each person's language; your own words go as you type them, so give a message text in another language under Language.",
+  // Whose text is edited (issue #404): English, or another language, saying which have none of their own
+  'admin.settings.messages.language': 'Language',
+  'admin.settings.messages.languageEnglish': 'English (everyone else)',
+  'admin.settings.messages.languageNone': '{language} (sent the English text)',
+  'admin.settings.messages.languageEnglishHint': 'Sent to everyone whose language has no text of its own.',
+  'admin.settings.messages.languageStoredHint': 'Sent to people whose language is {language}, in place of the English text.',
+  'admin.settings.messages.languageNoneHint': 'People whose language is {language} are sent the English text, shown here to start from. Save to give them their own.',
+  'admin.settings.messages.languageUnsaved': 'Save or discard the change to choose another language.',
+  'admin.settings.messages.languageUnread': "That language's text couldn't be read. The {language} text is still shown below, and can't be changed until you try again or choose {language}.",
+  'admin.settings.messages.languageRemove': 'Remove {language}',
+  'admin.settings.messages.languageRemoveTitle': 'Remove the {language} Text of “{title}”?',
+  'admin.settings.messages.languageRemoveLine': 'People whose language is {language} are sent the English text from now on.',
+  'admin.settings.messages.languageRemoveConfirm': 'Remove',
+  'admin.settings.messages.languageRemoved': 'Removed the {language} text of “{title}”.',
+  'admin.settings.messages.storedRefusedLanguage':
+    "This text was written outside this page, and Healdan wouldn't keep it as it is. Healdan still sends it as it is until you save a change to it here or remove it.",
   'admin.settings.messages.list': 'Email Messages',
   'admin.settings.messages.none': 'There are no messages.',
   'admin.settings.messages.edited': 'Edited',

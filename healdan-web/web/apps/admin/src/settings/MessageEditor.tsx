@@ -14,7 +14,7 @@ import { t } from '../strings'
 import { useEditState } from '../workspace/edits'
 import page from '../matters/MatterPage.module.css'
 import { fieldSentences, textProblem } from './checks'
-import { messageChanged, messagePath } from './messageQueries'
+import { ENGLISH, inLanguage, messageChanged, messagePath } from './messageQueries'
 import { TestEmailAnswer, type Tested } from './TestEmailAnswer'
 import styles from './Messages.module.css'
 import settings from './Settings.module.css'
@@ -56,11 +56,16 @@ function namesFields(failure: unknown): boolean {
  *
  * What's wrong with a field is said under it: what the page finds (blank, too long), else what a save's, a test's or a
  * preview's `422` said of it, in the server's sentence, while the field still holds what was sent, else why Healdan
- * wouldn't keep the stored text (`subjectProblems`, `bodyProblems`). A message with text in other languages
- * (`otherLanguages`) says so under its title, as those people aren't sent this text. While a preview can't be made the last good one
+ * wouldn't keep the stored text (`subjectProblems`, `bodyProblems`).
+ *
+ * Language (issue #404) chooses whose text is edited, and is held while something is unsaved: English, which everyone
+ * whose language has none is sent, or another, saying which have text. One with none starts from the English text, and
+ * can be saved as it is; one with some has Remove, which asks first, in place of Restore Default. Until the text of the
+ * `language` chosen has come, or while it can't be read (`unread`), `message` is still the one before: its fields and
+ * buttons are held, and only Language can be used. While a preview can't be made the last good one
  * stays, dimmed and said to be out of date. The fields hold what's stored with what's typed over it, as a Settings page's.
  */
-export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
+export function MessageEditor({ message, language, unread, onLanguage }: { message: A['EmailMessage']; language: string; unread: boolean; onLanguage: (language: string) => void }) {
   const api = useApi()
   const queryClient = useQueryClient()
   const email = useMe().data?.email
@@ -74,6 +79,11 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
   const [unmade, setUnmade] = useState<Refused>()
   const [tested, setTested] = useState<Tested>()
   const [restoring, setRestoring] = useState(false)
+  // A language the server offers nobody went with its text, and the button that removed it too
+  const [languageGone, setLanguageGone] = useState(false)
+  const english = message.language === ENGLISH
+  const languageName = message.languages.find((one) => one.code === message.language)?.name ?? message.language
+  const waiting = message.language !== language
 
   const text: Text = { subject: typed.subject ?? message.subject, body: typed.body ?? message.body }
   const { subject, body } = text
@@ -89,7 +99,7 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
   const caret = useRef<{ field: Field; at: number }>(undefined)
   const heading = useRef<HTMLHeadingElement>(null)
   // Restore Default goes once the message is no longer edited, and the focus with it once its question has closed
-  useFocusWhenGone(!message.edited && !restoring, heading)
+  useFocusWhenGone((languageGone || (english ? !message.edited : !message.stored)) && !restoring, heading)
 
   const local: Record<Field, string | undefined> = {
     subject: textProblem(subject, SUBJECT_MAX),
@@ -115,7 +125,7 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
     let live = true
     const sent = { subject, body }
     const timer = window.setTimeout(() => {
-      api.send<A['EmailMessagePreview']>('POST', messagePath(message.key, 'preview'), { subject: subject.trim(), body }).then(
+      api.send<A['EmailMessagePreview']>('POST', messagePath(message.key, 'preview'), { subject: subject.trim(), body }, inLanguage(message.language)).then(
         (preview) => {
           if (!live) return
           setMade({ preview, sent })
@@ -130,7 +140,7 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
       live = false
       window.clearTimeout(timer)
     }
-  }, [api, message.key, subject, body, dirty, wrong, saving])
+  }, [api, message.key, message.language, subject, body, dirty, wrong, saving])
 
   // The cursor after a value put in, and the focus back in its field
   useEffect(() => {
@@ -171,11 +181,20 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
     setUnmade(undefined)
   }
 
+  /** Another language's text: what was said of the one before goes. Language is held while anything is unsaved */
+  function choose(next: string) {
+    forget()
+    setTested(undefined)
+    setLanguageGone(false)
+    last.current = undefined
+    onLanguage(next)
+  }
+
   async function save() {
     setBusy('save')
     setRefused(undefined)
     try {
-      const saved = await api.send<A['EmailMessage']>('PUT', messagePath(message.key), { subject: subject.trim(), body })
+      const saved = await api.send<A['EmailMessage']>('PUT', messagePath(message.key), { subject: subject.trim(), body }, inLanguage(message.language))
       await messageChanged(queryClient, saved)
       forget()
       toast(t('admin.settings.messages.saved', { title: saved.title }))
@@ -191,7 +210,7 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
     setTested(undefined)
     setRefused(undefined)
     try {
-      setTested({ answer: await api.send<A['TestEmail']>('POST', messagePath(message.key, 'test'), { subject: subject.trim(), body }) })
+      setTested({ answer: await api.send<A['TestEmail']>('POST', messagePath(message.key, 'test'), { subject: subject.trim(), body }, inLanguage(message.language)) })
     } catch (failure) {
       if (namesFields(failure)) setRefused({ failure, sent: { subject, body }, from: 'test' })
       else setTested({ failure })
@@ -201,16 +220,25 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
   }
 
   async function restore() {
-    const restored = await api.send<A['EmailMessage']>('POST', messagePath(message.key, 'restore'))
+    const restored = english
+      ? await api.send<A['EmailMessage']>('POST', messagePath(message.key, 'restore'))
+      : await api.send<A['EmailMessage']>('DELETE', messagePath(message.key), undefined, inLanguage(message.language))
     await messageChanged(queryClient, restored)
     forget()
     setTested(undefined)
-    toast(t('admin.settings.messages.restored', { title: restored.title }))
+    // A language the server offers nobody goes from the list with its text
+    if (!restored.languages.some((one) => one.code === restored.language)) {
+      setLanguageGone(true)
+      onLanguage(ENGLISH)
+    }
+    toast(english ? t('admin.settings.messages.restored', { title: restored.title }) : t('admin.settings.messages.languageRemoved', { title: restored.title, language: languageName }))
   }
 
   const subjectProblems = problemsOf('subject')
   const bodyProblems = problemsOf('body')
   const ids = {
+    language: `${id}-language`,
+    languageHint: `${id}-language-hint`,
     subject: `${id}-subject`,
     subjectCount: `${id}-subject-count`,
     subjectError: `${id}-subject-error`,
@@ -228,7 +256,7 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
   const general = refused !== undefined && !namesFields(refused.failure) ? refused.failure : undefined
 
   // The stored text as it's sent now, which Healdan wouldn't keep: said until it's saved over or restored
-  const storedRefused = message.subjectProblems.length > 0 || message.bodyProblems.length > 0
+  const storedRefused = message.stored && (message.subjectProblems.length > 0 || message.bodyProblems.length > 0)
   const preview = dirty ? (made?.preview ?? message.preview) : message.preview
   // A preview of other text than the fields hold: dimmed, and said to be out of date once none can be made of this text
   const stale = dirty && !isFor(made)
@@ -241,7 +269,7 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
       className={styles.form}
       onSubmit={(event) => {
         event.preventDefault()
-        if (dirty && !wrong && busy === undefined) void save()
+        if ((dirty || !message.stored) && !wrong && !waiting && busy === undefined) void save()
       }}
     >
       <div>
@@ -250,11 +278,32 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
         </h2>
         <p className={settings.note}>{message.sentWhen}</p>
       </div>
-      {storedRefused && <Problems problems={[t('admin.settings.messages.storedRefused')]} />}
-      {/* Rows of the template in other languages, which every sender takes first for their people */}
-      {message.otherLanguages.length > 0 && <p className={settings.note}>{t('admin.settings.messages.otherLanguages', { languages: message.otherLanguages.join(', ') })}</p>}
-      {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
-      <fieldset disabled={saving} className={styles.hold}>
+      {storedRefused && <Problems problems={[t(english ? 'admin.settings.messages.storedRefused' : 'admin.settings.messages.storedRefusedLanguage')]} />}
+      <div className={styles.field}>
+        <label htmlFor={ids.language} className={settings.label}>
+          {t('admin.settings.messages.language')}
+        </label>
+        <select id={ids.language} className={`${settings.input} ${settings.select}`} aria-describedby={ids.languageHint} disabled={dirty || busy !== undefined} value={language} onChange={(event) => choose(event.target.value)}>
+          {message.languages.map((one) => (
+            <option key={one.code} value={one.code}>
+              {one.code === ENGLISH ? t('admin.settings.messages.languageEnglish') : one.stored ? one.name : t('admin.settings.messages.languageNone', { language: one.name })}
+            </option>
+          ))}
+        </select>
+        <span id={ids.languageHint} className={settings.hint}>
+          {waiting
+            ? unread
+              ? t('admin.settings.messages.languageUnread', { language: languageName })
+              : t('common.loading')
+            : dirty
+              ? t('admin.settings.messages.languageUnsaved')
+              : english
+                ? t('admin.settings.messages.languageEnglishHint')
+                : t(message.stored ? 'admin.settings.messages.languageStoredHint' : 'admin.settings.messages.languageNoneHint', { language: languageName })}
+        </span>
+      </div>
+      {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved, and while another language is */}
+      <fieldset disabled={saving || waiting} className={styles.hold}>
         <div className={styles.field}>
           <label htmlFor={ids.subject} className={settings.label}>
             {t('admin.settings.messages.subject')}
@@ -351,10 +400,10 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
         </div>
         <Refusal failure={general} />
         <div className={settings.buttons}>
-          <Button type="submit" variant="default" isDisabled={!dirty || wrong || busy === 'test'} isPending={saving}>
+          <Button type="submit" variant="default" isDisabled={(!dirty && message.stored) || wrong || waiting || busy === 'test'} isPending={saving}>
             {t('admin.settings.save')}
           </Button>
-          <Button isDisabled={wrong || saving} isPending={busy === 'test'} onPress={() => void test()}>
+          <Button isDisabled={wrong || saving || waiting} isPending={busy === 'test'} onPress={() => void test()}>
             {t('admin.settings.messages.test')}
           </Button>
           {dirty && (
@@ -362,10 +411,10 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
               {t('admin.settings.discard')}
             </Button>
           )}
-          {message.edited && (
+          {(english ? message.edited : message.stored) && (
             <span className={styles.atEnd}>
-              <Button isDisabled={busy !== undefined} onPress={() => setRestoring(true)}>
-                {t('admin.settings.messages.restore')}
+              <Button key={message.language} isDisabled={waiting || busy !== undefined} onPress={() => setRestoring(true)}>
+                {english ? t('admin.settings.messages.restore') : t('admin.settings.messages.languageRemove', { language: languageName })}
               </Button>
             </span>
           )}
@@ -374,7 +423,12 @@ export function MessageEditor({ message }: { message: A['EmailMessage'] }) {
         <p className={settings.recorded}>{email ? t('admin.settings.messages.testTo', { email }) : t('admin.settings.messages.testToYou')}</p>
         <TestEmailAnswer tested={tested} />
       </div>
-      {restoring && (
+      {restoring && !english && (
+        <Confirm title={t('admin.settings.messages.languageRemoveTitle', { title: message.title, language: languageName })} confirm={t('admin.settings.messages.languageRemoveConfirm')} run={restore} onClose={() => setRestoring(false)}>
+          <p className={page.line}>{t('admin.settings.messages.languageRemoveLine', { language: languageName })}</p>
+        </Confirm>
+      )}
+      {restoring && english && (
         <Confirm title={t('admin.settings.messages.restoreTitle', { title: message.title })} confirm={t('admin.settings.messages.restore')} run={restore} onClose={() => setRestoring(false)}>
           <p className={page.line}>{t('admin.settings.messages.restoreLine')}</p>
         </Confirm>

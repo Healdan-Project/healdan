@@ -206,8 +206,33 @@ public class UserAdministration {
 	/** How many times Delete is tried when another write overtakes it, which LogicalDOC's DAOs can hide */
 	static final int DELETE_TRIES = 3;
 
+	/** How many times a change to who can sign in as a person is tried when other writes overtake it */
+	static final int CHANGE_TRIES = 3;
+
 	/** The most deleted people a search finds */
 	public static final int DELETED_SEARCH_LIMIT = 20;
+
+	/** Why nobody can be let sign in as a provider account (M4's ruling R14): it would go round the provider */
+	public static final String IMPERSONATE_PROVIDER = "This person signs in through a sign-in provider, so nobody "
+			+ "else can sign in as them.";
+
+	public static final String IMPERSONATE_THEMSELVES = "Choose someone other than them.";
+
+	/** Why a provider account can't sign in as anyone: it has no password here to do it with */
+	public static final String IMPERSONATOR_PROVIDER = "They sign in through a sign-in provider, so they have no "
+			+ "password here to sign in as someone else with.";
+
+	static final String IMPERSONATOR_DISABLED = "Their account is disabled.";
+
+	static final String IMPERSONATOR_EXPIRED = "Their account has expired.";
+
+	static final String IMPERSONATOR_MUST_CHANGE = "They have to change their own password first.";
+
+	static final String IMPERSONATED_DISABLED = "The account they'd sign in as is disabled.";
+
+	static final String IMPERSONATED_EXPIRED = "The account they'd sign in as has expired.";
+
+	static final String IMPERSONATED_MUST_CHANGE = "The person they'd sign in as has to change their password first.";
 
 	private static final Logger log = LoggerFactory.getLogger(UserAdministration.class);
 
@@ -358,7 +383,149 @@ public class UserAdministration {
 		return PersonCheckouts.of(id);
 	}
 
+	/**
+	 * Who may sign in as a person, with their own password, as LogicalDOC's sign-in reads it (issue #391). A username
+	 * on the list that is no person's of the tenant now (a deleted account's) lets nobody in, and isn't listed.
+	 *
+	 * @param id a person
+	 * @param reader who reads it
+	 * @return them, by name
+	 * @throws PersistenceException error at data layer
+	 */
+	public List<ImpersonatorRow> impersonators(long id, User reader) throws PersistenceException {
+		User user = changeable(id, reader.getTenantId());
+		List<ImpersonatorRow> rows = new ArrayList<>();
+		// A provider account's are none, whatever is stored: a sign-in reads none (ProviderPasswordListener), though a
+		// load by id, as here, fills them in
+		if (providerAccount(user.getSource()))
+			return rows;
+		String nobodyCan = cannotSignIn(user, IMPERSONATED_DISABLED, IMPERSONATED_EXPIRED, IMPERSONATED_MUST_CHANGE);
+		for (String username : user.getImpersonators()) {
+			User other = UserDAO.get().findByUsername(username);
+			if (other == null || !isPerson(other.getId(), reader))
+				continue;
+			String cannot = nobodyCan != null ? nobodyCan
+					: providerAccount(other.getSource()) && other.isEnabled() ? IMPERSONATOR_PROVIDER
+							: cannotSignIn(other, IMPERSONATOR_DISABLED, IMPERSONATOR_EXPIRED,
+									IMPERSONATOR_MUST_CHANGE);
+			rows.add(new ImpersonatorRow(other.getId(), username,
+					StringUtils.defaultIfBlank(other.getFullName(), username).strip(),
+					username + ">" + user.getUsername(), cannot));
+		}
+		rows.sort(byText(ImpersonatorRow::name, false).thenComparing(ImpersonatorRow::id));
+		return rows;
+	}
+
+	/**
+	 * @return why an account can't sign in with a password now, as LogicalDOC's sign-in refuses it, in the sentence
+	 *         given for each reason; null when none of them holds
+	 */
+	private static String cannotSignIn(User user, String disabled, String expired, String mustChange) {
+		if (!user.isEnabled())
+			return disabled;
+		if (user.isExpired())
+			return expired;
+		// The flag first, as LogicalDOC logs a warning at each question about an account that has it
+		return user.isPasswordExpired() || UserDAO.get().isPasswordExpired(user.getUsername()) ? mustChange : null;
+	}
+
 	// Changes
+
+	/**
+	 * Lets someone sign in as a person, with their own password (issue #391): everything the person may do, an
+	 * administrator's work included. Someone who may already changes nothing. Call it outside a transaction.
+	 *
+	 * @param id the person signed in as
+	 * @param impersonatorId who may sign in as them
+	 * @param actor who allows it
+	 * @return false if they could already
+	 * @throws PersistenceException a refusal: {@link #ONLY_ADMINS}, {@link #YOUR_ACCOUNT_DISABLED}, {@link #NO_PERSON},
+	 *         {@link #SYSTEM_ACCOUNT}, {@link #IMPERSONATE_THEMSELVES}, {@link #IMPERSONATE_PROVIDER} or
+	 *         {@link #IMPERSONATOR_PROVIDER}. Or an error at data layer
+	 */
+	public boolean addImpersonator(long id, long impersonatorId, User actor) throws PersistenceException {
+		return changeImpersonators(id, impersonatorId, true, actor);
+	}
+
+	/**
+	 * Takes away someone's leave to sign in as a person, and closes the sessions they have open as them. Someone who
+	 * has none changes nothing. Call it outside a transaction.
+	 *
+	 * @param id the person signed in as
+	 * @param impersonatorId who may no longer sign in as them
+	 * @param actor who takes it away
+	 * @return false if they had none
+	 * @throws PersistenceException a refusal: {@link #ONLY_ADMINS}, {@link #YOUR_ACCOUNT_DISABLED}, {@link #NO_PERSON}
+	 *         or {@link #SYSTEM_ACCOUNT}. Or an error at data layer
+	 */
+	public boolean removeImpersonator(long id, long impersonatorId, User actor) throws PersistenceException {
+		return changeImpersonators(id, impersonatorId, false, actor);
+	}
+
+	/**
+	 * Makes the change, reads it back and, when another write of the account overtook it unseen, tries it again, as
+	 * {@link #delete} does: someone whose leave was said to be gone must not keep it.
+	 */
+	private boolean changeImpersonators(long id, long impersonatorId, boolean allow, User actor)
+			throws PersistenceException {
+		requireAdmin(actor);
+		String closing;
+		for (int tries = 1;; tries++) {
+			try {
+				synchronized (ADMIN_CHANGES) {
+					closing = inTransaction(() -> changeImpersonatorsNow(id, impersonatorId, allow, actor));
+					if (closing == null || reads.mayImpersonate(closing, id) == allow)
+						break;
+				}
+			} catch (HealdanVetoException e) {
+				// A refusal, which another try would meet again
+				throw e;
+			} catch (PersistenceException | RuntimeException e) {
+				if (tries >= CHANGE_TRIES || !overtaken(e))
+					throw e;
+				log.info("Changing who can sign in as user {} again, as another write overtook try {}: {}", id, tries,
+						e.getMessage());
+				continue;
+			}
+			if (tries >= CHANGE_TRIES)
+				throw new PersistenceException(
+						"Who can sign in as user %d wasn't stored: other writes kept overtaking it".formatted(id));
+			log.info("Changing who can sign in as user {} again, as another write overtook try {} unseen", id, tries);
+		}
+		// Once it has committed, so a sign-in at the same moment either finds the leave gone or its session closed
+		if (closing != null && !allow)
+			PersonSessions.closeOpenedAs(id, closing);
+		return closing != null;
+	}
+
+	/** @return the impersonator's username, or null when there was nothing to change */
+	private String changeImpersonatorsNow(long id, long impersonatorId, boolean allow, User actor)
+			throws PersistenceException {
+		requireEnabledAdmin(actor);
+		User user = changeable(id, actor.getTenantId());
+		User other = changeable(impersonatorId, actor.getTenantId());
+		// Before what is stored is asked: a leftover row of a provider account lets nobody in
+		if (allow && providerAccount(user.getSource()))
+			throw new HealdanRuleException(IMPERSONATE_PROVIDER);
+		if (user.getImpersonators().contains(other.getUsername()) == allow)
+			return null;
+		if (allow) {
+			if (id == impersonatorId)
+				throw new HealdanRuleException(IMPERSONATE_THEMSELVES);
+			if (providerAccount(other.getSource()))
+				throw new HealdanRuleException(IMPERSONATOR_PROVIDER);
+			user.getImpersonators().add(other.getUsername());
+		} else
+			user.getImpersonators().remove(other.getUsername());
+		evictor.evictUsersOnRollback(List.of(id));
+		UserDAO.get().store(user, history(actor, UserEvent.IMPERSONATORS_CHANGED));
+		String named = PersonNames.recorded(other);
+		events.record(new AdminEvent(AdminArea.PEOPLE,
+				allow ? "user.impersonator-added" : "user.impersonator-removed", USER, id, PersonNames.recorded(user),
+				Map.of("impersonator", allow ? new Change(null, named) : new Change(named, null))), actor);
+		whileLocked.run();
+		return other.getUsername();
+	}
 
 	/**
 	 * New User: makes a password account, in Everyone and the groups given, with a temporary password that has to
