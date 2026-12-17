@@ -173,6 +173,8 @@ public final class AuditWords {
 		words("user.password-reset", "Reset a password");
 		words("user.signed-out", "Signed a user out everywhere");
 		words("user.device-revoked", "Revoked a device");
+		words("user.impersonator-added", "Let someone sign in as a user");
+		words("user.impersonator-removed", "Stopped someone signing in as a user");
 		words("group.created", "Created a group");
 		words("group.changed", "Changed a group");
 		words("group.deleted", "Deleted a group");
@@ -192,6 +194,7 @@ public final class AuditWords {
 		// Settings > Email > Messages: the target's name is the message's title
 		words("email-message.changed", "Changed an email message");
 		words("email-message.restored", "Restored an email message's default");
+		words("email-message.language-removed", "Removed an email message's text in a language");
 		words("class.added", "Added a Class");
 		words("class.renamed", "Renamed a Class");
 		words("class.removed", "Removed a Class");

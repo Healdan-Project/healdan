@@ -1018,6 +1018,7 @@ export function peopleRoutes(): Routes {
     'GET /v1/admin/users/options': userOptions(),
     'GET /v1/admin/users/*/devices': ({ params }: { params: string[] }) => (users[Number(params[0])] ? (userDevices[Number(params[0])] ?? []) : notFound()),
     'GET /v1/admin/users/*/checkouts': ({ params }: { params: string[] }) => (users[Number(params[0])] ? (userCheckouts[Number(params[0])] ?? []) : notFound()),
+    'GET /v1/admin/users/*/impersonators': ({ params }: { params: string[] }) => (users[Number(params[0])] ? [] : notFound()),
     // After the person's route too
     'GET /v1/admin/users/deleted': ({ query }: { query?: Record<string, unknown> }) => deletedList(query?.q),
     'GET /v1/admin/users/deleted/*': ({ params }: { params: string[] }) => deletedPeople.find((one) => one.id === Number(params[0])) ?? notFound(),
@@ -2328,7 +2329,12 @@ export function emailMessage(key: string, over: Partial<A['EmailMessage']> = {})
     preview: emailMessagePreview(text),
     subjectProblems: [],
     bodyProblems: [],
-    otherLanguages: [],
+    language: 'en',
+    stored: true,
+    languages: [
+      { code: 'en', name: 'English', stored: true },
+      { code: 'it', name: 'Italian', stored: false },
+    ],
     ...over,
   }
 }

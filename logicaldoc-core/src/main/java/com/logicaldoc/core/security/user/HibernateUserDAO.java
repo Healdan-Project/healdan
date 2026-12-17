@@ -544,8 +544,8 @@ public class HibernateUserDAO extends HibernatePersistentObjectDAO<User> impleme
             long exists = queryForLong("select count(*) from ld_user where ld_username = :username",
                     Map.of(USERNAME, username));
             if (exists > 0) {
-                jdbcUpdate("insert into ld_impersonator(ld_userid, ld_username) values (%d, '%s')"
-                        .formatted(user.getId(), username));
+                jdbcUpdate("insert into ld_impersonator(ld_userid, ld_username) values (:userId, :username)",
+                        Map.of(USER_ID, user.getId(), USERNAME, username));
             } else
                 log.warn("It seems that the username {} does not exist anymore", username);
         }

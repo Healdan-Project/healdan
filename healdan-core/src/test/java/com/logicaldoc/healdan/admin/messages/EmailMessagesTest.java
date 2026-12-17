@@ -271,31 +271,69 @@ public class EmailMessagesTest extends AbstractHealdanTestCase {
 		assertNotNull(service().restore(kind, admin).preview());
 	}
 
+	private static MessageTemplate inLanguage(EmailMessageKind kind, String language) throws PersistenceException {
+		return MessageTemplateDAO.get().findByNameAndLanguage(kind.template(), language, Tenant.DEFAULT_ID);
+	}
+
+	private static List<String> storedLanguages(EmailMessage message) {
+		return message.languages().stream().filter(EmailMessage.Language::stored).map(EmailMessage.Language::code)
+				.toList();
+	}
+
+	/** Issue #404: text in another language, the old screens' included, is read, changed and removed here */
 	@Test
-	public void testAMessageNamesItsTextInOtherLanguagesWhichASaveLeavesAlone() throws Exception {
+	public void testTextInAnotherLanguageIsReadChangedAndRemoved() throws Exception {
 		EmailMessageKind kind = EmailMessageKind.RESET_LINK;
-		assertEquals(List.of(), service().read(kind).otherLanguages());
-		for (String language : List.of("it", "de")) {
-			MessageTemplate other = new MessageTemplate();
-			other.setTenantId(Tenant.DEFAULT_ID);
-			other.setName(kind.template());
-			other.setLanguage(language);
-			other.setType(MessageTemplate.Type.SYSTEM);
-			other.setSubject("Altro " + language);
-			other.setBody("$SystemTool.getenv()");
-			MessageTemplateDAO.get().store(other);
-		}
-		EmailMessage message = service().read(kind);
-		assertEquals(List.of("de", "it"), message.otherLanguages());
-		// The English text is still this page's, and reads as before
-		assertFalse(message.edited());
-		assertNotNull(message.preview());
-		assertEquals(List.of("de", "it"), service().save(kind, "Changed", "<b>$url</b>", admin).otherLanguages());
-		assertEquals(List.of("de", "it"), service().restore(kind, admin).otherLanguages());
-		// What a sender reads for a person of that language
-		assertEquals("Altro it", MessageTemplateDAO.get().findByNameAndLanguage(kind.template(), "it", Tenant.DEFAULT_ID)
-				.getSubject());
-		assertEquals(List.of(), service().read(EmailMessageKind.NEW_DEVICE).otherLanguages());
+		assertEquals(List.of("en"), storedLanguages(service().read(kind)));
+		assertEquals("en", service().read(kind).languages().get(0).code());
+		MessageTemplate old = new MessageTemplate();
+		old.setTenantId(Tenant.DEFAULT_ID);
+		old.setName(kind.template());
+		old.setLanguage("it");
+		old.setType(MessageTemplate.Type.SYSTEM);
+		old.setSubject("Vecchio");
+		old.setBody("$SystemTool.getenv()");
+		MessageTemplateDAO.get().store(old);
+
+		// The English text reads as before, and the list marks the message
+		EmailMessage english = service().read(kind);
+		assertEquals(List.of("en", "it"), storedLanguages(english));
+		assertFalse(english.edited());
+		assertTrue(service().list().stream().filter(one -> one.key().equals("reset-link")).findFirst().orElseThrow()
+				.edited());
+		// The old text is shown with what's wrong with it
+		EmailMessage italian = service().read(kind, "it");
+		assertTrue(italian.stored());
+		assertEquals("Vecchio", italian.subject());
+		assertEquals(1, italian.bodyProblems().size());
+		assertNull(italian.preview());
+
+		italian = service().save(kind, "it", "Nuova password", "$I18N.get('clickhere') $url", admin);
+		assertEquals("Nuova password", italian.preview().subject());
+		// LogicalDOC's phrases come out in the language
+		assertFalse(italian.preview().html(), italian.preview().html().startsWith("Click here"));
+		assertEquals("Nuova password", inLanguage(kind, "it").getSubject());
+		assertEquals(english.subject(), service().read(kind).subject());
+
+		italian = service().remove(kind, "it", admin);
+		assertFalse(italian.stored());
+		// Its people get the English text again, which a new one starts from
+		assertEquals(english.subject(), italian.subject());
+		assertEquals(english.subject(), inLanguage(kind, "it").getSubject());
+		service().remove(kind, "it", admin);
+		List<String> events = events();
+		assertEquals(2, events.size());
+		assertTrue(events.get(0), events.get(0).startsWith("SETTINGS|email-message.changed|email-message|null|"
+				+ "Reset link (Italian)|"));
+		assertTrue(events.get(1), events.get(1).startsWith("SETTINGS|email-message.language-removed|email-message|null|"
+				+ "Reset link (Italian)|"));
+
+		// Added again after the removal, even as the English text is
+		assertTrue(service().save(kind, "it", english.subject(), english.body(), admin).stored());
+		assertEquals(3, events().size());
+		assertThrows(IllegalArgumentException.class, () -> service().remove(kind, "en", admin));
+		assertTrue(service().hasLanguage(kind, "it"));
+		assertFalse(service().hasLanguage(kind, "xx"));
 	}
 
 	@Test

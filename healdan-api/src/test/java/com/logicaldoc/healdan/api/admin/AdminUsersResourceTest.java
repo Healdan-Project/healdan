@@ -811,6 +811,30 @@ public class AdminUsersResourceTest extends ApiTestCase {
 	// Devices
 
 	@Test
+	public void testImpersonatorsListAddAndRemove() throws Exception {
+		String path = one(boss) + "/impersonators";
+		assertEquals(0, get(path).webSession(web).send().json().size());
+
+		assertEquals(204, put(path + "/" + carol.getId()).webSession(web).send().status());
+		// Again changes nothing
+		assertEquals(204, put(path + "/" + carol.getId()).webSession(web).send().status());
+
+		JsonNode listed = get(path).webSession(web).send().json();
+		assertEquals(1, listed.size());
+		assertEquals(carol.getId(), listed.get(0).path("id").asLong());
+		assertEquals("carol>boss", listed.get(0).path("signInAs").textValue());
+		assertTrue(listed.get(0).path("cannot").isNull());
+
+		assertProblem(put(path + "/" + boss.getId()).webSession(web).send(), 409, "refused", null);
+		assertProblem(put(path + "/999999").webSession(web).send(), 404, "not-found", null);
+		assertProblem(get(path.replace(String.valueOf(boss.getId()), "999999")).webSession(web).send(), 404, "not-found", null);
+
+		assertEquals(204, delete(path + "/" + carol.getId()).webSession(web).send().status());
+		assertEquals(0, get(path).webSession(web).send().json().size());
+		assertEquals(List.of("user.impersonator-added", "user.impersonator-removed"), actions("user"));
+	}
+
+	@Test
 	public void testDevices() throws Exception {
 		ApiToken laptop = ApiTokens.get().issue(carol, "Laptop", "mac-1", null, null, null).row();
 		Thread.sleep(20);

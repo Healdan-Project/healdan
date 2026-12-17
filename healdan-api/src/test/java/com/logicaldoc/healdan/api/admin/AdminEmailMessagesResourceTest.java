@@ -23,9 +23,13 @@ import org.springframework.mock.web.MockHttpSession;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.communication.EMail;
+import com.logicaldoc.core.communication.MessageTemplate;
+import com.logicaldoc.core.communication.MessageTemplateDAO;
+import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.healdan.admin.AdminArea;
+import com.logicaldoc.healdan.admin.messages.EmailMessageKind;
 import com.logicaldoc.healdan.admin.settings.EmailNotSetUp;
 import com.logicaldoc.healdan.api.ApiCall;
 import com.logicaldoc.healdan.api.ApiResponse;
@@ -85,6 +89,35 @@ public class AdminEmailMessagesResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testTextInAnotherLanguage() throws Exception {
+		// Text an older screen wrote, in a language the server offers nobody
+		MessageTemplate old = new MessageTemplate();
+		old.setTenantId(Tenant.DEFAULT_ID);
+		old.setName(EmailMessageKind.RESET_LINK.template());
+		old.setLanguage("de");
+		old.setType(MessageTemplate.Type.SYSTEM);
+		old.setSubject("Alt");
+		old.setBody("$url");
+		MessageTemplateDAO.get().store(old);
+
+		JsonNode german = ok(get(RESET + "?language=de").webSession(web).send()).json();
+		assertEquals("Alt", german.path("subject").textValue());
+		assertTrue(german.path("stored").booleanValue());
+		german = ok(put(RESET + "?language=de").webSession(web).json(Map.of("subject", "Neu", "body", "$url"))
+				.send()).json();
+		assertEquals("Neu", german.path("subject").textValue());
+		// The English text is untouched
+		assertEquals("$product - $I18N.get('passwordrequest')",
+				ok(get(RESET).webSession(web).send()).json().path("subject").textValue());
+
+		assertProblem(get(RESET + "?language=xx").webSession(web).send(), 400, "bad-request", null);
+		assertProblem(delete(RESET).webSession(web).send(), 400, "bad-request", null);
+		german = ok(delete(RESET + "?language=de").webSession(web).send()).json();
+		assertFalse(german.path("stored").booleanValue());
+		assertEquals("$product - $I18N.get('passwordrequest')", german.path("subject").textValue());
+	}
+
+	@Test
 	public void testTheListAndAMessage() throws Exception {
 		JsonNode list = ok(get(MESSAGES).webSession(web).send()).json().path("items");
 		List<String> keys = new ArrayList<>();
@@ -96,8 +129,9 @@ public class AdminEmailMessagesResourceTest extends ApiTestCase {
 			assertEquals(item.path("title").textValue(), message.path("title").textValue());
 			assertFalse(message.toString(), message.path("preview").isNull());
 			assertEquals(0, message.path("bodyProblems").size());
-			assertTrue(message.path("otherLanguages").isArray());
-			assertEquals(0, message.path("otherLanguages").size());
+			assertEquals("en", message.path("language").textValue());
+			assertTrue(message.path("stored").booleanValue());
+			assertEquals("en", message.path("languages").get(0).path("code").textValue());
 			assertTrue(message.path("values").size() > 1);
 		}
 		assertEquals(List.of("temporary-password", "reset-link", "emergency-sign-in", "sign-ins-blocked", "new-device",

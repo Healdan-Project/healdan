@@ -3,6 +3,7 @@
 
 package com.logicaldoc.healdan.admin.people;
 
+import java.util.function.Predicate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,7 +80,27 @@ public final class PersonSessions {
 		return close(userId, username, null);
 	}
 
+	/**
+	 * Closes the sessions one account has open as another, once it may no longer sign in as it; the other's own
+	 * sessions, and those the first opened as itself, stay open. It never throws, as {@link #closeAll}.
+	 *
+	 * @param userId the account signed in as
+	 * @param impersonator the username, as stored, of the account that opened the sessions
+	 * @return how many sessions it closed
+	 */
+	public static int closeOpenedAs(long userId, String impersonator) {
+		Closed closed = close(session -> accounts(session, userId) && openedAsAnother(session, impersonator));
+		if (closed.failed() > 0)
+			log.warn("Couldn't check or close {} of the sessions opened as account {}", closed.failed(), userId);
+		return closed.closed();
+	}
+
 	private static Closed close(Long userId, String username, String keptSid) {
+		return close(session -> !session.getSid().equals(keptSid)
+				&& (accounts(session, userId) || openedAsAnother(session, username)));
+	}
+
+	private static Closed close(Predicate<Session> which) {
 		int closed = 0;
 		int failed = 0;
 		try {
@@ -91,8 +112,7 @@ public final class PersonSessions {
 			synchronized (sessions) {
 				for (Session session : sessions.getSessions()) {
 					try {
-						if (session.isOpen() && !session.getSid().equals(keptSid)
-								&& (accounts(session, userId) || openedAsAnother(session, username))) {
+						if (session.isOpen() && which.test(session)) {
 							sessions.kill(session.getSid());
 							closed++;
 						}

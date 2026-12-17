@@ -44,6 +44,7 @@ export const peopleKeys = {
   user: (id: number) => [...adminKey('/v1/admin/users'), id] as const,
   devices: (id: number) => [...adminKey('/v1/admin/users'), id, 'devices'] as const,
   checkouts: (id: number) => [...adminKey('/v1/admin/users'), id, 'checkouts'] as const,
+  impersonators: (id: number) => [...adminKey('/v1/admin/users'), id, 'impersonators'] as const,
   options: adminKey('/v1/admin/users/options'),
   /** The deleted people: their searches (`['admin', 'users', 'deleted', { q }]`, useAdminQuery's) and each by their id */
   deleted: adminKey('/v1/admin/users/deleted'),
@@ -104,6 +105,22 @@ export function useUserDevices(id: number) {
     queryFn: ({ signal }) => api.get<A['UserDevice'][]>(apiPath`/v1/admin/users/${id}/devices`, undefined, { signal }),
     meta: ASK_ON_RETURN,
   })
+}
+
+/** Who can sign in as a person, by name, the whole list; nothing is asked while `enabled` is false */
+export function useImpersonators(id: number, enabled = true) {
+  const api = useApi()
+  return useQuery({
+    queryKey: peopleKeys.impersonators(id),
+    queryFn: ({ signal }) => api.get<A['Impersonator'][]>(apiPath`/v1/admin/users/${id}/impersonators`, undefined, { signal }),
+    enabled,
+    meta: ASK_ON_RETURN,
+  })
+}
+
+/** After a change to who can sign in as a person; settles once the list has been read again */
+export function impersonatorsChanged(queryClient: QueryClient, id: number): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: peopleKeys.impersonators(id) })
 }
 
 /** What a person has checked out, the latest first, the whole list */

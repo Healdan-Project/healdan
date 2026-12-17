@@ -19,6 +19,7 @@ import { DeleteUserDialog } from '../people/DeleteUserDialog'
 import { DevicesPanel } from '../people/DevicesPanel'
 import { EditUserDialog } from '../people/EditUserDialog'
 import { GroupsEditor } from '../people/GroupsEditor'
+import { ImpersonatorsPanel } from '../people/ImpersonatorsPanel'
 import { peopleChanged, personChanged, useUser, useUserOptions } from '../people/queries'
 import { ResetPasswordDialog } from '../people/ResetPasswordDialog'
 import { StaleNote } from '../people/StaleNote'
@@ -52,7 +53,7 @@ export function userSearch(search: Record<string, unknown>): UserSearch {
  * A person's page, at /admin/users/{id} (spec 8.7): their name and status; Edit, Reset Password (for a password
  * account) or Unlink from their provider (for an account linked to one, Stage 2 spec 7.2), Sign Out Everywhere, Clear
  * Sign-In Block (while blocked), and Disable, or Enable and Delete… (while disabled, issue #340); then, in the Overview tab, their details, their groups, their
- * signed-in devices and what they hold (check-outs, and the matters they own, in the Matters list), and in the Activity
+ * signed-in devices, who can sign in as them (issue #391) and what they hold (check-outs, and the matters they own, in the Matters list), and in the Activity
  * tab what they did and what was done to them (P4-R4, P5-R10), the tab in the address. An action the server would
  * refuse is greyed out, with the server's sentence under the actions (`refusals`), which describes it; its own refusal
  * still shows, for a change made meanwhile, until a dialog opens or the person's status changes. Disable, Sign Out
@@ -128,6 +129,7 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
     setFailure(undefined)
   }
   const devicesHeading = useRef<HTMLHeadingElement>(null)
+  const impersonatorsHeading = useRef<HTMLHeadingElement>(null)
   const holdsHeading = useRef<HTMLHeadingElement>(null)
   const signOutButton = useRef<HTMLButtonElement>(null)
   const resetButton = useRef<HTMLButtonElement>(null)
@@ -301,6 +303,9 @@ function Person({ person, tab, stale, onRetry }: { person: A['User']; tab: UserT
                   </Section>
                   <Section title={t('admin.user.devices')} heading={devicesHeading} wide>
                     <DevicesPanel person={person} heading={devicesHeading} />
+                  </Section>
+                  <Section title={t('admin.user.impersonators')} heading={impersonatorsHeading} wide>
+                    <ImpersonatorsPanel person={person} heading={impersonatorsHeading} />
                   </Section>
                   <Section title={t('admin.user.holds')} heading={holdsHeading} wide>
                     <CheckoutsPanel person={person} heading={holdsHeading} />

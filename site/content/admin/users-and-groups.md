@@ -100,8 +100,8 @@ link opens the same one.
 The **Overview** tab has **Details**: their **Username**, **Email**, **Signs In With** (their sign-in provider, or
 their password, with when it was last set, or that they must change it at their next sign-in), **Language**,
 **Time Zone**, **Account Made** and **Last Sign-In**. A read-only account's details say it's one, and an
-administrator's that they can use the Admin app and read every document. Then come **Groups**, **Signed-In Devices**
-and **What They Hold**, which the sections below describe.
+administrator's that they can use the Admin app and read every document. Then come **Groups**, **Signed-In Devices**,
+**Who Can Sign In as Them** and **What They Hold**, which the sections below describe.
 
 The **Activity** tab is the [Audit Trail](../monitoring/audit-trail/) for them alone: what they did, their sign-ins
 among it, and what was done to their account, newest first, with **Kind** tick boxes to keep some kinds of row, and
@@ -150,6 +150,26 @@ isn't listed: [Sign Out Everywhere](#sign-out-everywhere) ends it.
 
 **Revoke**, beside a device, asks first, then signs that one device out: it's signed out at its next request, and the
 person signs it in again whenever they're ready. Their other devices stay signed in.
+
+### Who Can Sign In as Them
+
+Someone can be let sign in as another person, such as an assistant working on a partner's behalf. They use their own
+password and a username made of both, as `theirname>yourname`, and what they do then is done as that person, who sees
+it as their own: see the User Guide's
+[Allowed Impersonators](../../user/getting-started/your-profile-and-password/#allowed-impersonators).
+
+**Who Can Sign In as Them** lists who may, by name, each with the username they type. Someone who can't at the moment,
+as their account is disabled or signs in through a provider, says so under their name.
+
+- **Add Someone** finds a person as you type, among the accounts that can sign in. They can then do everything the
+  person can. For an administrator the dialog warns that this takes in the Admin app and every document.
+- **Remove** asks first, then stops them signing in that way and closes what they have open as the person. Their own
+  sign-in stays.
+
+The list goes one way: letting Bob sign in as Jane doesn't let Jane sign in as Bob. Nobody can sign in as someone who
+signs in through a [sign-in provider](../sign-in/), and linking an account to one empties its list. A person's leave
+to sign in as others goes with their account when it's [deleted](#delete): a new account given the same username
+starts with none.
 
 ### What They Hold
 
@@ -383,6 +403,8 @@ It also refuses:
 - **deleting an account that isn't disabled,** the `admin` account, your own, or one whose username a delete can't
   rename: see [Delete](#delete);
 - **a password for an account that signs in through a provider,** and **resetting your own password** here;
+- **letting anyone sign in as someone who signs in through a provider,** or letting such a person sign in as someone
+  else, as they have no password here to do it with;
 - **taking anyone out of Everyone,** which every account but a read-only one is always in;
 - **taking a read-only account out of `guest`, or adding it to any other group;**
 - **renaming or deleting a fixed group,** **deleting a group a provider's group map names,** and **deleting a group
@@ -538,7 +560,7 @@ Healdan records each change made here, with who made it, when and from where:
   and how many documents were released, and the alerts' recipients they were taken off, each matter's new owner
   recorded as an Edit's is; their sign-in block
   cleared; their groups changed, before and after; one of
-  their devices revoked, by its name; and unlinked from their sign-in provider, a row the provider's **Activity** tab
+  their devices revoked, by its name; someone let sign in as them, or stopped, by name; and unlinked from their sign-in provider, a row the provider's **Activity** tab
   shows too;
 - **a group** made, with its name and description; renamed or given a new description, before and after; deleted; and
   given a member or losing one.

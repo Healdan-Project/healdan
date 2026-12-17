@@ -13,6 +13,7 @@ import com.logicaldoc.healdan.admin.people.CheckedOut;
 import com.logicaldoc.healdan.admin.people.DeviceRow;
 import com.logicaldoc.healdan.admin.people.GroupDetail;
 import com.logicaldoc.healdan.admin.people.GroupRow;
+import com.logicaldoc.healdan.admin.people.ImpersonatorRow;
 import com.logicaldoc.healdan.admin.people.MemberRow;
 import com.logicaldoc.healdan.admin.people.NotEmailed;
 import com.logicaldoc.healdan.admin.people.Person;
@@ -172,6 +173,16 @@ public final class PeopleView {
 		static UserDevice of(DeviceRow device) {
 			return new UserDevice(device.id(), device.name(), device.device(), ProviderBrief.of(device.provider()),
 					date(device.created()), date(device.lastUsed()), date(device.expires()));
+		}
+	}
+
+	/**
+	 * {@code Impersonator}: someone who may sign in as a person.
+	 */
+	public record Impersonator(long id, String username, String name, String signInAs, String cannot) {
+
+		static Impersonator of(ImpersonatorRow row) {
+			return new Impersonator(row.id(), row.username(), row.name(), row.signInAs(), row.cannot());
 		}
 	}
 

@@ -150,8 +150,6 @@ LogicalDOC has some things Healdan doesn't, which someone who has used LogicalDO
   out instead. See [Locking a Document](../../user/documents/locking-a-document/).
 - **A person's own profile.** Their name, email address, language and time zone are changed by an administrator, on
   their page in the Admin app.
-- **Allowed impersonators.** No screen lists or sets them. An account given some in LogicalDOC keeps them: see the User
-  Guide's [Allowed Impersonators](../../user/getting-started/your-profile-and-password/#allowed-impersonators).
 - **Read-only accounts.** Healdan makes none: an install may have some that LogicalDOC made. See
   [Read-Only Accounts and `guest`](../../admin/users-and-groups/#read-only-accounts-and-guest).
 - **Making your own search folders.** An administrator makes a matter's search folders in the Admin app: see the User

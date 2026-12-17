@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { Link, Navigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import type { adminComponents } from '@healdan/api'
 import { ErrorPanel } from '@healdan/shell'
 import { PageHead } from '@healdan/ui'
 import { Crumbs } from '../frame/Crumbs'
 import { routes } from '../addresses'
 import { StaleNote } from '../people/StaleNote'
 import { MessageEditor } from '../settings/MessageEditor'
-import { useEmailMessage, useEmailMessages } from '../settings/messageQueries'
+import { ENGLISH, useEmailMessage, useEmailMessages } from '../settings/messageQueries'
 import { t } from '../strings'
 import { EditsContext, useEditParts } from '../workspace/edits'
 import { LeavePageQuestion } from '../workspace/LeavePageQuestion'
@@ -70,7 +72,7 @@ export function EmailMessagesView({ messageKey }: { messageKey?: string }) {
               ) : (
                 <EditsContext.Provider value={report}>
                   <StaleNote failed={message.isError} onRetry={() => void message.refetch()} />
-                  <MessageEditor key={message.data.key} message={message.data} />
+                  <MessageInLanguage key={message.data.key} english={message.data} />
                 </EditsContext.Provider>
               )}
             </div>
@@ -79,5 +81,24 @@ export function EmailMessagesView({ messageKey }: { messageKey?: string }) {
       )}
       <LeavePageQuestion standing={standing} name={t('admin.settings.messages.leaveName', { title })} changing={changing} />
     </div>
+  )
+}
+
+/**
+ * A message's editor in the language chosen (issue #404), English to begin with, as `english` holds it. Another is read
+ * when it's chosen, the one before staying until it has come.
+ */
+function MessageInLanguage({ english }: { english: adminComponents['schemas']['EmailMessage'] }) {
+  const [language, setLanguage] = useState(ENGLISH)
+  const other = useEmailMessage(language === ENGLISH ? undefined : english.key, language)
+  const [shown, setShown] = useState(english)
+  const wanted = language === ENGLISH ? english : other.data
+  if (wanted !== undefined && wanted !== shown) setShown(wanted)
+  return (
+    <>
+      {language !== ENGLISH && other.data === undefined && other.isError && <ErrorPanel error={other.error} onRetry={() => void other.refetch()} />}
+      {language !== ENGLISH && <StaleNote failed={other.isError && other.data !== undefined} onRetry={() => void other.refetch()} />}
+      <MessageEditor key={shown.language} message={shown} onLanguage={setLanguage} />
+    </>
   )
 }
