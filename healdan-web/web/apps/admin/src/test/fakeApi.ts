@@ -2448,6 +2448,19 @@ export function propertiesRoutes(start: A['PropertiesPage'] = propertiesPage()):
       page.classes = page.classes.filter((one) => one.name !== query?.class)
       return answer()
     },
+    'PUT /v1/admin/properties/classes/columns': ({ query, body }: Q) => {
+      const one = classOf(query)
+      if (one === undefined) return problem(404, 'not-found')
+      const sent = (body as A['PropertyColumns']).columns ?? []
+      one.columns = sent.includes('title') ? sent : ['title', ...sent]
+      return answer()
+    },
+    'DELETE /v1/admin/properties/classes/columns': ({ query }: Q) => {
+      const one = classOf(query)
+      if (one === undefined) return problem(404, 'not-found')
+      one.columns = null
+      return answer()
+    },
     'PUT /v1/admin/properties/classes/order': ({ body }: Q) => {
       page.classes = reorder(page.classes, (body as A['PropertyOrder']).names ?? [])
       return answer()

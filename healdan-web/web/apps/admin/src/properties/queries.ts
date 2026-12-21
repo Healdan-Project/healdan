@@ -33,6 +33,7 @@ export function useProperties() {
 export type PropertiesPath =
   | '/v1/admin/properties/classes'
   | '/v1/admin/properties/classes/order'
+  | '/v1/admin/properties/classes/columns'
   | '/v1/admin/properties/subclasses'
   | '/v1/admin/properties/subclasses/order'
   | '/v1/admin/properties/custom'

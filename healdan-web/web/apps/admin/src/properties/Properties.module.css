@@ -194,3 +194,16 @@
   font-size: var(--hd-font-size-small);
   white-space: nowrap;
 }
+
+/* List Columns: the chosen Class's chooser, then its preview of the headings */
+.preview {
+  margin: var(--hd-space-3) 0 0;
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.previewName {
+  margin-inline-end: var(--hd-space-2);
+  font-weight: var(--hd-weight-bold);
+}

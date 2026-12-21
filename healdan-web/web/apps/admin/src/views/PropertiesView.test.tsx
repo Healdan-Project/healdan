@@ -47,7 +47,7 @@ describe('Settings > Properties: the page', () => {
   it('opens at /admin/settings/properties on Class and Subclass: each Class with its Subclasses, documents and the default', async () => {
     const { view } = await openProperties()
     const tabs = within(main()).getByRole('tablist', { name: 'Property Lists' })
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Class and Subclass', 'Custom Properties (3)', 'Built In'])
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Class and Subclass', 'Custom Properties (3)', 'Built In', 'List Columns'])
     expect(within(tabs).getByRole('tab', { name: 'Class and Subclass' }).getAttribute('aria-selected')).toBe('true')
     expect(within(table('Classes')).getAllByRole('columnheader').map((one) => one.textContent)).toEqual(['Class', 'Subclasses', 'Documents', 'Order', 'Actions'])
     expect(rowsOf('Classes').map((row) => cellsOf(row).slice(0, 3))).toEqual([
@@ -65,6 +65,12 @@ describe('Settings > Properties: the page', () => {
       ['Loan', '72'],
     ])
     await expectNoAxeViolations(view.container)
+  })
+
+  it('opens List Columns, the last tab, at ?tab=columns', async () => {
+    await openProperties('/settings/properties?tab=columns')
+    expect(within(main()).getByRole('tab', { name: 'List Columns' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(main()).getByRole('tabpanel', { name: 'List Columns' })).toBeTruthy()
   })
 
   it('offers Remove only where nothing holds the word: not the Default Class, nor a Class held only by the Trash', async () => {
@@ -100,6 +106,9 @@ describe('Settings > Properties: the page', () => {
       ['Class', "The Class list: set on a folder for what's filed in it, else the Default Class."],
     ])
     await expectNoAxeViolations(view.container)
+    await userEvent.click(within(main()).getByRole('tab', { name: 'List Columns' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'columns' }))
+    expect(within(main()).getByRole('tabpanel', { name: 'List Columns' })).toBeTruthy()
     await userEvent.click(within(main()).getByRole('tab', { name: 'Class and Subclass' }))
     await waitFor(() => expect(router.state.location.search).toEqual({}))
   })
