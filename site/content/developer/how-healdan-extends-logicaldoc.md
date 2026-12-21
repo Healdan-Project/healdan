@@ -521,6 +521,13 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     scans on from the cursor, so an email filed since whose row is missing (the listener logs a row it can't add
     and goes on) gets it at the next start. To read every email again, delete the `email.index` and
     `email.index.cursor` rows from `hd_setting` and restart.
+  - `hd_class_columns` (`V18__class_columns.sql`) holds the list columns an administrator gives a Class on the
+    [Properties](../../admin/settings/properties/#list-columns) page: a row for each Class's word (`hd_docclass`, the
+    key), with `hd_columns`, a JSON array of the column ids in order, Title's first. `ClassColumns`
+    (`admin.properties`) writes it under the settings' lock, in one transaction with its record, and a Class's rename
+    and removal move or delete the row in their own transactions. Reading never fails on a row: an id the app doesn't
+    know is dropped, and a row with none it knows is no layout, logged once for what it holds. `GET /v1/folders/{id}` reads the row of
+    the folder's Class (see [The API](../api/#listing-a-folder)).
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.

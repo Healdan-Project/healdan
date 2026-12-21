@@ -563,6 +563,13 @@ client, the own folder of any of its matters, or when nothing has that number an
 a document's own `matter` names its matter to anyone who can read the document. A value the
 filters don't take, such as `sort=colour` or `type=docx`, is `400 bad-request`.
 
+**The columns a folder's list starts with.** `GET /folders/{id}`, and no other answer that holds a folder, carries
+`listColumns`: `{ "docClass", "columns" }`, both always there. A folder inside a matter and a matter's own folder have
+the Class they hold, or the Default Class where theirs is blank; `columns` is that Class's list columns, as an
+administrator set them on the Properties page, `title` first, or `null` when the Class has none, and a client then
+starts from its own standard columns. A Store and a search folder answer `{ "docClass": null, "columns": null }`. The
+ids are the `sort` values above.
+
 ## Creating a Folder
 
 `POST /folders` with `{"parentId": 1234, "name": "Drafts"}` creates a folder, as the web page's New Folder does,
@@ -2330,7 +2337,8 @@ The routes:
 The Settings area's routes for the Admin app's [Properties](../../admin/settings/properties/) page: the Class list and each
 Class's Subclasses, the firm's custom properties, and the profile's built-in properties, which can't be changed here.
 Each change is made at once and answers the whole page as it is now (`PropertiesPage`): `classes`, each with `name`,
-`documents` (how many documents not in the Trash hold it), `isDefault`, `held` and its `subclasses`; `custom`, each
+`documents` (how many documents not in the Trash hold it), `isDefault`, `held`, its `subclasses` and `columns`, its
+list columns in order, `title` first, or `null` while it has none; `custom`, each
 with `name` (its internal name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
 `documents`, `held` and a List's `choices`; and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`,
 `subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`. The
@@ -2359,7 +2367,8 @@ lists are a firm's option lists, short enough to answer whole.
   which: people filing, who hold the lists, a save of the settings, which holds the profile's template, or another
   store of the same row, which came first; and `refused` for an order that isn't the list as it is now.
 - **Each change is recorded** in the Settings area: `class.added`, `class.renamed`, `class.removed` and
-  `class.reordered`; `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and
+  `class.reordered`; `class.columns-set` and `class.columns-cleared`, with the columns before and after;
+  `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and
   `property.added`, `property.changed`, `property.removed` and `property.reordered`. A rename records how many
   documents, folders, search folders and items in the Trash followed it. A change that changes nothing isn't recorded.
 - **What the lists mean for the other routes.** A filing, a property change, a folder's values or a search folder's
@@ -2375,6 +2384,12 @@ The routes:
 - **`POST /v1/admin/properties/classes`** with `{ "name" }` is Add Class, at the end of the list;
   **`PUT /v1/admin/properties/classes?class=`** with `{ "name" }` renames a Class; and
   **`DELETE /v1/admin/properties/classes?class=`** removes one nothing holds, with its Subclasses.
+- **`PUT /v1/admin/properties/classes/columns?class=`** with `{ "columns" }` gives a Class the list columns its
+  folders start with, in that order, `title` put first when the list leaves it out; and
+  **`DELETE /v1/admin/properties/classes/columns?class=`** takes them away, so its folders start from the standard
+  columns again. An empty list is `422` `required`, and an id that isn't a `ListColumn`, or one given twice, `invalid`;
+  neither route is ever `409`. A rename carries the Class's columns, and a removal removes them. Clearing a Class that
+  has none changes and records nothing.
 - **`POST`, `PUT` and `DELETE /v1/admin/properties/subclasses?class=`** do the same for a Class's Subclasses, the
   `PUT` and the `DELETE` naming the Subclass in `subclass` too.
 - **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices" }` is Add Property: optional, inherited

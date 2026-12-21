@@ -800,6 +800,10 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
   **Move Up** and **Move Down** (icon buttons) and a grip, as the row also drags. The buttons go with the row, so more
   clicks on the same spot go on moving the same column. Alt with the Up or Down key moves
   the focused column. A click anywhere on a row under **More Columns** shows its column (#434).
+  Its two lists, with all of that, are `ColumnsChooser` (`@healdan/ui`: `shown`, `offered`, `onShow`, `onHide`,
+  `onMove`; the chosen column is its own state), which the Admin app's list columns by Class draw too, without the
+  panel's title, "For …" line or Reset. The folder list's seventeen column ids, its standard five and their names are
+  `@healdan/shell`'s `FOLDER_COLUMN_IDS`, `STANDARD_FOLDER_COLUMNS` and `folderColumnNames()`.
 
 What every app's lists share is in `@healdan/shell`'s `lists/`; each app names its own kinds of list and columns:
 
@@ -840,6 +844,16 @@ layout of widths alone still gets the kind's defaults, a later release's include
 another version, reads as no layout; ids the kind doesn't offer are dropped, and Title goes first. `useColumnLayout(kind,
 offered)` returns `shown`, `widths` and `resized`, `resetWidth`, `show`, `hide`, `move` and `reset`, and writes when a
 change ends, not during a drag. The sort isn't kept: it's in the address.
+
+A folder's list can start with its Class's columns (list columns by Class, `docs/superpowers/specs/2026-12-21-columns-by-class-design.md`).
+`GET /v1/folders/{id}` answers `listColumns` (the folder's `docClass` and that Class's `columns`, each `null` when it has
+none: a Store, a search folder or a Class on Standard), and only that route does. `classLayout(listColumns)` in
+`views/useListColumns.tsx` turns it into an `OwnLayout` (`@healdan/shell`'s `lists/columnLayouts.ts`: `name` and
+`defaults`), which `useColumnLayout(kind, offered, own?)` takes in place of the kind's own defaults and key. The layout is
+then kept as `healdan.columns.folder.class.<the Class's word, URI-encoded>`, in the same shape, with `shown` absent until
+the person chooses, so the firm's later change reaches them, and Reset to Default returns to the Class's columns. Columns
+the app doesn't offer are dropped, and a Class with no layout leaves `healdan.columns.folder` as it was. Beside the docked
+reading pane the `beside` layout is used and no `OwnLayout` is given, and the other lists take none.
 
 A list the server sends whole (Recent, Checked Out to Me) sorts in the browser, by the server's rules, with `compareRows`
 and `sortRows` in `views/compareRows.ts` (titles by file name ignoring case, doc #s as numbers, versions by major then

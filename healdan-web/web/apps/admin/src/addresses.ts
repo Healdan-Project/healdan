@@ -100,8 +100,8 @@ export function reindexHref(kind: ReindexKind, id?: number, matter?: number): st
   return `${ADMIN_BASE}${routes.searchIndex}?${params.toString()}`
 }
 
-/** Settings > Properties' tabs (spec 7.7): Class and Subclass, the one it opens on, Custom Properties and Built In */
-export type PropertiesTab = 'classes' | 'custom' | 'built-in'
+/** Settings > Properties' tabs (spec 7.7): Class and Subclass, the one it opens on, Custom Properties, Built In and List Columns */
+export type PropertiesTab = 'classes' | 'custom' | 'built-in' | 'columns'
 
 /** What Settings > Properties' address holds: the tab open, when it isn't Class and Subclass */
 export interface PropertiesSearch {
@@ -110,7 +110,7 @@ export interface PropertiesSearch {
 
 /** The address's parameters Settings > Properties reads; any other, or a tab that isn't one, is left out */
 export function propertiesSearch(search: Record<string, unknown>): PropertiesSearch {
-  return search.tab === 'custom' || search.tab === 'built-in' ? { tab: search.tab } : {}
+  return search.tab === 'custom' || search.tab === 'built-in' || search.tab === 'columns' ? { tab: search.tab } : {}
 }
 
 /** Settings > About's tabs (spec 7.9): Parts, the one it opens on, Environment and Open-Source Notices */

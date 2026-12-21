@@ -2378,7 +2378,7 @@ export function propertiesWord(name: string, documents = 0, held = documents > 0
 
 /** A Class, held when documents hold it unless said otherwise */
 export function propertiesClass(name: string, documents: number, subclasses: A['PropertyWord'][] = [], over: Partial<A['PropertyClass']> = {}): A['PropertyClass'] {
-  return { name, documents, isDefault: false, held: documents > 0, subclasses, ...over }
+  return { name, documents, isDefault: false, held: documents > 0, subclasses, columns: null, ...over }
 }
 
 export const propertiesCorrespondence = propertiesClass('Correspondence', 488, [propertiesWord('Letter In', 171), propertiesWord('Letter Out', 203), propertiesWord('File Note')])
@@ -2446,6 +2446,19 @@ export function propertiesRoutes(start: A['PropertiesPage'] = propertiesPage()):
     },
     'DELETE /v1/admin/properties/classes': ({ query }: Q) => {
       page.classes = page.classes.filter((one) => one.name !== query?.class)
+      return answer()
+    },
+    'PUT /v1/admin/properties/classes/columns': ({ query, body }: Q) => {
+      const one = classOf(query)
+      if (one === undefined) return problem(404, 'not-found')
+      const sent = (body as A['PropertyColumns']).columns ?? []
+      one.columns = sent.includes('title') ? sent : ['title', ...sent]
+      return answer()
+    },
+    'DELETE /v1/admin/properties/classes/columns': ({ query }: Q) => {
+      const one = classOf(query)
+      if (one === undefined) return problem(404, 'not-found')
+      one.columns = null
       return answer()
     },
     'PUT /v1/admin/properties/classes/order': ({ body }: Q) => {

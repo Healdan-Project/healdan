@@ -432,7 +432,8 @@ tags:
         the word they were filed under.
       - Each change is recorded in the Settings area: `class.added`,
         `class.renamed`, `class.removed` and `class.reordered`;
-        `subclass.added`, `subclass.renamed`, `subclass.removed` and
+        `class.columns-set` and `class.columns-cleared`, for a Class's list
+        columns; `subclass.added`, `subclass.renamed`, `subclass.removed` and
         `subclass.reordered`; `property.added`, `property.changed`,
         `property.removed` and `property.reordered`. A rename records how
         many documents, folders, search folders and items in the Trash
@@ -8063,6 +8064,80 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/admin/properties/classes/columns:
+    put:
+      operationId: adminSetClassColumns
+      summary: Give a Class its list columns
+      description: |
+        The columns the Class's folders show, in this order. `title` is
+        always shown and always first, so it's put first when the list
+        leaves it out.
+
+        - `400 bad-request` without `class`, or for a null column.
+        - `404 not-found` when no Class has the name.
+        - `422 validation` for `columns` missing or empty (`required`), or
+          an id that isn't a `ListColumn` or is given twice (`invalid`).
+
+        Recorded as `class.columns-set`, with the columns before and after.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyColumns'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: adminClearClassColumns
+      summary: Take a Class's list columns away
+      description: |
+        The Class's folders show the firm's default columns again. A Class
+        with no columns of its own is left as it is.
+
+        - `400 bad-request` without `class`.
+        - `404 not-found` when no Class has the name.
+
+        Recorded as `class.columns-cleared`, with the columns before.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesClass'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/admin/properties/subclasses:
     post:
       operationId: adminAddSubclass
@@ -14355,7 +14430,7 @@ components:
       unevaluatedProperties: false
     PropertiesPage:
       type: object
-      description: The Properties settings page, its three tabs
+      description: The Properties settings page, its four tabs
       additionalProperties: false
       required: [classes, custom, builtIn]
       properties:
@@ -14378,7 +14453,7 @@ components:
       type: object
       description: A Class, with its Subclasses
       additionalProperties: false
-      required: [name, documents, isDefault, held, subclasses]
+      required: [name, documents, isDefault, held, subclasses, columns]
       properties:
         name:
           type: string
@@ -14401,6 +14476,14 @@ components:
           description: Its Subclasses, in their order
           items:
             $ref: '#/components/schemas/PropertyWord'
+        columns:
+          type: [array, 'null']
+          description: |
+            The list columns its folders show, in order, `title` first; null
+            when the Class has none of its own and its folders show the
+            firm's default
+          items:
+            $ref: '#/components/schemas/ListColumn'
     PropertyWord:
       type: object
       description: A Subclass, or a List's choice
@@ -14487,6 +14570,21 @@ components:
         name:
           type: string
           description: Trimmed; at most 235 characters
+    ListColumn:
+      type: string
+      description: A column a folder's list can show, in the order the app offers them
+      enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
+        subclass, typist, from, to, sent]
+    PropertyColumns:
+      type: object
+      description: A Class's list columns
+      additionalProperties: false
+      properties:
+        columns:
+          type: array
+          description: The columns, in order, each once; `title` is put first
+          items:
+            $ref: '#/components/schemas/ListColumn'
     PropertyOrder:
       type: object
       description: A list in a new order

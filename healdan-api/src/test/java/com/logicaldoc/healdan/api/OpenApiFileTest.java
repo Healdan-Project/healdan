@@ -53,7 +53,8 @@ public class OpenApiFileTest {
 
 	/** What the admin file repeats of the first file's components: "kind/name" */
 	private static final Set<String> REPEATED = Set.of("schemas/Problem", "schemas/FieldError", "schemas/Page",
-			"responses/Problem", "schemas/Permission", "schemas/AccessLevel", "schemas/AccessRow");
+			"responses/Problem", "schemas/Permission", "schemas/AccessLevel", "schemas/AccessRow",
+			"schemas/ListColumn");
 
 	/** The keywords that only say things, which copies may word their own way */
 	private static final Set<String> WORDS = Set.of("description", "examples");

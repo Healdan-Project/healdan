@@ -457,6 +457,22 @@ describe('ColumnsPanel drags', () => {
     expect(onMove).toHaveBeenCalledWith('version', 1)
   })
 
+  it('cancels a drag begun on its title, its "For" line or Reset, and the list behind it never hears of one', () => {
+    const behind = vi.fn()
+    // What the panel is drawn over, as a list or a tree whose own drag would take one
+    render(
+      <div onDragStart={behind}>
+        <Harness />
+      </div>,
+    )
+    for (const element of [screen.getByRole('heading', { name: 'Columns' }), screen.getByText('For Recent Documents'), screen.getByRole('button', { name: 'Reset to Default' })]) {
+      const data = transfer()
+      expect(fire('dragStart', element, data)).toBe(false)
+      expect(data.types).toEqual([])
+    }
+    expect(behind).not.toHaveBeenCalled()
+  })
+
   it('reports nothing for a drag that ends where it began', () => {
     const onMove = vi.fn()
     render(<Harness onMove={onMove} />)

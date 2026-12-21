@@ -2021,6 +2021,7 @@ export const adminEnUS = {
   'admin.settings.properties.tab.custom': 'Custom Properties',
   'admin.settings.properties.tab.customCount': 'Custom Properties ({count})',
   'admin.settings.properties.tab.builtIn': 'Built In',
+  'admin.settings.properties.tab.columns': 'List Columns',
   'admin.settings.properties.actions': 'Actions',
   'admin.settings.properties.order': 'Order',
   'admin.settings.properties.documents': 'Documents',
@@ -2043,6 +2044,13 @@ export const adminEnUS = {
   'admin.settings.properties.classes.class': 'Class',
   'admin.settings.properties.classes.subclasses': 'Subclasses',
   'admin.settings.properties.classes.none': 'There are no Classes yet.',
+  'admin.settings.properties.columns.classes': 'Class',
+  'admin.settings.properties.columns.standard': 'Standard',
+  'admin.settings.properties.columns.hint': 'The columns a folder of this Class starts with. Each person can still change their own.',
+  'admin.settings.properties.columns.useStandard': 'Use Standard',
+  'admin.settings.properties.columns.preview': 'Preview',
+  // A change refused, or failed, once another Class was chosen or the tab left
+  'admin.settings.properties.columns.failed': "The list columns of {name} couldn't be saved. {reason}",
   'admin.settings.properties.classes.hint': 'A Class or Subclass that documents use can be renamed, and the documents follow. It can be removed only once nothing uses it.',
   'admin.settings.properties.default': 'Default',
   'admin.settings.properties.subclasses.title': 'Subclasses of {name}',
@@ -2488,6 +2496,8 @@ export const adminPlurals = {
   'admin.settings.properties.holders.folders': { one: '{n} folder', other: '{n} folders' },
   'admin.settings.properties.holders.searchFolders': { one: '{n} search folder', other: '{n} search folders' },
   'admin.settings.properties.holders.inTrash': { one: '{n} item in the Trash', other: '{n} items in the Trash' },
+  // List Columns: a Class's own layout, beside its name
+  'admin.settings.properties.columns.count': { one: '{n} column', other: '{n} columns' },
   // Under a provider's actions while people are linked to it, in place of Remove
   'admin.provider.removeLinked': {
     one: 'To remove it, unlink the person linked to it first, under Linked People.',

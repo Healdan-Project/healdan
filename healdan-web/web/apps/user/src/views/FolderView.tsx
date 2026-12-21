@@ -37,7 +37,7 @@ import { documentsOf, usePreviewKey } from '../preview/usePreviewKey'
 import { NotFound } from './NotFound'
 import { Toolbar, type ListCount } from './Toolbar'
 import { rowOf } from './listColumns'
-import { addressDirection, useDocumentListColumns } from './useListColumns'
+import { addressDirection, classLayout, useDocumentListColumns } from './useListColumns'
 import { useRowSelection } from './useRowSelection'
 import { childKey, isSortColumn, useListing, type ListingOrder, type SortColumn } from './useListing'
 import styles from './views.module.css'
@@ -96,10 +96,11 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const documents = useMemo(() => documentsOf(listing.rows), [listing.rows])
   const preview = usePreviewKey(changeSelection)
   const openDocument = useOpenKey(documents, changeSelection)
-  // A folder's layout, or beside the reading pane the one every list there has (spec 4.8). The server sorts the list, so only
-  // by the columns it sorts by yet
+  // A folder's layout, its Class's where the Class has one (columns by Class spec §6), or beside the reading pane the one
+  // every list there has (spec 4.8). The server sorts the list, so only by the columns it sorts by yet
   const beside = useRegionKind({ preview: !store, details: selected !== undefined }) === 'preview'
-  const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true })
+  const own = classLayout(view?.listColumns)
+  const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true, own })
   const authors = useAuthorNames(listing.rows, facets.data)
   const { clients, matters } = useMatterNames(listing.rows, facets.data)
 

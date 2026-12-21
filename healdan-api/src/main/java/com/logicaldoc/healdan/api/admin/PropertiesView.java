@@ -21,7 +21,7 @@ public final class PropertiesView {
 	}
 
 	/**
-	 * {@code PropertiesPage}: Settings &gt; Properties' three tabs. The lists are a firm's option lists, which people
+	 * {@code PropertiesPage}: Settings &gt; Properties' four tabs. The lists are a firm's option lists, which people
 	 * choose from as they file, so they're short (tens of words, a few hundred at most) and answered whole.
 	 *
 	 * @param classes the Class list in its order, each with its Subclasses
@@ -39,13 +39,14 @@ public final class PropertiesView {
 	 * @param isDefault whether it's the Default Class, which Settings &gt; Firm sets
 	 * @param held whether anything holds it, the Trash and search folders' rules included, so Remove isn't offered
 	 * @param subclasses its Subclasses, in their order
+	 * @param columns the list columns its folders show, in order, or null for none of its own
 	 */
 	public record ClassView(String name, long documents, boolean isDefault, boolean held,
-			List<WordView> subclasses) {
+			List<WordView> subclasses, List<String> columns) {
 
-		static ClassView of(ClassRow row, List<SubclassRow> subclasses) {
+		static ClassView of(ClassRow row, List<SubclassRow> subclasses, List<String> columns) {
 			return new ClassView(row.name(), row.documents(), row.isDefault(), row.held(),
-					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList());
+					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList(), columns);
 		}
 	}
 
@@ -103,6 +104,12 @@ public final class PropertiesView {
 	 * {@code PropertyName}: a Class's or a Subclass's name, new or renamed
 	 */
 	public record NameBody(String name) {
+	}
+
+	/**
+	 * {@code PropertyColumns}: a Class's list columns, in order
+	 */
+	public record ColumnsBody(List<String> columns) {
 	}
 
 	/**

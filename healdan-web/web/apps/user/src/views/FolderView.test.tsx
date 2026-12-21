@@ -243,6 +243,43 @@ describe('FolderView', () => {
     expect(JSON.parse(window.localStorage.getItem('healdan.columns.folder')!).shown).toEqual(['title', 'docNumber', 'version', 'author', 'edited', 'client'])
   })
 
+  describe("a folder's Class", () => {
+    /** Opens the Columns panel, which must have the line under its title */
+    async function panelSays(line: string) {
+      await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+      expect(await screen.findByRole('dialog', { name: 'Columns', description: line })).toBeTruthy()
+    }
+
+    it("with a layout of its own starts with that Class's columns, kept apart from every other folder's", async () => {
+      const email = { ...correspondence, listColumns: { docClass: 'Email', columns: ['title', 'from', 'to', 'sent', 'docNumber'] as S['ListColumn'][] } }
+      await renderApp('/folders/7', routes({ 'GET /v1/folders/7': email }))
+      await findRow(/Drafts/)
+      expect(headerNames()).toEqual(['Title', 'From', 'To', 'Sent', 'Doc #'])
+      await panelSays('For Folders of Class Email')
+      await userEvent.keyboard('{Escape}')
+      await userEvent.click(within(await headingMenu('To')).getByRole('menuitem', { name: 'Hide To' }))
+      await waitFor(() => expect(headerNames()).toEqual(['Title', 'From', 'Sent', 'Doc #']))
+      expect(JSON.parse(window.localStorage.getItem('healdan.columns.folder.class.Email')!).shown).toEqual(['title', 'from', 'sent', 'docNumber'])
+      expect(window.localStorage.getItem('healdan.columns.folder')).toBeNull()
+    })
+
+    it('without one draws the standard columns', async () => {
+      const plain = { ...correspondence, listColumns: { docClass: 'Document', columns: null } }
+      await renderApp('/folders/7', routes({ 'GET /v1/folders/7': plain }))
+      await findRow(/Drafts/)
+      expect(headerNames()).toEqual(['Title', 'Doc #', 'Version', 'Author', 'Edit Date'])
+      await panelSays('For Folders')
+    })
+
+    it('an answer with no listColumns draws the standard columns', async () => {
+      expect(correspondence).not.toHaveProperty('listColumns')
+      await renderApp('/folders/7', routes())
+      await findRow(/Drafts/)
+      expect(headerNames()).toEqual(['Title', 'Doc #', 'Version', 'Author', 'Edit Date'])
+      await panelSays('For Folders')
+    })
+  })
+
   describe('every document column sorts on a folder, asking the server', () => {
     /** Renders the folder with every document column shown */
     async function everyColumn() {

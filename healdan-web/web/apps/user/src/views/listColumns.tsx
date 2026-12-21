@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import type { components } from '@healdan/api'
+import { FOLDER_COLUMN_IDS } from '@healdan/shell'
 import { formatDate, formatDateTime, formatSize, formatVersion, Icon, itemIcon, t, VisuallyHidden, type TableColumn, type TableRow } from '@healdan/ui'
 import { computerLabel } from '../actions/checkout'
 import { HoldMarker } from '../actions/HoldMarker'
@@ -166,7 +167,7 @@ export const documentColumns: Record<string, TableColumn<ListRow>> = {
 }
 
 // Spec 4.7's table order: the columns every list offers, then Last Used (Recent) or Computer and Checked Out (Checked Out to Me)
-const OFFERED_ORDER = ['title', 'docNumber', 'version', 'author', 'edited', 'matter', 'client', 'location', 'filed', 'size', 'type', 'class', 'subclass', 'typist', 'from', 'to', 'sent', 'lastUsed', 'computer', 'checkedOut']
+const OFFERED_ORDER: readonly string[] = [...FOLDER_COLUMN_IDS, 'lastUsed', 'computer', 'checkedOut']
 /** The columns only some lists offer, and those lists; every other column of OFFERED_ORDER is every list's */
 const OFFERED_BY: Record<string, readonly DocumentListKind[]> = {
   lastUsed: ['recentDocuments', 'recentEmails'],

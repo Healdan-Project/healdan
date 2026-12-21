@@ -21,10 +21,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.logicaldoc.core.metadata.AttributeOption;
-import com.logicaldoc.core.metadata.AttributeOptionDAO;
-import com.logicaldoc.core.metadata.AttributeSetDAO;
-import com.logicaldoc.healdan.HealdanConstants;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -34,12 +31,18 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassColumns;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -353,9 +356,131 @@ public class FolderResourceTest extends ApiTestCase {
 				String own = "folder".equals(item.path("type").textValue())
 						? "/api/v1/folders/" + item.path("id").asLong()
 						: "/api/v1/documents/" + item.path("docNumber").asLong();
-				assertEquals(get(own).token(token).send().json(), item);
+				// Only the folder's own answer carries its list columns
+				JsonNode alone = get(own).token(token).send().json();
+				if (alone instanceof ObjectNode object)
+					object.remove("listColumns");
+				assertEquals(alone, item);
 			}
 		}
+	}
+
+	/** Gives the folder the Class word, as an administrator would */
+	private void giveClass(Folder f, String docClass) throws Exception {
+		Folder current = FolderDAO.get().findById(f.getId(), true);
+		current.setValue(HealdanConstants.ATTR_DOCCLASS, docClass);
+		FolderHistory transaction = fx.folderHistory(boss);
+		transaction.setEvent(FolderEvent.CHANGED);
+		FolderDAO.get().store(current, transaction);
+	}
+
+	/** Writes the folder's Class as it is stored, whatever the list offers: a blank, or a word taken off the list */
+	private void storeClass(Folder f, String docClass) {
+		assertEquals(1, jdbc().update(
+				"update ld_folder_ext set ld_stringvalue = ? where ld_folderid = ? and ld_name = ?", docClass,
+				f.getId(), HealdanConstants.ATTR_DOCCLASS));
+	}
+
+	private JsonNode columnsOf(Folder f) throws Exception {
+		JsonNode columns = folder(f, clerk).path("listColumns");
+		assertTrue(columns.has("docClass"));
+		assertTrue(columns.has("columns"));
+		return columns;
+	}
+
+	@Test
+	public void testAFolderAnswersItsClassesColumns() throws Exception {
+		ClassOptions.get().addClass("Email", boss);
+		ClassColumns.get().set("Email", List.of("title", "from", "to", "sent"), boss);
+		giveClass(documents, "Email");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Email", columns.path("docClass").textValue());
+		assertEquals("[\"title\",\"from\",\"to\",\"sent\"]", columns.path("columns").toString());
+	}
+
+	@Test
+	public void testAFolderOfAClassWithoutColumns() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		giveClass(documents, "Letters");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Letters", columns.path("docClass").textValue());
+		assertTrue(columns.path("columns").isNull());
+	}
+
+	@Test
+	public void testABlankClassCountsAsTheDefaultClass() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		ClassColumns.get().set("Letters", List.of("title", "author", "edited"), boss);
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		storeClass(documents, "");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Letters", columns.path("docClass").textValue());
+		assertEquals("[\"title\",\"author\",\"edited\"]", columns.path("columns").toString());
+	}
+
+	@Test
+	public void testAStoreAndASearchFolderAnswerNoClass() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		ClassColumns.get().set("Letters", List.of("title", "author"), boss);
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+
+		for (Folder f : new Folder[] { store, fx.searchFolder(workspace, "Recent") }) {
+			JsonNode columns = columnsOf(f);
+			assertTrue(columns.path("docClass").isNull());
+			assertTrue(columns.path("columns").isNull());
+		}
+	}
+
+	@Test
+	public void testAMattersOwnFolder() throws Exception {
+		ClassOptions.get().addClass("Letters", boss);
+		ClassColumns.get().set("Letters", List.of("title", "author"), boss);
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		storeClass(workspace, "");
+
+		JsonNode view = folder(workspace, clerk);
+
+		assertEquals("matter", view.path("kind").textValue());
+		assertEquals("Letters", view.path("listColumns").path("docClass").textValue());
+		assertEquals("[\"title\",\"author\"]", view.path("listColumns").path("columns").toString());
+	}
+
+	@Test
+	public void testAClassNoListOffers() throws Exception {
+		storeClass(documents, "Old Word");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Old Word", columns.path("docClass").textValue());
+		assertTrue(columns.path("columns").isNull());
+	}
+
+	@Test
+	public void testABadRowAnswersNoColumns() throws Exception {
+		storeClass(documents, "Email");
+		jdbc().update("insert into hd_class_columns (hd_docclass, hd_columns) values (?, ?)", "Email", "not json");
+
+		JsonNode columns = columnsOf(documents);
+
+		assertEquals("Email", columns.path("docClass").textValue());
+		assertTrue(columns.path("columns").isNull());
+	}
+
+	@Test
+	public void testOtherAnswersLeaveItOut() throws Exception {
+		fx.folder(documents, "Sub");
+
+		JsonNode items = get("/api/v1/folders/" + documents.getId() + "/children").token(signIn(clerk)).send().json()
+				.path("items");
+
+		assertEquals(1, items.size());
+		assertFalse(items.get(0).has("listColumns"));
 	}
 
 	/** Gives the document ACL rows of its own: Boss may read it, Clerk's group has a row without READ */

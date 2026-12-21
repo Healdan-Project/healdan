@@ -76,6 +76,8 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 	private static final String CUSTOM = PROPERTIES + "/custom";
 
+	private static final String COLUMNS = CLASSES + "/columns";
+
 	/** A Class's name as an administrator may type one: every character a URL's path or query treats as its own */
 	private static final String ODD = "Mail/Post 100% ?#+ Soci\u00e9t\u00e9";
 
@@ -460,6 +462,106 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		assertEquals(List.of(), actions());
 	}
 
+	// A Class's list columns
+
+	@Test
+	public void testPageCarriesEachClassesColumns() throws Exception {
+		ok(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "author", "edited")).send());
+
+		JsonNode classes = ok(get(PROPERTIES).webSession(web).send()).json().path("classes");
+
+		assertEquals(List.of("title", "author", "edited"), strings(classes.get(1).path("columns")));
+		for (int i : new int[] { 0, 2 }) {
+			assertTrue(classes.get(i).has("columns"));
+			assertTrue(classes.get(i).path("columns").isNull());
+		}
+	}
+
+	@Test
+	public void testSetColumns() throws Exception {
+		ok(post(CLASSES).webSession(web).json(name("Email")).send());
+
+		JsonNode page = ok(put(COLUMNS + "?class=Email").webSession(web)
+				.json(columns("title", "from", "to", "sent")).send()).json();
+
+		assertEquals(List.of("title", "from", "to", "sent"), strings(page.path("classes").get(3).path("columns")));
+		assertEquals(List.of("class.added", "class.columns-set"), actions());
+	}
+
+	@Test
+	public void testSetColumnsRefusals() throws Exception {
+		// 400: the class not named, a null in the list
+		assertProblem(put(COLUMNS).webSession(web).json(columns("title")).send(), 400, "bad-request", null);
+		assertProblem(put(COLUMNS + "?class=Letters").webSession(web)
+				.json(new Body().with("columns", Arrays.asList("title", null))).send(), 400, "bad-request", null);
+		// 404 before the body's 422
+		assertProblem(put(COLUMNS + "?class=Nope").webSession(web).json(columns("title")).send(), 404, "not-found",
+				null);
+		assertProblem(put(COLUMNS + "?class=Nope").webSession(web).json(new Body()).send(), 404, "not-found", null);
+		assertProblem(put(COLUMNS + "?class=").webSession(web).json(columns("title")).send(), 404, "not-found",
+				null);
+		// 422
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(new Body()).send(), "columns:required");
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns()).send(), "columns:required");
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "nope")).send(),
+				"columns:invalid");
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "size", "size")).send(),
+				"columns:invalid");
+
+		assertEquals(List.of(), actions());
+		JsonNode page = ok(get(PROPERTIES).webSession(web).send()).json();
+		assertTrue(page.path("classes").get(1).path("columns").isNull());
+	}
+
+	@Test
+	public void testClearColumns() throws Exception {
+		ok(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "size")).send());
+
+		JsonNode page = ok(delete(COLUMNS + "?class=Letters").webSession(web).send()).json();
+		assertTrue(page.path("classes").get(1).path("columns").isNull());
+		page = ok(delete(COLUMNS + "?class=Letters").webSession(web).send()).json();
+		assertTrue(page.path("classes").get(1).path("columns").isNull());
+
+		assertProblem(delete(COLUMNS).webSession(web).send(), 400, "bad-request", null);
+		assertProblem(delete(COLUMNS + "?class=Nope").webSession(web).send(), 404, "not-found", null);
+		assertEquals(List.of("class.columns-set", "class.columns-cleared"), actions());
+	}
+
+	@Test
+	public void testColumnsNeedAnAdministrator() throws Exception {
+		MockHttpSession clerk = signInWeb(fx.user("clerk"));
+		String token = signInAdmin();
+		List<ApiCall> calls = List.of(put(COLUMNS + "?class=Letters").json(columns("title", "size")),
+				delete(COLUMNS + "?class=Letters"));
+		List<String> recorded = records();
+
+		for (ApiCall call : calls)
+			assertProblem(call.webSession(clerk).send(), 403, "admins-only", null);
+		for (ApiCall call : calls)
+			assertProblem(call.token(token).send(), 403, "web-session-only", null);
+		for (ApiCall call : calls)
+			assertEquals(403, call.send().status());
+
+		assertEquals(recorded, records());
+		assertTrue(ok(get(PROPERTIES).webSession(web).send()).json().path("classes").get(1).path("columns")
+				.isNull());
+	}
+
+	@Test
+	public void testAClassWithAnAwkwardName() throws Exception {
+		// An emoji too, a surrogate pair, which PostgreSQL keeps and the query carries whole
+		String awkward = "R&D / 50% \"x\".y \uD83D\uDCC1";
+		ok(post(CLASSES).webSession(web).json(name(awkward)).send());
+
+		JsonNode page = ok(put(COLUMNS + "?class=" + enc(awkward)).webSession(web)
+				.json(columns("title", "docNumber")).send()).json();
+
+		assertEquals(List.of("title", "docNumber"), strings(page.path("classes").get(3).path("columns")));
+		assertEquals(awkward, page.path("classes").get(3).path("name").textValue());
+		page = ok(delete(COLUMNS + "?class=" + enc(awkward)).webSession(web).send()).json();
+		assertTrue(page.path("classes").get(3).path("columns").isNull());
+	}
+
 	// Who gets in
 
 	@Test
@@ -526,6 +628,17 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 	private static Body name(String name) {
 		return new Body().with("name", name);
+	}
+
+	private static Body columns(String... ids) {
+		return new Body().with("columns", List.of(ids));
+	}
+
+	private static List<String> strings(JsonNode array) {
+		List<String> values = new ArrayList<>();
+		for (JsonNode item : array)
+			values.add(item.textValue());
+		return values;
 	}
 
 	private static Body names(String... names) {

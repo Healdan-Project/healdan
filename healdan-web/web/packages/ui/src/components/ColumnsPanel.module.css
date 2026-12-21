@@ -31,6 +31,13 @@
   font-size: var(--hd-font-size-small);
 }
 
+/* The chooser's two lists, which the panel's own gap spaces from its heading and Reset */
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
 /* Both sections scroll together when a list offers more columns than fit */
 .columns {
   display: flex;

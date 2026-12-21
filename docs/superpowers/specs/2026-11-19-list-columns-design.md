@@ -50,7 +50,8 @@ and a sort on every column of every list.
 
 **Out:**
 
-- **A layout per folder.** One layout per kind of list (owner).
+- **A layout per folder.** One layout per kind of list (owner). A folder list now also has one per Class: see
+  `2026-12-21-columns-by-class-design.md`.
 - **Layouts that follow the person between browsers.** The browser keeps only preferences (M6 §10.2); a layout kept on
   the server would be a later change (call).
 - **Fitting a column to its content.** The list draws only the rows on screen, so a fit would measure a few rows; a
