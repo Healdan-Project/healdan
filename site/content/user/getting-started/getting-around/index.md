@@ -120,7 +120,7 @@ choose which columns show, and in what order.
   (Option on a Mac) with the Up or Down key while the focus is on the column. **Reset to Default** puts the list's usual
   columns back. Changes apply at once, and Esc closes the panel.
 - **Move a column** by dragging its heading along the headings, or with **Move Left** and **Move Right**. A heading
-  that drags shows a grip of six dots at its start while you point at it. Nothing goes
+  that drags shows a grip of six dots beside its name while you point at it. Nothing goes
   before **Title**.
 - **Reset Columns** in a heading's menu puts back the list's default columns, order and widths.
 

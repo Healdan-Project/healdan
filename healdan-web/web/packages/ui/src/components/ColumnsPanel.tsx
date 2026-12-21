@@ -37,6 +37,9 @@ const STEPS: Record<string, (from: number, count: number) => number> = {
   End: (_, count) => count - 1,
 }
 
+/** How far, in pixels, a hand clicking again and again on one spot may stray from it */
+const STILL = 4
+
 /** A column's tick box in the panel */
 function checkboxOf(panel: HTMLElement | null, id: string | undefined): HTMLInputElement | undefined {
   const row = [...(panel?.querySelectorAll<HTMLElement>('[data-column]') ?? [])].find((element) => element.dataset.column === id)
@@ -101,7 +104,10 @@ export function ColumnsPanel({ forLabel, offered, shown, onShow, onHide, onMove,
     if (last && listed.indexOf(last.id) === last.to) {
       moved.current = undefined
       const button = last.by === 'up' ? up.current : last.by === 'down' ? down.current : null
-      focusOn(button && !button.disabled ? button : checkboxOf(panel.current, last.id))
+      const box = checkboxOf(panel.current, last.id)
+      focusOn(button && !button.disabled ? button : box)
+      // The list scrolls with it: what still has the focus isn't scrolled to, and React puts the scroll back as it was
+      box?.closest('[data-column]')?.scrollIntoView?.({ block: 'nearest' })
     }
   })
 
@@ -129,6 +135,34 @@ export function ColumnsPanel({ forLabel, offered, shown, onShow, onHide, onMove,
     if (held && held.ownerDocument.activeElement === held) moved.current = { id, to, by }
     onMove(id, to)
     announcePolitely(place(id, to))
+  }
+
+  // The latest click on a Move button, and where. The button goes with its row, so the next click there would be on the row
+  // that took its place, and would choose that column: while the pointer stays, it goes on moving the same column instead.
+  const pressed = useRef<{ id: string; by: 'up' | 'down'; x: number; y: number }>(undefined)
+  const strayed = (event: MouseEvent) => pressed.current !== undefined && Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) > STILL
+
+  function onClickCapture(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target instanceof Node ? event.target : null
+    const by = up.current?.contains(target) ? 'up' : down.current?.contains(target) ? 'down' : undefined
+    if (by) {
+      // The button's own press moves the column. A screen reader's click has no place.
+      pressed.current = current !== undefined && event.detail > 0 ? { id: current, by, x: event.clientX, y: event.clientY } : undefined
+      return
+    }
+    const last = pressed.current
+    if (!last || last.id !== current || strayed(event)) {
+      pressed.current = undefined
+      return
+    }
+    event.stopPropagation()
+    const from = listed.indexOf(last.id)
+    const to = last.by === 'up' ? from - 1 : from + 1
+    if (from >= 1 && to >= 1 && to < listed.length) {
+      // The press took the focus off the button
+      focusOn(last.by === 'up' ? up.current : down.current)
+      move(last.id, to, last.by)
+    } else focusOn(checkboxOf(panel.current, last.id))
   }
 
   // A click on a row but not on its tick box or a button of its own: it chooses a shown column, by the focus, and shows
@@ -239,7 +273,17 @@ export function ColumnsPanel({ forLabel, offered, shown, onShow, onHide, onMove,
   const dropOf = (index: number) => (line === index ? 'before' : line === listed.length && index === listed.length - 1 ? 'after' : undefined)
 
   return (
-    <div ref={panel} className={styles.panel} onFocus={onFocus} onDragStart={onDragStart} onDragEnd={endDrag}>
+    <div
+      ref={panel}
+      className={styles.panel}
+      onFocus={onFocus}
+      onClickCapture={onClickCapture}
+      onPointerMove={(event) => {
+        if (strayed(event)) pressed.current = undefined
+      }}
+      onDragStart={onDragStart}
+      onDragEnd={endDrag}
+    >
       <div className={styles.heading}>
         <Heading slot="title" className={styles.title}>
           {t('columns.title')}

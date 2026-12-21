@@ -792,12 +792,13 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
 - **Dragging a heading** moves its column (not the first, Title on a list of documents) when `choice` is given, with a drag of its own type,
   `COLUMN_TYPE` (`application/x-healdan-column`), never `ROWS_TYPE`, so it can't drop on a row, a folder or the tree,
   and a row drag can't drop on the headings. It needs no React Aria drag and drop code, as the row drag doesn't. A
-  heading that drags shows a grip in its starting margin while pointed at, drawn by `Table.module.css` alone.
+  heading that drags shows a grip beside its name while pointed at, drawn by `Table.module.css` alone, clear of the edges that resize.
 - **`TableColumn.newestFirst`** makes the first click sort descending, for a date column.
 - **`ColumnsPanel`** (`@healdan/ui`) is the panel's content: **Shown**, **More Columns**, **Always Shown** for the
   first column, and **Reset to Default**, each change applied at once. Only a shown column's tick box hides it: a click
   on the rest of its row chooses the column, by giving its tick box the focus, and the chosen column's row holds
-  **Move Up** and **Move Down** (icon buttons) and a grip, as the row also drags. Alt with the Up or Down key moves
+  **Move Up** and **Move Down** (icon buttons) and a grip, as the row also drags. The buttons go with the row, so more
+  clicks on the same spot go on moving the same column. Alt with the Up or Down key moves
   the focused column. A click anywhere on a row under **More Columns** shows its column (#434).
 
 What every app's lists share is in `@healdan/shell`'s `lists/`; each app names its own kinds of list and columns:

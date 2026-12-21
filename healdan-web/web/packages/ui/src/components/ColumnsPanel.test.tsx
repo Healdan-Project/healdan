@@ -177,8 +177,8 @@ describe('ColumnsPanel', () => {
     await userEvent.click(within(row('Version')).getByRole('button', { name: 'Move Up' }))
     expect(onMove).toHaveBeenCalledWith('version', 1)
     expect(names('Shown')).toEqual(['Title', 'Version', 'Doc #', 'Matter'])
-    // Another click chooses another, and only one is chosen
-    await userEvent.click(within(row('Matter')).getByText('Matter'))
+    // Another click, elsewhere, chooses another, and only one is chosen
+    await userEvent.pointer({ target: within(row('Matter')).getByText('Matter'), coords: { clientX: 60, clientY: 80 }, keys: '[MouseLeft]' })
     expect([...document.querySelectorAll('[data-chosen]')]).toEqual([row('Matter')])
     expect(within(row('Matter')).getByRole('button', { name: 'Move Up' })).toBeTruthy()
     expect(within(row('Version')).queryByRole('button')).toBeNull()
@@ -269,6 +269,49 @@ describe('ColumnsPanel', () => {
     await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
     expect(onMove).toHaveBeenCalledTimes(3)
     expect(document.activeElement).toBe(box('Author'))
+  })
+
+  it('clicks that stay on one spot go on moving the same column, though its button has gone with its row', async () => {
+    const onMove = vi.fn()
+    render(<Harness onMove={onMove} />)
+    const user = userEvent.setup()
+    const click = (target: Element, clientX: number, clientY: number) => user.pointer({ target, coords: { clientX, clientY }, keys: '[MouseLeft]' })
+    await click(within(row('Matter')).getByText('Matter'), 60, 80)
+    await click(button('Move Up'), 200, 80)
+    expect(names('Shown')).toEqual(['Title', 'Doc #', 'Matter', 'Version'])
+    // Version's row is under the pointer now, a pixel of a hand's drift aside
+    await click(within(row('Version')).getByText('Version'), 201, 80)
+    expect(names('Shown')).toEqual(['Title', 'Matter', 'Doc #', 'Version'])
+    expect(row('Matter').hasAttribute('data-chosen')).toBe(true)
+    // At the top it goes no further, and it is still the one chosen
+    await click(within(row('Version')).getByText('Version'), 200, 80)
+    expect(onMove.mock.calls).toEqual([['matter', 2], ['matter', 1]])
+    expect(document.activeElement).toBe(box('Matter'))
+    // Once the pointer has gone elsewhere, a click on a row chooses its column again, on that spot too
+    await user.pointer({ target: row('Title'), coords: { clientX: 100, clientY: 10 } })
+    await click(within(row('Version')).getByText('Version'), 200, 80)
+    expect(onMove).toHaveBeenCalledTimes(2)
+    expect(row('Version').hasAttribute('data-chosen')).toBe(true)
+  })
+
+  it('scrolls the list with a column the keys move', async () => {
+    // jsdom has no scrollIntoView
+    const scrolled: [string | undefined, unknown][] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options) {
+      scrolled.push([this.dataset.column, options])
+    }
+    try {
+      const user = userEvent.setup()
+      render(<Harness />)
+      act(() => box('Matter').focus())
+      await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+      await user.tab()
+      await user.keyboard('{Enter}')
+      expect(names('Shown')).toEqual(['Title', 'Matter', 'Doc #', 'Version'])
+      expect(scrolled).toEqual([['matter', { block: 'nearest' }], ['matter', { block: 'nearest' }]])
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+    }
   })
 
   it('Move Up and Move Down say which column they move, and a move says where it went', async () => {
