@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -1074,8 +1075,8 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 		options.renameClass("Letters", "Messages", admin);
 
-		assertEquals(java.util.Optional.of(LAYOUT), columns.of("Messages"));
-		assertEquals(java.util.Optional.empty(), columns.of("Letters"));
+		assertEquals(Optional.of(LAYOUT), columns.of("Messages"));
+		assertEquals(Optional.empty(), columns.of("Letters"));
 	}
 
 	@Test
@@ -1085,8 +1086,8 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 		options.renameClass("Letters", "LETTERS", admin);
 
-		assertEquals(java.util.Optional.of(LAYOUT), columns.of("LETTERS"));
-		assertEquals(java.util.Optional.empty(), columns.of("Letters"));
+		assertEquals(Optional.of(LAYOUT), columns.of("LETTERS"));
+		assertEquals(Optional.empty(), columns.of("Letters"));
 	}
 
 	@Test
@@ -1098,7 +1099,7 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		options.removeClass("Temp", admin);
 		options.addClass("Temp", admin);
 
-		assertEquals(java.util.Optional.empty(), columns.of("Temp"));
+		assertEquals(Optional.empty(), columns.of("Temp"));
 	}
 
 	@Test
@@ -1108,7 +1109,41 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 
 		assertThrows(NameTaken.class, () -> options.renameClass("Letters", "pleadings", admin));
 
-		assertEquals(java.util.Optional.of(LAYOUT), columns.of("Letters"));
+		assertEquals(Optional.of(LAYOUT), columns.of("Letters"));
+	}
+
+	/** A row left under the new word, as by an earlier Class of that name that LogicalDOC removed, gives way */
+	@Test
+	public void testARenameOverALeftRowCarriesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+		jdbc.update("insert into hd_class_columns (hd_docclass, hd_columns) values ('Messages', '[\"title\",\"to\"]')");
+
+		options.renameClass("Letters", "Messages", admin);
+
+		assertEquals(Optional.of(LAYOUT), columns.of("Messages"));
+		assertEquals(Optional.empty(), columns.of("Letters"));
+	}
+
+	/** The columns' rename is the Class's transaction's: one that fails at its end leaves both rows as they were */
+	@Test
+	public void testARenameThatFailsLeavesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+		jdbc.update("insert into hd_class_columns (hd_docclass, hd_columns) values ('Messages', '[\"title\",\"to\"]')");
+		ClassOptions.beforeCommit = () -> {
+			throw new IllegalStateException("The commit fails");
+		};
+
+		try {
+			assertThrows(IllegalStateException.class, () -> options.renameClass("Letters", "Messages", admin));
+		} finally {
+			ClassOptions.beforeCommit = null;
+		}
+
+		assertEquals(List.of("Docs", "Letters", "Pleadings"), ProfileSchema.get().classOptions());
+		assertEquals(Optional.of(LAYOUT), columns.of("Letters"));
+		assertEquals(Optional.of(List.of("title", "to")), columns.of("Messages"));
 	}
 
 	private static void await(CountDownLatch latch) {

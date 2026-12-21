@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.admin.properties;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.sql.DataSource;
 
@@ -50,7 +52,8 @@ import com.logicaldoc.util.spring.Context;
  * A change runs under {@link SettingsSave#alone}, as a Class's rename and removal do, so neither races it, and is
  * one transaction: the Class found, the write, the record (area {@code SETTINGS}, target kind {@code class}).
  * Reading never throws because of what a row holds: an id the app doesn't know is ignored, a row that isn't a list
- * of text or has no known id is no layout, and each such row is logged once per read, naming the Class.
+ * of text or has no known id is no layout, and such a row is logged once for each Class and content, naming the Class,
+ * as it's read at every open of a folder of that Class.
  */
 @Component
 public class ClassColumns {
@@ -80,6 +83,9 @@ public class ClassColumns {
 	private final TransactionTemplate transactions;
 
 	private final JdbcTemplate jdbc;
+
+	/** The unusable rows already warned of, each as its Class and its content: a handful at most */
+	private final Set<List<String>> warned = ConcurrentHashMap.newKeySet();
 
 	@Autowired
 	public ClassColumns(SettingsSave settingsSave, AdminEvents events, PlatformTransactionManager transactionManager,
@@ -174,8 +180,14 @@ public class ClassColumns {
 		});
 	}
 
-	/** A Class was renamed: its layout goes with it. For the rename's transaction; nothing is recorded here. */
+	/**
+	 * A Class was renamed: its layout goes with it, over any row left under the new word, so the update never meets a
+	 * taken key and fails the rename's transaction. For the rename's transaction; nothing is recorded here.
+	 */
 	void renamed(String from, String to) {
+		if (Objects.equals(from, to))
+			return;
+		jdbc.update("delete from hd_class_columns where hd_docclass = ?", to);
 		jdbc.update("update hd_class_columns set hd_docclass = ? where hd_docclass = ?", to, from);
 	}
 
@@ -221,8 +233,11 @@ public class ClassColumns {
 		return new FieldRefusal(List.of(new FieldRefusal.Field(FIELD, code, message)));
 	}
 
-	/** @return the row's known ids, once each, the title first; empty, with a warning, if there's no layout in it */
-	private static Optional<List<String>> read(String docClass, String json) {
+	/**
+	 * @return the row's known ids, once each, the title first; empty, with a warning the first time, if there's no
+	 *         layout in it
+	 */
+	private Optional<List<String>> read(String docClass, String json) {
 		try {
 			JsonNode node = JSON.readTree(json);
 			if (node != null && node.isArray()) {
@@ -240,7 +255,9 @@ public class ClassColumns {
 		} catch (JsonProcessingException e) {
 			// Handled with the other unusable rows below
 		}
-		log.warn("The column layout stored for the Class {} holds no column Healdan knows; it's ignored.", docClass);
+		if (warned.add(Arrays.asList(docClass, json)))
+			log.warn("The column layout stored for the Class {} holds no column Healdan knows; it's ignored.",
+					docClass);
 		return Optional.empty();
 	}
 

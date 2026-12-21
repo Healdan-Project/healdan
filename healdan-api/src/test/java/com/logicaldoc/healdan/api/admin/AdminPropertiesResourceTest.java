@@ -549,7 +549,8 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 	@Test
 	public void testAClassWithAnAwkwardName() throws Exception {
-		String awkward = "R&D / 50% \"x\".y";
+		// An emoji too, a surrogate pair, which PostgreSQL keeps and the query carries whole
+		String awkward = "R&D / 50% \"x\".y \uD83D\uDCC1";
 		ok(post(CLASSES).webSession(web).json(name(awkward)).send());
 
 		JsonNode page = ok(put(COLUMNS + "?class=" + enc(awkward)).webSession(web)

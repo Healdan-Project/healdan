@@ -1349,7 +1349,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     as the next document number can't go down again. The run's person stays on the stack, as the Admin app deletes no
     account, one per browser per run.
   - `admin-properties.spec.ts` walks Stage 2's Properties (Admin app Stage 2 spec §6.1, §7.7). As `admin`, it finds
-    **Properties** under **Settings** after **Documents**, its three tabs (each in the address), the Default Class's
+    **Properties** under **Settings** after **Documents**, its four tabs (each in the address), the Default Class's
     note with its link to Firm and no **Remove**, and **Built In** with nothing to press or type in. With names of its
     own run, it adds a Class and three Subclasses, puts them in a new order with **Move Up** by keyboard (the focus kept
     on the button, then on **Move Down** once at the top) and with a drag of one row onto another, each move said in a
@@ -1493,7 +1493,7 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     opened and cancelled, Passwords and Sessions with Re-check's problem said beside its field where the stack still
     stores 0,
     Email, Documents with a value it refuses said beside its field and the Leave question, cancelled, before
-    **Discard**, Properties on each of its three tabs, with **Add Class** opened and cancelled, Indexing with a value
+    **Discard**, Properties on each of its four tabs, with **Add Class** opened and cancelled, Indexing with a value
     it refuses said beside its field, then discarded, and About on each of its three tabs), and Checked Out, Signed In
     and Workspace Templates' **Deleted** tab, each with its question (**Release…**, **Sign Out**, **Restore**) opened
     and cancelled where the stack has a row to ask it on, each with a listener failing it on any request that writes,

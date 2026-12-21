@@ -5,17 +5,20 @@ package com.logicaldoc.healdan.admin.properties;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.apache.logging.log4j.Level;
 import org.junit.Before;
 import org.junit.Test;
 
 import com.logicaldoc.healdan.admin.FieldRefusal;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -124,6 +127,27 @@ public class ClassColumnsTest extends AbstractRulesTestCase {
 		// A row with no title, or a repeated id, still reads as a layout
 		store("[\"from\",\"from\",\"to\"]");
 		assertEquals(Optional.of(List.of("title", "from", "to")), columns.of("Email"));
+	}
+
+	/** A bad row is read at every folder open, so it's warned of once for what it holds, not at each read */
+	@Test
+	public void testABadRowIsWarnedOfOnce() throws Exception {
+		columns.set("Email", List.of("title", "from"), admin);
+		store("[\"gone\"]");
+
+		try (LogCapture log = LogCapture.of(ClassColumns.class, Level.WARN)) {
+			columns.of("Email");
+			columns.all();
+			columns.of("Email");
+			assertEquals(1, log.lines().size());
+			assertTrue(log.lines().get(0), log.lines().get(0).startsWith("WARN ") && log.lines().get(0).contains("Email"));
+
+			// Something else in the row is warned of again, once
+			store("not json");
+			columns.of("Email");
+			columns.all();
+			assertEquals(2, log.lines().size());
+		}
 	}
 
 	@Test

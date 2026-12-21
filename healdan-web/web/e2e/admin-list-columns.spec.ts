@@ -145,14 +145,23 @@ test("a Class's list columns reach its folders, and a person's own change stays 
     await expect(panel.getByRole('button', { name: 'Use Standard' })).toBeDisabled()
     const shownGroup = panel.getByRole('group', { name: 'Shown' })
     await expect(shownGroup.getByRole('checkbox', { name: 'Title' })).toBeChecked()
-    // Each tick answers the page before the next, as the next sends the whole list
+    // Each tick is drawn at once and sends the whole list, a tick made while one is on its way going after it, so the
+    // one request that holds Sent holds From too. webuser opens the folder only once the server has answered it.
     made.layout = true
+    const saved = admin.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/admin/properties/classes/columns' &&
+        response.request().method() === 'PUT' &&
+        (response.request().postData() ?? '').includes('"sent"'),
+    )
     for (const name of ['From', 'Sent']) {
       await panel.getByRole('group', { name: 'More Columns' }).getByText(name, { exact: true }).click()
       await expect(shownGroup.getByRole('checkbox', { name })).toBeChecked()
     }
+    expect((await saved).status(), "saving the Class's layout").toBe(200)
     await expect(panel.getByRole('button', { name: 'Use Standard' })).toBeEnabled()
     await expect(panel.getByText('Title | Doc # | Version | Author | Edit Date | From | Sent')).toBeVisible()
+    await expect(panel.getByRole('table', { name: 'Class' }).getByRole('row').filter({ hasText: docClass })).toContainText('7 columns')
   })
 
   await test.step("webuser sees the layout in the Class's folder, and the standard columns in the other", async () => {
@@ -175,8 +184,10 @@ test("a Class's list columns reach its folders, and a person's own change stays 
     await openFolder(folders.classed)
     await columnsButton().click()
     const panel = user.getByRole('dialog', { name: 'Columns' })
-    await panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: 'Sent' }).click()
-    await expect(panel.getByRole('group', { name: 'More Columns' }).getByRole('checkbox', { name: 'Sent' })).not.toBeChecked()
+    // A column is unticked by its name, as a person clicks it: the tick box itself is drawn under its row
+    await panel.getByRole('group', { name: 'Shown' }).getByText('Sent', { exact: true }).click()
+    await expect(panel.getByRole('group', { name: 'More Columns' }).getByRole('checkbox', { name: 'Sent' })).toBeVisible()
+    await expect(panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: 'Sent' })).toHaveCount(0)
     await user.keyboard.press('Escape')
     await expect(panel).toBeHidden()
     const own = [...STANDARD, 'from']

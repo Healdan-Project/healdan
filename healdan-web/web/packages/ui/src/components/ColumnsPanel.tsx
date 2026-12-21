@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
+import type { DragEvent } from 'react'
 import { Heading, Text } from 'react-aria-components'
 import { t } from '../strings'
 import { Button } from './Button'
@@ -26,9 +27,19 @@ export interface ColumnsPanelProps {
  * list it's for, describes it as the `description` slot wherever the dialog gives that slot an id, as Table's does. Under
  * them are the `ColumnsChooser`'s two lists and Move buttons, and Reset to Default.
  */
+/**
+ * A drag that starts in the panel outside the chooser (its title, the "For" line, Reset: text dragged as text) is
+ * cancelled, and the list or tree the panel is drawn over never hears of it, as its own drag would take it. The
+ * chooser's columns stop their own drags before they get here.
+ */
+function cancelDrag(event: DragEvent<HTMLDivElement>) {
+  event.stopPropagation()
+  event.preventDefault()
+}
+
 export function ColumnsPanel({ forLabel, offered, shown, onShow, onHide, onMove, onReset }: ColumnsPanelProps) {
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} onDragStart={cancelDrag}>
       <div className={styles.heading}>
         <Heading slot="title" className={styles.title}>
           {t('columns.title')}

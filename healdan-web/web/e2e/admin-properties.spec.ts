@@ -6,7 +6,7 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, devic
 
 // Healdan Admin's Settings > Properties end to end (Stage 2 spec 6.1, 7.7 and 14.1), as the stack's admin, with webuser
 // filing in the User app. Properties is the Settings group's fifth entry, after Documents, and opens the page on its
-// three tabs. A Class of the run's own gets three Subclasses, which Move Up and Move Down put in a new order by keyboard,
+// four tabs. A Class of the run's own gets three Subclasses, which Move Up and Move Down put in a new order by keyboard,
 // the focus kept on the button pressed and each move said in a status in the Notifications region, and a drag of one row
 // onto another too. webuser files a document under the Class and a Subclass with the form Upload opens with Option. A
 // search folder by the Class and that Subclass, made through the admin API in the run's folder, finds it. The Subclass,
@@ -250,7 +250,7 @@ test.afterAll(async () => {
   if (failed !== undefined) throw failed
 })
 
-test('Properties is in the Settings group after Documents, and opens its page on three tabs', async () => {
+test('Properties is in the Settings group after Documents, and opens its page on four tabs', async () => {
   await admin.goto('/admin/settings/properties')
   await expect(admin).toHaveURL(/\/signin\//)
   await signIn(admin, ADMIN)
@@ -261,7 +261,7 @@ test('Properties is in the Settings group after Documents, and opens its page on
   await expect(settingsGroup(admin).getByRole('link', { name: 'Properties', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(main(admin).getByRole('heading', { level: 1, name: 'Properties' })).toBeVisible()
   const tabs = main(admin).getByRole('tablist', { name: 'Property Lists' })
-  await expect(tabs.getByRole('tab')).toHaveText(['Class and Subclass', /^Custom Properties \(\d+\)$/, 'Built In'])
+  await expect(tabs.getByRole('tab')).toHaveText(['Class and Subclass', /^Custom Properties \(\d+\)$/, 'Built In', 'List Columns'])
   await expect(tabs.getByRole('tab', { name: 'Class and Subclass' })).toHaveAttribute('aria-selected', 'true')
 
   // The Default Class can't be removed, and the page says where it's chosen

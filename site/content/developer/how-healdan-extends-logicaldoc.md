@@ -526,7 +526,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     key), with `hd_columns`, a JSON array of the column ids in order, Title's first. `ClassColumns`
     (`admin.properties`) writes it under the settings' lock, in one transaction with its record, and a Class's rename
     and removal move or delete the row in their own transactions. Reading never fails on a row: an id the app doesn't
-    know is dropped, and a row with none it knows is no layout, and is logged. `GET /v1/folders/{id}` reads the row of
+    know is dropped, and a row with none it knows is no layout, logged once for what it holds. `GET /v1/folders/{id}` reads the row of
     the folder's Class (see [The API](../api/#listing-a-folder)).
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed

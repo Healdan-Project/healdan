@@ -17,7 +17,7 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, expectListUnder, signIn, tabTo } from '
 // Sign-In (Stage 2 spec 7.1: the list, its rows checked at the app's row height, Add Provider, and the sign-in overlay's
 // provider's page on each of its four tabs) and its first Settings pages (Stage 2 spec 7.3 to 7.6: Firm with Raise…,
 // Passwords and Sessions, Email, and Documents with a problem beside a field and the Leave question), Properties (7.7: its
-// three tabs, and Add Class), Indexing with a problem beside a field (7.8), About on each of its three tabs (7.9) and the
+// four tabs, and Add Class), Indexing with a problem beside a field (7.8), About on each of its three tabs (7.9) and the
 // Server Log's Detail Levels tab with Add a Part… open (7.13), and Checked Out, Signed In and Workspace Templates' Deleted
 // tab (7.10 to 7.12) with a question each, cancelled, where the stack has a row to ask it on, in the light theme
 // and in the dark one, which Playwright's `colorScheme` switches as the system's setting would, and in a tablet-wide window
@@ -846,7 +846,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     // Stage 2's Settings pages (Stage 2 spec 7.3 to 7.7), each opened from the left pane: Firm, with Raise… opened and
     // cancelled; Passwords and Sessions, whose Re-check shows its problem where the stack still stores 0; Email;
-    // Documents, with a problem typed and then discarded; Properties on each of its three tabs, with Add Class
+    // Documents, with a problem typed and then discarded; Properties on each of its four tabs, with Add Class
     // opened and cancelled; Indexing, with a problem typed and then discarded; and About on each of its three tabs. It
     // only reads: no request it makes may change anything
     test('the Settings pages, with a problem shown, the Leave question, Raise… and Properties\' tabs', async () => {
@@ -896,7 +896,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await main().getByRole('button', { name: 'Discard' }).click()
         await expect(largest).not.toHaveValue('0')
 
-        // Properties (Stage 2 spec 7.7) has no Save: each of its three tabs, and Add Class, cancelled
+        // Properties (Stage 2 spec 7.7) has no Save: each of its four tabs, and Add Class, cancelled
         await settings.getByRole('link', { name: 'Properties', exact: true }).click()
         await expect(main().getByRole('heading', { level: 1, name: 'Properties' })).toBeVisible()
         await expect(main().getByRole('table', { name: 'Classes', exact: true })).toBeVisible()
@@ -913,6 +913,10 @@ for (const scheme of ['light', 'dark'] as const) {
         await main().getByRole('tab', { name: 'Built In' }).click()
         await expect(main().getByRole('table', { name: 'Built In' })).toBeVisible()
         await check('Settings: Properties, Built In')
+        // List Columns, only looked at: a tick there would change the Class's layout
+        await main().getByRole('tab', { name: 'List Columns' }).click()
+        await expect(main().getByRole('button', { name: 'Use Standard', exact: true })).toBeVisible()
+        await check('Settings: Properties, List Columns')
 
         // Indexing (Stage 2 spec 7.8), with a problem typed and then discarded; and About (7.9) on each of its three tabs
         await open('Indexing')

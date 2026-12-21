@@ -6,7 +6,6 @@ package com.logicaldoc.healdan.api;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.sql.Timestamp;
@@ -23,12 +22,6 @@ import org.junit.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.logicaldoc.core.metadata.AttributeOption;
-import com.logicaldoc.core.metadata.AttributeOptionDAO;
-import com.logicaldoc.core.metadata.AttributeSetDAO;
-import com.logicaldoc.healdan.HealdanConstants;
-import com.logicaldoc.healdan.admin.properties.ClassColumns;
-import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.document.DocumentAccessControlEntry;
 import com.logicaldoc.core.document.DocumentDAO;
@@ -38,12 +31,18 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.metadata.AttributeOption;
+import com.logicaldoc.core.metadata.AttributeOptionDAO;
+import com.logicaldoc.core.metadata.AttributeSetDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassColumns;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRuleDAO;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -482,7 +481,6 @@ public class FolderResourceTest extends ApiTestCase {
 
 		assertEquals(1, items.size());
 		assertFalse(items.get(0).has("listColumns"));
-		assertNull(items.get(0).get("listColumns"));
 	}
 
 	/** Gives the document ACL rows of its own: Boss may read it, Clerk's group has a row without READ */
