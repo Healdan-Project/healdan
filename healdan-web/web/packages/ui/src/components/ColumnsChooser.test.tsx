@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ColumnsChooser } from './ColumnsChooser'
@@ -39,11 +39,22 @@ describe('ColumnsChooser', () => {
     expect(screen.getByRole('checkbox', { name: 'Title' }).getAttribute('aria-readonly')).toBe('true')
   })
 
-  it('moves the focused column down one place', async () => {
+  it('moves the focused column down one place, by the Move Down on its row', async () => {
     const calls = draw()
-    screen.getByRole('checkbox', { name: 'Doc #' }).focus()
-    await userEvent.click(screen.getByRole('button', { name: 'Move Down' }))
+    act(() => screen.getByRole('checkbox', { name: 'Doc #' }).focus())
+    const row = screen.getByRole('checkbox', { name: 'Doc #' }).closest('[data-column]') as HTMLElement
+    await userEvent.click(within(row).getByRole('button', { name: 'Move Down' }))
     expect(calls.onMove).toHaveBeenCalledWith('docNumber', 2)
+  })
+
+  it("chooses a shown column at a click on its name, hiding nothing, and shows one under More Columns (#434)", async () => {
+    const calls = draw()
+    await userEvent.click(screen.getByText('Version'))
+    expect(calls.onHide).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Version' }))
+    expect(screen.getByRole('checkbox', { name: 'Version' }).closest('[data-column]')?.hasAttribute('data-chosen')).toBe(true)
+    await userEvent.click(screen.getByText('Author'))
+    expect(calls.onShow).toHaveBeenCalledWith('author')
   })
 
   it('draws no title, For line or Reset of its own', () => {

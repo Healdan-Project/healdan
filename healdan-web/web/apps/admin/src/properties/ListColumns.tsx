@@ -161,7 +161,9 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
           </Button>
         </div>
         <p className={styles.hint}>{t('admin.settings.properties.columns.hint')}</p>
+        {/* One chooser per Class, so the column chosen to move (the chooser's own) isn't carried to the next Class */}
         <ColumnsChooser
+          key={current.name}
           offered={offered}
           shown={shown}
           onShow={(id) => change(shown.includes(id) ? shown : [...shown, id])}

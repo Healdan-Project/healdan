@@ -114,16 +114,19 @@ choose which columns show, and in what order.
   (such as **Hide Matter**), **Choose Columns…** and **Reset Columns**. **Title** can't move or hide.
 - **Choose the columns** with the **Columns** button at the end of the headings, or **Choose Columns…** in a heading's
   menu. The panel's **Shown** section lists the columns in their order, with **Title** marked **Always Shown**, and
-  **More Columns** lists the rest the list offers (see below). Tick a column to show it at the end, and untick one to
-  hide it. **Move Up** and **Move Down** move the column with the focus, or drag it. **Reset to Default** puts the
-  list's usual columns back. Changes apply at once, and Esc closes the panel.
+  **More Columns** lists the rest the list offers (see below). Click a column under **More Columns** to show it at the
+  end, and untick a shown column's box to hide it. To change the order, click a shown column's name: its row is marked
+  and gets **Move Up** and **Move Down** arrows at its end. You can also drag a shown column by its row, or press Alt
+  (Option on a Mac) with the Up or Down key while the focus is on the column. **Reset to Default** puts the list's usual
+  columns back. Changes apply at once, and Esc closes the panel.
 - **A folder can start with columns for its Class.** Your administrator can give a Class its own columns, such as
   **From**, **To** and **Sent** for a folder of emails, and every folder of that Class then starts with them. A change
   you make applies to every folder of that Class, and stays in this browser. For a folder with such columns, the panel
   says "For Folders of Class" and the Class, and **Reset to Default** returns to your firm's columns for that Class
   rather than the usual ones. Search results, **Recent Documents** and the lists beside the reading pane keep their
   own columns.
-- **Move a column** by dragging its heading along the headings, or with **Move Left** and **Move Right**. Nothing goes
+- **Move a column** by dragging its heading along the headings, or with **Move Left** and **Move Right**. A heading
+  that drags shows a grip of six dots beside its name while you point at it. Nothing goes
   before **Title**.
 - **Reset Columns** in a heading's menu puts back the list's default columns, order and widths.
 

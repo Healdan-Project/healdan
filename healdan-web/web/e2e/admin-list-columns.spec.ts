@@ -184,8 +184,9 @@ test("a Class's list columns reach its folders, and a person's own change stays 
     await openFolder(folders.classed)
     await columnsButton().click()
     const panel = user.getByRole('dialog', { name: 'Columns' })
-    // A column is unticked by its name, as a person clicks it: the tick box itself is drawn under its row
-    await panel.getByRole('group', { name: 'Shown' }).getByText('Sent', { exact: true }).click()
+    // Only a shown column's tick box hides it (#434), a click on its name choosing it: the box's label is clicked, as a
+    // person clicks the box drawn in it, as the input itself is hidden under the box
+    await panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: 'Sent' }).locator('xpath=ancestor::label[1]').click()
     await expect(panel.getByRole('group', { name: 'More Columns' }).getByRole('checkbox', { name: 'Sent' })).toBeVisible()
     await expect(panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: 'Sent' })).toHaveCount(0)
     await user.keyboard.press('Escape')

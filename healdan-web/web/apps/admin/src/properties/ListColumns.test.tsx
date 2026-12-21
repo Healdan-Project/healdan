@@ -129,10 +129,21 @@ describe('Settings > Properties > List Columns', () => {
     await userEvent.click(within(group('Shown')).getByRole('checkbox', { name: 'To' }))
     await waitFor(() => expect(puts.sent.at(-1)).toEqual({ query: { class: 'Pleadings' }, body: { columns: ['title', 'from', 'sent', 'docNumber'] } }))
     await waitFor(() => expect(shown()).toEqual(['Title', 'From', 'Sent', 'Doc #']))
-    within(group('Shown')).getByRole('checkbox', { name: 'From' }).focus()
+    // A click on a shown column's name chooses it and hides nothing (#434): its row then holds Move Up and Move Down
+    await userEvent.click(within(group('Shown')).getByText('From'))
+    expect(shown()).toEqual(['Title', 'From', 'Sent', 'Doc #'])
     await userEvent.click(within(panel()).getByRole('button', { name: 'Move Down' }))
     await waitFor(() => expect(puts.sent.at(-1)).toEqual({ query: { class: 'Pleadings' }, body: { columns: ['title', 'sent', 'from', 'docNumber'] } }))
     await waitFor(() => expect(shown()).toEqual(['Title', 'Sent', 'From', 'Doc #']))
+  })
+
+  it('carries no chosen column to another Class', async () => {
+    await openColumns()
+    await userEvent.click(within(group('Shown')).getByText('Version'))
+    expect(within(group('Shown')).getByRole('button', { name: 'Move Up' })).toBeTruthy()
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Docs' }))
+    expect(shown()).toEqual(STANDARD)
+    expect(within(group('Shown')).queryByRole('button', { name: 'Move Up' })).toBeNull()
   })
 
   it('Use Standard sends DELETE with the Class, and the row then reads Standard', async () => {

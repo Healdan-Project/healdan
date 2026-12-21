@@ -132,9 +132,12 @@ each Class.
 
 The Classes are on the left, in the order of the Class and Subclass tab, each marked **Standard** or with its number of
 columns, such as "5 columns". Click a Class to edit it on the right: the **Shown** list holds its columns in order, with
-**Title** always first, and **More Columns** the rest a folder list offers. Tick a column to show it, untick one to hide
-it, and use **Move Up** and **Move Down** to move the one with the focus. A line below, **Preview**, lists the headings
-as a folder will show them. Each change is made at once, with no **Save**.
+**Title** always first, and **More Columns** the rest a folder list offers. The lists work as the Columns panel's do in
+the User app: click a column under **More Columns** to show it, and untick a shown column's box to hide it. To change
+the order, click a shown column's name: its row is marked and gets **Move Up** and **Move Down** arrows at its end. You
+can also drag a shown column by its row, or press Alt (Option on a Mac) with the Up or Down key while the focus is on
+the column. A line below, **Preview**, lists the headings as a folder will show them. Each change is made at once, with
+no **Save**.
 
 - **Standard** is the usual columns: **Title**, **Doc #**, **Version**, **Author** and **Edit Date**. A Class on
   **Standard** shows them ticked, and the first change you make gives the Class a layout of its own. **Use Standard**
