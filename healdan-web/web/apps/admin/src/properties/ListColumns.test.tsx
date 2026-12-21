@@ -8,6 +8,7 @@ import type { adminComponents } from '@healdan/api'
 import { expectNoAxeViolations } from '../test/axe'
 import { problem, propertiesClass, propertiesClasses, propertiesPage, propertiesRoutes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { slowAnswer } from '../test/slowAnswer'
 
 type A = adminComponents['schemas']
 type Sent = { query?: Record<string, unknown>; body?: unknown }
@@ -127,5 +128,35 @@ describe('Settings > Properties > List Columns', () => {
     await openColumns(page, { ...server, 'PUT /v1/admin/properties/classes/columns': puts.route })
     await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'Sent' }))
     await waitFor(() => expect(puts.sent[0]!.query).toEqual({ class: 'R&D / 50%' }))
+  })
+
+  it('loses no change made while an earlier one is on its way: each is built from the list last sent', async () => {
+    const server = propertiesRoutes(withLayout())
+    const slow = slowAnswer<void>()
+    let first = true
+    const puts = recording(async (request) => {
+      if (first) {
+        first = false
+        await slow.answered
+      }
+      return (server['PUT /v1/admin/properties/classes/columns'] as (r: Sent) => unknown)(request)
+    })
+    await openColumns(withLayout(), { ...server, 'PUT /v1/admin/properties/classes/columns': puts.route })
+    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'From' }))
+    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'Sent' }))
+    slow.answer()
+    await waitFor(() => expect(puts.sent).toHaveLength(2))
+    expect(puts.sent[1]!.body).toEqual({ columns: ['title', 'docNumber', 'version', 'author', 'edited', 'from', 'sent'] })
+    await waitFor(() => expect(shown()).toEqual(['Title', 'Doc #', 'Version', 'Author', 'Edit Date', 'From', 'Sent']))
+  })
+
+  it("forgets a refusal when another Class is chosen, so it isn't there on coming back", async () => {
+    const filing = 'People are filing just now, so nothing was changed. Try again in a moment.'
+    await openColumns(withLayout(), { 'PUT /v1/admin/properties/classes/columns': problem(409, 'busy', filing) })
+    await userEvent.click(within(group('More Columns')).getByRole('checkbox', { name: 'From' }))
+    expect(await within(panel()).findByText(filing)).toBeTruthy()
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Docs' }))
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Agreements' }))
+    expect(within(panel()).queryByText(filing)).toBeNull()
   })
 })
