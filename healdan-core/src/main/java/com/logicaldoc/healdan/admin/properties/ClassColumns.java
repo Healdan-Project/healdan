@@ -65,9 +65,9 @@ public class ClassColumns {
 	/** The form's field a refusal names */
 	static final String FIELD = "columns";
 
-	static final String SET = "class.columns.set";
+	static final String SET = "class.columns-set";
 
-	static final String CLEARED = "class.columns.cleared";
+	static final String CLEARED = "class.columns-cleared";
 
 	private static final Logger log = LoggerFactory.getLogger(ClassColumns.class);
 

@@ -101,9 +101,9 @@ public class ClassColumnsTest extends AbstractRulesTestCase {
 		columns.clear("Email", admin);
 
 		assertEquals(List.of(
-				"class.columns.set class Email {\"columns\":{\"before\":null,\"after\":\"title, from\"}}",
-				"class.columns.set class Email {\"columns\":{\"before\":\"title, from\",\"after\":\"title, from, to\"}}",
-				"class.columns.cleared class Email {\"columns\":{\"before\":\"title, from, to\",\"after\":null}}"),
+				"class.columns-set class Email {\"columns\":{\"before\":null,\"after\":\"title, from\"}}",
+				"class.columns-set class Email {\"columns\":{\"before\":\"title, from\",\"after\":\"title, from, to\"}}",
+				"class.columns-cleared class Email {\"columns\":{\"before\":\"title, from, to\",\"after\":null}}"),
 				events());
 	}
 
@@ -159,7 +159,7 @@ public class ClassColumnsTest extends AbstractRulesTestCase {
 	private List<String> events() {
 		return jdbc.query("""
 				select hd_action, hd_targetkind, hd_targetname, hd_detail from hd_admin_event
-				 where hd_area = 'SETTINGS' and hd_action like 'class.columns.%' order by hd_id
+				 where hd_area = 'SETTINGS' and hd_action like 'class.columns-%' order by hd_id
 				""", (rs, n) -> "%s %s %s %s".formatted(rs.getString(1), rs.getString(2), rs.getString(3),
 				rs.getString(4)));
 	}

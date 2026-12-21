@@ -432,7 +432,8 @@ tags:
         the word they were filed under.
       - Each change is recorded in the Settings area: `class.added`,
         `class.renamed`, `class.removed` and `class.reordered`;
-        `subclass.added`, `subclass.renamed`, `subclass.removed` and
+        `class.columns-set` and `class.columns-cleared`, for a Class's list
+        columns; `subclass.added`, `subclass.renamed`, `subclass.removed` and
         `subclass.reordered`; `property.added`, `property.changed`,
         `property.removed` and `property.reordered`. A rename records how
         many documents, folders, search folders and items in the Trash
@@ -8078,7 +8079,7 @@ paths:
           an id that isn't a `ListColumn` or is given twice (`invalid`).
         - `409 busy` while people file or the settings are being saved.
 
-        Recorded as `class.columns.set`, with the columns before and after.
+        Recorded as `class.columns-set`, with the columns before and after.
       tags: [Properties]
       parameters:
         - $ref: '#/components/parameters/PropertiesClass'
@@ -8120,7 +8121,7 @@ paths:
         - `404 not-found` when no Class has the name.
         - `409 busy` while people file or the settings are being saved.
 
-        Recorded as `class.columns.cleared`, with the columns before.
+        Recorded as `class.columns-cleared`, with the columns before.
       tags: [Properties]
       parameters:
         - $ref: '#/components/parameters/PropertiesClass'

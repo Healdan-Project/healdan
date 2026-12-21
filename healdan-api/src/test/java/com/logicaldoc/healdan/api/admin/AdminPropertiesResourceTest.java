@@ -485,7 +485,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 				.json(columns("title", "from", "to", "sent")).send()).json();
 
 		assertEquals(List.of("title", "from", "to", "sent"), strings(page.path("classes").get(3).path("columns")));
-		assertEquals(List.of("class.added", "class.columns.set"), actions());
+		assertEquals(List.of("class.added", "class.columns-set"), actions());
 	}
 
 	@Test
@@ -524,7 +524,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 
 		assertProblem(delete(COLUMNS).webSession(web).send(), 400, "bad-request", null);
 		assertProblem(delete(COLUMNS + "?class=Nope").webSession(web).send(), 404, "not-found", null);
-		assertEquals(List.of("class.columns.set", "class.columns.cleared"), actions());
+		assertEquals(List.of("class.columns-set", "class.columns-cleared"), actions());
 	}
 
 	@Test
