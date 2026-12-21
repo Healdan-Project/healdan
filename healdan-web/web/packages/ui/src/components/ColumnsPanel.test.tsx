@@ -70,6 +70,7 @@ const section = (name: string) => screen.getByRole('group', { name })
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
 const names = (name: string) => within(section(name)).getAllByRole('checkbox').map((input) => input.getAttribute('aria-label'))
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+const row = (name: string) => box(name).closest('[data-column]') as HTMLElement
 
 /** The declarations of the panel's rule for exactly this selector */
 function rule(selector: string): string {
@@ -131,7 +132,7 @@ describe('ColumnsPanel', () => {
     expect(document.activeElement).toBe(within(section('More Columns')).getByRole('checkbox', { name: 'Client' }))
   })
 
-  it('moves through both sections by the arrow keys, and Tab reaches the list, Move Up, Move Down and Reset to Default', async () => {
+  it('moves through both sections by the arrow keys, and Tab reaches the list, its chosen column\'s Move Up and Move Down, and Reset to Default', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await user.tab()
@@ -161,18 +162,57 @@ describe('ColumnsPanel', () => {
     expect(document.activeElement).toBe(box('Version'))
   })
 
-  it('Move Up and Move Down move the focused column, never above Title', async () => {
+  it('a click on a shown column but on its tick box chooses it, and hides nothing (#434)', async () => {
+    const onHide = vi.fn()
+    const onMove = vi.fn()
+    render(<Harness onHide={onHide} onMove={onMove} />)
+    expect(document.querySelector('[data-chosen]')).toBeNull()
+    await userEvent.click(within(row('Version')).getByText('Version'))
+    expect(onHide).not.toHaveBeenCalled()
+    expect(box('Version').checked).toBe(true)
+    expect(names('Shown')).toEqual(['Title', 'Doc #', 'Version', 'Matter'])
+    // The chosen column has the focus and holds the Move buttons, which move it with no tick or untick first
+    expect(document.activeElement).toBe(box('Version'))
+    expect(row('Version').hasAttribute('data-chosen')).toBe(true)
+    await userEvent.click(within(row('Version')).getByRole('button', { name: 'Move Up' }))
+    expect(onMove).toHaveBeenCalledWith('version', 1)
+    expect(names('Shown')).toEqual(['Title', 'Version', 'Doc #', 'Matter'])
+    // Another click, elsewhere, chooses another, and only one is chosen
+    await userEvent.pointer({ target: within(row('Matter')).getByText('Matter'), coords: { clientX: 60, clientY: 80 }, keys: '[MouseLeft]' })
+    expect([...document.querySelectorAll('[data-chosen]')]).toEqual([row('Matter')])
+    expect(within(row('Matter')).getByRole('button', { name: 'Move Up' })).toBeTruthy()
+    expect(within(row('Version')).queryByRole('button')).toBeNull()
+    // Title is never chosen, and its row's click hides nothing
+    await userEvent.click(within(row('Title')).getByText('Title'))
+    expect(document.activeElement).toBe(box('Title'))
+    expect(document.querySelector('[data-chosen]')).toBeNull()
+    expect(onHide).not.toHaveBeenCalled()
+  })
+
+  it('a click anywhere on a row under More Columns shows its column', async () => {
+    const onShow = vi.fn()
+    render(<Harness onShow={onShow} />)
+    await userEvent.click(within(row('Client')).getByText('Client'))
+    expect(onShow).toHaveBeenCalledTimes(1)
+    expect(onShow).toHaveBeenCalledWith('client')
+    expect(names('Shown')).toEqual(['Title', 'Doc #', 'Version', 'Matter', 'Client'])
+    // Shown, it is the chosen one, ready to move
+    expect(document.activeElement).toBe(box('Client'))
+    expect(row('Client').hasAttribute('data-chosen')).toBe(true)
+  })
+
+  it('Move Up and Move Down are on the chosen column, and move it, never above Title', async () => {
     const user = userEvent.setup()
     const onMove = vi.fn()
     render(<Harness onMove={onMove} />)
-    // Nothing focused yet, and Title, move nothing
-    expect(button('Move Up').disabled).toBe(true)
-    expect(button('Move Down').disabled).toBe(true)
+    // Nothing chosen yet, and Title, have no Move buttons
+    expect(screen.queryByRole('button', { name: 'Move Up' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Move Down' })).toBeNull()
     await user.tab()
-    expect(button('Move Up').disabled).toBe(true)
-    expect(button('Move Down').disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Move Up' })).toBeNull()
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(document.activeElement).toBe(box('Version'))
+    expect(row('Version').contains(button('Move Up'))).toBe(true)
     await user.tab()
     await user.keyboard('{Enter}')
     expect(onMove).toHaveBeenLastCalledWith('version', 1)
@@ -185,6 +225,7 @@ describe('ColumnsPanel', () => {
     expect(document.activeElement).toBe(button('Move Down'))
     await user.keyboard('{Enter}')
     expect(onMove).toHaveBeenLastCalledWith('version', 2)
+    // The row is drawn in its new place with the focus still on its button
     expect(document.activeElement).toBe(button('Move Down'))
     await user.keyboard('{Enter}')
     expect(onMove).toHaveBeenLastCalledWith('version', 3)
@@ -193,16 +234,89 @@ describe('ColumnsPanel', () => {
     expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Version', description: '4 of 4' }))
     // A column that isn't shown has nowhere to move
     act(() => box('Author').focus())
-    expect(button('Move Up').disabled).toBe(true)
-    expect(button('Move Down').disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Move Up' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Move Down' })).toBeNull()
     expect(onMove).toHaveBeenCalledTimes(3)
+  })
+
+  it('Alt with the up or down arrow moves the focused column, which keeps the focus, never above Title or past the end', async () => {
+    const user = userEvent.setup()
+    const onMove = vi.fn()
+    render(<Harness onMove={onMove} />)
+    await user.tab()
+    // Title stays
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    expect(onMove).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(box('Title'))
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    expect(onMove).toHaveBeenLastCalledWith('version', 3)
+    expect(names('Shown')).toEqual(['Title', 'Doc #', 'Matter', 'Version'])
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Version', description: '4 of 4' }))
+    await waitFor(() => expect(document.querySelector('[data-live-announcer] [aria-live="polite"]')?.textContent).toBe('Version, 4 of 4'))
+    // The last goes no lower
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
+    expect(onMove).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Alt>}{ArrowUp}{ArrowUp}{/Alt}')
+    expect(names('Shown')).toEqual(['Title', 'Version', 'Doc #', 'Matter'])
+    expect(document.activeElement).toBe(box('Version'))
+    // Nor above Title
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+    expect(onMove).toHaveBeenCalledTimes(3)
+    expect(names('Shown')).toEqual(['Title', 'Version', 'Doc #', 'Matter'])
+    // A column that isn't shown has no place to change, and the keys don't walk the list either
+    act(() => box('Author').focus())
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+    expect(onMove).toHaveBeenCalledTimes(3)
+    expect(document.activeElement).toBe(box('Author'))
+  })
+
+  it('clicks that stay on one spot go on moving the same column, though its button has gone with its row', async () => {
+    const onMove = vi.fn()
+    render(<Harness onMove={onMove} />)
+    const user = userEvent.setup()
+    const click = (target: Element, clientX: number, clientY: number) => user.pointer({ target, coords: { clientX, clientY }, keys: '[MouseLeft]' })
+    await click(within(row('Matter')).getByText('Matter'), 60, 80)
+    await click(button('Move Up'), 200, 80)
+    expect(names('Shown')).toEqual(['Title', 'Doc #', 'Matter', 'Version'])
+    // Version's row is under the pointer now, a pixel of a hand's drift aside
+    await click(within(row('Version')).getByText('Version'), 201, 80)
+    expect(names('Shown')).toEqual(['Title', 'Matter', 'Doc #', 'Version'])
+    expect(row('Matter').hasAttribute('data-chosen')).toBe(true)
+    // At the top it goes no further, and it is still the one chosen
+    await click(within(row('Version')).getByText('Version'), 200, 80)
+    expect(onMove.mock.calls).toEqual([['matter', 2], ['matter', 1]])
+    expect(document.activeElement).toBe(box('Matter'))
+    // Once the pointer has gone elsewhere, a click on a row chooses its column again, on that spot too
+    await user.pointer({ target: row('Title'), coords: { clientX: 100, clientY: 10 } })
+    await click(within(row('Version')).getByText('Version'), 200, 80)
+    expect(onMove).toHaveBeenCalledTimes(2)
+    expect(row('Version').hasAttribute('data-chosen')).toBe(true)
+  })
+
+  it('scrolls the list with a column the keys move', async () => {
+    // jsdom has no scrollIntoView
+    const scrolled: [string | undefined, unknown][] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, options) {
+      scrolled.push([this.dataset.column, options])
+    }
+    try {
+      const user = userEvent.setup()
+      render(<Harness />)
+      act(() => box('Matter').focus())
+      await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+      await user.tab()
+      await user.keyboard('{Enter}')
+      expect(names('Shown')).toEqual(['Title', 'Matter', 'Doc #', 'Version'])
+      expect(scrolled).toEqual([['matter', { block: 'nearest' }], ['matter', { block: 'nearest' }]])
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+    }
   })
 
   it('Move Up and Move Down say which column they move, and a move says where it went', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    // Nothing to move yet, so nothing to say
-    expect(button('Move Up').getAttribute('aria-describedby')).toBeNull()
     await user.tab()
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(screen.getByRole('button', { name: 'Move Up', description: 'Version, 3 of 4' })).toBeTruthy()
@@ -243,13 +357,15 @@ describe('ColumnsPanel', () => {
 
   // jsdom draws no style, so axe can't weigh colours: the stylesheet is read instead. It draws only in tokens.css's
   // colours, which it defines again for dark, each text in a pair tokens.test.ts checks at AA in both themes: on the
-  // popover's surface (--hd-window), a hovered row's (--hd-row-alt), the accent fill and a read-only field's face.
+  // popover's surface (--hd-window), a hovered row's (--hd-row-alt), the chosen row's (--hd-selection-inactive), the
+  // accent fill and a read-only field's face.
   it('draws in tokens whose pairs pass in both themes', () => {
     expect(rule('.row')).toMatch(/(?:^|;)\s*color:\s*var\(--hd-text\)/)
-    expect(rule('.row[data-hovered]')).toMatch(/background:\s*var\(--hd-row-alt\)/)
-    for (const quiet of ['.for', '.legend', '.always']) expect(rule(quiet)).toMatch(/color:\s*var\(--hd-text-secondary\)/)
-    expect(rule('.row[data-selected] .box')).toMatch(/(?=[\s\S]*background:\s*var\(--hd-accent-fill\))(?=[\s\S]*color:\s*var\(--hd-accent-on-fill\))/)
-    expect(rule('.row[data-readonly] .box')).toMatch(/(?=[\s\S]*background:\s*var\(--hd-field-readonly\))(?=[\s\S]*color:\s*var\(--hd-text-secondary\))/)
+    expect(rule('.row:hover')).toMatch(/background:\s*var\(--hd-row-alt\)/)
+    expect(rule('.row[data-chosen]')).toMatch(/background:\s*var\(--hd-selection-inactive\)/)
+    for (const quiet of ['.for', '.legend', '.always', '.grip']) expect(rule(quiet)).toMatch(/color:\s*var\(--hd-text-secondary\)/)
+    expect(rule('.tick[data-selected] .box')).toMatch(/(?=[\s\S]*background:\s*var\(--hd-accent-fill\))(?=[\s\S]*color:\s*var\(--hd-accent-on-fill\))/)
+    expect(rule('.tick[data-readonly] .box')).toMatch(/(?=[\s\S]*background:\s*var\(--hd-field-readonly\))(?=[\s\S]*color:\s*var\(--hd-text-secondary\))/)
     const colours = [...panelCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[\s;{])(color|background|border(?:-[\w-]+)?):\s*([^;]+);/g)]
     expect(colours.length).toBeGreaterThan(0)
     for (const [, , value] of colours) {
@@ -259,6 +375,9 @@ describe('ColumnsPanel', () => {
     // The drop line is the accent, 2 pixels, and a row that drags says so under the pointer
     expect(rule('.row[data-drop]::before')).toMatch(/(?=[\s\S]*height:\s*2px)(?=[\s\S]*background:\s*var\(--hd-accent-fill\))/)
     expect(rule(".row[draggable='true']")).toMatch(/cursor:\s*grab/)
+    // The grip shows only where a row drags: under the pointer, and on the chosen one
+    expect(rule('.grip')).toMatch(/visibility:\s*hidden/)
+    expect(panelCss).toMatch(/\.row\[draggable='true'\]:hover \.grip,\s*\.row\[data-chosen\] \.grip \{\s*visibility:\s*visible/)
   })
 })
 
@@ -293,8 +412,6 @@ describe('ColumnsPanel drags', () => {
     })
   })
   afterEach(() => vi.restoreAllMocks())
-
-  const row = (name: string) => box(name).closest('[data-column]') as HTMLElement
 
   it('drops a shown column between two others, with a line where it will go, and reports the move', () => {
     const onMove = vi.fn()
