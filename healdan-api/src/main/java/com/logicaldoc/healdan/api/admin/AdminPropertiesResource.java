@@ -438,9 +438,12 @@ public class AdminPropertiesResource {
 
 	private static PropertiesPage pageNow() throws PersistenceException {
 		Map<String, List<SubclassRow>> subclasses = classes().subclassesByClass();
+		List<ClassRow> rows = classes().classes();
+		// After the Classes: a rename that commits between the two leaves the old name on the page, whose next change is a
+		// 404, never the new name without the columns the rename carried to it
 		Map<String, List<String>> layouts = columns().all();
 		List<ClassView> classList = new ArrayList<>();
-		for (ClassRow row : classes().classes())
+		for (ClassRow row : rows)
 			classList.add(ClassView.of(row, subclasses.getOrDefault(row.name(), List.of()), layouts.get(row.name())));
 		List<CustomView> customList = new ArrayList<>();
 		for (CustomProperty property : custom().list()) {

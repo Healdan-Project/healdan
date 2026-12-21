@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { adminComponents } from '@healdan/api'
-import { folderColumnNames, STANDARD_FOLDER_COLUMNS, useApi } from '@healdan/shell'
-import { Button, ColumnsChooser, PlainTable, TableBox } from '@healdan/ui'
+import { folderColumnNames, STANDARD_FOLDER_COLUMNS, useApi, useRefusalFor } from '@healdan/shell'
+import { Button, ColumnsChooser, PlainTable, TableBox, toast } from '@healdan/ui'
 import { Refusal } from '../forms/Refusal'
 import { plural, t } from '../strings'
-import { changeProperties } from './queries'
+import { changeProperties, propertiesKeys } from './queries'
 import styles from './Properties.module.css'
 
 type A = adminComponents['schemas']
@@ -16,35 +16,45 @@ type A = adminComponents['schemas']
 /** A Class's columns as drawn: its own list, or null for Standard */
 type Layout = string[] | null
 
-/** A Class's sender: whether a request is out for it, and the latest change made since, sent once that one is answered */
-interface Sender {
-  pending?: { layout: Layout }
-}
-
 /**
  * List Columns (spec §7): the Classes on the left, each Standard or with its count of columns, the chosen Class's
  * chooser on the right, with Use Standard and a preview of the headings. A Class on Standard shows the standard columns
  * ticked and the first change sends the whole list; every change is made at once and answers the page, with no Save.
  *
- * A change is drawn at once, from a draft kept per Class over the server's list, and every request carries the whole
- * list, so each Class has one sender: while its request is out, only its latest draft waits, and goes when the answer
- * comes. Once the last answer is in, the draft goes, as the answered page holds it. A refusal drops the Class's draft and
- * what waited, so the lists show what the server last answered, and is said under that Class until its next change or
- * another Class is chosen.
+ * A change is drawn at once, from a draft kept per Class over the server's list, and every request carries the Class's
+ * whole list, so only its latest draft waits. The tab has one sender for every Class, one request at a time, so no two
+ * answers, each the whole page, can arrive out of order. Once a Class's last answer is in, its draft goes, as the answered
+ * page holds it. A refusal drops the Class's draft and what waited, so the lists show what the server last answered, and is
+ * said under that Class until its next change or another Class is chosen; one for a Class that isn't on screen, as when
+ * another was chosen or the tab left meanwhile, is said in a toast that names it.
  */
 export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
   const api = useApi()
   const queryClient = useQueryClient()
+  const refusalFor = useRefusalFor()
   const classesId = useId()
   const editId = useId()
   const [chosen, setChosen] = useState<string>()
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Layout>>(new Map())
   const [failure, setFailure] = useState<{ error: unknown; scope: string }>()
-  const senders = useRef(new Map<string, Sender>())
-  const classes = page.classes
+  // The Classes whose change waits to be sent, each with its latest layout, and whether the sender is at work
+  const waiting = useRef(new Map<string, Layout>())
+  const sending = useRef(false)
+  // The page as the cache holds it now: an answer is there before the page is drawn again with it, so a draft dropped at the
+  // answer is never drawn over by the list from before, which would take the focused column out of the page
+  const classes = (queryClient.getQueryData<A['PropertiesPage']>(propertiesKeys.page) ?? page).classes
   const current = classes.find((one) => one.name === chosen) ?? classes[0]
   // The Class chosen has gone from the page: the first is shown, and nothing stays chosen (set while drawing)
   if (chosen !== undefined && !classes.some((one) => one.name === chosen)) setChosen(undefined)
+  // The Class on screen, none once the tab is left: where a failure can be said beside its lists
+  const onScreen = useRef<string>(undefined)
+  const currentName = current?.name
+  useLayoutEffect(() => {
+    onScreen.current = currentName
+    return () => {
+      onScreen.current = undefined
+    }
+  }, [currentName])
 
   if (current === undefined) {
     return (
@@ -70,37 +80,34 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
       return after
     })
 
-  /** Sends the Class's layout, then each one that waited meanwhile, the latest only, until none waits or one is refused */
-  const sendFrom = async (scope: string, first: Layout) => {
-    const sender: Sender = {}
-    senders.current.set(scope, sender)
-    let next: { layout: Layout } | undefined = { layout: first }
-    while (next !== undefined) {
-      sender.pending = undefined
+  /** Sends what waits, one Class's latest layout at a time, until nothing does; a refusal drops what its Class had waiting */
+  const send = async () => {
+    if (sending.current) return
+    sending.current = true
+    for (let next = waiting.current.entries().next().value; next !== undefined; next = waiting.current.entries().next().value) {
+      const [scope, layout] = next
+      waiting.current.delete(scope)
       const query = { class: scope }
       try {
-        if (next.layout === null) await changeProperties(api, queryClient, 'DELETE', '/v1/admin/properties/classes/columns', undefined, query)
-        else await changeProperties(api, queryClient, 'PUT', '/v1/admin/properties/classes/columns', { columns: next.layout } as A['PropertyColumns'], query)
+        if (layout === null) await changeProperties(api, queryClient, 'DELETE', '/v1/admin/properties/classes/columns', undefined, query)
+        else await changeProperties(api, queryClient, 'PUT', '/v1/admin/properties/classes/columns', { columns: layout } as A['PropertyColumns'], query)
       } catch (error) {
-        senders.current.delete(scope)
-        withoutDraft(scope)
-        setFailure({ error, scope })
-        return
+        waiting.current.delete(scope)
+        if (onScreen.current === scope) setFailure({ error, scope })
+        else toast(t('admin.settings.properties.columns.failed', { name: scope, reason: refusalFor(error) }))
       }
-      next = sender.pending
+      if (!waiting.current.has(scope)) withoutDraft(scope)
     }
-    senders.current.delete(scope)
-    withoutDraft(scope)
+    sending.current = false
   }
 
-  /** A change to the chosen Class: drawn at once, and sent now or once the request out for it is answered */
+  /** A change to the chosen Class: drawn at once, and sent now or once the requests before it are answered */
   const change = (next: Layout) => {
     const scope = current.name
     setDrafts((before) => new Map(before).set(scope, next))
     setFailure((before) => (before?.scope === scope ? undefined : before))
-    const sender = senders.current.get(scope)
-    if (sender !== undefined) sender.pending = { layout: next }
-    else void sendFrom(scope, next)
+    waiting.current.set(scope, next)
+    void send()
   }
 
   /** The list with the column at the place `to` among those shown, as the lists' own layout moves one */

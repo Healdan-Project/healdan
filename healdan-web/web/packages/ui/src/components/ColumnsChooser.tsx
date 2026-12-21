@@ -90,6 +90,9 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
   // that can't be pressed.
   const following = useRef<{ id: string; shown: boolean }>(undefined)
   const moved = useRef<{ id: string; to: number; by: 'box' | 'up' | 'down' }>(undefined)
+  // The column whose row holds the focus. When the caller draws other columns, as after a refused change, a row drawn
+  // afresh in the other section loses it, and the column's tick box takes it back.
+  const holding = useRef<string>(undefined)
   useLayoutEffect(() => {
     const column = following.current
     if (column && listed.includes(column.id) === column.shown) {
@@ -105,13 +108,21 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
       // The list scrolls with it: what still has the focus isn't scrolled to, and React puts the scroll back as it was
       box?.closest('[data-column]')?.scrollIntoView?.({ block: 'nearest' })
     }
+    const page = panel.current?.ownerDocument
+    if (holding.current !== undefined && page?.activeElement === page?.body) focusOn(checkboxOf(panel.current, holding.current))
   })
 
   // Once the focus has moved on to another column or out of the list, nothing waits to take it
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     const focused: EventTarget = event.target
+    holding.current = event.target.closest<HTMLElement>('[data-column]')?.dataset.column
     if (following.current && focused !== checkboxOf(panel.current, following.current.id)) following.current = undefined
     if (moved.current && !(focused instanceof Element && focused.closest<HTMLElement>('[data-column]')?.dataset.column === moved.current.id)) moved.current = undefined
+  }
+
+  // The focus left the row. A row taken out of the page says nothing, and a window left behind keeps its focused element.
+  function onBlur(event: FocusEvent<HTMLDivElement>) {
+    if (event.target.ownerDocument.activeElement !== event.target) holding.current = undefined
   }
 
   function show(id: string) {
@@ -273,6 +284,7 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
       ref={panel}
       className={styles.chooser}
       onFocus={onFocus}
+      onBlur={onBlur}
       onClickCapture={onClickCapture}
       onPointerMove={(event) => {
         if (strayed(event)) pressed.current = undefined

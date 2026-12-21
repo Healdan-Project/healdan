@@ -57,6 +57,26 @@ describe('ColumnsChooser', () => {
     expect(calls.onShow).toHaveBeenCalledWith('author')
   })
 
+  it('keeps the focus on a column the caller draws in the other section, and takes none it did not have', () => {
+    const calls = { onShow: vi.fn(), onHide: vi.fn(), onMove: vi.fn() }
+    const chooser = (shown: string[]) => (
+      <>
+        <button type="button">Elsewhere</button>
+        <ColumnsChooser offered={offered} shown={shown} {...calls} />
+      </>
+    )
+    const { rerender } = render(chooser(['title', 'version']))
+    act(() => screen.getByRole('checkbox', { name: 'Version' }).focus())
+    rerender(chooser(['title']))
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Version' }))
+    act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus())
+    rerender(chooser(['title', 'version']))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }))
+    act(() => (document.activeElement as HTMLElement).blur())
+    rerender(chooser(['title']))
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('draws no title, For line or Reset of its own', () => {
     draw()
     expect(screen.queryByRole('heading')).toBeNull()
