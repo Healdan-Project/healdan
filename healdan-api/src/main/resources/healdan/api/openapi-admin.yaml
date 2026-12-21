@@ -8077,7 +8077,6 @@ paths:
         - `404 not-found` when no Class has the name.
         - `422 validation` for `columns` missing or empty (`required`), or
           an id that isn't a `ListColumn` or is given twice (`invalid`).
-        - `409 busy` while people file or the settings are being saved.
 
         Recorded as `class.columns-set`, with the columns before and after.
       tags: [Properties]
@@ -8104,8 +8103,6 @@ paths:
           $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
-        '409':
-          $ref: '#/components/responses/PropertiesProblem'
         '422':
           $ref: '#/components/responses/Problem'
         default:
@@ -8119,7 +8116,6 @@ paths:
 
         - `400 bad-request` without `class`.
         - `404 not-found` when no Class has the name.
-        - `409 busy` while people file or the settings are being saved.
 
         Recorded as `class.columns-cleared`, with the columns before.
       tags: [Properties]
@@ -8139,10 +8135,6 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
         '404':
-          $ref: '#/components/responses/Problem'
-        '409':
-          $ref: '#/components/responses/PropertiesProblem'
-        '422':
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'

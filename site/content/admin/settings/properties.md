@@ -146,6 +146,11 @@ as a folder will show them. Each change is made at once, with no **Save**.
   folder of that Class and stay in their browser, as the rest of their column choices do. **Reset to Default** in the
   Columns panel puts back the firm's layout for that Class. Until a person changes something, they see the layout as
   it is now, so a change here reaches them the next time they open a folder.
+- **A layout sets aside each person's own folder columns.** Once a Class has a layout, its folders no longer use the
+  columns and widths each person chose for folder lists in general: they start from the firm's layout, and each
+  person's changes for that Class are kept apart from then on. **Use Standard** brings their earlier columns and widths
+  back to that Class's folders. So a layout on the Default Class, which most folders count as, changes most folder
+  lists for everyone.
 - **Folders only.** The layouts apply to a folder's own list. Search results, **Recent Documents**, **Checked Out to
   Me** and search folders mix Classes and keep their one layout each, and a list beside the docked reading pane keeps the
   narrow layout every such list shares.

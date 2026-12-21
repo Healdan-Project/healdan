@@ -5065,6 +5065,7 @@ components:
           description: 'Only in Recent''s lists: when the caller last used it'
         listColumns:
           $ref: '#/components/schemas/ListColumns'
+          description: 'Only in `getFolder`''s answer: the columns its list starts with'
     ListColumn:
       type: string
       description: A column a folder's list can show, in the order the app offers them
