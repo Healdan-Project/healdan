@@ -5,9 +5,10 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { client } from '../test/fakeApi'
 import type { components } from '@healdan/api'
+import { FOLDER_COLUMN_IDS, folderColumnNames, STANDARD_FOLDER_COLUMNS } from '@healdan/shell'
 import { formatDate, formatDateTime, type TableColumn } from '@healdan/ui'
 import { DEFAULT_SHOWN, type DocumentListKind } from './columnLayouts'
-import { columnsFor, hitColumns, MatterCell, offeredFor, rowOf, SERVER_SORTS, type ListRow } from './listColumns'
+import { columnsFor, documentColumns, hitColumns, MatterCell, offeredFor, rowOf, SERVER_SORTS, type ListRow } from './listColumns'
 
 type S = components['schemas']
 
@@ -26,6 +27,14 @@ function column(columns: TableColumn<ListRow>[], id: string) {
 function leastWidth(kind: DocumentListKind) {
   return columnsFor(kind, DEFAULT_SHOWN[kind], true).reduce((sum, one) => sum + Math.max(75, typeof one.width === 'number' ? one.width : (one.minWidth ?? 0)), 0)
 }
+
+describe('the folder list columns the Admin app shares', () => {
+  it("are the folder's offered columns, its default and the names its headings have", () => {
+    expect(offeredFor('folder')).toEqual([...FOLDER_COLUMN_IDS])
+    expect(DEFAULT_SHOWN.folder).toEqual([...STANDARD_FOLDER_COLUMNS])
+    for (const { id, name } of folderColumnNames()) expect(documentColumns[id]?.name).toBe(name)
+  })
+})
 
 describe('the Matter column', () => {
   it('shows the number and the name, with the whole of it and the client as its tooltip and for a screen reader', () => {

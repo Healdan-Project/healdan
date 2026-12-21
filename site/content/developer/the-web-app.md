@@ -796,6 +796,10 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
 - **`ColumnsPanel`** (`@healdan/ui`) is the panel's content: **Shown**, **More Columns**, **Always Shown** for the
   first column,
   **Move Up**, **Move Down** and **Reset to Default**, each change applied at once.
+  Its two lists and the Move buttons are `ColumnsChooser` (`@healdan/ui`: `shown`, `offered`, `onShow`, `onHide`,
+  `onMove`), which the Admin app's list columns by Class draw too, without the panel's title, "For …" line or Reset.
+  The folder list's seventeen column ids, its standard five and their names are `@healdan/shell`'s `FOLDER_COLUMN_IDS`,
+  `STANDARD_FOLDER_COLUMNS` and `folderColumnNames()`.
 
 What every app's lists share is in `@healdan/shell`'s `lists/`; each app names its own kinds of list and columns:
 
