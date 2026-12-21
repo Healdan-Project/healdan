@@ -1063,6 +1063,54 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertFalse(ProfileSchema.get().classOptions().contains(word));
 	}
 
+	// List columns by Class
+
+	private static final List<String> LAYOUT = List.of("title", "author", "size");
+
+	@Test
+	public void testARenameCarriesTheClassesColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+
+		options.renameClass("Letters", "Messages", admin);
+
+		assertEquals(java.util.Optional.of(LAYOUT), columns.of("Messages"));
+		assertEquals(java.util.Optional.empty(), columns.of("Letters"));
+	}
+
+	@Test
+	public void testACaseOnlyRenameCarriesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+
+		options.renameClass("Letters", "LETTERS", admin);
+
+		assertEquals(java.util.Optional.of(LAYOUT), columns.of("LETTERS"));
+		assertEquals(java.util.Optional.empty(), columns.of("Letters"));
+	}
+
+	@Test
+	public void testARemovalRemovesTheClassesColumns() throws Exception {
+		options.addClass("Temp", admin);
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Temp", LAYOUT, admin);
+
+		options.removeClass("Temp", admin);
+		options.addClass("Temp", admin);
+
+		assertEquals(java.util.Optional.empty(), columns.of("Temp"));
+	}
+
+	@Test
+	public void testARefusedRenameLeavesTheColumns() throws Exception {
+		ClassColumns columns = ClassColumns.get();
+		columns.set("Letters", LAYOUT, admin);
+
+		assertThrows(NameTaken.class, () -> options.renameClass("Letters", "pleadings", admin));
+
+		assertEquals(java.util.Optional.of(LAYOUT), columns.of("Letters"));
+	}
+
 	private static void await(CountDownLatch latch) {
 		try {
 			if (!latch.await(60, TimeUnit.SECONDS))

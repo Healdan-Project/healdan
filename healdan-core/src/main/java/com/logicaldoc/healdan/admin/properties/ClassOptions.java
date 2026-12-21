@@ -115,6 +115,8 @@ public class ClassOptions {
 
 	private final FirmSettingsService firm;
 
+	private final ClassColumns columns;
+
 	private final SettingsSave settingsSave;
 
 	private final AdminEvents events;
@@ -125,12 +127,13 @@ public class ClassOptions {
 
 	@Autowired
 	public ClassOptions(ListWords words, WordRows rows, SearchFolderRuleDAO searchFolders, FirmSettingsService firm,
-			SettingsSave settingsSave, AdminEvents events, PlatformTransactionManager transactionManager,
+			ClassColumns columns, SettingsSave settingsSave, AdminEvents events, PlatformTransactionManager transactionManager,
 			DataSource dataSource) {
 		this.words = words;
 		this.rows = rows;
 		this.searchFolders = searchFolders;
 		this.firm = firm;
+		this.columns = columns;
 		this.settingsSave = settingsSave;
 		this.events = events;
 		this.transactions = new TransactionTemplate(transactionManager);
@@ -297,6 +300,7 @@ public class ClassOptions {
 				long[] named = searchFolders.countNaming(old, null);
 				WordRows.Renamed renamed = rows.rename(CLASS, null, old, clean);
 				searchFolders.renameClass(old, clean);
+				columns.renamed(old, clean);
 				boolean wasDefault = firm.renameDefaultClass(old, clean);
 				for (AttributeOption subclass : options().findByAttributeAndCategory(setId, SUBCLASS, old)) {
 					subclass.setCategory(clean);
@@ -390,6 +394,7 @@ public class ClassOptions {
 					options().delete(subclass.getId(), PersistentObject.DELETED_CODE_DEFAULT);
 				}
 				options().delete(option.getId(), PersistentObject.DELETED_CODE_DEFAULT);
+				columns.removed(docClass);
 				Map<String, Change> changes = new LinkedHashMap<>();
 				changes.put("name", new Change(docClass, null));
 				if (!removed.isEmpty())
