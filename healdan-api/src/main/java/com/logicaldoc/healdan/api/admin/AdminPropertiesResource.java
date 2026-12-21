@@ -20,6 +20,7 @@ import com.logicaldoc.healdan.admin.properties.BuiltIn;
 import com.logicaldoc.healdan.admin.properties.Busy;
 import com.logicaldoc.healdan.admin.properties.ChoiceEdit;
 import com.logicaldoc.healdan.admin.properties.ChoiceRow;
+import com.logicaldoc.healdan.admin.properties.ClassColumns;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.ClassRow;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
@@ -35,6 +36,7 @@ import com.logicaldoc.healdan.api.Caller;
 import com.logicaldoc.healdan.api.admin.PropertiesView.BuiltInView;
 import com.logicaldoc.healdan.api.admin.PropertiesView.ChoiceChange;
 import com.logicaldoc.healdan.api.admin.PropertiesView.ClassView;
+import com.logicaldoc.healdan.api.admin.PropertiesView.ColumnsBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.CustomView;
 import com.logicaldoc.healdan.api.admin.PropertiesView.NameBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.NewPropertyBody;
@@ -159,6 +161,40 @@ public class AdminPropertiesResource {
 		List<String> names = order(body);
 		User actor = caller();
 		return change("Can't reorder the Classes", () -> classes().orderClasses(names, actor));
+	}
+
+	/**
+	 * Gives a Class the list columns its folders show.
+	 *
+	 * @param docClass the Class
+	 * @param body the column ids, in order
+	 * @return the page
+	 */
+	@PUT
+	@Path("classes/columns")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public PropertiesPage setClassColumns(@QueryParam("class") String docClass, ColumnsBody body) {
+		// The query's 400 before the body's, and the Class's 404 before the columns' 422
+		named(docClass, "class", "Class");
+		if (body == null)
+			throw ApiProblem.badRequest("Send the columns as a JSON object.");
+		noNulls(body.columns(), "Give each column as text.");
+		User actor = caller();
+		return change("Can't set a Class's columns", () -> columns().set(docClass, body.columns(), actor));
+	}
+
+	/**
+	 * Takes a Class's own list columns away, so its folders show the firm's default.
+	 *
+	 * @param docClass the Class
+	 * @return the page
+	 */
+	@DELETE
+	@Path("classes/columns")
+	public PropertiesPage clearClassColumns(@QueryParam("class") String docClass) {
+		named(docClass, "class", "Class");
+		User actor = caller();
+		return change("Can't clear a Class's columns", () -> columns().clear(docClass, actor));
 	}
 
 	// Subclasses
@@ -402,9 +438,10 @@ public class AdminPropertiesResource {
 
 	private static PropertiesPage pageNow() throws PersistenceException {
 		Map<String, List<SubclassRow>> subclasses = classes().subclassesByClass();
+		Map<String, List<String>> layouts = columns().all();
 		List<ClassView> classList = new ArrayList<>();
 		for (ClassRow row : classes().classes())
-			classList.add(ClassView.of(row, subclasses.getOrDefault(row.name(), List.of())));
+			classList.add(ClassView.of(row, subclasses.getOrDefault(row.name(), List.of()), layouts.get(row.name())));
 		List<CustomView> customList = new ArrayList<>();
 		for (CustomProperty property : custom().list()) {
 			List<ChoiceRow> choices;
@@ -474,6 +511,10 @@ public class AdminPropertiesResource {
 
 	private static ClassOptions classes() {
 		return ClassOptions.get();
+	}
+
+	private static ClassColumns columns() {
+		return ClassColumns.get();
 	}
 
 	private static CustomProperties custom() {
