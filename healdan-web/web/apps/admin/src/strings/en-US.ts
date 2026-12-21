@@ -2046,7 +2046,6 @@ export const adminEnUS = {
   'admin.settings.properties.classes.none': 'There are no Classes yet.',
   'admin.settings.properties.columns.classes': 'Class',
   'admin.settings.properties.columns.standard': 'Standard',
-  'admin.settings.properties.columns.count': '{count} columns',
   'admin.settings.properties.columns.hint': 'The columns a folder of this Class starts with. Each person can still change their own.',
   'admin.settings.properties.columns.useStandard': 'Use Standard',
   'admin.settings.properties.columns.preview': 'Preview',
@@ -2495,6 +2494,8 @@ export const adminPlurals = {
   'admin.settings.properties.holders.folders': { one: '{n} folder', other: '{n} folders' },
   'admin.settings.properties.holders.searchFolders': { one: '{n} search folder', other: '{n} search folders' },
   'admin.settings.properties.holders.inTrash': { one: '{n} item in the Trash', other: '{n} items in the Trash' },
+  // List Columns: a Class's own layout, beside its name
+  'admin.settings.properties.columns.count': { one: '{n} column', other: '{n} columns' },
   // Under a provider's actions while people are linked to it, in place of Remove
   'admin.provider.removeLinked': {
     one: 'To remove it, unlink the person linked to it first, under Linked People.',
