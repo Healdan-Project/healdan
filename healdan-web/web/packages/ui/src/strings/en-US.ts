@@ -366,6 +366,8 @@ export const enUS = {
   'columns.button': 'Columns',
   'columns.title': 'Columns',
   'columns.kind.folder': 'Folders',
+  // A folder list whose Class has a layout of its own: "For Folders of Class Email"
+  'columns.kind.folderOfClass': 'Folders of Class {class}',
   'columns.kind.documents': 'Documents Search',
   'columns.kind.all': 'Docs & Emails Search',
   'columns.kind.emails': 'Emails Search',

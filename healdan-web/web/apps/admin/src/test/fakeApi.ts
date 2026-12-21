@@ -2378,7 +2378,7 @@ export function propertiesWord(name: string, documents = 0, held = documents > 0
 
 /** A Class, held when documents hold it unless said otherwise */
 export function propertiesClass(name: string, documents: number, subclasses: A['PropertyWord'][] = [], over: Partial<A['PropertyClass']> = {}): A['PropertyClass'] {
-  return { name, documents, isDefault: false, held: documents > 0, subclasses, ...over }
+  return { name, documents, isDefault: false, held: documents > 0, subclasses, columns: null, ...over }
 }
 
 export const propertiesCorrespondence = propertiesClass('Correspondence', 488, [propertiesWord('Letter In', 171), propertiesWord('Letter Out', 203), propertiesWord('File Note')])

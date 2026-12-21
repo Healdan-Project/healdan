@@ -207,3 +207,94 @@ describe('useColumnLayout', () => {
     expect(result.current.widths).toEqual({ matter: 10 })
   })
 })
+
+describe("an own layout, such as a Class's", () => {
+  const EMAIL = { name: 'class.Email', defaults: ['title', 'from', 'to', 'sent'] }
+  const NOTE = { name: 'class.Note', defaults: ['title', 'author'] }
+  const OWN_OFFERED = [...OFFERED, 'from', 'to', 'sent']
+
+  it('an own layout reads and keeps under its own name', () => {
+    keepLayout('folder', { shown: ['title', 'author'], widths: {} })
+    keepLayout('folder', { shown: ['title', 'from'], widths: { from: 90 } }, EMAIL)
+    expect(kept('folder.class.Email')).toBe('{"v":1,"shown":["title","from"],"widths":{"from":90}}')
+    expect(kept('folder')).toBe('{"v":1,"shown":["title","author"],"widths":{}}')
+    expect(readLayout('folder', EMAIL)).toEqual({ shown: ['title', 'from'], widths: { from: 90 } })
+    expect(readLayout('folder')).toEqual({ shown: ['title', 'author'], widths: {} })
+  })
+
+  it("an own layout's defaults show until the person chooses", () => {
+    expect(shownIds('folder', OWN_OFFERED, { widths: {} }, EMAIL)).toEqual(['title', 'from', 'to', 'sent'])
+    expect(shownIds('folder', OWN_OFFERED, { shown: ['title', 'size'], widths: {} }, EMAIL)).toEqual(['title', 'size'])
+    // Offered fewer, the defaults are cut to what is offered
+    expect(shownIds('folder', ['title', 'from'], { widths: {} }, EMAIL)).toEqual(['title', 'from'])
+  })
+
+  it("ids the list doesn't offer are dropped", () => {
+    expect(shownIds('folder', OWN_OFFERED, { widths: {} }, { name: 'class.X', defaults: ['title', 'gone', 'from'] })).toEqual(['title', 'from'])
+  })
+
+  it('reset forgets only the own layout', () => {
+    keepLayout('folder', { shown: ['title', 'author'], widths: {} })
+    keepLayout('folder', { shown: ['title', 'from'], widths: {} }, EMAIL)
+    const { result } = renderHook(() => useColumnLayout('folder', OWN_OFFERED, EMAIL))
+    expect(result.current.shown).toEqual(['title', 'from'])
+    act(() => result.current.reset())
+    expect(result.current.shown).toEqual(['title', 'from', 'to', 'sent'])
+    expect(kept('folder.class.Email')).toBeNull()
+    expect(kept('folder')).toBe('{"v":1,"shown":["title","author"],"widths":{}}')
+    forgetLayout('folder', EMAIL)
+    expect(kept('folder')).not.toBeNull()
+  })
+
+  it('the layout follows the own name', () => {
+    keepLayout('folder', { shown: ['title', 'size'], widths: {} })
+    const { result, rerender } = renderHook(({ own }) => useColumnLayout('folder', OWN_OFFERED, own), {
+      initialProps: { own: EMAIL as typeof EMAIL | undefined },
+    })
+    expect(result.current.shown).toEqual(['title', 'from', 'to', 'sent'])
+    rerender({ own: NOTE })
+    expect(result.current.shown).toEqual(['title', 'author'])
+    act(() => result.current.hide('author'))
+    expect(JSON.parse(kept('folder.class.Note')!).shown).toEqual(['title'])
+    expect(kept('folder.class.Email')).toBeNull()
+    expect(result.current.shown).toEqual(['title'])
+    // With none, the kind's own layout
+    rerender({ own: undefined })
+    expect(result.current.shown).toEqual(['title', 'size'])
+    act(() => result.current.show('author'))
+    expect(JSON.parse(kept('folder')!).shown).toEqual(['title', 'size', 'author'])
+    expect(JSON.parse(kept('folder.class.Note')!).shown).toEqual(['title'])
+  })
+
+  it('an own object made again with the same name and defaults changes nothing', () => {
+    const { result, rerender } = renderHook(({ own }) => useColumnLayout('folder', OWN_OFFERED, own), { initialProps: { own: EMAIL } })
+    const shown = result.current.shown
+    const read = vi.spyOn(Storage.prototype, 'getItem')
+    rerender({ own: { name: 'class.Email', defaults: ['title', 'from', 'to', 'sent'] } })
+    expect(result.current.shown).toBe(shown)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it("another tab's change to the own key is drawn, and one to the kind's own isn't", () => {
+    const { result } = renderHook(() => useColumnLayout('folder', OWN_OFFERED, EMAIL))
+    keepLayout('folder', { shown: ['title', 'sent'], widths: {} }, EMAIL)
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.folder.class.Email' })))
+    expect(result.current.shown).toEqual(['title', 'sent'])
+    // The kind's own layout changing in another tab isn't this list's
+    window.localStorage.clear()
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.folder' })))
+    expect(result.current.shown).toEqual(['title', 'sent'])
+    // Nor another Class's
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.folder.class.Note' })))
+    expect(result.current.shown).toEqual(['title', 'sent'])
+  })
+
+  it("with no own layout, another tab's change to a Class's isn't the kind's", () => {
+    keepLayout('folder', { shown: ['title', 'size'], widths: {} })
+    const { result } = renderHook(() => useColumnLayout('folder', OWN_OFFERED))
+    expect(result.current.shown).toEqual(['title', 'size'])
+    window.localStorage.clear()
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'healdan.columns.folder.class.Email' })))
+    expect(result.current.shown).toEqual(['title', 'size'])
+  })
+})
