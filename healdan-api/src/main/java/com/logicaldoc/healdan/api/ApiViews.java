@@ -422,7 +422,7 @@ public final class ApiViews {
 				storeRef(position.storeId()), List.copyOf(path), canFile,
 				may(Permission.RENAME, kind, topLevel, allowed, admin),
 				may(Permission.MOVE, kind, topLevel, allowed, admin),
-				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null));
+				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null, null));
 	}
 
 	/**
@@ -450,7 +450,7 @@ public final class ApiViews {
 		return new FolderView("folder", f.getId(), f.getName(), kind, parent.matter(), parent.store(),
 				List.copyOf(path), canFile, may(Permission.RENAME, kind, topLevel, allowed, admin),
 				may(Permission.MOVE, kind, topLevel, allowed, admin),
-				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null);
+				may(Permission.DELETE, kind, topLevel, allowed, admin), canExport(kind, allowed), null, null);
 	}
 
 	/**

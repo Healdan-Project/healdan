@@ -36,12 +36,15 @@ import com.logicaldoc.healdan.api.model.FolderChildPage;
 import com.logicaldoc.healdan.api.model.FolderCopy;
 import com.logicaldoc.healdan.api.model.FolderView;
 import com.logicaldoc.healdan.api.model.MoveRequest;
+import com.logicaldoc.healdan.api.model.ListColumnsView;
 import com.logicaldoc.healdan.api.model.NamedFacetCount;
 import com.logicaldoc.healdan.api.model.NewFolder;
 import com.logicaldoc.healdan.api.model.Page;
 import com.logicaldoc.healdan.api.model.RenameRequest;
 import com.logicaldoc.healdan.api.model.TrashContents;
 import com.logicaldoc.healdan.api.model.TrashItem;
+import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassColumns;
 import com.logicaldoc.healdan.listing.Facets;
 import com.logicaldoc.healdan.listing.FolderListing;
 import com.logicaldoc.healdan.listing.ListedPage;
@@ -51,6 +54,7 @@ import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.matter.MatterNames;
 import com.logicaldoc.healdan.navigation.RecentFolders;
 import com.logicaldoc.healdan.navigation.RecentFolders.RecentFolder;
+import com.logicaldoc.healdan.profile.Inheritance;
 import com.logicaldoc.healdan.searchfolder.SearchFolderService;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.FolderReads;
@@ -184,10 +188,27 @@ public class FolderResource {
 	public FolderView get(@PathParam("id") long id) {
 		User caller = Caller.current().user();
 		try {
-			return view(id, caller);
+			FolderView view = view(id, caller);
+			return view.withListColumns(listColumns(view));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't read folder #" + id, e);
 		}
+	}
+
+	/**
+	 * @return the folder's Class and its columns (columns-by-Class design
+	 *         section 5.2): the Class a folder inside a matter holds, with the
+	 *         Default Class where its own is blank, and that Class's layout, if
+	 *         it has one. A Store and a search folder have no Class: the
+	 *         Default Class that inheritance answers under a Store isn't theirs.
+	 */
+	private static ListColumnsView listColumns(FolderView view) throws PersistenceException {
+		boolean hasClass = view.matter() != null && ("folder".equals(view.kind()) || "matter".equals(view.kind()));
+		if (!hasClass)
+			return new ListColumnsView(null, null);
+		Object value = Inheritance.get().inheritedFrom(view.id()).get(HealdanConstants.ATTR_DOCCLASS);
+		String docClass = value == null || StringUtils.isBlank(value.toString()) ? null : value.toString();
+		return new ListColumnsView(docClass, ClassColumns.get().of(docClass).orElse(null));
 	}
 
 	/**

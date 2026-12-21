@@ -5063,6 +5063,36 @@ components:
           type: string
           format: date-time
           description: 'Only in Recent''s lists: when the caller last used it'
+        listColumns:
+          $ref: '#/components/schemas/ListColumns'
+    ListColumn:
+      type: string
+      description: A column a folder's list can show, in the order the app offers them
+      enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
+        subclass, typist, from, to, sent]
+    ListColumns:
+      type: object
+      description: |
+        Only in `getFolder`'s answer: the folder's Class and that Class's list
+        columns. A folder inside a matter, and a matter's own folder, have the
+        Class they hold, the Default Class where it is blank; a Store and a
+        search folder have none.
+      additionalProperties: false
+      required: [docClass, columns]
+      properties:
+        docClass:
+          type: [string, 'null']
+          description: The folder's Class
+        columns:
+          description: |
+            The Class's columns, in order, with `title` first; null when the
+            Class has no layout of its own (or the folder has no Class), and the
+            app shows the firm's default
+          oneOf:
+            - type: array
+              items:
+                $ref: '#/components/schemas/ListColumn'
+            - type: 'null'
     MatterView:
       type: object
       additionalProperties: false
