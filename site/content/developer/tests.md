@@ -1519,7 +1519,8 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     folder of its own inside `E2E`, and each test has a browser context of its own, so its layouts start from the
     defaults. Through the page it resizes **Recent Documents**' Matter by a drag of its heading's edge and by **Resize
     Column** and the arrows, and finds the widths kept after a reload; adds **Client** from the **Columns** panel, which
-    stays open with its focus when coming back to the window asks for the list again, moves it by a pointer's drag of
+    stays open with its focus when coming back to the window asks for the list again, clicks a shown column's name
+    there and finds it still shown (#434), moves **Client** with its row's **Move Up** and **Move Down**, moves it by a pointer's drag of
     its heading and by **Move Left**, and finds the order kept; hides **Doc #** beside the docked reading pane and finds
     the folder's own list unchanged; sorts **Recent Documents** by **Title** and back by **Last Used**, the rows drawn
     in the order the server's rules give the whole list the API returns; puts the defaults back with the panel's **Reset

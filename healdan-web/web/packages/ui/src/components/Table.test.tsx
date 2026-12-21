@@ -1476,6 +1476,17 @@ describe('Table heading drag', () => {
     expect(draggable()).toEqual([null, null, null, null])
   })
 
+  // jsdom draws no style, so the stylesheet is read: the grip is the heading's own, in its starting margin, so only a
+  // heading that drags has one, and it takes no press from the heading
+  it('shows a grip on a heading that drags while it is pointed at, but not on its edge', () => {
+    const css = tableCss.replace(/\/\*[\s\S]*?\*\//g, '')
+    const grip = /\.column\[draggable='true'\]::before\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(grip).toMatch(/visibility:\s*hidden/)
+    expect(grip).toMatch(/pointer-events:\s*none/)
+    expect(grip).toMatch(/var\(--hd-text-secondary\)/)
+    expect(css).toMatch(/\.column\[draggable='true'\]\[data-hovered\]:not\(:has\(> \.resizer\[data-hovered\]\)\)::before\s*\{\s*visibility:\s*visible/)
+  })
+
   it('can\'t drag Title, nor drop before it', () => {
     const chosen = choice()
     render(<Harness columns={listColumns} choice={chosen} />)

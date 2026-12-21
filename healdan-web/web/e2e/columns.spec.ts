@@ -231,6 +231,18 @@ test('adds Client from the Columns panel and moves it by drag and by Move Left',
   await asked
   await expect(panel).toBeVisible()
   await expect(ticked).toBeFocused()
+  // A click on a shown column's name chooses it and hides nothing (#434): its row then holds Move Up and Move Down, which
+  // move it. At the end again, Move Down can't be pressed, and the focus is the column's.
+  await panel.getByRole('group', { name: 'Shown' }).getByText('Version', { exact: true }).click()
+  await expect(panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: 'Version' })).toBeChecked()
+  expect(await shown(page)).toEqual([...defaults, 'client'])
+  await panel.getByRole('group', { name: 'Shown' }).getByText('Client', { exact: true }).click()
+  await expect(ticked).toBeChecked()
+  await panel.getByRole('button', { name: 'Move Up' }).click()
+  await expect.poll(() => shown(page)).toEqual([...defaults.slice(0, -1), 'client', 'lastUsed'])
+  await panel.getByRole('button', { name: 'Move Down' }).click()
+  await expect.poll(() => shown(page)).toEqual([...defaults, 'client'])
+  await expect(ticked).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
   await expect(button).toBeFocused()
