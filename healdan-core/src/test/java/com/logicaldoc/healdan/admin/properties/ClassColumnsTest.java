@@ -1,0 +1,166 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+package com.logicaldoc.healdan.admin.properties;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
+import com.logicaldoc.util.spring.Context;
+
+/**
+ * A Class's column layout (the columns-by-Class design, section 5): kept by the Class's word, with the title first
+ * and only ids the app knows, whatever a stored row holds.
+ */
+public class ClassColumnsTest extends AbstractRulesTestCase {
+
+	private ClassColumns columns;
+
+	@Before
+	public void createColumns() throws Exception {
+		columns = Context.get(ClassColumns.class);
+		ClassOptions.get().addClass("Email", admin);
+		ClassOptions.get().addClass("Letters", admin);
+	}
+
+	@Test
+	public void testSetThenRead() throws Exception {
+		columns.set("Email", List.of("title", "from", "to", "sent"), admin);
+
+		assertEquals(Optional.of(List.of("title", "from", "to", "sent")), columns.of("Email"));
+		assertEquals(Map.of("Email", List.of("title", "from", "to", "sent")), columns.all());
+		assertEquals(Optional.empty(), columns.of("Letters"));
+		assertEquals(Optional.empty(), columns.of(null));
+	}
+
+	@Test
+	public void testTitleIsPutFirst() throws Exception {
+		columns.set("Email", List.of("from", "title"), admin);
+		assertEquals(Optional.of(List.of("title", "from")), columns.of("Email"));
+
+		columns.set("Email", List.of("from"), admin);
+		assertEquals(Optional.of(List.of("title", "from")), columns.of("Email"));
+	}
+
+	@Test
+	public void testRefusals() {
+		assertColumns(FieldRefusal.REQUIRED, null);
+		assertColumns(FieldRefusal.REQUIRED, List.of());
+		assertColumns(FieldRefusal.INVALID, List.of("title", "nope"));
+		assertColumns(FieldRefusal.INVALID, List.of("title", "from", "from"));
+		assertColumns(FieldRefusal.INVALID, Arrays.asList("title", null));
+
+		// What is named is checked before what is given
+		assertThrows(NotFound.class, () -> columns.set("No such Class", List.of("nope"), admin));
+		assertThrows(NotFound.class, () -> columns.set("No such Class", null, admin));
+		assertThrows(NotFound.class, () -> columns.clear("No such Class", admin));
+		assertEquals(List.of(), events());
+	}
+
+	@Test
+	public void testTheClassIsFoundByItsExactWord() throws Exception {
+		assertThrows(NotFound.class, () -> columns.set(" Email ", List.of("title", "from"), admin));
+		assertThrows(NotFound.class, () -> columns.set("email", List.of("title", "from"), admin));
+
+		columns.set("Email", List.of("title", "from"), admin);
+
+		assertEquals(List.of("Email"), jdbc.queryForList("select hd_docclass from hd_class_columns", String.class));
+	}
+
+	@Test
+	public void testClear() throws Exception {
+		columns.set("Email", List.of("title", "from"), admin);
+		columns.set("Letters", List.of("title", "sent"), admin);
+		assertEquals(2, events().size());
+
+		columns.clear("Email", admin);
+
+		assertEquals(Optional.empty(), columns.of("Email"));
+		assertEquals(Map.of("Letters", List.of("title", "sent")), columns.all());
+		assertEquals(3, events().size());
+
+		columns.clear("Email", admin);
+		assertEquals(3, events().size());
+	}
+
+	@Test
+	public void testEvents() throws Exception {
+		columns.set("Email", List.of("title", "from"), admin);
+		columns.set("Email", List.of("from", "to"), admin);
+		columns.set("Email", List.of("title", "from", "to"), admin);
+		columns.clear("Email", admin);
+
+		assertEquals(List.of(
+				"class.columns.set class Email {\"columns\":{\"before\":null,\"after\":\"title, from\"}}",
+				"class.columns.set class Email {\"columns\":{\"before\":\"title, from\",\"after\":\"title, from, to\"}}",
+				"class.columns.cleared class Email {\"columns\":{\"before\":\"title, from, to\",\"after\":null}}"),
+				events());
+	}
+
+	@Test
+	public void testABadRowIsNoLayout() throws Exception {
+		columns.set("Email", List.of("title", "from"), admin);
+
+		for (String bad : List.of("not json", "{\"a\":1}", "[\"gone\"]", "[]", "[1, null]")) {
+			store(bad);
+			assertEquals(bad, Optional.empty(), columns.of("Email"));
+			assertEquals(bad, Map.of(), columns.all());
+		}
+
+		store("[\"title\",\"gone\",\"from\"]");
+		assertEquals(Optional.of(List.of("title", "from")), columns.of("Email"));
+		assertEquals(Map.of("Email", List.of("title", "from")), columns.all());
+
+		// A row with no title, or a repeated id, still reads as a layout
+		store("[\"from\",\"from\",\"to\"]");
+		assertEquals(Optional.of(List.of("title", "from", "to")), columns.of("Email"));
+	}
+
+	@Test
+	public void testARenameAndARemovalFollow() throws Exception {
+		columns.set("Email", List.of("title", "from"), admin);
+
+		columns.renamed("Email", "Mail");
+		assertEquals(Optional.empty(), columns.of("Email"));
+		assertEquals(Optional.of(List.of("title", "from")), columns.of("Mail"));
+
+		columns.removed("Mail");
+		assertEquals(Map.of(), columns.all());
+	}
+
+	@Test
+	public void testTheIdsAreTheSeventeen() {
+		assertEquals(List.of("title", "docNumber", "version", "author", "edited", "matter", "client", "location",
+				"filed", "size", "type", "class", "subclass", "typist", "from", "to", "sent"), ClassColumns.IDS);
+	}
+
+	private void store(String json) {
+		jdbc.update("update hd_class_columns set hd_columns = ? where hd_docclass = 'Email'", json);
+	}
+
+	private void assertColumns(String code, List<String> given) {
+		FieldRefusal refused = assertThrows(FieldRefusal.class, () -> columns.set("Email", given, admin));
+		assertEquals(1, refused.fields().size());
+		assertEquals("columns", refused.fields().get(0).name());
+		assertEquals(code, refused.fields().get(0).code());
+	}
+
+	/** The columns' records, the Classes' own aside */
+	private List<String> events() {
+		return jdbc.query("""
+				select hd_action, hd_targetkind, hd_targetname, hd_detail from hd_admin_event
+				 where hd_area = 'SETTINGS' and hd_action like 'class.columns.%' order by hd_id
+				""", (rs, n) -> "%s %s %s %s".formatted(rs.getString(1), rs.getString(2), rs.getString(3),
+				rs.getString(4)));
+	}
+}
