@@ -5,8 +5,8 @@ aliases: [/admin/system/property-templates/]
 ---
 
 **Properties**, under **Settings** in the Admin app's left pane, at `/admin/settings/properties`, holds the lists the
-properties of every document and folder choose from, and the properties your firm adds. It has three tabs: **Class and
-Subclass**, **Custom Properties** and **Built In**. The [User Guide's Properties](../../../user/working-with-matters/properties/)
+properties of every document and folder choose from, and the properties your firm adds. It has four tabs: **Class and
+Subclass**, **Custom Properties**, **Built In** and **List Columns**. The [User Guide's Properties](../../../user/working-with-matters/properties/)
 describes the properties as people see them.
 
 Unlike the other Settings pages, Properties has no **Save**: each change is made at once, through its own dialog or
@@ -123,3 +123,36 @@ lists are the first tab's.
 - **Healdan puts the profile on every document and folder in a matter** each time one is saved, so one given another
   LogicalDOC template there gets the Healdan profile back at its next save. Healdan refuses deleting the profile's
   attribute set, or taking Class or Subclass out of it, to everyone, administrators included.
+
+## List Columns
+
+The columns a folder's list starts with can depend on its Class: a folder of emails can start with **From**, **To** and
+**Sent**, and a folder of ordinary documents without them. The **List Columns** tab, the last of the four, sets this for
+each Class.
+
+The Classes are on the left, in the order of the Class and Subclass tab, each marked **Standard** or with its number of
+columns, such as "5 columns". Click a Class to edit it on the right: the **Shown** list holds its columns in order, with
+**Title** always first, and **More Columns** the rest a folder list offers. Tick a column to show it, untick one to hide
+it, and use **Move Up** and **Move Down** to move the one with the focus. A line below, **Preview**, lists the headings
+as a folder will show them. Each change is made at once, with no **Save**.
+
+- **Standard** is the usual columns: **Title**, **Doc #**, **Version**, **Author** and **Edit Date**. A Class on
+  **Standard** shows them ticked, and the first change you make gives the Class a layout of its own. **Use Standard**
+  takes the layout away again. Nothing changes for a Class until you set one.
+- **A folder starts with its Class's columns.** Its Class is the one it sets or inherits. A folder inside a matter that
+  sets none counts as the Default Class, as what is filed there does. A Store, which nothing is filed into, shows the
+  standard columns.
+- **Each person can still change their own.** A person's changes to the columns of a Class's folders apply to every
+  folder of that Class and stay in their browser, as the rest of their column choices do. **Reset to Default** in the
+  Columns panel puts back the firm's layout for that Class. Until a person changes something, they see the layout as
+  it is now, so a change here reaches them the next time they open a folder.
+- **Folders only.** The layouts apply to a folder's own list. Search results, **Recent Documents**, **Checked Out to
+  Me** and search folders mix Classes and keep their one layout each, and a list beside the docked reading pane keeps the
+  narrow layout every such list shares.
+- **The Class decides, not what the folder holds.** A folder of a Class with email columns shows them for a document
+  of another Class too, with those cells empty.
+- **A rename keeps the layout and removing a Class removes it.** Renaming a Class moves its layout to the new name. A
+  person's own changes for the old name stay in their browser under it, so they start from the firm's layout again.
+- **Widths aren't set here.** Each person sizes their own columns, and the usual columns themselves stay as they are.
+
+Custom properties can't be columns yet.

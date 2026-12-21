@@ -117,6 +117,12 @@ choose which columns show, and in what order.
   **More Columns** lists the rest the list offers (see below). Tick a column to show it at the end, and untick one to
   hide it. **Move Up** and **Move Down** move the column with the focus, or drag it. **Reset to Default** puts the
   list's usual columns back. Changes apply at once, and Esc closes the panel.
+- **A folder can start with columns for its Class.** Your administrator can give a Class its own columns, such as
+  **From**, **To** and **Sent** for a folder of emails, and every folder of that Class then starts with them. A change
+  you make applies to every folder of that Class, and stays in this browser. For a folder with such columns, the panel
+  says "For Folders of Class" and the Class, and **Reset to Default** returns to your firm's columns for that Class
+  rather than the usual ones. Search results, **Recent Documents** and the lists beside the reading pane keep their
+  own columns.
 - **Move a column** by dragging its heading along the headings, or with **Move Left** and **Move Right**. Nothing goes
   before **Title**.
 - **Reset Columns** in a heading's menu puts back the list's default columns, order and widths.

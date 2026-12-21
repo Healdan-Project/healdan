@@ -841,6 +841,16 @@ another version, reads as no layout; ids the kind doesn't offer are dropped, and
 offered)` returns `shown`, `widths` and `resized`, `resetWidth`, `show`, `hide`, `move` and `reset`, and writes when a
 change ends, not during a drag. The sort isn't kept: it's in the address.
 
+A folder's list can start with its Class's columns (list columns by Class, `docs/superpowers/specs/2026-12-21-columns-by-class-design.md`).
+`GET /v1/folders/{id}` answers `listColumns` (the folder's `docClass` and that Class's `columns`, each `null` when it has
+none: a Store, a search folder or a Class on Standard), and only that route does. `classLayout(listColumns)` in
+`views/useListColumns.tsx` turns it into an `OwnLayout` (`@healdan/shell`'s `lists/columnLayouts.ts`: `name` and
+`defaults`), which `useColumnLayout(kind, offered, own?)` takes in place of the kind's own defaults and key. The layout is
+then kept as `healdan.columns.folder.class.<the Class's word, URI-encoded>`, in the same shape, with `shown` absent until
+the person chooses, so the firm's later change reaches them, and Reset to Default returns to the Class's columns. Columns
+the app doesn't offer are dropped, and a Class with no layout leaves `healdan.columns.folder` as it was. Beside the docked
+reading pane the `beside` layout is used and no `OwnLayout` is given, and the other lists take none.
+
 A list the server sends whole (Recent, Checked Out to Me) sorts in the browser, by the server's rules, with `compareRows`
 and `sortRows` in `views/compareRows.ts` (titles by file name ignoring case, doc #s as numbers, versions by major then
 minor, Matter by client number then matter number, other text ignoring case, Author and Typist by the name shown, rows
