@@ -20,6 +20,7 @@ namespace Healdan.Helper.Windows;
 /// <item>Required fields are marked, Client and Matter say they come from the matter, and an inherited value says
 /// from which folder.</item>
 /// <item>A field that can't be changed is shown as read-only text.</item>
+/// <item>The rows follow the Class: every field has one, seen while the model's <see cref="FormModel.Shown"/> has it.</item>
 /// <item>Picked values are a list (a Subclass's narrowed by Class), a user field searches people, a date is a calendar
 /// date, and Comments is a few lines.</item>
 /// </list>
@@ -31,6 +32,7 @@ internal sealed class PropertiesForm
     private readonly StackPanel _panel = new() { Spacing = 9 };
     private readonly Dictionary<string, TextBlock> _problems = [];
     private readonly Dictionary<string, ComboBox> _lists = [];
+    private readonly Dictionary<FormField, Control> _rows = [];
     private bool _quiet;
     private string? _classShown;
 
@@ -44,7 +46,7 @@ internal sealed class PropertiesForm
         _model = model;
         _api = api;
         var matterShown = false;
-        foreach (var field in model.Shown)
+        foreach (var field in model.Fields.Where(f => f.Editable || f.HasValue))
         {
             if (matter is not null && field.FromMatter)
             {
@@ -53,8 +55,11 @@ internal sealed class PropertiesForm
                 matterShown = true;
                 continue;
             }
-            _panel.Children.Add(Row(field, readOnly || !field.Editable));
+            var row = Row(field, readOnly || !field.Editable);
+            _rows[field] = row;
+            _panel.Children.Add(row);
         }
+        ShowRows();
         _classShown = model.Field(FormModel.ClassField)?.Text;
         model.Changed += Refresh;
     }
@@ -260,7 +265,14 @@ internal sealed class PropertiesForm
             change();
     }
 
-    /// <summary>The problems under each field, and once the Class changes, the lists it narrows.</summary>
+    private void ShowRows()
+    {
+        var shown = _model.Shown;
+        foreach (var (field, row) in _rows)
+            row.IsVisible = shown.Contains(field);
+    }
+
+    /// <summary>The problems under each field, and once the Class changes, the rows it has and the lists it narrows.</summary>
     private void Refresh()
     {
         foreach (var field in _model.Fields)
@@ -270,6 +282,7 @@ internal sealed class PropertiesForm
         if (chosen == _classShown)
             return;
         _classShown = chosen;
+        ShowRows();
         foreach (var (name, combo) in _lists)
             if (_model.Field(name) is { } field && field.Options?.Any(o => o.Class is not null) == true)
                 Fill(field, combo);

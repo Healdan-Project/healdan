@@ -205,7 +205,8 @@ public sealed record ProfileField(
     string? Source,
     FolderRef? InheritedFrom,
     FolderRef? Overrides,
-    List<Option>? Options);
+    List<Option>? Options,
+    List<string>? Classes = null);
 
 /// <summary>A value to pick; a Subclass's names the Class it belongs to.</summary>
 [Schema("Option")]
