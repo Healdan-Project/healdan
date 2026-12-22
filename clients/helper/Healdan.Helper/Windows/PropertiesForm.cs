@@ -22,8 +22,9 @@ namespace Healdan.Helper.Windows;
 /// <item>A field that can't be changed is shown as read-only text.</item>
 /// <item>The rows follow the Class: every field has one, seen while the model's <see cref="FormModel.Shown"/> has it.
 /// A row that leaves is made again, so its control holds what the model does should it come back.</item>
-/// <item>Picked values are a list (a Subclass's narrowed by Class), a user field searches people, a date is a calendar
-/// date, and Comments is a few lines.</item>
+/// <item>Picked values are a list (a Subclass's narrowed by Class, and Yes and No for a yes-or-no limited to some
+/// Classes; any other yes-or-no is a tick box), a user field searches people, a date is a calendar date, and Comments is
+/// a few lines.</item>
 /// </list>
 /// </summary>
 internal sealed class PropertiesForm
@@ -119,7 +120,7 @@ internal sealed class PropertiesForm
 
     private Control Editor(FormField field)
     {
-        if (field.Options is not null)
+        if (field.Options is not null || field.IsYesNoList)
             return List(field);
         return field.Type switch
         {

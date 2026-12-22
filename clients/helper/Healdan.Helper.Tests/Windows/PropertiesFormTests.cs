@@ -88,6 +88,36 @@ public sealed class PropertiesFormTests
         return true;
     });
 
+    private const string YesNoForm = """
+        {"items":[
+          {"name":"paid","label":"Paid","type":"boolean","required":false,"editable":true,"value":false,"source":null,"inheritedFrom":null,"classes":["Invoice"],"options":null},
+          {"name":"urgent","label":"Urgent","type":"boolean","required":false,"editable":true,"value":null,"source":null,"inheritedFrom":null,"classes":null,"options":null}
+        ],"offset":0,"limit":10,"total":2,"classWhenBlank":"Invoice"}
+        """;
+
+    [MacFact]
+    public void AYesOrNoForSomeClassesIsAListAndOneForEveryClassATickBox() => Headless.Run(() =>
+    {
+        var model = new FormModel(JsonDocument.Parse(YesNoForm).RootElement.Clone());
+        var form = new PropertiesForm(model, new HealdanApi(new Uri("https://healdan.test")));
+        var window = new Window { Content = form.View };
+        window.Show();
+
+        Assert.Single(window.GetVisualDescendants().OfType<CheckBox>());
+        var list = window.GetVisualDescendants().OfType<ComboBox>().Single();
+        var choices = list.Items.Cast<object>().ToList();
+        Assert.Equal(3, choices.Count); // the empty choice, Yes, No
+        Assert.Same(choices[2], list.SelectedItem);
+        Assert.Contains("No", choices[2].ToString());
+
+        list.SelectedItem = choices[0];
+        Assert.False(model.Field("paid")!.HasValue);
+        list.SelectedItem = choices[1];
+        Assert.Equal("""{"paid":true}""", model.Values().ToJsonString());
+        window.Close();
+        return true;
+    });
+
     [MacFact]
     public void ADatePropertyIsWrittenInTheRegionsOrder()
     {
