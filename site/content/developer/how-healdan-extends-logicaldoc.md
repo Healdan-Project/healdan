@@ -528,6 +528,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     and removal move or delete the row in their own transactions. Reading never fails on a row: an id the app doesn't
     know is dropped, and a row with none it knows is no layout, logged once for what it holds. `GET /v1/folders/{id}` reads the row of
     the folder's Class (see [The API](../api/#listing-a-folder)).
+  - `hd_property_classes` (`V19__property_classes.sql`) holds the Classes a custom property is limited to: a row for
+    each limited property's internal name (`hd_property`, the key), with `hd_classes`, a JSON array of Class words. A
+    property with no row applies to every Class, one with an empty array to none, and a built-in one always applies.
+    `PropertyScope` (`profile`) is the only code that reads or writes the table, and the only place that decides
+    whether a property applies: a word is compared exactly, and a blank Class is the Default Class at the time of
+    asking. It caches nothing. A row that isn't a list of text counts as no row, logged once for what it holds.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.
