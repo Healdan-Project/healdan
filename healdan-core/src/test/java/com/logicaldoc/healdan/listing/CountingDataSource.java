@@ -18,9 +18,9 @@ import javax.sql.DataSource;
 /**
  * A data source that records each query run through it and how many rows the
  * caller read from it, so a test can tell what a page cost, or that a call ran
- * none, and how many connections it held at once. It sees prepared statements
- * only, which is what every JdbcTemplate call with parameters, and every
- * NamedParameterJdbcTemplate call, runs, but every connection.
+ * none, and how many connections it held at once. Of statements it sees
+ * prepared ones only, which is what every JdbcTemplate call with parameters,
+ * and every NamedParameterJdbcTemplate call, runs. It counts every connection.
  */
 public final class CountingDataSource {
 
