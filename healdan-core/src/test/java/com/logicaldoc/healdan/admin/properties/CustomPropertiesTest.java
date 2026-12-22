@@ -11,9 +11,11 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -47,6 +49,7 @@ import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.NotOffered;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.profile.ProfileTemplateLockTestHooks;
 import com.logicaldoc.healdan.profile.ProfileView;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
@@ -92,9 +95,9 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		int lastBuiltIn = ProfileSchema.get().template().getTemplateAttributes().values().stream()
 				.mapToInt(Attribute::getPosition).max().orElseThrow();
 
-		CustomProperty added = properties.add("  Review Date ", PropertyKind.DATE, null, admin);
+		CustomProperty added = properties.add("  Review Date ", PropertyKind.DATE, null, null, admin);
 
-		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false), added);
+		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false, null), added);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("reviewdate");
 		assertNotNull(attribute);
 		assertEquals("Review Date", attribute.getLabel());
@@ -110,9 +113,10 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				events());
 
 		// The next goes after it
-		properties.add("Counterparty", PropertyKind.TEXT, List.of(), admin);
+		properties.add("Counterparty", PropertyKind.TEXT, List.of(), null, admin);
 		assertEquals(lastBuiltIn + 2, ProfileSchema.get().template().getAttribute("counterparty").getPosition());
-		assertEquals(List.of("reviewdate", "counterparty"), properties.list().stream().map(CustomProperty::name).toList());
+		assertEquals(List.of("reviewdate", "counterparty"),
+				properties.list().stream().map(CustomProperty::name).toList());
 	}
 
 	@Test
@@ -123,6 +127,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				Attribute.Type.USER);
 		for (PropertyKind kind : PropertyKind.values()) {
 			CustomProperty added = properties.add("Kind " + kind, kind, kind == PropertyKind.LIST ? PRIVILEGE : null,
+					null,
 					admin);
 			Attribute attribute = ProfileSchema.get().template().getAttribute(added.name());
 			assertEquals(kind.name(), types.get(kind), attribute.getType());
@@ -147,24 +152,26 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testTheInternalNameIsMadeOnceUniqueAndNeverABuiltInOne() throws Exception {
-		assertEquals("societegenerale", properties.add("Soci\u00E9t\u00E9 G\u00E9n\u00E9rale", PropertyKind.TEXT, null, admin).name());
+		assertEquals("societegenerale", properties.add("Soci\u00E9t\u00E9 G\u00E9n\u00E9rale", PropertyKind.TEXT, null,
+				null, admin).name());
 		// A built-in property's name, made from a label no property has
-		assertEquals("emailfrom2", properties.add("E-mail From", PropertyKind.TEXT, null, admin).name());
+		assertEquals("emailfrom2", properties.add("E-mail From", PropertyKind.TEXT, null, null, admin).name());
 		// A label with no letter a name can keep
-		assertEquals("property", properties.add("\u671F\u65E5", PropertyKind.DATE, null, admin).name());
-		assertEquals("property2", properties.add("\u5099\u8003", PropertyKind.TEXT, null, admin).name());
+		assertEquals("property", properties.add("\u671F\u65E5", PropertyKind.DATE, null, null, admin).name());
+		assertEquals("property2", properties.add("\u5099\u8003", PropertyKind.TEXT, null, null, admin).name());
 		// Another property's name
-		assertEquals("societegenerale2", properties.add("Societe-Generale!", PropertyKind.TEXT, null, admin).name());
+		assertEquals("societegenerale2", properties.add("Societe-Generale!", PropertyKind.TEXT, null, null,
+				admin).name());
 
 		// A removed property's name stays with the values documents filed meanwhile were given, empty or not
-		properties.add("Counterparty", PropertyKind.TEXT, null, admin);
+		properties.add("Counterparty", PropertyKind.TEXT, null, null, admin);
 		createWith(correspondence, "after.txt", Map.of());
 		properties.remove("counterparty", admin);
 		assertNull(ProfileSchema.get().template().getAttribute("counterparty"));
-		assertEquals("counterparty2", properties.add("Counter Party", PropertyKind.NUMBER, null, admin).name());
+		assertEquals("counterparty2", properties.add("Counter Party", PropertyKind.NUMBER, null, null, admin).name());
 
 		// A new label never changes the name
-		properties.edit("counterparty2", "Other Side", null, admin);
+		properties.edit("counterparty2", "Other Side", null, null, admin);
 		Attribute renamed = ProfileSchema.get().template().getAttribute("counterparty2");
 		assertEquals("Other Side", renamed.getLabel());
 		assertEquals(Attribute.Type.DOUBLE, renamed.getType());
@@ -174,38 +181,39 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	public void testEverythingIsCheckedBeforeAnythingIsWritten() throws Exception {
 		Map<String, Attribute> before = snapshot();
 
-		assertFields(() -> properties.add("  ", PropertyKind.TEXT, null, admin), "name:required");
-		assertFields(() -> properties.add(null, PropertyKind.TEXT, null, admin), "name:required");
-		assertFields(() -> properties.add("x".repeat(236), PropertyKind.TEXT, null, admin), "name:too-long");
-		FieldRefusal cantKeep = assertFields(() -> properties.add("a\u0000b", PropertyKind.TEXT, null, admin),
+		assertFields(() -> properties.add("  ", PropertyKind.TEXT, null, null, admin), "name:required");
+		assertFields(() -> properties.add(null, PropertyKind.TEXT, null, null, admin), "name:required");
+		assertFields(() -> properties.add("x".repeat(236), PropertyKind.TEXT, null, null, admin), "name:too-long");
+		FieldRefusal cantKeep = assertFields(() -> properties.add("a\u0000b", PropertyKind.TEXT, null, null, admin),
 				"name:invalid");
 		assertTrue(cantKeep.getMessage(), cantKeep.getMessage().contains(StorableText.CANT_KEEP));
-		assertFields(() -> properties.add("Fee", null, null, admin), "kind:required");
-		assertFields(() -> properties.add("Fee", PropertyKind.NUMBER, List.of("1"), admin), "choices:invalid");
-		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of(), admin), "choices:required");
-		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("None", " none "), admin),
+		assertFields(() -> properties.add("Fee", null, null, null, admin), "kind:required");
+		assertFields(() -> properties.add("Fee", PropertyKind.NUMBER, List.of("1"), null, admin), "choices:invalid");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of(), null, admin), "choices:required");
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("None", " none "), null, admin),
 				"choices:taken");
-		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("None", " "), admin),
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("None", " "), null, admin),
 				"choices:required");
-		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("a\u0000"), admin),
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("a\u0000"), null, admin),
 				"choices:invalid");
-		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("y".repeat(236)), admin),
+		assertFields(() -> properties.add("Privilege", PropertyKind.LIST, List.of("y".repeat(236)), null, admin),
 				"choices:too-long");
 		// Every field at once
-		assertFields(() -> properties.add(" ", PropertyKind.LIST, List.of(), admin), "name:required",
+		assertFields(() -> properties.add(" ", PropertyKind.LIST, List.of(), null, admin), "name:required",
 				"choices:required");
 		// A label another property has, built-in ones included, trimmed and in any case
-		NameTaken taken = assertThrows(NameTaken.class, () -> properties.add(" CLASS ", PropertyKind.TEXT, null, admin));
+		NameTaken taken = assertThrows(NameTaken.class, () -> properties.add(" CLASS ", PropertyKind.TEXT, null, null,
+				admin));
 		assertEquals(CustomProperties.NAME_FIELD, taken.fields().get(0).name());
-		properties.add("Fee", PropertyKind.NUMBER, null, admin);
-		assertThrows(NameTaken.class, () -> properties.add("fee ", PropertyKind.TEXT, null, admin));
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		assertThrows(NameTaken.class, () -> properties.add("fee ", PropertyKind.TEXT, null, null, admin));
 
 		Map<String, Attribute> after = snapshot();
 		assertEquals(1, after.size() - before.size());
 		assertEquals(1, events().size());
 		// 235 characters, counted as PostgreSQL counts them; and the longest choice can be removed
 		CustomProperty longest = properties.add("\uD83D\uDCC1".repeat(235), PropertyKind.LIST,
-				List.of("\uD83D\uDCC1".repeat(235)), admin);
+				List.of("\uD83D\uDCC1".repeat(235)), null, admin);
 		properties.remove(longest.name(), admin);
 	}
 
@@ -213,8 +221,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testADocumentShowsItAndAFolderValueReachesWhatsFiledInIt() throws Exception {
-		CustomProperty counterparty = properties.add("Counterparty", PropertyKind.TEXT, null, admin);
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		CustomProperty counterparty = properties.add("Counterparty", PropertyKind.TEXT, null, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 
 		setFolderValue(documents, counterparty.name(), "Acme Ltd");
 		Document filed = createWith(documents, "filed.txt", Map.of("privilege", "Litigation"));
@@ -245,13 +253,13 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testAnEditChangesTheLabelAndChoicesNeverTheNameOrKind() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 
 		CustomProperty edited = properties.edit("privilege", " Privileged ", List.of(ChoiceEdit.keep("Litigation"),
-				ChoiceEdit.keep("None"), ChoiceEdit.add(" Common Interest "), ChoiceEdit.keep("Legal Advice")), admin);
+				ChoiceEdit.keep("None"), ChoiceEdit.add(" Common Interest "), ChoiceEdit.keep("Legal Advice")), null, admin);
 
 		assertEquals(new CustomProperty("privilege", "Privileged", PropertyKind.LIST,
-				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false), edited);
+				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false, null), edited);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("privilege");
 		assertEquals(Attribute.Type.STRING, attribute.getType());
 		assertEquals(Attribute.EDITOR_LISTBOX, attribute.getEditor());
@@ -264,16 +272,16 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				+ "\"label\":{\"before\":\"Privilege\",\"after\":\"Privileged\"}}"), events().get(1));
 
 		// Nothing changed: nothing recorded
-		properties.edit("privilege", "Privileged", null, admin);
+		properties.edit("privilege", "Privileged", null, null, admin);
 		assertEquals(2, events().size());
 		// A choice is only a List's
-		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
-		assertFields(() -> properties.edit(fee.name(), "Fee", List.of(ChoiceEdit.add("1")), admin),
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		assertFields(() -> properties.edit(fee.name(), "Fee", List.of(ChoiceEdit.add("1")), null, admin),
 				"choices:invalid");
-		assertThrows(NotFound.class, () -> properties.edit("nope", "Nope", null, admin));
+		assertThrows(NotFound.class, () -> properties.edit("nope", "Nope", null, null, admin));
 		assertThrows(NotFound.class,
-				() -> properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("Gone")), admin));
-		assertFields(() -> properties.edit("privilege", "Privileged", List.of(), admin), "choices:required");
+				() -> properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("Gone")), null, admin));
+		assertFields(() -> properties.edit("privilege", "Privileged", List.of(), null, admin), "choices:required");
 	}
 
 	/**
@@ -282,25 +290,26 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	 */
 	@Test
 	public void testEachRowSaysWhetherAnythingHoldsAValueOrChoice() throws Exception {
-		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
-		properties.add("Memo", PropertyKind.TEXT, null, admin);
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		properties.add("Memo", PropertyKind.TEXT, null, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		// Fee only in the Trash; Privilege's Litigation only on a folder
 		Document trashed = createWith(correspondence, "t.txt", Map.of(fee.name(), 12.5));
 		documentDao.delete(trashed.getId(), documentHistory(admin));
 		setFolderValue(fx.folder(documents, "Disputes"), "privilege", "Litigation");
 
-		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true),
-				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false),
-				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true)), properties.list());
+		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true, null),
+				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false, null),
+				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true, null)),
+						properties.list());
 		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
 				new ChoiceRow("Litigation", 2, 0, true)), properties.choices("privilege"));
-		assertTrue(properties.edit("privilege", "Privilege", null, admin).held());
+		assertTrue(properties.edit("privilege", "Privilege", null, null, admin).held());
 
 		assertThrows(InUse.class, () -> properties.remove("fee", admin));
 		assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
-				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), admin));
-		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")),
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), null, admin));
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")), null,
 				admin);
 		properties.remove("memo", admin);
 	}
@@ -320,7 +329,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		CountDownLatch tried = new CountDownLatch(1);
 		ProfileTemplateLockTestHooks.onBusy(tried::countDown);
 
-		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, null, admin));
 		// The add finds the template's row taken by the other store, and waits for it without a waiting statement
 		assertTrue(tried.await(30, TimeUnit.SECONDS));
 		assertEquals(0, rowLockWaits());
@@ -346,7 +355,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 			// Read in the save's session, as its own check of the label reads it
 			assertNull(ProfileSchema.get().template().getAttribute("fee"));
 			try {
-				pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin)).get(30, TimeUnit.SECONDS);
+				pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, null, admin)).get(30,
+						TimeUnit.SECONDS);
 			} catch (Exception e) {
 				throw new IllegalStateException(e);
 			}
@@ -368,7 +378,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertTrue(stored.await(30, TimeUnit.SECONDS));
 		ProfileTemplateLockTestHooks.waitFor(java.time.Duration.ofMillis(300));
 		try {
-			Busy busy = assertThrows(Busy.class, () -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+			Busy busy = assertThrows(Busy.class, () -> properties.add("Fee", PropertyKind.NUMBER, null, null, admin));
 			// Its cause, not the lists' (final review of Phase 3, item 4)
 			assertEquals(Busy.SAVING, busy.getMessage());
 		} finally {
@@ -397,7 +407,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				Thread.currentThread().interrupt();
 			}
 		};
-		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, null, admin));
 		try {
 			assertTrue(holding.await(30, TimeUnit.SECONDS));
 			long templateId = HealdanSettings.get().profileTemplateId();
@@ -427,7 +437,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				Thread.currentThread().interrupt();
 			}
 		};
-		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, admin));
+		Future<CustomProperty> added = pool.submit(() -> properties.add("Fee", PropertyKind.NUMBER, null, null, admin));
 		Future<?> labelled;
 		try {
 			assertTrue(holding.await(30, TimeUnit.SECONDS));
@@ -502,13 +512,14 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	/** Review finding M3: an edit's choices that aren't choices are refused on the field, never a fault */
 	@Test
 	public void testAnEditsChoicesAreRefusedOnTheFieldNeverAFault() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 
 		assertFields(() -> properties.edit("privilege", "Privilege",
-				java.util.Arrays.asList(ChoiceEdit.keep("None"), null), admin), "choices:invalid");
+				java.util.Arrays.asList(ChoiceEdit.keep("None"), null), null, admin), "choices:invalid");
 		assertFields(() -> properties.edit("privilege", "Privilege",
-				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), admin), "choices:invalid");
-		assertFields(() -> properties.add("Status", PropertyKind.LIST, java.util.Arrays.asList("Open", null), admin),
+				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), null, admin), "choices:invalid");
+		assertFields(() -> properties.add("Status", PropertyKind.LIST, java.util.Arrays.asList("Open", null), null,
+				admin),
 				"choices:required");
 		assertEquals(PRIVILEGE, find("privilege").choices());
 		assertEquals(1, events().size());
@@ -517,7 +528,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	/** Review Focus 2: a renamed choice carries every holder, the Trash's and a workspace template's included */
 	@Test
 	public void testARenamedChoiceCarriesItsHolders() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		Folder disputes = fx.folder(documents, "Disputes");
 		setFolderValue(disputes, "privilege", "Litigation");
 		setFolderValue(template, "privilege", "Litigation");
@@ -538,7 +549,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals("Litigation", text(reload(disputes), "privilege"));
 
 		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"),
-				new ChoiceEdit("Litigation", " Disputes ")), admin);
+				new ChoiceEdit("Litigation", " Disputes ")), null, admin);
 
 		assertEquals(List.of("None", "Legal Advice", "Disputes"), find("privilege").choices());
 		assertEquals("Disputes", text(reload(filed), "privilege"));
@@ -572,30 +583,30 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	/** Choices are unique in their List, trimmed and in any case; two Lists may share one */
 	@Test
 	public void testChoicesAreUniqueInTheirListOnly() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
-		properties.add("Status", PropertyKind.LIST, List.of("Open", "None"), admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
+		properties.add("Status", PropertyKind.LIST, List.of("Open", "None"), null, admin);
 		int recorded = events().size();
 
 		// A rename to another choice's name, in any case, would merge them: refused, as a swap is
 		assertFields(() -> properties.edit("privilege", "Privilege", List.of(new ChoiceEdit("None", " litigation"),
-				ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")), admin), "choices:taken");
+				ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")), null, admin), "choices:taken");
 		NameTaken merge = assertThrows(NameTaken.class, () -> properties.edit("privilege", "Privilege",
-				List.of(new ChoiceEdit("None", " litigation"), ChoiceEdit.keep("Legal Advice")), admin));
+				List.of(new ChoiceEdit("None", " litigation"), ChoiceEdit.keep("Legal Advice")), null, admin));
 		assertEquals(CustomProperties.CHOICES_FIELD, merge.fields().get(0).name());
 		assertThrows(NameTaken.class, () -> properties.edit("privilege", "Privilege", List.of(
-				new ChoiceEdit("None", "Litigation"), ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "None")),
+				new ChoiceEdit("None", "Litigation"), ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "None")), null,
 				admin));
 		assertThrows(NameTaken.class, () -> properties.edit("privilege", "Privilege",
-				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"), ChoiceEdit.add("LITIGATION")), admin));
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"), ChoiceEdit.add("LITIGATION")), null, admin));
 		// A choice named twice
 		assertThrows(HealdanRuleException.class, () -> properties.edit("privilege", "Privilege",
-				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), admin));
+				List.of(ChoiceEdit.keep("None"), new ChoiceEdit("None", "Nil")), null, admin));
 		assertEquals(PRIVILEGE, find("privilege").choices());
 		assertEquals(recorded, events().size());
 
 		// A change of case is a rename
 		properties.edit("privilege", "Privilege",
-				List.of(new ChoiceEdit("None", "NONE"), ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")),
+				List.of(new ChoiceEdit("None", "NONE"), ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")), null,
 				admin);
 		assertEquals(List.of("NONE", "Legal Advice", "Litigation"), find("privilege").choices());
 		assertEquals(List.of("Open", "None"), find("status").choices());
@@ -604,36 +615,38 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	/** Review Focus 2: a choice held only in the Trash can't be removed, and the refusal says so */
 	@Test
 	public void testAHeldChoiceCantBeRemovedTrashIncluded() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		Document trashed = createWith(correspondence, "t.txt", Map.of("privilege", "Legal Advice"));
 		documentDao.delete(trashed.getId(), documentHistory(admin));
 		setFolderValue(template, "privilege", "Litigation");
 		int recorded = events().size();
 
 		InUse inTrash = assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
-				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")), admin));
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Litigation")), null, admin));
 		assertEquals(new WordUse(0, 0, 0, 1), inTrash.use());
 		assertEquals("Choice Legal Advice of Privilege can't be removed: 1 item in the Trash holds it.",
 				inTrash.getMessage());
 		InUse byFolder = assertThrows(InUse.class, () -> properties.edit("privilege", "Privilege",
-				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), admin));
+				List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice")), null, admin));
 		assertEquals(new WordUse(0, 1, 0, 0), byFolder.use());
 		assertEquals(PRIVILEGE, find("privilege").choices());
 		assertEquals(recorded, events().size());
 
-		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation")),
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Legal Advice"),
+				ChoiceEdit.keep("Litigation")), null,
 				admin);
 		assertEquals(List.of("Legal Advice", "Litigation"), find("privilege").choices());
 		// Its name can come back
-		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Legal Advice"), ChoiceEdit.keep("Litigation"),
-				ChoiceEdit.add("None")), admin);
+		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("Legal Advice"),
+				ChoiceEdit.keep("Litigation"),
+				ChoiceEdit.add("None")), null, admin);
 		assertEquals(PRIVILEGE.size(), find("privilege").choices().size());
 	}
 
 	/** Review Focus 2: a choice no list offers and nothing holds can't be filed, as a Class can't */
 	@Test
 	public void testAChoiceNoListOffersIsRefusedWhereAStoreBringsIt() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 
 		refusedOn("privilege", () -> createWith(correspondence, "ghost.txt", Map.of("privilege", "Ghost")));
 		assertEquals(0, documentsNamed("ghost.txt"));
@@ -654,7 +667,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 		// A renamed choice is followed while remembered, refused after a restart
 		properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"), ChoiceEdit.keep("Legal Advice"),
-				new ChoiceEdit("Litigation", "Disputes")), admin);
+				new ChoiceEdit("Litigation", "Disputes")), null, admin);
 		Document followed = createWith(correspondence, "followed.txt", Map.of("privilege", "Litigation"));
 		assertEquals("Disputes", text(reload(followed), "privilege"));
 		ListWordsTestHooks.forgetRenames();
@@ -667,7 +680,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	 */
 	@Test
 	public void testAStoresChoicesAreCheckedAgainstTheTemplateItsCallerHolds() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		Document vo = documentVO(correspondence, "given.txt");
 		vo.setValue("privilege", "Ghost");
 		Template held = ProfileSchema.get().template();
@@ -680,7 +693,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	/** Review Focus 2: a filing that comes during a choice's rename waits for it, then files the new word */
 	@Test(timeout = 120_000)
 	public void testAFilingBehindAChoiceRenameEndsWithTheNewWord() throws Exception {
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		CountDownLatch held = new CountDownLatch(1);
 		CountDownLatch go = new CountDownLatch(1);
 		CountDownLatch writeWaits = new CountDownLatch(1);
@@ -689,8 +702,9 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 			await(go);
 		};
 		ListWordsTestHooks.onBusyShare(writeWaits::countDown);
-		Future<?> renaming = pool.submit(() -> properties.edit("privilege", "Privilege", List.of(ChoiceEdit.keep("None"),
-				ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "Disputes")), admin));
+		Future<?> renaming = pool.submit(() -> properties.edit("privilege", "Privilege",
+				List.of(ChoiceEdit.keep("None"),
+				ChoiceEdit.keep("Legal Advice"), new ChoiceEdit("Litigation", "Disputes")), null, admin));
 		try {
 			assertTrue(held.await(30, TimeUnit.SECONDS));
 			CustomProperties.beforeCommit = null;
@@ -712,8 +726,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 	@Test
 	public void testRemoveIsRefusedWhileAnythingHoldsAValue() throws Exception {
-		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		Document holder = createWith(correspondence, "fee.txt", Map.of(fee.name(), 12.5));
 		setFolderValue(template, "privilege", "None");
 		int recorded = events().size();
@@ -748,7 +762,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		// Its choices are gone for good, so no later store of the set renames them again, and its name stays taken
 		assertEquals(Long.valueOf(0), jdbc.queryForObject(
 				"select count(*) from ld_extoption where ld_attribute = 'privilege'", Long.class));
-		assertEquals("privilege2", properties.add("Privilege", PropertyKind.LIST, List.of("None"), admin).name());
+		assertEquals("privilege2", properties.add("Privilege", PropertyKind.LIST, List.of("None"), null, admin).name());
 	}
 
 	// Order
@@ -757,9 +771,9 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 	public void testReordersTheCustomPropertiesAfterTheBuiltInOnes() throws Exception {
 		int lastBuiltIn = ProfileSchema.get().template().getTemplateAttributes().values().stream()
 				.mapToInt(Attribute::getPosition).max().orElseThrow();
-		properties.add("Fee", PropertyKind.NUMBER, null, admin);
-		properties.add("Counterparty", PropertyKind.TEXT, null, admin);
-		properties.add("Review Date", PropertyKind.DATE, null, admin);
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		properties.add("Counterparty", PropertyKind.TEXT, null, null, admin);
+		properties.add("Review Date", PropertyKind.DATE, null, null, admin);
 		int recorded = events().size();
 
 		properties.order(List.of("reviewdate", "fee", "counterparty"), admin);
@@ -787,16 +801,18 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		List<String> classes = ProfileSchema.get().classOptions();
 
 		for (String name : ProfileSchema.get().builtIn()) {
-			assertThrows(name, BuiltIn.class, () -> properties.edit(name, "Other", null, admin));
-			assertThrows(name, BuiltIn.class, () -> properties.edit(name, "Other", List.of(ChoiceEdit.add("X")), admin));
+			assertThrows(name, BuiltIn.class, () -> properties.edit(name, "Other", null, null, admin));
+			assertThrows(name, BuiltIn.class, () -> properties.edit(name, "Other", List.of(ChoiceEdit.add("X")), null,
+					admin));
 			assertThrows(name, BuiltIn.class, () -> properties.remove(name, admin));
 			assertThrows(name, BuiltIn.class, () -> properties.order(List.of(name), admin));
 		}
-		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, admin);
-		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin);
+		CustomProperty fee = properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
 		assertThrows(BuiltIn.class, () -> properties.order(List.of("privilege", HealdanConstants.ATTR_CLIENT, "fee"),
 				admin));
-		properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("None"), new ChoiceEdit("Litigation", "Disputes")),
+		properties.edit("privilege", "Privileged", List.of(ChoiceEdit.keep("None"), new ChoiceEdit("Litigation",
+				"Disputes")), null,
 				admin);
 		properties.order(List.of("privilege", "fee"), admin);
 		properties.remove(fee.name(), admin);
@@ -840,17 +856,140 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 			throw new IllegalStateException("The commit fails");
 		};
 
-		assertThrows(IllegalStateException.class, () -> properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin));
+		assertThrows(IllegalStateException.class, () -> properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null,
+				admin));
 
 		CustomProperties.beforeCommit = null;
 		assertEquals(before, snapshot());
 		assertNull(profileSet().getAttribute("privilege"));
 		assertEquals(List.of(), AttributeOptionDAO.get().findByAttribute(profileSet().getId(), "privilege"));
 		assertEquals(List.of(), events());
-		assertEquals("privilege", properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, admin).name());
+		assertEquals("privilege", properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin).name());
 	}
 
 	// Helpers
+
+	// Classes
+
+	@Test
+	public void testAPropertyIsAddedForChosenClasses() throws Exception {
+		classes("Letters", "Invoice");
+
+		CustomProperty added = properties.add("Invoice #", PropertyKind.TEXT, null, List.of("Invoice", "Letters"),
+				admin);
+
+		// In the Classes' own order
+		assertEquals(List.of("Letters", "Invoice"), added.classes());
+		assertEquals(List.of("Letters", "Invoice"), PropertyScope.get().classesOf("invoice"));
+		assertEquals(List.of("property.added property Invoice # {\"classes\":{\"before\":null,\"after\":"
+				+ "\"Letters, Invoice\"},\"kind\":{\"before\":null,\"after\":\"TEXT\"},\"label\":{\"before\":null,"
+				+ "\"after\":\"Invoice #\"},\"name\":{\"before\":null,\"after\":\"invoice\"}}"), events());
+	}
+
+	@Test
+	public void testAnEmptyListOfClassesIsRefused() throws Exception {
+		assertFields(() -> properties.add("Fee", PropertyKind.NUMBER, null, List.of(), admin), "classes:required");
+		assertFields(() -> properties.add(" ", PropertyKind.NUMBER, null, List.of(), admin), "name:required",
+				"classes:required");
+		assertEquals(List.of(), properties.list());
+
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		assertFields(() -> properties.edit("fee", "Fee", null, Optional.of(List.of()), admin), "classes:required");
+		assertNull(PropertyScope.get().classesOf("fee"));
+	}
+
+	@Test
+	public void testAnUnknownClassIsRefused() throws Exception {
+		classes("Invoice");
+		for (List<String> refused : List.of(List.of("Nope"), List.of("invoice"), List.of("Invoice", "Invoice"),
+				Arrays.asList("Invoice", null))) {
+			assertFields(() -> properties.add("Fee", PropertyKind.NUMBER, null, refused, admin), "classes:invalid");
+		}
+		assertEquals(List.of(), properties.list());
+
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		assertFields(() -> properties.edit("fee", "Fees", null, Optional.of(List.of("Nope")), admin),
+				"classes:invalid");
+		assertEquals("Fee", properties.list().get(0).label());
+	}
+
+	@Test
+	public void testAnEditLeavesTheClassesWhenNotGiven() throws Exception {
+		classes("Invoice");
+		properties.add("Fee", PropertyKind.NUMBER, null, List.of("Invoice"), admin);
+
+		CustomProperty edited = properties.edit("fee", "Fees", null, null, admin);
+
+		assertEquals(List.of("Invoice"), edited.classes());
+		assertEquals("property.changed property Fees {\"label\":{\"before\":\"Fee\",\"after\":\"Fees\"}}",
+				events().get(events().size() - 1));
+	}
+
+	@Test
+	public void testAnEditSetsEveryClassAgain() throws Exception {
+		classes("Invoice");
+		properties.add("Fee", PropertyKind.NUMBER, null, List.of("Invoice"), admin);
+
+		CustomProperty edited = properties.edit("fee", "Fee", null, Optional.empty(), admin);
+
+		assertNull(edited.classes());
+		assertNull(PropertyScope.get().classesOf("fee"));
+		assertEquals("property.changed property Fee {\"classes\":{\"before\":\"Invoice\",\"after\":"
+				+ "\"Every Class\"}}", events().get(events().size() - 1));
+	}
+
+	@Test
+	public void testAChangeOfClassesIsRecorded() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+
+		CustomProperty edited = properties.edit("fee", "Fee", null, Optional.of(List.of("Letters", "Invoice")),
+				admin);
+
+		assertEquals(List.of("Invoice", "Letters"), edited.classes());
+		assertEquals("property.changed property Fee {\"classes\":{\"before\":\"Every Class\",\"after\":"
+				+ "\"Invoice, Letters\"}}", events().get(events().size() - 1));
+
+		// The same Classes again, in any order, are no change
+		int recorded = events().size();
+		properties.edit("fee", "Fee", null, Optional.of(List.of("Letters", "Invoice")), admin);
+		properties.edit("fee", "Fee", null, null, admin);
+		assertEquals(recorded, events().size());
+	}
+
+	@Test
+	public void testRemovingAPropertyForgetsItsClasses() throws Exception {
+		classes("Invoice");
+		properties.add("Fee", PropertyKind.NUMBER, null, List.of("Invoice"), admin);
+
+		properties.remove("fee", admin);
+
+		assertEquals(Map.of(), PropertyScope.get().all());
+		assertTrue(events().get(events().size() - 1)
+				.startsWith("property.removed property Fee {\"classes\":{\"before\":\"Invoice\",\"after\":null}"));
+	}
+
+	@Test
+	public void testListAnswersEachPropertysClasses() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Fee", PropertyKind.NUMBER, null, List.of("Invoice"), admin);
+		properties.add("Memo", PropertyKind.TEXT, null, null, admin);
+		properties.add("Kept", PropertyKind.TEXT, null, List.of("Letters"), admin);
+		PropertyScope.get().set("kept", List.of());
+
+		assertEquals(Arrays.asList(List.of("Invoice"), null, List.of()),
+				properties.list().stream().map(CustomProperty::classes).toList());
+	}
+
+	/** Adds Classes to the profile's list, after those it has, with no record */
+	private void classes(String... names) throws Exception {
+		int position = 1;
+		for (String name : names) {
+			AttributeOption option = new AttributeOption(profileSet().getId(), HealdanConstants.ATTR_DOCCLASS, name);
+			option.setPosition(position++);
+			AttributeOptionDAO.get().store(option);
+		}
+	}
 
 	private CustomProperty find(String name) throws Exception {
 		return properties.list().stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();

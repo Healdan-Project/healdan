@@ -183,13 +183,13 @@ public class PropertiesResourceTest extends ApiTestCase {
 		com.logicaldoc.healdan.admin.properties.CustomProperties custom = com.logicaldoc.healdan.admin.properties.CustomProperties
 				.get();
 		custom.add("Privilege", com.logicaldoc.healdan.admin.properties.PropertyKind.LIST,
-				List.of("None", "Litigation"), boss);
+				List.of("None", "Litigation"), null, boss);
 		Document d = file("r.docx");
 		String token = signIn(clerk);
 		custom.edit("privilege", "Privilege",
 				List.of(com.logicaldoc.healdan.admin.properties.ChoiceEdit.keep("None"),
 						new com.logicaldoc.healdan.admin.properties.ChoiceEdit("Litigation", "Disputes")),
-				boss);
+				null, boss);
 
 		ApiResponse patched = patch(properties(d)).token(token).json(values("privilege", "Litigation")).send();
 

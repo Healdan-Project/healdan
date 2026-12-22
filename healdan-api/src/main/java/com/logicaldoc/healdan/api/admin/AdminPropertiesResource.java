@@ -292,7 +292,7 @@ public class AdminPropertiesResource {
 		User actor = caller();
 		return change("Can't add a property", () -> {
 			try {
-				custom().add(body.label(), kind, body.choices(), actor);
+				custom().add(body.label(), kind, body.choices(), null, actor);
 			} catch (FieldRefusal e) {
 				// A kind that isn't one went to the service as none, which it refuses as required
 				throw unknownKind ? withKindInvalid(e) : e;
@@ -319,7 +319,7 @@ public class AdminPropertiesResource {
 		List<ChoiceEdit> edits = body.choices() == null ? null
 				: body.choices().stream().map((ChoiceChange c) -> new ChoiceEdit(c.from(), c.to())).toList();
 		User actor = caller();
-		return change("Can't change a property", () -> custom().edit(name, body.label(), edits, actor),
+		return change("Can't change a property", () -> custom().edit(name, body.label(), edits, null, actor),
 				AdminPropertiesResource::labelField);
 	}
 

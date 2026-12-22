@@ -16,11 +16,13 @@ import java.util.List;
  *        document or inherited from its folder
  * @param held true if a document or folder holds a value of it, of any type, in the Trash or not, so it can't be
  *        removed ({@link InUse})
+ * @param classes the Classes it applies to, none for No Class; null for every Class
  */
 public record CustomProperty(String name, String label, PropertyKind kind, List<String> choices,
-		long documentsWithValue, boolean held) {
+		long documentsWithValue, boolean held, List<String> classes) {
 
 	public CustomProperty {
 		choices = List.copyOf(choices);
+		classes = classes == null ? null : List.copyOf(classes);
 	}
 }
