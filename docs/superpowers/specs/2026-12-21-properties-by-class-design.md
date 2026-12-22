@@ -1,6 +1,7 @@
 # Properties by Class, and property columns: design
 
-Date: 2026-12-21. Status: for the owner's approval.
+Date: 2026-12-21. Status: approved by the owner, 2026-12-21. The plan is
+`docs/superpowers/plans/2026-12-21-properties-by-class.md`.
 
 This is stage two of list columns by Class (`2026-12-21-columns-by-class-design.md`, cited as "stage one"), designed
 with Healdan-Project/healdan#310.
@@ -142,8 +143,9 @@ One class in `healdan-core` (`com.logicaldoc.healdan.profile`), the only place t
   whose row lists `docClass` (exact word, as stage one's lookup).
 - `classesOf(String property)`: `null` for every Class, else the list.
 - `propertiesFor(String docClass)`: the custom properties that apply to it, in the profile's order.
-- `set(property, classes, actor)`, package-level `renamed(from, to)` and `removedClass(docClass)`, called from
-  `CustomProperties` and `ClassOptions` inside their locks and transactions.
+- `set(property, classes)`, `renamed(from, to)`, `removedClass(docClass)` and `removedProperty(property)`, called only
+  from `CustomProperties` and `ClassOptions` (which are in `admin.properties`, so these are public) inside their locks
+  and transactions.
 
 It reads the table once per request at most, or caches it and drops the cache on every write; the builder chooses, but
 a change by an administrator is seen by the next request on that server, so a cache is dropped after the commit, not
@@ -223,16 +225,17 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
 - `CustomProperty` (in `PropertiesPage`) gains `classes` (`null` or the list) and `heldByClass`: for each Class, how many
   documents and folders, the Trash's included, hold a value of it. The app adds up the Classes the property doesn't
   apply to for the hidden count, and the Classes being unticked for the dialog's warning. A List's choice gains
-  `hidden`: how many of its holders are hidden.
+  `hidden`: how many of its holders are hidden (its schema becomes `PropertyChoice`, as `PropertyWord` is the
+  Subclasses' too).
 - `NewCustomProperty` and `CustomPropertyChange` take `classes`: `null` for every Class, else a non-empty list. A
   change that leaves `classes` out leaves it as it is.
-- `DELETE /v1/admin/properties/custom/hidden?property=<name>`, with an optional `choice=<word>`: Clear Hidden Values.
+- `DELETE /v1/admin/properties/custom/hidden?name=<name>`, with an optional `choice=<word>`: Clear Hidden Values.
   Removes that property's values, or with `choice` only those holding that word, from every document and folder it
   doesn't apply to, the Trash's included, with their `hd_local_value` marks; versions keep theirs, as history. It marks
   the documents for reindexing and drops what caches them, as a rename of a word does. It answers the page. Like every
   route here it runs under the Settings lock, and writes the Audit Trail.
 - The Audit Trail, in words (`AuditWords`, one-dot keys as stage one learnt): a change of where a property applies
-  names the Classes before and after; Clear Hidden Values names the property and the count.
+  names the Classes before and after (a `classes` change on `property.changed`); Clear Hidden Values names the property and the count.
 - `PropertyColumns` and `PropertyClass.columns` (stage one) take and answer `p.` ids. `PropertyClass` gains
   `propertyColumns` as §5.5's, so the List Columns tab needs no second request.
 
