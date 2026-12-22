@@ -479,6 +479,62 @@ public class MessageResourceTest extends ApiTestCase {
 				email.getId()));
 	}
 
+	/** What the email was filed with is left out where the Class sent for the attachment hasn't it; what's sent isn't */
+	@Test
+	public void testSaveToMatterLeavesOutWhatTheClassSentHasnt() throws Exception {
+		User admin = fx.admin();
+		ClassOptions.get().addClass("Invoice", admin);
+		ClassOptions.get().addClass("Letters", admin);
+		ClassOptions.get().addSubclass("Invoice", "Fees", admin);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Document email = fileWithComments("From the email");
+		String token = signIn(clerk);
+		ApiResponse set = patch("/api/v1/documents/" + email.getCustomId() + "/properties").token(token)
+				.json("{\"values\":{\"invoiceno\":\"INV-0042\",\"docclass\":\"Invoice\",\"docsubclass\":\"Fees\"}}")
+				.send();
+		assertEquals(set.toString(), 200, set.status());
+		awaitAsyncWork();
+
+		ApiResponse refused = post(path(email, "/attachments/0/file")).token(token)
+				.json("{\"properties\":{\"docclass\":\"Letters\",\"invoiceno\":\"INV-0043\"}}").send();
+		assertEquals(refused.toString(), 422, refused.status());
+		assertEquals(1, refused.json().path("fields").size());
+		assertEquals("invoiceno", refused.json().path("fields").get(0).path("field").textValue());
+		assertEquals("not-for-class", refused.json().path("fields").get(0).path("code").textValue());
+
+		ApiResponse saved = post(path(email, "/attachments/0/file")).token(token)
+				.json("{\"properties\":{\"docclass\":\"Letters\"}}").send();
+		assertEquals(saved.toString(), 201, saved.status());
+		long docNumber = saved.json().path("docNumber").asLong();
+		assertEquals("Letters", propertyOf(docNumber, "docclass", token));
+		assertNull(propertyOf(docNumber, "docsubclass", token));
+		assertNull(propertyOf(docNumber, "invoiceno", token));
+		assertEquals("From the email", propertyOf(docNumber, "comments", token));
+	}
+
+	/** The email's Class, since taken off its list, is left out, and so is what applied to it alone */
+	@Test
+	public void testSaveToMatterLeavesOutAClassThatIsGoneWithItsProperties() throws Exception {
+		User admin = fx.admin();
+		ClassOptions.get().addClass("Invoice", admin);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Document email = fileWithComments("From the email");
+		String token = signIn(clerk);
+		ApiResponse set = patch("/api/v1/documents/" + email.getCustomId() + "/properties").token(token)
+				.json("{\"values\":{\"invoiceno\":\"INV-0042\",\"docclass\":\"Invoice\"}}").send();
+		assertEquals(set.toString(), 200, set.status());
+		awaitAsyncWork();
+		jdbc().update("delete from ld_extoption where ld_attribute = 'docclass' and ld_value = 'Invoice'");
+
+		ApiResponse saved = post(path(email, "/attachments/0/file")).token(token).send();
+
+		assertEquals(saved.toString(), 201, saved.status());
+		long docNumber = saved.json().path("docNumber").asLong();
+		assertEquals("Docs", propertyOf(docNumber, "docclass", token));
+		assertNull(propertyOf(docNumber, "invoiceno", token));
+		assertEquals("From the email", propertyOf(docNumber, "comments", token));
+	}
+
 	@Test
 	public void testPropertiesSentWinOverTheEmails() throws Exception {
 		Document email = fileWithComments("From the email");

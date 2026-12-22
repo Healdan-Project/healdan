@@ -1663,7 +1663,10 @@ paths:
         holds the whole set: a value that differs from what the folder would
         inherit becomes the folder's own, and passes down to the folders and
         documents below that don't set their own; one equal to it, `null`,
-        empty text, or a property left out goes back to inheriting. In a
+        empty text, or a property left out goes back to inheriting. But a
+        property that doesn't apply (its `classes`) to the Class the folder
+        will have, the one sent or else the one it inherits, stays as the
+        folder keeps it when it is `null`, empty or left out. In a
         matter the folders and documents below take the change at once; in
         a template, the matters made from it afterwards do.
 
@@ -1673,7 +1676,9 @@ paths:
           property's name, with the codes
           `setProperties` in `openapi.yaml` uses: `unknown` for a
           property the list doesn't have, or a user, folder or document that
-          doesn't exist; `read-only` for Client and Matter; `type` for a
+          doesn't exist; `read-only` for Client and Matter;
+          `not-for-class` for a value of a property that doesn't apply to
+          the Class the folder will have; `type` for a
           value of the wrong JSON type or format; `too-long` for text over
           4,000 characters once cleaned of markup; `not-an-option` for a
           value that isn't one of its `options`; and `class-mismatch` for a

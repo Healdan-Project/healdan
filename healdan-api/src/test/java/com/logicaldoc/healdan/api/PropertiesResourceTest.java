@@ -663,6 +663,145 @@ public class PropertiesResourceTest extends ApiTestCase {
 		assertEquals("Memos", own.json().path("classWhenBlank").textValue());
 	}
 
+	/** Adds the Class Invoice, and Invoice No, which applies to it alone */
+	private void addInvoiceNo() throws Exception {
+		ClassOptions.get().addClass("Invoice", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), boss);
+	}
+
+	@Test
+	public void testAValueForAnotherClassIsRefused() throws Exception {
+		addInvoiceNo();
+		Document d = file("a.docx");
+		String token = signIn(clerk);
+		DbSnapshot before = fx.snapshot();
+
+		// The Class the document has, and the one the request gives it, whichever comes first
+		JsonNode refused = assertRefused(d, token, values("invoiceno", "INV-0042"), List.of("invoiceno not-for-class"));
+		assertEquals("Invoice No isn't a property of Docs documents.",
+				refused.path("fields").get(0).path("detail").textValue());
+		refused = assertRefused(d, token, values("invoiceno", "INV-0042", CLASS, "Letters"),
+				List.of("invoiceno not-for-class"));
+		assertEquals("Invoice No isn't a property of Letters documents.",
+				refused.path("fields").get(0).path("detail").textValue());
+
+		before.assertUnchanged();
+	}
+
+	@Test
+	public void testTheClassAndItsPropertyInOneRequest() throws Exception {
+		addInvoiceNo();
+		Document d = file("a.docx");
+		String token = signIn(clerk);
+
+		ApiResponse patched = patch(properties(d)).token(token)
+				.json(values("invoiceno", "INV-0042", CLASS, "Invoice")).send();
+
+		assertEquals(patched.toString(), 200, patched.status());
+		assertEquals("Invoice", field(patched, CLASS).path("value").textValue());
+		assertEquals("INV-0042", field(patched, "invoiceno").path("value").textValue());
+
+		// The Class's old word, which a client read before a rename, and one with markup are the Class stored
+		ClassOptions.get().renameClass("Invoice", "Bill", boss);
+		for (String word : List.of("Invoice", "<img src=x onerror=alert(1)>Bill")) {
+			Document other = file("b" + word.length() + ".docx");
+			patched = patch(properties(other)).token(token).json(values("invoiceno", "INV-7", CLASS, word)).send();
+			assertEquals(patched.toString(), 200, patched.status());
+			assertEquals("Bill", field(patched, CLASS).path("value").textValue());
+			assertEquals("INV-7", field(patched, "invoiceno").path("value").textValue());
+		}
+	}
+
+	@Test
+	public void testAClassChangeAwayWithItsPropertyIsRefused() throws Exception {
+		addInvoiceNo();
+		Document d = file("a.docx");
+		String token = signIn(clerk);
+		assertEquals(200, patch(properties(d)).token(token).json(values(CLASS, "Invoice", "invoiceno", "INV-0042"))
+				.send().status());
+		DbSnapshot before = fx.snapshot();
+
+		assertRefused(d, token, values(CLASS, "Letters", "invoiceno", "INV-0043"), List.of("invoiceno not-for-class"));
+		assertRefused(d, token, values("invoiceno", "INV-0043", CLASS, "Letters"), List.of("invoiceno not-for-class"));
+		before.assertUnchanged();
+
+		// Sent as it is, it's no change of it, and is kept
+		ApiResponse away = patch(properties(d)).token(token).json(values(CLASS, "Letters", "invoiceno", "INV-0042"))
+				.send();
+		assertEquals(away.toString(), 200, away.status());
+		assertTrue(field(away, "invoiceno").path("value").isNull());
+		assertEquals("INV-0042", stringValue(d, "invoiceno"));
+	}
+
+	@Test
+	public void testAnEmptyValueForAHiddenPropertyKeepsTheStoredOne() throws Exception {
+		addInvoiceNo();
+		Document d = file("a.docx");
+		String token = signIn(clerk);
+		patch(properties(d)).token(token).json(values(CLASS, "Invoice", "invoiceno", "INV-0042")).send();
+		patch(properties(d)).token(token).json(values(CLASS, "Letters")).send();
+		String row = "select * from ld_document_ext where ld_docid = ? and ld_name = 'invoiceno'";
+		Map<String, Object> before = jdbc().queryForMap(row, d.getId());
+		assertEquals("INV-0042", before.get("LD_STRINGVALUE"));
+
+		for (Object empty : new Object[] { null, "" }) {
+			ApiResponse response = patch(properties(d)).token(token).json(values("invoiceno", empty, "legacydocnum",
+					"OLD-" + empty)).send();
+			assertEquals(response.toString(), 200, response.status());
+			assertEquals(before, jdbc().queryForMap(row, d.getId()));
+			assertTrue(LocalValueDAO.get().locals(LocalValueDAO.DOCUMENT, d.getId()).contains("invoiceno"));
+		}
+
+		// Left empty while the Class that has it comes back, it's kept too
+		ApiResponse back = patch(properties(d)).token(token).json(values("invoiceno", null, CLASS, "Invoice")).send();
+		assertEquals("INV-0042", field(back, "invoiceno").path("value").textValue());
+	}
+
+	@Test
+	public void testABlankClassUsesTheFoldersThenTheDefault() throws Exception {
+		addInvoiceNo();
+		Document d = file("a.docx");
+		String token = signIn(clerk);
+
+		// No folder sets a Class, so a document whose own is cleared has the Default Class, Docs
+		patch(properties(d)).token(token).json(values(CLASS, "Invoice")).send();
+		for (Object blank : new Object[] { null, "" }) {
+			JsonNode refused = assertRefused(d, token, values("invoiceno", "INV-0042", CLASS, blank),
+					List.of("invoiceno not-for-class"));
+			assertEquals("Invoice No isn't a property of Docs documents.",
+					refused.path("fields").get(0).path("detail").textValue());
+		}
+
+		// The folder's, once it has one
+		patch(properties(d)).token(token).json(values(CLASS, "Letters")).send();
+		setFolderValue(documents, CLASS, "Invoice");
+		ApiResponse taken = patch(properties(d)).token(token).json(values("invoiceno", "INV-0042", CLASS, null))
+				.send();
+		assertEquals(taken.toString(), 200, taken.status());
+		assertInherited(field(taken, CLASS), "Invoice");
+		assertEquals("INV-0042", field(taken, "invoiceno").path("value").textValue());
+	}
+
+	@Test
+	public void testARequiredPropertyOfAnotherClassIsNotAskedFor() throws Exception {
+		addInvoiceNo();
+		require("invoiceno");
+		Document d = file("a.docx");
+		String token = signIn(clerk);
+
+		assertEquals(200, patch(properties(d)).token(token).json(values("invoiceno", null)).send().status());
+		patch(properties(d)).token(token).json(values(CLASS, "Invoice", "invoiceno", "INV-0042")).send();
+		assertRefused(d, token, values("invoiceno", null), List.of("invoiceno required"));
+		assertRefused(d, token, values("invoiceno", null, CLASS, "Letters"), List.of("invoiceno not-for-class"));
+	}
+
+	/** Makes a custom property required, as the Classic Interface could */
+	private static void require(String name) throws Exception {
+		Template profile = TemplateDAO.get().findById(ProfileSchema.get().template().getId(), true);
+		profile.getTemplateAttributes().get(name).setMandatory(true);
+		TemplateDAO.get().store(profile);
+	}
+
 	private static void assertNoneEditable(ApiResponse response) {
 		assertEquals(response.toString(), 200, response.status());
 		for (JsonNode field : response.json().path("items"))

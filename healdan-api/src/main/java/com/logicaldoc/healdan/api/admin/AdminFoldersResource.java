@@ -37,6 +37,7 @@ import com.logicaldoc.healdan.api.model.TrashItem;
 import com.logicaldoc.healdan.profile.Inheritance;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 
 import jakarta.ws.rs.Consumes;
@@ -225,7 +226,8 @@ public class AdminFoldersResource {
 
 	/**
 	 * Sets the values a folder sets, the whole set: one left out, null, empty or equal to what the folder would
-	 * inherit goes back to inheriting. Every value is checked before anything is written.
+	 * inherit goes back to inheriting. One that doesn't apply to the Class the folder will have stays as the folder
+	 * keeps it when it's left out, null or empty. Every value is checked before anything is written.
 	 *
 	 * @param id a workspace's folder
 	 * @param body its values
@@ -256,11 +258,18 @@ public class AdminFoldersResource {
 				else
 					checked.put(name, value);
 			});
-			// The whole set: a property left out goes back to inheriting
-			for (ProfileField field : fields)
-				checked.putIfAbsent(field.name(), NullNode.getInstance());
-			Map<String, Object> values = PropertyInput.check(fields, checked,
-					Inheritance.get().inheritedFrom(folder.getParentId()), user, errors);
+			// The whole set: a property left out goes back to inheriting, the Class first, as it says which others apply
+			checked.putIfAbsent(HealdanConstants.ATTR_DOCCLASS, NullNode.getInstance());
+			Map<String, Object> inherited = Inheritance.get().inheritedFrom(folder.getParentId());
+			String docClass = PropertyInput.classAfter(fields, checked, inherited, user);
+			for (ProfileField field : fields) {
+				if (PropertyScope.get().covers(field.classes(), docClass))
+					checked.putIfAbsent(field.name(), NullNode.getInstance());
+				else if (isEmpty(checked.get(field.name())))
+					// Kept as it is, whether the form sends it empty or leaves it out
+					checked.remove(field.name());
+			}
+			Map<String, Object> values = PropertyInput.checkFolder(fields, checked, inherited, user, errors);
 			if (!errors.isEmpty()) {
 				// In the order sent; a check of the whole, such as the Subclass's, by its field
 				errors.sort(Comparator.comparingInt(error -> order.contains(error.field())
@@ -312,6 +321,10 @@ public class AdminFoldersResource {
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't read search folder #" + created, e);
 		}
+	}
+
+	private static boolean isEmpty(JsonNode value) {
+		return value == null || value.isNull() || value.isTextual() && value.textValue().isEmpty();
 	}
 
 	/**

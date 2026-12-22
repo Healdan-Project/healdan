@@ -865,7 +865,8 @@ paths:
           setting lists, in any case;
         - for `file`: `empty`;
         - for a property: those of `setProperties`, and `required` for every
-          required property that has no value once inheritance has run.
+          required property that applies to the document's Class and has no
+          value once inheritance has run.
           Text is cleaned of markup, as for `setProperties`.
           A value sent as the folder's form shows it
           (`GET /v1/folders/{folderId}/form`) is ignored, so a client can send
@@ -2614,6 +2615,11 @@ paths:
           the caller can't read it (the same answer).
         - `read-only`: the property can't be changed (Client, Matter, the
           email fields, read-only properties).
+        - `not-for-class`: the property doesn't apply (its `classes`) to the
+          Class the document will have after the request: the one sent,
+          wherever it is in `values`, else the document's; for one cleared,
+          `classWhenBlank`. An empty value sent for a property shown empty is
+          a value sent as it is, so it is ignored.
         - `type`: the value has the wrong JSON type or format for the
           property's `type`.
         - `too-long`: text over 4000 characters once cleaned.
@@ -6041,7 +6047,8 @@ components:
           description: |
             Values for the properties, by name, as `NewDocument.properties`
             takes them. They are laid over the properties the email was filed
-            with, which the attachment takes unless one is sent.
+            with, which the attachment takes unless one is sent, but for
+            those it can't take, such as one that doesn't apply to its Class.
           additionalProperties:
             $ref: '#/components/schemas/PropertyValue'
     NewEmail:
