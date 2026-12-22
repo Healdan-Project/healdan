@@ -147,14 +147,18 @@ const trashRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, clientRoute, searchRoute, docRoute, trashRoute])
 
+// A folder's filters by custom property, p.<internal name> and the like, any of which may repeat
+const propertyKey = /^p\.[a-z0-9]+$/
+
 // The app lives under /app (APP_BASE), served by AppServlet. Only the root context is supported in M6. Addresses carry
-// plain strings (@healdan/shell's parseSearch), and a filter can repeat (?type=pdf&type=word), so those come as lists.
+// plain strings (@healdan/shell's parseSearch), and a filter can repeat (?type=pdf&type=word), so those come as lists, as a property's
+// filter does.
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
     basepath: APP_BASE,
     history,
-    parseSearch: (search) => parseSearch(search, multiFilters),
+    parseSearch: (search) => parseSearch(search, multiFilters, propertyKey),
     stringifySearch,
     defaultErrorComponent: RouteError,
   })

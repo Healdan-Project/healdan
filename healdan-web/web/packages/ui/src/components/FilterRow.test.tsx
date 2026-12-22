@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 The Healdan Project
+// SPDX-License-Identifier: LGPL-3.0-only
+
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { expectNoAxeViolations } from '../test/axe'
+import { FilterRow } from './FilterRow'
+
+function Row({ summary, onOpenChange = () => {} }: { summary?: string; onOpenChange?: (open: boolean) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <FilterRow
+      label="Supplier"
+      summary={summary}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        onOpenChange(next)
+      }}
+    >
+      <input aria-label="Contains" />
+    </FilterRow>
+  )
+}
+
+describe('FilterRow', () => {
+  it('is a button that says whether it is open, and draws its control only then', async () => {
+    const onOpenChange = vi.fn()
+    render(<Row onOpenChange={onOpenChange} />)
+    const row = screen.getByRole('button', { name: 'Supplier' })
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('textbox')).toBeNull()
+
+    await userEvent.click(row)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    const control = screen.getByRole('textbox', { name: 'Contains' })
+    expect(document.getElementById(row.getAttribute('aria-controls') ?? '')?.contains(control)).toBe(true)
+
+    await userEvent.keyboard('{Enter}')
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    expect(row.getAttribute('aria-controls')).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('says what is set beside its name while closed, and leaves that to the control while open', async () => {
+    render(<Row summary="Northgate Paper +2" />)
+    const row = screen.getByRole('button', { name: 'Supplier Northgate Paper +2' })
+    expect(screen.getByText('Northgate Paper +2')).toBeTruthy()
+    await userEvent.click(row)
+    expect(screen.queryByText('Northgate Paper +2')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Supplier' })).toBe(row)
+  })
+
+  it('passes axe, closed and open', async () => {
+    const { container } = render(<Row summary="At least 500" />)
+    await expectNoAxeViolations(container)
+    await userEvent.click(screen.getByRole('button'))
+    await expectNoAxeViolations(container)
+  })
+})

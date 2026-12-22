@@ -13,6 +13,8 @@ export { ContextMenu, ItemContextMenu, type ContextMenuProps, type ItemMenu } fr
 export { Tree, type TreeNode, type TreeProps } from './components/Tree'
 export { COLUMN_TYPE, Table, type TableColumn, type TableColumnChoice, type TableProps, type TableResizing, type TableRow, type TableSort } from './components/Table'
 export { CheckGroup, type Choice, type CheckGroupProps } from './components/CheckGroup'
+export { FilterRow, type FilterRowProps } from './components/FilterRow'
+export { NumberRange, type NumberRangeProps } from './components/NumberRange'
 export { ColumnsChooser, type ColumnsChooserProps } from './components/ColumnsChooser'
 export { ColumnsPanel, type ColumnsPanelProps } from './components/ColumnsPanel'
 export { RadioChoices, type RadioChoice, type RadioChoicesProps } from './components/RadioChoices'
