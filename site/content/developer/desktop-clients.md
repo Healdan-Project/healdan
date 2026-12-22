@@ -405,6 +405,16 @@ program can claim a URL scheme, but not a port the helper is listening on, and P
 wire useless without the verifier. The code, the verifier and the state live in memory for that one call. Nothing
 logs them or the token: the log says which provider and how the sign-in ended, and no more.
 
+### The Helper's Own Forms
+
+The native Save and Properties windows, which Linux uses and macOS falls back to, draw a form from `FormModel`
+(`Healdan.Helper.Core/Forms/`), made from what `GET /v1/folders/{id}/form` or a document's properties answer. A property
+limited to some Classes is in the form only while its Class is one of them: `FormModel.Applies` holds the rule, over each
+field's `classes` and the answer's `classWhenBlank`, as [The API](../api/) gives it to every client. `Shown` lists the
+fields to draw, and only those are checked and sent. One that leaves as the Class changes goes back to what the server
+sent. An older server gives no `classWhenBlank`, and every field is then in the form. A helper from before this shows
+every property, and a value typed into one that doesn't apply is refused by the server. `FormModelTests` cover it.
+
 ### The Helper's Pages
 
 Save to Healdan, Open from Healdan and Properties open the server's own pages, `/helper/save`, `/helper/open` and

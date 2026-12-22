@@ -97,7 +97,10 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
   has `docReferenceOf`, which reads a doc # the person typed.
 - **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each
   field, `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required
-  fields' rules (`missingRequired`, `withUntickedAsNo`). `PropertiesForm`, the Edit Properties form over
+  fields' rules (`missingRequired`, `withUntickedAsNo`). `propertyValues.ts` also has the one client rule for a property
+  limited to some Classes: `appliesTo` (a field shows when its `classes` is null or holds the Class) over `formClass` (the
+  Class field's draft, or the answer's `classWhenBlank` while that is blank), and `shownFields`, a form's fields by the
+  two. `FieldsForm`, the helper's Save page, `DocumentProperties` and the Admin app all ask it. `PropertiesForm`, the Edit Properties form over
   `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and with `FieldsForm`'s `submitWhenChanged` its Save stays
   off until a value differs from what the form opened with. The document details' parts are in `packages/shell/src/details/`:
   `Thumbnail`, `DocumentProperties` (its `locationLink` draws Location's folder as the app's own link) and
@@ -521,7 +524,8 @@ What the screens from Phase 2 on share (the spec's section 7.2):
   cache, so an answer asked for before the save can't land after it. A save sends back what the server gave: a row the
   server listed by its `groupId`, a person's own group included, and only a person added in the editor by `userId`, so a
   person whose account has gone doesn't stop the save; and a value left alone as the server's own `value`, only an
-  edited one converted. The owner's row on a matter's own folder is drawn at Full Access, locked, and sent with all 25
+  edited one converted. `PropertiesPanel` draws and sends only the properties that apply to the folder's Class, and the
+  server leaves the rest as the folder keeps them. The owner's row on a matter's own folder is drawn at Full Access, locked, and sent with all 25
   permissions, whatever the folder holds.
 - **Leaving the page.** `workspace/LeavePageQuestion.tsx` holds the Leave question, which the Workspace Editor and a
   Store's page (over **Who Can See It**, whose `StoreAccessPanel` reports through the same `useEditState`) both draw:
@@ -1103,7 +1107,10 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
   `PATCH`, sending only the fields that changed. `frame/errors.ts`'s `fieldErrors` gives each field a 422 names its
   message from the catalogue (`fields.<code>`). **Overridden** shows only where the API's `overrides` names the folder a
   `local` value takes the place of, and **Follow Folder** sends `null`; a local value with no folder behind it is a plain
-  value. Save compares with the list the form opened with, not the live one, which a refetch can change under it.
+  value. Save compares with the list the form opened with, not the live one, which a refetch can change under it. The
+  fields follow the Class as it's changed (`shownFields`, see [Places and Properties](#places-and-properties)): one that
+  leaves goes back to what the form opened with, so what was typed in it is neither checked nor sent, and one that
+  enters is empty, as the server answers a hidden value as none.
 
 ## Filing by Drag and Drop
 
@@ -1127,7 +1134,8 @@ and the dialog keeps its changes. Without `canChange` the dialog has no controls
 - **The form.** `GET /v1/folders/{id}/form` says what a new document would have. When a required property has no value, or
   Option is held, `FilingForm` appears first: a title for each file, and `FieldsForm` (`@healdan/shell`'s, which `details/FieldsForm.tsx` re-exports), the form of a document's
   properties (`PropertiesForm` is the same form over `PATCH`), so the two share their rules (required marks, lists, Subclass
-  narrowing, dates, number checks). A user property, such as Author or Typist, is the shell's `UserField`: `@healdan/ui`'s
+  narrowing, dates, number checks, the fields the Class has). Whether a required property has no value is asked only of the
+  fields shown. A user property, such as Author or Typist, is the shell's `UserField`: `@healdan/ui`'s
   `PickField` (React Aria's ComboBox with its label above it), which asks `GET /v1/users?q=` once the typing pauses
   (one character is enough; the server answers 20 at most), offers the field's own person first, and sends `{ id }`,
   as the helper does. A folder or document property stays text. React Aria opens a combo box's list only as the text

@@ -34,7 +34,8 @@ An email (`.eml` or `.msg`) takes its subject as its title and fills in its emai
 If a required property has no default, Healdan can't file the files without asking, so a form appears first. It also
 appears when you hold **Option (⌥)** as you drop, if you want to set something. It lists the files, each with a title you
 can edit, and one form of properties for all of them. Its button says how many it will file, such as **File 3 Items**. A
-required property is marked, and a property picked from a list offers only its choices. **Author** and **Typist**
+required property is marked, and a property picked from a list offers only its choices. A property your firm keeps to
+some Classes shows only while **Class** is one of them, and choosing another Class changes the fields to match. **Author** and **Typist**
 are people: type part of a name and pick the person from the list Healdan finds. An email has no title to edit: it
 takes its subject, and the form says so. While a form is open the page behind it takes no drop; files dropped before
 it appears get a form of their own, which opens when the first closes. This is the same form as

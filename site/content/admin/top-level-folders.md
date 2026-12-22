@@ -110,6 +110,10 @@ Subclass (see [Properties](../../user/working-with-matters/properties/)):
   nothing, the folder above that sets it, with its value, as in "From Privileged: Evidence", or the install's default
   Class, as in "The install's default: Correspondence".
 - **A Subclass** is offered only within the Class the folder sets, or the one it takes from above.
+- **A property your firm limits to some Classes** shows only while the folder's Class is one of them, and follows the
+  **Class** field as you change it. A value the folder already has for one that doesn't show stays as it is, and still
+  passes down to what's below that does have the property: see
+  [Applies To](../settings/properties/#applies-to).
 - **Save Values** saves them all, and a property set to **Not Set Here** goes back to taking its value from above. A
   field you left alone is saved exactly as it was. While the save is on its way, the fields are greyed out.
 

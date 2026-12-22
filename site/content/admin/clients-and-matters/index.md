@@ -180,7 +180,8 @@ it is, so a button never acts on a Store the form no longer names, and while one
 When you press **Create Matter**, Healdan does all of this, or none of it:
 
 1. copies the template into the Store as the matter's own folder, named like `1004.2 – Community Hall Lease`, with its
-   folders, their permissions and properties, and its search folders;
+   folders, their permissions and properties, and its search folders. Each folder shows only the properties that
+   [apply to its Class](../settings/properties/#applies-to);
 2. stamps every folder with the matter's client and matter, which pass down to everything filed in it;
 3. gives the owner Full Access to the matter's folder.
 

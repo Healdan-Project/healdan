@@ -74,13 +74,13 @@ Healdan keeps every document, folder and search folder holding a word its lists 
 
 ## Custom Properties
 
-The properties your firm adds, with their **Kind**, a List's **Choices** and how many documents hold a value
-(**Documents With a Value**). The tab's name counts them.
+The properties your firm adds, with their **Kind**, the Classes each **Applies To**, a List's **Choices** and how many
+documents hold a value (**Documents With a Value**). The tab's name counts them.
 
 - **Add Property** asks for the **Name** people see, at most 235 characters and unlike every other property's, the
   built-in ones' included, and a **Kind**: **Text**, **Number**, **Date**, **Yes or No**, **List** or **Person**. A List
   needs at least one choice: **Add Choice** adds a field for each (**Choice 1**, **Choice 2** and so on), each unlike
-  the others.
+  the others. **Applies To** says which documents and folders have it: see [Applies To](#applies-to), below.
 - **The kind can't change** once the property exists. To change it, add another property.
 - **A custom property is always optional,** as filing an email, a save from the Healdan Helper, a dropped file and
   **Copy To…** show no form. It passes down like Class: set it on a folder, in the Workspace Editor, and the folders
@@ -90,17 +90,68 @@ The properties your firm adds, with their **Kind**, a List's **Choices** and how
 - **Healdan's own name for it** is made once from the name people see, in small letters and digits only, accents
   dropped, such as `hearingdate` for "Hearing Date". **Edit…** shows it. It never changes, and it's never given to
   another property, even once this one is removed.
-- **Edit…** changes the name people see and a List's choices: renaming a choice changes it on every document and
+- **Edit…** changes the name people see, where the property applies and a List's choices: renaming a choice changes it on every document and
   folder that holds it, as a rename of a Class does; a choice can be added, moved up or down, and removed while nothing
   holds it (one that something holds says **In use**).
 - **Remove Property…**, in **Edit…**, shows only while no document or folder holds a value of it, those in the Trash
-  included. Its choices go with it.
+  included. A [hidden value](#hidden-values) counts too. Its choices go with it.
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish.
 
 A custom property isn't among the search's filters or the document lists' columns, and search folders' rules choose
 only by Class and Subclass.
+
+### Applies To
+
+A property can be for every document and folder, or only for those of some Classes, such as an Invoice No on invoices
+alone. **Applies To**, in **Add Property** and **Edit…**, offers **Every Class**, which a new property starts with, and
+**Only These Classes**, with a tick box for each Class. At least one must be ticked. The tab's **Applies To** column shows
+**Every Class** or the Classes' names.
+
+- **A document or folder has only the properties of its Class.** Its details, **Edit Properties**, the form that comes
+  before filing, the Healdan Helper's Save and Properties windows and a folder's
+  [values](../../top-level-folders/#the-values-a-folder-sets) leave the others out. While someone changes the Class in a
+  form, the fields follow it. Healdan refuses a value for a property the Class doesn't have, whatever sends it.
+- **The Class is the document's or folder's own,** or the one it inherits, or else the Default Class. A document's own
+  Class decides, not its folder's: a document of another Class in an Invoices folder has no Invoice No.
+- **A value still passes down through a folder that doesn't have the property,** and shows on what's below it that
+  does. So an Invoice No set on a matter's folder reaches an invoice inside a Correspondence folder.
+- **Renaming a Class** keeps it ticked, under its new name. **Removing a Class** takes it off every property. A property
+  whose last Class was removed applies to **No Class**, which the column marks with a coloured dot: nobody sees it
+  until you tick a Class, or **Every Class**, in **Edit…**.
+- **The built-in properties** apply to every Class, and that can't be changed.
+
+### Hidden Values
+
+A value isn't lost when its property stops applying. When a document's Class changes, when a move gives it another
+Class, or when you untick a Class, Healdan keeps the value and hides it from everyone. It shows again once the property
+applies again: the Class changed back, the document moved back, or the Class ticked again. A copy carries its hidden
+values with it.
+
+- **Before you save,** **Edit…** says how many documents and folders of the Classes you unticked have a value, and
+  that the values stay, hidden.
+- **A hidden value still counts as a value,** so neither the property nor a List's choice can be removed while anything
+  holds one. **Edit…** says how many documents and folders hold a hidden value, and beside a List's choice, how many
+  of those that hold it are hidden.
+- **Clear Hidden Values…**, under that line, removes them, or for a choice only the hidden values that are that choice.
+  It asks first, with how many values it removes, and it can't be undone. Save a change to **Applies To** before you
+  press it. Healdan records it in the Audit Trail as "Cleared a property's hidden values".
+
+Clear Hidden Values takes no value anyone can still see:
+
+- **Only a value of its own is cleared** from a document or folder, not one that comes from a folder above. Clear that
+  folder's, and what's below follows at once.
+- **A folder keeps a hidden value that still shows on something below it,** a document or folder in the Trash
+  included. Change the value where it shows, or tick the folder's Class again to change it on the folder.
+- **Items in the Trash** are cleared too. Shortcuts and earlier versions keep theirs.
+
+When nothing can be cleared, there's no button, and the dialog says "They can't be cleared: each still gets its value
+from a folder above it, or passes it to something that shows it."
+
+**One hidden value can't be cleared at all:** that of an item in the Trash which took it from its folder, when the
+folder's own value has since been emptied by hand. It keeps the property from being removed until the item is restored,
+or destroyed from the Trash (see [The Trash and Removed Items](../../the-trash-and-removed-items/)).
 
 ## Built In
 

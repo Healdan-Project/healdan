@@ -61,7 +61,7 @@ On Ubuntu, the helper still shows a window of its own, laid out a little differe
   - **Properties,** where each Open window starts, shows the document's properties: its Location, the folder it's
     in, when the list comes from more than one folder (Recent, Checked Out to Me, My Favorites or a search), then its
     Client, Matter, Class, Subclass, Author, Typist and Date Filed. A filed email's From, To, Sent and Received, and
-    any other property your firm added, show when the document has them.
+    any other property your firm added for the document's Class, show when the document has them.
   - **Versions** lists the document's versions, the number of them in brackets.
 
   The tab stays as you left it while you choose other documents. Before you choose a document, the pane asks you to,

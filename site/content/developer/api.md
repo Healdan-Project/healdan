@@ -440,6 +440,20 @@ The sections below say more about the parts a client needs to know before it sta
   would inherit if its own value went. It is null for a value no folder would supply (Author, Comments, a value no
   folder sets), for every value that isn't `local`, and in the filing form. A client shows a value as overridden only
   when `overrides` isn't null, and `PATCH` with `null` for it makes the property follow that folder again.
+- **A custom property can be limited to some Classes.** Each property's `classes` lists the Classes it applies to: null
+  for every Class, as for a built-in property, and empty for none. `GET` and `PATCH /documents/{docNumber}/properties`,
+  `GET /folders/{id}/form` and the [admin's folder values](#the-admin-apps-routes) answer every custom property, whatever the
+  Class, and one that doesn't apply as if it were empty: its `value`, `source`, `inheritedFrom` and `overrides` are null,
+  though the document or folder may keep a value, which no route answers until the property applies again.
+  - **A client shows a property** only when `classes` is null or holds the form's Class: what its Class field has now, or
+    the page's `classWhenBlank` (the folder's Class, or else the default Class) while that is blank. So a form follows
+    the Class without asking again. A property that isn't shown isn't sent.
+  - **A value for a property that doesn't apply** to the Class the document will have after the request is `422
+    validation` with the field's code `not-for-class`, on the `PATCH`, `POST /documents`, `POST /emails` and the admin's
+    folder `PUT`. The order the values come in doesn't matter: the Class sent counts, or else the document's, or for one
+    cleared, `classWhenBlank`.
+  - **An empty value** for a property shown empty changes nothing, so a kept value stays. `null` for one that has a value,
+    sent together with a Class it doesn't apply to, is refused too: leave it out, and the value is kept.
 
 ## Searching
 
@@ -1263,7 +1277,7 @@ password.
 | `GET /documents/{docNumber}/message` | The subject, From, To, Cc, Sent and Received, the attachments (`index`, `name`, `type`, `size`, `message`, and the `docNumber` of a document already filed from it that the caller can read), and the `body` address. Pictures the body shows aren't attachments |
 | `GET /documents/{docNumber}/message/body?pictures=` | The body as a page of its own, `text/html;charset=utf-8`, recorded as the caller's view of the email (`event.viewed`), once per person and email in half an hour |
 | `GET /documents/{docNumber}/message/parts/{id}` | An attachment, by its `index`, as a download: `Content-Disposition: attachment`, recorded as a download of the email. With `?inline=true`, a PDF or a picture every browser draws (JPEG, PNG, GIF, WebP, BMP or SVG), known by its type or by its name, to show in place as that type, under Preview, recorded as a view of the email, as the body is; any other, a TIFF or a HEIC included, is `404 no-preview` |
-| `POST /documents/{docNumber}/message/attachments/{id}/file` | Save to Matter: files the attachment in the email's folder as a document of its own, linked to the email as `attachment`, as `POST /emails` does. It takes the properties the email was filed with (its own values of the properties that can be changed, without the email fields, the legacy doc # and any a new document there can't take now, such as an author whose account was deleted), and an optional JSON body, `{"properties": {…}}`, as `POST /documents` takes them, is laid over them. `201`; saving it again files another copy, but an attached message the matter holds is `409 already-filed` with the copy |
+| `POST /documents/{docNumber}/message/attachments/{id}/file` | Save to Matter: files the attachment in the email's folder as a document of its own, linked to the email as `attachment`, as `POST /emails` does. It takes the properties the email was filed with (its own values of the properties that can be changed, without the email fields, the legacy doc # and any a new document there can't take now, such as an author whose account was deleted, or a property or Subclass that doesn't fit the Class sent), and an optional JSON body, `{"properties": {…}}`, as `POST /documents` takes them, is laid over them. `201`; saving it again files another copy, but an attached message the matter holds is `409 already-filed` with the copy |
 
 Each of them takes `?version=`, a version from the email's timeline such as `1.0`, as `/preview` does: that version's
 message, its body, its attachments and Save to Matter of one of them. `/message`'s `body` address names it too. A
@@ -1732,13 +1746,17 @@ path from the workspace's top folder, as `1001.1 – Charter Dispute/Documents`.
   `properties`, each property of the Healdan profile that passes down from folders, in the profile's order, but Client
   and Matter, which come from the matter. Each has its `name`, `label`, `type`, `value`, `source` (`local`, set here
   and passed down; `inherited`, from `inheritedFrom`; `default`, the install's default Class; or null for none) and
-  `options`, a Subclass option with its `class`. A search folder sets none: `409 refused`.
+  `options`, a Subclass option with its `class`, and `classes`, as a document's properties have: one that doesn't apply
+  to the folder's Class is answered empty, though the folder may keep a value, which still passes down. A search folder
+  sets none: `409 refused`.
 - **`PUT /v1/admin/folders/{id}/properties`** with `{ "values" }`, the whole set by name: a value that differs from what
   the folder would inherit becomes its own and passes down to what below sets none; one equal to it, null, empty text
-  or left out goes back to inheriting. In a matter what's below takes it at once; in a template, matters made
+  or left out goes back to inheriting, except that a property that doesn't apply to the Class the folder will have stays
+  as the folder keeps it. In a matter what's below takes it at once; in a template, matters made
   afterwards do. It answers the folder's values. A missing or null `values` is `422` `required`, after the `404` for
   the folder, and every wrong value is `422`, by its name, before anything is saved, with the codes `setProperties` in
-  `openapi.yaml` uses (`read-only` for Client and Matter). Recorded as `folder.properties-changed`, with each value of
+  `openapi.yaml` uses (`read-only` for Client and Matter, `not-for-class` for a value of a property that doesn't apply
+  to the Class the folder will have). Recorded as `folder.properties-changed`, with each value of
   its own that changed, null for one it inherits.
 - **`POST /v1/admin/folders/{id}/search-folders`** with `{ "name", "rule" }` makes a search folder there, through
   `SearchFolderService.create`, and answers `201` with it and its `Location`; its name is checked as a folder's,
@@ -2340,9 +2358,10 @@ Each change is made at once and answers the whole page as it is now (`Properties
 `documents` (how many documents not in the Trash hold it), `isDefault`, `held`, its `subclasses` and `columns`, its
 list columns in order, `title` first, or `null` while it has none; `custom`, each
 with `name` (its internal name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
-`documents`, `held` and a List's `choices`; and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`,
-`subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`. The
-lists are a firm's option lists, short enough to answer whole.
+`documents`, `held`, a List's `choices`, `classes` (the Classes it applies to, null for every Class and empty for No
+Class), `heldByClass` and `hiddenClearable` (below); and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`,
+`subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`, and a
+choice `hidden` and `hiddenClearable` too. The lists are a firm's option lists, short enough to answer whole.
 
 - **A Class, a Subclass or a custom property is named in the query,** percent-encoded, never in the path: `class`,
   `subclass` and `name`. A Class's name can hold anything a person types, `/`, `%`, `;`, `?` and `#` among them, which
@@ -2351,7 +2370,12 @@ lists are a firm's option lists, short enough to answer whole.
   sent empty, it names nothing, so it's `404`.
 - **`held` says whether anything holds a word or a property's value:** a document or a folder, in the Trash or not,
   or, for a Class or a Subclass, a search folder's rule. Something held can't be removed, so the Admin app offers
-  Remove only where `held` is false. The counts are of documents not in the Trash.
+  Remove only where `held` is false. The `documents` counts are of documents not in the Trash.
+- **A value is hidden** where its property doesn't apply to its holder's Class, and it still counts as held.
+  `heldByClass` gives how many documents and folders hold a value, in the Trash or not, by their Class, one with no
+  Class of its own under the Default Class; those of the Classes not in `classes` are hidden. A choice's `hidden` is its
+  count of them. `hiddenClearable` is how many Clear Hidden Values would clear now, for the property or the choice, so 0
+  where every hidden value is inherited or still shows below its folder.
 - **A rename gives every holder of the old word the new one,** in one transaction: documents and folders (in the
   Trash too, and workspace templates' folders), search folders' rules and the Default Class. The documents are queued
   to be indexed again; earlier versions keep the word they were filed under.
@@ -2359,7 +2383,8 @@ lists are a firm's option lists, short enough to answer whole.
   take), a word or property no list has now is `404`; then every field refused is named at once, `422 validation`: a
   name `required`, `too-long` (over 255 characters) or `invalid`, and `name-taken` for a name another word of the list
   has, compared trimmed and without case (a Subclass's name can be in one Class only); a custom property's `label` the
-  same, `kind` `required` or `invalid`, and `choices` `required`, `invalid` or `name-taken`. Then the `409`s:
+  same, `kind` `required` or `invalid`, `choices` `required`, `invalid` or `name-taken`, and `classes` `required` for an
+  empty list or `invalid` for a word that isn't a Class now or is given twice. Then the `409`s:
   `in-use`, with `documents`, `folders`, `searchFolders` and `inTrash`, how many of each hold it, the last being
   what the lists' counts leave out; `is-default` for the Default Class, which the Firm settings page sets; `built-in` for a
   custom property's route naming one of the profile's own; `busy` when what the change needs was held throughout its
@@ -2369,7 +2394,9 @@ lists are a firm's option lists, short enough to answer whole.
 - **Each change is recorded** in the Settings area: `class.added`, `class.renamed`, `class.removed` and
   `class.reordered`; `class.columns-set` and `class.columns-cleared`, with the columns before and after;
   `subclass.added`, `subclass.renamed`, `subclass.removed` and `subclass.reordered`; and
-  `property.added`, `property.changed`, `property.removed` and `property.reordered`. A rename records how many
+  `property.added`, `property.changed`, `property.removed`, `property.reordered` and `property.hidden-cleared`, with how
+  many values were cleared and the choice. A change of where a property applies is a `classes` change of
+  `property.changed`. A rename records how many
   documents, folders, search folders and items in the Trash followed it. A change that changes nothing isn't recorded.
 - **What the lists mean for the other routes.** A filing, a property change, a folder's values or a search folder's
   rule that brings a Class, a Subclass or a List's choice no list offers is `422 validation` with the field's code
@@ -2392,12 +2419,19 @@ The routes:
   has none changes and records nothing.
 - **`POST`, `PUT` and `DELETE /v1/admin/properties/subclasses?class=`** do the same for a Class's Subclasses, the
   `PUT` and the `DELETE` naming the Subclass in `subclass` too.
-- **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices" }` is Add Property: optional, inherited
-  from folders, its internal name made once from its label. **`PUT /v1/admin/properties/custom?name=`** with
-  `{ "label", "choices" }` is its Edit: `choices` is the whole list as the edit leaves it, each `{ "from", "to" }`,
+- **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices", "classes" }` is Add Property: optional,
+  inherited from folders, its internal name made once from its label. `classes` lists the Classes it applies to, null or
+  left out for every Class. **`PUT /v1/admin/properties/custom?name=`** with
+  `{ "label", "choices", "classes" }` is its Edit: `choices` is the whole list as the edit leaves it, each `{ "from", "to" }`,
   `from` null for a new choice, a choice no `from` names being removed and a renamed one carrying its documents;
-  without `choices` they stay as they are. The kind never changes, and `kind` is `400` there.
+  without `choices` they stay as they are. `classes` left out stays as it is too, and null is every Class. The kind never changes, and `kind` is `400` there.
   **`DELETE /v1/admin/properties/custom?name=`** removes one nothing holds a value of.
+- **`DELETE /v1/admin/properties/custom/hidden?name=`** is Clear Hidden Values, with `choice=` for only the values that
+  are that choice of a List (`404` for one the list lacks). It takes a hidden value off every document and folder whose
+  own it is, in the Trash or not, never a copy inherited from a folder above, and a folder keeps its own while a document
+  or folder below it, in the Trash or not, still shows it. What inherited a cleared value takes the next folder's above,
+  or none, at once. Shortcuts and earlier versions keep theirs. The documents are queued to be indexed again. With
+  nothing to clear, nothing changes and nothing is recorded.
 - **`PUT /v1/admin/properties/classes/order`**, **`PUT /v1/admin/properties/subclasses/order?class=`** and
   **`PUT /v1/admin/properties/custom/order`** take `{ "names" }`, every word, or every custom property's internal
   name, once each, in the new order. Custom properties stay after the built-in ones.

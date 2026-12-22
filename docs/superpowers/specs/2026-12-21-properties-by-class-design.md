@@ -2,6 +2,7 @@
 
 Date: 2026-12-21. Status: approved by the owner, 2026-12-21. The plan is
 `docs/superpowers/plans/2026-12-21-properties-by-class.md`.
+Amended 2026-12-22 while building Part A: Clear Hidden Values (C5, §5.6), the write check's two cases (C4).
 
 This is stage two of list columns by Class (`2026-12-21-columns-by-class-design.md`, cited as "stage one"), designed
 with Healdan-Project/healdan#310.
@@ -97,11 +98,15 @@ The three below are the builder's calls, told to the owner, who left them to the
   value it no longer shows, until an administrator changes it where it shows or clears it (C5); and a copy of a
   document, a folder or a workspace template carries hidden values with it, as it carries every value.
 - C4. A request that gives a property a value where it doesn't apply to the Class the object will have after that
-  request is refused, `422`, naming the field. This is the API's check alone (`PropertyInput`): moves, copies,
+  request is refused, `422`, naming the field. So is `null` for a property that has a value, sent together with a Class
+  it doesn't apply to: left out, the value is kept. This is the API's check alone (`PropertyInput`): moves, copies,
   check-ins, restores and the listeners never refuse or remove a value because of its Class.
 - C5. A hidden value still counts as in use. Removing a property or a List's choice is still refused while anything
   holds it; the Admin app says how many of the holders are hidden and offers **Clear Hidden Values**, which asks first
-  and can't be undone. The count includes values passed down to where they don't apply (C3).
+  and can't be undone. The count includes values passed down to where they don't apply (C3). Clearing takes no value
+  anyone can see: it removes a hidden value only where it is the object's own, never an inherited copy, and leaves a
+  folder's that still shows on something below it, the Trash's items included. It is offered only while something can be
+  cleared (`hiddenClearable`, §5.6); otherwise the app says why nothing can.
 - C6. Removing a Class takes it out of every property's list. A property left with none applies to no Class, is shown
   as **No Class**, and its values stay, hidden, until an administrator ticks a Class or Every Class.
 - C7. A rename of a Class carries over, in the rename's own transaction, as stage one's layouts do.
@@ -167,8 +172,10 @@ each one; these are known:
   admin's folder `PUT`). C4, with the Class worked out first, whatever the order the values were sent in: the Class
   sent (a rename followed), else the stored one, else the folder's, else the Default Class. A value sent unchanged is
   still dropped before any check, as now. The admin's folder `PUT`, which sends the whole set, leaves a property that
-  doesn't apply to the folder's Class as it is instead of setting it back to inheriting. Save to Matter's attachments
-  keep dropping what the check refuses.
+  doesn't apply to the folder's Class as it is instead of setting it back to inheriting. An empty value for a property
+  shown empty is a value sent unchanged; `null` for one that has a value, sent with a Class it doesn't apply to, is
+  refused (C4). Save to Matter's attachments leave out the email's properties, its Subclass among them, that don't fit
+  the Class sent, asked again after each is left out, and refuse only what the request itself sent.
 - **List rows** (§5.5).
 - **Held counts** (`WordRows`): unchanged, plus the counts by Class (§5.6).
 
@@ -226,12 +233,17 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
   documents and folders, the Trash's included, hold a value of it. The app adds up the Classes the property doesn't
   apply to for the hidden count, and the Classes being unticked for the dialog's warning. A List's choice gains
   `hidden`: how many of its holders are hidden (its schema becomes `PropertyChoice`, as `PropertyWord` is the
-  Subclasses' too).
+  Subclasses' too). Both gain `hiddenClearable`: how many values Clear Hidden Values would clear now.
 - `NewCustomProperty` and `CustomPropertyChange` take `classes`: `null` for every Class, else a non-empty list. A
   change that leaves `classes` out leaves it as it is.
 - `DELETE /v1/admin/properties/custom/hidden?name=<name>`, with an optional `choice=<word>`: Clear Hidden Values.
   Removes that property's values, or with `choice` only those holding that word, from every document and folder it
-  doesn't apply to, the Trash's included, with their `hd_local_value` marks; versions keep theirs, as history. It marks
+  doesn't apply to, the Trash's included, with their `hd_local_value` marks, where the value is the object's own (C5). A
+  folder whose hidden value still shows on something below it, in the Trash or not, is skipped. What is below a cleared
+  folder follows at once: it takes the next folder's value above, or none, and the Trash's copies go. Shortcuts are left
+  out, and versions keep theirs, as history. Known limit: the inherited copy on an item in the Trash whose folder was
+  since emptied by hand can't be cleared, and keeps the property from being removed until the item is restored or
+  destroyed. It marks
   the documents for reindexing and drops what caches them, as a rename of a word does. It answers the page. Like every
   route here it runs under the Settings lock, and writes the Audit Trail.
 - The Audit Trail, in words (`AuditWords`, one-dot keys as stage one learnt): a change of where a property applies
@@ -267,9 +279,11 @@ As the accepted mockup:
   hidden.
 - **Custom Properties tab.** An **Applies To** column: Every Class, the Classes' names, or No Class (C6), which is
   marked as needing attention.
-- **Removing** a property or a choice that hidden values hold: the refusal says how many are hidden and offers
-  **Clear Hidden Values…** (for a choice, that choice's only), which asks first, naming the count and that it can't be
-  undone, then lets the removal be tried again.
+- **Removing** a property or a choice that hidden values hold: the property's dialog, and a refusal, say how many are
+  hidden and, while `hiddenClearable` is above 0, offer **Clear Hidden Values…** (for a choice, that choice's only),
+  which asks first, naming that count and that it can't be undone, then lets the removal be tried again. With nothing to
+  clear they say why: each still gets its value from a folder above, or passes it to something that shows it. It waits
+  while Applies To has changes not saved.
 - **List Columns tab.** More Columns lists the built-in columns, then **Properties of <Class>** with the Class's
   `propertyColumns`; the preview names them by label.
 - **Workspace Editor's folder properties** (`PropertiesPanel`): only the properties that apply to the folder's Class.

@@ -140,7 +140,8 @@ Build a template in the Workspace Editor, with:
 - **folders and subfolders**, such as Correspondence, Drafts and Emails;
 - **permissions** on each folder, naming groups such as Everyone. A folder can be more restricted than the one
   above it, never less, such as a Privileged folder only partners can read;
-- **properties** set on folders, such as an Invoices folder that sets Class to Financial;
+- **properties** set on folders, such as an Invoices folder that sets Class to Financial. A folder offers the
+  properties of its Class, so set the Class first (see [Applies To](../settings/properties/#applies-to));
 - **search folders**, such as My Recent Docs Here. See
   [Search Folders](../../user/finding-documents/search-folders/).
 
@@ -148,8 +149,8 @@ Templates hold no documents.
 
 ## What a New Matter Gets
 
-Creating a matter copies the template's folder tree, each folder's permissions, the properties set on each folder,
-and its search folders with their rules, and stamps every folder with the matter's client and matter (see
+Creating a matter copies the template's folder tree, each folder's permissions, the properties set on each folder
+([hidden values](../settings/properties/#hidden-values) included), and its search folders with their rules, and stamps every folder with the matter's client and matter (see
 [Creating a Matter](../clients-and-matters/#when-you-create-it)).
 
 ## An Example

@@ -89,6 +89,9 @@ On Ubuntu, the helper still shows a window of its own, laid out a little differe
 - **The header** gives the document's doc #, version and size, as in `#31 · v2.0 · 13 KB`.
 - **Client and Matter** are read-only: they show the matter the document is filed in and its client, and can't be
   changed here.
+- **The fields follow the Class,** as in the web page: choose another, and the properties your firm keeps to some
+  Classes come and go with it (see
+  [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)).
 - **A date,** such as a filed email's Sent, is in your Mac's region's order: "Mar 3, 2026" in the US, "3 Mar 2026" in
   the UK.
 - **Save** stores your changes in Healdan straight away. It's on once something has changed and every required field
