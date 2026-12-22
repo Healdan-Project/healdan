@@ -32,6 +32,7 @@ import org.springframework.stereotype.Component;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
@@ -59,7 +60,7 @@ import com.logicaldoc.util.spring.Context;
  * document's own properties ({@code ld_document_ext}); Client sorts by the
  * name of the client whose number it holds. File Type is the document's
  * extension, and Location its folder's name. A folder also sorts by a custom
- * property, and filters by any number of them, whose hidden values
+ * property, and filters and counts by any number of them, whose hidden values
  * ({@link PropertyScope}) count as none.
  */
 @Component
@@ -96,7 +97,7 @@ public class FolderListing {
 	/** The Typist's user */
 	private static final String TYPIST_USER = "tu";
 
-	/** The custom property sorted by */
+	/** The custom property sorted or counted by */
 	private static final String PROPERTY = "px";
 
 	/** The person it holds */
@@ -401,6 +402,72 @@ public class FolderListing {
 					});
 		}
 		return counts;
+	}
+
+	/**
+	 * @param folder the folder
+	 * @param user who looks, with its groups
+	 * @param query the filters; the order and the page don't matter
+	 * @param properties the custom properties to count, each a List, a Person
+	 *        or a Yes or No
+	 * @return by column id, in the order given, the counts over the folder's
+	 *         documents the user may read; each property applies every filter
+	 *         but its own, as {@link #facets(Folder, User, ListingQuery, Set)}
+	 *         does
+	 * @throws PersistenceException error at data layer
+	 * @throws IllegalArgumentException for a property of another kind
+	 */
+	public Map<String, PropertyCounts> propertyCounts(Folder folder, User user, ListingQuery query,
+			List<PropertyColumn> properties) throws PersistenceException {
+		for (PropertyColumn property : properties) {
+			boolean ticks = switch (property.type()) {
+			case STRING -> property.list();
+			case USER, BOOLEAN -> true;
+			default -> false;
+			};
+			if (!ticks)
+				throw new IllegalArgumentException("%s has no options to count".formatted(property.id()));
+		}
+		Map<String, PropertyCounts> counts = new LinkedHashMap<>();
+		if (properties.isEmpty())
+			return counts;
+		Scope scope = readable(folder, user);
+		for (PropertyColumn property : properties)
+			counts.put(property.id(), count(scope, query.withoutProperty(property.id()), property));
+		return counts;
+	}
+
+	/**
+	 * Groups the documents by the value {@link #property} filters by
+	 */
+	private PropertyCounts count(Scope scope, ListingQuery query, PropertyColumn property) {
+		Select select = new Select(scope, query);
+		select.joinProperty(PROPERTY, property, "countclasses");
+		String value = PROPERTY + ".ld_stringvalue";
+		String userId = "null";
+		if (property.type() == Attribute.Type.BOOLEAN)
+			value = "case %s.ld_intvalue when 1 then '%s' when 0 then '%s' end".formatted(PROPERTY, PropertyFilter.YES,
+					PropertyFilter.NO);
+		else if (property.type() == Attribute.Type.USER) {
+			select.joinUser(PROPERTY_USER, PROPERTY);
+			userId = "max(%s.ld_id)".formatted(PROPERTY_USER);
+		}
+		Map<String, Long> options = new HashMap<>();
+		Map<String, Long> users = new HashMap<>();
+		long[] none = new long[1];
+		jdbc.query("select %s, count(*), %s%s group by 1".formatted(value, userId, select.from()), select.params,
+				rs -> {
+					String option = rs.getString(1);
+					if (StringUtils.isBlank(option)) {
+						none[0] += rs.getLong(2);
+						return;
+					}
+					options.put(option, rs.getLong(2));
+					long id = rs.getLong(3);
+					if (!rs.wasNull())
+						users.put(option, id);
+				});
+		return new PropertyCounts(options, none[0], users);
 	}
 
 	/**
