@@ -90,7 +90,7 @@ public class AdminFoldersResource {
 	}
 
 	/**
-	 * A folder's values, the whole set, {@code openapi-admin.yaml}'s {@code FolderPropertiesChange}.
+	 * A folder's values to set, {@code openapi-admin.yaml}'s {@code FolderPropertiesChange}.
 	 */
 	public record ValuesBody(Map<String, JsonNode> values) {
 	}
@@ -241,7 +241,7 @@ public class AdminFoldersResource {
 		Folder folder = WorkspaceRequests.folder(id);
 		if (body.values() == null)
 			throw ApiProblem.validation(
-					List.of(new FieldError("values", "required", "Give the folder's values, the whole set.")));
+					List.of(new FieldError("values", "required", "Give the folder's values.")));
 		Caller caller = Caller.current();
 		User user = caller.user();
 		try {
