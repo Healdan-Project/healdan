@@ -804,14 +804,15 @@ Each option below is one a list switches on; a bare `Table` behaves as before.
 - **`TableColumn.newestFirst`** makes the first click sort descending, for a date column.
 - **`ColumnsPanel`** (`@healdan/ui`) is the panel's content: **Shown**, **More Columns**, **Always Shown** for the
   first column, and **Reset to Default**, each change applied at once. Only a shown column's tick box hides it: a click
-  on the rest of its row chooses the column, by giving its tick box the focus, and the chosen column's row holds
-  **Move Up** and **Move Down** (icon buttons) and a grip, as the row also drags. The buttons go with the row, so more
-  clicks on the same spot go on moving the same column. Alt with the Up or Down key moves
-  the focused column. A click anywhere on a row under **More Columns** shows its column (#434).
-  Its two lists, with all of that, are `ColumnsChooser` (`@healdan/ui`: `shown`, `offered`, `onShow`, `onHide`,
-  `onMove`; the chosen column is its own state), which the Admin app's list columns by Class draw too, without the
-  panel's title, "For …" line or Reset. The folder list's seventeen column ids, its standard five and their names are
-  `@healdan/shell`'s `FOLDER_COLUMN_IDS`, `STANDARD_FOLDER_COLUMNS` and `folderColumnNames()`.
+  on the rest of its row chooses the column, by giving its tick box the focus, and the chosen column's row holds **Move
+  Up** and **Move Down** (icon buttons) and a grip, as the row also drags. The buttons go with the row, so more clicks
+  on the same spot go on moving the same column. Alt with the Up or Down key moves the focused column. A click anywhere
+  on a row under **More Columns** shows its column (#434). Its two lists, with all of that, are `ColumnsChooser`
+  (`@healdan/ui`: `shown`, `offered`, `onShow`, `onHide`, `onMove`; the chosen column is its own state), which the
+  Admin app's list columns by Class draw too, without the panel's title, "For …" line or Reset. An offered column can
+  have a `group`: those of one group, which must follow each other in `offered`, stand under its name in **More
+  Columns**, as a `role="group"`. The folder list's seventeen built-in column ids, its standard five and their names
+  are `@healdan/shell`'s `FOLDER_COLUMN_IDS`, `STANDARD_FOLDER_COLUMNS` and `folderColumnNames()`.
 
 What every app's lists share is in `@healdan/shell`'s `lists/`; each app names its own kinds of list and columns:
 
@@ -853,15 +854,27 @@ another version, reads as no layout; ids the kind doesn't offer are dropped, and
 offered)` returns `shown`, `widths` and `resized`, `resetWidth`, `show`, `hide`, `move` and `reset`, and writes when a
 change ends, not during a drag. The sort isn't kept: it's in the address.
 
-A folder's list can start with its Class's columns (list columns by Class, `docs/superpowers/specs/2026-12-21-columns-by-class-design.md`).
-`GET /v1/folders/{id}` answers `listColumns` (the folder's `docClass` and that Class's `columns`, each `null` when it has
-none: a Store, a search folder or a Class on Standard), and only that route does. `classLayout(listColumns)` in
-`views/useListColumns.tsx` turns it into an `OwnLayout` (`@healdan/shell`'s `lists/columnLayouts.ts`: `name` and
-`defaults`), which `useColumnLayout(kind, offered, own?)` takes in place of the kind's own defaults and key. The layout is
-then kept as `healdan.columns.folder.class.<the Class's word, URI-encoded>`, in the same shape, with `shown` absent until
-the person chooses, so the firm's later change reaches them, and Reset to Default returns to the Class's columns. Columns
-the app doesn't offer are dropped, and a Class with no layout leaves `healdan.columns.folder` as it was. Beside the docked
-reading pane the `beside` layout is used and no `OwnLayout` is given, and the other lists take none.
+A folder's list can start with its Class's columns (list columns by Class,
+`docs/superpowers/specs/2026-12-21-columns-by-class-design.md`). `GET /v1/folders/{id}` answers `listColumns` (the
+folder's `docClass` and that Class's `columns`, each `null` when it has none: a Store, a search folder or a Class on
+Standard), and only that route does. `classLayout(listColumns, propertyColumns)` in `views/useListColumns.tsx` turns it
+into an `OwnLayout` (`@healdan/shell`'s `lists/columnLayouts.ts`: `name` and `defaults`), which `useColumnLayout(kind,
+offered, own?)` takes in place of the kind's own defaults and key. The layout is then kept as
+`healdan.columns.folder.class.<the Class's word, URI-encoded>`, in the same shape, with `shown` absent until the person
+chooses, so the firm's later change reaches them, and Reset to Default returns to the Class's columns. Columns the
+folder doesn't offer are dropped, and a Class with no layout leaves `healdan.columns.folder` as it was. Beside the
+docked reading pane the `beside` layout is used and no `OwnLayout` is given, and the other lists take none.
+
+A folder's custom properties are columns of its list too (properties by Class,
+`docs/superpowers/specs/2026-12-21-properties-by-class-design.md` §6). `FolderView` hands the folder's `propertyColumns`
+to `useDocumentListColumns` as `properties`, which offers them after the built-in columns with the group **Properties**,
+beside the reading pane too. `propertyColumn` in `views/propertyColumns.tsx` makes each a `TableColumn`: its id is the
+server's, `p.` and the internal name, its heading the label, and its cell the row's `properties` value, drawn by type. A
+date is a day, drawn with `formatDay` as the details draw it, as `formatDate` would move it by the time zone; a yes or no is
+**Yes** or **No**; a number stands at the end of its cell; and a person is their name. A folder's row is blank. A kept
+layout's `p.` id the folder doesn't offer is skipped and stays in storage, so under the `folder` key such a column shows
+only in the folders that offer it. The Admin app's `ListColumns` gives the chooser a Class's `propertyColumns` the same
+way, in the group **Properties of** and the Class's name.
 
 A list the server sends whole (Recent, Checked Out to Me) sorts in the browser, by the server's rules, with `compareRows`
 and `sortRows` in `views/compareRows.ts` (titles by file name ignoring case, doc #s as numbers, versions by major then
@@ -879,27 +892,32 @@ click does, a date's newest first (`addressDirection` in `views/useListColumns.t
 `views/listColumns.tsx`), which ends in an ellipsis, with the whole text as the cell's `title`, so a long To can be
 read by pointing at it.
 
-A view takes its columns from `views/useListColumns.tsx`. `useDocumentListColumns(kind, { beside, serverSorted })` gives
-a list of documents its `columns` and the Table's `resizing`, `choice` (with the `ColumnsPanel`) and `onResetColumns`,
-from its kind's layout, or from `beside`'s while `beside` is true (`useRegionKind(…) === 'preview'`), so a change made
-beside the reading pane changes only that layout. `useListWidths(kind, columns)` gives a list that isn't of documents
-its `resizing` and `onResetColumns`. Each keeps the props it hands the Table the same objects while nothing in them
-changes, so a refetch (a return to the window) leaves the Columns panel open with its focus. A list the browser sorts
-starts in its own order, which is a column (Last Used, newest first, for Recent's documents, emails and folders; Checked
-Out for Checked Out to Me; Client for Recent Clients), and keeps another in the address: `useBrowserSort(ids, own,
-address)` reads it and writes it with `replace`, leaving the address without one when the list's own order is chosen
-again, and the routes' `validateSearch` keep only a column one of the route's lists has (`sortSearch`; `/recent/$kind`
-takes any of `RECENT_SORTS`, and a list ignores a sort by a column it doesn't have).
+A view takes its columns from `views/useListColumns.tsx`. `useDocumentListColumns(kind, { beside, serverSorted, own?,
+properties? })` gives a list of documents its `columns` and the Table's `resizing`, `choice` (with the `ColumnsPanel`)
+and `onResetColumns`, from its kind's layout, or from `beside`'s while `beside` is true (`useRegionKind(…) ===
+'preview'`), so a change made beside the reading pane changes only that layout. `useListWidths(kind, columns)` gives a
+list that isn't of documents its `resizing` and `onResetColumns`. Each keeps the props it hands the Table the same
+objects while nothing in them changes, so a refetch (a return to the window) leaves the Columns panel open with its
+focus. A list the browser sorts starts in its own order, which is a column (Last Used, newest first, for Recent's
+documents, emails and folders; Checked Out for Checked Out to Me; Client for Recent Clients), and keeps another in the
+address: `useBrowserSort(ids, own, address)` reads it and writes it with `replace`, leaving the address without one
+when the list's own order is chosen again, and the routes' `validateSearch` keep only a column one of the route's lists
+has (`sortSearch`; `/recent/$kind` takes any of `RECENT_SORTS`, and a list ignores a sort by a column it doesn't have).
 
 A folder (`folder`, a search folder too) and a search keep their sort in the address too, and take their columns with
-`serverSorted: true`. A folder's route keeps a column the server sorts by (`isSortColumn`), and the search's route only
-a sort its scope takes (`isScopeSort` in `search/scopes.ts`, from `scopeSorts(scope)`: every document column for a
-document scope; `title` and `matter` for Folders, `matter` and `client` for Matters, and `client` for Clients), as the
-API refuses any other with `400`. Each document scope of a search is a kind of its own (`documents`, `all`, `emails`),
-and its Folders, Matters and Clients scopes take `hitColumns(scope)` through `useListWidths`, each column sorting when
-its id is one of `scopeSorts(scope)` (the Matters and Clients scopes' first column is `matter`, the sort's name). Those
-three start in the search's own order and have no **Sort by Relevance**. A sorted document search passes the Table
-`relevance`, whose **Sort by Relevance** replaces the address with one without `sort` and `order`.
+`serverSorted: true`. A folder's sort is a `FolderSort` (`views/useListing.ts`): a `SortColumn`, one of the built-in
+columns, or a `PropertySort`, a property column's id. Its route keeps a column the server sorts by (`isSortColumn`), or
+any id of a property's form (`isPropertySort`), as only the folder's answer says which it offers and the list doesn't
+wait for it. The server answers one the folder doesn't offer in its usual order, and `FolderView` shows no arrow for
+it. An address with a property's sort and no order sorts ascending, a date's too, for the same reason; a click always
+writes the order. The search's route keeps only a sort its scope takes (`isScopeSort` in `search/scopes.ts`, from
+`scopeSorts(scope)`: every document column for a document scope; `title` and `matter` for Folders, `matter` and
+`client` for Matters, and `client` for Clients), as the API refuses any other with `400`. Each document scope of a
+search is a kind of its own (`documents`, `all`, `emails`), and its Folders, Matters and Clients scopes take
+`hitColumns(scope)` through `useListWidths`, each column sorting when its id is one of `scopeSorts(scope)` (the Matters
+and Clients scopes' first column is `matter`, the sort's name). Those three start in the search's own order and have no
+**Sort by Relevance**. A sorted document search passes the Table `relevance`, whose **Sort by Relevance** replaces the
+address with one without `sort` and `order`.
 
 ## Keeping the Page Up to Date
 

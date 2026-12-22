@@ -145,6 +145,8 @@ Healdan's migrations and setup steps on it.
 - **Every answer is checked against `openapi.yaml`** (`Contract`), so a test fails when the server and the file
   disagree. Only a test-only route under `/api/v1/test/` can skip it, with `ApiCall.withoutContract()`, for an answer
   no client reads, such as one to a client that went away.
+- **`ListColumnContractTest`** holds the column ids of both API files equal to the server's: `BuiltInListColumn` to
+  `ClassColumns.IDS`, and `ListColumn` a built-in one or a property's `p.` id.
 - **`RouteCoverageTest`** fails when the file describes an operation the server doesn't have, or the server answers
   a `/v1` route the file leaves out. `OpenApiFileTest` checks that the file parses.
 - **The admin API has a file of its own,** `openapi-admin.yaml` (see the [API](../api/#the-admin-apps-routes)).
@@ -632,6 +634,14 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   in `healdan-api`, checks a preview's count as the started reindex's total, each kind, targets that aren't live, an
   empty set refused, the fields' `422`s and the body's `400`s, the refusals' order, the list, a reindex and its cancel,
   and administrators on the web session only.
+- **The property columns' tests.** In `healdan-core`, `PropertyScopeTest` checks which Classes a property applies to,
+  the columns a Class's properties make, and that the rule asked in SQL agrees with the one in Java. `ClassColumnsTest`
+  checks a Class's layout: a property's column taken, refused for another Class, dropped from a read once the property no
+  longer applies, back when it does, and gone after a save. `DocumentPropertyValuesTest` checks a page's values, each
+  kind, the hidden ones left out and the queries counted, and `FolderListingTest` the sort by each kind, both ways, empty
+  and hidden values last. In `healdan-api`, `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
+  sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the
+  Classes' `propertyColumns` and a layout that holds one.
 
 ### The Storage Tests
 
@@ -1376,12 +1386,17 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     is. `webuser` files a document with the form **Upload** opens with Option, which has the property's field only once
     that Class is chosen, and its details show the value. In **Edit Properties** the second Class takes the field off
     the form and, once saved, the value out of the details and the API's answer; the first brings the field back empty
-    and, once saved, the kept value. The admin then ticks the second Class in place of the first: **Edit…** says how
-    many values that hides, the details show the value no more, **Edit…** offers no **Remove Property…**, and **Clear
-    Hidden Values…** asks, removes the value and brings **Remove Property…** back, which removes the property. Last, the
-    document is deleted and the Classes removed. `afterAll` does the same through the APIs, each step on its own
-    whatever the run got to, and deletes the run's folder. The property applies only to the run's Classes, so no other
-    spec's form shows it.
+    and, once saved, the kept value. The property is then a column (§5.5): the run's folder is given the first Class,
+    and a second document filed there with a value, both through the APIs; on **List Columns** the admin finds the
+    property under **Properties of** that Class, and not offered to the second, and ticks it; and `webuser` sees both
+    values in the folder, sorts by the heading both ways, and, with the first document given the second Class in **Edit
+    Properties**, finds its cell empty and last either way, then full again once the Class is changed back. That test
+    ends by clearing the layout, removing the second document and taking the folder's Class off. The admin then ticks
+    the second Class in place of the first: **Edit…** says how many values that hides, the details show the value no
+    more, **Edit…** offers no **Remove Property…**, and **Clear Hidden Values…** asks, removes the value and brings
+    **Remove Property…** back, which removes the property. Last, the document is deleted and the Classes removed.
+    `afterAll` does the same through the APIs, each step on its own whatever the run got to, the folder's Class first,
+    and deletes the run's folder. The property applies only to the run's Classes, so no other spec's form shows it.
   - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,

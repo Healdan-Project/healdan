@@ -526,8 +526,12 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     key), with `hd_columns`, a JSON array of the column ids in order, Title's first. `ClassColumns`
     (`admin.properties`) writes it under the settings' lock, in one transaction with its record, and a Class's rename
     and removal move or delete the row in their own transactions. Reading never fails on a row: an id the app doesn't
-    know is dropped, and a row with none it knows is no layout, logged once for what it holds. `GET /v1/folders/{id}` reads the row of
-    the folder's Class (see [The API](../api/#listing-a-folder)).
+    know is dropped, and a row with none it knows is no layout, logged once for what it holds. An id is a built-in
+    column's or that of a property of the Class (`PropertyScope.columnsFor`, below). A read drops a property's column
+    once the property is gone or no longer applies, and the row keeps it until the layout is next saved, so it returns
+    if the Class is ticked again. `set` stores what it's given even when a read already shows the same, so that the
+    next save drops it for good. `GET /v1/folders/{id}` reads the row of the folder's Class (see [The
+    API](../api/#listing-a-folder)).
   - `hd_property_classes` (`V19__property_classes.sql`) holds the Classes a custom property is limited to: a row for
     each limited property's internal name (`hd_property`, the key), with `hd_classes`, a JSON array of Class words. A
     property with no row applies to every Class, one with an empty array to none, and a built-in one always applies.
@@ -540,6 +544,13 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - **Reading asks it in `ProfileView`,** which empties a field that doesn't apply before any caller has it, so the
       properties, the filing form and an administrator's folder values can't answer a hidden value. A new route that
       answers a custom property's value reads it from there, or asks `PropertyScope`.
+    - **A folder's list asks it for each document's own Class.** `PropertyScope.columnsFor` gives the properties a Class's
+      lists can show, each a `PropertyColumn` (`id`, `name`, `label`, `type`, `list`), and `columnsForEach` those of many
+      Classes in one read. `DocumentPropertyValues` (`listing`) reads a page's values, one query for each 500 documents,
+      and leaves out the hidden ones. `ListingQuery.sortedBy` sorts a folder's documents by a property, for
+      `FolderListing.page` of a folder alone: a list of ids takes it as no sort. That sort asks the rule in SQL, with the
+      condition `PropertyScope.condition` writes, so a hidden value sorts as none. It must agree with `covers`, which
+      answers in Java: change them together (`PropertyScopeTest#testTheConditionAgreesWithCovers`).
     - **Writing asks it in `PropertyInput.check`** (`healdan-api`), the one refusal (`not-for-class`), for the Class the
       object will have once the request is stored (`classAfter`). LogicalDOC's own routes and Healdan's listeners never
       refuse or remove a value for its Class.

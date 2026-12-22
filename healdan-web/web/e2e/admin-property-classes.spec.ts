@@ -2,36 +2,43 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call, deviceToken, escape, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call, deviceToken, escape, fileDocument, matterFolders, sessionApi, signIn, specsFolder } from './helpers'
 
 // A custom property limited to a Class (properties by Class spec, sections 5.4, 5.6, 6, 7 and 9), as the stack's admin and
 // webuser. The admin adds a Text property on Settings > Properties > Custom Properties that applies to one of two Classes of
 // the run's own. webuser files a document with the form Upload opens with Option, which shows the property only once that
 // Class is chosen, and sees the value in the details. In Edit Properties another Class takes the field off the form, and
 // once saved the details no longer show the value; the first Class brings the field back empty, and once saved the kept
-// value shows again. The admin then ticks the other Class in place of the first, which says what it hides; the details show
-// the value no more, the property can't be removed, and Clear Hidden Values… removes the value, after which it can be.
+// value shows again. The property is then a column (section 5.5): the run's folder takes the Class, the admin ticks the
+// property for it on List Columns, and webuser sees two documents' values in the folder, sorts by them both ways, and finds
+// the first's cell empty and last while that document has the other Class. The admin then ticks the other Class in place of
+// the first, which says what it hides; the details show the value no more, the property can't be removed, and Clear Hidden
+// Values… removes the value, after which it can be.
 //
 // It must leave alone the stack's own Classes, the Default Class among them, and every property but its own: the property
 // applies only to the run's two Classes, so no other spec's form shows it. Its names are the run's own, one set per browser
 // per run, and its folder is in the shared E2E folder in matter 1.1. At the end the property, the document and the Classes
-// are removed, and afterAll does the same whatever the run got to, with the folder, each step on its own, and throws the
-// first failure. A test can't destroy a document, so its Class is taken off it before it's deleted, which frees the Class.
+// are removed, and afterAll does the same whatever the run got to, with the folder, whose own Class goes first, each step on
+// its own, and throws the first failure. A test can't destroy a document, so its Class is taken off it before it's deleted,
+// which frees the Class.
 // A run that's killed rather than one that fails leaves its Classes, its property and its folder on the stack.
 test.describe.configure({ mode: 'serial' })
 
 const ADMIN = { username: ADMIN_USERNAME, password: ADMIN_PASSWORD }
 const VALUE = 'INV-0042'
+/** The second document's, which sorts before the first's, though its name sorts after */
+const SECOND_VALUE = 'INV-0007'
+const STANDARD = ['title', 'docNumber', 'version', 'author', 'edited']
 
 /** This run's names, made in beforeAll */
-let names = { invoices: '', manuals: '', property: '', folder: '', file: '' }
+let names = { invoices: '', manuals: '', property: '', folder: '', file: '', second: '' }
 
 let api: APIRequestContext | undefined
 let token = ''
 /** The run's folder, in the shared E2E folder */
 let folderId = 0
-/** What the run made, as far as it got: the Classes added, the property's internal name and the document's doc # */
-const made = { classes: [] as string[], property: '', docNumber: 0 }
+/** What the run made, as far as it got: the Classes added, the property's internal name, the document's doc # and the folder's Class */
+const made = { classes: [] as string[], property: '', docNumber: 0, folderClass: false }
 let adminContext: BrowserContext | undefined
 let admin: Page
 let signedIn = false
@@ -45,7 +52,7 @@ const whole = (text: string) => new RegExp(`^${escape(text).source}$`)
 const said = (page: Page, text: string) => page.getByRole('region', { name: 'Notifications' }).getByRole('status').filter({ hasText: whole(text) })
 
 /** The admin API, asked from the admin's page, so the browser sends it with the web session as the app does */
-const adminApi = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1${path}`, body)
+const adminApi = <T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => sessionApi<T>(admin, method, `/v1${path}`, body)
 
 interface CustomProperty {
   name: string
@@ -104,22 +111,61 @@ async function openCustom(): Promise<Locator> {
     .filter({ has: admin.getByRole('cell', { name: names.property, exact: true }) })
 }
 
-/** Every document in the run's folder, its value and Class taken off it, deleted and removed from the Trash */
+const grid = (page: Page) => main(page).getByRole('grid')
+
+/** The headings' column ids in webuser's list, left to right as drawn */
+async function shownColumns(): Promise<string[]> {
+  return grid(user)
+    .locator('[role="columnheader"]')
+    .evaluateAll((all) => all.map((one) => ({ key: one.getAttribute('data-column-key') ?? '', x: one.getBoundingClientRect().x })).sort((a, b) => a.x - b.x).map((one) => one.key))
+}
+
+/** The documents in webuser's list, top to bottom as drawn: each one's name, and the text of its cell under a column's heading */
+async function cellsOf(column: string): Promise<string[][]> {
+  return grid(user).evaluate((list, key) => {
+    const heading = list.querySelector(`[role="columnheader"][data-column-key="${key}"]`)?.getBoundingClientRect()
+    if (!heading) return [[`no heading ${key}`]]
+    return [...list.querySelectorAll<HTMLElement>('[role="row"]:has([role="rowheader"])')]
+      .sort((a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y)
+      .map((row) => {
+        const cell = [...row.querySelectorAll<HTMLElement>('[role="gridcell"]')].find((one) => {
+          const box = one.getBoundingClientRect()
+          const middle = box.x + box.width / 2
+          return middle > heading.left && middle < heading.right
+        })
+        return [row.querySelector<HTMLElement>('[role="rowheader"]')!.innerText.trim(), cell ? cell.innerText.trim() : 'no cell']
+      })
+  }, column)
+}
+
+/** Gives the run's folder a Class, or with null has it follow the folder above again */
+async function setFolderClass(docClass: string | null) {
+  const answer = await adminApi('PUT', `/admin/folders/${folderId}/properties`, { values: { docclass: docClass } })
+  expect(answer.status, `the folder's Class: ${docClass ?? 'none'}`).toBe(200)
+}
+
+/** Sets a document's properties through the API, as webuser */
+async function patchProperties(docNumber: number, values: Record<string, string | null>) {
+  const answer = await api!.patch(`/api/v1/documents/${docNumber}/properties`, { ...authorized(token), data: { values } })
+  expect(answer.status(), `setting ${Object.keys(values).join()} on # ${docNumber}`).toBe(200)
+}
+
+/** A document's value and Class taken off it, and it deleted and removed from the Trash */
+async function dropDocument(docNumber: number) {
+  // The property on its own and first: an empty value sent with a Class it doesn't apply to is refused, and one sent
+  // for a hidden value is ignored, which removeProperty clears
+  if (made.property) await patchProperties(docNumber, { [made.property]: null })
+  await patchProperties(docNumber, { docclass: null })
+  const deleted = await call<{ id: number }>(api!.delete(`/api/v1/documents/${docNumber}`, authorized(token)), `deleting # ${docNumber}`)
+  await removeFromTrash(deleted.id)
+}
+
+/** Every document in the run's folder, dropped */
 async function dropDocuments() {
   const listed = await api!.get(`/api/v1/folders/${folderId}/children?limit=200`, authorized(token))
   expect(listed.ok(), `listing ${names.folder}: HTTP ${listed.status()}`).toBe(true)
   const items = ((await listed.json()) as { items: { type: string; docNumber?: number }[] }).items
-  for (const { type, docNumber } of items) {
-    if (type !== 'document' || docNumber === undefined) continue
-    // The property on its own and first: an empty value sent with a Class it doesn't apply to is refused, and one sent
-    // for a hidden value is ignored, which removeProperty clears
-    for (const values of [...(made.property ? [{ [made.property]: null }] : []), { docclass: null }]) {
-      const cleared = await api!.patch(`/api/v1/documents/${docNumber}/properties`, { ...authorized(token), data: { values } })
-      expect(cleared.status(), `clearing ${Object.keys(values).join()} on # ${docNumber}`).toBe(200)
-    }
-    const deleted = await call<{ id: number }>(api!.delete(`/api/v1/documents/${docNumber}`, authorized(token)), `deleting # ${docNumber}`)
-    await removeFromTrash(deleted.id)
-  }
+  for (const { type, docNumber } of items) if (type === 'document' && docNumber !== undefined) await dropDocument(docNumber)
 }
 
 async function removeFromTrash(id: number) {
@@ -156,6 +202,7 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
     property: `Spec Invoice No ${tag}`,
     folder: `Property Classes ${run}`,
     file: `Invoice ${run}.txt`,
+    second: `Second ${run}.txt`,
   }
   api = await apiContext(playwright.request, testInfo.project.use.baseURL)
   token = await deviceToken(api, `property-classes-${run}`)
@@ -183,6 +230,8 @@ test.afterAll(async () => {
     await attempt(async () => {
       made.property = (await stored())?.name ?? ''
     })
+  // Before the documents, which would inherit it once their own is taken off
+  if (signedIn && made.folderClass) await attempt(() => setFolderClass(null))
   if (api && token && folderId) await attempt(dropDocuments)
   if (signedIn) {
     await attempt(removeProperty)
@@ -290,6 +339,102 @@ test('Edit Properties follows the Class: another Class hides the value, and the 
     await expect(term(details, names.property)).toBeVisible()
     await expect(definition(details, VALUE)).toBeVisible()
     expect(await answered()).toBe(VALUE)
+  })
+})
+
+test("the property is a column of the Class's folders, sorted by, and empty and last for a document of another Class", async () => {
+  expect(made.docNumber, 'the document filed before').toBeGreaterThan(0)
+  const column = `p.${made.property}`
+  const first = [names.file, VALUE]
+  const second = [names.second, SECOND_VALUE]
+  let secondNumber = 0
+
+  await test.step('the folder takes the Class, and a second document in it has a value', async () => {
+    // Counted as made before the call, so afterAll takes it off whatever happens after the server's write
+    made.folderClass = true
+    await setFolderClass(names.invoices)
+    secondNumber = await fileDocument(api!, token, folderId, names.second, 'text/plain', Buffer.from(`The run's second invoice, ${names.second}`), {
+      docclass: names.invoices,
+      [made.property]: SECOND_VALUE,
+    })
+  })
+
+  await test.step("the admin ticks it on List Columns, among the Class's own properties", async () => {
+    await admin.goto('/admin/settings/properties?tab=columns')
+    const panel = main(admin).getByRole('tabpanel', { name: 'List Columns' })
+    // Another Class isn't offered it
+    await panel.getByRole('button', { name: names.manuals, exact: true }).click()
+    await expect(panel.getByRole('heading', { level: 2, name: names.manuals })).toBeVisible()
+    await expect(panel.getByRole('checkbox', { name: names.property, exact: true })).toHaveCount(0)
+    await panel.getByRole('button', { name: names.invoices, exact: true }).click()
+    await expect(panel.getByRole('heading', { level: 2, name: names.invoices, exact: true })).toBeVisible()
+    // webuser opens the folder only once the server has answered the change
+    const saved = admin.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/admin/properties/classes/columns' && response.request().method() === 'PUT')
+    await panel.getByRole('group', { name: `Properties of ${names.invoices}`, exact: true }).getByText(names.property, { exact: true }).click()
+    expect((await saved).status(), "saving the Class's layout").toBe(200)
+    await expect(panel.getByRole('group', { name: 'Shown' }).getByRole('checkbox', { name: names.property, exact: true })).toBeChecked()
+    await expect(panel.getByText(`Title | Doc # | Version | Author | Edit Date | ${names.property}`)).toBeVisible()
+  })
+
+  const heading = grid(user).getByRole('columnheader', { name: names.property, exact: true })
+  const sortedBy = (order: 'asc' | 'desc') => (url: URL) => url.searchParams.get('sort') === column && url.searchParams.get('order') === order
+
+  await test.step("webuser sees it in the folder, with each document's value", async () => {
+    await user.goto(`/app/folders/${folderId}`)
+    await expect(heading).toBeVisible()
+    await expect.poll(shownColumns).toEqual([...STANDARD, column])
+    // The folder's own order, by title
+    await expect.poll(() => cellsOf(column)).toEqual([first, second])
+  })
+
+  await test.step('a click on its heading sorts by it, and another the other way', async () => {
+    await heading.getByText(names.property, { exact: true }).click()
+    await expect(heading).toHaveAttribute('aria-sort', 'ascending')
+    await expect(user).toHaveURL(sortedBy('asc'))
+    await expect.poll(() => cellsOf(column)).toEqual([second, first])
+    await heading.getByText(names.property, { exact: true }).click()
+    await expect(heading).toHaveAttribute('aria-sort', 'descending')
+    await expect(user).toHaveURL(sortedBy('desc'))
+    await expect.poll(() => cellsOf(column)).toEqual([first, second])
+  })
+
+  /** Gives the first document a Class in Edit Properties */
+  const setClass = async (docClass: string) => {
+    const details = await openDetails()
+    await details.getByRole('button', { name: 'Edit Properties' }).click()
+    await classField(details).selectOption({ label: docClass })
+    await saveAs(details, docClass)
+  }
+  /** The folder opened by an address that sorts by the property */
+  const openSorted = (order: 'asc' | 'desc') => user.goto(`/app/folders/${folderId}?sort=${column}&order=${order}`)
+
+  await test.step("another Class empties the first document's cell, which goes last either way", async () => {
+    await setClass(names.manuals)
+    for (const order of ['asc', 'desc'] as const) {
+      await openSorted(order)
+      await expect(heading).toHaveAttribute('aria-sort', order === 'asc' ? 'ascending' : 'descending')
+      await expect.poll(() => cellsOf(column), `sorted ${order}`).toEqual([second, [names.file, '']])
+    }
+  })
+
+  await test.step('the first Class brings the value back to its cell and its place', async () => {
+    await setClass(names.invoices)
+    await openSorted('desc')
+    await expect.poll(() => cellsOf(column)).toEqual([first, second])
+  })
+
+  await test.step('the layout cleared, the second document gone and the folder with no Class of its own', async () => {
+    const cleared = await adminApi('DELETE', `/admin/properties/classes/columns?class=${encodeURIComponent(names.invoices)}`)
+    expect(cleared.status, "clearing the Class's layout").toBe(200)
+    // Its value while its Class still has the property: a hidden one isn't cleared by an empty value
+    await patchProperties(secondNumber, { [made.property]: null })
+    await setFolderClass(null)
+    made.folderClass = false
+    await dropDocument(secondNumber)
+    // The first document's Class, once the same as its folder's, follows the folder: it takes one of its own again
+    await patchProperties(made.docNumber, { docclass: names.invoices })
+    expect(await answered()).toBe(VALUE)
+    expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
   })
 })
 

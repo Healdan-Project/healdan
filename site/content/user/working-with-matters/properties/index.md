@@ -27,8 +27,9 @@ value, after the ones above, in your administrator's order.
 
 ### Properties for Some Classes
 
-Your administrator can keep a property to some Classes, such as an Invoice No that only invoices have. A document of any
-other Class doesn't show it, in its details or in a form.
+Your administrator can keep a property to some Classes, such as an Invoice No that only invoices have. A document of
+any other Class doesn't show it, in its details, in a form or in a folder's list, where your firm's properties can be
+columns (see [The List's Columns](../../getting-started/getting-around/#the-lists-columns)).
 
 - **A form follows the Class.** Choose another Class while you edit or file, and the fields change to that Class's. A
   field that goes takes what you typed in it. One that comes in shows what it held when the form opened, which is
