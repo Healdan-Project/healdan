@@ -132,6 +132,24 @@ describe('FieldsForm by Class', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ docclass: null, invoiceno: 'INV-7' }))
   })
 
+  it('picks No for a yes-or-no a new Class brings in, which may keep a hidden Yes', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    draw(onSubmit, false, [byClass('Letters')[0]!, field({ name: 'privileged', label: 'Privileged', type: 'boolean', classes: ['Invoice'] })])
+    await choose('Invoice')
+    const privileged = screen.getByRole('combobox', { name: 'Privileged' }) as HTMLSelectElement
+    expect(privileged.value).toBe('')
+    await userEvent.selectOptions(privileged, 'No')
+    await save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ docclass: 'Invoice', privileged: false }))
+  })
+
+  it("doesn't wait for a required field a new Class brings in, which may keep a hidden value", async () => {
+    draw(vi.fn(), true, [byClass('Letters')[0]!, field({ name: 'invoiceno', label: 'Invoice No', type: 'string', required: true, classes: ['Invoice'] })])
+    await choose('Invoice')
+    expect(screen.getByRole('textbox', { name: /Invoice No/ })).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it("leaves a required field of another Class out of what Save waits for", async () => {
     const listed = [...byClass('Letters').slice(0, 1), field({ name: 'invoiceno', label: 'Invoice No', type: 'string', required: true, classes: ['Invoice'] }), field({ name: 'memo', label: 'Memo', type: 'string' })]
     draw(vi.fn(), true, listed)

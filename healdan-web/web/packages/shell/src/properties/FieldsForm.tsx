@@ -6,7 +6,7 @@ import type { components } from '@healdan/api'
 import { Button, DialogButtons, t } from '@healdan/ui'
 import { PropertyControl } from './PropertyControl'
 import { missingRequired, withUntickedAsNo } from './required'
-import { appliesTo, changedValues, choicesOf, classDraftOf, clientLine, formClass, isEditable, NEVER, notNumbers, peopleOf, propertyDraft, shownFields, subclassOutside, textOf } from './propertyValues'
+import { appliesTo, changedValues, choicesOf, classDraftOf, clientLine, formClass, isEditable, NEVER, notNumbers, peopleOf, propertyDraft, shownAtOpening, shownFields, subclassOutside, textOf } from './propertyValues'
 import styles from './properties.module.css'
 
 type S = components['schemas']
@@ -139,9 +139,10 @@ export function FieldsForm({ fields, classWhenBlank, matter, submitLabel, childr
   const drawn = shownOf(opened).map((field) => byName.get(field.name) ?? field)
   const isBusy = busy || working
   // Off until something changed and every required field has a value, as No for a required box left unticked is one,
-  // and a field set to follow its folder has the folder's. Once something changed, an empty one says it needs a value.
+  // and a field set to follow its folder has the folder's. Once something changed, an empty one says it needs a value; not
+  // one a new Class brought in, which the server may keep a value for.
   const changed = submitWhenChanged && Object.keys(changes()).length > 0
-  const missing = new Set(changed ? missingRequired(shownOf(opened).filter((field) => !following.has(field.name)), withUntickedAsNo(shownOf(opened), changes())).map((field) => field.name) : [])
+  const missing = new Set(changed ? missingRequired(shownOf(shownAtOpening(opened, classWhenBlank)).filter((field) => !following.has(field.name)), withUntickedAsNo(shownOf(opened), changes())).map((field) => field.name) : [])
   const unchanged = submitWhenChanged && (!changed || missing.size > 0)
 
   function readOnly(field: Field, text: string) {

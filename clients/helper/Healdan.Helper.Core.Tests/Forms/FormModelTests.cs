@@ -349,6 +349,42 @@ public class FormModelTests
     }
 
     [Fact]
+    public void WhatAFoldersClassHidesWaitsForTheNextFolder()
+    {
+        var original = new FormModel(ByClass("Invoice", invoiceNo: "INV-0042"));
+        var invoices = new FormModel(ByClass("Invoice"));
+        invoices.Prefill(original);
+        var letters = new FormModel(ByClass("Letters"));
+        letters.Carry(invoices);
+        Assert.Equal("{}", letters.Values().ToJsonString()); // neither shown nor sent
+        var more = new FormModel(ByClass("Letters"));
+        more.Carry(letters);
+
+        var next = new FormModel(ByClass("Invoice"));
+        next.Carry(more);
+        Assert.Equal("""{"invoiceno":"INV-0042"}""", next.Values().ToJsonString());
+
+        // What is put in the field meanwhile takes its place, though it's cleared again.
+        more.SetText("docclass", "Invoice");
+        more.SetText("invoiceno", "INV-7");
+        more.SetText("invoiceno", null);
+        var last = new FormModel(ByClass("Invoice"));
+        last.Carry(more);
+        Assert.False(last.Field("invoiceno")!.HasValue);
+    }
+
+    [Fact]
+    public void ARequiredFieldTheClassBringsInIsntWaitedFor()
+    {
+        var form = new FormModel(ByClass("Letters", required: true));
+
+        form.SetText("docclass", "Invoice");
+
+        Assert.True(Shows(form));
+        Assert.True(form.CanSave(true)); // the folder may pass down a value the form isn't told of
+    }
+
+    [Fact]
     public void AnOlderServersPageShowsEveryField()
     {
         var form = new FormModel(Form(f => f["docclass"]["value"] = null));

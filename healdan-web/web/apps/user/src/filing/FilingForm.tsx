@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { classDraftOf, propertyDraft, shownFields } from '@healdan/shell'
+import { classDraftOf, propertyDraft, shownAtOpening, shownFields } from '@healdan/shell'
 import { Dialog, plural, t, TextField } from '@healdan/ui'
 import { FieldsForm } from '../details/FieldsForm'
 import { missingRequired, withUntickedAsNo } from './required'
@@ -42,9 +42,11 @@ export function FilingForm({ files, fields, classWhenBlank, matter, onFile, onCa
     const shown = shownFields(fields, chosenClass, classWhenBlank)
     // An unticked yes-or-no is No, which is a value
     const values = withUntickedAsNo(shown, changed)
-    // A title can't be empty, and a required property needs a value from the folder's or from the person
+    // A title can't be empty, and a required property needs a value from the folder's or from the person. One
+    // the Class chosen brought in may have the folder's, which the form isn't told, so the server says if it is missing
     const empty = new Set(titles.flatMap((title, i) => (title.trim() === '' && !isEmail(files[i]!.name) ? [i] : [])))
-    const missing = missingRequired(shown, values)
+    const opened = shownAtOpening(fields, classWhenBlank)
+    const missing = missingRequired(shown.filter((field) => opened.includes(field)), values)
     if (empty.size > 0 || missing.length > 0) {
       setErrors(empty)
       return new Map(missing.map((field) => [field.name, t('fields.required')]))

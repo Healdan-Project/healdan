@@ -57,14 +57,17 @@ export function shownWith(fields: Field[], edits: Edits, classWhenBlank: string)
   return shownFields(fields, classDraftOf(fields, (field) => draftOf(edits, field)), classWhenBlank)
 }
 
-/**
- * `edits` without those of the fields the form doesn't show for its Class: what leaves a form is dropped, and Save as New
- * Document and another folder's form take only what they show
- */
+/** `edits` without those of the fields the form doesn't show for its Class, which are neither drawn nor sent */
 export function shownEdits(fields: Field[], edits: Edits, classWhenBlank: string): Map<string, string> {
   const shown = new Set(shownWith(fields, edits, classWhenBlank).map((field) => field.name))
   const hidden = new Set(fields.filter((field) => !shown.has(field.name)).map((field) => field.name))
   return new Map([...edits].filter(([name]) => !hidden.has(name)))
+}
+
+/** The rest of `edits`: those of the fields the form doesn't show for its Class */
+export function hiddenEdits(fields: Field[], edits: Edits, classWhenBlank: string): Map<string, string> {
+  const shown = shownEdits(fields, edits, classWhenBlank)
+  return new Map([...edits].filter(([name]) => !shown.has(name)))
 }
 
 /** The properties a save sends: what differs from the folder's own values, and No for a required yes-or-no left unticked */

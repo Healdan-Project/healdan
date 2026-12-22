@@ -77,6 +77,7 @@ export {
   peopleOf,
   propertyDraft,
   propertyValue,
+  shownAtOpening,
   shownFields,
   subclassOutside,
   textOf,

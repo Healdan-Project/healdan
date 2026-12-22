@@ -51,7 +51,7 @@ form, made from the profile, so your firm's own properties for the document's Cl
 - **A property picked from a list offers only its options.** A Subclass offers only the ones that belong to the Class
   you've chosen, and choosing another Class clears a Subclass that doesn't belong to it.
 - **Dates** are picked from a calendar or typed. A property that's a number takes a number, and a yes-or-no is a tick
-  box.
+  box, or a list of Yes and No when it's for some Classes only.
 - **Author and Typist are people.** Type part of a name, and Healdan lists the people whose names hold it, up to 20;
   pick one with the arrow keys and Enter, or a click. The person the property has now comes first in the list. Text
   you leave half typed goes back to that person, and an empty field leaves the property empty (a required one is then

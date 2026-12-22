@@ -1750,10 +1750,10 @@ path from the workspace's top folder, as `1001.1 – Charter Dispute/Documents`.
   `options`, a Subclass option with its `class`, and `classes`, as a document's properties have: one that doesn't apply
   to the folder's Class is answered empty, though the folder may keep a value, which still passes down. A search folder
   sets none: `409 refused`.
-- **`PUT /v1/admin/folders/{id}/properties`** with `{ "values" }`, the whole set by name: a value that differs from what
-  the folder would inherit becomes its own and passes down to what below sets none; one equal to it, null, empty text
-  or left out goes back to inheriting, except that a property that doesn't apply to the Class the folder will have stays
-  as the folder keeps it. In a matter what's below takes it at once; in a template, matters made
+- **`PUT /v1/admin/folders/{id}/properties`** with `{ "values" }`, by name: a value that differs from what
+  the folder would inherit becomes its own and passes down to what below sets none; one equal to it, null or empty text
+  goes back to inheriting, and so does a Class or Subclass left out. Any other property left out stays as the folder
+  keeps it, as it may apply only since the client read the folder. In a matter what's below takes it at once; in a template, matters made
   afterwards do. It answers the folder's values. A missing or null `values` is `422` `required`, after the `404` for
   the folder, and every wrong value is `422`, by its name, before anything is saved, with the codes `setProperties` in
   `openapi.yaml` uses (`read-only` for Client and Matter, `not-for-class` for a value of a property that doesn't apply

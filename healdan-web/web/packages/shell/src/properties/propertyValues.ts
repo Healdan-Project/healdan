@@ -29,6 +29,18 @@ export function shownFields(fields: Field[], classDraft: string, classWhenBlank:
   return fields.filter((field) => appliesTo(field, docClass))
 }
 
+/**
+ * The fields the form showed for the Class it opened with. One that comes in later may have a value the server keeps
+ * hidden, so its being empty doesn't say it has none: it isn't asked for, and the server refuses a filing that lacks it.
+ */
+export const shownAtOpening = (fields: Field[], classWhenBlank: string): Field[] => shownFields(fields, classDraftOf(fields), classWhenBlank)
+
+/**
+ * A yes-or-no limited to Classes, which may keep a hidden Yes: it's picked from None, Yes and No, so that No can be told
+ * from no value, and chosen
+ */
+export const isYesNoList = (field: Field): boolean => field.type === 'boolean' && !!field.classes
+
 // Client and Matter come from the matter, and the email fields from the message: never edited here, whatever `editable` says.
 // The Message-ID is the server's alone (it is read from the message and indexed), so no form shows it, as the read view doesn't
 export const NEVER = new Set(['client', 'matter', 'emailmessageid', 'emailfrom', 'emailto', 'emailcc', 'emailsubject', 'emailsent', 'emailreceived'])
@@ -44,11 +56,11 @@ export function personOf(value: Field['value']): S['UserRef'] | null {
 
 /**
  * What the form shows for a field, as text: the day of a date (its UTC day, as `textOf` shows it), `true` or `false` for
- * a yes or no, a person's id for a user field
+ * a yes or no (empty for one limited to Classes that has no value), a person's id for a user field
  */
 export function propertyDraft(field: Field): string {
   const value = field.value
-  if (field.type === 'boolean') return value === true ? 'true' : 'false'
+  if (field.type === 'boolean') return isYesNoList(field) && typeof value !== 'boolean' ? '' : String(value === true)
   if (field.type === 'user') return String(personOf(value)?.id ?? '')
   if (value === null || value === undefined) return ''
   if (field.type === 'date') return typeof value === 'string' ? value.slice(0, 10) : ''
@@ -105,8 +117,8 @@ export const clientLine = (client: { number: number; name: string }) => `${clien
 
 /** What a changed field sends: null to clear it, or to follow the folder again */
 export function propertyValue(field: Field, draft: string): S['PropertyValue'] {
-  if (field.type === 'boolean') return draft === 'true'
   if (draft.trim() === '') return null
+  if (field.type === 'boolean') return draft === 'true'
   // A person by id, as the helper sends one
   if (field.type === 'user') return { id: Number(draft) }
   if (isNumber(field)) return Number(draft)

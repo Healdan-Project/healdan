@@ -1660,16 +1660,17 @@ paths:
         Sets the folder's values, stored with LogicalDOC's folder change
         event, so Healdan's profile rules mark them and pass them down, and
         answers its values after (Admin app spec section 8.4). `values`
-        holds the whole set: a value that differs from what the folder would
-        inherit becomes the folder's own, and passes down to the folders and
-        documents below that don't set their own; one equal to it, `null`,
-        empty text, or a property left out goes back to inheriting. But a
-        property that doesn't apply (its `classes`) to the Class the folder
-        will have, the one sent or else the one it inherits, stays as the
-        folder keeps it when it is `null`, empty or left out. Since a
-        property left out inherits again, a client that read the values
-        before another administrator made a property apply here, and so
-        leaves it out, takes the folder's kept value of it off. In a
+        holds the values to set: a value that differs from what the folder
+        would inherit becomes the folder's own, and passes down to the folders
+        and documents below that don't set their own; one equal to it, `null`
+        or empty text goes back to inheriting, and so does a Class or Subclass
+        left out. Any other property left out stays as the folder keeps it, so
+        a client that read the values before a property applied here doesn't
+        take a kept value off. A property that doesn't apply (its `classes`)
+        to the Class the folder will have, the one sent or else the one it
+        inherits, stays as the folder keeps it when it is left out, or sent
+        empty as it was answered; `null` for one that was answered with a
+        value is refused (`not-for-class`). In a
         matter the folders and documents below take the change at once; in
         a template, the matters made from it afterwards do.
 
@@ -10188,7 +10189,7 @@ components:
           description: For a Subclass, the Class it belongs to, so the list can narrow to the chosen Class; null otherwise
     FolderPropertiesChange:
       type: object
-      description: A folder's values, the whole set
+      description: A folder's values to set
       additionalProperties: false
       required: [values]
       properties:
@@ -10197,8 +10198,9 @@ components:
           description: |
             Each value the folder sets, by the property's name, as
             `FolderProperty.value` gives it (a `user` by its id, or the
-            `{id, name}` given). A property that's null, empty text or left
-            out inherits.
+            `{id, name}` given). A property that's null or empty text
+            inherits, and so does a Class or Subclass left out; any other
+            left out stays as it is.
           additionalProperties:
             $ref: '#/components/schemas/FolderPropertyValue'
           examples:

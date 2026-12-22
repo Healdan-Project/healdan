@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -516,18 +517,15 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		assertEquals(200, put(uri).webSession(web).json(new Body().with("values", invoice)).send().status());
 		assertKept();
 
-		// The Class changes away, with the property left out, and sent empty as a form that sends every field does
-		Map<String, Object> empty = new LinkedHashMap<>();
-		empty.put("invoiceno", null);
-		empty.put(CLASS, "Letters");
-		// The Class left out goes back to the Default Class
-		for (Map<String, Object> away : List.of(Map.<String, Object> of(CLASS, "Memos"), empty,
-				Map.<String, Object> of())) {
+		// The Class changes away, with the property left out. The Class left out goes back to the Default Class
+		for (Map<String, Object> away : List.of(Map.<String, Object> of(CLASS, "Memos"), Map.<String, Object> of())) {
 			ApiResponse changed = put(uri).webSession(web).json(new Body().with("values", away)).send();
 			assertTrue(changed.toString(), property(changed, "invoiceno").path("value").isNull());
 			assertKept();
-			// Sent again, now that it's hidden
-			assertEquals(200, put(uri).webSession(web).json(new Body().with("values", away)).send().status());
+			// Sent again, now that it's hidden, with the property empty as a form that sends every field does
+			Map<String, Object> empty = new LinkedHashMap<>(away);
+			empty.put("invoiceno", null);
+			assertEquals(200, put(uri).webSession(web).json(new Body().with("values", empty)).send().status());
 			assertKept();
 
 			// It's back with its Class, though the set leaves it out, as the form showed it empty
@@ -537,9 +535,23 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 			assertEquals("local", property(back, "invoiceno").path("source").textValue());
 		}
 
-		// Where it applies, left out it goes back to inheriting
-		ApiResponse cleared = put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Invoice")))
-				.send();
+		// Where it applies, left out it stays: whoever sent the set may have read the folder before it applied
+		put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Memos"))).send();
+		CustomProperties.get().edit("invoiceno", "Invoice No", null, Optional.of(List.of("Invoice", "Memos")), boss);
+		ApiResponse stale = put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Memos"))).send();
+		assertEquals("INV-0042", property(stale, "invoiceno").path("value").textValue());
+		assertKept();
+
+		// Cleared as the Class goes to one that hasn't it, it's refused rather than kept without a word
+		Map<String, Object> clear = new LinkedHashMap<>();
+		clear.put("invoiceno", null);
+		assertFields(put(uri).webSession(web).json(new Body().with("values", clear)).send(),
+				"invoiceno:not-for-class");
+		assertKept();
+
+		// Only null, or empty text, takes it off where it applies
+		clear.put(CLASS, "Memos");
+		ApiResponse cleared = put(uri).webSession(web).json(new Body().with("values", clear)).send();
 		assertTrue(property(cleared, "invoiceno").path("value").isNull());
 		assertFalse(LocalValueDAO.get().locals(LocalValueDAO.FOLDER, correspondence.getId()).contains("invoiceno"));
 	}

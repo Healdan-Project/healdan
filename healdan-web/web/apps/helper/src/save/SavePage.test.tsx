@@ -770,14 +770,31 @@ describe('Save to Healdan by Class', () => {
     expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { reference: 'R-1' } }]])
   })
 
-  it('drops what was typed into a field that leaves on a Class change, and waits for a required one that enters', async () => {
+  it("keeps what a folder's Class hides for the next folder that shows it, so passing through one loses nothing", async () => {
+    const { send } = draw({ docNumber: 12 }, {
+      'GET /v1/documents/12/properties': fieldsPage(listed({ invoiceno: 'INV-0042' }), 'Invoice'),
+      'GET /v1/folders/*/form': ({ params }: { params: string[] }) => fieldsPage(listed(), params[0] === String(drafts.id) ? 'Letters' : 'Invoice'),
+    })
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+    fireEvent.doubleClick(await row(/Drafts/))
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+    expect(screen.queryByRole('textbox', { name: /Invoice No/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Up' }))
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+    expect((screen.getByRole('textbox', { name: /Invoice No/ }) as HTMLInputElement).value).toBe('INV-0042')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls[0]![0]).toMatchObject({ folderId: documents.id, properties: { invoiceno: 'INV-0042' } })
+  })
+
+  it("drops what was typed into a field that leaves on a Class change, and doesn't wait for a required one that enters", async () => {
     const { send } = draw({}, { 'GET /v1/folders/*/form': fieldsPage(listed(), 'Letters') })
     await openDocuments()
     const choose = (value: string) => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Class' }), value)
     await screen.findByRole('combobox', { name: 'Class' })
     expect(screen.queryByRole('textbox', { name: /Invoice No/ })).toBeNull()
     await choose('Invoice')
-    await waitFor(() => expect(within(foot()).getByText('Fill in Invoice No.')).toBeTruthy())
+    // The folder may pass one down that its form isn't told of
+    expect(within(foot()).getByText('Saves into Documents')).toBeTruthy()
     await userEvent.type(screen.getByRole('textbox', { name: /Invoice No/ }), 'INV-7')
     await choose('Letters')
     await choose('Invoice')

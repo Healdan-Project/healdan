@@ -17,7 +17,8 @@ namespace Healdan.Helper.Core.Forms;
 /// <item>A Subclass is picked from its Class's: choosing a Class narrows the list, and drops a Subclass of another.</item>
 /// <item>A property that applies to some Classes is in the form only while the form's Class is one of them: the Class
 /// field's value, or the page's <c>classWhenBlank</c> while that is blank. One left out isn't shown, required, sent,
-/// prefilled or carried. One that leaves as the Class changes goes back to what the server sent, its problem with it, so
+/// or prefilled; what was typed in it for another folder waits for a form that has it. One a Class change brings in may
+/// have a value the server keeps hidden, so it isn't required either. One that leaves as the Class changes goes back to what the server sent, its problem with it, so
 /// what was typed isn't there if it enters again. An older server names no Classes, so every field is in.</item>
 /// <item>A date is a calendar date (spec §9.10): it shows the UTC date of what the server holds, and a date set here is
 /// sent as midnight UTC, so it reads the same in any time zone.</item>
@@ -43,6 +44,12 @@ public sealed class FormModel
     /// <summary>The Class the object has while its Class field is blank; null when the form wasn't told, and no field is left out.</summary>
     private readonly string? _classWhenBlank;
 
+    /// <summary>The fields in the form for the Class it opened with, whose values the server sent.</summary>
+    private readonly HashSet<FormField> _opened;
+
+    /// <summary>Values taken from another form that this one's Class leaves out, by name, for the next folder's form.</summary>
+    private readonly Dictionary<string, JsonElement> _aside = [];
+
     /// <param name="form">
     /// A <c>ProfileFieldPage</c> as the API answers it, or its <c>items</c>, which say nothing of the Class, so every
     /// field is in the form.
@@ -55,6 +62,7 @@ public sealed class FormModel
         _fields = [.. items.EnumerateArray().Select(item => new FormField(item.Deserialize<ProfileField>(HealdanApi.Json)!))];
         if (form.ValueKind == JsonValueKind.Object && form.TryGetProperty("classWhenBlank", out var blank) && blank.ValueKind == JsonValueKind.String)
             _classWhenBlank = blank.GetString();
+        _opened = [.. _fields.Where(Applies)];
     }
 
     /// <summary>Raised when a value or a problem changes, on the thread that changed it.</summary>
@@ -171,9 +179,12 @@ public sealed class FormModel
         return [.. options.Where(o => o.Class is not null && o.Class == chosen)];
     }
 
-    /// <summary>Save to Healdan: a folder that takes documents is chosen, every required field has a value, and nothing is wrong.</summary>
+    /// <summary>
+    /// Save to Healdan: a folder that takes documents is chosen, every required field has a value, and nothing is wrong. A
+    /// field a Class change brought in may have a value the server keeps hidden, so the server says if it's missing.
+    /// </summary>
     public bool CanSave(bool folderCanFile) =>
-        folderCanFile && _fields.Where(Applies).All(f => (!f.Required || f.HasValue) && f.Problem is null);
+        folderCanFile && _fields.Where(Applies).All(f => (!f.Required || f.HasValue || !_opened.Contains(f)) && f.Problem is null);
 
     /// <summary>The Properties window's Save: something changed, nothing is wrong, and no required field changed to empty.</summary>
     public bool CanPatch()
@@ -198,25 +209,34 @@ public sealed class FormModel
         return values;
     }
 
-    /// <summary>The user moved to another folder: what they changed in <paramref name="previous"/> carries over to this form.</summary>
-    public void Carry(FormModel previous) => Take(previous.Changes());
+    /// <summary>
+    /// The user moved to another folder: what they changed in <paramref name="previous"/> carries over to this form, with
+    /// what that one's Class left out of an earlier folder's.
+    /// </summary>
+    public void Carry(FormModel previous) =>
+        Take(previous._aside.Select(a => (a.Key, a.Value)).Concat(previous.Changes().Select(f => (f.Name, f.Value))));
 
     /// <summary>
     /// Save as New Document (spec §5.5): the new document starts with the original's values, from its
     /// <paramref name="properties"/>. Only those that differ from what this folder gives are sent. Not its legacy doc #.
     /// </summary>
     public void Prefill(FormModel properties) =>
-        Take(properties._fields.Where(f => f.Name != LegacyDocNumberField && properties.Applies(f)));
+        Take(properties._fields.Where(f => f.Name != LegacyDocNumberField && properties.Applies(f)).Select(f => (f.Name, f.Value)));
 
     /// <summary>
     /// Another form's values, for the fields this one has. The Class goes first, as it says which those are: a field
-    /// the Class brings in later starts as the server sent it.
+    /// the Class brings in later starts as the server sent it, and the value for it waits for the next folder's form.
     /// </summary>
-    private void Take(IEnumerable<FormField> others)
+    private void Take(IEnumerable<(string Name, JsonElement Value)> others)
     {
-        foreach (var field in others.OrderBy(f => f.Name != ClassField).ToList())
-            if (Field(field.Name) is { Editable: true } here && Applies(here))
-                Put(here, field.Value, null);
+        foreach (var (name, value) in others.OrderBy(o => o.Name != ClassField).ToList())
+            if (Field(name) is { Editable: true } here)
+            {
+                if (Applies(here))
+                    Put(here, value, null);
+                else
+                    _aside[name] = value;
+            }
     }
 
     /// <summary>The fields to send: those the form's Class has that the user changed.</summary>
@@ -271,6 +291,7 @@ public sealed class FormModel
         var had = classChanges ? _fields.Where(Applies).ToList() : [];
         field.Value = value;
         field.Problem = problem;
+        _aside.Remove(field.Name); // what's put in it now takes the place of what waited
         if (classChanges)
         {
             NarrowSubclasses();

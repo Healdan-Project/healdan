@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
@@ -676,6 +676,19 @@ describe('The values a folder sets', () => {
     expect((within(form).getByRole('textbox', { name: 'Exhibit' }) as HTMLInputElement).value).toBe('')
     await userEvent.click(saveValues)
     await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: 'Evidence', exhibit: null } }]))
+  })
+
+  it('takes a value that comes to apply while a change is unsaved from the latest read, and sends it back', async () => {
+    const inherited = { value: 'Evidence', source: 'inherited' as const, inheritedFrom: { id: 110, name: LABEL } }
+    const { api, form, queryClient } = await openClassed(classed(inherited))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Exhibit' }), 'JS1')
+    expect(within(form).queryByRole('textbox', { name: 'Invoice No' })).toBeNull()
+    // Someone ticks Evidence for Invoice No, and the folder, which kept a value, is read again
+    act(() => queryClient.setQueryData(workspaceKeys.properties(112), classed(inherited, { value: 'INV-0042', source: 'local', classes: ['Evidence'] })))
+    expect(((await within(form).findByRole('textbox', { name: 'Invoice No' })) as HTMLInputElement).value).toBe('INV-0042')
+    expect((within(form).getByRole('textbox', { name: 'Exhibit' }) as HTMLInputElement).value).toBe('JS1')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
+    await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: null, invoiceno: 'INV-0042', exhibit: 'JS1' } }]))
   })
 
   it("says beside the field that the inherited Class hasn't the property", async () => {

@@ -23,5 +23,7 @@ describe('required properties', () => {
   it('gives an unticked required yes-or-no the value No', () => {
     expect(withUntickedAsNo([privileged], {})).toEqual({ privileged: false })
     expect(withUntickedAsNo([privileged], { privileged: true })).toEqual({ privileged: true })
+    // One limited to Classes shows that nothing is chosen, so it isn't taken as No
+    expect(withUntickedAsNo([{ ...privileged, classes: ['Pleading'] }], {})).toEqual({})
   })
 })

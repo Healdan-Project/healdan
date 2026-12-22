@@ -171,8 +171,9 @@ each one; these are known:
 - **Writing** (`PropertyInput`: the `PATCH`, `POST /v1/documents`, `POST /v1/emails`, an attachment's filing, the
   admin's folder `PUT`). C4, with the Class worked out first, whatever the order the values were sent in: the Class
   sent (a rename followed), else the stored one, else the folder's, else the Default Class. A value sent unchanged is
-  still dropped before any check, as now. The admin's folder `PUT`, which sends the whole set, leaves a property that
-  doesn't apply to the folder's Class as it is instead of setting it back to inheriting. An empty value for a property
+  still dropped before any check, as now. The admin's folder `PUT` leaves a custom property that is
+  left out as the folder keeps it, whatever the Class, as it may apply only since the sender read the folder; a Class or
+  Subclass left out goes back to inheriting. An empty value for a property
   shown empty is a value sent unchanged; `null` for one that has a value, sent with a Class it doesn't apply to, is
   refused (C4). Save to Matter's attachments leave out the email's properties, its Subclass among them, that don't fit
   the Class sent, asked again after each is left out, and refuse only what the request itself sent.
@@ -258,7 +259,10 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
   helper's Save page's own `NewDocumentForm`. A custom field is drawn only by §5.4's client rule, following the Class
   as drafted the way Subclass's choices do. A field that leaves the form on a Class change is not sent; one that enters
   shows what it held when the form opened, empty if it didn't apply then (§5.4). Save as New Document copies only fields
-  the new form shows.
+  the new form shows, and the helper's Save keeps the others while the person looks for a folder, for the next form that
+  shows them. A required field that enters isn't waited for: the folder may pass down a value the form isn't told of, so
+  the server refuses a filing that lacks one. A yes-or-no limited to Classes is picked from None, Yes and No, so that No can be
+  sent over a kept Yes.
 - **Details** (`DocumentProperties`, the helper's Open details). A custom property shows only when it applies to the
   document's Class and has a value.
 - **Columns.** `useDocumentListColumns` for a folder adds the folder's `propertyColumns` to what it offers: in the

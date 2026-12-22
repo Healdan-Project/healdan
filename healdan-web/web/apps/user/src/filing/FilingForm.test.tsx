@@ -81,6 +81,21 @@ describe('The form that comes first', () => {
     expect(sent.map((one) => one.properties)).toEqual([null, null])
   })
 
+  it("files without a required property the Class chosen brings in, as the folder may pass one down", async () => {
+    const invoices = { value: 'Invoices', label: 'Invoices', class: null }
+    const items = t.filledForm.items.map((one) => (one.name === 'docclass' ? { ...one, editable: true, options: [...(one.options ?? []), invoices] } : one))
+    const form = { ...page([...items, field({ name: 'invoiceno', label: 'Invoice No', required: true, editable: true, classes: ['Invoices'] }), field({ name: 'paid', label: 'Paid', type: 'boolean', required: true, editable: true, classes: ['Invoices'] })]), classWhenBlank: 'Correspondence' }
+    const { all, sent } = routes({}, { form })
+    await renderApp('/folders/7', all)
+    dropWithOption(await grid(), [file('A.pdf')])
+    const dialog = await screen.findByRole('dialog', { name: 'File Documents' })
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: /^Class/ }), 'Invoices')
+    expect(within(dialog).getByRole('textbox', { name: /Invoice No/ })).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'File 1 Item' }))
+    await within(await tray()).findByText('Filed as # 10500')
+    expect(sent.map((one) => one.properties)).toEqual([{ docclass: 'Invoices' }])
+  })
+
   it('files a required yes-or-no with no value, left unticked, as No', async () => {
     const form = page([...t.filledForm.items, field({ name: 'urgent', label: 'Urgent', type: 'boolean', required: true, editable: true, value: null })])
     const { all, sent } = routes({}, { form })

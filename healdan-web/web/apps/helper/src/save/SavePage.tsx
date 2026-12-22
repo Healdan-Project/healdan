@@ -3,14 +3,14 @@
 
 import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
-import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useMyMattersSettled, useProperties, useSignedOut } from '@healdan/shell'
+import { missingRequired, peopleOf, PlacesNav, propertyDraft, shownAtOpening, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useMyMattersSettled, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
 import { saveRequest, type Bridge, type SaveRequest } from '../bridge'
 import { t } from '../strings'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
 import { entersSave } from '../enter'
-import { NewDocumentForm, carriedEdits, editsOf, problemsOf, shownEdits, shownWith, valuesOf } from './NewDocumentForm'
+import { NewDocumentForm, carriedEdits, editsOf, hiddenEdits, problemsOf, shownEdits, shownWith, valuesOf, type Edits } from './NewDocumentForm'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
 import { Toolbar } from '../browse/Toolbar'
 import { useBrowse, type Shown } from '../browse/useBrowse'
@@ -75,6 +75,8 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   const [name, setName] = useState(request.name)
   const [format, setFormat] = useState(() => firstFormat(request))
   const [edits, setEdits] = useState(() => editsOf(original))
+  // The edits the target folder's Class hides, kept for the next folder whose form shows them
+  const [aside, setAside] = useState<Edits>(new Map())
   const [people, setPeople] = useState(() => peopleOf(original))
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map())
 
@@ -87,13 +89,17 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   // gives way to the new folder's own. The first form takes them all, as the native window's Prefill.
   const [basis, setBasis] = useState<{ id: number; fields: S['ProfileField'][] }>()
   if (fields && target && basis?.id !== target.id) {
-    // Only what the new form shows for its Class goes into it
-    setEdits(shownEdits(fields, basis ? carriedEdits(basis.fields, edits) : edits, classWhenBlank))
+    // Only what the new form shows for its Class goes into it; the rest waits, as the person may only be passing through
+    const carried = new Map([...aside, ...(basis ? carriedEdits(basis.fields, edits) : edits)])
+    setEdits(shownEdits(fields, carried, classWhenBlank))
+    setAside(hiddenEdits(fields, carried, classWhenBlank))
     setBasis({ id: target.id, fields })
   }
   const filed = finalName(name, request.formats)
   // What the form shows, which alone is checked and sent
   const formFields = fields && shownWith(fields, edits, classWhenBlank)
+  // One a Class chosen in the form brought in may have the folder's value, which the form isn't told, so it isn't asked for
+  const opened = fields ? shownAtOpening(fields, classWhenBlank) : []
   const why = whySaveIsOff({
     target,
     form: fields ? 'ready' : form.isError ? 'failed' : 'loading',
@@ -101,7 +107,7 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
     name: filed,
     formats: request.formats,
     format,
-    missing: formFields ? missingRequired(formFields, valuesOf(formFields, edits)) : [],
+    missing: formFields ? missingRequired(formFields.filter((field) => opened.includes(field)), valuesOf(formFields, edits)) : [],
     signedOut,
   })
   const canSave = why === null && format !== null
@@ -110,6 +116,8 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   const addMatter = useAddMatterAction(target ?? browse.folder)
 
   function edit(field: string, draft: string) {
+    // What is put in the field now takes the place of what waited for it
+    setAside((now) => new Map([...now].filter(([name]) => name !== field)))
     setEdits((now) => {
       const next = new Map(now).set(field, draft)
       // A Subclass that doesn't belong to the new Class is cleared, as the server would refuse it

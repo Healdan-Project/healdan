@@ -95,13 +95,16 @@ shared UI audit's step 4). The User app's files they came from re-export them, s
   `useLookup`. Their keys are `shellKeys`, which the User app's `keys` take, so invalidating one refreshes
   what the shell asked. `places/favorite.ts` has `useFavorite`, a folder's or a document's star, and `search.ts`
   has `docReferenceOf`, which reads a doc # the person typed.
-- **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each
-  field, `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required
-  fields' rules (`missingRequired`, `withUntickedAsNo`). `propertyValues.ts` also has the one client rule for a property
-  limited to some Classes: `appliesTo` (a field shows when its `classes` is null or holds the Class) over `formClass`
-  (the Class field's draft, or the answer's `classWhenBlank` while that is blank), and `shownFields`, a form's fields by
-  the two. `FieldsForm`, the helper's Save page, `DocumentProperties` and the Admin app all ask it. `PropertiesForm`,
-  the Edit Properties form over `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and with `FieldsForm`'s
+- **The properties form** is in `packages/shell/src/properties/`: `FieldsForm`, with `PropertyControl` for each field,
+  `UserField` for a user property, `PropertyList`, `propertyDraft` and `propertyValue`, and the required fields' rules
+  (`missingRequired`, `withUntickedAsNo`). `propertyValues.ts` also has the one client rule for a property limited to
+  some Classes: `appliesTo` (a field shows when its `classes` is null or holds the Class) over `formClass` (the Class
+  field's draft, or the answer's `classWhenBlank` while that is blank), and `shownFields`, a form's fields by the two.
+  `shownAtOpening` is those of the Class the form opened with: a required field that comes in later isn't waited for,
+  as the server may keep a value for it that the form isn't told of, and refuses a filing that has none. A yes-or-no
+  limited to Classes is a list of None, Yes and No (`isYesNoList`), so that No can be sent over a kept Yes.
+  `FieldsForm`, the helper's Save page, `DocumentProperties` and the Admin app all ask it. `PropertiesForm`, the Edit
+  Properties form over `GET` and `PATCH /v1/documents/{n}/properties`, is there too, and with `FieldsForm`'s
   `submitWhenChanged` its Save stays off until a value differs from what the form opened with. The document details'
   parts are in `packages/shell/src/details/`: `Thumbnail`, `DocumentProperties` (its `locationLink` draws Location's
   folder as the app's own link) and `Versions` (its `onPick` makes a row one button that a click or Enter chooses and
