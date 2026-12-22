@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.Before;
@@ -35,6 +36,9 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.email.EmailBody;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 
@@ -443,6 +447,36 @@ public class MessageResourceTest extends ApiTestCase {
 		assertEquals("From the email", propertyOf(saved.json().path("docNumber").asLong(), "comments", token));
 		// The email's own fields stay the email's
 		assertNull(propertyOf(saved.json().path("docNumber").asLong(), "emailsubject", token));
+	}
+
+	@Test
+	public void testSaveToMatterLeavesOutWhatIsHiddenOnTheEmail() throws Exception {
+		User admin = fx.admin();
+		CustomProperties custom = CustomProperties.get();
+		ClassOptions.get().addClass("Invoice", admin);
+		custom.add("Invoice No", PropertyKind.TEXT, null, null, admin);
+		custom.add("Court", PropertyKind.TEXT, null, null, admin);
+		Document email = fileWithComments("From the email");
+		String token = signIn(clerk);
+		ApiResponse set = patch("/api/v1/documents/" + email.getCustomId() + "/properties").token(token)
+				.json("{\"values\":{\"invoiceno\":\"INV-0042\",\"court\":\"Chancery\"}}").send();
+		assertEquals(set.toString(), 200, set.status());
+		awaitAsyncWork();
+		custom.edit("invoiceno", "Invoice No", null, Optional.of(List.of("Invoice")), admin);
+
+		ApiResponse saved = post(path(email, "/attachments/0/file")).token(token).send();
+
+		assertEquals(saved.toString(), 201, saved.status());
+		long docNumber = saved.json().path("docNumber").asLong();
+		assertEquals("Chancery", propertyOf(docNumber, "court", token));
+		assertEquals(0, jdbc().queryForObject("""
+				select count(*) from ld_document_ext e join ld_document d on d.ld_id = e.ld_docid
+				 where d.ld_customid = ? and e.ld_name = 'invoiceno' and e.ld_stringvalue is not null""", Integer.class,
+				Long.toString(docNumber)).intValue());
+		// The email keeps it
+		assertEquals("INV-0042", jdbc().queryForObject(
+				"select ld_stringvalue from ld_document_ext where ld_docid = ? and ld_name = 'invoiceno'", String.class,
+				email.getId()));
 	}
 
 	@Test

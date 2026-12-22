@@ -529,10 +529,11 @@ public class MessageResource {
 	 * @param folder where the attachment is filed
 	 * @param user who files it
 	 * @return the properties the email was filed with, to apply to its attachments: its own values of the properties
-	 *         that can be changed, leaving out the email fields (which the attachment, not being an email, has none
-	 *         of, and which can't be sent), the legacy doc #, and any a new document there can't take now (an author
-	 *         whose account was deleted, say, or an option since taken off its list), which would otherwise refuse the
-	 *         filing for a field the person didn't send
+	 *         that can be changed, leaving out those that don't apply to the email's Class (which {@code ProfileView}
+	 *         answers empty, whatever the email keeps), the email fields (which the attachment, not being an email, has
+	 *         none of, and which can't be sent), the legacy doc #, and any a new document there can't take now (an
+	 *         author whose account was deleted, say, or an option since taken off its list), which would otherwise
+	 *         refuse the filing for a field the person didn't send
 	 */
 	private static Map<String, JsonNode> emailProperties(Document email, Folder folder, User user)
 			throws PersistenceException {

@@ -33,6 +33,9 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.api.ApiCall;
 import com.logicaldoc.healdan.api.ApiProblem;
 import com.logicaldoc.healdan.api.ApiResponse;
@@ -470,6 +473,37 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testAPropertyOfAnotherClassIsAnsweredEmpty() throws Exception {
+		options();
+		ClassOptions.get().addClass("Invoice", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), boss);
+		String uri = FOLDERS + correspondence.getId() + "/properties";
+		assertEquals("[\"Invoice\"]", property(get(uri).webSession(web).send(), "invoiceno").path("classes").toString());
+		put(uri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Invoice"))).send();
+		ApiResponse set = put(uri).webSession(web)
+				.json(new Body().with("values", Map.of(CLASS, "Invoice", "invoiceno", "INV-0042"))).send();
+		assertEquals("INV-0042", property(set, "invoiceno").path("value").textValue());
+		assertEquals("local", property(set, "invoiceno").path("source").textValue());
+		assertTrue(property(set, CLASS).has("classes") && property(set, CLASS).path("classes").isNull());
+
+		Folder below = fx.folder(FolderDAO.get().findById(correspondence.getId()), "Below");
+		String belowUri = FOLDERS + below.getId() + "/properties";
+		assertEquals("INV-0042", property(get(belowUri).webSession(web).send(), "invoiceno").path("value").textValue());
+		ApiResponse changed = put(belowUri).webSession(web).json(new Body().with("values", Map.of(CLASS, "Memos")))
+				.send();
+
+		for (ApiResponse answer : List.of(changed, get(belowUri).webSession(web).send())) {
+			JsonNode hidden = property(answer, "invoiceno");
+			assertFalse(answer.toString(), answer.text().contains("INV-0042"));
+			assertTrue(hidden.path("value").isNull());
+			assertTrue(hidden.path("source").isNull());
+			assertTrue(hidden.path("inheritedFrom").isNull());
+			assertEquals("[\"Invoice\"]", hidden.path("classes").toString());
+			assertFalse(hidden.has("hidden"));
+		}
+	}
+
+	@Test
 	public void testTheValuesRefusals() throws Exception {
 		options();
 		String uri = FOLDERS + correspondence.getId() + "/properties";
@@ -620,6 +654,15 @@ public class AdminWorkspaceResourceTest extends ApiTestCase {
 		assertEquals(docClass, rule.path("docClass").textValue());
 		assertEquals(docSubclass, rule.path("docSubclass").textValue());
 		assertTrue(rule.has("docClass") && rule.has("docSubclass"));
+	}
+
+	/** The property of a folder's values so named */
+	private static JsonNode property(ApiResponse response, String name) {
+		assertEquals(response.toString(), 200, response.status());
+		for (JsonNode property : response.json().path("properties"))
+			if (name.equals(property.path("name").textValue()))
+				return property;
+		throw new AssertionError("No property " + name + " in " + response);
 	}
 
 	/** The Class and Subclass options the profile tests use */

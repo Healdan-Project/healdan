@@ -38,9 +38,10 @@ import com.logicaldoc.util.spring.Context;
  * has the Default Class, read at the time of asking.
  * <p>
  * Nothing is cached: {@link #all()}, {@link #hiddenFor} and {@link #classesOf} each read the table once, so a caller
- * with many rows to judge uses one of the first two once. Statements join the caller's transaction. Reading never
- * throws because of what a row holds: a row that isn't a JSON array of text counts as no row, is left as it is, and is
- * logged once for each property and content. It checks neither rights nor words: that's the caller's.
+ * with many rows to judge uses one of the first two once ({@link #covers} judges what {@link #all()} gave). Statements
+ * join the caller's transaction. Reading never throws because of what a row holds: a row that isn't a JSON array of
+ * text counts as no row, is left as it is, and is logged once for each property and content. It checks neither rights
+ * nor words: that's the caller's.
  */
 @Component
 public class PropertyScope {
@@ -75,7 +76,17 @@ public class PropertyScope {
 	 * @return true for a built-in property, a custom one with no row, and one whose row lists the Class
 	 */
 	public boolean applies(String property, String docClass) {
-		List<String> classes = classesOf(property);
+		return covers(classesOf(property), docClass);
+	}
+
+	/**
+	 * The question {@link #applies} answers, for a caller that has read {@link #all()}.
+	 *
+	 * @param classes the Classes a property applies to, as {@link #all()} gives them; null for every Class
+	 * @param docClass an object's stored Class; blank means the Default Class
+	 * @return true if the property applies to it
+	 */
+	public boolean covers(List<String> classes, String docClass) {
 		return classes == null || classes.contains(classOf(docClass));
 	}
 
@@ -89,7 +100,7 @@ public class PropertyScope {
 		String word = classOf(docClass);
 		Set<String> hidden = new LinkedHashSet<>();
 		all().forEach((property, classes) -> {
-			if (!classes.contains(word))
+			if (!covers(classes, word))
 				hidden.add(property);
 		});
 		return hidden;

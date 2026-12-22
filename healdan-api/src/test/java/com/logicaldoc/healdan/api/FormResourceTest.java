@@ -28,6 +28,9 @@ import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.setting.HealdanSettings;
@@ -41,7 +44,7 @@ import com.logicaldoc.healdan.setting.HealdanSettings;
 public class FormResourceTest extends ApiTestCase {
 
 	private static final List<String> MEMBERS = List.of("name", "label", "type", "required", "editable", "value",
-			"source", "inheritedFrom", "overrides", "options");
+			"source", "inheritedFrom", "overrides", "options", "classes");
 
 	private User clerk;
 
@@ -75,11 +78,13 @@ public class FormResourceTest extends ApiTestCase {
 		assertEquals(response.toString(), 200, response.status());
 		JsonNode page = response.json();
 		assertEquals(15, page.path("total").asInt());
+		assertEquals("Docs", page.path("classWhenBlank").textValue());
 		JsonNode items = page.path("items");
 		for (JsonNode field : items) {
 			assertEquals(field.toString(), MEMBERS, names(field));
 			// The form is for a document that has no value of its own yet, so nothing is overridden
 			assertTrue(field.toString(), field.path("overrides").isNull());
+			assertTrue(field.toString(), field.path("classes").isNull());
 		}
 
 		JsonNode client = field(items, "client");
@@ -144,6 +149,42 @@ public class FormResourceTest extends ApiTestCase {
 		assertEquals(documents.getId(), docclass.path("inheritedFrom").path("id").asLong());
 		assertEquals("Documents", docclass.path("inheritedFrom").path("name").textValue());
 		assertEquals("folder", docclass.path("inheritedFrom").path("kind").textValue());
+	}
+
+	@Test
+	public void testAHiddenValueIsNotInTheForm() throws Exception {
+		ClassOptions.get().addClass("Invoice", fx.admin());
+		ClassOptions.get().addClass("Letters", fx.admin());
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), fx.admin());
+		set(documents, "docclass", "Invoice");
+		set(documents, "invoiceno", "INV-0042");
+		Folder sub = fx.folder(documents, "Sub");
+		String token = signIn(clerk);
+
+		ApiResponse shown = get(form(sub)).token(token).send();
+		assertEquals("INV-0042", field(shown.json().path("items"), "invoiceno").path("value").textValue());
+		assertEquals("Invoice", shown.json().path("classWhenBlank").textValue());
+
+		set(sub, "docclass", "Letters");
+
+		ApiResponse form = get(form(sub)).token(token).send();
+		assertEquals(form.toString(), 200, form.status());
+		assertFalse(form.toString(), form.text().contains("INV-0042"));
+		assertEquals("Letters", form.json().path("classWhenBlank").textValue());
+		JsonNode hidden = field(form.json().path("items"), "invoiceno");
+		assertEquals("[\"Invoice\"]", hidden.path("classes").toString());
+		assertTrue(hidden.path("value").isNull());
+		assertTrue(hidden.path("source").isNull());
+		assertTrue(hidden.path("inheritedFrom").isNull());
+	}
+
+	/** As an edit of the folder does: the listener records the value and passes it down */
+	private void set(Folder folder, String name, String value) throws Exception {
+		Folder current = FolderDAO.get().findById(folder.getId(), true);
+		current.setValue(name, value);
+		FolderHistory transaction = fx.folderHistory(fx.admin());
+		transaction.setEvent(FolderEvent.CHANGED);
+		FolderDAO.get().store(current, transaction);
 	}
 
 	@Test

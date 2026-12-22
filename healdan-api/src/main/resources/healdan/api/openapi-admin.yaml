@@ -1684,7 +1684,8 @@ paths:
         Recorded as `folder.properties-changed`, with each value the folder
         sets of its own that changed, by the property's name, before and
         after (null for one it inherits). A change that leaves the folder's
-        own values as they were isn't recorded.
+        own values as they were isn't recorded, nor is a value the folder
+        keeps that a change of its Class only hides or shows.
       tags: [Matters]
       parameters:
         - $ref: '#/components/parameters/FolderPath'
@@ -10036,7 +10037,7 @@ components:
       type: object
       description: One value a folder sets, or inherits
       additionalProperties: false
-      required: [name, label, type, value, source, inheritedFrom, options]
+      required: [name, label, type, value, source, inheritedFrom, options, classes]
       properties:
         name:
           type: string
@@ -10080,6 +10081,18 @@ components:
           description: The values to pick from, in order; null when the property isn't picked from a list
           items:
             $ref: '#/components/schemas/PropertyOption'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes the property applies to, as `openapi.yaml`'s
+            `ProfileField.classes` gives them: null for every Class, empty
+            for none, and a form shows the property by the same rule. One
+            that doesn't apply to the folder's Class is answered as if it
+            were empty: `value`, `source` and `inheritedFrom` are null,
+            though the folder may keep a value for it, which still passes
+            down to where the property applies.
+          items:
+            type: string
     PropertyUser:
       type: object
       description: A person a `user` property names

@@ -23,8 +23,7 @@ import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.api.model.FieldError;
-import com.logicaldoc.healdan.api.model.Page;
-import com.logicaldoc.healdan.api.model.ProfileFieldView;
+import com.logicaldoc.healdan.api.model.ProfileFieldPage;
 import com.logicaldoc.healdan.api.model.PropertyPatch;
 import com.logicaldoc.healdan.profile.Inheritance;
 import com.logicaldoc.healdan.profile.ProfileView;
@@ -67,7 +66,7 @@ public class PropertiesResource {
 	 *         when the caller may not change them
 	 */
 	@GET
-	public Page<ProfileFieldView> get(@PathParam("docNumber") long docNumber) {
+	public ProfileFieldPage get(@PathParam("docNumber") long docNumber) {
 		Caller caller = Caller.current();
 		try {
 			Document document = DocumentResource.readable(docNumber, caller.user());
@@ -88,7 +87,7 @@ public class PropertiesResource {
 	 */
 	@PATCH
 	@Consumes(MediaType.APPLICATION_JSON)
-	public Page<ProfileFieldView> patch(@PathParam("docNumber") long docNumber, PropertyPatch patch) {
+	public ProfileFieldPage patch(@PathParam("docNumber") long docNumber, PropertyPatch patch) {
 		Caller caller = Caller.current();
 		User user = caller.user();
 		String failure = "Can't change the properties of document #" + docNumber;
@@ -206,10 +205,12 @@ public class PropertiesResource {
 	 * @param changeable whether the caller may change them
 	 * @return the document's properties, read again
 	 */
-	private static Page<ProfileFieldView> properties(Document document, boolean changeable)
+	private static ProfileFieldPage properties(Document document, boolean changeable)
 			throws PersistenceException {
 		Document current = DocumentDAO.get().findById(document.getId(), true);
-		return Page.whole(PropertyValues.views(ProfileView.get().forDocument(current), changeable));
+		ProfileView profile = ProfileView.get();
+		return ProfileFieldPage.whole(PropertyValues.views(profile.forDocument(current), changeable),
+				profile.classWhenBlank(current));
 	}
 
 	/**
