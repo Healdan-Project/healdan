@@ -195,6 +195,20 @@
   white-space: nowrap;
 }
 
+/* How many hold a value hidden, and the button that clears them */
+.hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-2);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+.hidden p {
+  margin: 0;
+}
+
 /* List Columns: the chosen Class's chooser, then its preview of the headings */
 .preview {
   margin: var(--hd-space-3) 0 0;

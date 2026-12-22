@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { settingsKeys } from '../settings/queries'
 import { expectNoAxeViolations } from '../test/axe'
 import type { adminComponents } from '@healdan/api'
-import { firmSettings, problem, propertiesPage, propertiesRoutes, type Routes } from '../test/fakeApi'
+import { firmSettings, problem, propertiesChoice, propertiesPage, propertiesRoutes, type Routes } from '../test/fakeApi'
 import { slowAnswer } from '../test/slowAnswer'
 import { renderApp } from '../test/renderApp'
 import { workspaceKeys } from '../workspace/queries'
@@ -320,10 +320,10 @@ describe('Settings > Properties: custom properties', () => {
   it('lists each with its kind, choices and documents with a value', async () => {
     const { view } = await openCustom()
     expect(within(main()).getByText('Properties the firm adds. A folder can set one for everything filed in it.')).toBeTruthy()
-    expect(rowsOf('Custom Properties').map((row) => cellsOf(row).slice(0, 4))).toEqual([
-      ['Counterparty', 'Text', '—', '96'],
-      ['Privilege', 'List', 'None, Legal Advice, Litigation', '31'],
-      ['Review Date', 'Date', '—', '0'],
+    expect(rowsOf('Custom Properties').map((row) => cellsOf(row).slice(0, 5))).toEqual([
+      ['Counterparty', 'Text', 'Every Class', '—', '96'],
+      ['Privilege', 'List', 'Every Class', 'None, Legal Advice, Litigation', '31'],
+      ['Review Date', 'Date', 'Every Class', '—', '0'],
     ])
     expect(within(table('Custom Properties')).getAllByRole('button', { name: /^Edit / }).map((one) => one.getAttribute('aria-label'))).toEqual([
       'Edit Counterparty',
@@ -491,5 +491,178 @@ describe('Settings > Properties: custom properties', () => {
     await renderApp('/settings/properties?tab=custom', { ...propertiesRoutes(propertiesPage({ custom: [] })) })
     expect(await within(main()).findByText('The firm has added no properties yet.')).toBeTruthy()
     await act(async () => undefined)
+  })
+})
+
+describe('Settings > Properties: the Classes a property applies to', () => {
+  async function openCustom(page: A['PropertiesPage'] = propertiesPage(), routes: Routes = {}) {
+    const server = propertiesRoutes(page)
+    const rendered = await openProperties('/settings/properties?tab=custom', { ...server, ...routes })
+    await within(main()).findByRole('table', { name: 'Custom Properties' })
+    return { ...rendered, server }
+  }
+
+  /** Invoice No, of the Classes given, held by the Classes given */
+  function invoices(classes: string[] | null, heldByClass: Record<string, number> = {}, over: Partial<A['CustomProperty']> = {}): A['PropertiesPage'] {
+    const held = Object.keys(heldByClass).length > 0
+    return propertiesPage({ custom: [{ name: 'invoiceno', label: 'Invoice No', kind: 'TEXT', documents: 0, held, choices: [], classes, heldByClass, ...over }] })
+  }
+
+  async function edit(name = 'Invoice No') {
+    await userEvent.click(within(table('Custom Properties')).getByRole('button', { name: `Edit ${name}` }))
+    return screen.findByRole('dialog', { name: `Edit ${name}` })
+  }
+
+  const only = (dialog: HTMLElement) => within(dialog).getByRole('radio', { name: 'Only These Classes' })
+  const tick = (dialog: HTMLElement, name: string) => userEvent.click(within(dialog).getByRole('checkbox', { name }))
+  const save = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Save' })
+  const sentTo = (api: { callsTo: (route: string) => { query?: unknown; body?: unknown }[] }, route: string) =>
+    api.callsTo(route).map(({ query, body }) => ({ query, body }))
+
+  it('adds a property for chosen Classes', async () => {
+    const { api, view } = await openCustom()
+    await userEvent.click(within(main()).getByRole('button', { name: 'Add Property' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add Property' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Invoice No')
+    expect((within(dialog).getByRole('radio', { name: 'Every Class' }) as HTMLInputElement).checked).toBe(true)
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+    await userEvent.click(only(dialog))
+    expect(within(dialog).getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual(propertiesPage().classes.map((one) => one.name))
+    // Ticked out of order, sent in the Classes' order
+    await tick(dialog, 'Docs')
+    await tick(dialog, 'Agreements')
+    await expectNoAxeViolations(view.baseElement)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Property' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.callsTo('POST /v1/admin/properties/custom')[0]!.body).toEqual({ label: 'Invoice No', kind: 'TEXT', classes: ['Agreements', 'Docs'] })
+  })
+
+  it('Save waits for a Class to be ticked', async () => {
+    await openCustom(invoices(null))
+    const dialog = await edit()
+    await userEvent.click(only(dialog))
+    expect(within(dialog).getByText('Tick at least one Class.')).toBeTruthy()
+    expect(isDisabled(save(dialog))).toBe(true)
+    await tick(dialog, 'Docs')
+    expect(within(dialog).queryByText('Tick at least one Class.')).toBeNull()
+    expect(isDisabled(save(dialog))).toBe(false)
+  })
+
+  it('opens a No Class property with none ticked, saying how to show it again', async () => {
+    const { api } = await openCustom(invoices([]))
+    const dialog = await edit()
+    expect((only(dialog) as HTMLInputElement).checked).toBe(true)
+    expect(within(dialog).getByText('Tick a Class, or Every Class, to show this property again.')).toBeTruthy()
+    expect(isDisabled(save(dialog))).toBe(true)
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Every Class' }))
+    await userEvent.click(save(dialog))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.callsTo('PUT /v1/admin/properties/custom')[0]!.body).toEqual({ label: 'Invoice No', classes: null })
+  })
+
+  it('says how many values unticking hides', async () => {
+    await openCustom(invoices(null, { Docs: 4, Agreements: 2, Pleadings: 1 }))
+    const dialog = await edit()
+    await userEvent.click(only(dialog))
+    await tick(dialog, 'Docs')
+    expect(within(dialog).getByText('3 documents and folders of the Classes you unticked have a value. The values stay, hidden.')).toBeTruthy()
+    await tick(dialog, 'Agreements')
+    expect(within(dialog).getByText('1 document or folder of the Classes you unticked has a value. The value stays, hidden.')).toBeTruthy()
+    await tick(dialog, 'Pleadings')
+    expect(within(dialog).queryByText(/you unticked/)).toBeNull()
+  })
+
+  it("an edit that doesn't touch Applies To sends no classes", async () => {
+    const { api } = await openCustom(invoices(['Agreements', 'Docs']))
+    const dialog = await edit()
+    // Unticked and ticked again: the same Classes
+    await tick(dialog, 'Agreements')
+    await tick(dialog, 'Agreements')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), ' 2{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.callsTo('PUT /v1/admin/properties/custom')[0]!.body).toEqual({ label: 'Invoice No 2' })
+  })
+
+  it("the Applies To column: Every Class, the Classes in their own order, or No Class, marked", async () => {
+    const base = propertiesPage().custom
+    const custom = [base[0]!, { ...base[1]!, classes: ['Docs', 'Agreements'] }, { ...base[2]!, classes: [] }]
+    const { view } = await openCustom(propertiesPage({ custom }))
+    expect(within(table('Custom Properties')).getAllByRole('columnheader').map((one) => one.textContent).slice(0, 3)).toEqual(['Name', 'Kind', 'Applies To'])
+    expect(rowsOf('Custom Properties').map((row) => cellsOf(row)[2])).toEqual(['Every Class', 'Agreements, Docs', 'No Class'])
+    expect(within(rowsOf('Custom Properties')[2]!).getByText('No Class').closest('[data-status="attention"]')).toBeTruthy()
+    await expectNoAxeViolations(view.container)
+  })
+
+  it('offers to clear hidden values that block a removal', async () => {
+    const { api, view } = await openCustom(invoices(['Docs'], { Agreements: 3, Pleadings: 2 }))
+    const dialog = await edit()
+    expect(within(dialog).queryByRole('button', { name: 'Remove Property…' })).toBeNull()
+    expect(within(dialog).getByText("5 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear Hidden Values…' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
+    expect(question.textContent).toContain(
+      "This removes Invoice No from 5 documents and folders it doesn't apply to. A folder that was passing the value down stops doing so. It can't be undone.",
+    )
+    await expectNoAxeViolations(view.baseElement)
+    await userEvent.click(within(question).getByRole('button', { name: 'Clear Values' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
+    expect(sentTo(api, 'DELETE /v1/admin/properties/custom/hidden')).toEqual([{ query: { name: 'invoiceno' }, body: undefined }])
+    expect(within(dialog).queryByRole('button', { name: 'Clear Hidden Values…' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property…' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove Invoice No?' })).getByRole('button', { name: 'Remove' }))
+    expect(await within(main()).findByText('The firm has added no properties yet.')).toBeTruthy()
+  })
+
+  it('offers it too when a removal is refused for hidden values the page did not show', async () => {
+    const { ApiError } = await import('@healdan/api')
+    const server = propertiesRoutes(invoices(['Docs']))
+    let refused = false
+    const { api } = await openCustom(invoices(['Docs']), {
+      ...server,
+      'DELETE /v1/admin/properties/custom': (request: Sent) => {
+        if (refused) return (server['DELETE /v1/admin/properties/custom'] as (r: Sent) => unknown)(request)
+        refused = true
+        // Since the page was read, a document of a Class it applies to was given another
+        Object.assign(server.page().custom[0]!, { held: true, heldByClass: { Agreements: 1 } })
+        return new ApiError(409, 'in-use', 'Held.', { code: 'in-use', documents: 1, folders: 0, searchFolders: 0, inTrash: 0 })
+      },
+    })
+    const dialog = await edit()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property…' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Remove Invoice No?' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    expect(await within(question).findByText("1 of them is hidden, on a document or folder this property doesn't apply to.")).toBeTruthy()
+    await userEvent.click(within(question).getByRole('button', { name: 'Clear Hidden Values…' }))
+    const clear = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
+    await userEvent.click(within(clear).getByRole('button', { name: 'Clear Values' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
+    expect(within(question).queryByRole('button', { name: 'Clear Hidden Values…' })).toBeNull()
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Remove Invoice No?' })).toBeNull())
+    expect(api.callsTo('DELETE /v1/admin/properties/custom')).toHaveLength(2)
+  })
+
+  it("clears one choice's hidden values", async () => {
+    const page = propertiesPage()
+    Object.assign(page.custom[1]!, {
+      classes: ['Docs'],
+      heldByClass: { Correspondence: 6 },
+      choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 0, 4), propertiesChoice('Litigation', 0, 2)],
+    })
+    const { api } = await openCustom(structuredClone(page))
+    const dialog = await edit('Privilege')
+    const choices = within(dialog).getByRole('group', { name: 'Choices' })
+    expect(within(choices).getByText("4 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
+    const clears = within(choices).getAllByRole('button', { name: 'Clear Hidden Values…' })
+    expect(clears).toHaveLength(2)
+    await userEvent.click(clears[0]!)
+    const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
+    expect(question.textContent).toContain('This removes Privilege from 4 documents and folders')
+    await userEvent.click(within(question).getByRole('button', { name: 'Clear Values' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
+    expect(sentTo(api, 'DELETE /v1/admin/properties/custom/hidden')).toEqual([{ query: { name: 'privilege', choice: 'Legal Advice' }, body: undefined }])
+    // Nothing holds it now, so it can be removed
+    expect(within(choices).getByRole('button', { name: 'Remove Legal Advice' })).toBeTruthy()
+    expect(within(choices).getAllByRole('button', { name: 'Clear Hidden Values…' })).toHaveLength(1)
   })
 })

@@ -12,7 +12,7 @@ type Field = S['ProfileField']
 export type FieldsPage = PageOf<S['ProfileField']> & { classWhenBlank: string }
 
 /** §5.4's client rule: a field is shown when it has no classes, or they hold the form's Class. */
-export const appliesTo = (field: Field, docClass: string): boolean => !field.classes || field.classes.includes(docClass)
+export const appliesTo = (field: { classes?: string[] | null }, docClass: string): boolean => !field.classes || field.classes.includes(docClass)
 
 /** The Class a form is of: the Class field's draft, or classWhenBlank while that is blank. */
 export const formClass = (classDraft: string, classWhenBlank: string): string => (classDraft.trim() === '' ? classWhenBlank : classDraft)

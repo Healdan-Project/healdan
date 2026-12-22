@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { apiPath, type adminComponents } from '@healdan/api'
-import { ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
+import { appliesTo, ErrorPanel, fieldErrors, useApi } from '@healdan/shell'
 import { Button, DatePicker, formatDay, SelectField, TextField, toast } from '@healdan/ui'
 import { PersonPicker } from '../pickers/PersonPicker'
 import { t } from '../strings'
@@ -79,8 +79,9 @@ function numberOk(property: Property, draft: string): boolean {
 
 /**
  * The values a folder sets for what's filed below it (spec 8.4): each property that passes down from folders, such as
- * a Class, with where its value comes from when the folder sets none. A Subclass is offered only within its Class.
- * Save sends the whole set, as the route takes it: a property set here is the folder's own, one Not Set Here inherits,
+ * a Class, with where its value comes from when the folder sets none. A Subclass is offered only within its Class, and
+ * a property only where it applies to the folder's Class.
+ * Save sends the whole set of those, as the route takes it: a property set here is the folder's own, one Not Set Here inherits,
  * and one left alone goes back as the server gave it.
  */
 export function PropertiesPanel({ node, root, kind }: PropertiesPanelProps) {
@@ -125,6 +126,11 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
   // The Class a Subclass is offered within: the one set here, or else the one the folder inherits
   const classProperty = properties.find((property) => property.name === CLASS)
   const chosenClass = shown[CLASS] !== '' ? shown[CLASS] : classProperty && classProperty.source !== 'local' && typeof classProperty.value === 'string' ? classProperty.value : undefined
+  // Only the properties of that Class are drawn and sent; the others stay as they are. Where the folder stops setting a
+  // Class, what it will inherit isn't known yet, so the stored Class's stay: left out, one the inherited Class has would
+  // be taken off the folder, and one it hasn't is dropped by the server, sent unchanged.
+  const ruleClass = chosenClass ?? (typeof classProperty?.value === 'string' ? classProperty.value : '')
+  const applying = properties.filter((property) => appliesTo(property, ruleClass))
 
   const fields = fieldErrors(failure)
   const errorOf = (property: Property): string | undefined => {
@@ -132,8 +138,8 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
     if (isNumeric(property) && text.trim() !== '' && !numberOk(property, text)) return t('fields.type')
     return fields.get(property.name) ?? fields.get(`values.${property.name}`)
   }
-  const invalid = properties.some((property) => isNumeric(property) && (shown[property.name] ?? '').trim() !== '' && !numberOk(property, shown[property.name]!))
-  const refusal = failure !== undefined && !properties.some((property) => fields.has(property.name) || fields.has(`values.${property.name}`)) ? refusalFor(failure) : undefined
+  const invalid = applying.some((property) => isNumeric(property) && (shown[property.name] ?? '').trim() !== '' && !numberOk(property, shown[property.name]!))
+  const refusal = failure !== undefined && !applying.some((property) => fields.has(property.name) || fields.has(`values.${property.name}`)) ? refusalFor(failure) : undefined
 
   function set(name: string, value: string) {
     const next = { ...shown, [name]: value }
@@ -155,7 +161,7 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
     setFailure(undefined)
     try {
       const body: A['FolderPropertiesChange'] = {
-        values: Object.fromEntries(properties.map((property) => [property.name, valueOf(property, shown[property.name] ?? '', initial[property.name] ?? '')])),
+        values: Object.fromEntries(applying.map((property) => [property.name, valueOf(property, shown[property.name] ?? '', initial[property.name] ?? '')])),
       }
       const answer = await api.send<A['FolderProperties']>('PUT', apiPath`/v1/admin/folders/${node.id}/properties`, body)
       // A read still on its way began before the save, so it's called off rather than land after it
@@ -226,7 +232,7 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
     >
       {/* Held while the save is on its way, so nothing changed meanwhile is dropped under its Saved */}
       <fieldset ref={held} disabled={busy} className={styles.hold}>
-        {properties.map((property) => {
+        {applying.map((property) => {
           const source = sourceOf(property)
           return (
             <div key={property.name} className={styles.field}>

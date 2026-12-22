@@ -2090,6 +2090,7 @@ export const adminEnUS = {
   'admin.settings.properties.custom.kind': 'Kind',
   'admin.settings.properties.custom.choices': 'Choices',
   'admin.settings.properties.custom.documents': 'Documents With a Value',
+  'admin.settings.properties.custom.appliesTo': 'Applies To',
   'admin.settings.properties.custom.none': 'The firm has added no properties yet.',
   'admin.settings.properties.custom.noChoices': '—',
   'admin.settings.properties.edit': 'Edit…',
@@ -2118,6 +2119,16 @@ export const adminEnUS = {
   'admin.settings.properties.property.save': 'Save',
   'admin.settings.properties.property.saving': "Saving. A renamed choice's documents follow, which can take a few seconds.",
   'admin.settings.properties.property.remove': 'Remove Property…',
+  // Applies To, and the values hidden from the Classes it leaves out
+  'admin.settings.properties.property.appliesTo': 'Applies To',
+  'admin.settings.properties.property.everyClass': 'Every Class',
+  'admin.settings.properties.property.onlyThese': 'Only These Classes',
+  'admin.settings.properties.property.noClass': 'No Class',
+  'admin.settings.properties.property.noClassHint': 'Tick a Class, or Every Class, to show this property again.',
+  'admin.settings.properties.property.pickAClass': 'Tick at least one Class.',
+  'admin.settings.properties.property.clearHidden': 'Clear Hidden Values…',
+  'admin.settings.properties.property.clearHidden.title': 'Clear Hidden Values',
+  'admin.settings.properties.property.clearHidden.confirm': 'Clear Values',
   'admin.settings.properties.removeProperty.title': 'Remove {name}?',
   'admin.settings.properties.removeProperty.what': 'No document or folder holds a value of it, so nothing else changes. Its choices go with it.',
   // Built In
@@ -2492,6 +2503,18 @@ export const adminPlurals = {
   'admin.signIn.count': { one: '{n} Provider', other: '{n} Providers' },
   // Settings > Properties: what a rename carries, and what holds a word a removal met
   'admin.settings.properties.follow': { one: 'The document that holds it follows the new name, and is indexed again.', other: 'The {n} documents that hold it follow the new name, and are indexed again.' },
+  'admin.settings.properties.property.unticking': {
+    one: '{n} document or folder of the Classes you unticked has a value. The value stays, hidden.',
+    other: '{n} documents and folders of the Classes you unticked have a value. The values stay, hidden.',
+  },
+  'admin.settings.properties.property.hiddenHolders': {
+    one: "{n} of them is hidden, on a document or folder this property doesn't apply to.",
+    other: "{n} of them are hidden, on documents and folders this property doesn't apply to.",
+  },
+  'admin.settings.properties.property.clearHidden.body': {
+    one: "This removes {label} from {n} document or folder it doesn't apply to. A folder that was passing the value down stops doing so. It can't be undone.",
+    other: "This removes {label} from {n} documents and folders it doesn't apply to. A folder that was passing the value down stops doing so. It can't be undone.",
+  },
   'admin.settings.properties.holders.documents': { one: '{n} document', other: '{n} documents' },
   'admin.settings.properties.holders.folders': { one: '{n} folder', other: '{n} folders' },
   'admin.settings.properties.holders.searchFolders': { one: '{n} search folder', other: '{n} search folders' },
