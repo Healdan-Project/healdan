@@ -550,8 +550,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
       the change: a property's Classes, a Class's rename and removal, a property's removal.
     - **Clear Hidden Values** is `CustomProperties.clearHidden` over `WordRows`, whose one query of what can be cleared
       also gives the page its `hiddenClearable`. It deletes an object's own hidden values, with their `hd_local_value`
-      marks, but for a folder's that still shows below, and `Propagation.inheritAgain` gives what's below the next
-      folder's value, or none.
+      marks, but for a folder's that still shows below, and the copies below go in the same statement. Where a folder
+      above still has a value, `Propagation.inheritAgain` gives it to what was cleared and what's below.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.

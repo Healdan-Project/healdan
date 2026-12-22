@@ -284,7 +284,8 @@ As the accepted mockup:
 - **Removing** a property or a choice that hidden values hold: the property's dialog, and a refusal, say how many are
   hidden and, while `hiddenClearable` is above 0, offer **Clear Hidden Values…** (for a choice, that choice's only),
   which asks first, naming that count and that it can't be undone, then lets the removal be tried again. With nothing to
-  clear they say why: each still gets its value from a folder above, or passes it to something that shows it. It waits
+  clear they say why: each still gets its value from a folder above, passes it to something that shows it, or is in the
+  Trash. It waits
   while Applies To has changes not saved.
 - **List Columns tab.** More Columns lists the built-in columns, then **Properties of <Class>** with the Class's
   `propertyColumns`; the preview names them by label.

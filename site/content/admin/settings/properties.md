@@ -146,6 +146,9 @@ Clear Hidden Values takes no value anyone can still see:
   included. Change the value where it shows, or tick the folder's Class again to change it on the folder.
 - **Items in the Trash** are cleared too. Shortcuts and earlier versions keep theirs.
 
+A clear makes filing wait, as a rename of a word does. Where many cleared items lie in folders that still have a value
+of their own, it can take a while: do a large one out of hours.
+
 When nothing can be cleared, there's no button, and the dialog says "They can't be cleared: each still gets its value
 from a folder above it, passes it to something that shows it, or is in the Trash." For a single value, it says the same
 of that one.
