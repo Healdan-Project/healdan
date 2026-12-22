@@ -130,7 +130,7 @@ describe('every document column (spec 4.7)', () => {
   })
 
   it("draws a folder's properties among the built-in columns, sorted by the server, and none it isn't given", () => {
-    const properties = [propertyColumn({ id: 'p.invoiceno', label: 'Invoice No', type: 'string' })]
+    const properties = [propertyColumn({ id: 'p.invoiceno', label: 'Invoice No', type: 'string', list: false })]
     const columns = columnsFor('folder', ['title', 'p.invoiceno', 'p.gone', 'edited'], true, properties)
     expect(columns.map((one) => [one.id, one.allowsSorting])).toEqual([['title', true], ['p.invoiceno', true], ['edited', true]])
     expect(columnsFor('folder', ['title', 'p.invoiceno'], true).map((one) => one.id)).toEqual(['title'])

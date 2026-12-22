@@ -5,7 +5,8 @@ import { createRootRoute, createRoute, createRouter, type RouterHistory } from '
 import { parseSearch, RouteError, stringifySearch } from '@healdan/shell'
 import { APP_BASE } from './addresses'
 import { Frame } from './frame/Frame'
-import { filterSearch, multiFilters, type Filters } from './filters/useFilters'
+import { propertySearch } from './filters/propertyFilters'
+import { filterSearch, multiFilters, type BuiltInFilters } from './filters/useFilters'
 import { idFrom } from './queries'
 import { ClientView } from './views/ClientView'
 import { DocResult } from './views/DocResult'
@@ -67,14 +68,15 @@ const checkedOutRoute = createRoute({
 })
 
 // A folder keeps its sort in the address, as Back and a pasted link should show it the same way. A property's is kept by its
-// form alone, as only the folder's answer says which it offers.
+// form alone, as only the folder's answer says which it offers, and so are the filters by property.
 const foldersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'folders/$id',
-  validateSearch: (search: Record<string, unknown>): { sort?: FolderSort; order?: ListingOrder } & Partial<Filters> => ({
+  validateSearch: (search: Record<string, unknown>): { sort?: FolderSort; order?: ListingOrder } & Partial<BuiltInFilters> & ReturnType<typeof propertySearch> => ({
     sort: isSortColumn(search.sort) || isPropertySort(search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
     ...filterSearch(search),
+    ...propertySearch(search),
   }),
   component: function FolderRoute() {
     const { id } = foldersRoute.useParams()
@@ -100,7 +102,7 @@ const clientRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',
-  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<Filters> => ({
+  validateSearch: (search: Record<string, unknown>): { scope?: string; q?: string; sort?: SortColumn; order?: ListingOrder } & Partial<BuiltInFilters> => ({
     scope: text(search.scope),
     q: text(search.q),
     // Only a sort the scope's search takes (list columns spec 5.2): a document's in the Matters scope is none, as an unknown one is

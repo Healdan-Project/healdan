@@ -8,12 +8,12 @@ import { document, folder } from '../test/fakeApi'
 import { rowOf, type ListRow } from './listColumns'
 import { isPropertySort, propertyColumn, type PropertyColumn } from './propertyColumns'
 
-const invoiceNo: PropertyColumn = { id: 'p.invoiceno', label: 'Invoice No', type: 'string' }
-const amount: PropertyColumn = { id: 'p.amount', label: 'Amount', type: 'decimal' }
-const copies: PropertyColumn = { id: 'p.copies', label: 'Copies', type: 'integer' }
-const paid: PropertyColumn = { id: 'p.paid', label: 'Paid', type: 'boolean' }
-const due: PropertyColumn = { id: 'p.due', label: 'Due', type: 'date' }
-const approver: PropertyColumn = { id: 'p.approver', label: 'Approver', type: 'user' }
+const invoiceNo: PropertyColumn = { id: 'p.invoiceno', label: 'Invoice No', type: 'string', list: false }
+const amount: PropertyColumn = { id: 'p.amount', label: 'Amount', type: 'decimal', list: false }
+const copies: PropertyColumn = { id: 'p.copies', label: 'Copies', type: 'integer', list: false }
+const paid: PropertyColumn = { id: 'p.paid', label: 'Paid', type: 'boolean', list: false }
+const due: PropertyColumn = { id: 'p.due', label: 'Due', type: 'date', list: false }
+const approver: PropertyColumn = { id: 'p.approver', label: 'Approver', type: 'user', list: false }
 const every = [invoiceNo, amount, copies, paid, due, approver]
 
 const cellOf = (column: PropertyColumn, row: ListRow) => render(<div>{propertyColumn(column).cell(row)}</div>).container.firstElementChild!
@@ -81,7 +81,7 @@ describe('propertyColumn', () => {
       expect(cellOf(column, rowOf(document())).textContent, column.id).toBe('')
     }
     // A property named as something every object has is no value either
-    expect(cellOf({ id: 'p.constructor', label: 'Constructor', type: 'string' }, invoice).textContent).toBe('')
+    expect(cellOf({ id: 'p.constructor', label: 'Constructor', type: 'string', list: false }, invoice).textContent).toBe('')
   })
 })
 

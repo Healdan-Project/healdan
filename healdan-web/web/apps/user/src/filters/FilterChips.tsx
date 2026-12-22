@@ -32,7 +32,7 @@ function dateText(filters: Filters): string {
 /** A chip for each filter in use, above the list, so a filter that hides documents is never out of sight. */
 export function FilterChips({ filters, authors, clients, matters, onRemove, onClear, onEmpty }: FilterChipsProps) {
   const buttons = useRef(new Map<FilterKind, HTMLButtonElement>())
-  if (activeCount(filters) === 0) return null
+  if (activeCount(filters, []) === 0) return null
   const chips: { kind: FilterKind; name: string; text: string }[] = []
   if (filters.edited || filters.from || filters.to) chips.push({ kind: 'edited', name: t('filters.editDate'), text: dateText(filters) })
   if (filters.type.length) chips.push({ kind: 'type', name: t('filters.type'), text: formatList(filters.type.map(typeLabel)) })

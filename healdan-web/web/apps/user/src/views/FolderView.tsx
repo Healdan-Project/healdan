@@ -10,6 +10,7 @@ import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
 import { useFacets, useUnfilteredDocuments } from '../filters/useFacets'
+import type { PropertyColumn } from '../filters/propertyFilters'
 import { useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
 import { ErrorPanel } from '../frame/ErrorPanel'
@@ -43,6 +44,9 @@ import { useRowSelection } from './useRowSelection'
 import { childKey, isSortColumn, useListing, type FolderSort, type ListingOrder } from './useListing'
 import styles from './views.module.css'
 
+// One array for every render, so what is made from it is made once
+const NO_PROPERTIES: PropertyColumn[] = []
+
 export interface FolderViewProps {
   folderId: number
   sort?: FolderSort
@@ -56,15 +60,16 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const view = folder.data
   const store = view?.kind === 'store'
   const asked = sort && { column: sort, direction: addressDirection(sort, order) }
-  // The folder and its list are asked for at once: the list doesn't wait for the folder.
-  const { filters, active, change, remove, clear } = useFilters()
-  const listing = useListing({ folderId, sort: asked, filters, enabled: !store, searchFolder: view?.kind === 'searchFolder' })
+  // The folder and its list are asked for at once: the list doesn't wait for the folder. But while the address holds a filter
+  // by a property, everything that takes the filters waits (`waiting`), as only the folder says which it offers.
+  const { filters, active, waiting, change, remove, clear } = useFilters(view && (view.propertyColumns ?? NO_PROPERTIES))
+  const listing = useListing({ folderId, sort: asked, filters, enabled: !store && !waiting, searchFolder: view?.kind === 'searchFolder' })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
   const filtersOpen = region.show === 'filters'
   // The options' counts only while the panel shows them; "of 7" only while a filter leaves some out
-  const facets = useFacets({ folderId, filters, enabled: filtersOpen && !store })
-  const unfiltered = useUnfilteredDocuments({ folderId, enabled: active > 0 && !store })
+  const facets = useFacets({ folderId, filters, openProperties: [], enabled: filtersOpen && !store && !waiting })
+  const unfiltered = useUnfilteredDocuments({ folderId, enabled: active > 0 && !store && !waiting })
   const navigate = useNavigate()
   const headingId = useId()
   const { selected, selection, change: changeSelection } = useRowSelection(listing.rows)

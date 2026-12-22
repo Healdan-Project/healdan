@@ -103,8 +103,8 @@ describe('useDocumentListColumns with a Class layout', () => {
 })
 
 describe("useDocumentListColumns with a folder's properties", () => {
-  const INVOICE_NO: PropertyColumn = { id: 'p.invoiceno', label: 'Invoice No', type: 'string' }
-  const DUE: PropertyColumn = { id: 'p.due', label: 'Due', type: 'date' }
+  const INVOICE_NO: PropertyColumn = { id: 'p.invoiceno', label: 'Invoice No', type: 'string', list: false }
+  const DUE: PropertyColumn = { id: 'p.due', label: 'Due', type: 'date', list: false }
   const properties = [INVOICE_NO, DUE]
 
   it("offers the folder's properties after the built-in columns", () => {
