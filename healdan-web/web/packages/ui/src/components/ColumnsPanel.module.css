@@ -63,6 +63,15 @@
   text-transform: uppercase;
 }
 
+/* A group's name, above its first column in More Columns: quieter than the section's own heading */
+.group {
+  margin: var(--hd-space-2) 0 var(--hd-space-1);
+  padding: 0 var(--hd-space-2);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+  font-weight: var(--hd-weight-bold);
+}
+
 /* The rows touch, so a drag over the list is always over a row, and the focus is drawn inside a row */
 .rows {
   display: flex;

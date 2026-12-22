@@ -5,6 +5,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { keepLayout, readLayout } from './columnLayouts'
+import type { PropertyColumn } from './propertyColumns'
 import { classLayout, useDocumentListColumns } from './useListColumns'
 
 beforeEach(() => window.localStorage.clear())
@@ -12,6 +13,8 @@ beforeEach(() => window.localStorage.clear())
 const ids = (columns: { id: string }[]) => columns.map(({ id }) => id)
 /** The Columns panel's line under its title */
 const forLabelOf = (panel: ReactNode) => (panel as ReactElement<{ forLabel: string }>).props.forLabel
+/** Every column the Columns panel offers, with its heading's name and its group's */
+const offeredBy = (panel: ReactNode) => (panel as ReactElement<{ offered: { id: string; name: string; group?: string }[] }>).props.offered
 
 describe('classLayout', () => {
   it('is none without a Class or its columns', () => {
@@ -96,5 +99,57 @@ describe('useDocumentListColumns with a Class layout', () => {
     act(() => result.current.choice.onHide('docNumber'))
     expect(JSON.parse(window.localStorage.getItem('healdan.columns.beside')!).shown).toEqual(['title', 'edited'])
     expect(window.localStorage.getItem('healdan.columns.folder.class.Email')).toBeNull()
+  })
+})
+
+describe("useDocumentListColumns with a folder's properties", () => {
+  const INVOICE_NO: PropertyColumn = { id: 'p.invoiceno', label: 'Invoice No', type: 'string' }
+  const DUE: PropertyColumn = { id: 'p.due', label: 'Due', type: 'date' }
+  const properties = [INVOICE_NO, DUE]
+
+  it("offers the folder's properties after the built-in columns", () => {
+    const { result } = renderHook(() => useDocumentListColumns('folder', { beside: false, serverSorted: true, properties }))
+    // Offered, not shown until chosen
+    expect(ids(result.current.columns)).toEqual(['title', 'docNumber', 'version', 'author', 'edited'])
+    const offered = offeredBy(result.current.choice.panel)
+    expect(offered.slice(-3)).toEqual([
+      { id: 'sent', name: 'Sent' },
+      { id: 'p.invoiceno', name: 'Invoice No', group: 'Properties' },
+      { id: 'p.due', name: 'Due', group: 'Properties' },
+    ])
+    expect(offered.filter((one) => one.group !== undefined)).toHaveLength(2)
+    act(() => (result.current.choice.panel as ReactElement<{ onShow: (id: string) => void }>).props.onShow('p.due'))
+    expect(result.current.columns.at(-1)).toMatchObject({ id: 'p.due', name: 'Due', allowsSorting: true, newestFirst: true })
+  })
+
+  it('beside the reading pane offers them too', () => {
+    const { result } = renderHook(() => useDocumentListColumns('folder', { beside: true, serverSorted: true, properties }))
+    expect(offeredBy(result.current.choice.panel).at(-1)).toEqual({ id: 'p.due', name: 'Due', group: 'Properties' })
+  })
+
+  it("a Class's layout with a property column", () => {
+    const own = classLayout({ docClass: 'Invoices', columns: ['title', 'p.invoiceno', 'p.gone', 'edited'] }, properties)
+    expect(own).toEqual({ name: 'class.Invoices', defaults: ['title', 'p.invoiceno', 'edited'] })
+    const { result } = renderHook(() => useDocumentListColumns('folder', { beside: false, serverSorted: true, own, properties }))
+    expect(ids(result.current.columns)).toEqual(['title', 'p.invoiceno', 'edited'])
+    // One the folder doesn't offer is dropped, so a layout of nothing else is none
+    expect(classLayout({ docClass: 'Invoices', columns: ['p.gone'] }, properties)).toBeUndefined()
+    expect(classLayout({ docClass: 'Invoices', columns: ['p.invoiceno'] })).toBeUndefined()
+  })
+
+  it("a stored property column the folder doesn't offer is skipped and kept", () => {
+    keepLayout('folder', { shown: ['title', 'p.gone', 'p.invoiceno', 'author'], widths: { 'p.gone': 90 } })
+    const { result } = renderHook(() => useDocumentListColumns('folder', { beside: false, serverSorted: true, properties }))
+    expect(ids(result.current.columns)).toEqual(['title', 'p.invoiceno', 'author'])
+    act(() => result.current.choice.onHide('author'))
+    expect(readLayout('folder')).toEqual({ shown: ['title', 'p.gone', 'p.invoiceno'], widths: { 'p.gone': 90 } })
+  })
+
+  it('draws the same columns again while the properties are the same', () => {
+    const { result, rerender } = renderHook(() => useDocumentListColumns('folder', { beside: false, serverSorted: true, properties }))
+    const { columns, choice } = result.current
+    rerender()
+    expect(result.current.columns).toBe(columns)
+    expect(result.current.choice).toBe(choice)
   })
 })

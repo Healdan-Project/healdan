@@ -77,6 +77,30 @@ describe('ColumnsChooser', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it('names a group in More Columns', async () => {
+    const grouped = [...offered, { id: 'p.invoiceno', name: 'Invoice No', group: 'Properties' }, { id: 'p.amount', name: 'Amount', group: 'Properties' }]
+    const calls = { onShow: vi.fn(), onHide: vi.fn(), onMove: vi.fn() }
+    const { rerender } = render(<ColumnsChooser offered={grouped} shown={['title', 'version']} {...calls} />)
+    const more = screen.getByRole('group', { name: 'More Columns' })
+    const names = (within_: HTMLElement) => within(within_).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
+    expect(names(more)).toEqual(['Doc #', 'Author', 'Invoice No', 'Amount'])
+    // One heading, above the group's first column
+    expect(within(more).getAllByText('Properties')).toHaveLength(1)
+    const group = within(more).getByRole('group', { name: 'Properties' })
+    expect(names(group)).toEqual(['Invoice No', 'Amount'])
+    expect(group.firstElementChild?.textContent).toBe('Properties')
+    // The keys move through the groups as through one list, and a tick shows a column
+    act(() => screen.getByRole('checkbox', { name: 'Author' }).focus())
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Invoice No' }))
+    await userEvent.keyboard(' ')
+    expect(calls.onShow).toHaveBeenCalledWith('p.invoiceno')
+    // A shown column is under Shown alone, and a group with none left has no heading
+    rerender(<ColumnsChooser offered={grouped} shown={['title', 'p.invoiceno', 'p.amount']} {...calls} />)
+    expect(names(screen.getByRole('group', { name: 'Shown' }))).toEqual(['Title', 'Invoice No', 'Amount'])
+    expect(screen.queryByText('Properties')).toBeNull()
+  })
+
   it('draws no title, For line or Reset of its own', () => {
     draw()
     expect(screen.queryByRole('heading')).toBeNull()

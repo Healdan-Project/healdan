@@ -313,6 +313,59 @@ describe('FolderView', () => {
     })
   })
 
+  describe("the folder's properties", () => {
+    const invoices = {
+      ...correspondence,
+      propertyColumns: [
+        { id: 'p.invoiceno', label: 'Invoice No', type: 'string' },
+        { id: 'p.due', label: 'Due', type: 'date' },
+      ] satisfies S['PropertyColumn'][],
+    }
+    const billed = document({ docNumber: 10388, name: 'Invoice.pdf', properties: { invoiceno: 'INV-0042', due: '2026-03-04T00:00:00Z' } })
+    const invoiceRoutes = () => routes({ 'GET /v1/folders/7': invoices, 'GET /v1/folders/7/children': children([drafts, billed]) })
+
+    it('are offered under Properties and shown as cells', async () => {
+      await renderApp('/folders/7', invoiceRoutes())
+      await findRow(/Drafts/)
+      const grid = list()
+      await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Columns' })
+      const group = within(dialog).getByRole('group', { name: 'Properties' })
+      expect(within(group).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(['Invoice No', 'Due'])
+      await userEvent.click(within(group).getByRole('checkbox', { name: 'Invoice No' }))
+      await waitFor(() => expect(headerNames(grid).at(-1)).toBe('Invoice No'))
+      const last = within(grid).getAllByRole('row', { hidden: true }).slice(1).map((row) => within(row).getAllByRole('gridcell', { hidden: true }).at(-1)!.textContent)
+      expect(last).toEqual(['', 'INV-0042'])
+    })
+
+    it('sorts by a property', async () => {
+      window.localStorage.setItem('healdan.columns.folder', JSON.stringify({ v: 1, shown: ['title', 'p.invoiceno', 'p.due'], widths: {} }))
+      const { api, router } = await renderApp('/folders/7', invoiceRoutes())
+      await findRow(/Drafts/)
+      fireEvent.click(header('Invoice No'))
+      await waitFor(() => expect(router.history.location.search).toBe('?sort=p.invoiceno&order=asc'))
+      await waitFor(() => expect(api.callsTo('GET /v1/folders/7/children').at(-1)?.query).toEqual({ sort: 'p.invoiceno', order: 'asc', zone, offset: 0, limit: 100 }))
+      await waitFor(() => expect(header('Invoice No').getAttribute('aria-sort')).toBe('ascending'))
+      // A date newest first, as the built-in ones
+      fireEvent.click(header('Due'))
+      await waitFor(() => expect(router.history.location.search).toBe('?sort=p.due&order=desc'))
+    })
+
+    it("a property sort in the address the folder doesn't offer draws the list unsorted", async () => {
+      const { api } = await renderApp('/folders/7?sort=p.gone&order=desc', invoiceRoutes())
+      await findRow(/Drafts/)
+      // The server answers its usual order for it, and no heading says otherwise
+      expect(api.callsTo('GET /v1/folders/7/children').map((call) => call.query)).toEqual([{ sort: 'p.gone', order: 'desc', zone, offset: 0, limit: 100 }])
+      expect(within(list()).getAllByRole('columnheader').map((one) => one.getAttribute('aria-sort'))).toEqual(Array(5).fill('none'))
+    })
+
+    it('a sort in the address that is neither a column nor a property id is none', async () => {
+      const { api } = await renderApp('/folders/7?sort=p.Not-One', invoiceRoutes())
+      await findRow(/Drafts/)
+      expect(api.callsTo('GET /v1/folders/7/children')[0]?.query).toEqual({ zone, offset: 0, limit: 100 })
+    })
+  })
+
   it('keeps a sort by Matter from the address', async () => {
     const { api } = await renderApp('/folders/7?sort=matter&order=desc', routes())
     await findRow(/Drafts/)

@@ -11,8 +11,11 @@ import styles from './ColumnsPanel.module.css'
 export interface ColumnsPanelProps {
   /** "For Recent Documents" */
   forLabel: string
-  /** Every column the list offers, in spec §4.7's order */
-  offered: { id: string; name: string }[]
+  /**
+   * Every column the list offers, in spec §4.7's order. Those of a `group`, which follow each other, stand under its name in
+   * More Columns.
+   */
+  offered: { id: string; name: string; group?: string }[]
   /** The shown columns' ids, in their order: Title's first, then only ids `offered` has (any other isn't drawn) */
   shown: string[]
   onShow: (id: string) => void

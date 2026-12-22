@@ -7,15 +7,15 @@ import adminSchema from '../../../api/src/admin-schema.d.ts?raw'
 import schema from '../../../api/src/schema.d.ts?raw'
 import { FOLDER_COLUMN_IDS, folderColumnNames, STANDARD_FOLDER_COLUMNS } from './folderColumns'
 
-/** The members of the `ListColumn` union in a generated schema file, in its order */
+/** The members of the `BuiltInListColumn` union in a generated schema file, in its order */
 function members(text: string): string[] {
-  const line = text.split('\n').find((one) => /^\s*ListColumn: "/.test(one))
-  if (!line) throw new Error('No ListColumn')
+  const line = text.split('\n').find((one) => /^\s*BuiltInListColumn: "/.test(one))
+  if (!line) throw new Error('No BuiltInListColumn')
   return [...line.matchAll(/"(\w+)"/g)].map((match) => match[1]!)
 }
 
 describe('the folder list columns', () => {
-  it('are the ListColumn members of both generated schemas', () => {
+  it('are the BuiltInListColumn members of both generated schemas', () => {
     expect([...FOLDER_COLUMN_IDS]).toEqual(members(schema))
     expect([...FOLDER_COLUMN_IDS]).toEqual(members(adminSchema))
   })

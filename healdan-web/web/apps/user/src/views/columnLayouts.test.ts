@@ -60,6 +60,12 @@ describe('the columns shown', () => {
     expect(shownIds('beside', ['title', 'docNumber', 'edited'], { shown: ['title', 'lastUsed', 'edited'], widths: {} })).toEqual(['title', 'edited'])
   })
 
+  it('under the folder key a property column shows only where the folder offers it', () => {
+    const layout = { shown: ['title', 'p.invoiceno', 'author'], widths: {} }
+    expect(shownIds('folder', [...OFFERED, 'p.invoiceno'], layout)).toEqual(['title', 'p.invoiceno', 'author'])
+    expect(shownIds('folder', OFFERED, layout)).toEqual(['title', 'author'])
+  })
+
   it('lists that are not of documents show what is offered and keep no shown', () => {
     expect(shownIds('matters', ['a', 'b'], { shown: ['b'], widths: {} })).toEqual(['a', 'b'])
   })
