@@ -417,7 +417,7 @@ An older server gives no `classWhenBlank`, and every field is then in the form. 
 property, and a value typed into one that doesn't apply is refused by the server. `FormModelTests` cover it.
 
 A yes-or-no for every Class is a tick box. One limited to some Classes (`FormField.IsYesNoList`) is a list of Yes and
-No, as options are: a value the server kept hidden can't show on a tick box, which also can't say there's none. No value
+No, as options are: a tick box can neither show that there's no value nor set No over a hidden Yes. No value
 is the list's empty choice, which sends null; a required one has no empty choice, and nothing is chosen until Yes or No.
 
 ### The Helper's Pages

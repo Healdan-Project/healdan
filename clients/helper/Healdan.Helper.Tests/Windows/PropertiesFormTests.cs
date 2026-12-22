@@ -119,6 +119,29 @@ public sealed class PropertiesFormTests
     });
 
     [MacFact]
+    public void ARequiredYesOrNoListOffersNoEmptyChoice() => Headless.Run(() =>
+    {
+        const string required = """
+            {"items":[
+              {"name":"paid","label":"Paid","type":"boolean","required":true,"editable":true,"value":null,"source":null,"inheritedFrom":null,"classes":["Invoice"],"options":null}
+            ],"offset":0,"limit":10,"total":1,"classWhenBlank":"Invoice"}
+            """;
+        var model = new FormModel(JsonDocument.Parse(required).RootElement.Clone());
+        var form = new PropertiesForm(model, new HealdanApi(new Uri("https://healdan.test")));
+        var window = new Window { Content = form.View };
+        window.Show();
+
+        var list = window.GetVisualDescendants().OfType<ComboBox>().Single();
+        Assert.Equal(2, list.Items.Count);
+        Assert.Null(list.SelectedItem);
+
+        list.SelectedItem = list.Items[1];
+        Assert.Equal("""{"paid":false}""", model.Values().ToJsonString());
+        window.Close();
+        return true;
+    });
+
+    [MacFact]
     public void ADatePropertyIsWrittenInTheRegionsOrder()
     {
         Assert.Equal("MMM d, yyyy", PickerFormat("en-US"));
