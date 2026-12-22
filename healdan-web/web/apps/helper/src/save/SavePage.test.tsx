@@ -531,6 +531,17 @@ describe('Save to Healdan', () => {
     expect(screen.getByRole('searchbox', { name: 'Search' }).getAttribute('placeholder')).toBe('Search clients')
   })
 
+  it("on the Save page, a client opens at its own matters, where nothing can be filed until a matter's folder is chosen", async () => {
+    draw()
+    await screen.findByRole('heading', { level: 1, name: 'Recent Folders' })
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Navigation' })).getByRole('button', { name: 'Clients' }))
+    fireEvent.doubleClick(await row(/Smoke Client/))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Smoke Client' })).toBeTruthy()
+    expect(within(foot()).getByText('Choose a folder to file the document in.')).toBeTruthy()
+    fireEvent.doubleClick(await row(/1\.1 – Smoke Matter/))
+    expect(await screen.findByRole('heading', { level: 1, name: '1.1 – Smoke Matter' })).toBeTruthy()
+  })
+
   it('on the Save page, Enter in Name presses Save when it is on, and does nothing when it is off', async () => {
     const { send } = draw()
     await selectDrafts()

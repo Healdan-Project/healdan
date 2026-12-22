@@ -7,7 +7,7 @@ import type { components } from '@healdan/api'
 import { createQueryClient, createSignedOut, MessagesProvider, ServicesProvider } from '@healdan/shell'
 import { describe, expect, it } from 'vitest'
 import { problemLookup } from '../strings'
-import { documents, drafts, fakeApi, letter, me, page, type Routes } from '../test/fakeApi'
+import { client, documents, drafts, fakeApi, letter, me, page, problem, smokeMatter, type Routes } from '../test/fakeApi'
 import { Contents, type ContentsProps } from './Contents'
 import { useBrowse, type Shown } from './useBrowse'
 import browseCss from './browse.module.css?raw'
@@ -153,6 +153,32 @@ describe("The middle's list", () => {
     draw(OPEN, { kind: 'recent', of: 'documents' })
     expect(await screen.findByRole('heading', { level: 1, name: 'Recent Documents' })).toBeTruthy()
     expect(await row(/Letter to Jane Smith/)).toBeTruthy()
+  })
+
+  it("opens a client of Recent Clients at its own matters, under the client's name", async () => {
+    // The Clients search, which also finds clients whose names contain the number, isn't asked
+    draw(OPEN, { kind: 'recent', of: 'clients' }, { 'GET /v1/search': problem(500, 'internal') })
+    fireEvent.doubleClick(await row(/Smoke Client/))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Smoke Client' })).toBeTruthy()
+    expect(screen.getByText('Client 1')).toBeTruthy()
+    const only = await row(/1\.1 – Smoke Matter/)
+    // Not the client on each row too, as the heading says it
+    expect(within(only).queryByText('Smoke Client')).toBeNull()
+    expect(within(await screen.findByRole('grid')).getAllByRole('row')).toHaveLength(2)
+    fireEvent.doubleClick(only)
+    expect(await screen.findByRole('heading', { level: 1, name: '1.1 – Smoke Matter' })).toBeTruthy()
+  })
+
+  it("lists every page of a client's matters", async () => {
+    const all = Array.from({ length: 230 }, (_, at) => ({ ...smokeMatter, id: 1000 + at, number: at + 1, display: `1.${at + 1} – Matter ${at + 1}` }))
+    draw(OPEN, { kind: 'client', number: 1, name: client.name }, {
+      'GET /v1/clients/1/matters': ({ query }: { query?: Record<string, unknown> }) => {
+        const [offset, limit] = [Number(query?.offset), Number(query?.limit)]
+        return { items: all.slice(offset, offset + limit), offset, limit, total: all.length }
+      },
+    })
+    expect(await row(/1\.230 – Matter 230/)).toBeTruthy()
+    expect(within(await screen.findByRole('grid')).getAllByRole('row')).toHaveLength(231)
   })
 
   it('lists the documents checked out to the person, with who holds each', async () => {

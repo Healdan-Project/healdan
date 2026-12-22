@@ -360,8 +360,8 @@ describe('Recent Folders', () => {
 })
 
 describe('Recent Clients', () => {
-  it('lists the clients, and opening one searches that client\'s matters', async () => {
-    const { router } = await renderApp('/recent/clients')
+  it("lists the clients, and opening one goes to that client's own page, not a search", async () => {
+    const { router, api } = await renderApp('/recent/clients')
     expect(await within(main()).findByRole('heading', { level: 1, name: 'Recent Clients' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Search In.*Clients/ })).toBeTruthy()
     const [row] = await rows()
@@ -370,7 +370,12 @@ describe('Recent Clients', () => {
     expect(row!.querySelector('.tabler-icon-building')!.getAttribute('data-kind')).toBe('client')
     fireEvent.keyDown(row!, { key: 'Enter' })
     fireEvent.keyUp(row!, { key: 'Enter' })
-    await waitFor(() => expect(router.history.location.pathname + router.history.location.search).toBe('/app/search?scope=clients&q=1001'))
+    await waitFor(() => expect(router.history.location.pathname + router.history.location.search).toBe('/app/clients/1001'))
+    expect(await within(main()).findByRole('heading', { level: 1, name: 'Saltmarsh Shipping Ltd' })).toBeTruthy()
+    expect(await titles()).toEqual(['1001.1 – Charter Dispute'])
+    expect(api.callsTo('GET /v1/search')).toEqual([])
+    // The box still searches clients, and is empty
+    expect(screen.getByRole('button', { name: /Search In.*Clients/ })).toBeTruthy()
   })
 
   it('Recent Clients starts by Client, A to Z, and sorts by any column', async () => {

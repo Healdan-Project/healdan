@@ -40,6 +40,7 @@ document goes from the left:
 | My Matters | your own list of matters, as in the web page; open one to see its folders |
 | My Favorites | your favourite folders: see [Favourites](#favourites) |
 
+- **Double-click a client** to list its matters, under its name.
 - **Double-click a matter or a folder** to go into it. The trail above the list's heading shows where you are, from
   the client down: `Brightwell Bakeries Ltd › 1002.1 – Commercial Lease`. Click the matter or a folder in it to go back there. The
   arrows at the top go back, forward and up.

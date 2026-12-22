@@ -7,6 +7,7 @@ import { APP_BASE } from './addresses'
 import { Frame } from './frame/Frame'
 import { filterSearch, multiFilters, type Filters } from './filters/useFilters'
 import { idFrom } from './queries'
+import { ClientView } from './views/ClientView'
 import { DocResult } from './views/DocResult'
 import { FolderView } from './views/FolderView'
 import { NotFound } from './views/NotFound'
@@ -83,6 +84,17 @@ const foldersRoute = createRoute({
   },
 })
 
+// A client's own matters, by the client's number, which people know it by
+const clientRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'clients/$number',
+  component: function ClientRoute() {
+    const number = idFrom(clientRoute.useParams().number)
+    if (number === undefined) return <NotFound />
+    return <ClientView key={number} number={number} />
+  },
+})
+
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',
@@ -131,7 +143,7 @@ const trashRoute = createRoute({
   },
 })
 
-const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, searchRoute, docRoute, trashRoute])
+const routeTree = rootRoute.addChildren([indexRoute, recentRoute, checkedOutRoute, foldersRoute, clientRoute, searchRoute, docRoute, trashRoute])
 
 // The app lives under /app (APP_BASE), served by AppServlet. Only the root context is supported in M6. Addresses carry
 // plain strings (@healdan/shell's parseSearch), and a filter can repeat (?type=pdf&type=word), so those come as lists.

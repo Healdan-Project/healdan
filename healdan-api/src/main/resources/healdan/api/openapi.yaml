@@ -1216,6 +1216,50 @@ paths:
                   $ref: '#/components/schemas/RecentClient'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/clients/{number}:
+    get:
+      operationId: getClient
+      summary: A client
+      description: |
+        The client with that number. A client appears only through a matter the
+        caller can read, so one with none and one that doesn't exist are both
+        `404` with the same answer.
+      tags: [Matters]
+      parameters:
+        - $ref: '#/components/parameters/ClientNumber'
+      responses:
+        '200':
+          description: The client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientRef'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/clients/{number}/matters:
+    get:
+      operationId: listClientMatters
+      summary: A client's matters
+      description: |
+        The client's matters that the caller can read, by matter number, with
+        the total. It lists no other client's, where the `clients` scope of
+        `/v1/search` also finds the clients whose names contain the number.
+        `lastChange` is null. A client with no matter the caller can read is
+        `404`, as one that doesn't exist is.
+      tags: [Matters]
+      parameters:
+        - $ref: '#/components/parameters/ClientNumber'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The matters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatterPage'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/search:
     get:
       operationId: search
@@ -3751,6 +3795,15 @@ components:
         type: array
         items:
           type: string
+    ClientNumber:
+      name: number
+      in: path
+      required: true
+      description: The client's number, such as `998`
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
     ClientFilter:
       name: client
       in: query
@@ -4997,7 +5050,7 @@ components:
                     description: The matter as people read it, such as `998.1 - Healdan Demo`, with an en dash
     ClientRef:
       type: object
-      description: A client named in another object
+      description: A client, alone or named in another object
       additionalProperties: false
       required: [id, number, name]
       properties:

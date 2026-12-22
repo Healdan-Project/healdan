@@ -4,7 +4,7 @@
 package com.logicaldoc.healdan.api.model;
 
 /**
- * A client named in another object
+ * A client, alone or named in another object
  *
  * @param id the client's id
  * @param number the client number

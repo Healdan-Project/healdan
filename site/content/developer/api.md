@@ -396,7 +396,7 @@ Lists take `offset` (0 to begin with) and `limit` (50 to begin with, from 1 to 2
 |---|---|
 | The server and you | `GET /server`, `GET /me`, `GET /users?q=` for user fields such as Author |
 | Signing in | `POST /auth/tokens`, `GET /auth/tokens`, `DELETE /auth/tokens/current`, `DELETE /auth/tokens/{id}`; `DELETE /session` for the web session |
-| Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move`, `POST /folders/{id}/copy` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
+| Matters and folders | `GET /matters/{id}`, `/matters/mine`, `/matters/recent`, `GET /clients/recent`, `/clients/{number}`, `/clients/{number}/matters`, `PUT` and `DELETE /me/matters/{folderId}`, `GET /folders/{id}`, `/folders/{id}/children`, `/folders/{id}/contents`, `/folders/recent`, `POST /folders`, `PATCH /folders/{id}` to rename, `POST /folders/{id}/move`, `POST /folders/{id}/copy` and `DELETE /folders/{id}`; `GET /stores` and `/stores/{id}/matters` for administrators only |
 | Finding | `GET /search?scope=&q=&within=`, with filters and `facets`, `GET /suggest?q=` for the search box as someone types, `GET /lookup?q=` for a typed doc #, `GET /documents?legacyDocNumber=` |
 | Filing | `GET /folders/{id}/form`, then `POST /documents` with the file |
 | A document | `GET /documents/{docNumber}`, `/content`, `/preview`, `/versions`, `/thumbnail`, `GET` and `PATCH /properties`, `GET /links` and `DELETE /links/{id}`; `GET /documents/recent`, with `?kind=email` for emails alone; `PATCH /documents/{docNumber}` to rename, `POST /documents/{docNumber}/move`, `POST /documents/{docNumber}/copy` and `DELETE /documents/{docNumber}` |
@@ -771,6 +771,11 @@ removes it, and `204` is the answer when it wasn't there. `GET /matters/mine` li
 `GET /clients/recent` lists the clients of the caller's Recent Matters and My Matters, each once, by name then
 number, as a plain array of `number` and `name`. Healdan has no list of all clients, and a client of a matter the
 caller can no longer read isn't listed.
+
+`GET /clients/{number}` is one client (`id`, `number` and `name`), by the number people know it by, and
+`GET /clients/{number}/matters` its matters that the caller can read, by matter number, paged with `offset` and `limit`
+and with their `total`. Use it to show a client's matters: `GET /search?scope=clients&q=7` also finds the clients whose
+names contain a 7. Both are `404` for a client with no matter the caller can read, as for one that doesn't exist.
 
 ## Check-Outs and Devices
 

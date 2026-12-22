@@ -201,6 +201,7 @@ function defaultRoutes(): Routes {
     'GET /v1/me': me,
     'GET /v1/folders/recent': page([documents]),
     'GET /v1/clients/recent': [{ number: client.number, name: client.name }],
+    'GET /v1/clients/1/matters': page([smokeMatter]),
     'GET /v1/matters/recent': page([smokeMatter]),
     'GET /v1/matters/mine': page([smokeMatter]),
     'GET /v1/me/favorites': page([]),

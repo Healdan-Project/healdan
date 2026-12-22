@@ -1044,6 +1044,9 @@ Save page's items), against a test server with HTTPS that has the pages. The Sav
 - [ ] **The jump.** `#n` and Enter shows that document alone, selected; `#n v2` selects that version in Versions.
 - [ ] **Enter and double-click** on a document open it; on a folder, a matter or a client they go into it. Choosing
   Recent › Clients switches the search to Clients.
+- [ ] **A client's matters.** A client opened under Recent › Clients lists its own matters alone, by number, under a
+  heading with its name and "Client" with its number, even when its number is in another client's name. Back returns to
+  Recent Clients. The Save page does the same.
 - [ ] **Each read-only case.** An older version ("Older version: opens read-only"), a document you may not edit, a PDF
   with CoffeePDF's Healdan switch off (it opens read-only in the default app, with the note) and on (it edits), and a
   file for the default app ("Only office documents can be edited from here: this one opens read-only."). The box is

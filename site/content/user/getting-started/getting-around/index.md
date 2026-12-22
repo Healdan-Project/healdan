@@ -95,7 +95,7 @@ count and **Filters**, the funnel.
 
 ## The List's Columns
 
-Every list has columns you can resize and, with two exceptions below, sort by. The lists of documents also let you
+Every list has columns you can resize and, with three exceptions below, sort by. The lists of documents also let you
 choose which columns show, and in what order.
 
 - **Resize a column** by dragging the right edge of its heading, and double-click the edge to put the column's width
@@ -104,8 +104,9 @@ choose which columns show, and in what order.
 - **Sort** by clicking a heading, or pressing Enter or Space on it, and again for the other way. A date column, such
   as **Edit Date** or **Sent**, sorts newest first at its first click. **Recent Documents**, **Recent Emails** and
   **Recent Folders** start sorted by **Last Used**, newest first, and **Checked Out to Me** by **Checked Out**.
-- **What sorts:** every column of every list, the Trash's included, but for two. A search's **Clients** scope sorts by
-  **Client** alone, not by **Matter**, and the page a doc # opens lists one document, so it has nothing to sort. The
+- **What sorts:** every column of every list, the Trash's included, but for three. A search's **Clients** scope sorts by
+  **Client** alone, not by **Matter**, a client's page lists its matters by number, and the page a doc # opens lists one
+  document, so it has nothing to sort. The
   **Folders** scope sorts by **Title** and **Matter**, and the **Matters** scope by **Matter** and **Client**.
   **Matter** sorts by number, so 998.9 comes before 998.10.
 - **The heading's menu** opens on a right-click, or on Shift-F10 or the menu key while a heading has the keyboard's

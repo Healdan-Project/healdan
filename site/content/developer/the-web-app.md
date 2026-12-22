@@ -1343,7 +1343,10 @@ answer's `total` is reached, or, when it's `null`, when it's shorter than the 10
 "More than". `FiltersPanel` shows no made-up `0` for a ticked value no option offers when the counts are `partial`.
 `views/RecentView.tsx` is the start page and `/recent/<kind>`, a Table each, with `useRowSelection` (the selection of
 document and folder rows, shared with search) putting a document in `?sel=` and its details in the region; a recent client opens
-a Clients search. `views/CheckedOutView.tsx` is `/checked-out`, the same list page as Recent's documents
+its page. `views/ClientView.tsx` is `/clients/<number>`: the client's name, its number under it, and a Table of its
+matters from `views/useClientMatters.ts`, `GET /v1/clients/{number}` and the infinite query over its `/matters` (100 a
+page, the server's order, no sort), with a matter's row menu. It isn't a Clients search, which also finds the clients
+whose names contain the number. `views/CheckedOutView.tsx` is `/checked-out`, the same list page as Recent's documents
 (`views/DocumentListPage.tsx`) over `GET /v1/me/checkouts` (`useCheckouts`), with its own kind of list, `checkedOut`,
 which adds Computer and Checked Out and starts sorted by Checked Out, newest first, the server's order. The left pane's
 entry (`CheckedOutEntry` in

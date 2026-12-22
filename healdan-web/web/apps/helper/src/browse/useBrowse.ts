@@ -24,10 +24,17 @@ export const takesWithin = (scope: SearchScope) => scope === 'folders' || scope 
 
 /**
  * What the middle shows: a place of the left pane's (Checked Out to Me and Recent Documents only on the Open page, whose
- * pane draws documents), what was searched, within a folder when `within` is given, or the document a doc # names (`ref`,
- * as docReferenceOf gives it), which only the Open page's search box goes to
+ * pane draws documents), a client, whose matters it lists, what was searched, within a folder when `within` is given, or
+ * the document a doc # names (`ref`, as docReferenceOf gives it), which only the Open page's search box goes to
  */
-export type Shown = NavPlace | { kind: 'search'; scope: SearchScope; words: string; within?: number } | { kind: 'jump'; ref: string }
+export type Shown =
+  | NavPlace
+  | { kind: 'client'; number: number; name: string }
+  | { kind: 'search'; scope: SearchScope; words: string; within?: number }
+  | { kind: 'jump'; ref: string }
+
+/** What is shown, when it's a place of the left pane's, for the pane to mark: a client, a search and a doc # aren't */
+export const navPlaceOf = (shown: Shown): NavPlace | undefined => (shown.kind === 'client' || shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown)
 
 /**
  * What is selected in the list: a folder, or a document where documents can be chosen (the Open page's), with the

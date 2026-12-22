@@ -12,6 +12,7 @@ describe('the addresses', () => {
     ['/recent/emails', 'Recent Emails'],
     ['/recent/folders', 'Recent Folders'],
     ['/recent/clients', 'Recent Clients'],
+    ['/clients/1001', 'Saltmarsh Shipping Ltd'],
     ['/search?scope=documents&q=charter', '"charter"'],
   ])('%s shows its view', async (path, title) => {
     await renderApp(path)

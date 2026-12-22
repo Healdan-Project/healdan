@@ -199,6 +199,8 @@ export function defaultRoutes(): Routes {
     'GET /v1/suggest': { matters: [], documents: [] },
     'GET /v1/folders/recent': page([folder({ id: 111, name: 'Correspondence' })]),
     'GET /v1/clients/recent': [{ number: 1001, name: 'Saltmarsh Shipping Ltd' }],
+    'GET /v1/clients/1001': client(),
+    'GET /v1/clients/1001/matters': page([matter()]),
     'GET /v1/folders/*/children': children([
       folder({ id: 111, name: 'Correspondence' }),
       folder({ id: 112, name: 'My Recent Docs Here', kind: 'searchFolder' }),

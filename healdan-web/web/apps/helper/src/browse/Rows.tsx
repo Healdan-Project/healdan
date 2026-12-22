@@ -33,8 +33,7 @@ function placeOf(row: Row): Shown | null {
     return folder.kind === 'matter' ? { kind: 'matter', id: folder.id, name: folder.matter?.display ?? folder.name } : { kind: 'folder', id: folder.id, name: folder.name }
   }
   if (row.kind === 'matter') return { kind: 'matter', id: row.matter.folderId, name: row.matter.display }
-  // A client has no list of its own: opening one searches its matters, as the User app's Recent Clients does
-  if (row.kind === 'client') return { kind: 'search', scope: 'clients', words: String(row.client.number) }
+  if (row.kind === 'client') return { kind: 'client', number: row.client.number, name: row.client.name }
   return null
 }
 
@@ -73,10 +72,12 @@ function Name({ text, children }: { text: string; children?: ReactNode }) {
   )
 }
 
-function Title({ row }: { row: Row }) {
+/** `withClient` false leaves a matter's client out, where the place's own heading says it */
+function Title({ row, withClient }: { row: Row; withClient: boolean }) {
   if (row.kind === 'folder') return <><Icon {...folderIcon(row.folder.kind)} /><Name text={row.folder.name} /></>
   if (row.kind === 'matter') {
     const { display, client } = row.matter
+    if (!withClient) return <><Icon {...matterIcon} /><Name text={display} /></>
     return <><Icon {...matterIcon} /><Name text={`${display} ${client.name}`}>{display} <span className={styles.browseMuted}>{client.name}</span></Name></>
   }
   if (row.kind === 'client') {
@@ -244,7 +245,7 @@ export function Rows({ label, rows, answer, empty, browse, focus, documents, onO
               title: (
                 <>
                   <span className={styles.browseTitle}>
-                    <Title row={row} />
+                    <Title row={row} withClient={browse.shown.kind !== 'client'} />
                   </span>
                   {holder && <span className={styles.browseHolder}>{holder}</span>}
                 </>
