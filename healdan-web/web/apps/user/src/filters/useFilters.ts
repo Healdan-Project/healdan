@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
 import { isDay, offeredFilters, propertyParams, readPropertyFilters, replaceProperties, type PropertyColumn, type PropertyFilterValue } from './propertyFilters'
 
 /** The file kinds the API's `type` takes (not `folder`, which lists subfolders alone). */
@@ -130,6 +130,9 @@ const cleared: Record<FilterKind, Partial<Record<keyof BuiltInFilters, undefined
 
 const isFilterKind = (kind: string): kind is FilterKind => Object.hasOwn(cleared, kind)
 
+// The first change takes a slash off an address's end, and it's the same page still
+const pageOf = (pathname: string) => pathname.replace(/\/+$/, '')
+
 export interface UseFilters {
   filters: Filters
   active: number
@@ -157,10 +160,15 @@ export interface UseFilters {
 export function useFilters(columns?: PropertyColumn[]): UseFilters {
   const search: Record<string, unknown> = useSearch({ strict: false })
   const navigate = useNavigate()
+  const router = useRouter()
+  // The page the filters are of. What was typed is sent as its panel closes, which may be because the page was left.
+  const [page] = useState(() => pageOf(router.latestLocation.pathname))
   const filters = useMemo(() => readFilters(search, columns), [search, columns])
   const waiting = columns === undefined && Object.keys(readPropertyFilters(search)).length > 0
 
   function change({ properties, ...patch }: Partial<Filters>) {
+    // Another page's address never takes this one's filters
+    if (pageOf(router.latestLocation.pathname) !== page) return
     const next: Record<string, unknown> = {}
     for (const [name, value] of Object.entries(patch)) next[name] = Array.isArray(value) && value.length === 0 ? undefined : value
     // A preset and a range are alternatives

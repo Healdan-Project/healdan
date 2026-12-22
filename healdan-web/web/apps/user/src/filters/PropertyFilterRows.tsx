@@ -131,8 +131,11 @@ function TicksRow({ facets, busy, ...row }: RowProps & { facets?: S['Facets']; b
   const counts = facets?.properties?.[column.id]
   const offered = counts?.options.map((option) => ({ value: option.value, label: option.displayName ?? valueName(column, option.value, people), count: option.count }))
   const none = counts && (counts.none ? [{ value: NONE, label: t('filters.none'), count: counts.none }] : [])
+  const values = choicesFor(offered, value?.values ?? [], (one) => valueName(column, one, people), false)
+  // The API's order is by count, in which Yes and No would swap places as the counts change
+  if (column.type === 'boolean') values.sort((a, b) => Number(b.value === 'yes') - Number(a.value === 'yes'))
   const choices = [
-    ...choicesFor(offered, value?.values ?? [], (one) => valueName(column, one, people), false),
+    ...values,
     ...choicesFor(none, value?.none ? [NONE] : [], () => t('filters.none'), false),
   ]
 

@@ -114,9 +114,20 @@ describe("the panel's properties", () => {
     await userEvent.click(row('Approver'))
     expect(checks('Approver')).toEqual(['Priya Nair, 5'])
     await userEvent.click(row('Paid'))
-    expect(checks('Paid')).toEqual(['No, 4', 'Yes, 2', 'None, 1'])
+    expect(checks('Paid')).toEqual(['Yes, 2', 'No, 4', 'None, 1'])
     await userEvent.click(screen.getByRole('checkbox', { name: 'Yes, 2' }))
     expect(onChange).toHaveBeenLastCalledWith({ properties: { 'p.paid': { values: ['yes'] } } })
+  })
+
+  it('show Yes, then No, then None, whatever their counts, a ticked Yes that none has among them', () => {
+    const counted = (paid: NonNullable<S['Facets']['properties']>[string]) => ({ ...facets, properties: { 'p.paid': paid } })
+    const initial = { 'p.paid': { values: ['yes'] } }
+    const { rerender } = render(<Panel initial={initial} facets={counted({ options: [{ value: 'no', count: 4 }, { value: 'yes', count: 2 }], none: 9 })} />)
+    expect(checks('Paid')).toEqual(['Yes, 2', 'No, 4', 'None, 9'])
+    rerender(<Panel initial={initial} facets={counted({ options: [{ value: 'yes', count: 5 }, { value: 'no', count: 4 }] })} />)
+    expect(checks('Paid')).toEqual(['Yes, 5', 'No, 4'])
+    rerender(<Panel initial={initial} facets={counted({ options: [{ value: 'no', count: 4 }], none: 9 })} />)
+    expect(checks('Paid')).toEqual(['Yes, 0', 'No, 4', 'None, 9'])
   })
 
   it("keep a ticked value, and None, that the counts don't offer", () => {
@@ -224,6 +235,30 @@ describe('typed filters', () => {
     expect(row('Notes').textContent).toContain('late')
   })
 
+  it('apply what was typed just before the panel closed, once', () => {
+    const onChange = vi.fn()
+    const { unmount } = render(<Panel onChange={onChange} initial={{ 'p.notes': { text: 'early' }, 'p.amount': { min: '500' } }} />)
+    type('Notes', 'late')
+    type('At Most', '2,000')
+    unmount()
+    expect(onChange.mock.calls).toEqual([[{ properties: { 'p.notes': { text: 'late' } } }], [{ properties: { 'p.amount': { min: '500', max: '2000' } } }]])
+    wait()
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['nothing new', undefined],
+    ['no number', 'lots'],
+    ['a reversed range', '20'],
+  ])('send nothing as the panel closes on %s', (_, max) => {
+    const onChange = vi.fn()
+    const { unmount } = render(<Panel onChange={onChange} initial={{ 'p.amount': { min: '500' } }} />)
+    if (max) type('At Most', max)
+    unmount()
+    wait()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('show an At Most below At Least as an error, and send nothing until it is put right', () => {
     const onChange = vi.fn()
     render(<Panel onChange={onChange} initial={{ 'p.amount': { min: '500' } }} />)
@@ -291,6 +326,8 @@ describe("a folder's properties", () => {
   async function open(path: string) {
     const rendered = await renderApp(path, {
       'GET /v1/folders/7': folder({ id: 7, name: 'Invoices', propertyColumns: columns }),
+      'GET /v1/folders/8': folder({ id: 8, name: 'Receipts', propertyColumns: columns }),
+      'GET /v1/folders/8/children': children([]),
       [CHILDREN]: ({ query }: { query?: Record<string, unknown> }) => ({
         ...children([document({ docNumber: 10388, name: 'Invoice.pdf', properties: { approver: { username: 'pnair', displayName: 'Priya Nair' } } })]),
         ...(query?.facets ? { facets } : {}),
@@ -328,6 +365,33 @@ describe("a folder's properties", () => {
     await userEvent.click(main().getByRole('button', { name: 'Clear All' }))
     await waitFor(() => expect(router.history.location.search).toBe(''))
     expect(main().getByRole('button', { name: 'Filters' })).toBeTruthy()
+  })
+
+  it('put a text typed just before the panel closed in the address', async () => {
+    const { router } = await open('/folders/7')
+    await userEvent.click(row('Notes'))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'late' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close Filters' }))
+    await waitFor(() => expect(router.history.location.search).toBe('?p.notes=late'))
+  })
+
+  it("leave another folder's address alone when a text was typed just before going to it", async () => {
+    const { router } = await open('/folders/7')
+    await userEvent.click(row('Notes'))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'late' } })
+    await act(() => router.navigate({ to: '/folders/$id', params: { id: '8' } }))
+    await main().findByRole('heading', { name: 'Receipts' })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 2 * TYPING_DELAY_MS)))
+    expect(router.history.location.href).toBe('/app/folders/8')
+  })
+
+  it('change one after another at an address that ends in a slash', async () => {
+    const { router } = await open('/folders/7/')
+    await userEvent.click(row('Supplier'))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'None, 3' }))
+    await waitFor(() => expect(router.history.location.search).toBe('?p.supplier.none=true'))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Calder Freight, 12' }))
+    await waitFor(() => expect(router.history.location.search).toBe('?p.supplier.none=true&p.supplier=Calder+Freight'))
   })
 
   it('put a tick and a typed text in the address', async () => {

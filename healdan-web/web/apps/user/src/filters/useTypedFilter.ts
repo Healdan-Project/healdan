@@ -35,9 +35,9 @@ function problemsOf(draft: TypedDraft): TypedProblems {
 
 /**
  * A property's filter that is typed. What is typed shows as typed, and is sent once the typing pauses or at `apply`
- * (Enter), as the API takes it; a number that is none, or a range that ends before it starts, isn't sent, and is a problem
- * once the typing has paused on it. When the filter changes from outside (a chip's ×, Clear All) the fields follow it, and
- * what was waiting to be sent goes. While `locked` nothing is sent.
+ * (Enter), or as the panel closes, as the API takes it; a number that is none, or a range that ends before it starts,
+ * isn't sent, and is a problem once the typing has paused on it. When the filter changes from outside (a chip's ×, Clear
+ * All) the fields follow it, and what was waiting to be sent goes. While `locked` nothing is sent.
  */
 export function useTypedFilter(column: PropertyColumn, value: PropertyFilterValue | undefined, locked: boolean, send: (value: PropertyFilterValue) => void) {
   const [draft, setDraft] = useState<TypedDraft>(value ?? {})
@@ -73,6 +73,12 @@ export function useTypedFilter(column: PropertyColumn, value: PropertyFilterValu
     const timer = setTimeout(() => paused(), TYPING_DELAY_MS)
     return () => clearTimeout(timer)
   }, [draft, judged, locked])
+
+  // The panel may close before the typing has paused
+  const closed = useEffectEvent(() => {
+    if (draft !== judged) apply()
+  })
+  useEffect(() => () => closed(), [])
 
   // Shown only once the typing has paused on it, and gone as soon as it's put right
   const [now, then] = [problemsOf(draft), problemsOf(judged)]

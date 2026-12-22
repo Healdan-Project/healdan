@@ -66,7 +66,7 @@ export function formatCount(count: number): string {
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 })
 
-/** A decimal number written as text, grouped as a count is ("1,250.5"). It keeps digits that a JavaScript number would lose. */
+/** A decimal number written as text, grouped as a count is ("1,250.5"). It keeps digits that a JavaScript number would lose, up to 20 decimal places, and rounds to those. */
 export function formatNumber(number: string): string {
   // Intl reads a number's text exactly; its type takes only what the compiler can see is one
   return numbers.format(number as `${number}`)

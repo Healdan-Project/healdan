@@ -644,7 +644,7 @@ start them; `DashboardServiceTest` calls `forget()`, which drops what the Dashbo
   together, and `PropertyCountsTest` the options' counts: none and hidden values, a property's own filter left out, and
   only documents the person can read. In `healdan-api`, `FolderPropertyFiltersTest` checks each form of the `p.`
   parameters, each refusal and what it names, the ten at most, what is ignored, a search folder ignoring them all, and
-  `facets.properties`, `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
+  `facets.properties`. `FolderResourceTest` checks `propertyColumns`, the rows' `properties` and the
   sort, a stale one among them, `SearchResourceTest` that a search refuses one, and `AdminPropertiesResourceTest` the
   Classes' `propertyColumns` and a layout that holds one.
 

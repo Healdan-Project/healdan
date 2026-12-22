@@ -16,7 +16,8 @@ export function usePeopleNames(rows: Hit[], facets: S['Facets'] | null | undefin
     const names = new Map<string, string>()
     for (const item of rows) {
       if (item.type !== 'document') continue
-      for (const value of Object.values(item.properties ?? {})) if (typeof value === 'object') names.set(value.username, value.displayName)
+      // A null is an object too
+      for (const value of Object.values(item.properties ?? {})) if (typeof value === 'object' && value !== null) names.set(value.username, value.displayName)
     }
     for (const { options } of Object.values(facets?.properties ?? {})) for (const { value, displayName } of options) if (displayName !== undefined) names.set(value, displayName)
     return names
