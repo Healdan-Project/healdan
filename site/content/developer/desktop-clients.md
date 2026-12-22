@@ -409,11 +409,12 @@ logs them or the token: the log says which provider and how the sign-in ended, a
 
 The native Save and Properties windows, which Linux uses and macOS falls back to, draw a form from `FormModel`
 (`Healdan.Helper.Core/Forms/`), made from what `GET /v1/folders/{id}/form` or a document's properties answer. A property
-limited to some Classes is in the form only while its Class is one of them: `FormModel.Applies` holds the rule, over each
-field's `classes` and the answer's `classWhenBlank`, as [The API](../api/) gives it to every client. `Shown` lists the
-fields to draw, and only those are checked and sent. One that leaves as the Class changes goes back to what the server
-sent. An older server gives no `classWhenBlank`, and every field is then in the form. A helper from before this shows
-every property, and a value typed into one that doesn't apply is refused by the server. `FormModelTests` cover it.
+limited to some Classes is in the form only while its Class is one of them: `FormModel.Applies` holds the rule, over
+each field's `classes` and the answer's `classWhenBlank`, as [The API](../api/) gives it to every client. `Shown` lists
+the fields to draw, and only those are checked and sent. One that leaves as the Class changes goes back to what the
+server sent, and shows that if it comes back: nothing where the property didn't apply to the Class the form came with.
+An older server gives no `classWhenBlank`, and every field is then in the form. A helper from before this shows every
+property, and a value typed into one that doesn't apply is refused by the server. `FormModelTests` cover it.
 
 ### The Helper's Pages
 

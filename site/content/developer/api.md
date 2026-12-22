@@ -442,18 +442,19 @@ The sections below say more about the parts a client needs to know before it sta
   when `overrides` isn't null, and `PATCH` with `null` for it makes the property follow that folder again.
 - **A custom property can be limited to some Classes.** Each property's `classes` lists the Classes it applies to: null
   for every Class, as for a built-in property, and empty for none. `GET` and `PATCH /documents/{docNumber}/properties`,
-  `GET /folders/{id}/form` and the [admin's folder values](#the-admin-apps-routes) answer every custom property, whatever the
-  Class, and one that doesn't apply as if it were empty: its `value`, `source`, `inheritedFrom` and `overrides` are null,
-  though the document or folder may keep a value, which no route answers until the property applies again.
-  - **A client shows a property** only when `classes` is null or holds the form's Class: what its Class field has now, or
-    the page's `classWhenBlank` (the folder's Class, or else the default Class) while that is blank. So a form follows
-    the Class without asking again. A property that isn't shown isn't sent.
+  `GET /folders/{id}/form` and the [admin's folder values](#the-admin-apps-routes) answer every custom property,
+  whatever the Class, and one that doesn't apply as if it were empty: its `value`, `source`, `inheritedFrom` and
+  `overrides` are null, though the document or folder may keep a value, which no route answers until the property
+  applies again.
+  - **A client shows a property** only when `classes` is null or holds the form's Class: what its Class field has now,
+    or the page's `classWhenBlank` (the folder's Class, or else the default Class) while that is blank. So a form
+    follows the Class without asking again. A property that isn't shown isn't sent.
   - **A value for a property that doesn't apply** to the Class the document will have after the request is `422
     validation` with the field's code `not-for-class`, on the `PATCH`, `POST /documents`, `POST /emails` and the admin's
     folder `PUT`. The order the values come in doesn't matter: the Class sent counts, or else the document's, or for one
     cleared, `classWhenBlank`.
-  - **An empty value** for a property shown empty changes nothing, so a kept value stays. `null` for one that has a value,
-    sent together with a Class it doesn't apply to, is refused too: leave it out, and the value is kept.
+  - **An empty value** for a property shown empty changes nothing, so a kept value stays. `null` for one that has a
+    value, sent together with a Class it doesn't apply to, is refused too: leave it out, and the value is kept.
 
 ## Searching
 
@@ -2359,9 +2360,10 @@ Each change is made at once and answers the whole page as it is now (`Properties
 list columns in order, `title` first, or `null` while it has none; `custom`, each
 with `name` (its internal name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
 `documents`, `held`, a List's `choices`, `classes` (the Classes it applies to, null for every Class and empty for No
-Class), `heldByClass` and `hiddenClearable` (below); and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`,
-`subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`, and a
-choice `hidden` and `hiddenClearable` too. The lists are a firm's option lists, short enough to answer whole.
+Class), `heldByClass` and `hiddenClearable` (below); and `builtIn`, each with `name`, `label` and `source` (`matter`,
+`class`, `subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and
+`held`, and a choice `hidden` and `hiddenClearable` too. The lists are a firm's option lists, short enough to answer
+whole.
 
 - **A Class, a Subclass or a custom property is named in the query,** percent-encoded, never in the path: `class`,
   `subclass` and `name`. A Class's name can hold anything a person types, `/`, `%`, `;`, `?` and `#` among them, which
@@ -2422,16 +2424,17 @@ The routes:
 - **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices", "classes" }` is Add Property: optional,
   inherited from folders, its internal name made once from its label. `classes` lists the Classes it applies to, null or
   left out for every Class. **`PUT /v1/admin/properties/custom?name=`** with
-  `{ "label", "choices", "classes" }` is its Edit: `choices` is the whole list as the edit leaves it, each `{ "from", "to" }`,
-  `from` null for a new choice, a choice no `from` names being removed and a renamed one carrying its documents;
-  without `choices` they stay as they are. `classes` left out stays as it is too, and null is every Class. The kind never changes, and `kind` is `400` there.
-  **`DELETE /v1/admin/properties/custom?name=`** removes one nothing holds a value of.
+  `{ "label", "choices", "classes" }` is its Edit: `choices` is the whole list as the edit leaves it, each
+  `{ "from", "to" }`, `from` null for a new choice, a choice no `from` names being removed and a renamed one carrying
+  its documents; without `choices` they stay as they are. `classes` left out stays as it is too, and null is every
+  Class. The kind never changes, and `kind` is `400` there. **`DELETE /v1/admin/properties/custom?name=`** removes one
+  nothing holds a value of.
 - **`DELETE /v1/admin/properties/custom/hidden?name=`** is Clear Hidden Values, with `choice=` for only the values that
   are that choice of a List (`404` for one the list lacks). It takes a hidden value off every document and folder whose
-  own it is, in the Trash or not, never a copy inherited from a folder above, and a folder keeps its own while a document
-  or folder below it, in the Trash or not, still shows it. What inherited a cleared value takes the next folder's above,
-  or none, at once. Shortcuts and earlier versions keep theirs. The documents are queued to be indexed again. With
-  nothing to clear, nothing changes and nothing is recorded.
+  own it is, in the Trash or not, never a copy inherited from a folder above, and a folder keeps its own while a
+  document or folder below it, in the Trash or not, still shows it. What inherited a cleared value takes the next
+  folder's above, or none, at once. Shortcuts and earlier versions keep theirs. The documents are queued to be indexed
+  again. With nothing to clear, nothing changes and nothing is recorded.
 - **`PUT /v1/admin/properties/classes/order`**, **`PUT /v1/admin/properties/subclasses/order?class=`** and
   **`PUT /v1/admin/properties/custom/order`** take `{ "names" }`, every word, or every custom property's internal
   name, once each, in the new order. Custom properties stay after the built-in ones.

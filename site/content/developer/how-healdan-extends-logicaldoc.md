@@ -543,6 +543,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     - **Writing asks it in `PropertyInput.check`** (`healdan-api`), the one refusal (`not-for-class`), for the Class the
       object will have once the request is stored (`classAfter`). LogicalDOC's own routes and Healdan's listeners never
       refuse or remove a value for its Class.
+    - **Save to Matter leaves out rather than refuses.** `MessageResource.attachmentProperties` takes the email's values
+      from `ProfileView`, so none that is hidden there, and drops those `PropertyInput` would refuse for the Class the
+      attachment is filed with. Only a value the request itself sends is refused.
     - **`CustomProperties` and `ClassOptions`** (`admin.properties`) write the table through it, in the transaction of
       the change: a property's Classes, a Class's rename and removal, a property's removal.
     - **Clear Hidden Values** is `CustomProperties.clearHidden` over `WordRows`, whose one query of what can be cleared

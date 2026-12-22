@@ -90,9 +90,9 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
 - **Healdan's own name for it** is made once from the name people see, in small letters and digits only, accents
   dropped, such as `hearingdate` for "Hearing Date". **Edit…** shows it. It never changes, and it's never given to
   another property, even once this one is removed.
-- **Edit…** changes the name people see, where the property applies and a List's choices: renaming a choice changes it on every document and
-  folder that holds it, as a rename of a Class does; a choice can be added, moved up or down, and removed while nothing
-  holds it (one that something holds says **In use**).
+- **Edit…** changes the name people see, where the property applies and a List's choices: renaming a choice changes it
+  on every document and folder that holds it, as a rename of a Class does; a choice can be added, moved up or down, and
+  removed while nothing holds it (one that something holds says **In use**).
 - **Remove Property…**, in **Edit…**, shows only while no document or folder holds a value of it, those in the Trash
   included. A [hidden value](#hidden-values) counts too. Its choices go with it.
 - The order changes as the Classes' does, by a drag or by **Move Up** and **Move Down**.
@@ -106,13 +106,13 @@ only by Class and Subclass.
 
 A property can be for every document and folder, or only for those of some Classes, such as an Invoice No on invoices
 alone. **Applies To**, in **Add Property** and **Edit…**, offers **Every Class**, which a new property starts with, and
-**Only These Classes**, with a tick box for each Class. At least one must be ticked. The tab's **Applies To** column shows
-**Every Class** or the Classes' names.
+**Only These Classes**, with a tick box for each Class. At least one must be ticked. The tab's **Applies To** column
+shows **Every Class** or the Classes' names.
 
 - **A document or folder has only the properties of its Class.** Its details, **Edit Properties**, the form that comes
   before filing, the Healdan Helper's Save and Properties windows and a folder's
   [values](../../top-level-folders/#the-values-a-folder-sets) leave the others out. While someone changes the Class in a
-  form, the fields follow it. Healdan refuses a value for a property the Class doesn't have, whatever sends it.
+  form, the fields follow it. Healdan refuses a new value typed or sent for a property the Class doesn't have.
 - **The Class is the document's or folder's own,** or the one it inherits, or else the Default Class. A document's own
   Class decides, not its folder's: a document of another Class in an Invoices folder has no Invoice No.
 - **A value still passes down through a folder that doesn't have the property,** and shows on what's below it that

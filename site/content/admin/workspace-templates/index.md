@@ -150,8 +150,8 @@ Templates hold no documents.
 ## What a New Matter Gets
 
 Creating a matter copies the template's folder tree, each folder's permissions, the properties set on each folder
-([hidden values](../settings/properties/#hidden-values) included), and its search folders with their rules, and stamps every folder with the matter's client and matter (see
-[Creating a Matter](../clients-and-matters/#when-you-create-it)).
+([hidden values](../settings/properties/#hidden-values) included), and its search folders with their rules, and stamps
+every folder with the matter's client and matter (see [Creating a Matter](../clients-and-matters/#when-you-create-it)).
 
 ## An Example
 

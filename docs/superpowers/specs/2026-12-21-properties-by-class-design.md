@@ -187,8 +187,9 @@ No version, Trash or export route answers a custom value today; one added later 
 the list of Classes. `ProfileFieldPage` answers every custom property, as now, each with its `classes`, so a form can
 follow the Class as it is changed without another request. A property that doesn't apply to the object's Class is
 answered as if it were empty: `value` null, no `source`, `inheritedFrom` or `overrides`. A hidden value is in no answer.
-So a form that brings a property in on a Class change shows it empty; left empty it isn't sent, and the kept value shows
-once the save has made it apply.
+So a form that brings a property in on a Class change shows it empty, if it didn't apply when the form opened; left
+empty it isn't sent, and the kept value shows once the save has made it apply. One that applied when the form opened,
+left it and comes back shows what it held then.
 
 `ProfileFieldPage` gains `classWhenBlank`: the Class the object has while its Class field is blank or follows the
 folder (the folder's, else the Default Class), which no answer carries today.
@@ -256,7 +257,8 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
 - **Forms**: `FieldsForm`, which Edit Properties, the filing form and the helper's Properties page share, and the
   helper's Save page's own `NewDocumentForm`. A custom field is drawn only by §5.4's client rule, following the Class
   as drafted the way Subclass's choices do. A field that leaves the form on a Class change is not sent; one that enters
-  is empty. Save as New Document copies only fields the new form shows.
+  shows what it held when the form opened, empty if it didn't apply then (§5.4). Save as New Document copies only fields
+  the new form shows.
 - **Details** (`DocumentProperties`, the helper's Open details). A custom property shows only when it applies to the
   document's Class and has a value.
 - **Columns.** `useDocumentListColumns` for a folder adds the folder's `propertyColumns` to what it offers: in the
