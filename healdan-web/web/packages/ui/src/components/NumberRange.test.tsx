@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { NumberRange } from './NumberRange'
 
-function Range({ error, onChange = () => {} }: { error?: string; onChange?: (range: { min: string; max: string }) => void }) {
+function Range({ error, minError, onEnter, onChange = () => {} }: { error?: string; minError?: string; onEnter?: () => void; onChange?: (range: { min: string; max: string }) => void }) {
   const [range, setRange] = useState({ min: '', max: '' })
   return (
     <NumberRange
@@ -18,6 +18,8 @@ function Range({ error, onChange = () => {} }: { error?: string; onChange?: (ran
       min={range.min}
       max={range.max}
       error={error}
+      minError={minError}
+      onEnter={onEnter}
       onChange={(next) => {
         setRange(next)
         onChange(next)
@@ -50,6 +52,21 @@ describe('NumberRange', () => {
     const described = (max.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)
     expect(described.join(' ')).toContain('At Most is below At Least.')
     expect(screen.getByRole('textbox', { name: 'At Least' }).getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it('says when Enter is pressed in either field', async () => {
+    const onEnter = vi.fn()
+    render(<Range onEnter={onEnter} />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'At Least' }), '5{Enter}')
+    expect(onEnter).toHaveBeenCalledOnce()
+    await userEvent.type(screen.getByRole('textbox', { name: 'At Most' }), '9{Enter}')
+    expect(onEnter).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows what is wrong with the least under its own field', () => {
+    render(<Range minError="Enter a number." />)
+    expect(screen.getByRole('textbox', { name: 'At Least' }).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('textbox', { name: 'At Most' }).getAttribute('aria-invalid')).toBeNull()
   })
 
   it('passes axe', async () => {

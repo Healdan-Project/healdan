@@ -43,6 +43,12 @@ export interface TextFieldProps extends Omit<FieldProps, 'label'> {
   rows?: number
   /** For moving the focus to a one-line field's box, as to the field a refusal names */
   inputRef?: Ref<HTMLInputElement>
+  /** The label names the field for a screen reader but isn't drawn, as in a row that shows the same name */
+  labelHidden?: boolean
+  /** Words an empty one-line field shows, which say more than its label, never in place of it */
+  placeholder?: string
+  /** Enter was pressed in a one-line field, but not to end a word being composed */
+  onEnter?: () => void
 }
 
 function Mark({ required }: { required?: boolean }) {
@@ -54,7 +60,7 @@ function Mark({ required }: { required?: boolean }) {
 }
 
 /** A text field with its label above it: one line, or several when `multiline`. */
-export function TextField({ label, value, onChange, type = 'text', inputMode, autoComplete, description, autoFocus, required, error, multiline = false, rows = 3, inputRef }: TextFieldProps) {
+export function TextField({ label, value, onChange, type = 'text', inputMode, autoComplete, description, autoFocus, required, error, multiline = false, rows = 3, inputRef, labelHidden = false, placeholder, onEnter }: TextFieldProps) {
   return (
     <AriaTextField
       className={styles.field}
@@ -68,14 +74,26 @@ export function TextField({ label, value, onChange, type = 'text', inputMode, au
       validationBehavior="aria"
       isInvalid={error ? true : undefined}
     >
-      <Label className={styles.label}>
+      <Label className={labelHidden ? hiddenStyles.hidden : styles.label}>
         {label}
         <Mark required={required} />
       </Label>
       {multiline ? (
         <TextArea className={`${styles.input} ${styles.multiline}`} inputMode={inputMode} rows={rows} />
       ) : (
-        <Input ref={inputRef} className={styles.input} inputMode={inputMode} step={type === 'number' ? 'any' : undefined} />
+        <Input
+          ref={inputRef}
+          className={styles.input}
+          inputMode={inputMode}
+          placeholder={placeholder}
+          step={type === 'number' ? 'any' : undefined}
+          onKeyDown={
+            onEnter &&
+            ((event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) onEnter()
+            })
+          }
+        />
       )}
       {/* Always there, hidden while empty: React Aria ties a description to the field only if it's there as the field first
           draws, and one can come later, as New Matter's next free number does */}

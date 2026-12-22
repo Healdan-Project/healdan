@@ -41,8 +41,12 @@
   white-space: nowrap;
 }
 
-/* The name keeps up to half the row; what is set takes the rest, before the chevron */
 .filterRowLabel {
+  flex: 1 1 0;
+}
+
+/* Beside what is set, the name keeps up to half the row; what is set takes the rest, before the chevron */
+.filterRowLabelBeside {
   flex: 0 1 auto;
   max-width: 50%;
 }
@@ -52,6 +56,14 @@
   color: var(--hd-accent-text);
   font-size: var(--hd-font-size-small);
   text-align: end;
+}
+
+/* "+2" after a summary cut short; the row's gap would set it too far from the words it ends */
+.filterRowMore {
+  flex: none;
+  margin-inline-start: calc(var(--hd-space-1) - var(--hd-space-3));
+  color: var(--hd-accent-text);
+  font-size: var(--hd-font-size-small);
 }
 
 .filterRowContent {

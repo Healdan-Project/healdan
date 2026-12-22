@@ -434,11 +434,12 @@ describe('FolderView', () => {
       await userEvent.click(await within(main()).findByRole('button', { name: 'Filters' }))
       await act(() => router.navigate({ to: '/folders/$id', params: { id: '7' }, search: { 'p.supplier': ['A'] } }))
       await waitFor(() => expect(api.callsTo('GET /v1/folders/7')).toHaveLength(1))
+      // Its Supplier's row starts open, as it has a filter, so its options are counted too.
       // The left pane's own ask, for the subfolders, takes no filters and doesn't wait
       expect(api.callsTo(CHILDREN).filter((call) => call.query?.type !== 'folder')).toEqual([])
       act(() => release(bills))
       await waitFor(() =>
-        expect(api.callsTo(CHILDREN).map((call) => call.query)).toContainEqual({ 'p.supplier': ['A'], zone, facets: 'type,author,class', limit: 1 }),
+        expect(api.callsTo(CHILDREN).map((call) => call.query)).toContainEqual({ 'p.supplier': ['A'], zone, facets: 'type,author,class,p.supplier', limit: 1 }),
       )
     })
   })

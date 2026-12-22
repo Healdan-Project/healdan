@@ -3,7 +3,11 @@
 
 import { useState } from 'react'
 import type { components } from '@healdan/api'
-import { CheckGroup, DatePicker, IconButton, RadioChoices, t, type Choice, type StringKey } from '@healdan/ui'
+import { CheckGroup, IconButton, RadioChoices, t, type Choice, type StringKey } from '@healdan/ui'
+import { choicesFor } from './choices'
+import { DayRange, useDayRange } from './DayRange'
+import { PropertyFilterRows } from './PropertyFilterRows'
+import type { PropertyColumn } from './propertyFilters'
 import { datePresets, fileTypes, type Filters, type MultiFilter } from './useFilters'
 import styles from './filters.module.css'
 
@@ -23,6 +27,8 @@ export interface FiltersPanelProps {
   clients?: ReadonlyMap<string, string>
   /** Matters' names by number, as far as known, for a ticked one the counts don't offer */
   matters?: ReadonlyMap<string, string>
+  /** In a folder: the custom properties it offers, which of their rows are open, and people's names by username, as far as known */
+  properties?: { columns: PropertyColumn[]; open: ReadonlySet<string>; onOpenChange: (id: string, open: boolean) => void; people?: ReadonlyMap<string, string> }
   onChange: (patch: Partial<Filters>) => void
   onClose: () => void
 }
@@ -32,60 +38,18 @@ export function typeLabel(value: string): string {
   return fileTypes.some((kind) => kind === value) ? t(`filters.type.${value}` as StringKey) : value
 }
 
-// The options of one group: what the server counted, then any ticked value it didn't (a filter from the address that
-// nothing offers now), so every filter in use can be unticked here and none hides. Counts over only the most relevant
-// matches (`partial`) can leave out a value that has matches further down, so one of those is shown with no count
-// rather than a 0 that would be untrue.
-function choicesFor(
-  offered: { value: string; label: string; count: number }[] | undefined,
-  ticked: string[],
-  label: (value: string) => string,
-  partial: boolean,
-): Choice[] {
-  const choices: Choice[] = (offered ?? []).map(({ value, label, count }) => ({ value, label, count, name: t('filters.optionName', { label, count }) }))
-  for (const value of ticked) {
-    if (choices.some((choice) => choice.value === value)) continue
-    // With counts known, an option they don't offer would leave none
-    choices.push(offered && !partial ? { value, label: label(value), count: 0, name: t('filters.optionName', { label: label(value), count: 0 }) } : { value, label: label(value) })
-  }
-  return choices
-}
-
-function rangeKey(range: { from?: string; to?: string }): string {
-  return `${range.from ?? ''}|${range.to ?? ''}`
-}
-
 const presetChoices: Choice[] = [
   { value: 'any', label: t('filters.date.any') },
   ...datePresets.map((preset) => ({ value: preset, label: t(`filters.date.${preset}` as StringKey) })),
   { value: 'between', label: t('filters.date.between') },
 ]
 
-/** Filters, in the right region: Edit Date, then a tick list for each of the others, each option with its count. */
-export function FiltersPanel({ filters, facets, unavailable, busy, context, clients, matters, onChange, onClose }: FiltersPanelProps) {
+/** Filters, in the right region: Edit Date, then a tick list for each of the others, each option with its count, then a folder's custom properties. */
+export function FiltersPanel({ filters, facets, unavailable, busy, context, clients, matters, properties, onChange, onClose }: FiltersPanelProps) {
   // Between… chosen but no day given yet is no filter, so it isn't in the address; the panel remembers it.
   const [between, setBetween] = useState(false)
-  // The range being edited is the panel's own until it is a good one: typing a month goes through others on the way,
-  // and one end can pass the other for a moment. Only a good range goes to the address, which takes a render or two to
-  // answer, so neither field is ever shown from the address while it is being typed in.
-  const [draft, setDraft] = useState<{ from?: string; to?: string }>({ from: filters.from, to: filters.to })
-  const [seen, setSeen] = useState(rangeKey(filters))
-  if (rangeKey(filters) !== seen) {
-    // The range changed from outside (a chip's ×, Clear All, a preset): the draft follows it
-    setSeen(rangeKey(filters))
-    setDraft({ from: filters.from, to: filters.to })
-    if (!filters.from && !filters.to) setBetween(false)
-  }
-  const reversed = Boolean(draft.from && draft.to && draft.from > draft.to)
-  const date = draft.from || draft.to || between ? 'between' : (filters.edited ?? 'any')
-
-  function setRange(next: { from?: string; to?: string }) {
-    setDraft(next)
-    if (next.from && next.to && next.from > next.to) return
-    // What the address will hold is what the panel has now, so its arrival isn't "from outside"
-    setSeen(rangeKey(next))
-    onChange({ from: next.from, to: next.to })
-  }
+  const range = useDayRange(filters, onChange, () => setBetween(false))
+  const date = range.draft.from || range.draft.to || between ? 'between' : (filters.edited ?? 'any')
 
   function chooseDate(value: string) {
     if (value === 'between') {
@@ -113,14 +77,8 @@ export function FiltersPanel({ filters, facets, unavailable, busy, context, clie
       <div className={styles.group}>
         <RadioChoices label={t('filters.editDate')} choices={presetChoices} value={date} onChange={chooseDate} />
         {date === 'between' && (
-          <div className={styles.range}>
-            <DatePicker label={t('filters.date.from')} value={draft.from} onChange={(from) => setRange({ ...draft, from })} />
-            <DatePicker
-              label={t('filters.date.to')}
-              value={draft.to}
-              error={reversed ? t('filters.date.reversed') : undefined}
-              onChange={(to) => setRange({ ...draft, to })}
-            />
+          <div className={styles.betweenDays}>
+            <DayRange {...range} />
           </div>
         )}
       </div>
@@ -137,6 +95,11 @@ export function FiltersPanel({ filters, facets, unavailable, busy, context, clie
             : []),
         ].map((one, i) => one && <div key={i} className={styles.group}>{one}</div>)}
       </div>
+      {context === 'folder' && properties && properties.columns.length > 0 && (
+        <div className={styles.group}>
+          <PropertyFilterRows {...properties} filters={filters.properties} facets={facets} busy={busy} onChange={(patch) => onChange({ properties: patch })} />
+        </div>
+      )}
       {!facets && <p className={styles.note}>{unavailable ? t('filters.unavailable') : t('common.loading')}</p>}
     </div>
   )

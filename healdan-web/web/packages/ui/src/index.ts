@@ -42,7 +42,7 @@ export { Toast, ToastRegion, clearToasts, toast, toastWithAction, toastWithLink,
 export { RESIZING_ATTRIBUTE, Splitter, clampWidth, type SplitterProps } from './components/Splitter'
 export { Icon, iconKinds, type IconKind, type IconName } from './icons'
 export { clientIcon, documentIcon, emailIcon, fileIcon, fileIcons, folderIcon, itemIcon, matterIcon, type FolderKind, type KindIcon } from './kindIcons'
-export { formatCount, formatDate, formatDateAndTime, formatDateTime, formatDay, formatList, formatSize, formatVersion, initials } from './format'
+export { formatCount, formatDate, formatDateAndTime, formatDateTime, formatDay, formatList, formatNumber, formatSize, formatVersion, initials } from './format'
 export { createCatalogue, plural, setLabels, strings, t } from './strings'
 export type { Catalogue, PluralForms, PluralKey, StringKey, Vars } from './strings'
 export { PlainTable, TableBox, type PlainTableProps, type TableBoxProps } from './components/PlainTable'

@@ -8,12 +8,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { FilterRow } from './FilterRow'
 
-function Row({ summary, onOpenChange = () => {} }: { summary?: string; onOpenChange?: (open: boolean) => void }) {
+function Row({ summary, summaryMore, onOpenChange = () => {} }: { summary?: string; summaryMore?: string; onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false)
   return (
     <FilterRow
       label="Supplier"
       summary={summary}
+      summaryMore={summaryMore}
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
@@ -53,6 +54,24 @@ describe('FilterRow', () => {
     await userEvent.click(row)
     expect(screen.queryByText('Northgate Paper +2')).toBeNull()
     expect(screen.getByRole('button', { name: 'Supplier' })).toBe(row)
+  })
+
+  it('keeps "+2" apart from the words before it, so a long summary cut short still shows it', async () => {
+    render(<Row summary="Northgate Paper and Packaging" summaryMore="+2" />)
+    const row = screen.getByRole('button', { name: 'Supplier Northgate Paper and Packaging +2' })
+    expect(screen.getByText('+2').className).toBe('filterRowMore')
+    expect(screen.getByText('Northgate Paper and Packaging').className).toBe('filterRowSummary')
+    await userEvent.click(row)
+    expect(screen.queryByText('+2')).toBeNull()
+  })
+
+  it('gives the name the whole row unless a summary stands beside it', async () => {
+    const { rerender } = render(<Row />)
+    expect(screen.getByText('Supplier').className).toBe('filterRowLabel')
+    rerender(<Row summary="At least 500" />)
+    expect(screen.getByText('Supplier').className).toContain('filterRowLabelBeside')
+    await userEvent.click(screen.getByRole('button'))
+    expect(screen.getByText('Supplier').className).toBe('filterRowLabel')
   })
 
   it('passes axe, closed and open', async () => {

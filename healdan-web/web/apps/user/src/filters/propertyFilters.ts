@@ -28,8 +28,9 @@ export type PropertyFilterValue = {
 export type PropertyKindOfFilter = 'ticks' | 'text' | 'number' | 'date'
 
 /** The API refuses an eleventh property in one request */
-const MOST_PROPERTIES = 10
-const LONGEST_TEXT = 200
+export const MOST_PROPERTIES = 10
+/** A text's filter, in characters */
+export const LONGEST_TEXT = 200
 const LONGEST_NUMBER = 30
 
 const propertyKey = /^(p\.[a-z0-9]+)(?:\.(none|min|max|from|to))?$/
@@ -88,6 +89,9 @@ export function readPropertyFilters(search: Record<string, unknown>): Record<str
 const goodNumber = (value: string | undefined) => (value !== undefined && value.length <= LONGEST_NUMBER && number.test(value) ? value : undefined)
 // The API takes the years 0001 to 9999
 const goodDay = (value: string | undefined) => (isDay(value) && !value.startsWith('0000') ? value : undefined)
+
+/** Whether it is a decimal number the API takes */
+export const isFilterNumber = (value: string): boolean => goodNumber(value.trim()) !== undefined
 
 /** A good number as a whole one, so that two compare exactly: 30 digits are more than a double holds */
 function scaled(value: string): bigint {

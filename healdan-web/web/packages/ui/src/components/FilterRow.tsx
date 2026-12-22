@@ -10,6 +10,8 @@ export interface FilterRowProps {
   label: string
   /** What is set, in short, shown beside the name while the row is closed */
   summary: string | undefined
+  /** What the summary ends with, such as "+2": drawn whole however far a long summary is cut short */
+  summaryMore?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The filter's control, drawn only while the row is open */
@@ -17,13 +19,25 @@ export interface FilterRowProps {
 }
 
 /** One filter as a row: its name, which opens to its control and closes again. */
-export function FilterRow({ label, summary, open, onOpenChange, children }: FilterRowProps) {
+export function FilterRow({ label, summary, summaryMore, open, onOpenChange, children }: FilterRowProps) {
   const id = useId()
+  const beside = !open && summary !== undefined
   return (
     <div className={styles.filterRow}>
       <AriaButton className={styles.filterRowButton} aria-expanded={open} aria-controls={open ? id : undefined} onPress={() => onOpenChange(!open)}>
-        <span className={styles.filterRowLabel}>{label}</span>{' '}
-        <span className={styles.filterRowSummary}>{open ? undefined : summary}</span>
+        <span className={beside ? `${styles.filterRowLabel} ${styles.filterRowLabelBeside}` : styles.filterRowLabel}>{label}</span>
+        {beside && (
+          <>
+            {' '}
+            <span className={styles.filterRowSummary}>{summary}</span>
+            {summaryMore !== undefined && (
+              <>
+                {' '}
+                <span className={styles.filterRowMore}>{summaryMore}</span>
+              </>
+            )}
+          </>
+        )}
         <Icon name={open ? 'chevronDown' : 'chevronRight'} />
       </AriaButton>
       {open && (

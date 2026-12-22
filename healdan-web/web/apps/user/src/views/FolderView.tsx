@@ -10,9 +10,11 @@ import { FiltersButton } from '../filters/FiltersButton'
 import { FiltersPanel } from '../filters/FiltersPanel'
 import { useAuthorNames } from '../filters/useAuthorNames'
 import { useFacets, useUnfilteredDocuments } from '../filters/useFacets'
-import type { PropertyColumn } from '../filters/propertyFilters'
+import { filterKind, type PropertyColumn } from '../filters/propertyFilters'
 import { useFilters } from '../filters/useFilters'
 import { useMatterNames } from '../filters/useMatterNames'
+import { useOpenRows } from '../filters/useOpenRows'
+import { usePeopleNames } from '../filters/usePeopleNames'
 import { ErrorPanel } from '../frame/ErrorPanel'
 import { RightRegionView, useRegionKind, useRightRegion } from '../frame/RightRegion'
 import { useFolder } from '../queries'
@@ -62,13 +64,17 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const asked = sort && { column: sort, direction: addressDirection(sort, order) }
   // The folder and its list are asked for at once: the list doesn't wait for the folder. But while the address holds a filter
   // by a property, everything that takes the filters waits (`waiting`), as only the folder says which it offers.
-  const { filters, active, waiting, change, remove, clear } = useFilters(view && (view.propertyColumns ?? NO_PROPERTIES))
+  const offered = view && (view.propertyColumns ?? NO_PROPERTIES)
+  const { filters, active, waiting, change, remove, clear } = useFilters(offered)
   const listing = useListing({ folderId, sort: asked, filters, enabled: !store && !waiting, searchFolder: view?.kind === 'searchFolder' })
   const region = useRightRegion()
   const funnel = useRef<HTMLButtonElement>(null)
   const filtersOpen = region.show === 'filters'
+  // The panel's rows for the folder's properties are held here, as the open tick lists are what is counted
+  const propertyRows = useOpenRows(filters.properties, filtersOpen && offered !== undefined && (!region.narrow || region.narrowOpen))
+  const openProperties = (offered ?? NO_PROPERTIES).filter((column) => filterKind(column) === 'ticks' && propertyRows.open.has(column.id)).map(({ id }) => id)
   // The options' counts only while the panel shows them; "of 7" only while a filter leaves some out
-  const facets = useFacets({ folderId, filters, openProperties: [], enabled: filtersOpen && !store && !waiting })
+  const facets = useFacets({ folderId, filters, openProperties, enabled: filtersOpen && !store && !waiting })
   const unfiltered = useUnfilteredDocuments({ folderId, enabled: active > 0 && !store && !waiting })
   const navigate = useNavigate()
   const headingId = useId()
@@ -110,6 +116,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true, own, properties })
   const authors = useAuthorNames(listing.rows, facets.data)
   const { clients, matters } = useMatterNames(listing.rows, facets.data)
+  const people = usePeopleNames(listing.rows, facets.data)
 
   if (folder.isError) {
     if (folder.error instanceof ApiError && folder.error.status === 404) return <NotFound />
@@ -197,7 +204,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
               <span className={styles.separator} aria-hidden="true" />
               <SelectionActions document={selectedRow?.type === 'document' ? selectedRow : undefined} selected={organising.selected} folders={organising.folders} />
             </Toolbar>
-            <FilterChips filters={filters} authors={authors} clients={clients} matters={matters} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />
+            <FilterChips filters={filters} authors={authors} clients={clients} matters={matters} columns={offered} people={people} onRemove={remove} onClear={clear} onEmpty={() => funnel.current?.focus()} />
             <Table
               aria-labelledby={headingId}
               columns={columns}
@@ -232,6 +239,7 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
               unavailable={facets.isError}
               busy={facets.isPlaceholderData}
               context="folder"
+              properties={offered && { columns: offered, open: propertyRows.open, onOpenChange: propertyRows.change, people }}
               onChange={change}
               onClose={() => {
                 region.close()
