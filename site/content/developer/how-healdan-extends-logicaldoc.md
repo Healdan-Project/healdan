@@ -528,6 +528,30 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     and removal move or delete the row in their own transactions. Reading never fails on a row: an id the app doesn't
     know is dropped, and a row with none it knows is no layout, logged once for what it holds. `GET /v1/folders/{id}` reads the row of
     the folder's Class (see [The API](../api/#listing-a-folder)).
+  - `hd_property_classes` (`V19__property_classes.sql`) holds the Classes a custom property is limited to: a row for
+    each limited property's internal name (`hd_property`, the key), with `hd_classes`, a JSON array of Class words. A
+    property with no row applies to every Class, one with an empty array to none, and a built-in one always applies.
+    `PropertyScope` (`profile`) is the only code that reads or writes the table, and the only place that decides
+    whether a property applies: a word is compared exactly, and a blank Class is the Default Class at the time of
+    asking. It caches nothing. A row that isn't a list of text counts as no row, logged once for what it holds.
+    - **Storing and passing down never ask it.** A value is stored, inherited and copied as before, through folders and
+      onto documents it doesn't apply to, so nothing is lost by a change of Class and nothing has to be repaired when a
+      Class is ticked again.
+    - **Reading asks it in `ProfileView`,** which empties a field that doesn't apply before any caller has it, so the
+      properties, the filing form and an administrator's folder values can't answer a hidden value. A new route that
+      answers a custom property's value reads it from there, or asks `PropertyScope`.
+    - **Writing asks it in `PropertyInput.check`** (`healdan-api`), the one refusal (`not-for-class`), for the Class the
+      object will have once the request is stored (`classAfter`). LogicalDOC's own routes and Healdan's listeners never
+      refuse or remove a value for its Class.
+    - **Save to Matter leaves out rather than refuses.** `MessageResource.attachmentProperties` takes the email's values
+      from `ProfileView`, so none that is hidden there, and drops those `PropertyInput` would refuse for the Class the
+      attachment is filed with. Only a value the request itself sends is refused.
+    - **`CustomProperties` and `ClassOptions`** (`admin.properties`) write the table through it, in the transaction of
+      the change: a property's Classes, a Class's rename and removal, a property's removal.
+    - **Clear Hidden Values** is `CustomProperties.clearHidden` over `WordRows`, whose one query of what can be cleared
+      also gives the page its `hiddenClearable`. It deletes an object's own hidden values, with their `hd_local_value`
+      marks, but for a folder's that still shows below, and the copies below go in the same statement. Where a folder
+      above still has a value, `Propagation.inheritAgain` gives it to what was cleared and what's below.
 - **The Trash** records each delete, and moves what a delete took through three states, in `healdan-core`'s
   `com.logicaldoc.healdan.trash`. The Admin Guide's [The Trash and Removed
   Items](../../admin/the-trash-and-removed-items/) has what an administrator sees.

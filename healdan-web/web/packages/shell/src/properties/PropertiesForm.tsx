@@ -10,7 +10,7 @@ import { useMessageFor } from '../frame/messages'
 import { shellKeys } from '../queries'
 import { useApi } from '../services'
 import { FieldsForm } from './FieldsForm'
-import { isEditable } from './propertyValues'
+import { isEditable, type FieldsPage } from './propertyValues'
 
 type S = components['schemas']
 type Field = S['ProfileField']
@@ -18,6 +18,8 @@ type Field = S['ProfileField']
 export interface PropertiesFormProps {
   document: S['DocumentView']
   fields: Field[]
+  /** The Class the document has while its Class field is blank (`FieldsForm`) */
+  classWhenBlank: string
   onClose: () => void
   /**
    * Runs after a save that worked, before the form closes: the User app refreshes its lists, which show the new version.
@@ -50,7 +52,7 @@ export interface PropertiesFormProps {
  * Edit Properties that opened it goes grey, and Esc cancels it, unless a save is on its way. The Properties tab names it
  * (DetailsPanel).
  */
-export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, submitWhenChanged, foot, onProblem, onSaving }: PropertiesFormProps) {
+export function PropertiesForm({ document, fields, classWhenBlank, onClose, onSaved, inDialog, submitWhenChanged, foot, onProblem, onSaving }: PropertiesFormProps) {
   const api = useApi()
   const queryClient = useQueryClient()
   // A refusal in the app's own words, as its MessagesProvider gives them
@@ -70,7 +72,7 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
     onSaving?.(true)
     try {
       try {
-        const saved = await api.send<{ items: Field[] }>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
+        const saved = await api.send<FieldsPage>('PATCH', apiPath`/v1/documents/${document.docNumber}/properties`, { values })
         queryClient.setQueryData(shellKeys.properties(document.docNumber), saved)
       } catch (error) {
         const marked = fieldErrors(error)
@@ -108,7 +110,7 @@ export function PropertiesForm({ document, fields, onClose, onSaved, inDialog, s
         }
       }}
     >
-      <FieldsForm fields={fields} matter={document.matter} submitLabel={t('details.save')} onSubmit={save} onCancel={onClose} inDialog={inDialog} submitWhenChanged={submitWhenChanged} foot={foot} />
+      <FieldsForm fields={fields} classWhenBlank={classWhenBlank} matter={document.matter} submitLabel={t('details.save')} onSubmit={save} onCancel={onClose} inDialog={inDialog} submitWhenChanged={submitWhenChanged} foot={foot} />
     </div>
   )
 }

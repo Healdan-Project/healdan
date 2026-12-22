@@ -865,7 +865,8 @@ paths:
           setting lists, in any case;
         - for `file`: `empty`;
         - for a property: those of `setProperties`, and `required` for every
-          required property that has no value once inheritance has run.
+          required property that applies to the document's Class and has no
+          value once inheritance has run.
           Text is cleaned of markup, as for `setProperties`.
           A value sent as the folder's form shows it
           (`GET /v1/folders/{folderId}/form`) is ignored, so a client can send
@@ -2658,6 +2659,13 @@ paths:
           the caller can't read it (the same answer).
         - `read-only`: the property can't be changed (Client, Matter, the
           email fields, read-only properties).
+        - `not-for-class`: the property doesn't apply (its `classes`) to the
+          Class the document will have after the request: the one sent,
+          wherever it is in `values`, else the document's; for one cleared,
+          `classWhenBlank`. An empty value sent for a property shown empty is
+          a value sent as it is, so it is ignored. `null` for a property that
+          has a value, sent with a Class it doesn't apply to, is refused too;
+          leave it out, and the value is kept.
         - `type`: the value has the wrong JSON type or format for the
           property's `type`.
         - `too-long`: text over 4000 characters once cleaned.
@@ -5737,7 +5745,7 @@ components:
         client renders any form from these, without knowing the properties
         in advance.
       additionalProperties: false
-      required: [name, label, type, required, editable, value, source, inheritedFrom, overrides, options]
+      required: [name, label, type, required, editable, value, source, inheritedFrom, overrides, options, classes]
       properties:
         name:
           type: string
@@ -5803,6 +5811,25 @@ components:
           description: The values to pick from, in order; null when the property isn't picked from a list
           items:
             $ref: '#/components/schemas/Option'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes the property applies to; null for one that applies to
+            every Class, as every built-in property does, and empty for one
+            that applies to none.
+
+            A client shows the property only when this is null or holds the
+            form's Class: what its Class field has now, or the page's
+            `classWhenBlank` while that is blank. So a form follows the Class
+            as it's changed, without asking again. A property that isn't
+            shown isn't sent.
+
+            One that doesn't apply to the document's Class is answered as if
+            it were empty: `value`, `source`, `inheritedFrom` and `overrides`
+            are null, though the document may keep a value for it, which
+            shows again once the property applies.
+          items:
+            type: string
     Option:
       type: object
       description: One value of a property picked from a list
@@ -5821,11 +5848,18 @@ components:
     ProfileFieldPage:
       allOf:
         - $ref: '#/components/schemas/Page'
-        - properties:
+        - required: [classWhenBlank]
+          properties:
             items:
               type: array
               items:
                 $ref: '#/components/schemas/ProfileField'
+            classWhenBlank:
+              type: string
+              description: |
+                The Class the document has while its Class field is blank or
+                follows its folder: the folder's, or else the install's
+                default Class. `ProfileField.classes` says what it's for.
       unevaluatedProperties: false
     PropertyPatch:
       type: object
@@ -6068,7 +6102,8 @@ components:
           description: |
             Values for the properties, by name, as `NewDocument.properties`
             takes them. They are laid over the properties the email was filed
-            with, which the attachment takes unless one is sent.
+            with, which the attachment takes unless one is sent, but for
+            those it can't take, such as one that doesn't apply to its Class.
           additionalProperties:
             $ref: '#/components/schemas/PropertyValue'
     NewEmail:

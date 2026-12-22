@@ -66,16 +66,22 @@ export { LevelPicker, levelLabel, type LevelPickerProps } from './access/LevelPi
 export { AddPersonOrGroup, type AddPersonOrGroupProps, type Found, type Search } from './access/AddPersonOrGroup'
 export { TYPED_MAX, TYPING_DELAY_MS, typed, useDebounced } from './access/typing'
 export {
+  appliesTo,
   changedValues,
   choicesOf,
+  classDraftOf,
   clientLine,
+  formClass,
   isEditable,
   notNumbers,
   peopleOf,
   propertyDraft,
   propertyValue,
+  shownAtOpening,
+  shownFields,
   subclassOutside,
   textOf,
+  type FieldsPage,
 } from './properties/propertyValues'
 export { PropertyControl, type PropertyControlProps } from './properties/PropertyControl'
 export { FieldsForm, type FieldsFormProps } from './properties/FieldsForm'

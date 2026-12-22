@@ -3,14 +3,14 @@
 
 import { useId, useState } from 'react'
 import type { components } from '@healdan/api'
-import { missingRequired, peopleOf, PlacesNav, propertyDraft, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useMyMattersSettled, useProperties, useSignedOut } from '@healdan/shell'
+import { missingRequired, peopleOf, PlacesNav, propertyDraft, shownAtOpening, subclassOutside, useAddMatterAction, useDocument, useFolderForm, useMyMattersSettled, useProperties, useSignedOut } from '@healdan/shell'
 import { Button, DialogButtons, Notice } from '@healdan/ui'
 import { saveRequest, type Bridge, type SaveRequest } from '../bridge'
 import { t } from '../strings'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
 import { entersSave } from '../enter'
-import { NewDocumentForm, carriedEdits, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
+import { NewDocumentForm, carriedEdits, editsOf, hiddenEdits, problemsOf, shownEdits, shownWith, valuesOf, type Edits } from './NewDocumentForm'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
 import { Toolbar } from '../browse/Toolbar'
 import { navPlaceOf, useBrowse, type Shown } from '../browse/useBrowse'
@@ -75,21 +75,31 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   const [name, setName] = useState(request.name)
   const [format, setFormat] = useState(() => firstFormat(request))
   const [edits, setEdits] = useState(() => editsOf(original))
+  // The edits the target folder's Class hides, kept for the next folder whose form shows them
+  const [aside, setAside] = useState<Edits>(new Map())
   const [people, setPeople] = useState(() => peopleOf(original))
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map())
 
   const target = targetOf(browse.shown, browse.selected, browse.folder)
   const form = useFolderForm(takesDocuments(target) ? target.id : undefined)
   const fields = takesDocuments(target) ? form.data?.items : undefined
+  const classWhenBlank = form.data?.classWhenBlank ?? ''
   // The form the edits were made on. Another folder's form takes only those that differ from it, as the native window's
   // Carry does, so a value left as that folder gave it (or as Save as New Document's original had it from its folder)
   // gives way to the new folder's own. The first form takes them all, as the native window's Prefill.
   const [basis, setBasis] = useState<{ id: number; fields: S['ProfileField'][] }>()
   if (fields && target && basis?.id !== target.id) {
-    if (basis) setEdits(carriedEdits(basis.fields, edits))
+    // Only what the new form shows for its Class goes into it; the rest waits, as the person may only be passing through
+    const carried = new Map([...aside, ...(basis ? carriedEdits(basis.fields, edits) : edits)])
+    setEdits(shownEdits(fields, carried, classWhenBlank))
+    setAside(hiddenEdits(fields, carried, classWhenBlank))
     setBasis({ id: target.id, fields })
   }
   const filed = finalName(name, request.formats)
+  // What the form shows, which alone is checked and sent
+  const formFields = fields && shownWith(fields, edits, classWhenBlank)
+  // One a Class chosen in the form brought in may have the folder's value, which the form isn't told, so it isn't asked for
+  const opened = fields ? shownAtOpening(fields, classWhenBlank) : []
   const why = whySaveIsOff({
     target,
     form: fields ? 'ready' : form.isError ? 'failed' : 'loading',
@@ -97,7 +107,7 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
     name: filed,
     formats: request.formats,
     format,
-    missing: fields ? missingRequired(fields, valuesOf(fields, edits)) : [],
+    missing: formFields ? missingRequired(formFields.filter((field) => opened.includes(field)), valuesOf(formFields, edits)) : [],
     signedOut,
   })
   const canSave = why === null && format !== null
@@ -106,12 +116,15 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   const addMatter = useAddMatterAction(target ?? browse.folder)
 
   function edit(field: string, draft: string) {
+    // What is put in the field now takes the place of what waited for it
+    setAside((now) => new Map([...now].filter(([name]) => name !== field)))
     setEdits((now) => {
       const next = new Map(now).set(field, draft)
       // A Subclass that doesn't belong to the new Class is cleared, as the server would refuse it
       const subclass = fields?.find((one) => one.name === 'docsubclass')
       if (field === 'docclass' && fields && subclass && subclassOutside(fields, next.get('docsubclass') ?? propertyDraft(subclass), draft)) next.set('docsubclass', '')
-      return next
+      // What a new Class takes off the form is dropped, so it comes back as the folder gives it
+      return field === 'docclass' && fields ? shownEdits(fields, next, classWhenBlank) : next
     })
     setProblems((now) => {
       if (!now.has(field)) return now
@@ -122,12 +135,12 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
   }
 
   function save() {
-    if (!canSave || !target || !fields || format === null) return
-    const marked = problemsOf(fields, edits)
+    if (!canSave || !target || !formFields || format === null) return
+    const marked = problemsOf(formFields, edits)
     if (marked.size > 0) return setProblems(marked)
     // The name as typed, trimmed: the helper makes the final name itself (SaveNewRequest.FinalName, which finalName
     // mirrors), and sending finalName's would lose a second extension ("Lease.odt.docx" would be filed as "Lease")
-    answer({ type: 'save', folderId: target.id, name: name.trim(), format, properties: valuesOf(fields, edits) })
+    answer({ type: 'save', folderId: target.id, name: name.trim(), format, properties: valuesOf(formFields, edits) })
   }
 
   return (
@@ -158,6 +171,7 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
           onFormat={setFormat}
           target={takesDocuments(target) ? target : null}
           form={form}
+          classWhenBlank={classWhenBlank}
           edits={edits}
           onEdit={edit}
           problems={problems}

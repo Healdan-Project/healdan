@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { components } from '@healdan/api'
 import { CheckField, DatePicker, SelectField, t, TextField } from '@healdan/ui'
 import { UserField } from './UserField'
-import { isNumber, personOf } from './propertyValues'
+import { isNumber, isYesNoList, personOf } from './propertyValues'
 
 type S = components['schemas']
 type Field = S['ProfileField']
@@ -23,12 +23,13 @@ export interface PropertyControlProps {
   onPerson?: (person: S['UserRef'] | null) => void
 }
 
-/** The control a property is edited with, by its kind: a list of options, a tick box, a person, a day, or text */
+/** The control a property is edited with, by its kind: a list of options (Yes and No for a yes-or-no limited to Classes), a tick box, a person, a day, or text */
 export function PropertyControl({ field, draft, onChange, error, choices, personName, onPerson }: PropertyControlProps) {
   // The person last picked here, which names the draft when the caller gives no name
   const [picked, setPicked] = useState<S['UserRef'] | null>(null)
-  const options = choices ?? field.options ?? []
-  if (field.options) {
+  const yesNo = isYesNoList(field) ? [{ value: 'true', label: t('details.yes') }, { value: 'false', label: t('details.no') }] : null
+  const options = yesNo ?? choices ?? field.options ?? []
+  if (field.options || yesNo) {
     return (
       <SelectField
         label={field.label}

@@ -10,8 +10,7 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanRuleException;
-import com.logicaldoc.healdan.api.model.Page;
-import com.logicaldoc.healdan.api.model.ProfileFieldView;
+import com.logicaldoc.healdan.api.model.ProfileFieldPage;
 import com.logicaldoc.healdan.profile.ProfileView;
 import com.logicaldoc.healdan.rules.FilingRules;
 
@@ -33,14 +32,17 @@ public class FormResource {
 
 	/**
 	 * @param folderId the folder
-	 * @return the form's fields, in order
+	 * @return the form's fields, in order, and the Class the document has
+	 *         while its Class field is blank
 	 */
 	@GET
-	public Page<ProfileFieldView> get(@PathParam("folderId") long folderId) {
+	public ProfileFieldPage get(@PathParam("folderId") long folderId) {
 		User caller = Caller.current().user();
 		try {
 			Folder folder = fileable(folderId, caller);
-			return Page.whole(PropertyValues.views(ProfileView.get().forNewDocument(folder.getId(), caller)));
+			ProfileView profile = ProfileView.get();
+			return ProfileFieldPage.whole(PropertyValues.views(profile.forNewDocument(folder.getId(), caller)),
+					profile.classWhenBlank(folder.getId()));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't read the form of folder #" + folderId, e);
 		}

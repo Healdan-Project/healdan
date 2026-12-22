@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -423,7 +424,8 @@ public class WorkspaceAdmin {
 	/**
 	 * @param folderId a workspace's folder
 	 * @return the values it sets for what's filed below it: each property of the Healdan profile that passes down
-	 *         from folders, in the profile's order, but client and matter, which come from the matter
+	 *         from folders, in the profile's order, but client and matter, which come from the matter. One that
+	 *         doesn't apply to the folder's Class is empty and {@code hidden}, whatever the folder keeps
 	 * @throws PersistenceException {@link #NOT_IN_WORKSPACE} for a folder that isn't a workspace's, or an error at
 	 *         data layer
 	 */
@@ -495,12 +497,15 @@ public class WorkspaceAdmin {
 		evictor.evictFoldersOnRollback(List.of(folderId));
 		folders.store(current, history(actor, sessionId, FolderEvent.CHANGED));
 
-		Map<String, String> after = own(properties(folderId));
+		List<ProfileField> stored = properties(folderId);
 		Map<String, Change> changes = new HashMap<>();
-		after.forEach((name, value) -> {
+		own(stored).forEach((name, value) -> {
 			if (!Objects.equals(before.get(name), value))
 				changes.put(name, new Change(before.get(name), value));
 		});
+		// A change of Class hides or shows what the folder keeps for other Classes, which isn't a change of it
+		Stream.concat(fields.stream(), stored.stream()).filter(ProfileField::hidden).map(ProfileField::name)
+				.filter(name -> !changing.containsKey(name)).forEach(changes::remove);
 		if (changes.isEmpty())
 			return false;
 		events.record(new AdminEvent(AdminArea.MATTERS, "folder.properties-changed", FOLDER, folderId,

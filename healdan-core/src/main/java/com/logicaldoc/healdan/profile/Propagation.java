@@ -185,6 +185,56 @@ public class Propagation {
 	}
 
 	/**
+	 * Gives folders and documents whose own value of an attribute was taken away
+	 * their folder's, and everything below the folders theirs, as an edit that
+	 * empties the field does. The caller has deleted the values and their local
+	 * marks, all of them before this, so an order of the folders isn't needed: a
+	 * folder done before one above it is reached again from that one.
+	 *
+	 * @param folderIds the folders, none in the Trash
+	 * @param documentIds the documents, none in the Trash
+	 * @param attribute an attribute that passes down, neither the Class nor the
+	 *        Subclass
+	 * @throws PersistenceException error at data layer
+	 */
+	public void inheritAgain(Collection<Long> folderIds, Collection<Long> documentIds, String attribute)
+			throws PersistenceException {
+		Set<String> names = Set.of(attribute);
+		Run run = new Run(false, null);
+		for (List<Long> chunk : chunks(folderIds)) {
+			Map<Long, Long> parents = parents("select ld_id, ld_parentid from ld_folder where ld_id in (:ids)", chunk);
+			for (Map.Entry<Long, Long> folder : parents.entrySet()) {
+				long id = folder.getKey();
+				// Read one by one, as the folders done before may have written them
+				Map<String, Value> effective = run.stamp(LocalValueDAO.FOLDER, id, inherited(folder.getValue()), names,
+						locals.locals(LocalValueDAO.FOLDER, List.of(id)), stamped(LocalValueDAO.FOLDER, List.of(id)));
+				run.walk(List.of(new Node(id, effective, names)));
+			}
+		}
+		// After the folders, whose values are now settled
+		Map<Long, Map<String, Value>> above = new HashMap<>();
+		for (List<Long> chunk : chunks(documentIds)) {
+			Map<Long, Long> parents = parents("select ld_id, ld_folderid from ld_document where ld_id in (:ids)", chunk);
+			Map<Long, Set<String>> local = locals.locals(LocalValueDAO.DOCUMENT, chunk);
+			Map<Long, Map<String, Value>> values = stamped(LocalValueDAO.DOCUMENT, chunk);
+			for (Map.Entry<Long, Long> document : parents.entrySet()) {
+				if (!above.containsKey(document.getValue()))
+					above.put(document.getValue(), inherited(document.getValue()));
+				run.stamp(LocalValueDAO.DOCUMENT, document.getKey(), above.get(document.getValue()), names, local, values);
+			}
+		}
+		run.finish();
+	}
+
+	private Map<Long, Long> parents(String sql, List<Long> ids) {
+		Map<Long, Long> parents = new LinkedHashMap<>();
+		named.query(sql, new MapSqlParameterSource("ids", ids), rs -> {
+			parents.put(rs.getLong(1), rs.getLong(2));
+		});
+		return parents;
+	}
+
+	/**
 	 * Re-stamps a folder and everything below it from where it is now, as
 	 * after a move or a restore: every value that isn't local, and client and
 	 * matter from the matter's row (left alone while it doesn't exist), and the

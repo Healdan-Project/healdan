@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.admin.AdminArea;
@@ -90,6 +92,8 @@ public class AdminPropertiesResource {
 	private static final String LABEL = "label";
 
 	private static final String KIND = "kind";
+
+	private static final String EACH_CLASS = "Give each Class as text.";
 
 	/**
 	 * @return the page: the Classes with their Subclasses, the custom properties with their choices, and the built-in
@@ -277,7 +281,7 @@ public class AdminPropertiesResource {
 	/**
 	 * Add Property: after the others.
 	 *
-	 * @param body its label, kind and a List's choices
+	 * @param body its label, kind, a List's choices and the Classes it applies to
 	 * @return the page
 	 */
 	@POST
@@ -287,12 +291,13 @@ public class AdminPropertiesResource {
 		if (body == null)
 			throw ApiProblem.badRequest("Send the property as a JSON object.");
 		noNulls(body.choices(), "Give each choice as text.");
+		noNulls(body.classes(), EACH_CLASS);
 		PropertyKind kind = kind(body.kind());
 		boolean unknownKind = body.kind() != null && kind == null;
 		User actor = caller();
 		return change("Can't add a property", () -> {
 			try {
-				custom().add(body.label(), kind, body.choices(), actor);
+				custom().add(body.label(), kind, body.choices(), body.classes(), actor);
 			} catch (FieldRefusal e) {
 				// A kind that isn't one went to the service as none, which it refuses as required
 				throw unknownKind ? withKindInvalid(e) : e;
@@ -301,10 +306,11 @@ public class AdminPropertiesResource {
 	}
 
 	/**
-	 * A custom property's Edit: its label and a List's choices. The kind never changes.
+	 * A custom property's Edit: its label, a List's choices and the Classes it applies to. The kind never changes.
 	 *
 	 * @param name its internal name
-	 * @param body its label and, for a List, its choices as the edit leaves them
+	 * @param body its label, for a List its choices as the edit leaves them, and the Classes it applies to, which stay as
+	 *        they are when left out
 	 * @return the page
 	 */
 	@PUT
@@ -315,11 +321,12 @@ public class AdminPropertiesResource {
 			throw ApiProblem.badRequest("Send the property as a JSON object.");
 		if (body.choices() != null && body.choices().contains(null))
 			throw ApiProblem.badRequest("Give each choice as an object.");
+		Optional<List<String>> classes = classes(body.classes());
 		named(name, "name", "custom property");
 		List<ChoiceEdit> edits = body.choices() == null ? null
 				: body.choices().stream().map((ChoiceChange c) -> new ChoiceEdit(c.from(), c.to())).toList();
 		User actor = caller();
-		return change("Can't change a property", () -> custom().edit(name, body.label(), edits, actor),
+		return change("Can't change a property", () -> custom().edit(name, body.label(), edits, classes, actor),
 				AdminPropertiesResource::labelField);
 	}
 
@@ -335,6 +342,22 @@ public class AdminPropertiesResource {
 		named(name, "name", "custom property");
 		User actor = caller();
 		return change("Can't remove a property", () -> custom().remove(name, actor));
+	}
+
+	/**
+	 * Clear Hidden Values: takes a custom property's own values off every document and folder whose Class it doesn't
+	 * apply to, the Trash's included, but a folder's that still shows below it. It can't be undone.
+	 *
+	 * @param name its internal name
+	 * @param choice for a List, one choice, to clear only the values that are it; null for every value
+	 * @return the page
+	 */
+	@DELETE
+	@Path("custom/hidden")
+	public PropertiesPage clearHidden(@QueryParam("name") String name, @QueryParam("choice") String choice) {
+		named(name, "name", "custom property");
+		User actor = caller();
+		return change("Can't clear a property's hidden values", () -> custom().clearHidden(name, choice, actor));
 	}
 
 	/**
@@ -449,7 +472,7 @@ public class AdminPropertiesResource {
 		for (CustomProperty property : custom().list()) {
 			List<ChoiceRow> choices;
 			try {
-				choices = property.kind() == PropertyKind.LIST ? custom().choices(property.name()) : List.of();
+				choices = property.kind() == PropertyKind.LIST ? custom().choices(property) : List.of();
 			} catch (NotFound gone) {
 				// Removed by another administrator since the list was read: the page as it is now hasn't it
 				continue;
@@ -479,6 +502,27 @@ public class AdminPropertiesResource {
 		if (kind == null)
 			return null;
 		return Arrays.stream(PropertyKind.values()).filter(k -> k.name().equals(kind)).findFirst().orElse(null);
+	}
+
+	/**
+	 * @return an edit's Classes as {@link CustomProperties#edit} takes them: null when they weren't sent, and empty for a
+	 *         JSON null, every Class
+	 * @throws ApiProblem {@code 400} for what isn't a list of text
+	 */
+	private static Optional<List<String>> classes(JsonNode sent) {
+		if (sent == null)
+			return null;
+		if (sent.isNull())
+			return Optional.empty();
+		if (!sent.isArray())
+			throw ApiProblem.badRequest("Give the Classes as a list, or null for every Class.");
+		List<String> classes = new ArrayList<>();
+		for (JsonNode word : sent) {
+			if (!word.isTextual())
+				throw ApiProblem.badRequest(EACH_CLASS);
+			classes.add(word.textValue());
+		}
+		return Optional.of(classes);
 	}
 
 	/**

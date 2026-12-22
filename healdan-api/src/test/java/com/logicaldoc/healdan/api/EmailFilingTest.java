@@ -61,6 +61,9 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.store.FSStore;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.api.model.NewEmail;
 import com.logicaldoc.healdan.docnumber.DocNumberCounter;
 import com.logicaldoc.healdan.email.MessageParts;
@@ -853,6 +856,29 @@ public class EmailFilingTest extends ApiTestCase {
 			assertEquals(problem.detail(), status, problem.status());
 			assertEquals(code, problem.code());
 		}
+	}
+
+	@Test
+	public void testAPropertyOfAnotherClass() throws Exception {
+		ClassOptions.get().addClass("Invoice", boss);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), boss);
+		String token = signIn(clerk);
+		DbSnapshot before = snapshot();
+
+		ApiResponse refused = fileEmail(token, request(documents, Map.of("invoiceno", "INV-0042"), List.of(1)),
+				eml(FIXTURE));
+		assertEquals(List.of("invoiceno not-for-class"), fields(refused));
+		before.assertUnchanged();
+
+		// With its Class, on the email and the ticked attachment alike
+		Map<String, Object> both = new LinkedHashMap<>();
+		both.put("invoiceno", "INV-0042");
+		both.put(CLASS, "Invoice");
+		ApiResponse filed = fileEmail(token, request(documents, both, List.of(1)), eml(FIXTURE));
+		assertEquals(filed.toString(), 201, filed.status());
+		for (JsonNode document : List.of(filed.json().path("email"), filed.json().path("attachments").get(0)))
+			assertEquals("INV-0042",
+					value(properties(token, document.path("docNumber").asLong()), "invoiceno").textValue());
 	}
 
 	private ApiResponse fileEmail(String token, String request, byte[] eml) {

@@ -42,5 +42,30 @@ public static class Forms
         return JsonDocument.Parse(page.ToJsonString()).RootElement.Clone();
     }
 
+    /// <summary>
+    /// The form as a server with Properties by Class answers it: <see cref="Form"/> with an Invoice Class to pick,
+    /// <c>classWhenBlank</c>, every field's <c>classes</c> and an Invoice No property for <paramref name="classes"/>,
+    /// ahead of Class in the profile's order.
+    /// </summary>
+    public static JsonElement ByClass(string? docClass, string classWhenBlank = "Docs", string? invoiceNo = null,
+        string[]? classes = null, bool required = false)
+    {
+        var page = JsonNode.Parse(Form().GetRawText())!.AsObject();
+        var items = page["items"]!.AsArray();
+        foreach (var item in items)
+            item!["classes"] = null;
+        var docclass = items.Single(f => (string)f!["name"]! == "docclass")!;
+        docclass["value"] = docClass;
+        items.Single(f => (string)f!["name"]! == "docsubclass")!["value"] = null; // Draft is a Docs Subclass
+        docclass["options"]!.AsArray().Add(JsonNode.Parse("""{"value":"Invoice","label":"Invoice","class":null}"""));
+        var field = JsonNode.Parse("""{"name":"invoiceno","label":"Invoice No","type":"string","editable":true,"source":null,"inheritedFrom":null,"options":null}""")!;
+        field["required"] = required;
+        field["value"] = invoiceNo;
+        field["classes"] = new JsonArray([.. (classes ?? ["Invoice"]).Select(c => (JsonNode)c)]);
+        items.Insert(2, field);
+        page["classWhenBlank"] = classWhenBlank;
+        return Json(page.ToJsonString());
+    }
+
     public static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
 }

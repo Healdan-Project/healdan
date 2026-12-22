@@ -3,12 +3,14 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { adminComponents } from '@healdan/api'
+import { ApiError, type adminComponents } from '@healdan/api'
 import { useApi } from '@healdan/shell'
-import { Button, formatCount, Icon, PlainTable, TableBox, toast, VisuallyHidden } from '@healdan/ui'
+import { Button, formatCount, Icon, PlainTable, StatusDot, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
 import { t } from '../strings'
+import { appliesToText, hiddenCount } from './appliesTo'
+import { ClearHidden, HiddenHolders } from './ClearHidden'
 import { MoveButtons, useOrdering } from './order'
 import { PropertyDialog } from './PropertyDialog'
 import { changeProperties, inUseOf, kindLabel } from './queries'
@@ -27,7 +29,14 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
   const api = useApi()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState<Open>()
+  // Whether the removal asked about was refused as in use, and whether Clear Hidden Values… is asking over it
+  const [refused, setRefused] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  // Counts the clears, to ask a removal afresh after one: the refusal goes, and the question takes the focus
+  const [cleared, setCleared] = useState(0)
   const custom = page.custom
+  // The property the open dialog is of, as the page has it now
+  const target = open === undefined || open.kind === 'add' ? undefined : (custom.find((one) => one.name === open.target.name) ?? open.target)
   const labelOf = (name: string) => custom.find((one) => one.name === name)?.label ?? name
   const ordering = useOrdering(
     custom.map((one) => one.name),
@@ -53,6 +62,7 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
               <tr>
                 <th scope="col">{t('admin.settings.properties.custom.name')}</th>
                 <th scope="col">{t('admin.settings.properties.custom.kind')}</th>
+                <th scope="col">{t('admin.settings.properties.custom.appliesTo')}</th>
                 <th scope="col">{t('admin.settings.properties.custom.choices')}</th>
                 <th scope="col" className={styles.number}>
                   {t('admin.settings.properties.custom.documents')}
@@ -68,6 +78,9 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
                 <tr key={one.name} {...ordering.rowProps(one.name, index)}>
                   <td className={styles.name}>{one.label}</td>
                   <td>{kindLabel(one.kind)}</td>
+                  <td className={styles.choices}>
+                    {one.classes?.length === 0 ? <StatusDot status="attention">{appliesToText(one, page.classes)}</StatusDot> : appliesToText(one, page.classes)}
+                  </td>
                   <td className={styles.choices}>{one.kind === 'LIST' ? one.choices.map((choice) => choice.name).join(', ') : t('admin.settings.properties.custom.noChoices')}</td>
                   <td className={styles.number}>{formatCount(one.documents)}</td>
                   <td>
@@ -87,22 +100,28 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
       <Refusal failure={ordering.failure} />
       {custom.length > 1 && <p className={styles.hint}>{t('admin.settings.properties.dragHint')}</p>}
 
-      {open?.kind === 'add' && <PropertyDialog onClose={() => setOpen(undefined)} />}
+      {open?.kind === 'add' && <PropertyDialog classes={page.classes} onClose={() => setOpen(undefined)} />}
       {open?.kind === 'edit' && (
         <PropertyDialog
-          property={open.target}
+          property={target}
+          classes={page.classes}
           onClose={() => setOpen(undefined)}
-          onRemove={() => setOpen({ kind: 'remove', target: open.target })}
+          onRemove={() => {
+            setRefused(false)
+            setOpen({ kind: 'remove', target: target! })
+          }}
         />
       )}
       {open?.kind === 'remove' && (
         <Confirm
+          key={cleared}
           title={t('admin.settings.properties.removeProperty.title', { name: open.target.label })}
           confirm={t('admin.settings.properties.removeConfirm')}
           run={async () => {
             try {
               await changeProperties(api, queryClient, 'DELETE', '/v1/admin/properties/custom', undefined, { name: open.target.name })
             } catch (error) {
+              if (error instanceof ApiError && error.code === 'in-use') setRefused(true)
               throw inUseOf(error, open.target.label)
             }
             toast(t('admin.settings.properties.removed', { name: open.target.label }))
@@ -110,7 +129,21 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
           onClose={() => setOpen(undefined)}
         >
           <p>{t('admin.settings.properties.removeProperty.what')}</p>
+          {refused && hiddenCount(target!) > 0 && (
+            <HiddenHolders count={hiddenCount(target!)} clearable={target!.hiddenClearable} onClear={() => setClearing(true)} />
+          )}
         </Confirm>
+      )}
+      {open?.kind === 'remove' && clearing && (
+        <ClearHidden
+          property={target!}
+          count={target!.hiddenClearable}
+          onClose={() => setClearing(false)}
+          onCleared={() => {
+            setRefused(false)
+            setCleared((n) => n + 1)
+          }}
+        />
       )}
     </div>
   )

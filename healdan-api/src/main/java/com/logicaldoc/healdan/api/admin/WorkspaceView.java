@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.healdan.api.PropertyValues;
 import com.logicaldoc.healdan.api.model.OptionView;
@@ -69,7 +70,7 @@ public final class WorkspaceView {
 						field.source() == null ? null : field.source().name().toLowerCase(Locale.ROOT),
 						field.inheritedFromId() == null ? null
 								: new FolderBrief(field.inheritedFromId(), field.inheritedFromName()),
-						options));
+						options, field.classes()));
 			}
 			return new FolderProperties(folderId, properties);
 		}
@@ -85,9 +86,13 @@ public final class WorkspaceView {
 	 * @param source {@code local}, {@code inherited} or {@code default}; null with no value
 	 * @param inheritedFrom the folder an inherited value comes from, or null
 	 * @param options the values to pick from; null for a property not picked from a list
+	 * @param classes the Classes a custom property applies to, empty for none; null for a built-in property and for one
+	 *        that applies to every Class. One that doesn't apply to the folder's Class has no value here, whatever the
+	 *        folder keeps
 	 */
 	public record FolderProperty(String name, String label, String type, Object value, String source,
-			FolderBrief inheritedFrom, List<OptionView> options) {
+			FolderBrief inheritedFrom, List<OptionView> options,
+			@JsonInclude(JsonInclude.Include.ALWAYS) List<String> classes) {
 	}
 
 	/**
