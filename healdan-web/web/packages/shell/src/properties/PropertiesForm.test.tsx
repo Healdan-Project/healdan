@@ -16,7 +16,7 @@ type S = components['schemas']
 type Field = S['ProfileField']
 
 function field(over: Partial<Field> & Pick<Field, 'name' | 'label' | 'type'>): Field {
-  return { required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, ...over }
+  return { required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null, ...over }
 }
 
 const fields: Field[] = [
@@ -31,7 +31,7 @@ function draw(routes: Routes, props: Partial<PropertiesFormProps> = {}, shown: F
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ServicesProvider api={api} signedOut={createSignedOut()}>
-        <PropertiesForm document={document} fields={shown} onClose={onClose} {...props} />
+        <PropertiesForm document={document} classWhenBlank="Letters" fields={shown} onClose={onClose} {...props} />
       </ServicesProvider>
     </QueryClientProvider>,
   )
@@ -178,7 +178,7 @@ describe('PropertiesForm', () => {
       <QueryClientProvider client={new QueryClient()}>
         <ServicesProvider api={api} signedOut={createSignedOut()}>
           <MessagesProvider lookup={(key) => (key === 'problems.conflict' ? 'Someone has it checked out.' : undefined)}>
-            <PropertiesForm document={document} fields={fields} onClose={vi.fn()} onProblem={onProblem} />
+            <PropertiesForm document={document} classWhenBlank="Letters" fields={fields} onClose={vi.fn()} onProblem={onProblem} />
           </MessagesProvider>
         </ServicesProvider>
       </QueryClientProvider>,

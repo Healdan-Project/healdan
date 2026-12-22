@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
 import type { PageMessage, SaveRequest } from '../bridge'
 import { problemLookup } from '../strings'
-import { documents, drafts, fakeApi, folder, form, letter, page, problem, smokeMatter, type Routes } from '../test/fakeApi'
+import { documents, drafts, fakeApi, fieldsPage, folder, form, letter, page, problem, smokeMatter, type Routes } from '../test/fakeApi'
 import { SavePage } from './SavePage'
 
 type S = components['schemas']
@@ -296,7 +296,7 @@ describe('Save to Healdan', () => {
   })
 
   it("keeps a picked person's name when another folder's form shows the field, and saves that person", async () => {
-    const author: S['ProfileField'] = { name: 'author', label: 'Author', type: 'user', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null }
+    const author: S['ProfileField'] = { name: 'author', label: 'Author', type: 'user', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null }
     const { send } = draw({}, {
       'GET /v1/folders/*/form': page([...form.filter((field) => !field.required), author]),
       'GET /v1/users': page([{ id: 7, username: 'pat', name: 'Pat Example' }]),
@@ -573,7 +573,7 @@ describe('Save to Healdan', () => {
   })
 
   it("presses Save on Enter in a property's one-line text field when it is on", async () => {
-    const subject: S['ProfileField'] = { name: 'subject', label: 'Subject', type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null }
+    const subject: S['ProfileField'] = { name: 'subject', label: 'Subject', type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null }
     const { send } = draw({}, { 'GET /v1/folders/*/form': page([...form, subject]) })
     await readyToSave()
     await userEvent.type(screen.getByRole('textbox', { name: 'Subject' }), 'Lease{Enter}')
@@ -729,5 +729,47 @@ describe('Save to Healdan', () => {
     await selectDrafts()
     await screen.findByRole('combobox', { name: /Document Type/ })
     await expectNoPageAxeViolations(document, 'Healdan Helper')
+  })
+})
+
+describe('Save to Healdan by Class', () => {
+  const options = ['Invoice', 'Letters'].map((value) => ({ value, label: value, class: null }))
+  const text = (name: string, label: string, over: Partial<S['ProfileField']> = {}): S['ProfileField'] => ({ name, label, type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null, ...over })
+  const listed = (values: Record<string, string> = {}) =>
+    [
+      text('docclass', 'Class', { options }),
+      text('invoiceno', 'Invoice No', { classes: ['Invoice'], required: true }),
+      text('reference', 'Reference', { classes: ['Invoice', 'Letters'] }),
+    ].map((one) => ({ ...one, value: values[one.name] ?? null }))
+
+  it("doesn't carry a property the target's Class lacks into Save as New Document, and carries one it has", async () => {
+    const { send } = draw({ docNumber: 12 }, {
+      // The original has no Class of its own and counts as Invoice; the folder's Class is Letters
+      'GET /v1/documents/12/properties': fieldsPage(listed({ invoiceno: 'INV-7', reference: 'R-1' }), 'Invoice'),
+      'GET /v1/folders/*/form': fieldsPage(listed(), 'Letters'),
+    })
+    await waitFor(() => expect(within(foot()).getByText('Saves into Documents')).toBeTruthy())
+    expect(screen.queryByRole('textbox', { name: /Invoice No/ })).toBeNull()
+    expect((screen.getByRole('textbox', { name: 'Reference' }) as HTMLInputElement).value).toBe('R-1')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls[0]![0]).toMatchObject({ properties: { reference: 'R-1' } })
+    expect((send.mock.calls[0]![0] as { properties: object }).properties).not.toHaveProperty('invoiceno')
+  })
+
+  it('drops what was typed into a field that leaves on a Class change, and waits for a required one that enters', async () => {
+    const { send } = draw({}, { 'GET /v1/folders/*/form': fieldsPage(listed(), 'Letters') })
+    await openDocuments()
+    const choose = (value: string) => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Class' }), value)
+    await screen.findByRole('combobox', { name: 'Class' })
+    expect(screen.queryByRole('textbox', { name: /Invoice No/ })).toBeNull()
+    await choose('Invoice')
+    await waitFor(() => expect(within(foot()).getByText('Fill in Invoice No.')).toBeTruthy())
+    await userEvent.type(screen.getByRole('textbox', { name: /Invoice No/ }), 'INV-7')
+    await choose('Letters')
+    await choose('Invoice')
+    expect((screen.getByRole('textbox', { name: /Invoice No/ }) as HTMLInputElement).value).toBe('')
+    await choose('Letters')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: documents.id, name: 'Engagement letter', format: 'odt', properties: { docclass: 'Letters' } }]])
   })
 })
