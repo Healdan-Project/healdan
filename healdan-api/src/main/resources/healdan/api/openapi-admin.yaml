@@ -8476,10 +8476,14 @@ paths:
         Takes the values of the custom property `name`, or with `choice`
         only those that are that choice, off every document and folder
         whose Class it doesn't apply to, the Trash's included. It can't be
-        undone. Earlier versions keep theirs. An object with no Class of
-        its own has the Default Class of the moment. The documents are
-        indexed again. With nothing hidden, nothing changes and nothing is
-        recorded.
+        undone. Only an object's own value is cleared, never a copy
+        inherited from a folder above, and a folder keeps its own while a
+        document or folder below it, in the Trash or not, still shows it.
+        What inherited a cleared value takes the next folder's above, or
+        none, at once. Shortcuts and earlier versions keep theirs. An
+        object with no Class of its own has the Default Class of the
+        moment. The documents are indexed again. With nothing to clear
+        (`hiddenClearable` is 0), nothing changes and nothing is recorded.
 
         - `400 bad-request` without `name`.
         - `404 not-found` when no custom property has the internal name, or
@@ -8487,8 +8491,8 @@ paths:
         - `409 built-in` for one of the profile's own; `409 busy` while
           people file or the settings are being saved.
 
-        Recorded as `property.hidden-cleared`, with how many documents and
-        folders were cleared, and the choice.
+        Recorded as `property.hidden-cleared`, with how many own values
+        were cleared, and the choice.
       tags: [Properties]
       parameters:
         - $ref: '#/components/parameters/PropertiesName'
@@ -14582,7 +14586,7 @@ components:
       type: object
       description: A List's choice
       additionalProperties: false
-      required: [name, documents, held, hidden]
+      required: [name, documents, held, hidden, hiddenClearable]
       properties:
         name:
           type: string
@@ -14605,6 +14609,14 @@ components:
             How many documents and folders, in the Trash or not, hold it
             where the property doesn't apply to their Class, so nobody sees
             it
+        hiddenClearable:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many of the hidden ones Clear Hidden Values would clear now
+            for this choice: the rest are inherited, or still show below
+            their folder
     CustomPropertyKind:
       type: string
       description: |
@@ -14616,7 +14628,7 @@ components:
       type: object
       description: A property the firm added
       additionalProperties: false
-      required: [name, label, kind, documents, held, choices, classes, heldByClass]
+      required: [name, label, kind, documents, held, choices, classes, heldByClass, hiddenClearable]
       properties:
         name:
           type: string
@@ -14663,6 +14675,13 @@ components:
             minimum: 1
           examples:
             - Correspondence: 12
+        hiddenClearable:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many hidden values Clear Hidden Values would clear now: the
+            rest are inherited, or still show below their folder
     BuiltInProperty:
       type: object
       description: One of the profile's own properties

@@ -187,10 +187,11 @@ public class CustomProperties {
 		Map<String, Long> documents = rows.documentsWithValue(names);
 		Set<String> held = rows.valuesHeld(names);
 		Map<String, Map<String, Long>> heldByClass = heldByClass(names);
+		Map<String, List<String>> classes = scope.all();
+		Map<String, Long> clearable = clearable(names, classes);
 		// Every List's choices in a statement per attribute set (one, the profile's, but for a List LogicalDOC's editor
 		// made on another), never one per property
 		Map<Long, List<AttributeOption>> bySet = new HashMap<>();
-		Map<String, List<String>> classes = scope.all();
 		List<CustomProperty> list = new ArrayList<>();
 		for (Map.Entry<String, Attribute> entry : custom) {
 			Attribute attribute = entry.getValue();
@@ -204,7 +205,8 @@ public class CustomProperties {
 			}
 			list.add(new CustomProperty(entry.getKey(), label(entry.getKey(), attribute), PropertyKind.of(attribute),
 					choices, documents.getOrDefault(entry.getKey(), 0L), held.contains(entry.getKey()),
-					classes.get(entry.getKey()), heldByClass.getOrDefault(entry.getKey(), Map.of())));
+					classes.get(entry.getKey()), heldByClass.getOrDefault(entry.getKey(), Map.of()),
+					clearable.getOrDefault(entry.getKey(), 0L)));
 		}
 		return list;
 	}
@@ -223,10 +225,13 @@ public class CustomProperties {
 			return List.of();
 		Map<String, Long> documents = rows.documentsByWord(name, null);
 		Set<String> held = rows.heldWords(name);
-		Map<String, Long> hidden = rows.hiddenByWord(name, scope.classesOf(name), scope.classOf(null));
+		List<String> classes = scope.classesOf(name);
+		String defaultClass = scope.classOf(null);
+		Map<String, Long> hidden = rows.hiddenByWord(name, classes, defaultClass);
+		Map<String, Long> clearable = rows.clearableByWord(name, classes, defaultClass);
 		return options(attribute, name).stream().map(o -> new ChoiceRow(o.getValue(), o.getPosition(),
 				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()),
-				hidden.getOrDefault(o.getValue(), 0L))).toList();
+				hidden.getOrDefault(o.getValue(), 0L), clearable.getOrDefault(o.getValue(), 0L))).toList();
 	}
 
 	/**
@@ -321,7 +326,7 @@ public class CustomProperties {
 			record(ADDED, clean, changes, actor);
 			return null;
 		});
-		return new CustomProperty(name[0], clean, kind, list, 0, false, classes == null ? null : limited, Map.of());
+		return new CustomProperty(name[0], clean, kind, list, 0, false, classes == null ? null : limited, Map.of(), 0);
 	}
 
 	/**
@@ -454,15 +459,16 @@ public class CustomProperties {
 	}
 
 	/**
-	 * Clear Hidden Values: takes a property's values, and their local marks, off every document and folder whose Class it
-	 * doesn't apply to, the Trash's included. It can't be undone. Versions keep theirs, and the documents not in the Trash
-	 * are marked to be indexed again. Which values are hidden is judged now, by the Default Class of this moment for an
-	 * object with none of its own. With nothing hidden it changes and records nothing.
+	 * Clear Hidden Values: takes a property's own values, and their local marks, off every document and folder whose Class
+	 * it doesn't apply to, the Trash's included, but a folder's that still shows below it, so nobody loses a value they
+	 * can see ({@link WordRows#clearHidden}). What inherited a cleared value follows at once. It can't be undone.
+	 * Shortcuts and versions keep theirs, and the documents not in the Trash are marked to be indexed again. Which values are hidden is judged now, by the Default Class of this moment for an
+	 * object with none of its own. With nothing to clear it changes and records nothing.
 	 *
 	 * @param name the property's internal name
 	 * @param choice for a List, one choice, to clear only the values that are it; null for every value
 	 * @param actor who clears them
-	 * @return how many documents and folders it cleared
+	 * @return how many documents' and folders' own values it cleared
 	 * @throws BuiltIn if it names a built-in property
 	 * @throws NotFound if there's no such custom property, or it has no such choice
 	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
@@ -788,7 +794,15 @@ public class CustomProperties {
 				? options(attribute, name).stream().map(AttributeOption::getValue).toList()
 				: List.of();
 		return new CustomProperty(name, label(name, attribute), kind, choices, documents, held,
-				scope.classesOf(name), heldByClass(List.of(name)).getOrDefault(name, Map.of()));
+				scope.classesOf(name), heldByClass(List.of(name)).getOrDefault(name, Map.of()),
+				clearable(List.of(name), scope.all()).getOrDefault(name, 0L));
+	}
+
+	/** @return how many values {@link #clearHidden} would clear now of each property named that's limited to Classes */
+	private Map<String, Long> clearable(List<String> names, Map<String, List<String>> classes) {
+		Map<String, List<String>> limited = new LinkedHashMap<>(classes);
+		limited.keySet().retainAll(names);
+		return rows.clearable(limited, scope.classOf(null));
 	}
 
 	/** @return each property's holders by their Class, by the Default Class as it is now */

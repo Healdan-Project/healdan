@@ -20,9 +20,11 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
+import com.logicaldoc.healdan.profile.Propagation;
 import com.logicaldoc.healdan.util.CacheEvictor;
 
 /**
@@ -86,10 +88,13 @@ class WordRows {
 
 	private final CacheEvictor evictor;
 
+	private final Propagation propagation;
+
 	@Autowired
-	WordRows(DataSource dataSource, CacheEvictor evictor) {
+	WordRows(DataSource dataSource, CacheEvictor evictor, Propagation propagation) {
 		this.jdbc = new NamedParameterJdbcTemplate(dataSource);
 		this.evictor = evictor;
+		this.propagation = propagation;
 	}
 
 	/**
@@ -363,10 +368,90 @@ class WordRows {
 				HealdanConstants.ATTR_DOCCLASS, A_VALUE, table.counted);
 	}
 
-	/** @return the condition on {@link #holders}' row {@code h} that the property doesn't apply to its Class */
-	private static String hidden(List<String> classes) {
-		// No Class: every row, as SQL takes no empty list
-		return classes.isEmpty() ? "true" : "h.docclass not in (:classes)";
+	/**
+	 * @param limited properties limited to some Classes, each with them, empty for No Class; at least one
+	 * @param params gets the names and Classes the condition binds
+	 * @return the condition on {@link #holders}' row {@code h} that its property doesn't apply to its Class
+	 */
+	private static String hidden(Map<String, List<String>> limited, MapSqlParameterSource params) {
+		List<String> conditions = new ArrayList<>();
+		limited.forEach((name, classes) -> {
+			int i = conditions.size();
+			params.addValue("name" + i, name).addValue("classes" + i, classes);
+			// No Class: every row, as SQL takes no empty list
+			conditions.add("h.name = :name" + i + (classes.isEmpty() ? "" : " and h.docclass not in (:classes" + i + ")"));
+		});
+		return "(" + String.join(" or ", conditions) + ")";
+	}
+
+	/**
+	 * What Clear Hidden Values clears, as {@code with recursive}'s queries, the last of them {@code clearable}
+	 * ({@code type}, {@code id}, {@code name}, {@code word}, {@code deleted}). The counts and the clearing share it.
+	 * <p>
+	 * A hidden value is clearable where it's the object's own (a local mark, and a value), never an inherited copy; but
+	 * a folder's isn't while it still shows below ({@code shown}): on a document or folder the property applies to, which
+	 * inherits it with no own value on the way ({@code below}). The Trash's count there too, as they'd come back without
+	 * it. {@code below} stops at a folder with an own value, as {@code Propagation} does, so it meets each folder once.
+	 *
+	 * @param hidden {@link #hidden}'s condition
+	 */
+	private static String clearable(String hidden) {
+		String rows = """
+				 as materialized (
+				  select h.*, %3$s as hidden,
+				         exists (select 1 from hd_local_value l where l.hd_objecttype = '%2$s' and l.hd_objectid = h.id
+				                    and l.hd_attribute = h.name) as own
+				    from (
+				%1$s) h)""";
+		return """
+				with recursive fv%s,
+				dv%s,
+				below as (
+				  select s.name, s.id as source, s.id from fv s where s.own and s.hidden
+				  union
+				  select b.name, b.source, f.ld_id from below b join ld_folder f on f.ld_parentid = b.id
+				   where f.ld_id <> b.id and f.ld_foldref is null
+				     and not exists (select 1 from fv v where v.own and v.id = f.ld_id and v.name = b.name)),
+				shown as (
+				  select b.name, b.source from below b join fv v on v.id = b.id and v.name = b.name where not v.hidden
+				  union
+				  select b.name, b.source from below b join ld_document d on d.ld_folderid = b.id
+				    join dv v on v.id = d.ld_id and v.name = b.name where not v.hidden and not v.own),
+				clearable as (
+				  select 'D' as type, v.id, v.name, v.word, v.deleted from dv v where v.own and v.hidden
+				  union all
+				  select 'F', v.id, v.name, v.word, v.deleted from fv v where v.own and v.hidden
+				     and not exists (select 1 from shown s where s.source = v.id and s.name = v.name))
+				""".formatted(rows.formatted(holders(Table.FOLDER), Table.FOLDER.local, hidden),
+				rows.formatted(holders(Table.DOCUMENT), Table.DOCUMENT.local, hidden));
+	}
+
+	/**
+	 * How many values Clear Hidden Values would clear of each property now ({@link #clearable}), in one statement.
+	 *
+	 * @param limited the properties limited to some Classes, each with them, empty for No Class
+	 * @param defaultClass the Default Class now
+	 * @return each property with any and how many
+	 */
+	Map<String, Long> clearable(Map<String, List<String>> limited, String defaultClass) {
+		return clearableBy("name", limited, defaultClass);
+	}
+
+	/** {@link #clearable(Map, String)} for one property by its text, a List's choices */
+	Map<String, Long> clearableByWord(String attribute, List<String> classes, String defaultClass) {
+		return clearableBy("word", classes == null ? Map.of() : Map.of(attribute, classes), defaultClass);
+	}
+
+	private Map<String, Long> clearableBy(String column, Map<String, List<String>> limited, String defaultClass) {
+		Map<String, Long> counts = new HashMap<>();
+		if (limited.isEmpty())
+			return counts;
+		MapSqlParameterSource params = holdersParams(List.copyOf(limited.keySet()), defaultClass);
+		jdbc.query("%s select c.%s, count(*) from clearable c group by 1".formatted(clearable(hidden(limited, params)),
+				column), params, rs -> {
+					counts.put(rs.getString(1), rs.getLong(2));
+				});
+		return counts;
 	}
 
 	private static MapSqlParameterSource holdersParams(List<String> attributes, String defaultClass) {
@@ -412,6 +497,7 @@ class WordRows {
 		Map<String, Long> counts = new HashMap<>();
 		if (classes == null)
 			return counts;
+		MapSqlParameterSource params = holdersParams(List.of(attribute), defaultClass);
 		jdbc.query("""
 				select h.word, count(*) from (
 				%s
@@ -419,64 +505,79 @@ class WordRows {
 				%s) h
 				 where %s
 				 group by h.word
-				""".formatted(holders(Table.DOCUMENT), holders(Table.FOLDER), hidden(classes)),
-				holdersParams(List.of(attribute), defaultClass).addValue("classes", classes), rs -> {
+				""".formatted(holders(Table.DOCUMENT), holders(Table.FOLDER),
+				hidden(Map.of(attribute, classes), params)), params, rs -> {
 					counts.put(rs.getString(1), rs.getLong(2));
 				});
 		return counts;
 	}
 
 	/**
-	 * Deletes a property's values from every document (shortcuts aside) and folder whose Class it doesn't apply to, the
-	 * Trash's too, with their local marks, in the caller's transaction. Versions keep theirs. The documents not in the
-	 * Trash are marked to be indexed again and the rows evicted, as {@link #rename} does.
+	 * Deletes a property's hidden values that are an object's own and show nowhere below it ({@link #clearable}), with
+	 * their local marks, the Trash's too, in the caller's transaction. Shortcuts, versions, and inherited copies whose
+	 * source stays keep theirs. What inherited a cleared value follows now, as when a person empties the field: it, and
+	 * the object cleared, take the folder above's ({@link Propagation#inheritAgain}), and the Trash's lose their copy, as
+	 * a restore gives them their folder's. The documents not in the Trash that changed are marked to be indexed again and
+	 * every row evicted, as {@link #rename} does.
 	 *
 	 * @param attribute the property
 	 * @param word only the values that are this choice; null for every value
 	 * @param classes the Classes it applies to, empty for No Class; null for every Class, which hides nothing
 	 * @param defaultClass the Default Class now
-	 * @return what it cleared
+	 * @return the own values it cleared, not the copies that followed
+	 * @throws PersistenceException if a folder's place can't be read
 	 */
-	Cleared clearHidden(String attribute, String word, List<String> classes, String defaultClass) {
+	Cleared clearHidden(String attribute, String word, List<String> classes, String defaultClass)
+			throws PersistenceException {
+		long[] counts = new long[3];
 		if (classes == null)
 			return new Cleared(0, 0, 0);
-		MapSqlParameterSource params = holdersParams(List.of(attribute), defaultClass).addValue("classes", classes)
+		MapSqlParameterSource params = holdersParams(List.of(attribute), defaultClass)
 				.addValue("attribute", attribute).addValue("word", word)
 				.addValue("toIndex", IndexingStatus.TO_INDEX.ordinal())
 				.addValue("indexed", IndexingStatus.INDEXED.ordinal());
-		String condition = hidden(classes) + (word == null ? "" : " and h.word = :word");
-		// Before the values go, as they say which documents
-		jdbc.update("""
-				update ld_document o set ld_indexed = :toIndex
-				 where o.ld_indexed = :indexed and o.ld_deleted = 0 and o.ld_id in (
-				select h.id from (
-				%s) h
-				 where %s)
-				""".formatted(holders(Table.DOCUMENT), condition), params);
-
-		long[] counts = new long[3];
-		for (Table table : Table.values()) {
-			List<Long> ids = new ArrayList<>();
-			params.addValue("objectType", table.local);
-			jdbc.query("""
-					with hidden as (
-					select h.id, h.deleted from (
-					%s) h
-					 where %s),
-					marks as (
-					  delete from hd_local_value l using hidden
-					   where l.hd_objecttype = :objectType and l.hd_objectid = hidden.id and l.hd_attribute = :attribute)
-					delete from %s v using hidden where v.%s = hidden.id and v.ld_name = :attribute
-					returning hidden.id, hidden.deleted
-					""".formatted(holders(table), condition, table.ext, table.id), params, rs -> {
-				ids.add(rs.getLong(1));
-				if (rs.getInt(2) == 0)
-					counts[table == Table.DOCUMENT ? 0 : 1]++;
-				else
-					counts[2]++;
-			});
-			evict(table, ids);
-		}
+		Map<Table, List<Long>> live = Map.of(Table.DOCUMENT, new ArrayList<>(), Table.FOLDER, new ArrayList<>());
+		Map<Table, List<Long>> changed = Map.of(Table.DOCUMENT, new ArrayList<>(), Table.FOLDER, new ArrayList<>());
+		// One statement, whose parts all read the values as they were
+		jdbc.query("""
+				%s,
+				cleared as (
+				  select c.type, c.id, c.deleted, true as own from clearable c where %s),
+				gone as (
+				  select * from cleared
+				  union all
+				  select 'F', v.id, v.deleted, false from below b join fv v on v.id = b.id
+				   where not v.own and v.deleted <> 0
+				     and exists (select 1 from cleared c where c.type = 'F' and c.id = b.source)
+				  union all
+				  select 'D', v.id, v.deleted, false from below b join ld_document d on d.ld_folderid = b.id
+				    join dv v on v.id = d.ld_id
+				   where not v.own and v.deleted <> 0
+				     and exists (select 1 from cleared c where c.type = 'F' and c.id = b.source)),
+				marked as (
+				  update ld_document o set ld_indexed = :toIndex from gone g
+				   where g.type = 'D' and g.id = o.ld_id and o.ld_deleted = 0 and o.ld_indexed = :indexed),
+				marks as (
+				  delete from hd_local_value l using gone g
+				   where l.hd_objecttype = g.type and l.hd_objectid = g.id and l.hd_attribute = :attribute),
+				documents as (
+				  delete from ld_document_ext e using gone g
+				   where g.type = 'D' and e.ld_docid = g.id and e.ld_name = :attribute),
+				folders as (
+				  delete from ld_folder_ext e using gone g
+				   where g.type = 'F' and e.ld_folderid = g.id and e.ld_name = :attribute)
+				select g.type, g.id, g.deleted, g.own from gone g
+				""".formatted(clearable(hidden(Map.of(attribute, classes), params)),
+				word == null ? "true" : "c.word = :word"), params, rs -> {
+					Table table = Table.DOCUMENT.local.equals(rs.getString(1)) ? Table.DOCUMENT : Table.FOLDER;
+					changed.get(table).add(rs.getLong(2));
+					if (rs.getInt(3) == 0)
+						live.get(table).add(rs.getLong(2));
+					if (rs.getBoolean(4))
+						counts[rs.getInt(3) != 0 ? 2 : table == Table.DOCUMENT ? 0 : 1]++;
+				});
+		changed.forEach(this::evict);
+		propagation.inheritAgain(live.get(Table.FOLDER), live.get(Table.DOCUMENT), attribute);
 		return new Cleared(counts[0], counts[1], counts[2]);
 	}
 

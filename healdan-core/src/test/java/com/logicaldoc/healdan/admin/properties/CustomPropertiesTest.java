@@ -98,7 +98,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 		CustomProperty added = properties.add("  Review Date ", PropertyKind.DATE, null, null, admin);
 
-		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false, null, Map.of()), added);
+		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false, null, Map.of(), 0), added);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("reviewdate");
 		assertNotNull(attribute);
 		assertEquals("Review Date", attribute.getLabel());
@@ -147,8 +147,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertNotNull(set.getAttribute(list.name()));
 		assertEquals(PRIVILEGE, AttributeOptionDAO.get().findByAttribute(set.getId(), list.name()).stream()
 				.map(AttributeOption::getValue).toList());
-		assertEquals(List.of(new ChoiceRow("None", 0, 0, false, 0), new ChoiceRow("Legal Advice", 1, 0, false, 0),
-				new ChoiceRow("Litigation", 2, 0, false, 0)), properties.choices(list.name()));
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false, 0, 0), new ChoiceRow("Legal Advice", 1, 0, false, 0, 0),
+				new ChoiceRow("Litigation", 2, 0, false, 0, 0)), properties.choices(list.name()));
 	}
 
 	@Test
@@ -260,7 +260,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				ChoiceEdit.keep("None"), ChoiceEdit.add(" Common Interest "), ChoiceEdit.keep("Legal Advice")), null, admin);
 
 		assertEquals(new CustomProperty("privilege", "Privileged", PropertyKind.LIST,
-				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false, null, Map.of()), edited);
+				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false, null, Map.of(), 0), edited);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("privilege");
 		assertEquals(Attribute.Type.STRING, attribute.getType());
 		assertEquals(Attribute.EDITOR_LISTBOX, attribute.getEditor());
@@ -299,13 +299,13 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		documentDao.delete(trashed.getId(), documentHistory(admin));
 		setFolderValue(fx.folder(documents, "Disputes"), "privilege", "Litigation");
 
-		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true, null, Map.of("Docs", 1L)),
-				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false, null, Map.of()),
+		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true, null, Map.of("Docs", 1L), 0),
+				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false, null, Map.of(), 0),
 				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true, null,
-						Map.of("Docs", 1L))),
+						Map.of("Docs", 1L), 0)),
 						properties.list());
-		assertEquals(List.of(new ChoiceRow("None", 0, 0, false, 0), new ChoiceRow("Legal Advice", 1, 0, false, 0),
-				new ChoiceRow("Litigation", 2, 0, true, 0)), properties.choices("privilege"));
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false, 0, 0), new ChoiceRow("Legal Advice", 1, 0, false, 0, 0),
+				new ChoiceRow("Litigation", 2, 0, true, 0, 0)), properties.choices("privilege"));
 		assertTrue(properties.edit("privilege", "Privilege", null, null, admin).held());
 
 		assertThrows(InUse.class, () -> properties.remove("fee", admin));
@@ -1244,6 +1244,185 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		properties.remove("memo", admin);
 
 		assertEquals(List.of(), properties.list());
+	}
+
+	// Clear Hidden Values leaves what still shows below (a value reaches past a folder it doesn't show on)
+
+	/** A folder between holds a hidden copy that isn't its own: it stays, so what's below goes on inheriting */
+	@Test
+	public void testClearHiddenLeavesAnInheritedCopyOnAFolderBetween() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		setFolderValue(workspace, HealdanConstants.ATTR_DOCCLASS, "Invoice");
+		setFolderValue(workspace, "memo", "x");
+		Folder middle = fx.folder(documents, "Post");
+		setFolderValue(middle, HealdanConstants.ATTR_DOCCLASS, "Letters");
+		Document invoice = createWith(middle, "a.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice"));
+		Document letter = createWith(middle, "b.txt", Map.of("memo", "y"));
+		assertEquals("x", text(reload(invoice), "memo"));
+
+		assertEquals(1, find("memo").hiddenClearable());
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+
+		assertEquals("x", text(reload(middle), "memo"));
+		// A cleared value gives way to the folder's, as one emptied by hand does
+		assertEquals("x", text(reload(letter), "memo"));
+		assertFalse(local("D", letter.getId(), "memo"));
+		documentDao.store(reload(invoice));
+		assertEquals("x", text(reload(invoice), "memo"));
+		Document later = createWith(middle, "c.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice"));
+		assertEquals("x", text(reload(later), "memo"));
+		assertEquals(0, find("memo").hiddenClearable());
+		int recorded = events().size();
+		assertEquals(0, properties.clearHidden("memo", null, admin));
+		assertEquals(recorded, events().size());
+	}
+
+	@Test
+	public void testClearHiddenSkipsAFolderWhoseValueStillShowsBelow() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Folder folder = fx.folder(documents, "Bills");
+		setFolderValue(folder, "memo", "x");
+		Folder sub = fx.folder(folder, "2026");
+		Document invoice = createWith(sub, "a.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice"));
+
+		assertEquals(0, find("memo").hiddenClearable());
+		assertEquals(0, properties.clearHidden("memo", null, admin));
+		assertEquals("x", text(reload(folder), "memo"));
+		assertTrue(local("F", folder.getId(), "memo"));
+		assertEquals("x", text(reload(sub), "memo"));
+		documentDao.store(reload(invoice));
+		assertEquals("x", text(reload(invoice), "memo"));
+
+		// In the Trash it would come back without it
+		trash(invoice);
+		assertEquals(0, find("memo").hiddenClearable());
+		assertEquals(0, properties.clearHidden("memo", null, admin));
+		assertEquals("x", text(reload(folder), "memo"));
+	}
+
+	/** A folder can show it below too, not a document alone */
+	@Test
+	public void testClearHiddenSkipsAFolderWhoseValueShowsOnAFolderBelow() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Folder folder = fx.folder(documents, "Bills");
+		setFolderValue(folder, "memo", "x");
+		Folder sub = fx.folder(folder, "2026");
+		setFolderValue(sub, HealdanConstants.ATTR_DOCCLASS, "Invoice");
+
+		assertEquals(0, properties.clearHidden("memo", null, admin));
+		assertEquals("x", text(reload(sub), "memo"));
+
+		// Nothing applies to No Class, so nothing shows below
+		PropertyScope.get().set("memo", List.of());
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+		assertEquals(Map.of(), find("memo").heldByClass());
+	}
+
+	/** What's below a cleared folder follows at once, the Trash's too, or the property could never be removed */
+	@Test
+	public void testClearHiddenClearsAFolderOnceNothingBelowShowsIt() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Folder folder = fx.folder(documents, "Bills");
+		setFolderValue(folder, "memo", "x");
+		Folder sub = fx.folder(folder, "2026");
+		Document letter = createWith(sub, "a.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Letters"));
+		Document trashed = createWith(sub, "b.txt", Map.of());
+		trash(trashed);
+		assertEquals("x", text(reload(letter), "memo"));
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id in (?, ?)", IndexingStatus.INDEXED.ordinal(),
+				letter.getId(), trashed.getId());
+		assertEquals(Map.of("Docs", 3L, "Letters", 1L), find("memo").heldByClass());
+		assertEquals(1, find("memo").hiddenClearable());
+
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+
+		assertFalse(local("F", folder.getId(), "memo"));
+		assertEquals(0, extRows("ld_folder_ext", "memo", "x"));
+		assertEquals(0, extRows("ld_document_ext", "memo", "x"));
+		assertTrue(StringUtils.isEmpty(text(reload(folder), "memo")));
+		assertTrue(StringUtils.isEmpty(text(reload(sub), "memo")));
+		assertTrue(StringUtils.isEmpty(text(reload(letter), "memo")));
+		assertEquals(IndexingStatus.TO_INDEX.ordinal(), indexed(letter));
+		assertEquals(IndexingStatus.INDEXED.ordinal(), indexed(trashed));
+		assertTrue(events().get(events().size() - 1).contains("\"values\":{\"before\":\"1\",\"after\":\"0\"}"));
+		properties.remove("memo", admin);
+	}
+
+	@Test
+	public void testALocalValueBelowBreaksTheChain() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Folder folder = fx.folder(documents, "Bills");
+		setFolderValue(folder, "memo", "x");
+		Document own = createWith(folder, "a.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice", "memo", "w"));
+		Folder sub = fx.folder(folder, "2026");
+		setFolderValue(sub, "memo", "z");
+		Document below = createWith(sub, "b.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice"));
+
+		assertEquals(1, find("memo").hiddenClearable());
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+
+		assertTrue(StringUtils.isEmpty(text(reload(folder), "memo")));
+		assertEquals("w", text(reload(own), "memo"));
+		// Its own value shows below it
+		assertEquals("z", text(reload(sub), "memo"));
+		assertEquals("z", text(reload(below), "memo"));
+	}
+
+	/** One cleared folder in another: neither leaves the other's old value behind */
+	@Test
+	public void testClearHiddenClearsNestedFolders() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Folder folder = fx.folder(documents, "Bills");
+		setFolderValue(folder, "memo", "x");
+		Folder between = fx.folder(folder, "2026");
+		Folder inner = fx.folder(between, "June");
+		setFolderValue(inner, "memo", "z");
+		createWith(inner, "a.txt", Map.of());
+
+		assertEquals(2, properties.clearHidden("memo", null, admin));
+
+		assertEquals(Map.of(), find("memo").heldByClass());
+	}
+
+	@Test
+	public void testHiddenClearableCountsWhatAClearWouldDelete() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, List.of("Invoice"), admin);
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Letters"), admin);
+		properties.add("Note", PropertyKind.TEXT, null, null, admin);
+		holder("a.txt", "Letters", "privilege", "Litigation");
+		trash(holder("b.txt", "Letters", "privilege", "Litigation"));
+		holder("c.txt", "Invoice", "privilege", "Litigation");
+		holder("d.txt", "Letters", "memo", "x");
+		holder("e.txt", "Invoice", "memo", "x");
+		holder("f.txt", "Invoice", "note", "x");
+		Folder shown = holderFolder("Shown", "Letters", "privilege", "Litigation");
+		createWith(shown, "g.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice"));
+		Folder hides = holderFolder("Hides", "Letters", "privilege", "None");
+		createWith(hides, "h.txt", Map.of());
+
+		assertEquals(List.of(3L, 1L, 0L), properties.list().stream().map(CustomProperty::hiddenClearable).toList());
+		assertEquals(List.of(1L, 0L, 2L), clearable("privilege"));
+		assertEquals(List.of(2L, 0L, 3L), hidden("privilege"));
+		assertEquals(3, properties.edit("privilege", "Privilege", null, null, admin).hiddenClearable());
+
+		assertEquals(2, properties.clearHidden("privilege", "Litigation", admin));
+		assertTrue(events().get(events().size() - 1).contains("\"values\":{\"before\":\"2\",\"after\":\"0\"}"));
+		assertEquals(List.of(1L, 0L, 0L), clearable("privilege"));
+		assertEquals(List.of(2L, 0L, 1L), hidden("privilege"));
+		assertEquals(1, properties.clearHidden("privilege", null, admin));
+		assertTrue(events().get(events().size() - 1).contains("\"values\":{\"before\":\"1\",\"after\":\"0\"}"));
+		assertEquals(List.of(0L, 1L, 0L), properties.list().stream().map(CustomProperty::hiddenClearable).toList());
+	}
+
+	private List<Long> clearable(String property) throws Exception {
+		return properties.choices(property).stream().map(ChoiceRow::hiddenClearable).toList();
 	}
 
 	/** @return a document in Correspondence of the Class, with the value as its own */

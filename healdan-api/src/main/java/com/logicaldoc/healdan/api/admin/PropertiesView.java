@@ -69,11 +69,12 @@ public final class PropertiesView {
 	 * @param documents how many documents not in the Trash hold it
 	 * @param held whether anything holds it, the Trash included, so it can't be removed
 	 * @param hidden how many documents and folders hold it where the property doesn't apply, the Trash included
+	 * @param hiddenClearable how many of those Clear Hidden Values would clear now for this choice
 	 */
-	public record ChoiceView(String name, long documents, boolean held, long hidden) {
+	public record ChoiceView(String name, long documents, boolean held, long hidden, long hiddenClearable) {
 
 		static ChoiceView of(ChoiceRow row) {
-			return new ChoiceView(row.name(), row.documents(), row.held(), row.hidden());
+			return new ChoiceView(row.name(), row.documents(), row.held(), row.hidden(), row.hiddenClearable());
 		}
 	}
 
@@ -88,14 +89,15 @@ public final class PropertiesView {
 	 * @param choices a List's choices in their order; empty for another kind
 	 * @param classes the Classes it applies to, empty for No Class; null, which is answered, for every Class
 	 * @param heldByClass each Class and how many documents and folders of it hold a value, the Trash included
+	 * @param hiddenClearable how many values Clear Hidden Values would clear now
 	 */
 	public record CustomView(String name, String label, String kind, long documents, boolean held,
-			List<ChoiceView> choices, List<String> classes, Map<String, Long> heldByClass) {
+			List<ChoiceView> choices, List<String> classes, Map<String, Long> heldByClass, long hiddenClearable) {
 
 		static CustomView of(CustomProperty property, List<ChoiceRow> choices) {
 			return new CustomView(property.name(), property.label(), property.kind().name(),
 					property.documentsWithValue(), property.held(), choices.stream().map(ChoiceView::of).toList(),
-					property.classes(), property.heldByClass());
+					property.classes(), property.heldByClass(), property.hiddenClearable());
 		}
 	}
 

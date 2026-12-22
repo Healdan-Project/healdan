@@ -345,8 +345,8 @@ public class AdminPropertiesResource {
 	}
 
 	/**
-	 * Clear Hidden Values: takes a custom property's values off every document and folder whose Class it doesn't apply
-	 * to, the Trash's included, which can't be undone.
+	 * Clear Hidden Values: takes a custom property's own values off every document and folder whose Class it doesn't
+	 * apply to, the Trash's included, but a folder's that still shows below it. It can't be undone.
 	 *
 	 * @param name its internal name
 	 * @param choice for a List, one choice, to clear only the values that are it; null for every value

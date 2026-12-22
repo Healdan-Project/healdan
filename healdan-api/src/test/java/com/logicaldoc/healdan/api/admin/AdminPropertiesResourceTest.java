@@ -516,10 +516,15 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 			assertEquals(1, privilege.path("heldByClass").path(docClass).asLong());
 		assertEquals(1, privilege.path("choices").get(0).path("hidden").asLong(-1));
 		assertEquals(1, privilege.path("choices").get(1).path("hidden").asLong(-1));
+		assertEquals(2, privilege.path("hiddenClearable").asLong(-1));
+		assertEquals(1, privilege.path("choices").get(0).path("hiddenClearable").asLong(-1));
+		assertEquals(1, privilege.path("choices").get(1).path("hiddenClearable").asLong(-1));
 
 		String hidden = CUSTOM + "/hidden?name=privilege";
 		privilege = custom(ok(delete(hidden + "&choice=Litigation").webSession(web).send()), "privilege");
 		assertEquals(0, privilege.path("choices").get(1).path("hidden").asLong(-1));
+		assertEquals(0, privilege.path("choices").get(1).path("hiddenClearable").asLong(-1));
+		assertEquals(1, privilege.path("hiddenClearable").asLong(-1));
 		assertEquals(2, privilege.path("heldByClass").size());
 		privilege = custom(ok(delete(hidden).webSession(web).send()), "privilege");
 		assertEquals(1, privilege.path("heldByClass").size());

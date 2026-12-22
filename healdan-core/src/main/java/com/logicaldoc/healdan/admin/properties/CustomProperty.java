@@ -3,8 +3,10 @@
 
 package com.logicaldoc.healdan.admin.properties;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * A property the firm added to the profile, as Settings &gt; Properties shows it.
@@ -20,13 +22,15 @@ import java.util.Map;
  * @param classes the Classes it applies to, none for No Class; null for every Class
  * @param heldByClass how many documents (shortcuts aside) and folders hold a value of it, in the Trash or not, by
  *        their Class, a blank one counting as the Default Class; a Class with none isn't in it
+ * @param hiddenClearable how many of those Clear Hidden Values would clear now ({@link CustomProperties#clearHidden})
  */
 public record CustomProperty(String name, String label, PropertyKind kind, List<String> choices,
-		long documentsWithValue, boolean held, List<String> classes, Map<String, Long> heldByClass) {
+		long documentsWithValue, boolean held, List<String> classes, Map<String, Long> heldByClass,
+		long hiddenClearable) {
 
 	public CustomProperty {
 		choices = List.copyOf(choices);
 		classes = classes == null ? null : List.copyOf(classes);
-		heldByClass = Map.copyOf(heldByClass);
+		heldByClass = Collections.unmodifiableMap(new TreeMap<>(heldByClass));
 	}
 }
