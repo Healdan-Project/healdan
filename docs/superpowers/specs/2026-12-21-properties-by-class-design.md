@@ -225,9 +225,9 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
   in its type's own column, a row with no value, or whose value is hidden (the join reads the document's Class, blank as
   the Default Class), last in either direction, then by the list's usual tiebreak; a person sorts by name. Folders stay
   where the list keeps them. A `p.` id the folder doesn't offer, as from a bookmark made before a Class was unticked,
-  sorts as if no `sort` were given, so the list still answers. Every other route, search and a search folder's rows
-  included, refuses a `p.` id as an unknown key (`400`); the `sort` parameter the routes share in `openapi.yaml` is
-  split to say so.
+  sorts as if no `sort` were given, so the list still answers; so does one given for a search folder's rows, which
+  the same route answers. Every other route, search included, refuses a `p.` id as an unknown key (`400`); the `sort`
+  parameter the routes share in `openapi.yaml` is split to say so.
 
 ### 5.6 The admin API
 
