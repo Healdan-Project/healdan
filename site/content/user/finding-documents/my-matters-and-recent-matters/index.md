@@ -54,7 +54,8 @@ Healdan has no list of all clients: a client shows here only through a matter yo
   **Delete**, F2 renames and Delete asks before moving to the Trash. See
   [Copying, Moving and Deleting](../../documents/copying-moving-and-deleting/).
 - **Open a folder** with a click or Enter: it opens as it does anywhere.
-- **Open a client** and Healdan searches the **Clients** scope for it, which lists that client's matters.
+- **Open a client** with a click or Enter to see its page: the client's name, its number under it, and the matters of
+  that client you can read, by number. Open a matter from there, and Back brings you to the client again.
 - **Sort a list** by clicking a column's heading, as in any list (see
   [The List's Columns](../../getting-started/getting-around/#the-lists-columns)). **Documents**, **Emails** and
   **Folders** show **Last Used**, when you last worked on each, and start sorted by it, newest first; **Clients** starts

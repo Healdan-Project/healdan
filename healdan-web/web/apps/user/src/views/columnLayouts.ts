@@ -15,6 +15,7 @@ export type ListKind =
   | 'clients'
   | 'recentFolders'
   | 'recentClients'
+  | 'clientMatters'
   | 'trashMine'
   | 'trashEveryone'
   | 'trashRemoved'

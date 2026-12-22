@@ -160,6 +160,13 @@ for (const scheme of ['light', 'dark'] as const) {
       }
     })
 
+    test("a client's page, with its matters", async () => {
+      await page.goto('/app/clients/1')
+      await expect(main().getByRole('heading', { level: 1, name: 'Smoke Client' })).toBeVisible()
+      await expect(main().getByRole('row', { name: /1\.1 – Smoke Matter/ })).toBeVisible()
+      await check("a client's page")
+    })
+
     test('Checked Out to Me, with a document held on a computer, and the warning before releasing it', async () => {
       await page.goto('/app/checked-out')
       await expect(main().getByRole('heading', { level: 1, name: 'Checked Out to Me' })).toBeVisible()

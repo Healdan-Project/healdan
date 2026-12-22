@@ -284,6 +284,8 @@ export const enUS = {
   'recent.empty.emails': 'No recent emails.',
   'recent.empty.folders': 'No recent folders.',
   'recent.empty.clients': 'No recent clients.',
+  // Under a client's name, on its own page
+  'client.number': 'Client {n}',
   'recentMatters.title': 'Recent {matters}',
   'myMatters.title': 'My {matters}',
   'myMatters.tree': 'My {matters}',

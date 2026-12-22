@@ -138,7 +138,6 @@ function RecentClients({ address }: { address: AddressSort }) {
     () => sortClients((recent.data ?? []).map((client) => ({ id: `c${client.number}`, textValue: client.name, selectable: false, client })), sort),
     [recent.data, sort],
   )
-  // A client has no list of its own (M1): opening one searches its matters
-  const open = (key: string) => void navigate({ to: '/search', search: { scope: 'clients', q: key.slice(1) } })
+  const open = (key: string) => void navigate({ to: '/clients/$number', params: { number: key.slice(1) } })
   return <ListPage heading={t('recent.heading.clients')} empty={t('recent.empty.clients')} columns={columns} rows={rows} columnProps={{ ...widths, sort, onSort }} query={recent} onOpen={open} />
 }

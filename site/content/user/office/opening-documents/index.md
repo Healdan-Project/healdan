@@ -54,7 +54,8 @@ On Ubuntu, the helper still shows a window of its own, laid out a little differe
   document someone has checked out, who has it: "Checked out to you on Office PC", or "Checked out to Jamie Clarke".
   The Matter column shows the matter's number and name, cut short when the column is narrow: point at it to see it
   all. In a narrower window, Edited goes first, then Matter.
-- **Matters** are listed with their client's name after them, in smaller type.
+- **Matters** are listed with their client's name after them, in smaller type. Open a client under Recent › Clients and
+  the middle lists that client's matters alone, under its name.
 - **On the right:** the selected document's details. A header shows a small preview of its first page, when Healdan
   has made one, its name, and its doc #, version and size, as in `#53 · v2.0 · 9.6 KB`. Its star adds the document to
   your **My Favorites**, or takes it off. Two tabs sit under the header:

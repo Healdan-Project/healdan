@@ -13,7 +13,7 @@ import { entersSave } from '../enter'
 import { NewDocumentForm, carriedEdits, editsOf, problemsOf, valuesOf } from './NewDocumentForm'
 import { finalName, startingName, takesDocuments, targetOf, whySaveIsOff } from './target'
 import { Toolbar } from '../browse/Toolbar'
-import { useBrowse, type Shown } from '../browse/useBrowse'
+import { navPlaceOf, useBrowse, type Shown } from '../browse/useBrowse'
 import { usePage, type Answer } from '../usePage'
 import styles from './save.module.css'
 
@@ -130,12 +130,11 @@ function SaveWindow({ request, answer, start, original = [] }: SaveWindowProps) 
     answer({ type: 'save', folderId: target.id, name: name.trim(), format, properties: valuesOf(fields, edits) })
   }
 
-  const shown = browse.shown
   return (
     <div className={styles.savePage}>
       <Toolbar browse={browse} startScope="matters" jump={false} />
       <div className={styles.savePane}>
-        <PlacesNav mode="pick" current={shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown} onOpen={browse.open} myMattersAction={addMatter} />
+        <PlacesNav mode="pick" current={navPlaceOf(browse.shown)} onOpen={browse.open} myMattersAction={addMatter} />
       </div>
       <main className={styles.saveMiddle}>
         <Contents browse={browse} documents="greyed" columns={COLUMNS} newFolder />

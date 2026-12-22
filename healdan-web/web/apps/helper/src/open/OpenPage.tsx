@@ -9,7 +9,7 @@ import { openRequest, type Bridge, type OpenRequest } from '../bridge'
 import { Contents } from '../browse/Contents'
 import type { Column } from '../browse/Rows'
 import { Toolbar } from '../browse/Toolbar'
-import { useBrowse, type Shown } from '../browse/useBrowse'
+import { navPlaceOf, useBrowse, type Shown } from '../browse/useBrowse'
 import { t } from '../strings'
 import { usePage, type Answer } from '../usePage'
 import { Details, type DetailsTab } from './Details'
@@ -94,7 +94,7 @@ function OpenWindow({ request, answer }: { request: OpenRequest; answer: Answer 
     <div className={styles.openPage}>
       <Toolbar browse={browse} startScope="documents" jump />
       <div className={styles.openPane}>
-        <PlacesNav mode="pick" documents current={shown.kind === 'search' || shown.kind === 'jump' ? undefined : shown} onOpen={browse.open} />
+        <PlacesNav mode="pick" documents current={navPlaceOf(shown)} onOpen={browse.open} />
       </div>
       <main className={styles.openMiddle}>
         <Contents browse={browse} documents="selectable" onOpenDocument={open} columns={COLUMNS} fitted newFolder={false} />

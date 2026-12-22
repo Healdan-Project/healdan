@@ -60,8 +60,9 @@ In the **Matters** scope:
   how your install numbers matters: if each client numbers its own matters, it lists every matter numbered 1.
 - **Each matter in the list shows its client's name,** so two clients' "Leases" matters can be told apart. Click or
   press Enter on one to open it.
-- **Clients** lists the matters of the client you name, and opening a client under **Recent › Clients** searches that
-  client's matters this way.
+- **Clients** lists the matters of every client whose name or number matches, so `7` finds client 7's matters and those
+  of a client called 7-Star Couriers. To see one client's matters alone, open it under **Recent › Clients** (see
+  [Recent](../my-matters-and-recent-matters/#recent)).
 
 ## Results
 

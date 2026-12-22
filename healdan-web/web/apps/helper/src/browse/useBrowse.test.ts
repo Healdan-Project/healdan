@@ -7,7 +7,7 @@ import { createElement, type ReactNode } from 'react'
 import { createQueryClient, createSignedOut, ServicesProvider } from '@healdan/shell'
 import { describe, expect, it } from 'vitest'
 import { documents, drafts, fakeApi, letter, workspace } from '../test/fakeApi'
-import { useBrowse, type Shown } from './useBrowse'
+import { navPlaceOf, useBrowse, type Shown } from './useBrowse'
 
 function browse(start: Shown) {
   const api = fakeApi()
@@ -99,6 +99,19 @@ describe('Browsing', () => {
     expect(result.current.shown).toEqual({ kind: 'jump', ref: '12v1.0' })
     expect(result.current.folder).toBeUndefined()
     expect(result.current.canUp).toBe(false)
+    act(() => result.current.back())
+    expect(result.current.shown).toEqual(atDocuments)
+  })
+
+  it("goes to a client, which isn't a folder, has nowhere up and isn't a place of the left pane's", () => {
+    const atClient: Shown = { kind: 'client', number: 1, name: 'Smoke Client' }
+    const result = browse(atDocuments)
+    act(() => result.current.open(atClient))
+    expect(result.current.shown).toEqual(atClient)
+    expect(result.current.folder).toBeUndefined()
+    expect(result.current.canUp).toBe(false)
+    expect(navPlaceOf(atClient)).toBeUndefined()
+    expect(navPlaceOf(atDocuments)).toEqual(atDocuments)
     act(() => result.current.back())
     expect(result.current.shown).toEqual(atDocuments)
   })

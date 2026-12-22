@@ -39,6 +39,9 @@ export const keys = {
   recentEmails: shellKeys.recentEmails,
   recentFolders: shellKeys.recentFolders,
   recentClients: shellKeys.recentClients,
+  // Under ['clients'], as Recent Clients is, so whatever asks that again asks these too
+  client: (number: number) => ['clients', number] as const,
+  clientMatters: (number: number) => ['clients', number, 'matters'] as const,
   recentMatters: shellKeys.recentMatters,
   myMatters: shellKeys.myMatters,
   favorites: shellKeys.favorites,

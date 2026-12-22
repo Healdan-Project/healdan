@@ -93,6 +93,27 @@ public interface MatterDAO extends PersistentObjectDAO<Matter> {
 			throws PersistenceException;
 
 	/**
+	 * @param clientId the id of a client
+	 * @param user who reads, with its groups and its tenant
+	 * @param offset how many matters to skip
+	 * @param limit the most matters to return
+	 * @return the client's live matters (matter, client and workspace folder
+	 *         not deleted) in the user's tenant whose workspace the user may
+	 *         read, as {@code FolderDAO.isReadAllowed} decides, by matter number
+	 * @throws PersistenceException error at data layer
+	 */
+	public List<Matter> findReadableByClient(long clientId, User user, int offset, int limit)
+			throws PersistenceException;
+
+	/**
+	 * @param clientId the id of a client
+	 * @param user who reads, with its groups and its tenant
+	 * @return how many matters {@link #findReadableByClient} finds in all
+	 * @throws PersistenceException error at data layer
+	 */
+	public long countReadableByClient(long clientId, User user) throws PersistenceException;
+
+	/**
 	 * @param storeId the id of a Store
 	 * @param offset how many matters to skip
 	 * @param limit the most matters to return
