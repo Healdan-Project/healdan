@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Healdan.Helper.Core.Api;
 using Healdan.Helper.Core.Forms;
@@ -70,6 +71,19 @@ public sealed class PropertiesFormTests
         model.SetText("docclass", null); // blank: the page's classWhenBlank
         window.UpdateLayout();
         Assert.True(Shows());
+
+        // What's typed goes when the field leaves: its box is empty when it's back.
+        TextBox Box() => window.GetVisualDescendants().OfType<TextBox>().Single(b => b.IsEffectivelyVisible);
+        Box().Text = "INV-1";
+        Dispatcher.UIThread.RunJobs(); // TextChanged is posted
+        Assert.Equal("INV-1", model.Field("invoiceno")!.Text);
+        model.SetText("docclass", "Letters");
+        Dispatcher.UIThread.RunJobs();
+        model.SetText("docclass", "Invoice");
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", Box().Text ?? "");
+        Assert.False(model.Values().ContainsKey("invoiceno"));
         window.Close();
         return true;
     });

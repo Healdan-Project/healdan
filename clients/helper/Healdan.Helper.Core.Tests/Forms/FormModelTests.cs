@@ -265,7 +265,8 @@ public class FormModelTests
 
         Assert.Equal("""{"docclass":"Letters"}""", form.Values().ToJsonString());
         form.SetText("docclass", "Invoice");
-        Assert.Equal("""{"invoiceno":"INV-1"}""", form.Values().ToJsonString());
+        Assert.False(form.Field("invoiceno")!.HasValue); // a field that enters the form is empty
+        Assert.Equal("{}", form.Values().ToJsonString());
 
         // Neither a required field left empty nor a problem blocks saving once the field has left the form.
         form.SetText("invoiceno", new string('a', FormModel.MaxText + 1));
@@ -273,10 +274,36 @@ public class FormModelTests
         form.SetText("docclass", "Letters");
         Assert.True(form.CanSave(true));
         Assert.True(form.CanPatch());
+        Assert.Null(form.Field("invoiceno")!.Problem); // its problem left with it
         Assert.True(new FormModel(ByClass("Letters", required: true)).CanSave(true));
         var hidden = new FormModel(ByClass("Letters"));
         hidden.SetText("invoiceno", "INV-1");
         Assert.False(hidden.CanPatch()); // nothing that would be sent changed
+    }
+
+    [Fact]
+    public void AFieldThatLeavesGoesBackToWhatTheServerSent()
+    {
+        var form = new FormModel(ByClass("Invoice", invoiceNo: "INV-0"));
+        form.SetText("invoiceno", "INV-1");
+
+        form.SetText("docclass", "Letters");
+        form.SetText("docclass", "Invoice");
+
+        Assert.Equal("INV-0", form.Field("invoiceno")!.Text);
+        Assert.Equal("{}", form.Values().ToJsonString());
+    }
+
+    [Fact]
+    public void APropertySetBeforeItsClassIsKept()
+    {
+        var form = new FormModel(ByClass("Letters"));
+
+        form.SetText("invoiceno", "INV-1"); // not in the form yet, so it hasn't left it
+        form.SetText("docclass", "Docs");
+        form.SetText("docclass", "Invoice");
+
+        Assert.Equal("""{"invoiceno":"INV-1","docclass":"Invoice"}""", form.Values().ToJsonString());
     }
 
     [Fact]

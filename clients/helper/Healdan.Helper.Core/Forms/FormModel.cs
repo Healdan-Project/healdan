@@ -17,7 +17,8 @@ namespace Healdan.Helper.Core.Forms;
 /// <item>A Subclass is picked from its Class's: choosing a Class narrows the list, and drops a Subclass of another.</item>
 /// <item>A property that applies to some Classes is in the form only while the form's Class is one of them: the Class
 /// field's value, or the page's <c>classWhenBlank</c> while that is blank. One left out isn't shown, required, sent,
-/// prefilled or carried. An older server names no Classes, so every field is in.</item>
+/// prefilled or carried. One that leaves as the Class changes goes back to what the server sent, its problem with it, so
+/// what was typed isn't there if it enters again. An older server names no Classes, so every field is in.</item>
 /// <item>A date is a calendar date (spec §9.10): it shows the UTC date of what the server holds, and a date set here is
 /// sent as midnight UTC, so it reads the same in any time zone.</item>
 /// <item>Text is at most <see cref="MaxText"/> characters, as the API takes it.</item>
@@ -266,11 +267,23 @@ public sealed class FormModel
 
     private void Put(FormField field, JsonElement value, string? problem)
     {
+        var classChanges = field.Name == ClassField;
+        var had = classChanges ? _fields.Where(Applies).ToList() : [];
         field.Value = value;
         field.Problem = problem;
-        if (field.Name == ClassField)
+        if (classChanges)
+        {
             NarrowSubclasses();
+            Drop(had.Where(f => !Applies(f)));
+        }
         Changed?.Invoke();
+    }
+
+    /// <summary>The fields that left the form as its Class changed: what the user had in them goes.</summary>
+    private static void Drop(IEnumerable<FormField> left)
+    {
+        foreach (var field in left)
+            (field.Value, field.Problem) = (field.Original, null);
     }
 
     private void Problem(FormField field, string problem)
