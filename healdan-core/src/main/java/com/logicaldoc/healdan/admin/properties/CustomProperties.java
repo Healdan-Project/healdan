@@ -100,6 +100,8 @@ public class CustomProperties {
 
 	static final String REORDERED = "property.reordered";
 
+	public static final String HIDDEN_CLEARED = "property.hidden-cleared";
+
 	/** The record's target kind */
 	static final String TARGET = "property";
 
@@ -174,7 +176,8 @@ public class CustomProperties {
 
 	/**
 	 * @return the custom properties in the profile's order, each with its choices, how many documents hold a value
-	 *         of it and whether anything does, read with a statement for each whatever the list's length; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
+	 *         of it, whether anything does and how many of each Class, read with a statement for each whatever
+	 *         the list's length; an attribute of a kind Healdan doesn't offer (a section, a folder, a document), which only
 	 *         LogicalDOC's own editor makes, isn't among them
 	 * @throws PersistenceException if the choices can't be read
 	 */
@@ -183,6 +186,7 @@ public class CustomProperties {
 		List<String> names = custom.stream().map(Map.Entry::getKey).toList();
 		Map<String, Long> documents = rows.documentsWithValue(names);
 		Set<String> held = rows.valuesHeld(names);
+		Map<String, Map<String, Long>> heldByClass = heldByClass(names);
 		// Every List's choices in a statement per attribute set (one, the profile's, but for a List LogicalDOC's editor
 		// made on another), never one per property
 		Map<Long, List<AttributeOption>> bySet = new HashMap<>();
@@ -200,15 +204,15 @@ public class CustomProperties {
 			}
 			list.add(new CustomProperty(entry.getKey(), label(entry.getKey(), attribute), PropertyKind.of(attribute),
 					choices, documents.getOrDefault(entry.getKey(), 0L), held.contains(entry.getKey()),
-					classes.get(entry.getKey())));
+					classes.get(entry.getKey()), heldByClass.getOrDefault(entry.getKey(), Map.of())));
 		}
 		return list;
 	}
 
 	/**
 	 * @param name a custom property's internal name
-	 * @return a List's choices in their order, each with how many documents not in the Trash hold it and whether
-	 *         anything holds it; none for another kind
+	 * @return a List's choices in their order, each with how many documents not in the Trash hold it, whether
+	 *         anything holds it and how many hold it hidden; none for another kind
 	 * @throws BuiltIn if it names a built-in property
 	 * @throws NotFound if there's no such custom property
 	 * @throws PersistenceException if the choices can't be read
@@ -219,8 +223,10 @@ public class CustomProperties {
 			return List.of();
 		Map<String, Long> documents = rows.documentsByWord(name, null);
 		Set<String> held = rows.heldWords(name);
+		Map<String, Long> hidden = rows.hiddenByWord(name, scope.classesOf(name), scope.classOf(null));
 		return options(attribute, name).stream().map(o -> new ChoiceRow(o.getValue(), o.getPosition(),
-				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()))).toList();
+				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()),
+				hidden.getOrDefault(o.getValue(), 0L))).toList();
 	}
 
 	/**
@@ -315,7 +321,7 @@ public class CustomProperties {
 			record(ADDED, clean, changes, actor);
 			return null;
 		});
-		return new CustomProperty(name[0], clean, kind, list, 0, false, classes == null ? null : limited);
+		return new CustomProperty(name[0], clean, kind, list, 0, false, classes == null ? null : limited, Map.of());
 	}
 
 	/**
@@ -445,6 +451,52 @@ public class CustomProperties {
 			record(REMOVED, label, changes, actor);
 			return null;
 		});
+	}
+
+	/**
+	 * Clear Hidden Values: takes a property's values, and their local marks, off every document and folder whose Class it
+	 * doesn't apply to, the Trash's included. It can't be undone. Versions keep theirs, and the documents not in the Trash
+	 * are marked to be indexed again. Which values are hidden is judged now, by the Default Class of this moment for an
+	 * object with none of its own. With nothing hidden it changes and records nothing.
+	 *
+	 * @param name the property's internal name
+	 * @param choice for a List, one choice, to clear only the values that are it; null for every value
+	 * @param actor who clears them
+	 * @return how many documents and folders it cleared
+	 * @throws BuiltIn if it names a built-in property
+	 * @throws NotFound if there's no such custom property, or it has no such choice
+	 * @throws Busy if people filed throughout its short wait for the lists' lock; nothing changed
+	 * @throws PersistenceException if it can't be stored; nothing changed
+	 */
+	public long clearHidden(String name, String choice, User actor) throws PersistenceException {
+		Objects.requireNonNull(actor, "actor");
+		checkChoice(name, find(schema.template(), name), choice);
+		long[] cleared = new long[1];
+		change(() -> {
+			Attribute attribute = find(schema.template(), name);
+			checkChoice(name, attribute, choice);
+			cleared[0] = rows.clearHidden(name, choice, scope.classesOf(name), scope.classOf(null)).total();
+			if (cleared[0] == 0)
+				return null;
+			Map<String, Change> changes = new LinkedHashMap<>();
+			if (choice != null)
+				changes.put("choice", new Change(null, choice));
+			changes.put("values", new Change(Long.toString(cleared[0]), "0"));
+			record(HIDDEN_CLEARED, label(name, attribute), changes, actor);
+			return null;
+		});
+		return cleared[0];
+	}
+
+	/** Refuses a choice the property's list doesn't have, exactly; null is none asked for */
+	private static void checkChoice(String name, Attribute attribute, String choice) throws PersistenceException {
+		if (choice != null && (PropertyKind.of(attribute) != PropertyKind.LIST
+				|| options(attribute, name).stream().noneMatch(o -> choice.equals(o.getValue()))))
+			throw noChoice(label(name, attribute), choice);
+	}
+
+	private static NotFound noChoice(String label, String choice) {
+		return new NotFound("%s has no choice %s. Someone may have changed it meanwhile.".formatted(label, choice));
 	}
 
 	/**
@@ -602,8 +654,7 @@ public class CustomProperties {
 
 		for (ChoiceEdit edit : edits) {
 			if (edit.from() != null && !byValue.containsKey(edit.from()))
-				throw new NotFound("%s has no choice %s. Someone may have changed it meanwhile.".formatted(label,
-						edit.from()));
+				throw noChoice(label, edit.from());
 			for (AttributeOption option : current)
 				if (!option.getValue().equals(edit.from()) && fold(option.getValue()).equals(fold(edit.to())))
 					throw new NameTaken(CHOICES_FIELD,
@@ -737,7 +788,12 @@ public class CustomProperties {
 				? options(attribute, name).stream().map(AttributeOption::getValue).toList()
 				: List.of();
 		return new CustomProperty(name, label(name, attribute), kind, choices, documents, held,
-				scope.classesOf(name));
+				scope.classesOf(name), heldByClass(List.of(name)).getOrDefault(name, Map.of()));
+	}
+
+	/** @return each property's holders by their Class, by the Default Class as it is now */
+	private Map<String, Map<String, Long>> heldByClass(List<String> names) {
+		return rows.heldByClass(names, scope.classOf(null));
 	}
 
 	private static List<AttributeOption> options(Attribute attribute, String name) throws PersistenceException {

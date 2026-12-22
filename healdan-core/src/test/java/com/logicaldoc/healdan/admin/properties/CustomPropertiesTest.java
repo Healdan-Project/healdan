@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.apache.commons.lang3.StringUtils;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -97,7 +98,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 		CustomProperty added = properties.add("  Review Date ", PropertyKind.DATE, null, null, admin);
 
-		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false, null), added);
+		assertEquals(new CustomProperty("reviewdate", "Review Date", PropertyKind.DATE, List.of(), 0, false, null, Map.of()), added);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("reviewdate");
 		assertNotNull(attribute);
 		assertEquals("Review Date", attribute.getLabel());
@@ -146,8 +147,8 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertNotNull(set.getAttribute(list.name()));
 		assertEquals(PRIVILEGE, AttributeOptionDAO.get().findByAttribute(set.getId(), list.name()).stream()
 				.map(AttributeOption::getValue).toList());
-		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
-				new ChoiceRow("Litigation", 2, 0, false)), properties.choices(list.name()));
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false, 0), new ChoiceRow("Legal Advice", 1, 0, false, 0),
+				new ChoiceRow("Litigation", 2, 0, false, 0)), properties.choices(list.name()));
 	}
 
 	@Test
@@ -259,7 +260,7 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 				ChoiceEdit.keep("None"), ChoiceEdit.add(" Common Interest "), ChoiceEdit.keep("Legal Advice")), null, admin);
 
 		assertEquals(new CustomProperty("privilege", "Privileged", PropertyKind.LIST,
-				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false, null), edited);
+				List.of("Litigation", "None", "Common Interest", "Legal Advice"), 0, false, null, Map.of()), edited);
 		Attribute attribute = ProfileSchema.get().template().getAttribute("privilege");
 		assertEquals(Attribute.Type.STRING, attribute.getType());
 		assertEquals(Attribute.EDITOR_LISTBOX, attribute.getEditor());
@@ -298,12 +299,13 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		documentDao.delete(trashed.getId(), documentHistory(admin));
 		setFolderValue(fx.folder(documents, "Disputes"), "privilege", "Litigation");
 
-		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true, null),
-				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false, null),
-				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true, null)),
+		assertEquals(List.of(new CustomProperty("fee", "Fee", PropertyKind.NUMBER, List.of(), 0, true, null, Map.of("Docs", 1L)),
+				new CustomProperty("memo", "Memo", PropertyKind.TEXT, List.of(), 0, false, null, Map.of()),
+				new CustomProperty("privilege", "Privilege", PropertyKind.LIST, PRIVILEGE, 0, true, null,
+						Map.of("Docs", 1L))),
 						properties.list());
-		assertEquals(List.of(new ChoiceRow("None", 0, 0, false), new ChoiceRow("Legal Advice", 1, 0, false),
-				new ChoiceRow("Litigation", 2, 0, true)), properties.choices("privilege"));
+		assertEquals(List.of(new ChoiceRow("None", 0, 0, false, 0), new ChoiceRow("Legal Advice", 1, 0, false, 0),
+				new ChoiceRow("Litigation", 2, 0, true, 0)), properties.choices("privilege"));
 		assertTrue(properties.edit("privilege", "Privilege", null, null, admin).held());
 
 		assertThrows(InUse.class, () -> properties.remove("fee", admin));
@@ -979,6 +981,302 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 		assertEquals(Arrays.asList(List.of("Invoice"), null, List.of()),
 				properties.list().stream().map(CustomProperty::classes).toList());
+	}
+
+	// How many hold a value by Class, and Clear Hidden Values
+
+	@Test
+	public void testHeldByClassCountsDocumentsFoldersAndTheTrash() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		assertEquals(Map.of(), find("memo").heldByClass());
+
+		holder("a.txt", "Invoice", "memo", "x");
+		trash(holder("b.txt", "Invoice", "memo", "x"));
+		holder("c.txt", "Letters", "memo", "x");
+		holderFolder("Disputes", "Letters", "memo", "x");
+		createWith(correspondence, "fee.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Letters", "fee", 12.5));
+		// Empty text is no value, and a shortcut holds its document's
+		holder("empty.txt", "Invoice", "memo", "");
+		Document shortcut = holder("shortcut.txt", "Letters", "memo", "x");
+		jdbc.update("update ld_document set ld_docref = ? where ld_id = ?", doc.getId(), shortcut.getId());
+
+		assertEquals(Map.of("Invoice", 2L, "Letters", 2L), find("memo").heldByClass());
+		assertEquals(Map.of("Letters", 1L), find("fee").heldByClass());
+		assertEquals(Map.of("Invoice", 2L, "Letters", 2L),
+				properties.edit("memo", "Memo", null, null, admin).heldByClass());
+	}
+
+	/** Review Focus 2: an object with no Class of its own has the Default Class of the moment, as the rule reads it */
+	@Test
+	public void testHeldByClassCountsABlankClassAsTheDefault() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		String[] blanks = { "", "  ", "\t\n", "\u2003", null };
+		for (int i = 0; i < blanks.length; i++) {
+			Document blank = holder("blank" + i + ".txt", "Letters", "memo", "x");
+			jdbc.update("update ld_document_ext set ld_stringvalue = ? where ld_docid = ? and ld_name = 'docclass'",
+					blanks[i], blank.getId());
+		}
+		Document none = holder("none.txt", "Letters", "memo", "x");
+		jdbc.update("delete from ld_document_ext where ld_docid = ? and ld_name = 'docclass'", none.getId());
+		// Not blank to the rule, nor the word it's like
+		Document spaced = holder("spaced.txt", "Letters", "memo", "x");
+		jdbc.update("update ld_document_ext set ld_stringvalue = ' Invoice' where ld_docid = ? and ld_name = 'docclass'",
+				spaced.getId());
+
+		assertEquals(Map.of("Docs", 6L, " Invoice", 1L), find("memo").heldByClass());
+
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Invoice");
+		assertEquals(Map.of("Invoice", 6L, " Invoice", 1L), find("memo").heldByClass());
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+		assertEquals(Map.of("Invoice", 6L), find("memo").heldByClass());
+
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		assertEquals(6, properties.clearHidden("memo", null, admin));
+		assertEquals(Map.of(), find("memo").heldByClass());
+	}
+
+	/** Review Focus 3 */
+	@Test
+	public void testHeldByClassWithAnAwkwardWord() throws Exception {
+		String start = "R&D, \"x\"  o'Brien ? : \\ \uD83D\uDCC1 ";
+		String awkward = start + "x".repeat(ClassOptions.MAX_LENGTH - start.codePointCount(0, start.length()));
+		classes(awkward, "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of(awkward), admin);
+		Document kept = holder("a.txt", awkward, "memo", "x");
+		holder("b.txt", "Letters", "memo", "x");
+
+		assertEquals(Map.of(awkward, 1L, "Letters", 1L), find("memo").heldByClass());
+
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+		assertEquals(Map.of(awkward, 1L), find("memo").heldByClass());
+		assertEquals("x", text(reload(kept), "memo"));
+	}
+
+	@Test
+	public void testAChoicesHiddenCount() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, null, admin);
+		holder("a.txt", "Invoice", "privilege", "Litigation");
+		holder("b.txt", "Letters", "privilege", "Litigation");
+		trash(holder("c.txt", "Letters", "privilege", "Litigation"));
+		holderFolder("Disputes", "Letters", "privilege", "None");
+		assertEquals(List.of(0L, 0L, 0L), hidden("privilege"));
+
+		properties.edit("privilege", "Privilege", null, Optional.of(List.of("Invoice")), admin);
+
+		assertEquals(List.of(1L, 0L, 2L), hidden("privilege"));
+		PropertyScope.get().set("privilege", List.of());
+		assertEquals(List.of(1L, 0L, 3L), hidden("privilege"));
+	}
+
+	@Test
+	public void testClearHiddenRemovesOnlyWhereItDoesNotApply() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, null, admin);
+		properties.add("Note", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Document kept = holder("a.txt", "Invoice", "memo", "x");
+		Document hidden = createWith(correspondence, "b.txt",
+				Map.of(HealdanConstants.ATTR_DOCCLASS, "Letters", "memo", "x", "note", "y"));
+		Document keptInTrash = holder("c.txt", "Invoice", "memo", "x");
+		trash(keptInTrash);
+		Document hiddenInTrash = holder("d.txt", "Letters", "memo", "x");
+		trash(hiddenInTrash);
+		Folder keptFolder = holderFolder("Bills", "Invoice", "memo", "x");
+		Folder hiddenFolder = holderFolder("Post", "Letters", "memo", "x");
+		// For every Class nothing is hidden
+		assertEquals(0, properties.clearHidden("memo", null, admin));
+		properties.edit("memo", "Memo", null, Optional.of(List.of("Invoice")), admin);
+		// Cached before
+		assertEquals("x", text(reload(hidden), "memo"));
+		assertEquals("x", text(reload(hiddenFolder), "memo"));
+
+		assertEquals(3, properties.clearHidden("memo", null, admin));
+
+		assertTrue(StringUtils.isEmpty(text(reload(hidden), "memo")));
+		assertTrue(StringUtils.isEmpty(text(reload(hiddenFolder), "memo")));
+		assertEquals("x", text(reload(kept), "memo"));
+		assertEquals("x", text(reload(keptFolder), "memo"));
+		assertEquals(2, extRows("ld_document_ext", "memo", "x"));
+		assertEquals(1, extRows("ld_folder_ext", "memo", "x"));
+		assertEquals(Map.of("Invoice", 3L), find("memo").heldByClass());
+		// Another property's hidden value isn't this one's
+		assertEquals("y", text(reload(hidden), "note"));
+		assertEquals("Letters", text(reload(hidden), HealdanConstants.ATTR_DOCCLASS));
+	}
+
+	@Test
+	public void testClearHiddenRemovesTheLocalMarks() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Document kept = holder("a.txt", "Invoice", "memo", "x");
+		Document hidden = holder("b.txt", "Letters", "memo", "x");
+		Folder folder = holderFolder("Post", "Letters", "memo", "x");
+		assertTrue(local("D", kept.getId(), "memo"));
+		assertTrue(local("D", hidden.getId(), "memo"));
+		assertTrue(local("F", folder.getId(), "memo"));
+		// The folder's id as a document's: another object's mark
+		jdbc.update("insert into hd_local_value (hd_objecttype, hd_objectid, hd_attribute) values ('D', ?, 'memo')"
+				+ " on conflict (hd_objecttype, hd_objectid, hd_attribute) do nothing", folder.getId());
+
+		properties.clearHidden("memo", null, admin);
+
+		assertTrue(local("D", kept.getId(), "memo"));
+		assertFalse(local("D", hidden.getId(), "memo"));
+		assertFalse(local("F", folder.getId(), "memo"));
+		assertTrue(local("D", folder.getId(), "memo"));
+		assertTrue(local("D", hidden.getId(), HealdanConstants.ATTR_DOCCLASS));
+	}
+
+	@Test
+	public void testClearHiddenKeepsVersions() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		holder("a.txt", "Letters", "memo", "x");
+		long versions = extRows("ld_version_ext", "memo", "x");
+		assertTrue(versions > 0);
+
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+
+		assertEquals(versions, extRows("ld_version_ext", "memo", "x"));
+	}
+
+	@Test
+	public void testClearHiddenForOneChoice() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, List.of("Invoice"), admin);
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Document kept = holder("a.txt", "Invoice", "privilege", "Litigation");
+		Document cleared = holder("b.txt", "Letters", "privilege", "Litigation");
+		Document other = holder("c.txt", "Letters", "privilege", "None");
+		int recorded = events().size();
+
+		assertThrows(NotFound.class, () -> properties.clearHidden("privilege", "Nope", admin));
+		assertThrows(NotFound.class, () -> properties.clearHidden("privilege", "litigation", admin));
+		assertThrows(NotFound.class, () -> properties.clearHidden("memo", "Litigation", admin));
+		assertEquals(recorded, events().size());
+		assertEquals(1, properties.clearHidden("privilege", "Litigation", admin));
+
+		assertEquals("Litigation", text(reload(kept), "privilege"));
+		assertTrue(StringUtils.isEmpty(text(reload(cleared), "privilege")));
+		assertEquals("None", text(reload(other), "privilege"));
+		assertEquals(List.of(1L, 0L, 0L), hidden("privilege"));
+		assertEquals(List.of("property.hidden-cleared property Privilege {\"choice\":{\"before\":null,\"after\":"
+				+ "\"Litigation\"},\"values\":{\"before\":\"1\",\"after\":\"0\"}}"),
+				events().subList(recorded, events().size()));
+	}
+
+	@Test
+	public void testClearHiddenMarksDocumentsForIndexing() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Document kept = holder("a.txt", "Invoice", "memo", "x");
+		Document hidden = holder("b.txt", "Letters", "memo", "x");
+		Document skipped = holder("c.txt", "Letters", "memo", "x");
+		Document trashed = holder("d.txt", "Letters", "memo", "x");
+		trash(trashed);
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id in (?, ?, ?)", IndexingStatus.INDEXED.ordinal(),
+				kept.getId(), hidden.getId(), trashed.getId());
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id = ?", IndexingStatus.SKIP.ordinal(),
+				skipped.getId());
+
+		assertEquals(3, properties.clearHidden("memo", null, admin));
+
+		assertEquals(IndexingStatus.TO_INDEX.ordinal(), indexed(hidden));
+		assertEquals(IndexingStatus.INDEXED.ordinal(), indexed(kept));
+		assertEquals(IndexingStatus.INDEXED.ordinal(), indexed(trashed));
+		assertEquals(IndexingStatus.SKIP.ordinal(), indexed(skipped));
+	}
+
+	@Test
+	public void testClearHiddenIsRecorded() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		holder("a.txt", "Letters", "memo", "x");
+		trash(holder("b.txt", "Letters", "memo", "x"));
+		int recorded = events().size();
+
+		assertEquals(2, properties.clearHidden("memo", null, admin));
+
+		assertEquals(List.of("property.hidden-cleared property Memo {\"values\":{\"before\":\"2\",\"after\":\"0\"}}"),
+				events().subList(recorded, events().size()));
+	}
+
+	@Test
+	public void testClearHiddenWithNothingHiddenRecordsNothing() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		holder("a.txt", "Invoice", "memo", "x");
+		int recorded = events().size();
+
+		assertEquals(0, properties.clearHidden("memo", null, admin));
+		assertThrows(NotFound.class, () -> properties.clearHidden("nope", null, admin));
+		assertThrows(BuiltIn.class, () -> properties.clearHidden(HealdanConstants.ATTR_DOCCLASS, null, admin));
+
+		assertEquals(recorded, events().size());
+	}
+
+	@Test
+	public void testClearHiddenForNoClassClearsEverything() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Fee", PropertyKind.NUMBER, null, null, admin);
+		for (String docClass : List.of("Invoice", "Letters", "Docs"))
+			createWith(correspondence, docClass + ".txt", Map.of(HealdanConstants.ATTR_DOCCLASS, docClass, "fee", 1.5));
+		PropertyScope.get().set("fee", List.of());
+
+		assertEquals(3, properties.clearHidden("fee", null, admin));
+
+		assertEquals(Map.of(), find("fee").heldByClass());
+		assertFalse(find("fee").held());
+	}
+
+	@Test
+	public void testAPropertyCanBeRemovedOnceItsHiddenValuesAreCleared() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		holder("a.txt", "Letters", "memo", "x");
+		holderFolder("Post", "Letters", "memo", "x");
+		assertThrows(InUse.class, () -> properties.remove("memo", admin));
+
+		properties.clearHidden("memo", null, admin);
+		properties.remove("memo", admin);
+
+		assertEquals(List.of(), properties.list());
+	}
+
+	/** @return a document in Correspondence of the Class, with the value as its own */
+	private Document holder(String fileName, String docClass, String property, String value) throws Exception {
+		return createWith(correspondence, fileName, Map.of(HealdanConstants.ATTR_DOCCLASS, docClass, property, value));
+	}
+
+	/** @return a folder in Documents of the Class, with the value as its own */
+	private Folder holderFolder(String name, String docClass, String property, String value) throws Exception {
+		Folder folder = fx.folder(documents, name);
+		setFolderValue(folder, HealdanConstants.ATTR_DOCCLASS, docClass);
+		setFolderValue(folder, property, value);
+		return folder;
+	}
+
+	private void trash(Document document) throws Exception {
+		documentDao.delete(document.getId(), documentHistory(admin));
+	}
+
+	private boolean local(String type, long id, String attribute) {
+		return jdbc.queryForObject("""
+				select count(*) from hd_local_value where hd_objecttype = ? and hd_objectid = ? and hd_attribute = ?
+				""", Long.class, type, id, attribute) > 0;
+	}
+
+	private int indexed(Document document) {
+		return jdbc.queryForObject("select ld_indexed from ld_document where ld_id = ?", Integer.class,
+				document.getId());
+	}
+
+	/** @return each choice's hidden count, in their order */
+	private List<Long> hidden(String property) throws Exception {
+		return properties.choices(property).stream().map(ChoiceRow::hidden).toList();
 	}
 
 	/** Adds Classes to the profile's list, after those it has, with no record */

@@ -4,7 +4,9 @@
 package com.logicaldoc.healdan.api.admin;
 
 import java.util.List;
+import java.util.Map;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.logicaldoc.healdan.admin.properties.BuiltInProperty;
 import com.logicaldoc.healdan.admin.properties.ChoiceRow;
 import com.logicaldoc.healdan.admin.properties.ClassRow;
@@ -51,16 +53,27 @@ public final class PropertiesView {
 	}
 
 	/**
-	 * {@code PropertyWord}: a Subclass or a List's choice
+	 * {@code PropertyWord}: a Subclass
 	 *
 	 * @param name the word, as documents hold it
 	 * @param documents how many documents not in the Trash hold it
 	 * @param held whether anything holds it, the Trash included, so it can't be removed
 	 */
 	public record WordView(String name, long documents, boolean held) {
+	}
 
-		static WordView of(ChoiceRow row) {
-			return new WordView(row.name(), row.documents(), row.held());
+	/**
+	 * {@code PropertyChoice}: a List's choice
+	 *
+	 * @param name the choice, as documents hold it
+	 * @param documents how many documents not in the Trash hold it
+	 * @param held whether anything holds it, the Trash included, so it can't be removed
+	 * @param hidden how many documents and folders hold it where the property doesn't apply, the Trash included
+	 */
+	public record ChoiceView(String name, long documents, boolean held, long hidden) {
+
+		static ChoiceView of(ChoiceRow row) {
+			return new ChoiceView(row.name(), row.documents(), row.held(), row.hidden());
 		}
 	}
 
@@ -73,13 +86,16 @@ public final class PropertiesView {
 	 * @param documents how many documents not in the Trash hold a value of it
 	 * @param held whether anything holds a value of it, the Trash included, so Remove isn't offered
 	 * @param choices a List's choices in their order; empty for another kind
+	 * @param classes the Classes it applies to, empty for No Class; null, which is answered, for every Class
+	 * @param heldByClass each Class and how many documents and folders of it hold a value, the Trash included
 	 */
 	public record CustomView(String name, String label, String kind, long documents, boolean held,
-			List<WordView> choices) {
+			List<ChoiceView> choices, List<String> classes, Map<String, Long> heldByClass) {
 
 		static CustomView of(CustomProperty property, List<ChoiceRow> choices) {
 			return new CustomView(property.name(), property.label(), property.kind().name(),
-					property.documentsWithValue(), property.held(), choices.stream().map(WordView::of).toList());
+					property.documentsWithValue(), property.held(), choices.stream().map(ChoiceView::of).toList(),
+					property.classes(), property.heldByClass());
 		}
 	}
 
@@ -124,8 +140,9 @@ public final class PropertiesView {
 	 * @param label the name people see
 	 * @param kind {@code TEXT}, {@code NUMBER}, {@code DATE}, {@code YES_NO}, {@code LIST} or {@code PERSON}
 	 * @param choices a List's choices, in their order
+	 * @param classes the Classes it applies to; null or left out for every Class
 	 */
-	public record NewPropertyBody(String label, String kind, List<String> choices) {
+	public record NewPropertyBody(String label, String kind, List<String> choices, List<String> classes) {
 	}
 
 	/**
@@ -133,8 +150,10 @@ public final class PropertiesView {
 	 *
 	 * @param label the name people see
 	 * @param choices a List's choices as the edit leaves them, in their order; null to leave them as they are
+	 * @param classes the Classes it applies to, as sent, as a tree tells the two apart: null when left out, which
+	 *        leaves them as they are, and a JSON null for every Class
 	 */
-	public record PropertyChangeBody(String label, List<ChoiceChange> choices) {
+	public record PropertyChangeBody(String label, List<ChoiceChange> choices, JsonNode classes) {
 	}
 
 	/**

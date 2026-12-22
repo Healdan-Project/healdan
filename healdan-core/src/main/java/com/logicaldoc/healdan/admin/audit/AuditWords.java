@@ -209,6 +209,7 @@ public final class AuditWords {
 		words("property.changed", "Changed a custom property");
 		words("property.removed", "Removed a custom property");
 		words("property.reordered", "Changed the order of the custom properties");
+		words("property.hidden-cleared", "Cleared a property's hidden values");
 		// Monitoring
 		words("error.resolved", "Marked an error resolved");
 		words("error.reopened", "Marked an error unresolved");

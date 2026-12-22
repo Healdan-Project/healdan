@@ -445,6 +445,98 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		assertEquals(before, actions().size());
 	}
 
+	// Where a property applies
+
+	@Test
+	public void testAPropertysClasses() throws Exception {
+		JsonNode memo = custom(ok(post(CUSTOM).webSession(web).json(property("Memo", "TEXT")).send()), "memo");
+		assertTrue(memo.has("classes"));
+		assertTrue(memo.path("classes").isNull());
+		assertTrue(memo.path("heldByClass").isObject());
+		assertEquals(0, memo.path("heldByClass").size());
+		// In the Class list's order
+		JsonNode fee = custom(ok(post(CUSTOM).webSession(web)
+				.json(property("Fee", "NUMBER").with("classes", List.of("Pleadings", "Letters"))).send()), "fee");
+		assertEquals(List.of("Letters", "Pleadings"), strings(fee.path("classes")));
+		ok(post(CUSTOM).webSession(web).json(property("Every", "TEXT").with("classes", null)).send());
+
+		String url = CUSTOM + "?name=memo";
+		memo = custom(ok(put(url).webSession(web)
+				.json(new Body().with("label", "Memo").with("classes", List.of("Letters"))).send()), "memo");
+		assertEquals(List.of("Letters"), strings(memo.path("classes")));
+		// Left out: unchanged; null: every Class
+		memo = custom(ok(put(url).webSession(web).json(new Body().with("label", "Memos")).send()), "memo");
+		assertEquals(List.of("Letters"), strings(memo.path("classes")));
+		memo = custom(ok(put(url).webSession(web).json(new Body().with("label", "Memos").with("classes", null))
+				.send()), "memo");
+		assertTrue(memo.path("classes").isNull());
+	}
+
+	@Test
+	public void testAPropertysClassesRefusals() throws Exception {
+		ok(post(CUSTOM).webSession(web).json(property("Memo", "TEXT").with("classes", List.of("Letters"))).send());
+		int before = actions().size();
+		String url = CUSTOM + "?name=memo";
+
+		assertFields(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER").with("classes", List.of())).send(),
+				"classes:required");
+		assertFields(post(CUSTOM).webSession(web).json(property(" ", "NUMBER").with("classes", List.of("Nope")))
+				.send(), "label:required", "classes:invalid");
+		assertFields(put(url).webSession(web).json(new Body().with("label", "Memo").with("classes", List.of()))
+				.send(), "classes:required");
+		assertFields(put(url).webSession(web).json(new Body().with("label", "Memo").with("classes",
+				List.of("letters"))).send(), "classes:invalid");
+		// What isn't a list of text, before the property's 404
+		assertProblem(post(CUSTOM).webSession(web).json(property("Fee", "NUMBER").with("classes",
+				Arrays.asList("Letters", null))).send(), 400, "bad-request", null);
+		for (Object bad : List.of("Letters", 3, Arrays.asList("Letters", null), List.of(3), Map.of()))
+			assertProblem(put(CUSTOM + "?name=nope").webSession(web).json(new Body().with("label", "Memo")
+					.with("classes", bad)).send(), 400, "bad-request", null);
+
+		assertEquals(before, actions().size());
+		assertEquals(List.of("Letters"), strings(custom(ok(get(PROPERTIES).webSession(web).send()), "memo")
+				.path("classes")));
+	}
+
+	@Test
+	public void testHiddenValues() throws Exception {
+		ok(post(CLASSES).webSession(web).json(name(ODD)).send());
+		ok(post(CUSTOM).webSession(web).json(property("Privilege", "LIST", "None", "Litigation").with("classes",
+				List.of("Letters"))).send());
+		Document shown = file("a.txt", "Letters", null);
+		setText(shown, "privilege", "Litigation");
+		Document odd = file("b.txt", ODD, null);
+		setText(odd, "privilege", "Litigation");
+		Document other = file("c.txt", "Pleadings", null);
+		setText(other, "privilege", "None");
+
+		JsonNode privilege = custom(ok(get(PROPERTIES).webSession(web).send()), "privilege");
+		assertEquals(3, privilege.path("heldByClass").size());
+		for (String docClass : List.of("Letters", ODD, "Pleadings"))
+			assertEquals(1, privilege.path("heldByClass").path(docClass).asLong());
+		assertEquals(1, privilege.path("choices").get(0).path("hidden").asLong(-1));
+		assertEquals(1, privilege.path("choices").get(1).path("hidden").asLong(-1));
+
+		String hidden = CUSTOM + "/hidden?name=privilege";
+		privilege = custom(ok(delete(hidden + "&choice=Litigation").webSession(web).send()), "privilege");
+		assertEquals(0, privilege.path("choices").get(1).path("hidden").asLong(-1));
+		assertEquals(2, privilege.path("heldByClass").size());
+		privilege = custom(ok(delete(hidden).webSession(web).send()), "privilege");
+		assertEquals(1, privilege.path("heldByClass").size());
+		assertEquals(1, privilege.path("heldByClass").path("Letters").asLong());
+		assertEquals("Litigation", text(shown, "privilege"));
+		// Nothing hidden: the page, and no record
+		ok(delete(hidden).webSession(web).send());
+		assertEquals(List.of("class.added", "property.added", "property.hidden-cleared", "property.hidden-cleared"),
+				actions());
+
+		assertProblem(delete(CUSTOM + "/hidden").webSession(web).send(), 400, "bad-request", null);
+		assertProblem(delete(CUSTOM + "/hidden?name=nope").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(hidden + "&choice=Nope").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(hidden + "&choice=").webSession(web).send(), 404, "not-found", null);
+		assertProblem(delete(CUSTOM + "/hidden?name=docclass").webSession(web).send(), 409, "built-in", null);
+	}
+
 	/**
 	 * Review finding M7: a property change and another store of the profile's template both write the same versioned
 	 * row; one that loses Hibernate's version check anyway is busy, never a fault, and nothing changed
@@ -593,6 +685,7 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 				put(SUBCLASSES + "/order?class=Letters").json(names("Sub2", "Sub1")),
 				post(CUSTOM).json(property("Fee", "NUMBER")),
 				put(CUSTOM + "?name=fee").json(new Body().with("label", "Fees")), delete(CUSTOM + "?name=fee"),
+				delete(CUSTOM + "/hidden?name=fee"),
 				put(CUSTOM + "/order").json(names()));
 	}
 
@@ -650,6 +743,14 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 		if (choices.length > 0)
 			body.with("choices", List.of(choices));
 		return body;
+	}
+
+	/** @return a custom property as the page answers it */
+	private static JsonNode custom(ApiResponse page, String name) throws Exception {
+		for (JsonNode property : page.json().path("custom"))
+			if (name.equals(property.path("name").textValue()))
+				return property;
+		throw new AssertionError("No property " + name);
 	}
 
 	private static Map<String, Object> choice(String from, String to) {

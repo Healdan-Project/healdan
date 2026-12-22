@@ -8323,18 +8323,20 @@ paths:
         digits, lower case, accents taken off, a number after it when
         another property has or had it). Its kind can't change afterwards.
 
-        - `400 bad-request` for a null choice.
+        - `400 bad-request` for a null choice or Class.
         - `422 validation`, every field at once: `label` missing, blank,
           too long, holding a character Healdan can't keep, or
           `name-taken` (another property's label, a built-in one's
           included, compared trimmed and without case); `kind` `required`
           or `invalid`; `choices` `required` for a List without one,
           `invalid` for another kind with any, and a choice blank, too long
-          or `name-taken` (two alike).
+          or `name-taken` (two alike); `classes` `required` for an empty
+          list, and `invalid` for a word the Class list doesn't have,
+          compared exactly, or one given twice.
         - `409 busy` while people file or the settings are being saved.
 
-        Recorded as `property.added`, with its internal name, label, kind
-        and a List's choices.
+        Recorded as `property.added`, with its internal name, label, kind,
+        a List's choices and the Classes it's limited to.
       tags: [Properties]
       requestBody:
         required: true
@@ -8372,22 +8374,27 @@ paths:
         removed. A renamed choice carries every document and folder that
         holds it, as a Class's rename does. Without `choices` the choices
         stay as they are. The kind and the internal name never change.
+        `classes` says where it applies: left out, unchanged; null, every
+        Class; else those. Values it no longer shows stay, hidden, until
+        they're cleared.
 
-        - `400 bad-request` without `name`, for a null choice, or for a
-          member the route doesn't take, such as `kind`.
+        - `400 bad-request` without `name`, for a null choice, for
+          `classes` that isn't null or a list of text, or for a member the
+          route doesn't take, such as `kind`.
         - `404 not-found` when no custom property has the internal name, or
           a `from` names no choice of it now.
         - `422 validation` for `label`, as Add Property refuses it, and for
           `choices`: `required` for none, `invalid` for a choice named
           twice as `from` or any for another kind, and `name-taken` for a
           new name another choice has now, compared trimmed and without
-          case, or two alike (rename one at a time to swap two).
+          case, or two alike (rename one at a time to swap two); and for
+          `classes`, as Add Property refuses them.
         - `409 built-in` for one of the profile's own; `409 in-use`, with
           its holders, for a choice removed that something holds;
           `409 busy` while people file or the settings are being saved.
 
-        Recorded as `property.changed`, with the label and the choices
-        before and after, and for a rename how many documents, folders and
+        Recorded as `property.changed`, with the label, the choices and the
+        Classes before and after, and for a rename how many documents, folders and
         items in the Trash followed it.
       tags: [Properties]
       parameters:
@@ -8437,6 +8444,56 @@ paths:
       tags: [Properties]
       parameters:
         - $ref: '#/components/parameters/PropertiesName'
+      responses:
+        '200':
+          description: The page, as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertiesPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/PropertiesProblem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/admin/properties/custom/hidden:
+    delete:
+      operationId: adminClearHiddenValues
+      summary: Clear Hidden Values
+      description: |
+        Takes the values of the custom property `name`, or with `choice`
+        only those that are that choice, off every document and folder
+        whose Class it doesn't apply to, the Trash's included. It can't be
+        undone. Earlier versions keep theirs. An object with no Class of
+        its own has the Default Class of the moment. The documents are
+        indexed again. With nothing hidden, nothing changes and nothing is
+        recorded.
+
+        - `400 bad-request` without `name`.
+        - `404 not-found` when no custom property has the internal name, or
+          `choice` isn't one of its choices, compared exactly.
+        - `409 built-in` for one of the profile's own; `409 busy` while
+          people file or the settings are being saved.
+
+        Recorded as `property.hidden-cleared`, with how many documents and
+        folders were cleared, and the choice.
+      tags: [Properties]
+      parameters:
+        - $ref: '#/components/parameters/PropertiesName'
+        - name: choice
+          in: query
+          required: false
+          description: One of a List's choices, percent-encoded; left out, every value
+          schema:
+            type: string
+            examples: [Litigation]
       responses:
         '200':
           description: The page, as it is now
@@ -14499,7 +14556,7 @@ components:
             $ref: '#/components/schemas/ListColumn'
     PropertyWord:
       type: object
-      description: A Subclass, or a List's choice
+      description: A Subclass
       additionalProperties: false
       required: [name, documents, held]
       properties:
@@ -14510,13 +14567,39 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: How many documents not in the Trash hold it (a Subclass with its Class)
+          description: How many documents not in the Trash hold it with its Class
         held:
           type: boolean
           description: |
             Whether anything holds it: a document or folder, in the Trash or
-            not, or for a Subclass a search folder's rule. A word held can't
-            be removed
+            not, or a search folder's rule. A word held can't be removed
+    PropertyChoice:
+      type: object
+      description: A List's choice
+      additionalProperties: false
+      required: [name, documents, held, hidden]
+      properties:
+        name:
+          type: string
+          description: The choice, as documents hold it
+        documents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many documents not in the Trash hold it
+        held:
+          type: boolean
+          description: |
+            Whether a document or folder holds it, in the Trash or not. A
+            choice held can't be removed
+        hidden:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How many documents and folders, in the Trash or not, hold it
+            where the property doesn't apply to their Class, so nobody sees
+            it
     CustomPropertyKind:
       type: string
       description: |
@@ -14528,7 +14611,7 @@ components:
       type: object
       description: A property the firm added
       additionalProperties: false
-      required: [name, label, kind, documents, held, choices]
+      required: [name, label, kind, documents, held, choices, classes, heldByClass]
       properties:
         name:
           type: string
@@ -14554,7 +14637,27 @@ components:
           type: array
           description: A List's choices, in their order; empty for another kind
           items:
-            $ref: '#/components/schemas/PropertyWord'
+            $ref: '#/components/schemas/PropertyChoice'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes it applies to, in the Class list's order, empty when
+            the last of them was removed (No Class); null for every Class
+          items:
+            type: string
+        heldByClass:
+          type: object
+          description: |
+            How many documents and folders hold a value of it, in the Trash
+            or not, by their Class, the Default Class for one with none of
+            its own; a Class none of which does isn't here. The values of
+            the Classes it doesn't apply to are hidden
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 1
+          examples:
+            - Correspondence: 12
     BuiltInProperty:
       type: object
       description: One of the profile's own properties
@@ -14626,6 +14729,13 @@ components:
           description: A List's choices, in their order, each trimmed
           items:
             type: string
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes it applies to, at least one; null or left out for
+            every Class
+          items:
+            type: string
     CustomPropertyChange:
       type: object
       description: A custom property's Edit
@@ -14641,6 +14751,13 @@ components:
             out, they stay as they are
           items:
             $ref: '#/components/schemas/ChoiceChange'
+        classes:
+          type: [array, 'null']
+          description: |
+            The Classes it applies to, at least one. Left out: unchanged;
+            null: every Class
+          items:
+            type: string
     ChoiceChange:
       type: object
       description: One choice of a List as an edit leaves it
