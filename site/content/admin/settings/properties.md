@@ -132,8 +132,8 @@ values with it.
 - **Before you save,** **Edit…** says how many documents and folders of the Classes you unticked have a value, and
   that the values stay, hidden.
 - **A hidden value still counts as a value,** so neither the property nor a List's choice can be removed while anything
-  holds one. **Edit…** says how many documents and folders hold a hidden value, and beside a List's choice, how many
-  of those that hold it are hidden.
+  holds one. **Edit…** says how many documents and folders hold a hidden value, and under a List's choice, how many
+  hold that choice hidden.
 - **Clear Hidden Values…**, under that line, removes them, or for a choice only the hidden values that are that choice.
   It asks first, with how many values it removes, and it can't be undone. Save a change to **Applies To** before you
   press it. Healdan records it in the Audit Trail as "Cleared a property's hidden values".
@@ -147,7 +147,8 @@ Clear Hidden Values takes no value anyone can still see:
 - **Items in the Trash** are cleared too. Shortcuts and earlier versions keep theirs.
 
 When nothing can be cleared, there's no button, and the dialog says "They can't be cleared: each still gets its value
-from a folder above it, or passes it to something that shows it."
+from a folder above it, passes it to something that shows it, or is in the Trash." For a single value, it says the same
+of that one.
 
 **One hidden value can't be cleared at all:** that of an item in the Trash which took it from its folder, when the
 folder's own value has since been emptied by hand. It keeps the property from being removed until the item is restored,

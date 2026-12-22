@@ -33,9 +33,9 @@ other Class doesn't show it, in its details or in a form.
 - **A form follows the Class.** Choose another Class while you edit or file, and the fields change to that Class's. A
   field that goes takes what you typed in it. One that comes in shows what it held when the form opened, which is
   nothing if the Class then didn't have it.
-- **Changing the Class loses none of these values.** If a document has an Invoice No and you change its Class to one
-  without it, Healdan keeps the number, out of sight. Change the Class back, and once you've saved, it shows again. The
-  same goes for a move that changes the Class a document takes from its folder.
+- **Changing the Class loses no saved value of these properties.** If a document has an Invoice No and you change its
+  Class to one without it, Healdan keeps the number, out of sight. Change the Class back, and once you've saved, it
+  shows again. The same goes for a move that changes the Class a document takes from its folder.
 - **A field that comes in empty may still have a value kept.** Leave it empty and save, and the kept value shows. Type a
   new one, and it takes the kept one's place.
 

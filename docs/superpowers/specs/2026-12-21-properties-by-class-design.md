@@ -137,8 +137,8 @@ words as `ClassOptions` keeps them. `PostgresMigrationsTest` and `HealdanMigrato
 The move's `TARGET_VERSION` stays 13: it is the version that pairs with the MariaDB source.
 
 Values stay in `ld_document_ext`, `ld_folder_ext` and `ld_version_ext` exactly as now. Nothing is moved, copied or
-cleared by this rule, except by Clear Hidden Values (§5.6). The profile's listeners, `Inheritance` and `Propagation` are
-not changed (C3).
+cleared by this rule, except by Clear Hidden Values (§5.6). The profile's listeners and `Inheritance` are not changed, nor
+is how `Propagation` passes values down (C3); `Propagation.inheritAgain` was added for Clear Hidden Values alone.
 
 ### 5.2 The rule: `PropertyScope`
 
