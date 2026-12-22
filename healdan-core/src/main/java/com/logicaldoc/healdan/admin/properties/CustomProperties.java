@@ -47,6 +47,7 @@ import com.logicaldoc.healdan.admin.settings.SettingsSave;
 import com.logicaldoc.healdan.profile.ListWords;
 import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.ProfileTemplateLock;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.healdan.util.StorableText;

@@ -8,12 +8,17 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.Before;
 import org.junit.Test;
 
+import com.logicaldoc.core.metadata.Attribute;
+import com.logicaldoc.core.metadata.Template;
+import com.logicaldoc.core.metadata.TemplateDAO;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.LogCapture;
@@ -194,6 +199,63 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 			assertEquals(log.lines().toString(), 6,
 					log.lines().stream().filter(line -> line.startsWith("WARN ")).count());
 		}
+	}
+
+	@Test
+	public void testColumnIds() {
+		assertTrue(PropertyScope.isColumnId("p.invoiceno2"));
+		for (String id : Arrays.asList(null, "", "p.", "title", "p.Invoice", "p.invoice_no", "P.fee", "p.fee "))
+			assertFalse(String.valueOf(id), PropertyScope.isColumnId(id));
+	}
+
+	@Test
+	public void testColumnsForListsTheClassesPropertiesInOrder() throws Exception {
+		String number = property("Invoice No", PropertyKind.NUMBER, null);
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		String colour = property("Colour", PropertyKind.LIST, List.of("Red"));
+		scope.set(paid, List.of("Invoice"));
+
+		assertEquals(List.of(
+				new PropertyColumn("p." + number, number, "Invoice No", Attribute.Type.DOUBLE, false),
+				new PropertyColumn("p." + paid, paid, "Paid", Attribute.Type.BOOLEAN, false),
+				new PropertyColumn("p." + colour, colour, "Colour", Attribute.Type.STRING, true)),
+				scope.columnsFor("Invoice"));
+		assertEquals(List.of(number, colour),
+				scope.columnsFor("Letters").stream().map(PropertyColumn::name).toList());
+
+		CustomProperties.get().order(List.of(colour, number, paid), admin);
+
+		assertEquals(List.of(colour, number, paid),
+				scope.columnsFor("Invoice").stream().map(PropertyColumn::name).toList());
+	}
+
+	@Test
+	public void testAnOldStyleNameIsNoColumn() throws Exception {
+		Template template = ProfileSchema.get().template();
+		Attribute attribute = new Attribute();
+		attribute.setType(Attribute.Type.STRING);
+		attribute.setLabel("Old Invoice No");
+		attribute.setPosition(1000);
+		template.setAttribute("Invoice_No", attribute);
+		TemplateDAO.get().store(template);
+
+		scope.set("Invoice_No", List.of("Invoice"));
+
+		assertTrue(scope.applies("Invoice_No", "Invoice"));
+		assertEquals(List.of(), scope.columnsFor("Invoice"));
+	}
+
+	@Test
+	public void testANoClassPropertyIsNoColumn() throws Exception {
+		String fee = property("Fee", PropertyKind.NUMBER, null);
+		scope.set(fee, List.of());
+
+		assertEquals(List.of(), scope.columnsFor("Invoice"));
+		assertEquals(List.of(), scope.columnsFor(null));
+	}
+
+	private String property(String label, PropertyKind kind, List<String> choices) throws Exception {
+		return CustomProperties.get().add(label, kind, choices, null, admin).name();
 	}
 
 	private void row(String property, String classes) {

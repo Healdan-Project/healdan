@@ -30,9 +30,9 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
-import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 
 /**

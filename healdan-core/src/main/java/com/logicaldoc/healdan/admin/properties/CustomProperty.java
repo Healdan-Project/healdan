@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.logicaldoc.healdan.profile.PropertyKind;
+
 /**
  * A property the firm added to the profile, as Settings &gt; Properties shows it.
  *

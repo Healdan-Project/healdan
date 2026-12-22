@@ -49,7 +49,6 @@ import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
-import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.profile.ProfileView.Option;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;

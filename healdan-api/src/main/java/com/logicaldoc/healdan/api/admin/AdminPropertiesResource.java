@@ -30,7 +30,6 @@ import com.logicaldoc.healdan.admin.properties.CustomProperty;
 import com.logicaldoc.healdan.admin.properties.InUse;
 import com.logicaldoc.healdan.admin.properties.IsDefault;
 import com.logicaldoc.healdan.admin.properties.NotFound;
-import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.admin.properties.SubclassRow;
 import com.logicaldoc.healdan.admin.properties.WordUse;
 import com.logicaldoc.healdan.api.ApiProblem;
@@ -46,6 +45,7 @@ import com.logicaldoc.healdan.api.admin.PropertiesView.OrderBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.PropertiesPage;
 import com.logicaldoc.healdan.api.admin.PropertiesView.PropertyChangeBody;
 import com.logicaldoc.healdan.api.model.FieldError;
+import com.logicaldoc.healdan.profile.PropertyKind;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;

@@ -50,10 +50,10 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.admin.properties.ClassOptions;
 import com.logicaldoc.healdan.admin.properties.CustomProperties;
-import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.support.DbSnapshot;
 import com.logicaldoc.util.spring.Context;
 import com.logicaldoc.healdan.support.HealdanFixtures;
@@ -184,7 +184,7 @@ public class PropertiesResourceTest extends ApiTestCase {
 	public void testAChoiceAClientReadBeforeARenameIsFollowed() throws Exception {
 		com.logicaldoc.healdan.admin.properties.CustomProperties custom = com.logicaldoc.healdan.admin.properties.CustomProperties
 				.get();
-		custom.add("Privilege", com.logicaldoc.healdan.admin.properties.PropertyKind.LIST,
+		custom.add("Privilege", PropertyKind.LIST,
 				List.of("None", "Litigation"), null, boss);
 		Document d = file("r.docx");
 		String token = signIn(clerk);

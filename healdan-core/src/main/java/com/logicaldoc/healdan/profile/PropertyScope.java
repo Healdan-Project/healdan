@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.profile;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.util.spring.Context;
 
@@ -41,9 +44,20 @@ import com.logicaldoc.util.spring.Context;
  * judge uses the first once ({@link #covers} judges what it gave). Statements join the caller's transaction. Reading
  * never throws because of what a row holds: a row that isn't a JSON array of text counts as no row, is left as it is,
  * and is logged once for each property and content. It checks neither rights nor words: that's the caller's.
+ * <p>
+ * It also says which of a Class's properties can be a list column ({@link #columnsFor}).
  */
 @Component
 public class PropertyScope {
+
+	/** What a property's column id starts with, before its internal name; no built-in column id holds a dot */
+	public static final String COLUMN_PREFIX = "p.";
+
+	/**
+	 * A name a column id can carry. {@code CustomProperties} makes no other, but LogicalDOC's editor could once take
+	 * capitals and underscores, and such a property is never a column.
+	 */
+	private static final Pattern COLUMN_NAME = Pattern.compile("[a-z0-9]+");
 
 	private static final Logger log = LoggerFactory.getLogger(PropertyScope.class);
 
@@ -109,6 +123,36 @@ public class PropertyScope {
 				all.put(property, classes);
 		});
 		return all;
+	}
+
+	/**
+	 * @param id a column id
+	 * @return true if it has a property column's form, {@code ^p\.[a-z0-9]+$}, whether or not there's such a property
+	 */
+	public static boolean isColumnId(String id) {
+		return id != null && id.startsWith(COLUMN_PREFIX)
+				&& COLUMN_NAME.matcher(id.substring(COLUMN_PREFIX.length())).matches();
+	}
+
+	/**
+	 * @param docClass a Class's word; blank means the Default Class
+	 * @return the columns a list of that Class can show for its properties, in the profile's order: each custom
+	 *         property of a kind Healdan offers ({@link PropertyKind}) that applies to the Class and whose name a
+	 *         column id can carry
+	 */
+	public List<PropertyColumn> columnsFor(String docClass) {
+		Map<String, List<String>> limited = all();
+		return schema.template().getTemplateAttributes().entrySet().stream()
+				.filter(e -> !schema.isBuiltIn(e.getKey()) && COLUMN_NAME.matcher(e.getKey()).matches()
+						&& PropertyKind.of(e.getValue()) != null && covers(limited.get(e.getKey()), docClass))
+				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
+						.thenComparing(Map.Entry::getKey))
+				.map(e -> column(e.getKey(), e.getValue())).toList();
+	}
+
+	private static PropertyColumn column(String name, Attribute attribute) {
+		return new PropertyColumn(COLUMN_PREFIX + name, name, StringUtils.defaultIfBlank(attribute.getLabel(), name),
+				attribute.getType(), PropertyKind.of(attribute) == PropertyKind.LIST);
 	}
 
 	/**
