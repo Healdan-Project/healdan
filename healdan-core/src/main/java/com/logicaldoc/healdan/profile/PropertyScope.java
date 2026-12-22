@@ -37,11 +37,10 @@ import com.logicaldoc.util.spring.Context;
  * JSON array compared exactly, and applies to those only; an empty one applies to none. An object with a blank Class
  * has the Default Class, read at the time of asking.
  * <p>
- * Nothing is cached: {@link #all()}, {@link #hiddenFor} and {@link #classesOf} each read the table once, so a caller
- * with many rows to judge uses one of the first two once ({@link #covers} judges what {@link #all()} gave). Statements
- * join the caller's transaction. Reading never throws because of what a row holds: a row that isn't a JSON array of
- * text counts as no row, is left as it is, and is logged once for each property and content. It checks neither rights
- * nor words: that's the caller's.
+ * Nothing is cached: {@link #all()} and {@link #classesOf} each read the table once, so a caller with many rows to
+ * judge uses the first once ({@link #covers} judges what it gave). Statements join the caller's transaction. Reading
+ * never throws because of what a row holds: a row that isn't a JSON array of text counts as no row, is left as it is,
+ * and is logged once for each property and content. It checks neither rights nor words: that's the caller's.
  */
 @Component
 public class PropertyScope {
@@ -88,22 +87,6 @@ public class PropertyScope {
 	 */
 	public boolean covers(List<String> classes, String docClass) {
 		return classes == null || classes.contains(classOf(docClass));
-	}
-
-	/**
-	 * The question {@link #applies} answers, for every property and one Class, with one read of the table.
-	 *
-	 * @param docClass an object's stored Class; blank means the Default Class
-	 * @return the names of the custom properties that do <em>not</em> apply to it
-	 */
-	public Set<String> hiddenFor(String docClass) {
-		String word = classOf(docClass);
-		Set<String> hidden = new LinkedHashSet<>();
-		all().forEach((property, classes) -> {
-			if (!covers(classes, word))
-				hidden.add(property);
-		});
-		return hidden;
 	}
 
 	/**

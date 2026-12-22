@@ -472,7 +472,7 @@ public class AdminPropertiesResource {
 		for (CustomProperty property : custom().list()) {
 			List<ChoiceRow> choices;
 			try {
-				choices = property.kind() == PropertyKind.LIST ? custom().choices(property.name()) : List.of();
+				choices = property.kind() == PropertyKind.LIST ? custom().choices(property) : List.of();
 			} catch (NotFound gone) {
 				// Removed by another administrator since the list was read: the page as it is now hasn't it
 				continue;

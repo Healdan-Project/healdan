@@ -220,6 +220,26 @@ public class CustomProperties {
 	 * @throws PersistenceException if the choices can't be read
 	 */
 	public List<ChoiceRow> choices(String name) throws PersistenceException {
+		return choices(name, true, true);
+	}
+
+	/**
+	 * {@link #choices(String)} for a caller that has read {@link #list()}: a List with no hidden value, or none a clear
+	 * would take, isn't asked how many each choice has, as those queries read every holder.
+	 *
+	 * @param property the property, as the list answered it
+	 * @return as {@link #choices(String)}
+	 * @throws NotFound if it was removed since
+	 * @throws PersistenceException if the choices can't be read
+	 */
+	public List<ChoiceRow> choices(CustomProperty property) throws PersistenceException {
+		boolean hidden = property.heldByClass().keySet().stream()
+				.anyMatch(docClass -> !scope.covers(property.classes(), docClass));
+		return choices(property.name(), hidden, hidden && property.hiddenClearable() > 0);
+	}
+
+	private List<ChoiceRow> choices(String name, boolean countHidden, boolean countClearable)
+			throws PersistenceException {
 		Attribute attribute = find(schema.template(), name);
 		if (PropertyKind.of(attribute) != PropertyKind.LIST)
 			return List.of();
@@ -227,8 +247,8 @@ public class CustomProperties {
 		Set<String> held = rows.heldWords(name);
 		List<String> classes = scope.classesOf(name);
 		String defaultClass = scope.classOf(null);
-		Map<String, Long> hidden = rows.hiddenByWord(name, classes, defaultClass);
-		Map<String, Long> clearable = rows.clearableByWord(name, classes, defaultClass);
+		Map<String, Long> hidden = countHidden ? rows.hiddenByWord(name, classes, defaultClass) : Map.of();
+		Map<String, Long> clearable = countClearable ? rows.clearableByWord(name, classes, defaultClass) : Map.of();
 		return options(attribute, name).stream().map(o -> new ChoiceRow(o.getValue(), o.getPosition(),
 				documents.getOrDefault(o.getValue(), 0L), held.contains(o.getValue()),
 				hidden.getOrDefault(o.getValue(), 0L), clearable.getOrDefault(o.getValue(), 0L))).toList();
@@ -462,8 +482,9 @@ public class CustomProperties {
 	 * Clear Hidden Values: takes a property's own values, and their local marks, off every document and folder whose Class
 	 * it doesn't apply to, the Trash's included, but a folder's that still shows below it, so nobody loses a value they
 	 * can see ({@link WordRows#clearHidden}). What inherited a cleared value follows at once. It can't be undone.
-	 * Shortcuts and versions keep theirs, and the documents not in the Trash are marked to be indexed again. Which values are hidden is judged now, by the Default Class of this moment for an
-	 * object with none of its own. With nothing to clear it changes and records nothing.
+	 * Shortcuts and versions keep theirs, and the documents not in the Trash are marked to be indexed again. Which values
+	 * are hidden is judged now, by the Default Class of this moment for an object with none of its own. With nothing to
+	 * clear it changes and records nothing.
 	 *
 	 * @param name the property's internal name
 	 * @param choice for a List, one choice, to clear only the values that are it; null for every value

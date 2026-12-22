@@ -2619,7 +2619,9 @@ paths:
           Class the document will have after the request: the one sent,
           wherever it is in `values`, else the document's; for one cleared,
           `classWhenBlank`. An empty value sent for a property shown empty is
-          a value sent as it is, so it is ignored.
+          a value sent as it is, so it is ignored. `null` for a property that
+          has a value, sent with a Class it doesn't apply to, is refused too;
+          leave it out, and the value is kept.
         - `type`: the value has the wrong JSON type or format for the
           property's `type`.
         - `too-long`: text over 4000 characters once cleaned.

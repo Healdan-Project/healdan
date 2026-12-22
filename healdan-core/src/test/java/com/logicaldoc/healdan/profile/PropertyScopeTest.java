@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -34,7 +33,6 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertTrue(scope.applies("invoiceno", "Letters"));
 		assertNull(scope.classesOf("invoiceno"));
 		assertEquals(Map.of(), scope.all());
-		assertEquals(Set.of(), scope.hiddenFor("Letters"));
 	}
 
 	@Test
@@ -63,7 +61,6 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertTrue(scope.applies("author", "Anything"));
 		assertNull(scope.classesOf("author"));
 		assertEquals(Map.of(), scope.all());
-		assertEquals(Set.of(), scope.hiddenFor("Anything"));
 	}
 
 	@Test
@@ -77,14 +74,12 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertTrue(scope.applies("invoiceno", null));
 		assertTrue(scope.applies("invoiceno", ""));
 		assertTrue(scope.applies("invoiceno", "  "));
-		assertEquals(Set.of(), scope.hiddenFor(null));
 
 		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
 
 		assertFalse(scope.applies("invoiceno", null));
 		assertFalse(scope.applies("invoiceno", ""));
 		assertFalse(scope.applies("invoiceno", "  "));
-		assertEquals(Set.of("invoiceno"), scope.hiddenFor(null));
 		assertEquals(List.of("Invoice"), scope.classesOf("invoiceno"));
 	}
 
@@ -140,7 +135,6 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertFalse(scope.applies("invoiceno", "Invoice"));
 		assertFalse(scope.applies("invoiceno", "Letters"));
 		assertFalse(scope.applies("invoiceno", null));
-		assertEquals(Set.of("invoiceno"), scope.hiddenFor("Letters"));
 	}
 
 	@Test
@@ -190,7 +184,6 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 				assertTrue(bad, scope.applies("invoiceno", "Letters"));
 				assertNull(bad, scope.classesOf("invoiceno"));
 				assertEquals(bad, Map.of(), scope.all());
-				assertEquals(bad, Set.of(), scope.hiddenFor("Letters"));
 				// Neither throws, nor rewrites a row it can't read
 				scope.renamed("Invoice", "Bill");
 				scope.removedClass("Invoice");
@@ -201,18 +194,6 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 			assertEquals(log.lines().toString(), 6,
 					log.lines().stream().filter(line -> line.startsWith("WARN ")).count());
 		}
-	}
-
-	@Test
-	public void testHiddenForNamesOnlyCustomPropertiesThatDoNotApply() {
-		scope.set("invoiceno", List.of("Invoice"));
-		scope.set("fee", List.of("Invoice", "Letters"));
-		scope.set("memo", List.of());
-		row("author", "[\"Invoice\"]");
-
-		assertEquals(Set.of("invoiceno", "memo"), scope.hiddenFor("Letters"));
-		assertEquals(Set.of("memo"), scope.hiddenFor("Invoice"));
-		assertEquals(Set.of("invoiceno", "fee", "memo"), scope.hiddenFor("Email"));
 	}
 
 	private void row(String property, String classes) {

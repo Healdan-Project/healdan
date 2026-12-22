@@ -299,6 +299,23 @@ public class ProfileViewTest extends AbstractHealdanTestCase {
 		assertFalse(court.hidden());
 	}
 
+	/** What a hidden value would take the place of isn't said either */
+	@Test
+	public void testAHiddenValueNamesNoFolderItOverrides() throws Exception {
+		invoiceNumber();
+		setFolderValue(documents, INVOICE_NO, "INV-0001");
+		Document invoice = create(documents, "invoice.txt", Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"));
+		ProfileField shown = field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO);
+		assertEquals("INV-0042", shown.value());
+		assertEquals(Long.valueOf(documents.getId()), shown.overridesId());
+		assertEquals("Documents", shown.overridesName());
+
+		update(invoice, CLASS, "Letters");
+
+		assertHidden(field(ProfileView.get().forDocument(reload(invoice)), INVOICE_NO));
+		assertEquals("INV-0042", stored(invoice));
+	}
+
 	@Test
 	public void testItShowsAgainWhenTheClassReturns() throws Exception {
 		invoiceNumber();

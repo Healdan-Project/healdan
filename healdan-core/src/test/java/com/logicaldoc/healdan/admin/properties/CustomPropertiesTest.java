@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -952,11 +953,28 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals("property.changed property Fee {\"classes\":{\"before\":\"Every Class\",\"after\":"
 				+ "\"Invoice, Letters\"}}", events().get(events().size() - 1));
 
-		// The same Classes again, in any order, are no change
+		// The same Classes again are no change, nor are they once the Class list's order is another
+		List<String> reversed = new ArrayList<>(ProfileSchema.get().classOptions());
+		Collections.reverse(reversed);
+		ClassOptions.get().orderClasses(reversed, admin);
+		assertEquals(reversed, ProfileSchema.get().classOptions());
 		int recorded = events().size();
 		properties.edit("fee", "Fee", null, Optional.of(List.of("Letters", "Invoice")), admin);
 		properties.edit("fee", "Fee", null, null, admin);
 		assertEquals(recorded, events().size());
+		assertEquals(List.of("Invoice", "Letters"), PropertyScope.get().classesOf("fee"));
+	}
+
+	@Test
+	public void testAChangeFromNoClassIsRecorded() throws Exception {
+		classes("Invoice");
+		properties.add("Fee", PropertyKind.NUMBER, null, List.of("Invoice"), admin);
+		PropertyScope.get().set("fee", List.of());
+
+		properties.edit("fee", "Fee", null, Optional.empty(), admin);
+
+		assertEquals("property.changed property Fee {\"classes\":{\"before\":\"No Class\",\"after\":"
+				+ "\"Every Class\"}}", events().get(events().size() - 1));
 	}
 
 	@Test
@@ -1390,6 +1408,109 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 		assertEquals(Map.of(), find("memo").heldByClass());
 	}
 
+	/** The copies below go with the value they came from, in its statement: none is emptied one by one, its row kept */
+	@Test
+	public void testClearHiddenTakesTheCopiesBelowWithTheirSource() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		Folder folder = fx.folder(documents, "Bills");
+		setFolderValue(folder, "memo", "x");
+		Folder sub = fx.folder(folder, "2026");
+		Document letter = createWith(sub, "a.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Letters"));
+		assertEquals("x", text(reload(sub), "memo"));
+		assertEquals("x", text(reload(letter), "memo"));
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id = ?", IndexingStatus.INDEXED.ordinal(),
+				letter.getId());
+
+		assertEquals(1, properties.clearHidden("memo", null, admin));
+
+		for (Folder cleared : List.of(folder, sub))
+			assertEquals(0, valueRows("ld_folder_ext", "ld_folderid", cleared.getId()));
+		assertEquals(0, valueRows("ld_document_ext", "ld_docid", letter.getId()));
+		assertEquals(IndexingStatus.TO_INDEX.ordinal(), indexed(letter));
+		assertTrue(StringUtils.isEmpty(text(reload(sub), "memo")));
+		assertTrue(StringUtils.isEmpty(text(reload(letter), "memo")));
+	}
+
+	/** Cleared folders, one in the other, below one whose value stays: they and everything below take that value */
+	@Test
+	public void testClearHiddenGivesTheValueAboveToWhatWasCleared() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Memo", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+		setFolderValue(documents, HealdanConstants.ATTR_DOCCLASS, "Invoice");
+		setFolderValue(documents, "memo", "y");
+		Folder outer = holderFolder("Post", "Letters", "memo", "x");
+		Folder between = fx.folder(outer, "2026");
+		Folder inner = fx.folder(between, "June");
+		setFolderValue(inner, "memo", "z");
+		Document below = createWith(between, "a.txt", Map.of());
+		Document belowInner = createWith(inner, "b.txt", Map.of());
+		Document own = createWith(between, "c.txt", Map.of("memo", "w"));
+		// An own value that shows stays, and the cleared folder below it takes that one
+		Folder kept = fx.folder(between, "Bills");
+		setFolderValue(kept, HealdanConstants.ATTR_DOCCLASS, "Invoice");
+		setFolderValue(kept, "memo", "v");
+		Folder underKept = fx.folder(kept, "Notes");
+		setFolderValue(underKept, HealdanConstants.ATTR_DOCCLASS, "Letters");
+		setFolderValue(underKept, "memo", "u");
+		Document belowKept = createWith(underKept, "d.txt", Map.of());
+		assertEquals("x", text(reload(below), "memo"));
+		assertEquals("z", text(reload(belowInner), "memo"));
+		assertEquals("u", text(reload(belowKept), "memo"));
+		jdbc.update("update ld_document set ld_indexed = ? where ld_id = ?", IndexingStatus.INDEXED.ordinal(),
+				below.getId());
+		assertEquals(4, find("memo").hiddenClearable());
+
+		assertEquals(4, properties.clearHidden("memo", null, admin));
+
+		for (Folder folder : List.of(outer, between, inner)) {
+			assertEquals(folder.getName(), "y", text(reload(folder), "memo"));
+			assertFalse(folder.getName(), local("F", folder.getId(), "memo"));
+		}
+		for (Document document : List.of(below, belowInner, own)) {
+			assertEquals(document.getFileName(), "y", text(reload(document), "memo"));
+			assertFalse(document.getFileName(), local("D", document.getId(), "memo"));
+		}
+		assertEquals(IndexingStatus.TO_INDEX.ordinal(), indexed(below));
+		assertEquals("y", text(reload(documents), "memo"));
+		assertEquals("v", text(reload(kept), "memo"));
+		assertTrue(local("F", kept.getId(), "memo"));
+		assertEquals("v", text(reload(underKept), "memo"));
+		assertEquals("v", text(reload(belowKept), "memo"));
+		assertEquals(0, find("memo").hiddenClearable());
+		assertTrue(events().get(events().size() - 1).contains("\"values\":{\"before\":\"4\",\"after\":\"0\"}"));
+	}
+
+	/** Given the property's row, a List's choices are counted only where the row says there is something to count */
+	@Test
+	public void testChoicesOfAPropertysRow() throws Exception {
+		classes("Invoice", "Letters");
+		properties.add("Privilege", PropertyKind.LIST, PRIVILEGE, List.of("Invoice"), admin);
+		properties.add("Memo", PropertyKind.TEXT, null, null, admin);
+		holder("a.txt", "Invoice", "privilege", "Litigation");
+		assertEquals(properties.choices("privilege"), properties.choices(find("privilege")));
+		assertEquals(List.of(), properties.choices(find("memo")));
+		CustomProperty nothingHidden = find("privilege");
+
+		Folder shown = holderFolder("Shown", "Letters", "privilege", "None");
+		createWith(shown, "b.txt", Map.of(HealdanConstants.ATTR_DOCCLASS, "Invoice"));
+		CustomProperty nothingClearable = find("privilege");
+		assertEquals(0, nothingClearable.hiddenClearable());
+		assertEquals(properties.choices("privilege"), properties.choices(nothingClearable));
+		assertEquals(List.of(1L, 0L, 0L), properties.choices(nothingClearable).stream().map(ChoiceRow::hidden).toList());
+
+		holder("c.txt", "Letters", "privilege", "Litigation");
+		assertEquals(properties.choices("privilege"), properties.choices(find("privilege")));
+		assertEquals(List.of(0L, 0L, 1L), clearable("privilege"));
+		// Rows read before: what they say isn't there isn't asked for
+		assertEquals(List.of(0L, 0L, 0L),
+				properties.choices(nothingClearable).stream().map(ChoiceRow::hiddenClearable).toList());
+		assertEquals(List.of(1L, 0L, 1L),
+				properties.choices(nothingClearable).stream().map(ChoiceRow::hidden).toList());
+		assertEquals(List.of(0L, 0L, 0L),
+				properties.choices(nothingHidden).stream().map(ChoiceRow::hidden).toList());
+	}
+
 	@Test
 	public void testHiddenClearableCountsWhatAClearWouldDelete() throws Exception {
 		classes("Invoice", "Letters");
@@ -1440,6 +1561,12 @@ public class CustomPropertiesTest extends AbstractRulesTestCase {
 
 	private void trash(Document document) throws Exception {
 		documentDao.delete(document.getId(), documentHistory(admin));
+	}
+
+	/** @return how many rows of Memo the object has, with a value or none */
+	private long valueRows(String table, String idColumn, long id) {
+		return jdbc.queryForObject("select count(*) from %s where %s = ? and ld_name = 'memo'".formatted(table, idColumn),
+				Long.class, id);
 	}
 
 	private boolean local(String type, long id, String attribute) {

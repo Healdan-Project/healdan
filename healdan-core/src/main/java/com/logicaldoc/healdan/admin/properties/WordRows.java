@@ -515,10 +515,11 @@ class WordRows {
 	/**
 	 * Deletes a property's hidden values that are an object's own and show nowhere below it ({@link #clearable}), with
 	 * their local marks, the Trash's too, in the caller's transaction. Shortcuts, versions, and inherited copies whose
-	 * source stays keep theirs. What inherited a cleared value follows now, as when a person empties the field: it, and
-	 * the object cleared, take the folder above's ({@link Propagation#inheritAgain}), and the Trash's lose their copy, as
-	 * a restore gives them their folder's. The documents not in the Trash that changed are marked to be indexed again and
-	 * every row evicted, as {@link #rename} does.
+	 * source stays keep theirs. The copies inherited from a cleared folder go in the same statement, the Trash's too, as
+	 * the caller holds the lists' lock, which every filing waits for. Only below a folder that still has a value are what
+	 * was cleared, and the copies under it, then given that one, row by row ({@link Propagation#inheritAgain}); the
+	 * Trash's aren't, as a restore gives them their folder's. The documents not in the Trash that changed are marked to
+	 * be indexed again and every row evicted, as {@link #rename} does.
 	 *
 	 * @param attribute the property
 	 * @param word only the values that are this choice; null for every value
@@ -536,9 +537,14 @@ class WordRows {
 				.addValue("attribute", attribute).addValue("word", word)
 				.addValue("toIndex", IndexingStatus.TO_INDEX.ordinal())
 				.addValue("indexed", IndexingStatus.INDEXED.ordinal());
-		Map<Table, List<Long>> live = Map.of(Table.DOCUMENT, new ArrayList<>(), Table.FOLDER, new ArrayList<>());
+		Map<Table, List<Long>> inherit = Map.of(Table.DOCUMENT, new ArrayList<>(), Table.FOLDER, new ArrayList<>());
 		Map<Table, List<Long>> changed = Map.of(Table.DOCUMENT, new ArrayList<>(), Table.FOLDER, new ArrayList<>());
-		// One statement, whose parts all read the values as they were
+		/*
+		 * One statement, whose parts all read the values as they were. "still" is the folders left with a value: what was
+		 * cleared directly in one inherits it again. Of cleared folders one in the other only the topmost is, as the copies
+		 * between them are gone too; its walk reaches the rest. One whose own value stays between them parts them, and the
+		 * folder below it takes that value.
+		 */
 		jdbc.query("""
 				%s,
 				cleared as (
@@ -547,13 +553,13 @@ class WordRows {
 				  select * from cleared
 				  union all
 				  select 'F', v.id, v.deleted, false from below b join fv v on v.id = b.id
-				   where not v.own and v.deleted <> 0
-				     and exists (select 1 from cleared c where c.type = 'F' and c.id = b.source)
+				   where not v.own and exists (select 1 from cleared c where c.type = 'F' and c.id = b.source)
 				  union all
 				  select 'D', v.id, v.deleted, false from below b join ld_document d on d.ld_folderid = b.id
 				    join dv v on v.id = d.ld_id
-				   where not v.own and v.deleted <> 0
-				     and exists (select 1 from cleared c where c.type = 'F' and c.id = b.source)),
+				   where not v.own and exists (select 1 from cleared c where c.type = 'F' and c.id = b.source)),
+				still as (
+				  select v.id from fv v where not exists (select 1 from gone g where g.type = 'F' and g.id = v.id)),
 				marked as (
 				  update ld_document o set ld_indexed = :toIndex from gone g
 				   where g.type = 'D' and g.id = o.ld_id and o.ld_deleted = 0 and o.ld_indexed = :indexed),
@@ -566,18 +572,23 @@ class WordRows {
 				folders as (
 				  delete from ld_folder_ext e using gone g
 				   where g.type = 'F' and e.ld_folderid = g.id and e.ld_name = :attribute)
-				select g.type, g.id, g.deleted, g.own from gone g
+				select g.type, g.id, g.deleted, g.own, g.own and g.deleted = 0 and s.id is not null as inherits
+				  from gone g
+				  left join ld_folder f on g.type = 'F' and f.ld_id = g.id
+				  left join ld_document d on g.type = 'D' and d.ld_id = g.id
+				  left join still s on s.id = coalesce(f.ld_parentid, d.ld_folderid)
 				""".formatted(clearable(hidden(Map.of(attribute, classes), params)),
 				word == null ? "true" : "c.word = :word"), params, rs -> {
 					Table table = Table.DOCUMENT.local.equals(rs.getString(1)) ? Table.DOCUMENT : Table.FOLDER;
 					changed.get(table).add(rs.getLong(2));
-					if (rs.getInt(3) == 0)
-						live.get(table).add(rs.getLong(2));
+					if (rs.getBoolean(5))
+						inherit.get(table).add(rs.getLong(2));
 					if (rs.getBoolean(4))
 						counts[rs.getInt(3) != 0 ? 2 : table == Table.DOCUMENT ? 0 : 1]++;
 				});
 		changed.forEach(this::evict);
-		propagation.inheritAgain(live.get(Table.FOLDER), live.get(Table.DOCUMENT), attribute);
+		if (!inherit.get(Table.FOLDER).isEmpty() || !inherit.get(Table.DOCUMENT).isEmpty())
+			propagation.inheritAgain(inherit.get(Table.FOLDER), inherit.get(Table.DOCUMENT), attribute);
 		return new Cleared(counts[0], counts[1], counts[2]);
 	}
 

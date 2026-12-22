@@ -1666,7 +1666,10 @@ paths:
         empty text, or a property left out goes back to inheriting. But a
         property that doesn't apply (its `classes`) to the Class the folder
         will have, the one sent or else the one it inherits, stays as the
-        folder keeps it when it is `null`, empty or left out. In a
+        folder keeps it when it is `null`, empty or left out. Since a
+        property left out inherits again, a client that read the values
+        before another administrator made a property apply here, and so
+        leaves it out, takes the folder's kept value of it off. In a
         matter the folders and documents below take the change at once; in
         a template, the matters made from it afterwards do.
 
@@ -14658,8 +14661,9 @@ components:
         classes:
           type: [array, 'null']
           description: |
-            The Classes it applies to, in the Class list's order, empty when
-            the last of them was removed (No Class); null for every Class
+            The Classes it applies to, in the order the Class list had when
+            they were set, which it may not have now; empty when the last of
+            them was removed (No Class); null for every Class
           items:
             type: string
         heldByClass:
