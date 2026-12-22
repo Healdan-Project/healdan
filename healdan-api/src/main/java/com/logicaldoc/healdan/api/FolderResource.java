@@ -45,6 +45,7 @@ import com.logicaldoc.healdan.api.model.Page;
 import com.logicaldoc.healdan.api.model.RenameRequest;
 import com.logicaldoc.healdan.api.model.TrashContents;
 import com.logicaldoc.healdan.api.model.TrashItem;
+import com.logicaldoc.healdan.listing.DocumentPropertyValues;
 import com.logicaldoc.healdan.listing.Facets;
 import com.logicaldoc.healdan.listing.FolderListing;
 import com.logicaldoc.healdan.listing.ListedPage;
@@ -55,6 +56,7 @@ import com.logicaldoc.healdan.matter.MatterNames;
 import com.logicaldoc.healdan.navigation.RecentFolders;
 import com.logicaldoc.healdan.navigation.RecentFolders.RecentFolder;
 import com.logicaldoc.healdan.profile.Inheritance;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.SearchFolderService;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.FolderReads;
@@ -189,26 +191,48 @@ public class FolderResource {
 		User caller = Caller.current().user();
 		try {
 			FolderView view = view(id, caller);
-			return view.withListColumns(listColumns(view));
+			if (!hasClass(view))
+				return view.withListColumns(new ListColumnsView(null, null)).withPropertyColumns(List.of());
+			String docClass = docClass(view);
+			return view.withListColumns(new ListColumnsView(docClass, ClassColumns.get().of(docClass).orElse(null)))
+					.withPropertyColumns(ApiViews.propertyColumns(PropertyScope.get().columnsFor(docClass)));
 		} catch (PersistenceException e) {
 			throw new IllegalStateException("Can't read folder #" + id, e);
 		}
 	}
 
 	/**
-	 * @return the folder's Class and its columns (columns-by-Class design
-	 *         section 5.2): the Class a folder inside a matter holds, with the
-	 *         Default Class where its own is blank, and that Class's layout, if
-	 *         it has one. A Store and a search folder have no Class: the
+	 * @return whether the folder has a Class, whose columns its list shows
+	 *         (columns-by-Class design section 5.2): a folder inside a matter
+	 *         and a matter's own. A Store and a search folder have none: the
 	 *         Default Class that inheritance answers under a Store isn't theirs.
 	 */
-	private static ListColumnsView listColumns(FolderView view) throws PersistenceException {
-		boolean hasClass = view.matter() != null && ("folder".equals(view.kind()) || "matter".equals(view.kind()));
-		if (!hasClass)
-			return new ListColumnsView(null, null);
+	private static boolean hasClass(FolderView view) {
+		return view.matter() != null && ("folder".equals(view.kind()) || "matter".equals(view.kind()));
+	}
+
+	/**
+	 * @param view a folder that has a Class ({@link #hasClass})
+	 * @return the Class it holds, the Default Class where its own is blank;
+	 *         null if that is blank too
+	 */
+	private static String docClass(FolderView view) throws PersistenceException {
 		Object value = Inheritance.get().inheritedFrom(view.id()).get(HealdanConstants.ATTR_DOCCLASS);
-		String docClass = value == null || StringUtils.isBlank(value.toString()) ? null : value.toString();
-		return new ListColumnsView(docClass, ClassColumns.get().of(docClass).orElse(null));
+		return value == null || StringUtils.isBlank(value.toString()) ? null : value.toString();
+	}
+
+	/**
+	 * @return the filters' query, sorted by the property they ask for if the
+	 *         folder offers it as a column. One it doesn't offer, as from a
+	 *         bookmark made before its Class was unticked, sorts as if no sort
+	 *         and no order were given.
+	 */
+	private static ListingQuery sorted(Filters filters, FolderView view) throws PersistenceException {
+		if (filters.propertySort() == null || !hasClass(view))
+			return filters.query();
+		return PropertyScope.get().columnsFor(docClass(view)).stream()
+				.filter(column -> column.id().equals(filters.propertySort())).findFirst()
+				.map(column -> filters.query().sortedBy(column, filters.descending())).orElse(filters.query());
 	}
 
 	/**
@@ -295,7 +319,9 @@ public class FolderResource {
 	 * @param type {@code folder} for the subfolders alone; or the file kinds
 	 *        to keep ({@link Filters})
 	 * @param sort what to sort the documents by; by title by default, and a
-	 *        search folder in its own order
+	 *        search folder in its own order. A property column's id sorts by
+	 *        that property where the folder offers it, and as if no sort and no
+	 *        order were given where it doesn't
 	 * @param order {@code asc} or {@code desc}
 	 * @param author the Authors to keep, by username
 	 * @param docClass the classes to keep
@@ -323,8 +349,7 @@ public class FolderResource {
 			@QueryParam("limit") Integer limit) {
 		Paging paging = Paging.of(offset, limit);
 		Filters filters = Filters.of(type, sort, order, author, docClass, client, matter, edited, from, to, facets,
-				zone, Clock.systemDefaultZone());
-		ListingQuery query = filters.query();
+				zone, Clock.systemDefaultZone(), true);
 
 		User caller = Caller.current().user();
 		try {
@@ -340,6 +365,7 @@ public class FolderResource {
 				return searchFolderChildren(id, caller, filters, paging);
 			}
 
+			ListingQuery query = sorted(filters, view);
 			// A filter keeps documents; no subfolder has a type, an author or an edit date
 			List<Folder> subfolders = query.filtered() ? List.of() : subfolders(folder, caller);
 			ApiViews.AdminCheck admin = new ApiViews.AdminCheck(caller);
@@ -362,8 +388,10 @@ public class FolderResource {
 					query.page(documentOffset, paging.limit() - items.size()));
 			List<Document> page = documents(listed.docIds());
 			ApiViews.RowReads rows = ApiViews.rows(page);
+			Map<Long, Map<String, Object>> values = DocumentPropertyValues.get().of(listed.docIds());
 			for (Document d : page)
-				items.add(ApiViews.document(d, caller, view.kind(), view.matter(), rows));
+				items.add(ApiViews.document(d, caller, view.kind(), view.matter(), rows)
+						.withProperties(ApiViews.properties(values.getOrDefault(d.getId(), Map.of()))));
 
 			FacetsView counts = filters.facets().isEmpty() ? null
 					: facetsView(FolderListing.get().facets(folder, caller, query, filters.facets()), caller);

@@ -54,7 +54,7 @@ public class OpenApiFileTest {
 	/** What the admin file repeats of the first file's components: "kind/name" */
 	private static final Set<String> REPEATED = Set.of("schemas/Problem", "schemas/FieldError", "schemas/Page",
 			"responses/Problem", "schemas/Permission", "schemas/AccessLevel", "schemas/AccessRow",
-			"schemas/ListColumn");
+			"schemas/ListColumn", "schemas/BuiltInListColumn", "schemas/PropertyColumn");
 
 	/** The keywords that only say things, which copies may word their own way */
 	private static final Set<String> WORDS = Set.of("description", "examples");
@@ -314,6 +314,16 @@ public class OpenApiFileTest {
 		JsonNode names = tree(Contract.openApi()).at("/components/parameters/ListSort/schema/enum");
 		assertTrue(names.isArray());
 		assertEquals(List.copyOf(Filters.SORTS.keySet()), texts(names));
+	}
+
+	// A folder's list takes those, or a property column's id
+	@Test
+	public void testAFoldersSortIsThoseOrAPropertyColumn() {
+		JsonNode components = tree(Contract.openApi()).path("components");
+		JsonNode either = components.at("/parameters/FolderListSort/schema/oneOf");
+		assertEquals(2, either.size());
+		assertEquals(components.at("/parameters/ListSort/schema"), either.get(0));
+		assertEquals(components.at("/schemas/PropertyColumn/properties/id/pattern"), either.get(1).path("pattern"));
 	}
 
 	// Every reference is to a component of the admin file itself

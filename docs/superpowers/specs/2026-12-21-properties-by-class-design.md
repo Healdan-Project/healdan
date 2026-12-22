@@ -3,6 +3,8 @@
 Date: 2026-12-21. Status: approved by the owner, 2026-12-21. The plan is
 `docs/superpowers/plans/2026-12-21-properties-by-class.md`.
 Amended 2026-12-22 while building Part A: Clear Hidden Values (C5, §5.6), the write check's two cases (C4).
+Amended 2026-12-22 while building Part B: a search folder's rows and a property's sort (§5.5), what a layout's save stores
+(§5.5), `PropertyScope`'s questions for the columns (§5.2), a date's cell drawn as a day (§6).
 
 This is stage two of list columns by Class (`2026-12-21-columns-by-class-design.md`, cited as "stage one"), designed
 with Healdan-Project/healdan#310.
@@ -147,7 +149,11 @@ One class in `healdan-core` (`com.logicaldoc.healdan.profile`), the only place t
 - `applies(String property, String docClass)`: true for a built-in property, for a custom one with no row, and for one
   whose row lists `docClass` (exact word, as stage one's lookup).
 - `classesOf(String property)`: `null` for every Class, else the list.
-- `propertiesFor(String docClass)`: the custom properties that apply to it, in the profile's order.
+- `columnsFor(String docClass)`: the custom properties that apply to it and that a list can show as columns (§5.5), in
+  the profile's order, each a `PropertyColumn`; and `columnsForEach(docClasses)`, the same for many Classes in one
+  read, for the admin API's page.
+- `condition(classes, docClass, params)`: the same rule as an SQL condition, for the sort by a property (§5.5), which can't
+  read every row first. A test holds it equal to the rule in Java.
 - `set(property, classes)`, `renamed(from, to)`, `removedClass(docClass)` and `removedProperty(property)`, called only
   from `CustomProperties` and `ClassOptions` (which are in `admin.properties`, so these are public) inside their locks
   and transactions.
@@ -214,20 +220,21 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
 - **A Class's layout.** `ClassColumns` takes a `p.` id on write when the property exists and applies to that Class,
   and refuses any other as it refuses an unknown id now. On read it drops a `p.` id whose property is gone or no longer
   applies, as it drops an unknown id; the stored row keeps it until the layout is next saved, which stores what was
-  drawn.
+  drawn. So a save is written even when it equals what a read shows, and is recorded only when the layout shown changes.
+  What makes a property one Healdan lists, its kind (`PropertyKind`), is in `profile`, so that `PropertyScope` can ask it.
 - **The rows.** On `GET /v1/folders/{id}/children` only, a document's `DocumentView` gains `properties`: a map from
   internal name to value, holding the custom properties that apply to that document's own Class and have a value.
   Hidden values are never in it. A search folder's rows, which the same route answers, carry none. The values are read
-  in bulk per page beside `DocumentExtras`' own, not one query a row, each by its attribute's stored type (a Number
+  in bulk per page beside `DocumentExtras`' own, not one query a row, each by the type the profile gives its attribute, never the row's own (a Number
   made in the old editor can be an integer). A value is JSON of its kind: text and a List's word as a string, a number, a boolean, a date as the API writes
   dates, a person as the API names a person elsewhere in a row.
 - **Sorting.** The children route's `sort` takes a `p.` id. For a property the folder offers, the order is by the value
   in its type's own column, a row with no value, or whose value is hidden (the join reads the document's Class, blank as
   the Default Class), last in either direction, then by the list's usual tiebreak; a person sorts by name. Folders stay
   where the list keeps them. A `p.` id the folder doesn't offer, as from a bookmark made before a Class was unticked,
-  sorts as if no `sort` were given, so the list still answers. Every other route, search and a search folder's rows
-  included, refuses a `p.` id as an unknown key (`400`); the `sort` parameter the routes share in `openapi.yaml` is
-  split to say so.
+  sorts as if no `sort` were given, so the list still answers; so does one given for a search folder's rows, which
+  the same route answers. Every other route, search included, refuses a `p.` id as an unknown key (`400`); the `sort`
+  parameter the routes share in `openapi.yaml` is split to say so.
 
 ### 5.6 The admin API
 
@@ -266,9 +273,10 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
 - **Details** (`DocumentProperties`, the helper's Open details). A custom property shows only when it applies to the
   document's Class and has a value.
 - **Columns.** `useDocumentListColumns` for a folder adds the folder's `propertyColumns` to what it offers: in the
-  Columns panel under the built-in ones, named by `label`, sortable, a cell drawn by `type` from the row's
-  `properties` (a date as the list's dates, a yes/no as Yes or No, a number plain). A stored layout's `p.` id the folder
-  doesn't offer is skipped, as an unknown id is now, and kept in storage.
+  Columns panel under the built-in ones, named by `label`, sortable, a cell drawn by `type` from the row's `properties`
+  (a date as a day, the UTC day it is kept as, with `formatDay` as the details show it; a yes/no as Yes or No; a number
+  plain; a person by name). A stored layout's `p.` id the folder doesn't offer is skipped, as an unknown id is now, and
+  kept in storage.
 - **A person's own layout.** Unchanged from stage one: a folder whose Class has a layout uses that Class's key, any
   other the one `folder` key. Under the `folder` key a property column a person adds shows only in folders that offer
   it.

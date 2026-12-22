@@ -416,6 +416,10 @@ server sent, and shows that if it comes back: nothing where the property didn't 
 An older server gives no `classWhenBlank`, and every field is then in the form. A helper from before this shows every
 property, and a value typed into one that doesn't apply is refused by the server. `FormModelTests` cover it.
 
+A yes-or-no for every Class is a tick box. One limited to some Classes (`FormField.IsYesNoList`) is a list of Yes and
+No, as options are: a tick box can neither show that there's no value nor set No over a hidden Yes. No value
+is the list's empty choice, which sends null; a required one has no empty choice, and nothing is chosen until Yes or No.
+
 ### The Helper's Pages
 
 Save to Healdan, Open from Healdan and Properties open the server's own pages, `/helper/save`, `/helper/open` and

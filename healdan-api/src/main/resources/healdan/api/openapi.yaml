@@ -3080,7 +3080,7 @@ paths:
             items:
               type: string
               enum: [folder, word, excel, powerpoint, pdf, email, opendocument, picture, other]
-        - $ref: '#/components/parameters/ListSort'
+        - $ref: '#/components/parameters/FolderListSort'
         - $ref: '#/components/parameters/ListOrder'
         - $ref: '#/components/parameters/AuthorFilter'
         - $ref: '#/components/parameters/ClassFilter'
@@ -3765,6 +3765,30 @@ components:
         type: string
         enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
           subclass, typist, from, to, sent]
+    FolderListSort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        What to sort the documents by: a value of `ListSort`, which sorts as
+        it says there, or the id of one of the folder's `propertyColumns`,
+        such as `p.invoiceno`. A property sorts by its value: text and a
+        List's choice ignoring case, a number and a date as they are, a yes
+        or no with No first, and a person by name. A document with no value,
+        or whose value is hidden, comes last either way. The subfolders stay
+        first, by name, whatever the sort.
+
+        A `p.` id the folder doesn't offer, as from a bookmark made before
+        the property stopped applying to the folder's Class, sorts as if
+        neither `sort` nor `order` were given, and so does any in a search
+        folder. Anything else is `400`.
+      schema:
+        oneOf:
+          - type: string
+            enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
+              subclass, typist, from, to, sent]
+          - type: string
+            pattern: '^p\.[a-z0-9]+$'
     ListOrder:
       name: order
       in: query
@@ -4851,10 +4875,6 @@ components:
             when it was filed or a new version was saved. A change to its
             properties, a rename or a move doesn't move it, and nor does the
             Indexer, though CE's own last-modified time moves with all of them.
-        lastUsed:
-          type: string
-          format: date-time
-          description: 'Only in Recent''s lists: when the caller last used it'
         hold:
           oneOf:
             - $ref: '#/components/schemas/HoldView'
@@ -4881,6 +4901,31 @@ components:
             open still has its properties and versions, and a client can say
             so before asking for the file rather than finding out from a
             `403`.
+        lastUsed:
+          type: string
+          format: date-time
+          description: 'Only in Recent''s lists: when the caller last used it'
+        properties:
+          type: object
+          description: |
+            Only on `listFolderChildren`'s documents, and not on a search
+            folder's: the values of the custom properties that apply to the
+            document's own Class, which may not be the folder's, by the
+            property's internal name (`PropertyColumn.id` without its `p.`).
+            One with no value isn't here, nor is one whose value is kept but
+            hidden, as the property doesn't apply. Text and a List's choice
+            are a string, a number a number, a yes or no a boolean, a date an
+            ISO 8601 timestamp and a person an `AuthorRef`
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+              - $ref: '#/components/schemas/AuthorRef'
+          examples:
+            - invoiceno: INV-0042
+              amount: 1250.5
+              paid: false
     VersionView:
       type: object
       description: |
@@ -5127,11 +5172,52 @@ components:
         listColumns:
           $ref: '#/components/schemas/ListColumns'
           description: 'Only in `getFolder`''s answer: the columns its list starts with'
-    ListColumn:
+        propertyColumns:
+          type: array
+          description: |
+            Only in `getFolder`'s answer, and always there: the custom
+            properties that apply to the folder's Class, in the profile's
+            order, which its list can show as columns and sort by, whether or
+            not the Class has a layout. Empty where there are none, and for a
+            Store and a search folder, which have no Class. A property whose
+            old-style name can't be a column id isn't among them
+          items:
+            $ref: '#/components/schemas/PropertyColumn'
+    BuiltInListColumn:
       type: string
-      description: A column a folder's list can show, in the order the app offers them
+      description: A column every folder's list can show, in the order the app offers them
       enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
         subclass, typist, from, to, sent]
+    ListColumn:
+      description: |
+        A column a folder's list can show: a built-in one, or a custom
+        property's, whose id is `p.` and the property's internal name, such as
+        `p.invoiceno` (`PropertyColumn.id`)
+      oneOf:
+        - $ref: '#/components/schemas/BuiltInListColumn'
+        - type: string
+          pattern: '^p\.[a-z0-9]+$'
+    PropertyColumn:
+      type: object
+      description: |
+        A custom property that applies to a Class, as a column a list of that
+        Class's folders can show
+      additionalProperties: false
+      required: [id, label, type]
+      properties:
+        id:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: The column's id, `p.` and the property's internal name
+          examples: [p.invoiceno]
+        label:
+          type: string
+          description: The name people see
+          examples: [Invoice No]
+        type:
+          type: string
+          enum: [string, integer, decimal, date, boolean, user]
+          description: 'The type of its values, as `ProfileField.type`: a List is `string`'
     ListColumns:
       type: object
       description: |

@@ -32,6 +32,8 @@ import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
+import com.logicaldoc.healdan.profile.PropertyColumn;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.FolderReads;
 import com.logicaldoc.util.spring.Context;
@@ -53,7 +55,8 @@ import com.logicaldoc.util.spring.Context;
  * Author, Typist, Class, Subclass, Client, Matter, From, To and Sent are the
  * document's own properties ({@code ld_document_ext}); Client sorts by the
  * name of the client whose number it holds. File Type is the document's
- * extension, and Location its folder's name.
+ * extension, and Location its folder's name. A folder also sorts by a custom
+ * property, whose hidden values ({@link PropertyScope}) count as none.
  */
 @Component
 public class FolderListing {
@@ -88,6 +91,12 @@ public class FolderListing {
 
 	/** The Typist's user */
 	private static final String TYPIST_USER = "tu";
+
+	/** The custom property sorted by */
+	private static final String PROPERTY = "px";
+
+	/** The person it holds */
+	private static final String PROPERTY_USER = "pu";
 
 	/** The client whose number the Client property holds */
 	private static final String CLIENT_ROW = "c";
@@ -125,24 +134,26 @@ public class FolderListing {
 	/**
 	 * @param folder the folder
 	 * @param user who looks, with its groups
-	 * @param query the order, the filters and the page; no sort is by title
+	 * @param query the order, by a column or by a custom property, the
+	 *        filters and the page; none is by title
 	 * @return the page of the folder's documents the user may read, and how
 	 *         many of them pass the filters
 	 * @throws PersistenceException error at data layer
 	 */
 	public ListedPage page(Folder folder, User user, ListingQuery query) throws PersistenceException {
-		return pageOf(readable(folder, user), query, query.sort() != null ? query.sort() : Sort.TITLE);
+		return pageOf(readable(folder, user), query);
 	}
 
 	/**
 	 * @return the scope's page, sorted and paged in one query, and how many of
 	 *         its documents pass the filters
 	 */
-	private ListedPage pageOf(Scope scope, ListingQuery query, Sort sort) {
+	private ListedPage pageOf(Scope scope, ListingQuery query) {
 		List<Long> ids = List.of();
 		if (query.limit() > 0) {
 			Select select = new Select(scope, query);
-			String order = order(select, sort, query.descending());
+			String order = query.property() != null ? order(propertyKey(select, query.property()), query.descending())
+					: order(select, query.sort() != null ? query.sort() : Sort.TITLE, query.descending());
 			select.params.addValue("limit", query.limit()).addValue("offset", query.offset());
 			ids = jdbc.queryForList("select d.ld_id" + select.from() + order + ListingSql.PAGE, select.params,
 					Long.class);
@@ -283,7 +294,7 @@ public class FolderListing {
 			throw new IllegalArgumentException("A sorted page needs a sort");
 		if (docIds.isEmpty())
 			return new ListedPage(List.of(), 0);
-		return pageOf(readable(docIds, reads, MAX_SORTED_IDS), query, query.sort());
+		return pageOf(readable(docIds, reads, MAX_SORTED_IDS), query);
 	}
 
 	/**
@@ -592,7 +603,6 @@ public class FolderListing {
 	 *         section 4.7 for the columns' keys)
 	 */
 	private static String order(Select select, Sort sort, boolean descending) {
-		String direction = descending ? " desc" : "";
 		List<String> keys = switch (sort) {
 		case TITLE -> List.of("lower(d.ld_filename)");
 		case DOC_NUMBER -> List.of(ListingSql.docNumberOrder("d"));
@@ -618,6 +628,11 @@ public class FolderListing {
 		case TO -> List.of(emailOnly(select, text(select.join(TO, HealdanConstants.ATTR_EMAILTO))));
 		case SENT -> List.of(emailOnly(select, select.join(SENT, HealdanConstants.ATTR_EMAILSENT) + ".ld_datevalue"));
 		};
+		return order(keys, descending);
+	}
+
+	private static String order(List<String> keys, boolean descending) {
+		String direction = descending ? " desc" : "";
 		List<String> order = new ArrayList<>();
 		for (String key : keys) {
 			order.add(ListingSql.nullsLast(key));
@@ -625,6 +640,31 @@ public class FolderListing {
 		}
 		order.add("d.ld_id" + direction);
 		return " order by " + String.join(", ", order);
+	}
+
+	/**
+	 * @return the value of a custom property, from the column of its type, as
+	 *         {@link DocumentPropertyValues} shows it: text ignoring case, and
+	 *         a person by name; null for none, and where the property doesn't
+	 *         apply to the document's Class, whose row isn't joined
+	 */
+	private static List<String> propertyKey(Select select, PropertyColumn property) {
+		List<String> classes = PropertyScope.get().classesOf(property.name());
+		if (classes == null)
+			select.join(PROPERTY, property.name());
+		else {
+			String docClass = select.join(CLASS, HealdanConstants.ATTR_DOCCLASS) + ".ld_stringvalue";
+			select.join(PROPERTY, property.name(), PropertyScope.get().condition(classes, docClass, select.params));
+		}
+		// By the template's type, as the rows show each value: the type stored with one can be another
+		return List.of(switch (property.type()) {
+		case STRING -> text(PROPERTY);
+		case INTEGER, BOOLEAN -> PROPERTY + ".ld_intvalue";
+		case DOUBLE -> PROPERTY + ".ld_doublevalue";
+		case DATE -> PROPERTY + ".ld_datevalue";
+		case USER -> personName(select, PROPERTY, property.name(), PROPERTY_USER);
+		default -> throw new IllegalArgumentException("No list sorts by a " + property.type());
+		});
 	}
 
 	/**
@@ -741,11 +781,24 @@ public class FolderListing {
 		 * @return the alias
 		 */
 		String join(String alias, String attribute) {
+			return join(alias, attribute, null);
+		}
+
+		/**
+		 * Joins the document's property, once, where the condition holds
+		 *
+		 * @param condition a condition on what is joined already; null for none
+		 * @return the alias
+		 * @throws IllegalStateException if there's a condition and the alias is
+		 *         joined already, as its join couldn't take the condition
+		 */
+		String join(String alias, String attribute, String condition) {
 			if (joined.add(alias)) {
-				joins.append(" left join ld_document_ext %1$s on %1$s.ld_docid = d.ld_id and %1$s.ld_name = :%1$sname"
-						.formatted(alias));
+				joins.append(" left join ld_document_ext %1$s on %1$s.ld_docid = d.ld_id and %1$s.ld_name = :%1$sname%2$s"
+						.formatted(alias, condition == null ? "" : " and " + condition));
 				params.addValue(alias + "name", attribute);
-			}
+			} else if (condition != null)
+				throw new IllegalStateException("%s is joined already, without this condition".formatted(alias));
 			return alias;
 		}
 

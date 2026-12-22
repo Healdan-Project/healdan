@@ -540,7 +540,7 @@ describe("The Workspace Editor's folders", () => {
 })
 
 describe('The values a folder sets', () => {
-  it("shows each value, where it comes from, and saves the whole set, a Subclass offered only within its Class", async () => {
+  it("shows each value, where it comes from, and saves every property shown, a Subclass offered only within its Class", async () => {
     const { api, view } = await openWorkspace({
       'PUT /v1/admin/folders/111/properties': ({ body }: { body?: unknown }) => ({ folderId: 111, properties: [] as A['FolderProperty'][], ...(body as object) }),
     })

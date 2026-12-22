@@ -99,8 +99,8 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish.
 
-A custom property isn't among the search's filters or the document lists' columns, and search folders' rules choose
-only by Class and Subclass.
+A custom property can be a column in a folder's list: see [List Columns](#list-columns), below. It isn't a column in any
+other list or among the search's filters, and search folders' rules choose only by Class and Subclass.
 
 ### Applies To
 
@@ -186,13 +186,14 @@ The columns a folder's list starts with can depend on its Class: a folder of ema
 each Class.
 
 The Classes are on the left, in the order of the Class and Subclass tab, each marked **Standard** or with its number of
-columns, such as "5 columns". Click a Class to edit it on the right: the **Shown** list holds its columns in order, with
-**Title** always first, and **More Columns** the rest a folder list offers. The lists work as the Columns panel's do in
-the User app: click a column under **More Columns** to show it, and untick a shown column's box to hide it. To change
-the order, click a shown column's name: its row is marked and gets **Move Up** and **Move Down** arrows at its end. You
-can also drag a shown column by its row, or press Alt (Option on a Mac) with the Up or Down key while the focus is on
-the column. A line below, **Preview**, lists the headings as a folder will show them. Each change is made at once, with
-no **Save**.
+columns, such as "5 columns". Click a Class to edit it on the right: the **Shown** list holds its columns in order,
+with **Title** always first, and **More Columns** the rest a folder list offers. The lists work as the Columns panel's
+do in the User app: click a column under **More Columns** to show it, and untick a shown column's box to hide it. To
+change the order, click a shown column's name: its row is marked and gets **Move Up** and **Move Down** arrows at its
+end. You can also drag a shown column by its row, or press Alt (Option on a Mac) with the Up or Down key while the
+focus is on the column. After Healdan's own columns, under **Properties of** and the Class's name, **More Columns** has
+the [custom properties](#custom-properties) that apply to the Class. A line below, **Preview**, lists the headings as a
+folder will show them. Each change is made at once, with no **Save**.
 
 - **Standard** is the usual columns: **Title**, **Doc #**, **Version**, **Author** and **Edit Date**. A Class on
   **Standard** shows them ticked, and the first change you make gives the Class a layout of its own. **Use Standard**
@@ -214,8 +215,17 @@ no **Save**.
   narrow layout every such list shares.
 - **The Class decides, not what the folder holds.** A folder of a Class with email columns shows them for a document
   of another Class too, with those cells empty.
+- **A property's column holds each document's own value.** It's empty for a folder, for a document with no value, and
+  for one of a Class the property doesn't apply to, whose [hidden value](#hidden-values) no list shows.
+- **People can add these columns themselves.** The Columns panel in a folder of the Class offers its properties whether
+  or not you give the Class a layout.
+- **A column goes when its property does.** Untick the Class in the property's **Applies To**, or remove the property,
+  and its column leaves the lists of the Class's folders, for everyone. Tick the Class again and the column comes back
+  to the layout where it was, unless you changed the layout in between: a change saves the columns as they're shown,
+  without it. A removed property's column doesn't come back.
 - **A rename keeps the layout and removing a Class removes it.** Renaming a Class moves its layout to the new name. A
   person's own changes for the old name stay in their browser under it, so they start from the firm's layout again.
 - **Widths aren't set here.** Each person sizes their own columns, and the usual columns themselves stay as they are.
-
-Custom properties can't be columns yet.
+- **A few old properties can't be columns:** those whose own name in Healdan, which **Edit…** shows, has a capital, an
+  underscore or anything else but small letters and digits, as LogicalDOC's old editor could make, and those that editor
+  marked hidden, which no form or list shows.

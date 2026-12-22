@@ -33,11 +33,15 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *        Recent's list, and left out of every other answer
  * @param listColumns the folder's Class and that Class's list columns; only
  *        in {@code GET /v1/folders/{id}}, and left out of every other answer
+ * @param propertyColumns the custom properties the folder's list can show and
+ *        sort by, those that apply to its Class; none for a folder with no
+ *        Class; only where {@code listColumns} is
  */
 public record FolderView(String type, long id, String name, String kind, MatterRef matter, StoreRef store,
 		List<FolderRef> path, boolean canFile, boolean canRename, boolean canMove, boolean canDelete,
 		boolean canExport, @JsonInclude(JsonInclude.Include.NON_NULL) Date lastUsed,
-		@JsonInclude(JsonInclude.Include.NON_NULL) ListColumnsView listColumns) {
+		@JsonInclude(JsonInclude.Include.NON_NULL) ListColumnsView listColumns,
+		@JsonInclude(JsonInclude.Include.NON_NULL) List<PropertyColumnView> propertyColumns) {
 
 	/**
 	 * @param used when the caller last used the folder
@@ -45,7 +49,7 @@ public record FolderView(String type, long id, String name, String kind, MatterR
 	 */
 	public FolderView withLastUsed(Date used) {
 		return new FolderView(type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete, canExport,
-				used, listColumns);
+				used, listColumns, propertyColumns);
 	}
 
 	/**
@@ -54,6 +58,15 @@ public record FolderView(String type, long id, String name, String kind, MatterR
 	 */
 	public FolderView withListColumns(ListColumnsView columns) {
 		return new FolderView(type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete, canExport,
-				lastUsed, columns);
+				lastUsed, columns, propertyColumns);
+	}
+
+	/**
+	 * @param columns the custom properties the folder's list can show
+	 * @return this view with {@code propertyColumns} set
+	 */
+	public FolderView withPropertyColumns(List<PropertyColumnView> columns) {
+		return new FolderView(type, id, name, kind, matter, store, path, canFile, canRename, canMove, canDelete, canExport,
+				lastUsed, listColumns, columns);
 	}
 }

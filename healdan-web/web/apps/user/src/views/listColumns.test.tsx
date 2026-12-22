@@ -8,6 +8,7 @@ import type { components } from '@healdan/api'
 import { FOLDER_COLUMN_IDS, folderColumnNames, STANDARD_FOLDER_COLUMNS } from '@healdan/shell'
 import { formatDate, formatDateTime, type TableColumn } from '@healdan/ui'
 import { DEFAULT_SHOWN, type DocumentListKind } from './columnLayouts'
+import { propertyColumn } from './propertyColumns'
 import { columnsFor, documentColumns, hitColumns, MatterCell, offeredFor, rowOf, SERVER_SORTS, type ListRow } from './listColumns'
 
 type S = components['schemas']
@@ -126,6 +127,13 @@ describe('every document column (spec 4.7)', () => {
 
   it('returns the columns shown, in that order', () => {
     expect(columnsFor('documents', ['title', 'size', 'client'], false).map((one) => one.id)).toEqual(['title', 'size', 'client'])
+  })
+
+  it("draws a folder's properties among the built-in columns, sorted by the server, and none it isn't given", () => {
+    const properties = [propertyColumn({ id: 'p.invoiceno', label: 'Invoice No', type: 'string' })]
+    const columns = columnsFor('folder', ['title', 'p.invoiceno', 'p.gone', 'edited'], true, properties)
+    expect(columns.map((one) => [one.id, one.allowsSorting])).toEqual([['title', true], ['p.invoiceno', true], ['edited', true]])
+    expect(columnsFor('folder', ['title', 'p.invoiceno'], true).map((one) => one.id)).toEqual(['title'])
   })
 
   it('keeps each list its own widths', () => {

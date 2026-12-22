@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-package com.logicaldoc.healdan.admin.properties;
+package com.logicaldoc.healdan.profile;
 
 import com.logicaldoc.core.metadata.Attribute;
 

@@ -5,6 +5,9 @@ package com.logicaldoc.healdan.profile;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,6 +15,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -26,6 +32,7 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.util.spring.Context;
 
@@ -38,12 +45,31 @@ import com.logicaldoc.util.spring.Context;
  * has the Default Class, read at the time of asking.
  * <p>
  * Nothing is cached: {@link #all()} and {@link #classesOf} each read the table once, so a caller with many rows to
- * judge uses the first once ({@link #covers} judges what it gave). Statements join the caller's transaction. Reading
- * never throws because of what a row holds: a row that isn't a JSON array of text counts as no row, is left as it is,
- * and is logged once for each property and content. It checks neither rights nor words: that's the caller's.
+ * judge uses the first once ({@link #covers} judges what it gave), and a query asks it in SQL ({@link #condition}).
+ * Statements join the caller's transaction. Reading never throws because of what a row holds: a row that isn't a JSON
+ * array of text counts as no row, is left as it is, and is logged once for each property and content. It checks neither
+ * rights nor words: that's the caller's.
+ * <p>
+ * It also says which of a Class's properties can be a list column ({@link #columnsFor}).
  */
 @Component
 public class PropertyScope {
+
+	/** What a property's column id starts with, before its internal name; no built-in column id holds a dot */
+	public static final String COLUMN_PREFIX = "p.";
+
+	/**
+	 * A name a column id can carry. {@code CustomProperties} makes no other, but LogicalDOC's editor could once take
+	 * capitals and underscores, and such a property is never a column.
+	 */
+	private static final Pattern COLUMN_NAME = Pattern.compile("[a-z0-9]+");
+
+	/** Every character {@code StringUtils.isBlank} takes for blank, all of them in Unicode's first plane */
+	public static final String BLANK = IntStream.rangeClosed(Character.MIN_VALUE, Character.MAX_VALUE)
+			.filter(Character::isWhitespace).mapToObj(Character::toString).collect(Collectors.joining());
+
+	/** The parameter {@link #isBlank} reads {@link #BLANK} from */
+	public static final String BLANK_PARAM = "scopeblank";
 
 	private static final Logger log = LoggerFactory.getLogger(PropertyScope.class);
 
@@ -90,6 +116,34 @@ public class PropertyScope {
 	}
 
 	/**
+	 * The question {@link #covers} answers, asked in SQL of each row, for a query that can't read them all first.
+	 *
+	 * @param classes the Classes a property applies to, as {@link #classesOf} gives them; not null, as a property of
+	 *        every Class needs no condition
+	 * @param docClass the SQL expression of an object's stored Class
+	 * @param params gets what the condition binds, under names that start with {@code scope}; one condition a query
+	 * @return a condition, never null in SQL, that holds where the property applies
+	 */
+	public String condition(List<String> classes, String docClass, MapSqlParameterSource params) {
+		if (classes.isEmpty())
+			return "false";
+		params.addValue(BLANK_PARAM, BLANK).addValue("scopeclasses", classes);
+		return "case when %3$s then %2$s else %1$s in (:scopeclasses) end".formatted(docClass, covers(classes, null),
+				isBlank(docClass));
+	}
+
+	/**
+	 * {@code StringUtils.isBlank} in SQL, for a query that gives a blank Class the Default Class itself. The caller
+	 * binds {@link #BLANK} as {@link #BLANK_PARAM}.
+	 *
+	 * @param docClass the SQL expression of an object's stored Class
+	 * @return a condition, never null in SQL, that holds where it's missing or blank
+	 */
+	public static String isBlank(String docClass) {
+		return "btrim(coalesce(%s, ''), :%s) = ''".formatted(docClass, BLANK_PARAM);
+	}
+
+	/**
 	 * @param property a property's internal name
 	 * @return the Classes it applies to, empty for No Class; null for every Class
 	 */
@@ -109,6 +163,51 @@ public class PropertyScope {
 				all.put(property, classes);
 		});
 		return all;
+	}
+
+	/**
+	 * @param id a column id
+	 * @return true if it has a property column's form, {@code ^p\.[a-z0-9]+$}, whether or not there's such a property
+	 */
+	public static boolean isColumnId(String id) {
+		return id != null && id.startsWith(COLUMN_PREFIX)
+				&& COLUMN_NAME.matcher(id.substring(COLUMN_PREFIX.length())).matches();
+	}
+
+	/**
+	 * @param docClass a Class's word; blank means the Default Class
+	 * @return the columns a list of that Class can show for its properties, in the profile's order: each custom
+	 *         property of a kind Healdan offers ({@link PropertyKind}) that applies to the Class, that LogicalDOC's
+	 *         editor didn't mark hidden, as {@link ProfileView} shows none, and whose name a column id can carry
+	 */
+	public List<PropertyColumn> columnsFor(String docClass) {
+		return columnsForEach(Collections.singletonList(docClass)).get(docClass);
+	}
+
+	/**
+	 * {@link #columnsFor} of many Classes, with one read of the profile and one of the properties' Classes.
+	 *
+	 * @param docClasses Classes' words
+	 * @return each one's columns, by the word given
+	 */
+	public Map<String, List<PropertyColumn>> columnsForEach(Collection<String> docClasses) {
+		Map<String, List<String>> limited = all();
+		List<PropertyColumn> offered = schema.template().getTemplateAttributes().entrySet().stream()
+				.filter(e -> !schema.isBuiltIn(e.getKey()) && !e.getValue().isHidden()
+						&& COLUMN_NAME.matcher(e.getKey()).matches() && PropertyKind.of(e.getValue()) != null)
+				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
+						.thenComparing(Map.Entry::getKey))
+				.map(e -> column(e.getKey(), e.getValue())).toList();
+		Map<String, List<PropertyColumn>> columns = new LinkedHashMap<>();
+		for (String docClass : docClasses)
+			columns.put(docClass,
+					offered.stream().filter(column -> covers(limited.get(column.name()), docClass)).toList());
+		return columns;
+	}
+
+	private static PropertyColumn column(String name, Attribute attribute) {
+		return new PropertyColumn(COLUMN_PREFIX + name, name, StringUtils.defaultIfBlank(attribute.getLabel(), name),
+				attribute.getType(), PropertyKind.of(attribute) == PropertyKind.LIST);
 	}
 
 	/**

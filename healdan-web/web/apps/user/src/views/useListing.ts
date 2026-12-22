@@ -23,6 +23,10 @@ type ChildPage = Omit<S['FolderChildPage'], 'items'> & { items: Child[] }
  */
 export const sortColumns = ['title', 'docNumber', 'version', 'author', 'edited', 'matter', 'client', 'location', 'filed', 'size', 'type', 'class', 'subclass', 'typist', 'from', 'to', 'sent'] as const
 export type SortColumn = (typeof sortColumns)[number]
+/** A sort by a custom property, its column's id: only a folder's list takes one */
+export type PropertySort = `p.${string}`
+/** What a folder's list sorts by; the server sorts as usual by a property the folder doesn't offer */
+export type FolderSort = SortColumn | PropertySort
 export type ListingOrder = 'asc' | 'desc'
 
 export function isSortColumn(value: unknown): value is SortColumn {
@@ -35,7 +39,7 @@ export const PAGE_SIZE = 100
 export interface ListingOptions {
   folderId: number
   /** None keeps the server's own order: by title, or a search folder's newest change first */
-  sort?: { column: SortColumn; direction: TableSort['direction'] }
+  sort?: { column: FolderSort; direction: TableSort['direction'] }
   /** Only documents that pass them are listed, and counted */
   filters?: Filters
   /** False asks nothing, as for a Store, which has no list */

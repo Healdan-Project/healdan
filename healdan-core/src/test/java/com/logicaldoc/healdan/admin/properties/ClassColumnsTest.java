@@ -12,11 +12,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.sql.DataSource;
+
 import org.apache.logging.log4j.Level;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
+import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.admin.settings.SettingsSave;
+import com.logicaldoc.healdan.listing.CountingDataSource;
+import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.support.LogCapture;
 import com.logicaldoc.util.spring.Context;
@@ -163,9 +172,125 @@ public class ClassColumnsTest extends AbstractRulesTestCase {
 	}
 
 	@Test
+	public void testAPropertyColumnIsTaken() throws Exception {
+		String fee = fee(List.of("Email"));
+
+		columns.set("Email", List.of("p." + fee, "from"), admin);
+
+		assertEquals(Optional.of(List.of("title", "p." + fee, "from")), columns.of("Email"));
+		assertEquals(Map.of("Email", List.of("title", "p." + fee, "from")), columns.all());
+	}
+
+	@Test
+	public void testAPropertyOfAnotherClassIsRefused() throws Exception {
+		String fee = fee(List.of("Letters"));
+
+		assertColumns(FieldRefusal.INVALID, List.of("title", "p." + fee));
+		assertEquals(Optional.empty(), columns.of("Email"));
+	}
+
+	@Test
+	public void testAnUnknownPropertyIsRefused() {
+		assertColumns(FieldRefusal.INVALID, List.of("title", "p.nothing"));
+		assertColumns(FieldRefusal.INVALID, List.of("title", "p."));
+	}
+
+	@Test
+	public void testAnUntickedPropertyIsDroppedOnRead() throws Exception {
+		String fee = fee(null);
+		columns.set("Email", List.of("title", "p." + fee, "from"), admin);
+
+		PropertyScope.get().set(fee, List.of("Letters"));
+
+		assertEquals(Optional.of(List.of("title", "from")), columns.of("Email"));
+		assertEquals(Map.of("Email", List.of("title", "from")), columns.all());
+		assertEquals("[\"title\",\"p." + fee + "\",\"from\"]", stored());
+	}
+
+	@Test
+	public void testItReturnsWhenTickedAgain() throws Exception {
+		String fee = fee(null);
+		columns.set("Email", List.of("title", "p." + fee, "from"), admin);
+		PropertyScope.get().set(fee, List.of("Letters"));
+
+		PropertyScope.get().set(fee, List.of("Letters", "Email"));
+
+		assertEquals(Optional.of(List.of("title", "p." + fee, "from")), columns.of("Email"));
+	}
+
+	/** A save stores what was drawn, though that's what was shown already; nothing shown changes, so no record */
+	@Test
+	public void testASaveStoresWhatWasDrawn() throws Exception {
+		String fee = fee(null);
+		columns.set("Email", List.of("title", "p." + fee, "from"), admin);
+		PropertyScope.get().set(fee, List.of("Letters"));
+
+		columns.set("Email", List.of("title", "from"), admin);
+
+		assertEquals("[\"title\",\"from\"]", stored());
+		assertEquals(1, events().size());
+	}
+
+	@Test
+	public void testARemovedPropertyIsDroppedOnRead() throws Exception {
+		String fee = fee(null);
+		columns.set("Email", List.of("title", "p." + fee), admin);
+
+		CustomProperties.get().remove(fee, admin);
+
+		assertEquals(Optional.of(List.of("title")), columns.of("Email"));
+		assertEquals("[\"title\",\"p." + fee + "\"]", stored());
+	}
+
+	/**
+	 * A folder's open reads a layout: the properties' Classes are read once, for any number of layouts, and only after
+	 * the layouts' own query has given its connection back, so a read never holds two of the pool's
+	 */
+	@Test
+	public void testAReadHoldsOneConnectionAndReadsTheClassesOnce() throws Exception {
+		String fee = fee(null);
+		columns.set("Email", List.of("title", "p." + fee), admin);
+		columns.set("Letters", List.of("title", "p." + fee, "sent"), admin);
+		CountingDataSource counting = new CountingDataSource(Context.get(DataSource.class));
+		ClassColumns counted = new ClassColumns(Context.get(SettingsSave.class), Context.get(AdminEvents.class),
+				new PropertyScope(ProfileSchema.get(), counting.dataSource()),
+				Context.get(PlatformTransactionManager.class), counting.dataSource());
+
+		assertEquals(Map.of("Email", List.of("title", "p." + fee), "Letters", List.of("title", "p." + fee, "sent")),
+				counted.all());
+		assertEquals(1, scopeReads(counting));
+		assertEquals(1, counting.mostOpen());
+
+		counting.reset();
+		assertEquals(Optional.of(List.of("title", "p." + fee)), counted.of("Email"));
+		assertEquals(1, scopeReads(counting));
+		assertEquals(1, counting.mostOpen());
+
+		// Layouts with no property's column don't ask
+		columns.set("Email", List.of("title", "from"), admin);
+		columns.set("Letters", List.of("title", "sent"), admin);
+		counting.reset();
+		assertEquals(2, counted.all().size());
+		assertEquals(0, scopeReads(counting));
+	}
+
+	private static long scopeReads(CountingDataSource counting) {
+		return counting.queries().stream().filter(query -> query.sql.contains("hd_property_classes")).count();
+	}
+
+	@Test
 	public void testTheIdsAreTheSeventeen() {
 		assertEquals(List.of("title", "docNumber", "version", "author", "edited", "matter", "client", "location",
 				"filed", "size", "type", "class", "subclass", "typist", "from", "to", "sent"), ClassColumns.IDS);
+	}
+
+	private String fee(List<String> classes) throws Exception {
+		return CustomProperties.get().add("Fee", PropertyKind.NUMBER, null, classes, admin).name();
+	}
+
+	private String stored() {
+		return jdbc.queryForObject("select hd_columns from hd_class_columns where hd_docclass = 'Email'",
+				String.class);
 	}
 
 	private void store(String json) {

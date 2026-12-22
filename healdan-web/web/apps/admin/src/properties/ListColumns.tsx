@@ -18,7 +18,8 @@ type Layout = string[] | null
 
 /**
  * List Columns (spec §7): the Classes on the left, each Standard or with its count of columns, the chosen Class's
- * chooser on the right, with Use Standard and a preview of the headings. A Class on Standard shows the standard columns
+ * chooser on the right, with Use Standard and a preview of the headings. The chooser offers the built-in columns and the
+ * Class's own properties (`propertyColumns`). A Class on Standard shows the standard columns
  * ticked and the first change sends the whole list; every change is made at once and answers the page, with no Save.
  *
  * A change is drawn at once, from a draft kept per Class over the server's list, and every request carries the Class's
@@ -64,7 +65,9 @@ export function ListColumns({ page }: { page: A['PropertiesPage'] }) {
     )
   }
 
-  const offered = folderColumnNames()
+  // The built-in columns, then the Class's properties under a heading of their own, named by their labels
+  const propertiesOf = t('admin.settings.properties.columns.propertiesOf', { class: current.name })
+  const offered = [...folderColumnNames(), ...current.propertyColumns.map(({ id, label }) => ({ id, name: label, group: propertiesOf }))]
   const nameOf = (id: string) => offered.find((column) => column.id === id)?.name
   /** A Class's columns as drawn: its draft, or the server's list */
   const layoutOf = (one: A['PropertyClass']): Layout => (drafts.has(one.name) ? drafts.get(one.name)! : one.columns)

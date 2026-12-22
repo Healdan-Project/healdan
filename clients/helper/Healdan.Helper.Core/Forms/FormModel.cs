@@ -39,6 +39,9 @@ public sealed class FormModel
 
     internal static readonly JsonElement Null = JsonDocument.Parse("null").RootElement.Clone();
 
+    /// <summary>A yes-or-no list's choices, with the values <see cref="SetText"/> reads.</summary>
+    private static readonly IReadOnlyList<Option> YesNo = [new("true", "Yes", null), new("false", "No", null)];
+
     private readonly List<FormField> _fields;
 
     /// <summary>The Class the object has while its Class field is blank; null when the form wasn't told, and no field is left out.</summary>
@@ -167,9 +170,14 @@ public sealed class FormModel
         Put(field, id is { } n ? Json(new JsonObject { ["id"] = n, ["name"] = displayName }) : Null, null);
     }
 
-    /// <summary>The values to pick for the field: a Subclass's only its Class's, none until a Class is chosen.</summary>
+    /// <summary>
+    /// The values to pick for the field: a Subclass's only its Class's, none until a Class is chosen. A yes-or-no list's
+    /// (<see cref="FormField.IsYesNoList"/>) are Yes and No.
+    /// </summary>
     public IReadOnlyList<Option> OptionsFor(string name)
     {
+        if (Field(name) is { IsYesNoList: true })
+            return YesNo;
         var options = Field(name)?.Options;
         if (options is null)
             return [];

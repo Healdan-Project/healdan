@@ -2383,7 +2383,7 @@ export function propertiesChoice(name: string, documents = 0, hidden = 0, hidden
 
 /** A Class, held when documents hold it unless said otherwise */
 export function propertiesClass(name: string, documents: number, subclasses: A['PropertyWord'][] = [], over: Partial<A['PropertyClass']> = {}): A['PropertyClass'] {
-  return { name, documents, isDefault: false, held: documents > 0, subclasses, columns: null, ...over }
+  return { name, documents, isDefault: false, held: documents > 0, subclasses, columns: null, propertyColumns: [], ...over }
 }
 
 export const propertiesCorrespondence = propertiesClass('Correspondence', 488, [propertiesWord('Letter In', 171), propertiesWord('Letter Out', 203), propertiesWord('File Note')])

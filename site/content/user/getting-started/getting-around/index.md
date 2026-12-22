@@ -120,6 +120,13 @@ choose which columns show, and in what order.
   and gets **Move Up** and **Move Down** arrows at its end. You can also drag a shown column by its row, or press Alt
   (Option on a Mac) with the Up or Down key while the focus is on the column. **Reset to Default** puts the list's usual
   columns back. Changes apply at once, and Esc closes the panel.
+- **Your firm's own properties can be columns** in a folder's list, such as an Invoice No in a folder of invoices. The
+  panel lists them under **Properties**, at the end of **More Columns**: those your firm added that apply to the folder's
+  Class (see [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)). They show,
+  move, resize and sort as the other columns do, and a date sorts newest first at its first click. The cell is blank for a
+  folder, for a document with no value, and for a document of a Class that doesn't have the property; sorted by the
+  column, those documents come last either way. Only folders offer them: search results, a search folder and the
+  other lists don't.
 - **A folder can start with columns for its Class.** Your administrator can give a Class its own columns, such as
   **From**, **To** and **Sent** for a folder of emails, and every folder of that Class then starts with them. A change
   you make applies to every folder of that Class, and stays in this browser. For a folder with such columns, the panel

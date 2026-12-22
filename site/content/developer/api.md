@@ -546,6 +546,12 @@ database, so a folder of thousands of documents answers as fast as a small one.
   holds. `order` is `asc` (the default) or `desc`. Documents with nothing to sort by, such as no Author, or a blank
   value, come last either way, and ties go by the document's age, so no document shows on two pages. Subfolders always come first, by name. A search folder keeps its own order,
   newest change first, unless `sort` says otherwise.
+- **Sorting by a custom property.** `sort` also takes the `id` of one of the folder's `propertyColumns` (below), such as
+  `p.invoiceno`: text and a List's choice sort ignoring case, a number and a date as they are, a yes or no with No first,
+  and a person by name. A document with no value comes last either way, and so does one whose value is hidden, as the
+  property doesn't apply to its own Class. A `p.` id the folder doesn't offer, as from a bookmark made before the
+  property stopped applying, answers `200` in the usual order, as if neither `sort` nor `order` were given, and so does
+  any in a search folder. `GET /search` refuses one, `400 bad-request`.
 - **Filters.** `type` takes file kinds: `word`, `excel`, `powerpoint`, `pdf`, `email`, `opendocument`, `picture`
   and `other`, for any extension the others don't name. `author` takes usernames, `class` classes, `client` client
   numbers such as `998`, and `matter` matters such as `998.1`. `edited` is `today`, `7d`, `30d` or `year`; or give
@@ -582,8 +588,29 @@ filters don't take, such as `sort=colour` or `type=docx`, is `400 bad-request`.
 `listColumns`: `{ "docClass", "columns" }`, both always there. A folder inside a matter and a matter's own folder have
 the Class they hold, or the Default Class where theirs is blank; `columns` is that Class's list columns, as an
 administrator set them on the Properties page, `title` first, or `null` when the Class has none, and a client then
-starts from its own standard columns. A Store and a search folder answer `{ "docClass": null, "columns": null }`. The
-ids are the `sort` values above.
+starts from its own standard columns. A Store and a search folder answer `{ "docClass": null, "columns": null }`. Each
+is a `ListColumn`: a `BuiltInListColumn`, one of the `sort` values above, or a custom property's id, `p.` and its
+internal name (`^p\.[a-z0-9]+$`). One whose property is gone, or no longer applies to the Class, is left out.
+
+**The custom properties a folder's list can show.** The same answer, and no other, carries `propertyColumns`: the
+custom properties that apply to the folder's Class, in the profile's order, whether or not the Class has list columns
+of its own, and `[]` where there are none, in a Store and in a search folder. `type` is `string` (a List's too),
+`integer`, `decimal`, `date`, `boolean` or `user`. A property whose internal name isn't small letters and digits alone,
+as LogicalDOC's editor could once make, isn't among them, and nor is one that editor marked hidden, whose values no
+document's `properties` have either.
+
+```json
+"propertyColumns": [
+  { "id": "p.invoiceno", "label": "Invoice No", "type": "string" },
+  { "id": "p.amount", "label": "Amount", "type": "decimal" }
+]
+```
+
+**Their values.** Each document `GET /folders/{id}/children` lists has `properties`, its custom properties' values by
+internal name, the column's `id` without its `p.`: `{ "invoiceno": "INV-0042", "amount": 1250.5 }`, or `{}`. They're the
+properties of the document's own Class, which may not be the folder's. One with no value isn't there, and nor is one with
+a hidden value. A date is an ISO 8601 timestamp, the day's midnight in UTC, and a person an `AuthorRef`, as `author` is. A
+search folder's documents, and a document in any other answer, have no `properties`.
 
 ## Creating a Folder
 
@@ -2358,17 +2385,17 @@ The routes:
 
 ### Properties
 
-The Settings area's routes for the Admin app's [Properties](../../admin/settings/properties/) page: the Class list and each
-Class's Subclasses, the firm's custom properties, and the profile's built-in properties, which can't be changed here.
-Each change is made at once and answers the whole page as it is now (`PropertiesPage`): `classes`, each with `name`,
-`documents` (how many documents not in the Trash hold it), `isDefault`, `held`, its `subclasses` and `columns`, its
-list columns in order, `title` first, or `null` while it has none; `custom`, each
-with `name` (its internal name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`),
-`documents`, `held`, a List's `choices`, `classes` (the Classes it applies to, null for every Class and empty for No
-Class), `heldByClass` and `hiddenClearable` (below); and `builtIn`, each with `name`, `label` and `source` (`matter`,
-`class`, `subclass`, `filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and
-`held`, and a choice `hidden` and `hiddenClearable` too. The lists are a firm's option lists, short enough to answer
-whole.
+The Settings area's routes for the Admin app's [Properties](../../admin/settings/properties/) page: the Class list and
+each Class's Subclasses, the firm's custom properties, and the profile's built-in properties, which can't be changed
+here. Each change is made at once and answers the whole page as it is now (`PropertiesPage`): `classes`, each with
+`name`, `documents` (how many documents not in the Trash hold it), `isDefault`, `held`, its `subclasses`, `columns`,
+its list columns in order, `title` first, or `null` while it has none, and `propertyColumns`, the custom properties its
+list columns can hold too, as [a folder answers them](#listing-a-folder); `custom`, each with `name` (its internal
+name), `label`, `kind` (`TEXT`, `NUMBER`, `DATE`, `YES_NO`, `LIST` or `PERSON`), `documents`, `held`, a List's
+`choices`, `classes` (the Classes it applies to, null for every Class and empty for No Class), `heldByClass` and
+`hiddenClearable` (below); and `builtIn`, each with `name`, `label` and `source` (`matter`, `class`, `subclass`,
+`filer`, `typed`, `legacy` or `email`). A Subclass and a choice have `name`, `documents` and `held`, and a choice
+`hidden` and `hiddenClearable` too. The lists are a firm's option lists, short enough to answer whole.
 
 - **A Class, a Subclass or a custom property is named in the query,** percent-encoded, never in the path: `class`,
   `subclass` and `name`. A Class's name can hold anything a person types, `/`, `%`, `;`, `?` and `#` among them, which
@@ -2418,12 +2445,12 @@ The routes:
 - **`POST /v1/admin/properties/classes`** with `{ "name" }` is Add Class, at the end of the list;
   **`PUT /v1/admin/properties/classes?class=`** with `{ "name" }` renames a Class; and
   **`DELETE /v1/admin/properties/classes?class=`** removes one nothing holds, with its Subclasses.
-- **`PUT /v1/admin/properties/classes/columns?class=`** with `{ "columns" }` gives a Class the list columns its
-  folders start with, in that order, `title` put first when the list leaves it out; and
+- **`PUT /v1/admin/properties/classes/columns?class=`** with `{ "columns" }` gives a Class the list columns its folders
+  start with, in that order, `title` put first when the list leaves it out; and
   **`DELETE /v1/admin/properties/classes/columns?class=`** takes them away, so its folders start from the standard
-  columns again. An empty list is `422` `required`, and an id that isn't a `ListColumn`, or one given twice, `invalid`;
-  neither route is ever `409`. A rename carries the Class's columns, and a removal removes them. Clearing a Class that
-  has none changes and records nothing.
+  columns again. An empty list is `422` `required`, and an id that is neither a `BuiltInListColumn` nor one of the
+  Class's own `propertyColumns`, or one given twice, `invalid`; neither route is ever `409`. A rename carries the
+  Class's columns, and a removal removes them. Clearing a Class that has none changes and records nothing.
 - **`POST`, `PUT` and `DELETE /v1/admin/properties/subclasses?class=`** do the same for a Class's Subclasses, the
   `PUT` and the `DELETE` naming the Subclass in `subclass` too.
 - **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices", "classes" }` is Add Property: optional,

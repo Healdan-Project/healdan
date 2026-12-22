@@ -110,6 +110,13 @@ describe('useListing', () => {
     expect(api.calls[1]?.query).toEqual({ sort: 'title', order: 'desc', zone, offset: 0, limit: 100 })
   })
 
+  it("asks for a property's order by its column's id", async () => {
+    const api = serve()
+    const { result } = hook(api, { folderId: 7, sort: { column: 'p.invoiceno', direction: 'descending' } })
+    await waitFor(() => expect(result.current.rows).toHaveLength(100))
+    expect(api.calls[0]?.query).toEqual({ sort: 'p.invoiceno', order: 'desc', zone, offset: 0, limit: 100 })
+  })
+
   it('asks for nothing when told not to', async () => {
     const api = serve()
     const { result } = hook(api, { folderId: 2, enabled: false })

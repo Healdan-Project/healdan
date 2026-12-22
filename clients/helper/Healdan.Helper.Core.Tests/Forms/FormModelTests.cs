@@ -396,6 +396,69 @@ public class FormModelTests
         Assert.True(Shows(new FormModel(ByClass("Letters").GetProperty("items"))));
     }
 
+    /// <summary>A form with a yes-or-no, limited to <paramref name="classes"/> (JSON) or, without them, as an older server sends it.</summary>
+    private static FormModel YesNo(string value = "null", string? classes = """["Invoice"]""", bool required = false)
+    {
+        var limit = classes is null ? "" : $"\"classes\":{classes},";
+        return new FormModel(Json($$"""
+            {"items":[{"name":"paid","label":"Paid","type":"boolean",{{limit}}"required":{{(required ? "true" : "false")}},"editable":true,
+              "value":{{value}},"source":null,"inheritedFrom":null,"options":null}],"classWhenBlank":"Invoice"}
+            """));
+    }
+
+    [Fact]
+    public void AYesOrNoForSomeClassesIsAList()
+    {
+        var form = YesNo();
+        Assert.True(form.Field("paid")!.IsYesNoList);
+        Assert.Equal([("true", "Yes"), ("false", "No")], form.OptionsFor("paid").Select(o => (o.Value, o.Label)));
+        // For every Class, or from a server that names none: a tick box.
+        Assert.False(YesNo(classes: "null").Field("paid")!.IsYesNoList);
+        Assert.False(YesNo(classes: null).Field("paid")!.IsYesNoList);
+        Assert.Empty(YesNo(classes: "null").OptionsFor("paid"));
+        Assert.False(new FormModel(ByClass("Invoice")).Field("invoiceno")!.IsYesNoList);
+    }
+
+    [Theory]
+    [InlineData("true", """{"paid":true}""")]
+    [InlineData("false", """{"paid":false}""")]
+    public void AYesOrNoListSendsWhatIsChosen(string chosen, string sent)
+    {
+        var form = YesNo();
+        Assert.False(form.Field("paid")!.HasValue); // None
+        Assert.Equal("{}", form.Values().ToJsonString());
+
+        form.SetText("paid", chosen);
+
+        Assert.Equal(sent, form.Values().ToJsonString());
+        Assert.True(form.CanPatch());
+    }
+
+    [Fact]
+    public void NoneClearsAYesOrNo()
+    {
+        var form = YesNo("false");
+        Assert.Equal("No", form.Field("paid")!.Text);
+
+        form.SetText("paid", null);
+
+        Assert.Equal("""{"paid":null}""", form.Values().ToJsonString());
+    }
+
+    [Fact]
+    public void ARequiredYesOrNoAtNoneIsMissing()
+    {
+        var form = YesNo(required: true);
+        Assert.False(form.CanSave(folderCanFile: true));
+        form.SetText("paid", "false");
+        Assert.True(form.CanSave(folderCanFile: true));
+
+        var kept = YesNo("true", required: true);
+        kept.SetText("paid", null);
+        Assert.False(kept.CanSave(folderCanFile: true));
+        Assert.False(kept.CanPatch());
+    }
+
     [Fact]
     public void ReadsThePageOrItsItems()
     {

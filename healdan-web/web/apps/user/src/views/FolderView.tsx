@@ -37,14 +37,15 @@ import { documentsOf, usePreviewKey } from '../preview/usePreviewKey'
 import { NotFound } from './NotFound'
 import { Toolbar, type ListCount } from './Toolbar'
 import { rowOf } from './listColumns'
+import { isPropertySort } from './propertyColumns'
 import { addressDirection, classLayout, useDocumentListColumns } from './useListColumns'
 import { useRowSelection } from './useRowSelection'
-import { childKey, isSortColumn, useListing, type ListingOrder, type SortColumn } from './useListing'
+import { childKey, isSortColumn, useListing, type FolderSort, type ListingOrder } from './useListing'
 import styles from './views.module.css'
 
 export interface FolderViewProps {
   folderId: number
-  sort?: SortColumn
+  sort?: FolderSort
   order?: ListingOrder
 }
 
@@ -99,8 +100,9 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
   // A folder's layout, its Class's where the Class has one (columns by Class spec §6), or beside the reading pane the one
   // every list there has (spec 4.8). The server sorts the list, so only by the columns it sorts by yet
   const beside = useRegionKind({ preview: !store, details: selected !== undefined }) === 'preview'
-  const own = classLayout(view?.listColumns)
-  const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true, own })
+  const properties = view?.propertyColumns
+  const own = classLayout(view?.listColumns, properties)
+  const { columns, resizing, choice, onResetColumns } = useDocumentListColumns('folder', { beside, serverSorted: true, own, properties })
   const authors = useAuthorNames(listing.rows, facets.data)
   const { clients, matters } = useMatterNames(listing.rows, facets.data)
 
@@ -120,10 +122,12 @@ export function FolderView({ folderId, sort, order }: FolderViewProps) {
     )
 
   // The server's own order is by title, but for a search folder's, newest change first, which no column shows.
-  const shown: TableSort | undefined = asked ?? (view.kind === 'searchFolder' ? undefined : { column: 'title', direction: 'ascending' })
+  // Nor does one show for a property the folder doesn't offer, as in an old link: the server answers its usual order.
+  const unoffered = isPropertySort(sort) && !properties?.some(({ id }) => id === sort)
+  const shown: TableSort | undefined = unoffered ? undefined : asked ?? (view.kind === 'searchFolder' ? undefined : { column: 'title', direction: 'ascending' })
 
   function sortBy(next: TableSort) {
-    if (!isSortColumn(next.column)) return
+    if (!isSortColumn(next.column) && !isPropertySort(next.column)) return
     const column = next.column
     void navigate({
       to: '/folders/$id',

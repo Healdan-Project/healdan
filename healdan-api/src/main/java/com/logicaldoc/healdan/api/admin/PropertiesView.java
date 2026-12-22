@@ -12,6 +12,9 @@ import com.logicaldoc.healdan.admin.properties.ChoiceRow;
 import com.logicaldoc.healdan.admin.properties.ClassRow;
 import com.logicaldoc.healdan.admin.properties.CustomProperty;
 import com.logicaldoc.healdan.admin.properties.SubclassRow;
+import com.logicaldoc.healdan.api.ApiViews;
+import com.logicaldoc.healdan.api.model.PropertyColumnView;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 
 /**
  * The Properties routes' bodies and answers, as {@code openapi-admin.yaml}'s Properties schemas give them. Every change
@@ -42,13 +45,16 @@ public final class PropertiesView {
 	 * @param held whether anything holds it, the Trash and search folders' rules included, so Remove isn't offered
 	 * @param subclasses its Subclasses, in their order
 	 * @param columns the list columns its folders show, in order, or null for none of its own
+	 * @param propertyColumns the custom properties that apply to it, which its columns may be too
 	 */
 	public record ClassView(String name, long documents, boolean isDefault, boolean held,
-			List<WordView> subclasses, List<String> columns) {
+			List<WordView> subclasses, List<String> columns, List<PropertyColumnView> propertyColumns) {
 
-		static ClassView of(ClassRow row, List<SubclassRow> subclasses, List<String> columns) {
+		static ClassView of(ClassRow row, List<SubclassRow> subclasses, List<String> columns,
+				List<PropertyColumn> propertyColumns) {
 			return new ClassView(row.name(), row.documents(), row.isDefault(), row.held(),
-					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList(), columns);
+					subclasses.stream().map(s -> new WordView(s.name(), s.documents(), s.held())).toList(), columns,
+					ApiViews.propertyColumns(propertyColumns));
 		}
 	}
 

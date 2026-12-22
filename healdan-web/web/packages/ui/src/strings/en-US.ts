@@ -382,6 +382,8 @@ export const enUS = {
   'columns.for': 'For {list}',
   'columns.shown': 'Shown',
   'columns.more': 'More Columns',
+  // Above a folder's custom properties, under More Columns
+  'columns.properties': 'Properties',
   'columns.alwaysShown': 'Always Shown',
   // A shown column's place among the shown ones, which a screen reader says after its name: "2 of 5"
   'columns.position': '{n} of {total}',

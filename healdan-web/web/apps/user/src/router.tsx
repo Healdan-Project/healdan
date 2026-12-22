@@ -17,8 +17,9 @@ import { SearchView } from './views/SearchView'
 import { TrashView } from './views/TrashView'
 import { isTrashSort, isTrashView, type TrashSort, type TrashViewName } from './actions/trash'
 import { isScopeSort, scopeOf } from './search/scopes'
-import { isSortColumn, type ListingOrder, type SortColumn } from './views/useListing'
+import { isSortColumn, type FolderSort, type ListingOrder, type SortColumn } from './views/useListing'
 import { offeredFor } from './views/listColumns'
+import { isPropertySort } from './views/propertyColumns'
 import { sortSearch, type AddressSort } from './views/useListColumns'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -65,12 +66,13 @@ const checkedOutRoute = createRoute({
   },
 })
 
-// A folder keeps its sort in the address, as Back and a pasted link should show it the same way.
+// A folder keeps its sort in the address, as Back and a pasted link should show it the same way. A property's is kept by its
+// form alone, as only the folder's answer says which it offers.
 const foldersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'folders/$id',
-  validateSearch: (search: Record<string, unknown>): { sort?: SortColumn; order?: ListingOrder } & Partial<Filters> => ({
-    sort: isSortColumn(search.sort) ? search.sort : undefined,
+  validateSearch: (search: Record<string, unknown>): { sort?: FolderSort; order?: ListingOrder } & Partial<Filters> => ({
+    sort: isSortColumn(search.sort) || isPropertySort(search.sort) ? search.sort : undefined,
     order: search.order === 'asc' || search.order === 'desc' ? search.order : undefined,
     ...filterSearch(search),
   }),

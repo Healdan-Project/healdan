@@ -2049,6 +2049,7 @@ export const adminEnUS = {
   'admin.settings.properties.columns.hint': 'The columns a folder of this Class starts with. Each person can still change their own.',
   'admin.settings.properties.columns.useStandard': 'Use Standard',
   'admin.settings.properties.columns.preview': 'Preview',
+  'admin.settings.properties.columns.propertiesOf': 'Properties of {class}',
   // A change refused, or failed, once another Class was chosen or the tab left
   'admin.settings.properties.columns.failed': "The list columns of {name} couldn't be saved. {reason}",
   'admin.settings.properties.classes.hint': 'A Class or Subclass that documents use can be renamed, and the documents follow. It can be removed only once nothing uses it.',

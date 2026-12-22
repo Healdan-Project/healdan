@@ -14,8 +14,11 @@ import styles from './ColumnsPanel.module.css'
 const PANEL_COLUMN_TYPE = 'application/x-healdan-panel-column'
 
 export interface ColumnsChooserProps {
-  /** Every column the list offers, in spec §4.7's order */
-  offered: { id: string; name: string }[]
+  /**
+   * Every column the list offers, in spec §4.7's order. Those of a `group` stand together under its name in More Columns,
+   * where the first of them is, even when they don't follow each other here.
+   */
+  offered: { id: string; name: string; group?: string }[]
   /** The shown columns' ids, in their order: Title's first, then only ids `offered` has (any other isn't drawn) */
   shown: string[]
   onShow: (id: string) => void
@@ -37,6 +40,17 @@ const STEPS: Record<string, (from: number, count: number) => number> = {
 /** How far, in pixels, a hand clicking again and again on one spot may stray from it */
 const STILL = 4
 
+/** The columns in runs, one for each group and one for those of none, each where its first column is */
+function runsOf(columns: ColumnsChooserProps['offered']) {
+  const runs = new Map<string | undefined, ColumnsChooserProps['offered']>()
+  for (const column of columns) {
+    const run = runs.get(column.group)
+    if (run) run.push(column)
+    else runs.set(column.group, [column])
+  }
+  return [...runs].map(([group, columns]) => ({ group, columns }))
+}
+
 /** A column's tick box in the panel */
 function checkboxOf(panel: HTMLElement | null, id: string | undefined): HTMLInputElement | undefined {
   const row = [...(panel?.querySelectorAll<HTMLElement>('[data-column]') ?? [])].find((element) => element.dataset.column === id)
@@ -50,8 +64,8 @@ function focusOn(element: HTMLElement | undefined | null) {
 /**
  * The two lists of a Columns panel (spec §4.5), without its dialog's title, its "For …" line or Reset: the admin's list
  * columns by Class draw them too. Shown, the shown columns in their order, Title first and always shown, then More
- * Columns, the rest the list offers, in its order. A tick shows a column at the end of Shown and an untick hides it, at
- * once: the caller keeps the columns, and the chooser draws what it is given.
+ * Columns, the rest the list offers, in its order, those of a group under the group's name. A tick shows a column at the end
+ * of Shown and an untick hides it, at once: the caller keeps the columns, and the chooser draws what it is given.
  *
  * Only a shown column's tick box hides it (#434): a click on the rest of its row chooses the column, by giving its tick
  * box the focus. The column the keys are on (or were last on) is the chosen one, the chooser's own to keep: its row is
@@ -354,20 +368,30 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
             }}
           >
             <Label className={styles.legend}>{t('columns.more')}</Label>
-            <div className={styles.rows}>
-              {more.map((column) => (
-                // As for a shown column's row: the tick box inside is the control
-                <div key={column.id} className={styles.row} data-column={column.id} onClick={(event) => onRowClick(event, column.id)}>
-                  <span className={styles.grip} aria-hidden />
-                  <Checkbox value={column.id} aria-label={column.name} excludeFromTabOrder={column.id !== stop} onFocus={() => setCurrent(column.id)} className={styles.tick}>
-                    <span className={styles.box} aria-hidden>
-                      <Icon name="check" size={12} />
+            {runsOf(more).map(({ group, columns }) => {
+              const heading = group === undefined ? undefined : `${ids}-group-${columns[0]!.id}`
+              return (
+                <div key={group === undefined ? 'none' : `group-${group}`} className={styles.rows} role={heading && 'group'} aria-labelledby={heading}>
+                  {heading && (
+                    <span id={heading} className={styles.group}>
+                      {group}
                     </span>
-                  </Checkbox>
-                  <span className={styles.name}>{column.name}</span>
+                  )}
+                  {columns.map((column) => (
+                    // As for a shown column's row: the tick box inside is the control
+                    <div key={column.id} className={styles.row} data-column={column.id} onClick={(event) => onRowClick(event, column.id)}>
+                      <span className={styles.grip} aria-hidden />
+                      <Checkbox value={column.id} aria-label={column.name} excludeFromTabOrder={column.id !== stop} onFocus={() => setCurrent(column.id)} className={styles.tick}>
+                        <span className={styles.box} aria-hidden>
+                          <Icon name="check" size={12} />
+                        </span>
+                      </Checkbox>
+                      <span className={styles.name}>{column.name}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )
+            })}
           </CheckboxGroup>
         )}
       </div>
