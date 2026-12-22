@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { useQueryClient } from '@tanstack/react-query'
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ApiError, type adminComponents } from '@healdan/api'
 import { appliesTo, useApi } from '@healdan/shell'
 import { Button, CheckGroup, Dialog, DialogButtons, Icon, IconButton, Notice, RadioChoices, SelectField, TextField, toast } from '@healdan/ui'
@@ -86,11 +86,14 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
   const labelProblem = tooLong(label) ? t('admin.settings.properties.tooLong') : fields.get('label')
   // What Applies To says: null for Every Class, else the Classes ticked, in the Classes' order
   const applies = only ? classes.map((one) => one.name).filter((name) => ticked.includes(name)) : null
-  const noneTicked = applies !== null && applies.length === 0
-  const appliesChanged = JSON.stringify(applies && [...applies].sort()) !== JSON.stringify(opened?.classes && [...opened.classes].sort())
+  // Told from the ticks as the dialog opened, not the page's Classes, which another administrator may have changed
+  const before = opened?.classes ?? null
+  const appliesChanged = only !== (before !== null) || (only && (ticked.length !== before!.length || ticked.some((name) => !before!.includes(name))))
+  // Untouched, a No Class property still has none ticked
+  const noneTicked = applies !== null && (appliesChanged ? applies.length : ticked.length) === 0
   // The values the Classes unticked hold, which will be hidden
   const hides =
-    property === undefined || applies === null
+    property === undefined || applies === null || !appliesChanged
       ? 0
       : heldIn(
           property,
@@ -98,6 +101,14 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
         )
   const ready = label.trim() !== '' && !tooLong(label) && problems.length === 0 && !noneTicked
   const hidden = property === undefined ? 0 : hiddenCount(property)
+  // After a clear the button that asked for it is gone: the focus goes to its choice's field, else the Name
+  const form = useRef<HTMLFormElement>(null)
+  const [focusAfter, setFocusAfter] = useState<{ key?: number }>()
+  useEffect(() => {
+    if (focusAfter === undefined) return
+    const field = focusAfter.key === undefined ? form.current : form.current?.querySelector(`[data-choice="${focusAfter.key}"]`)
+    field?.querySelector('input')?.focus()
+  }, [focusAfter])
   const storedChoice = (row: ChoiceRow) => property?.choices.find((choice) => choice.name === row.from)
   const said = fields.size > 0
   const renames = choices.some((choice) => choice.from !== undefined && choice.from !== choice.to.trim())
@@ -158,6 +169,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
       <Dialog title={editing ? t('admin.settings.properties.property.editTitle', { name: property.label }) : t('admin.settings.properties.property.addTitle')} isOpen onOpenChange={(open) => !open && !busy && onClose()}>
         {(close) => (
           <form
+            ref={form}
             className={formStyles.form}
             onSubmit={(event) => {
               event.preventDefault()
@@ -201,7 +213,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
                     const stored = storedChoice(choice)
                     return (
                       <Fragment key={choice.key}>
-                        <div className={styles.choice}>
+                        <div className={styles.choice} data-choice={choice.key}>
                           <div className={styles.grow}>
                             <TextField
                               label={t('admin.settings.properties.property.choice', { n: index + 1 })}
@@ -242,7 +254,15 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
                             />
                           )}
                         </div>
-                        {stored !== undefined && stored.hidden > 0 && <HiddenHolders count={stored.hidden} onClear={() => setClearing({ choice: stored.name })} />}
+                        {stored !== undefined && stored.hidden > 0 && (
+                            <HiddenHolders
+                              said={plural('admin.settings.properties.property.hiddenHolders', stored.hidden)}
+                              clearable={stored.hiddenClearable}
+                              choice={stored.name}
+                              unsaved={appliesChanged}
+                              onClear={() => setClearing({ choice: stored.name })}
+                            />
+                          )}
                       </Fragment>
                     )
                   })}
@@ -292,14 +312,28 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
               <p role="status" className={styles.working}>
                 {hides > 0 ? plural('admin.settings.properties.property.unticking', hides) : ''}
               </p>
-              {hidden > 0 && <HiddenHolders count={hidden} onClear={() => setClearing({})} />}
+              {property !== undefined && hidden > 0 && (
+                <HiddenHolders
+                  said={plural('admin.settings.properties.property.hiddenValues', hidden)}
+                  clearable={property.hiddenClearable}
+                  unsaved={appliesChanged}
+                  onClear={() => setClearing({})}
+                />
+              )}
             </fieldset>
             <p role="status" className={styles.working}>
               {busy && renames ? t('admin.settings.properties.property.saving') : ''}
             </p>
             {!said && <Refusal failure={failure} />}
             {blocked.map((choice) => (
-              <HiddenHolders key={choice.name} count={choice.hidden} onClear={() => setClearing({ choice: choice.name })} />
+              <HiddenHolders
+                key={choice.name}
+                said={plural('admin.settings.properties.property.hiddenHolders', choice.hidden)}
+                clearable={choice.hiddenClearable}
+                choice={choice.name}
+                unsaved={appliesChanged}
+                onClear={() => setClearing({ choice: choice.name })}
+              />
             ))}
             <DialogButtons>
               <Button onPress={close} isDisabled={busy}>
@@ -321,8 +355,13 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
         <ClearHidden
           property={property}
           choice={clearing.choice}
-          count={clearing.choice === undefined ? hidden : (property.choices.find((one) => one.name === clearing.choice)?.hidden ?? 0)}
+          count={clearing.choice === undefined ? property.hiddenClearable : (property.choices.find((one) => one.name === clearing.choice)?.hiddenClearable ?? 0)}
           onClose={() => setClearing(undefined)}
+          onCleared={() => {
+            // What held it may be gone now, so the refusal that said so goes too
+            setFailure(undefined)
+            setFocusAfter({ key: choices.find((row) => row.from !== undefined && row.from === clearing.choice)?.key })
+          }}
         />
       )}
     </>

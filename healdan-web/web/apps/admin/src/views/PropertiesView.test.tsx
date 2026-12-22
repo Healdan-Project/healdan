@@ -10,6 +10,7 @@ import type { adminComponents } from '@healdan/api'
 import { firmSettings, problem, propertiesChoice, propertiesPage, propertiesRoutes, type Routes } from '../test/fakeApi'
 import { slowAnswer } from '../test/slowAnswer'
 import { renderApp } from '../test/renderApp'
+import { propertiesKeys } from '../properties/queries'
 import { workspaceKeys } from '../workspace/queries'
 
 type A = adminComponents['schemas']
@@ -505,7 +506,9 @@ describe('Settings > Properties: the Classes a property applies to', () => {
   /** Invoice No, of the Classes given, held by the Classes given */
   function invoices(classes: string[] | null, heldByClass: Record<string, number> = {}, over: Partial<A['CustomProperty']> = {}): A['PropertiesPage'] {
     const held = Object.keys(heldByClass).length > 0
-    return propertiesPage({ custom: [{ name: 'invoiceno', label: 'Invoice No', kind: 'TEXT', documents: 0, held, choices: [], classes, heldByClass, ...over }] })
+    // Every hidden value can be cleared, unless `over` says otherwise
+    const hiddenClearable = classes === null ? 0 : Object.entries(heldByClass).reduce((sum, [name, n]) => (classes.includes(name) ? sum : sum + n), 0)
+    return propertiesPage({ custom: [{ name: 'invoiceno', label: 'Invoice No', kind: 'TEXT', documents: 0, held, choices: [], classes, heldByClass, hiddenClearable, ...over }] })
   }
 
   async function edit(name = 'Invoice No') {
@@ -597,17 +600,19 @@ describe('Settings > Properties: the Classes a property applies to', () => {
     const { api, view } = await openCustom(invoices(['Docs'], { Agreements: 3, Pleadings: 2 }))
     const dialog = await edit()
     expect(within(dialog).queryByRole('button', { name: 'Remove Property…' })).toBeNull()
-    expect(within(dialog).getByText("5 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
+    expect(within(dialog).getByText("5 documents and folders hold a value that's hidden, as this property doesn't apply to them.")).toBeTruthy()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Clear Hidden Values…' }))
     const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
     expect(question.textContent).toContain(
-      "This removes Invoice No from 5 documents and folders it doesn't apply to. A folder that was passing the value down stops doing so. It can't be undone.",
+      "This removes Invoice No from 5 documents and folders it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",
     )
     await expectNoAxeViolations(view.baseElement)
     await userEvent.click(within(question).getByRole('button', { name: 'Clear Values' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
     expect(sentTo(api, 'DELETE /v1/admin/properties/custom/hidden')).toEqual([{ query: { name: 'invoiceno' }, body: undefined }])
     expect(within(dialog).queryByRole('button', { name: 'Clear Hidden Values…' })).toBeNull()
+    // The button went with the question it opened: the focus goes to the Name
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Name' })))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property…' }))
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove Invoice No?' })).getByRole('button', { name: 'Remove' }))
     expect(await within(main()).findByText('The firm has added no properties yet.')).toBeTruthy()
@@ -623,7 +628,7 @@ describe('Settings > Properties: the Classes a property applies to', () => {
         if (refused) return (server['DELETE /v1/admin/properties/custom'] as (r: Sent) => unknown)(request)
         refused = true
         // Since the page was read, a document of a Class it applies to was given another
-        Object.assign(server.page().custom[0]!, { held: true, heldByClass: { Agreements: 1 } })
+        Object.assign(server.page().custom[0]!, { held: true, heldByClass: { Agreements: 1 }, hiddenClearable: 1 })
         return new ApiError(409, 'in-use', 'Held.', { code: 'in-use', documents: 1, folders: 0, searchFolders: 0, inTrash: 0 })
       },
     })
@@ -631,38 +636,133 @@ describe('Settings > Properties: the Classes a property applies to', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Property…' }))
     const question = await screen.findByRole('alertdialog', { name: 'Remove Invoice No?' })
     await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
-    expect(await within(question).findByText("1 of them is hidden, on a document or folder this property doesn't apply to.")).toBeTruthy()
+    expect(await within(question).findByText("1 document or folder holds a value that's hidden, as this property doesn't apply to it.")).toBeTruthy()
+    expect(within(question).getByRole('alert').textContent).toBe("Something holds Invoice No now, so it wasn't removed: 1 document.")
     await userEvent.click(within(question).getByRole('button', { name: 'Clear Hidden Values…' }))
     const clear = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
     await userEvent.click(within(clear).getByRole('button', { name: 'Clear Values' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
-    expect(within(question).queryByRole('button', { name: 'Clear Hidden Values…' })).toBeNull()
-    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    // The question is asked afresh, without the refusal, and has the focus
+    const again = screen.getByRole('alertdialog', { name: 'Remove Invoice No?' })
+    expect(within(again).queryByRole('alert')).toBeNull()
+    expect(within(again).queryByRole('button', { name: 'Clear Hidden Values…' })).toBeNull()
+    await waitFor(() => expect(again.contains(document.activeElement)).toBe(true))
+    await userEvent.click(within(again).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Remove Invoice No?' })).toBeNull())
     expect(api.callsTo('DELETE /v1/admin/properties/custom')).toHaveLength(2)
   })
 
-  it("clears one choice's hidden values", async () => {
-    const page = propertiesPage()
+  /** Privilege of Docs alone, two of its choices held hidden by Correspondence */
+  function hiddenChoices(clearable: [number, number] = [4, 2]): A['PropertiesPage'] {
+    const page = structuredClone(propertiesPage())
     Object.assign(page.custom[1]!, {
       classes: ['Docs'],
       heldByClass: { Correspondence: 6 },
-      choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 0, 4), propertiesChoice('Litigation', 0, 2)],
+      hiddenClearable: clearable[0] + clearable[1],
+      choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 0, 4, clearable[0]), propertiesChoice('Litigation', 0, 2, clearable[1])],
     })
-    const { api } = await openCustom(structuredClone(page))
+    return page
+  }
+
+  const clearName = (choice: string) => `Clear Hidden Values of ${choice}…`
+
+  it("clears one choice's hidden values, the question naming it, each button named for its choice", async () => {
+    const { api } = await openCustom(hiddenChoices())
     const dialog = await edit('Privilege')
     const choices = within(dialog).getByRole('group', { name: 'Choices' })
     expect(within(choices).getByText("4 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
-    const clears = within(choices).getAllByRole('button', { name: 'Clear Hidden Values…' })
-    expect(clears).toHaveLength(2)
-    await userEvent.click(clears[0]!)
+    expect(within(choices).getByRole('button', { name: clearName('Litigation') })).toBeTruthy()
+    await userEvent.click(within(choices).getByRole('button', { name: clearName('Legal Advice') }))
     const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
-    expect(question.textContent).toContain('This removes Privilege from 4 documents and folders')
+    expect(question.textContent).toContain(
+      "This removes the choice Legal Advice of Privilege from 4 documents and folders it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",
+    )
     await userEvent.click(within(question).getByRole('button', { name: 'Clear Values' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
     expect(sentTo(api, 'DELETE /v1/admin/properties/custom/hidden')).toEqual([{ query: { name: 'privilege', choice: 'Legal Advice' }, body: undefined }])
-    // Nothing holds it now, so it can be removed
+    // Nothing holds it now, so it can be removed; the focus goes to its field, the button gone
     expect(within(choices).getByRole('button', { name: 'Remove Legal Advice' })).toBeTruthy()
-    expect(within(choices).getAllByRole('button', { name: 'Clear Hidden Values…' })).toHaveLength(1)
+    expect(within(choices).queryByRole('button', { name: clearName('Legal Advice') })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(within(choices).getByRole('textbox', { name: 'Choice 2' })))
+  })
+
+  it('counts in the question only what a clear would delete', async () => {
+    await openCustom(invoices(['Docs'], { Agreements: 5 }, { hiddenClearable: 2 }))
+    const dialog = await edit()
+    expect(within(dialog).getByText("5 documents and folders hold a value that's hidden, as this property doesn't apply to them.")).toBeTruthy()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear Hidden Values…' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
+    expect(question.textContent).toContain('This removes Invoice No from 2 documents and folders')
+  })
+
+  it("offers no clear where nothing can be cleared, and says why, for the property and for a choice", async () => {
+    const kept = "They can't be cleared: each still gets its value from a folder above it, or passes it to something that shows it."
+    await openCustom(hiddenChoices([0, 0]))
+    const dialog = await edit('Privilege')
+    expect(within(dialog).getByText("6 documents and folders hold a value that's hidden, as this property doesn't apply to them.")).toBeTruthy()
+    expect(within(dialog).getByText("4 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
+    expect(within(dialog).getAllByText(kept)).toHaveLength(3)
+    expect(within(dialog).queryByRole('button', { name: /^Clear Hidden Values/ })).toBeNull()
+  })
+
+  it('offers no clear while Applies To has unsaved changes', async () => {
+    await openCustom(hiddenChoices())
+    const dialog = await edit('Privilege')
+    await tick(dialog, 'Agreements')
+    for (const name of ['Clear Hidden Values…', clearName('Legal Advice'), clearName('Litigation')])
+      expect(isDisabled(within(dialog).getByRole('button', { name }))).toBe(true)
+    expect(within(dialog).getAllByText('Save your changes to Applies To first.')).toHaveLength(3)
+    await tick(dialog, 'Agreements')
+    expect(isDisabled(within(dialog).getByRole('button', { name: 'Clear Hidden Values…' }))).toBe(false)
+    expect(within(dialog).queryByText('Save your changes to Applies To first.')).toBeNull()
+  })
+
+  it('sends no classes with a new label when someone else has renamed a ticked Class meanwhile', async () => {
+    const server = propertiesRoutes(invoices(['Agreements']))
+    const { api, queryClient } = await openCustom(invoices(['Agreements']), server)
+    const dialog = await edit()
+    server.page().classes[0]!.name = 'Contracts'
+    Object.assign(server.page().custom[0]!, { classes: ['Contracts'], heldByClass: { Contracts: 2 } })
+    await act(() => queryClient.refetchQueries({ queryKey: propertiesKeys.page }))
+    await within(dialog).findByRole('checkbox', { name: 'Contracts' })
+    expect(within(dialog).queryByText(/you unticked/)).toBeNull()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), ' 2{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.callsTo('PUT /v1/admin/properties/custom')[0]!.body).toEqual({ label: 'Invoice No 2' })
+  })
+
+  it('counts only the Classes unticked now, where some were already hidden', async () => {
+    await openCustom(invoices(['Agreements', 'Docs'], { Agreements: 2, Docs: 4, Pleadings: 7 }))
+    const dialog = await edit()
+    expect(within(dialog).queryByText(/you unticked/)).toBeNull()
+    await tick(dialog, 'Agreements')
+    expect(within(dialog).getByText('2 documents and folders of the Classes you unticked have a value. The values stay, hidden.')).toBeTruthy()
+  })
+
+  it('offers a clear when Save is refused for a removed choice that hidden values hold, and drops the refusal after', async () => {
+    const { ApiError } = await import('@healdan/api')
+    const start = () => propertiesPage({ custom: [{ ...propertiesPage().custom[1]!, classes: ['Docs'], heldByClass: {}, held: false, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice')] }] })
+    const server = propertiesRoutes(start())
+    const { api } = await openCustom(start(), {
+      ...server,
+      'PUT /v1/admin/properties/custom': () => {
+        // Since the page was read, a hidden value of the choice removed here came to hold it
+        Object.assign(server.page().custom[0]!, { held: true, heldByClass: { Agreements: 3 }, hiddenClearable: 3, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 0, 3)] })
+        return new ApiError(409, 'in-use', 'Held.', { code: 'in-use', documents: 3, folders: 0, searchFolders: 0, inTrash: 0 })
+      },
+    })
+    const dialog = await edit('Privilege')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Legal Advice' }))
+    await userEvent.click(save(dialog))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe("Something holds Legal Advice now, so it wasn't removed: 3 documents.")
+    await userEvent.click(await within(dialog).findByRole('button', { name: clearName('Legal Advice') }))
+    const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
+    expect(question.textContent).toContain('the choice Legal Advice of Privilege from 3 documents and folders')
+    await userEvent.click(within(question).getByRole('button', { name: 'Clear Values' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear Hidden Values' })).toBeNull())
+    expect(sentTo(api, 'DELETE /v1/admin/properties/custom/hidden')).toEqual([{ query: { name: 'privilege', choice: 'Legal Advice' }, body: undefined }])
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: clearName('Legal Advice') })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Name' })))
   })
 })

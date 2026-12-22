@@ -2376,9 +2376,9 @@ export function propertiesWord(name: string, documents = 0, held = documents > 0
   return { name, documents, held }
 }
 
-/** A List's choice, with how many hold it hidden */
-export function propertiesChoice(name: string, documents = 0, hidden = 0): A['PropertyChoice'] {
-  return { name, documents, held: documents > 0 || hidden > 0, hidden }
+/** A List's choice, with how many hold it hidden, and how many of those a clear would delete */
+export function propertiesChoice(name: string, documents = 0, hidden = 0, hiddenClearable = hidden): A['PropertyChoice'] {
+  return { name, documents, held: documents > 0 || hidden > 0, hidden, hiddenClearable }
 }
 
 /** A Class, held when documents hold it unless said otherwise */
@@ -2399,9 +2399,9 @@ export const propertiesClasses: A['PropertyClass'][] = [
 ]
 
 export const propertiesCustom: A['CustomProperty'][] = [
-  { name: 'counterparty', label: 'Counterparty', kind: 'TEXT', documents: 96, held: true, choices: [], classes: null, heldByClass: { Correspondence: 96 } },
-  { name: 'privilege', label: 'Privilege', kind: 'LIST', documents: 31, held: true, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 12), propertiesChoice('Litigation', 19)], classes: null, heldByClass: { Correspondence: 31 } },
-  { name: 'reviewdate', label: 'Review Date', kind: 'DATE', documents: 0, held: false, choices: [], classes: null, heldByClass: {} },
+  { name: 'counterparty', label: 'Counterparty', kind: 'TEXT', documents: 96, held: true, choices: [], classes: null, heldByClass: { Correspondence: 96 }, hiddenClearable: 0 },
+  { name: 'privilege', label: 'Privilege', kind: 'LIST', documents: 31, held: true, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 12), propertiesChoice('Litigation', 19)], classes: null, heldByClass: { Correspondence: 31 }, hiddenClearable: 0 },
+  { name: 'reviewdate', label: 'Review Date', kind: 'DATE', documents: 0, held: false, choices: [], classes: null, heldByClass: {}, hiddenClearable: 0 },
 ]
 
 export const propertiesBuiltIn: A['BuiltInProperty'][] = [
@@ -2493,7 +2493,7 @@ export function propertiesRoutes(start: A['PropertiesPage'] = propertiesPage()):
     'POST /v1/admin/properties/custom': ({ body }: Q) => {
       const sent = body as A['NewCustomProperty']
       const label = (sent.label ?? '').trim()
-      page.custom.push({ name: propertiesSlug(label), label, kind: sent.kind as A['CustomPropertyKind'], documents: 0, held: false, choices: choiceWords(sent.choices), classes: sent.classes ?? null, heldByClass: {} })
+      page.custom.push({ name: propertiesSlug(label), label, kind: sent.kind as A['CustomPropertyKind'], documents: 0, held: false, choices: choiceWords(sent.choices), classes: sent.classes ?? null, heldByClass: {}, hiddenClearable: 0 })
       return answer()
     },
     'PUT /v1/admin/properties/custom': ({ query, body }: Q) => {
@@ -2514,21 +2514,24 @@ export function propertiesRoutes(start: A['PropertiesPage'] = propertiesPage()):
       page.custom = page.custom.filter((property) => property.name !== query?.name)
       return answer()
     },
-    // Clear Hidden Values: what's held by a Class the property doesn't apply to goes, and with a choice only that choice's
+    // Clear Hidden Values: what can be cleared goes, and with a choice only that choice's
     'DELETE /v1/admin/properties/custom/hidden': ({ query }: Q) => {
       const one = page.custom.find((property) => property.name === query?.name)
       if (one === undefined) return problem(404, 'not-found')
-      let cleared = 0
+      let cleared = query?.choice === undefined ? one.hiddenClearable : 0
       for (const choice of one.choices) {
         if (query?.choice !== undefined && choice.name !== query.choice) continue
-        cleared += choice.hidden
-        choice.hidden = 0
-        choice.held = choice.documents > 0
+        if (query?.choice !== undefined) cleared = choice.hiddenClearable
+        choice.hidden -= choice.hiddenClearable
+        choice.hiddenClearable = 0
+        choice.held = choice.documents > 0 || choice.hidden > 0
       }
+      one.hiddenClearable = Math.max(0, one.hiddenClearable - cleared)
       for (const word of Object.keys(one.heldByClass)) {
         if (one.classes === null || one.classes.includes(word)) continue
-        if (query?.choice === undefined) delete one.heldByClass[word]
-        else one.heldByClass[word] = Math.max(0, one.heldByClass[word]! - cleared)
+        const taken = Math.min(cleared, one.heldByClass[word]!)
+        cleared -= taken
+        one.heldByClass[word]! -= taken
       }
       one.held = Object.values(one.heldByClass).some((n) => n > 0)
       return answer()

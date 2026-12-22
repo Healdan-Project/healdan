@@ -8,7 +8,7 @@ import { useApi } from '@healdan/shell'
 import { Button, formatCount, Icon, PlainTable, StatusDot, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
-import { t } from '../strings'
+import { plural, t } from '../strings'
 import { appliesToText, hiddenCount } from './appliesTo'
 import { ClearHidden, HiddenHolders } from './ClearHidden'
 import { MoveButtons, useOrdering } from './order'
@@ -32,6 +32,8 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
   // Whether the removal asked about was refused as in use, and whether Clear Hidden Values… is asking over it
   const [refused, setRefused] = useState(false)
   const [clearing, setClearing] = useState(false)
+  // Counts the clears, to ask a removal afresh after one: the refusal goes, and the question takes the focus
+  const [cleared, setCleared] = useState(0)
   const custom = page.custom
   // The property the open dialog is of, as the page has it now
   const target = open === undefined || open.kind === 'add' ? undefined : (custom.find((one) => one.name === open.target.name) ?? open.target)
@@ -112,6 +114,7 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
       )}
       {open?.kind === 'remove' && (
         <Confirm
+          key={cleared}
           title={t('admin.settings.properties.removeProperty.title', { name: open.target.label })}
           confirm={t('admin.settings.properties.removeConfirm')}
           run={async () => {
@@ -126,10 +129,22 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
           onClose={() => setOpen(undefined)}
         >
           <p>{t('admin.settings.properties.removeProperty.what')}</p>
-          {refused && hiddenCount(target!) > 0 && <HiddenHolders count={hiddenCount(target!)} onClear={() => setClearing(true)} />}
+          {refused && hiddenCount(target!) > 0 && (
+            <HiddenHolders said={plural('admin.settings.properties.property.hiddenValues', hiddenCount(target!))} clearable={target!.hiddenClearable} onClear={() => setClearing(true)} />
+          )}
         </Confirm>
       )}
-      {open?.kind === 'remove' && clearing && <ClearHidden property={target!} count={hiddenCount(target!)} onClose={() => setClearing(false)} />}
+      {open?.kind === 'remove' && clearing && (
+        <ClearHidden
+          property={target!}
+          count={target!.hiddenClearable}
+          onClose={() => setClearing(false)}
+          onCleared={() => {
+            setRefused(false)
+            setCleared((n) => n + 1)
+          }}
+        />
+      )}
     </div>
   )
 }

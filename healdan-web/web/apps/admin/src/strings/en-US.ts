@@ -2127,6 +2127,9 @@ export const adminEnUS = {
   'admin.settings.properties.property.noClassHint': 'Tick a Class, or Every Class, to show this property again.',
   'admin.settings.properties.property.pickAClass': 'Tick at least one Class.',
   'admin.settings.properties.property.clearHidden': 'Clear Hidden Values…',
+  'admin.settings.properties.property.clearHiddenName': 'Clear Hidden Values of {choice}…',
+  'admin.settings.properties.property.hiddenKept': "They can't be cleared: each still gets its value from a folder above it, or passes it to something that shows it.",
+  'admin.settings.properties.property.saveFirst': 'Save your changes to Applies To first.',
   'admin.settings.properties.property.clearHidden.title': 'Clear Hidden Values',
   'admin.settings.properties.property.clearHidden.confirm': 'Clear Values',
   'admin.settings.properties.removeProperty.title': 'Remove {name}?',
@@ -2511,9 +2514,18 @@ export const adminPlurals = {
     one: "{n} of them is hidden, on a document or folder this property doesn't apply to.",
     other: "{n} of them are hidden, on documents and folders this property doesn't apply to.",
   },
+  // The property as a whole, where the line above stands after a choice's "In use"
+  'admin.settings.properties.property.hiddenValues': {
+    one: "{n} document or folder holds a value that's hidden, as this property doesn't apply to it.",
+    other: "{n} documents and folders hold a value that's hidden, as this property doesn't apply to them.",
+  },
   'admin.settings.properties.property.clearHidden.body': {
-    one: "This removes {label} from {n} document or folder it doesn't apply to. A folder that was passing the value down stops doing so. It can't be undone.",
-    other: "This removes {label} from {n} documents and folders it doesn't apply to. A folder that was passing the value down stops doing so. It can't be undone.",
+    one: "This removes {label} from {n} document or folder it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",
+    other: "This removes {label} from {n} documents and folders it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",
+  },
+  'admin.settings.properties.property.clearHidden.choiceBody': {
+    one: "This removes the choice {choice} of {label} from {n} document or folder it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",
+    other: "This removes the choice {choice} of {label} from {n} documents and folders it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",
   },
   'admin.settings.properties.holders.documents': { one: '{n} document', other: '{n} documents' },
   'admin.settings.properties.holders.folders': { one: '{n} folder', other: '{n} folders' },
