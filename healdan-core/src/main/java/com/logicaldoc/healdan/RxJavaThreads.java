@@ -67,24 +67,25 @@ public class RxJavaThreads {
 	}
 
 	/**
-	 * Makes the session factory depend on {@link RxJavaThreads}. A bean factory post-processor of its own, as Spring
-	 * makes these before it can call {@code @PostConstruct} and {@code @PreDestroy}.
+	 * Makes the session factory depend on {@link RxJavaThreads} and {@link InfinispanThreads}, so both are destroyed
+	 * after it. A bean factory post-processor of its own, as Spring makes these before it can call
+	 * {@code @PostConstruct} and {@code @PreDestroy}.
 	 */
 	@Component
 	static class Order implements BeanFactoryPostProcessor {
 
 		@Override
 		public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
-			if (!beanFactory.containsBeanDefinition(SESSION_FACTORY) || !beanFactory.containsBeanDefinition(BEAN))
+			if (!beanFactory.containsBeanDefinition(SESSION_FACTORY))
 				return;
 			BeanDefinition sessionFactory = beanFactory.getBeanDefinition(SESSION_FACTORY);
 			List<String> dependsOn = new ArrayList<>();
 			if (sessionFactory.getDependsOn() != null)
 				dependsOn.addAll(Arrays.asList(sessionFactory.getDependsOn()));
-			if (!dependsOn.contains(BEAN)) {
-				dependsOn.add(BEAN);
-				sessionFactory.setDependsOn(dependsOn.toArray(String[]::new));
-			}
+			for (String bean : List.of(BEAN, InfinispanThreads.BEAN))
+				if (beanFactory.containsBeanDefinition(bean) && !dependsOn.contains(bean))
+					dependsOn.add(bean);
+			sessionFactory.setDependsOn(dependsOn.toArray(String[]::new));
 		}
 	}
 }
