@@ -552,12 +552,12 @@ public class FolderResourceTest extends ApiTestCase {
 		assertEquals("[\"title\",\"p.invoiceno\",\"edited\"]", view.path("listColumns").path("columns").toString());
 		List<String> columns = new ArrayList<>();
 		for (JsonNode column : view.path("propertyColumns")) {
-			assertEquals(3, column.size());
+			assertEquals(4, column.size());
 			columns.add(column.path("id").textValue() + " " + column.path("label").textValue() + " "
-					+ column.path("type").textValue());
+					+ column.path("type").textValue() + (column.path("list").booleanValue() ? " list" : ""));
 		}
 		assertEquals(List.of("p.invoiceno Invoice No string", "p.amount Amount decimal", "p.due Due date",
-				"p.paid Paid boolean", "p.currency Currency string", "p.approver Approver user"), columns);
+				"p.paid Paid boolean", "p.currency Currency string list", "p.approver Approver user"), columns);
 	}
 
 	@Test

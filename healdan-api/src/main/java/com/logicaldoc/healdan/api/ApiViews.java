@@ -248,7 +248,7 @@ public final class ApiViews {
 	 */
 	public static List<PropertyColumnView> propertyColumns(List<PropertyColumn> columns) {
 		return columns.stream().map(column -> new PropertyColumnView(column.id(), column.label(),
-				PropertyValues.typeName(column.type()))).toList();
+				PropertyValues.typeName(column.type()), column.list())).toList();
 	}
 
 	/**

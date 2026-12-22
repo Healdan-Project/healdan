@@ -14746,7 +14746,7 @@ components:
         A custom property that applies to a Class, as a column a list of that
         Class's folders can show
       additionalProperties: false
-      required: [id, label, type]
+      required: [id, label, type, list]
       properties:
         id:
           type: string
@@ -14761,6 +14761,9 @@ components:
           type: string
           enum: [string, integer, decimal, date, boolean, user]
           description: 'The type of its values, as `ProfileField.type` in `openapi.yaml`: a List is `string`'
+        list:
+          type: boolean
+          description: Whether it is a List, whose value is one of its options, rather than a Text
     PropertyColumns:
       type: object
       description: A Class's list columns

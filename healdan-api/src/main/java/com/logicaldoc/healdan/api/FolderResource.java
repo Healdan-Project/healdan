@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +25,7 @@ import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.folder.FolderEvent;
 import com.logicaldoc.core.folder.FolderHistory;
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
@@ -42,6 +44,7 @@ import com.logicaldoc.healdan.api.model.MoveRequest;
 import com.logicaldoc.healdan.api.model.NamedFacetCount;
 import com.logicaldoc.healdan.api.model.NewFolder;
 import com.logicaldoc.healdan.api.model.Page;
+import com.logicaldoc.healdan.api.model.PropertyFacetView;
 import com.logicaldoc.healdan.api.model.RenameRequest;
 import com.logicaldoc.healdan.api.model.TrashContents;
 import com.logicaldoc.healdan.api.model.TrashItem;
@@ -50,12 +53,14 @@ import com.logicaldoc.healdan.listing.Facets;
 import com.logicaldoc.healdan.listing.FolderListing;
 import com.logicaldoc.healdan.listing.ListedPage;
 import com.logicaldoc.healdan.listing.ListingQuery;
+import com.logicaldoc.healdan.listing.PropertyCounts;
 import com.logicaldoc.healdan.matter.FolderPosition;
 import com.logicaldoc.healdan.matter.MatterLocator;
 import com.logicaldoc.healdan.matter.MatterNames;
 import com.logicaldoc.healdan.navigation.RecentFolders;
 import com.logicaldoc.healdan.navigation.RecentFolders.RecentFolder;
 import com.logicaldoc.healdan.profile.Inheritance;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.searchfolder.SearchFolderService;
 import com.logicaldoc.healdan.security.AccessChecks;
@@ -73,6 +78,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
@@ -222,16 +228,25 @@ public class FolderResource {
 	}
 
 	/**
+	 * @return the property columns the folder offers, which its list sorts,
+	 *         filters and counts by; none, without looking, if the request
+	 *         names no property
+	 */
+	private static List<PropertyColumn> offered(Filters filters, MultivaluedMap<String, String> query,
+			FolderView view) throws PersistenceException {
+		boolean asked = filters.propertySort() != null || !filters.propertyFacets().isEmpty()
+				|| query.keySet().stream().anyMatch(name -> name.startsWith(PropertyScope.COLUMN_PREFIX));
+		return asked && hasClass(view) ? PropertyScope.get().columnsFor(docClass(view)) : List.of();
+	}
+
+	/**
 	 * @return the filters' query, sorted by the property they ask for if the
 	 *         folder offers it as a column. One it doesn't offer, as from a
 	 *         bookmark made before its Class was unticked, sorts as if no sort
 	 *         and no order were given.
 	 */
-	private static ListingQuery sorted(Filters filters, FolderView view) throws PersistenceException {
-		if (filters.propertySort() == null || !hasClass(view))
-			return filters.query();
-		return PropertyScope.get().columnsFor(docClass(view)).stream()
-				.filter(column -> column.id().equals(filters.propertySort())).findFirst()
+	private static ListingQuery sorted(Filters filters, List<PropertyColumn> offered) {
+		return offered.stream().filter(column -> column.id().equals(filters.propertySort())).findFirst()
 				.map(column -> filters.query().sortedBy(column, filters.descending())).orElse(filters.query());
 	}
 
@@ -332,9 +347,13 @@ public class FolderResource {
 	 * @param to the last day of the range
 	 * @param zone the time zone of the edit dates' days, as an IANA id; the
 	 *        server's without one
-	 * @param facets the counts to take, as a comma list
+	 * @param facets the counts to take, as a comma list, property columns' ids
+	 *        among them
 	 * @param offset how many items to skip
 	 * @param limit the most items to return
+	 * @param uri the request's addresses, whose query names the property
+	 *        filters by column id ({@link Filters#properties}). A search
+	 *        folder ignores them
 	 * @return the subfolders by name, then the documents; for a search folder,
 	 *         its documents; with a filter, the documents alone
 	 */
@@ -346,7 +365,7 @@ public class FolderResource {
 			@QueryParam("client") List<String> client, @QueryParam("matter") List<String> matter,
 			@QueryParam("edited") String edited, @QueryParam("from") String from, @QueryParam("to") String to,
 			@QueryParam("zone") String zone, @QueryParam("facets") String facets, @QueryParam("offset") Integer offset,
-			@QueryParam("limit") Integer limit) {
+			@QueryParam("limit") Integer limit, @Context UriInfo uri) {
 		Paging paging = Paging.of(offset, limit);
 		Filters filters = Filters.of(type, sort, order, author, docClass, client, matter, edited, from, to, facets,
 				zone, Clock.systemDefaultZone(), true);
@@ -365,7 +384,9 @@ public class FolderResource {
 				return searchFolderChildren(id, caller, filters, paging);
 			}
 
-			ListingQuery query = sorted(filters, view);
+			List<PropertyColumn> offered = offered(filters, uri.getQueryParameters(), view);
+			Filters.OfProperties properties = filters.properties(uri.getQueryParameters(), offered);
+			ListingQuery query = sorted(filters, offered).withProperties(properties.filters());
 			// A filter keeps documents; no subfolder has a type, an author or an edit date
 			List<Folder> subfolders = query.filtered() ? List.of() : subfolders(folder, caller);
 			ApiViews.AdminCheck admin = new ApiViews.AdminCheck(caller);
@@ -395,6 +416,10 @@ public class FolderResource {
 
 			FacetsView counts = filters.facets().isEmpty() ? null
 					: facetsView(FolderListing.get().facets(folder, caller, query, filters.facets()), caller);
+			if (!properties.facets().isEmpty())
+				counts = (counts != null ? counts : facetsView(new Facets(Map.of()), caller)).withProperties(
+						propertyFacets(FolderListing.get().propertyCounts(folder, caller, query, properties.facets()),
+								properties.facets()));
 			return new FolderChildPage(items, paging.offset(), paging.limit(), subfolders.size() + listed.total(),
 					listed.total(), counts);
 		} catch (PersistenceException e) {
@@ -502,7 +527,35 @@ public class FolderResource {
 				counts.getOrDefault(Facets.MATTER, Map.of()).keySet(), reads);
 		return new FacetsView(options(counts.get(Facets.TYPE)), authors, options(counts.get(Facets.CLASS)),
 				namedOptions(counts.get(Facets.CLIENT), names::client),
-				namedOptions(counts.get(Facets.MATTER), names::matter), partial ? Boolean.TRUE : null);
+				namedOptions(counts.get(Facets.MATTER), names::matter), null, partial ? Boolean.TRUE : null);
+	}
+
+	/**
+	 * @param counts the properties' counts, by column id
+	 * @param properties the properties counted
+	 * @return the counts as the API shows them, by column id in the same order,
+	 *         each person with the name people know them by, as an Author
+	 */
+	private static Map<String, PropertyFacetView> propertyFacets(Map<String, PropertyCounts> counts,
+			List<PropertyColumn> properties) throws PersistenceException {
+		Map<Long, String> names = displayNames(
+				counts.values().stream().flatMap(count -> count.users().values().stream()).toList());
+		Map<String, PropertyFacetView> facets = new LinkedHashMap<>();
+		for (PropertyColumn property : properties) {
+			PropertyCounts count = counts.get(property.id());
+			boolean person = property.type() == Attribute.Type.USER;
+			List<PropertyFacetView.Option> options = new ArrayList<>();
+			count.options().forEach((value, documents) -> {
+				Long user = count.users().get(value);
+				String name = user == null ? null : names.get(user);
+				options.add(new PropertyFacetView.Option(value, !person ? null : name != null ? name : value,
+						documents));
+			});
+			options.sort(Comparator.comparingLong(PropertyFacetView.Option::count).reversed()
+					.thenComparing(PropertyFacetView.Option::value));
+			facets.put(property.id(), new PropertyFacetView(options, count.none() == 0 ? null : count.none()));
+		}
+		return facets;
 	}
 
 	private static List<FacetCount> options(Map<String, Long> counts) {

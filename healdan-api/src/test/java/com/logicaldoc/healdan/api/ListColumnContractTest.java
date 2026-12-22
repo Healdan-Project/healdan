@@ -39,6 +39,16 @@ public class ListColumnContractTest {
 		assertEquals(user, ClassColumns.IDS);
 	}
 
+	/** Both files say whether a property's column is a List, whose type is a Text's */
+	@Test
+	public void testAPropertysColumnSaysWhetherItIsAList() throws Exception {
+		for (String yaml : List.of(Contract.openApi(), Contract.openApiAdmin())) {
+			JsonNode column = Yaml.mapper().readTree(yaml).path("components").path("schemas").path("PropertyColumn");
+			assertEquals("boolean", column.path("properties").path("list").path("type").textValue());
+			assertEquals("[\"id\",\"label\",\"type\",\"list\"]", column.path("required").toString());
+		}
+	}
+
 	/** A column is a built-in one or a property's, whose pattern takes what the server does */
 	@Test
 	public void testAColumnIsBuiltInOrAPropertys() throws Exception {
