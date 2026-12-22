@@ -151,4 +151,34 @@ document saved late in the evening counts as that day's, wherever the server is.
   panel. The filters stay set, and the button brings the panel back.
 - **The filters are in the page's address,** so Back, bookmarks and a copied link keep them.
 
+### Filtering by Your Firm's Properties
+
+In a folder, the Filters panel ends with **Properties**: a row for each property your firm added that applies to the
+folder's Class (see [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)),
+whether or not it's a column in the list. Click a row to open it, and again to close it. How it filters depends on the
+kind of property:
+
+| Kind | How it filters |
+|---|---|
+| List, such as a Supplier | tick any of the values the folder's documents have, or **None** for documents with no value |
+| Person | tick any of the people, or **None** |
+| Yes or No | tick **Yes**, **No** or **None** |
+| Text, such as an Invoice No | type part of the value, in capitals or not: `0042` finds INV-0042 |
+| Number | **At Least**, **At Most** or both; a number equal to either end counts |
+| Date | a **From** day, a **To** day or both; both days count |
+
+- **Ticks apply at once,** each option showing its count as the other filters' do. Text and numbers apply when you stop
+  typing, or press Enter. An **At Most** below **At Least** isn't applied, and the field says so.
+- **A closed row says what's set,** such as "Northgate Paper +2" for three ticks, and the filter has a chip above the
+  list, such as "Supplier: Northgate Paper". When you open the panel again, the rows with a filter are open.
+- **Up to ten properties can filter at once.** With ten set, any other row says "Remove another property's filter to use
+  this one."
+- **A document of another Class that doesn't have the property** counts as having no value, even if Healdan keeps one out
+  of sight for it. That value is never found or counted.
+- **These filters stay in the address** as the others do. In a folder that doesn't offer one of the properties, its filter
+  is left out, and the list shows as if it weren't there.
+- **Folders only.** Search results and search folders don't offer them.
+- **A few old properties have no row:** those with an old-style name, and those marked hidden in LogicalDOC's
+  old editor. They can't be columns either.
+
 ![Search results for "lease" in Documents, by relevance, with Filters open at the right and the File Type filter set to Word and PDF: the toolbar's icons, the Filters funnel pressed with its badge, 1, the chip "File Type: Word, PDF" above eight documents with their doc #s, versions, matters, authors and Edit Dates, such as # 48 on 22 Nov 2026 and # 62 on 3 Dec 2026, where long titles, the matters 1002.1 – Commercial Lease and 1003.1 – Series A Investment and the authors' names end in an ellipsis, and the Columns button at the end of the headings; and the filters' groups, with File Type counts of Word 5 and PDF 3, then Author](results-filters.png)

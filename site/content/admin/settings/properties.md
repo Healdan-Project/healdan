@@ -99,8 +99,27 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish.
 
-A custom property can be a column in a folder's list: see [List Columns](#list-columns), below. It isn't a column in any
-other list or among the search's filters, and search folders' rules choose only by Class and Subclass.
+A custom property can be a column in a folder's list: see [List Columns](#list-columns), below. It's a filter there too:
+see [Filters in a Folder](#filters-in-a-folder). It isn't a column in any other list or among the search's filters, and
+search folders' rules choose only by Class and Subclass.
+
+### Filters in a Folder
+
+Every custom property that applies to a folder's Class is in the folder's **Filters** panel, under **Properties**, in the
+order of this tab's list. There's nothing to turn on, and it needn't be a column. The User Guide's
+[Filtering by Your Firm's Properties](../../../user/finding-documents/searching/#filtering-by-your-firms-properties) has
+how people use them.
+
+- **The kind decides how it filters.** A List, a Person and a Yes or No have a tick list with counts, a Text a box to
+  type part of the value in, and a Number and a Date a range. The kind can't change later, so if people should pick a
+  supplier from ticks, make Supplier a **List**, not a **Text**.
+- **A [hidden value](#hidden-values) never matches and is never counted.** A document whose Class doesn't have the
+  property counts as having no value, under **None**.
+- **When a property stops applying to a Class,** or is removed, its filter leaves that Class's folders. A bookmark that
+  still names it opens the list without it.
+- **At most ten properties** filter a list at once, however many the Class has.
+- **The [few old properties](#list-columns) that can't be columns can't be filters:** those whose own name in Healdan,
+  which **Edit…** shows, has anything but small letters and digits, and those LogicalDOC's editor marked hidden.
 
 ### Applies To
 

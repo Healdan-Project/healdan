@@ -11,34 +11,39 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, PASSWORD, apiContext, authorized, call,
 // once saved the details no longer show the value; the first Class brings the field back empty, and once saved the kept
 // value shows again. The property is then a column (section 5.5): the run's folder takes the Class, the admin ticks the
 // property for it on List Columns, and webuser sees two documents' values in the folder, sorts by them both ways, and finds
-// the first's cell empty and last while that document has the other Class. The admin then ticks the other Class in place of
-// the first, which says what it hides; the details show the value no more, the property can't be removed, and Clear Hidden
-// Values… removes the value, after which it can be.
+// the first's cell empty and last while that document has the other Class. With a List property beside it, both narrow the
+// folder's list in the Filters panel (property filters spec, section 6), and a document of the other Class that holds the
+// same values, hidden, is never listed. The admin then ticks the other Class in place of the first, which says what it
+// hides; the details show the value no more, the property can't be removed, and Clear Hidden Values… removes the value,
+// after which it can be.
 //
-// It must leave alone the stack's own Classes, the Default Class among them, and every property but its own: the property
-// applies only to the run's two Classes, so no other spec's form shows it. Its names are the run's own, one set per browser
-// per run, and its folder is in the shared E2E folder in matter 1.1. At the end the property, the document and the Classes
+// It must leave alone the stack's own Classes, the Default Class among them, and every property but its own: each applies
+// only to the run's two Classes, so no other spec's form shows it. Its names are the run's own, one set per browser per
+// run, and its folder is in the shared E2E folder in matter 1.1. At the end the properties, the documents and the Classes
 // are removed, and afterAll does the same whatever the run got to, with the folder, whose own Class goes first, each step on
 // its own, and throws the first failure. A test can't destroy a document, so its Class is taken off it before it's deleted,
 // which frees the Class.
-// A run that's killed rather than one that fails leaves its Classes, its property and its folder on the stack.
+// A run that's killed rather than one that fails leaves its Classes, its properties and its folder on the stack.
 test.describe.configure({ mode: 'serial' })
 
 const ADMIN = { username: ADMIN_USERNAME, password: ADMIN_PASSWORD }
 const VALUE = 'INV-0042'
 /** The second document's, which sorts before the first's, though its name sorts after */
 const SECOND_VALUE = 'INV-0007'
+/** The List property's choices */
+const NORTHGATE = 'Northgate Paper'
+const CALDER = 'Calder Freight'
 const STANDARD = ['title', 'docNumber', 'version', 'author', 'edited']
 
 /** This run's names, made in beforeAll */
-let names = { invoices: '', manuals: '', property: '', folder: '', file: '', second: '' }
+let names = { invoices: '', manuals: '', property: '', supplier: '', folder: '', file: '', second: '', freight: '', manual: '' }
 
 let api: APIRequestContext | undefined
 let token = ''
 /** The run's folder, in the shared E2E folder */
 let folderId = 0
-/** What the run made, as far as it got: the Classes added, the property's internal name, the document's doc # and the folder's Class */
-const made = { classes: [] as string[], property: '', docNumber: 0, folderClass: false }
+/** What the run made, as far as it got: the Classes added, the properties' internal names, the document's doc # and the folder's Class */
+const made = { classes: [] as string[], property: '', supplier: '', docNumber: 0, folderClass: false }
 let adminContext: BrowserContext | undefined
 let admin: Page
 let signedIn = false
@@ -63,11 +68,11 @@ interface CustomProperty {
   hiddenClearable: number
 }
 
-/** The run's property as the admin API answers it, or undefined when there's none */
-async function stored(): Promise<CustomProperty | undefined> {
+/** The run's property, or another by its label, as the admin API answers it, or undefined when there's none */
+async function stored(label = names.property): Promise<CustomProperty | undefined> {
   const answer = await adminApi<{ custom: CustomProperty[] }>('GET', '/admin/properties')
   expect(answer.status, 'GET /admin/properties').toBe(200)
-  return answer.body!.custom.find((one) => one.label === names.property)
+  return answer.body!.custom.find((one) => one.label === label)
 }
 
 /** The property's value on the document, as the API answers it to webuser: null while it's hidden */
@@ -152,9 +157,10 @@ async function patchProperties(docNumber: number, values: Record<string, string 
 
 /** A document's value and Class taken off it, and it deleted and removed from the Trash */
 async function dropDocument(docNumber: number) {
-  // The property on its own and first: an empty value sent with a Class it doesn't apply to is refused, and one sent
+  // The properties on their own and first: an empty value sent with a Class it doesn't apply to is refused, and one sent
   // for a hidden value is ignored, which removeProperty clears
-  if (made.property) await patchProperties(docNumber, { [made.property]: null })
+  const held = [made.property, made.supplier].filter((name) => name !== '')
+  if (held.length > 0) await patchProperties(docNumber, Object.fromEntries(held.map((name) => [name, null])))
   await patchProperties(docNumber, { docclass: null })
   const deleted = await call<{ id: number }>(api!.delete(`/api/v1/documents/${docNumber}`, authorized(token)), `deleting # ${docNumber}`)
   await removeFromTrash(deleted.id)
@@ -173,15 +179,15 @@ async function removeFromTrash(id: number) {
   expect([204, 404], `removing Trash item ${id}: HTTP ${removed.status()}`).toContain(removed.status())
 }
 
-/** The property, with whatever hidden values are left; one gone already is fine */
-async function removeProperty() {
-  if (!made.property) return
-  const name = encodeURIComponent(made.property)
+/** One of the run's properties, with whatever hidden values are left; one gone already is fine */
+async function removeProperty(which: 'property' | 'supplier') {
+  if (!made[which]) return
+  const name = encodeURIComponent(made[which])
   for (const path of [`/admin/properties/custom/hidden?name=${name}`, `/admin/properties/custom?name=${name}`]) {
     const answer = await adminApi('DELETE', path)
     expect([200, 404], `DELETE ${path}: HTTP ${answer.status}`).toContain(answer.status)
   }
-  made.property = ''
+  made[which] = ''
 }
 
 async function removeClass(docClass: string) {
@@ -200,9 +206,12 @@ test.beforeAll(async ({ browser, playwright }, testInfo) => {
     invoices: `Spec Invoices ${tag}`,
     manuals: `Spec Manuals ${tag}`,
     property: `Spec Invoice No ${tag}`,
+    supplier: `Spec Supplier ${tag}`,
     folder: `Property Classes ${run}`,
     file: `Invoice ${run}.txt`,
     second: `Second ${run}.txt`,
+    freight: `Freight ${run}.txt`,
+    manual: `Manual ${run}.txt`,
   }
   api = await apiContext(playwright.request, testInfo.project.use.baseURL)
   token = await deviceToken(api, `property-classes-${run}`)
@@ -225,16 +234,17 @@ test.afterAll(async () => {
       failed ??= failure
     }
   }
-  // The property by its label, as an add that failed after the server's write leaves made.property empty
-  if (signedIn && !made.property)
-    await attempt(async () => {
-      made.property = (await stored())?.name ?? ''
-    })
+  // Each property by its label, as an add that failed after the server's write leaves its name in `made` empty
+  for (const which of ['property', 'supplier'] as const)
+    if (signedIn && !made[which])
+      await attempt(async () => {
+        made[which] = (await stored(names[which]))?.name ?? ''
+      })
   // Before the documents, which would inherit it once their own is taken off
   if (signedIn && made.folderClass) await attempt(() => setFolderClass(null))
   if (api && token && folderId) await attempt(dropDocuments)
   if (signedIn) {
-    await attempt(removeProperty)
+    for (const which of ['property', 'supplier'] as const) await attempt(() => removeProperty(which))
     for (const docClass of made.classes) await attempt(() => removeClass(docClass))
   }
   if (api && token && folderId)
@@ -433,6 +443,118 @@ test("the property is a column of the Class's folders, sorted by, and empty and 
     await dropDocument(secondNumber)
     // The first document's Class, once the same as its folder's, follows the folder: it takes one of its own again
     await patchProperties(made.docNumber, { docclass: names.invoices })
+    expect(await answered()).toBe(VALUE)
+    expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
+  })
+})
+
+test("a Class's folder filters by a List property and by a text, keeps the filter across a reload, and leaves out a document of another Class", async () => {
+  expect(made.docNumber, 'the document filed before').toBeGreaterThan(0)
+  const others = { second: 0, freight: 0, manual: 0 }
+  const everything = [names.file, names.second, names.freight, names.manual]
+
+  await test.step('a List property of the Class, and four documents in its folder, one of them of another Class by now', async () => {
+    const added = await adminApi('POST', '/admin/properties/custom', { label: names.supplier, kind: 'LIST', choices: [NORTHGATE, CALDER], classes: [names.invoices] })
+    expect(added.status, `adding ${names.supplier}`).toBe(200)
+    made.supplier = (await stored(names.supplier))!.name
+    // Counted as made before the call, so afterAll takes it off whatever happens after the server's write
+    made.folderClass = true
+    await setFolderClass(names.invoices)
+    await patchProperties(made.docNumber, { [made.supplier]: NORTHGATE })
+    const file = (name: string, supplier: string, value: string) =>
+      fileDocument(api!, token, folderId, name, 'text/plain', Buffer.from(`Another document of the run's own, ${name}`), {
+        docclass: names.invoices,
+        [made.supplier]: supplier,
+        [made.property]: value,
+      })
+    others.second = await file(names.second, NORTHGATE, SECOND_VALUE)
+    others.freight = await file(names.freight, CALDER, 'INV-0100')
+    // The same values as the first document's, which its new Class hides
+    others.manual = await file(names.manual, NORTHGATE, VALUE)
+    await patchProperties(others.manual, { docclass: names.manuals })
+  })
+
+  const supplier = `p.${made.supplier}`
+  const text = `p.${made.property}`
+  const funnel = user.getByRole('button', { name: /^Filters/ })
+  const filters = user.getByRole('region', { name: 'Filters' })
+  const chips = main(user).getByRole('group', { name: 'Filters in Use' })
+  const row = (label: string) => filters.getByRole('button', { name: label, exact: true })
+  const ticks = filters.getByRole('group', { name: names.supplier, exact: true })
+  const addressed = (held: Record<string, string | null>) => (url: URL) => Object.entries(held).every(([key, value]) => url.searchParams.get(key) === value)
+  /** The list holds these documents and no others, in whatever order */
+  const lists = async (expected: string[]) => {
+    await expect
+      .poll(async () => (await grid(user).getByRole('rowheader').allInnerTexts()).map((name) => name.trim()).sort())
+      .toEqual([...expected].sort())
+  }
+
+  await test.step('the panel offers both under Properties, and counts a hidden value as none', async () => {
+    await user.goto(`/app/folders/${folderId}`)
+    await lists(everything)
+    await funnel.click()
+    await expect(filters.getByRole('heading', { name: 'Properties', exact: true })).toBeVisible()
+    await expect(row(names.property)).toHaveAttribute('aria-expanded', 'false')
+    await row(names.supplier).click()
+    await expect(ticks.getByRole('checkbox', { name: `${NORTHGATE}, 2`, exact: true })).toHaveCount(1)
+    await expect(ticks.getByRole('checkbox', { name: `${CALDER}, 1`, exact: true })).toHaveCount(1)
+    await expect(ticks.getByRole('checkbox', { name: 'None, 1', exact: true })).toHaveCount(1)
+  })
+
+  await test.step('a ticked option narrows the list to its documents, with a chip', async () => {
+    // The checkbox itself is hidden under its label, as a person would click the words
+    await ticks.getByText(NORTHGATE, { exact: true }).click()
+    await expect(ticks.getByRole('checkbox', { name: `${NORTHGATE}, 2`, exact: true })).toBeChecked()
+    await expect(user).toHaveURL(addressed({ [supplier]: NORTHGATE }))
+    await expect(chips).toContainText(`${names.supplier}: ${NORTHGATE}`)
+    await lists([names.file, names.second])
+    await expect(main(user).getByText('2 of 4 documents', { exact: true })).toBeVisible()
+  })
+
+  await test.step('a reload keeps it, and its row starts open with the tick', async () => {
+    await user.reload()
+    await expect(chips).toContainText(`${names.supplier}: ${NORTHGATE}`)
+    await lists([names.file, names.second])
+    await expect(user).toHaveURL(addressed({ [supplier]: NORTHGATE }))
+    await funnel.click()
+    await expect(row(names.supplier)).toHaveAttribute('aria-expanded', 'true')
+    await expect(ticks.getByRole('checkbox', { name: `${NORTHGATE}, 2`, exact: true })).toBeChecked()
+  })
+
+  await test.step('part of a value typed in the Text row, in any case, narrows it further', async () => {
+    await row(names.property).click()
+    await propertyField(filters).fill('inv-0042')
+    await expect(user).toHaveURL(addressed({ [supplier]: NORTHGATE, [text]: 'inv-0042' }))
+    await expect(chips).toContainText(`${names.property}: inv-0042`)
+    await lists([names.file])
+  })
+
+  await test.step("the text alone doesn't find the other Class's document, whose value is the same but hidden", async () => {
+    await chips.getByRole('button', { name: `Remove ${names.supplier} Filter`, exact: true }).click()
+    await expect(user).toHaveURL(addressed({ [supplier]: null, [text]: 'inv-0042' }))
+    await expect(main(user).getByText('1 of 4 documents', { exact: true })).toBeVisible()
+    await lists([names.file])
+  })
+
+  await test.step('Clear All brings every document back', async () => {
+    await chips.getByRole('button', { name: 'Clear All', exact: true }).click()
+    await expect(chips).toHaveCount(0)
+    await expect(user).toHaveURL(addressed({ [supplier]: null, [text]: null }))
+    await lists(everything)
+  })
+
+  await test.step("the List property, the other documents and the folder's Class gone again", async () => {
+    // Its values while its Class has the properties: a hidden one isn't cleared by an empty value
+    await patchProperties(others.manual, { docclass: names.invoices })
+    for (const docNumber of Object.values(others)) await patchProperties(docNumber, { [made.property]: null, [made.supplier]: null })
+    await patchProperties(made.docNumber, { [made.supplier]: null })
+    await setFolderClass(null)
+    made.folderClass = false
+    for (const docNumber of Object.values(others)) await dropDocument(docNumber)
+    // As in the test before: it takes its Class again, now that its folder has none
+    await patchProperties(made.docNumber, { docclass: names.invoices })
+    await removeProperty('supplier')
+    expect(await stored(names.supplier)).toBeUndefined()
     expect(await answered()).toBe(VALUE)
     expect(await stored()).toMatchObject({ classes: [names.invoices], heldByClass: { [names.invoices]: 1 }, hiddenClearable: 0 })
   })

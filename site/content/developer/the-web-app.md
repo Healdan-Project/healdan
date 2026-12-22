@@ -983,6 +983,27 @@ The chips name Authors, clients and matters from the list's rows and the panel's
 `useMatterNames`), and show a username or a number they have no name for. The panel takes the same client and matter
 names for a ticked option its counts don't offer.
 
+A folder's custom properties are filters too (`docs/superpowers/specs/2026-12-22-property-filters-design.md` §6).
+
+- **The address** holds the API's own parameters, by column id: `?p.supplier=Northgate%20Paper&p.amount.min=500`.
+  `parseSearch`'s `repeatedPattern` keeps every value of a repeated `p.<name>`, and the folder's route keeps the `p.` keys
+  of the right form (`propertySearch`). `filters/propertyFilters.ts` reads them by form alone (`readPropertyFilters`), then
+  `offeredFilters` keeps those the folder's `propertyColumns` offer, in the forms each one's kind takes, with the values
+  the API accepts, and the first ten. The rest isn't sent and shows nowhere, and the next change to the filters drops it
+  from the address.
+- **The requests wait.** Only the folder's answer says which properties it offers. So while the address holds a `p.` key
+  and the folder hasn't answered, `useFilters` says `waiting`, and the list, the counts and the unfiltered count aren't
+  asked for. With no `p.` key they're asked for at once.
+- **The panel** draws `PropertyFilterRows`, a `FilterRow` (`@healdan/ui`) for each property, which opens to a
+  `CheckGroup`, a `TextField`, a `NumberRange` or Edit Date's `DayRange` (`filterKind`). `FolderView` holds which rows are
+  open (`useOpenRows`: those with a filter each time the panel opens), as `useFacets` asks only for the open tick lists'
+  counts, in the same request as the built-in ones.
+- **What's typed** goes through `useTypedFilter`: sent once the typing pauses (`TYPING_DELAY_MS`) or at Enter, and not at
+  all while it's no number or a range that ends before it starts, which the field says. A number may be typed with its
+  thousands grouped, `2,000`, and is sent plain.
+- **A closed row and the chip** say the filter in short, by `summaryOf`. A property counts once on the funnel's badge.
+  With ten set, the other rows open to a note in place of a control.
+
 The right of a list is one region (`frame/RightRegion.tsx`): `useRightRegion()` gives `show` (`'filters'`, `'details'`,
 `'preview'` or null), `docked`, `open(kind)` and `close()`. Details are the default while a document is selected; the
 funnel opens Filters over them, and a view opens the details again when a row is clicked with Filters showing. The

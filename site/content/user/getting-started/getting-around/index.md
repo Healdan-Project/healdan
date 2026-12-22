@@ -127,6 +127,10 @@ choose which columns show, and in what order.
   folder, for a document with no value, and for a document of a Class that doesn't have the property; sorted by the
   column, those documents come last either way. Only folders offer them: search results, a search folder and the
   other lists don't.
+- **They can filter the folder's list too.** Open **Filters**, the funnel, and under **Properties** each has a row that
+  opens to its control, whether or not it's a column in the list. So a folder of invoices can show one supplier's, or
+  those of 500 or more: see
+  [Filtering by Your Firm's Properties](../../finding-documents/searching/#filtering-by-your-firms-properties).
 - **A folder can start with columns for its Class.** Your administrator can give a Class its own columns, such as
   **From**, **To** and **Sent** for a folder of emails, and every folder of that Class then starts with them. A change
   you make applies to every folder of that Class, and stays in this browser. For a folder with such columns, the panel
