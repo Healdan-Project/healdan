@@ -5,6 +5,8 @@ package com.logicaldoc.healdan.profile;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -164,13 +166,28 @@ public class PropertyScope {
 	 *         column id can carry
 	 */
 	public List<PropertyColumn> columnsFor(String docClass) {
+		return columnsForEach(Collections.singletonList(docClass)).get(docClass);
+	}
+
+	/**
+	 * {@link #columnsFor} of many Classes, with one read of the profile and one of the properties' Classes.
+	 *
+	 * @param docClasses Classes' words
+	 * @return each one's columns, by the word given
+	 */
+	public Map<String, List<PropertyColumn>> columnsForEach(Collection<String> docClasses) {
 		Map<String, List<String>> limited = all();
-		return schema.template().getTemplateAttributes().entrySet().stream()
+		List<PropertyColumn> offered = schema.template().getTemplateAttributes().entrySet().stream()
 				.filter(e -> !schema.isBuiltIn(e.getKey()) && COLUMN_NAME.matcher(e.getKey()).matches()
-						&& PropertyKind.of(e.getValue()) != null && covers(limited.get(e.getKey()), docClass))
+						&& PropertyKind.of(e.getValue()) != null)
 				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
 						.thenComparing(Map.Entry::getKey))
 				.map(e -> column(e.getKey(), e.getValue())).toList();
+		Map<String, List<PropertyColumn>> columns = new LinkedHashMap<>();
+		for (String docClass : docClasses)
+			columns.put(docClass,
+					offered.stream().filter(column -> covers(limited.get(column.name()), docClass)).toList());
+		return columns;
 	}
 
 	private static PropertyColumn column(String name, Attribute attribute) {

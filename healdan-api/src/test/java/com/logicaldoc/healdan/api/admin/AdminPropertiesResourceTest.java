@@ -611,6 +611,41 @@ public class AdminPropertiesResourceTest extends ApiTestCase {
 	}
 
 	@Test
+	public void testPageCarriesEachClassesPropertyColumns() throws Exception {
+		JsonNode before = ok(get(PROPERTIES).webSession(web).send()).json().path("classes");
+		for (JsonNode docClass : before)
+			assertEquals("[]", docClass.path("propertyColumns").toString());
+
+		ok(post(CUSTOM).webSession(web)
+				.json(property("Invoice No", "TEXT").with("classes", List.of("Letters"))).send());
+		JsonNode page = ok(post(CUSTOM).webSession(web).json(property("Amount", "NUMBER")).send()).json();
+
+		String amount = "{\"id\":\"p.amount\",\"label\":\"Amount\",\"type\":\"decimal\"}";
+		String number = "{\"id\":\"p.invoiceno\",\"label\":\"Invoice No\",\"type\":\"string\"}";
+		JsonNode classes = page.path("classes");
+		assertEquals(3, classes.size());
+		assertEquals("[" + amount + "]", classes.get(0).path("propertyColumns").toString());
+		assertEquals("[" + number + "," + amount + "]", classes.get(1).path("propertyColumns").toString());
+		assertEquals("[" + amount + "]", classes.get(2).path("propertyColumns").toString());
+	}
+
+	@Test
+	public void testSetAPropertyColumn() throws Exception {
+		ok(post(CUSTOM).webSession(web)
+				.json(property("Invoice No", "TEXT").with("classes", List.of("Letters"))).send());
+
+		JsonNode page = ok(put(COLUMNS + "?class=Letters").webSession(web)
+				.json(columns("title", "p.invoiceno", "edited")).send()).json();
+		assertEquals(List.of("title", "p.invoiceno", "edited"), strings(page.path("classes").get(1).path("columns")));
+
+		// One there isn't, and one that doesn't apply to the Class
+		assertFields(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "p.nosuch")).send(),
+				"columns:invalid");
+		assertFields(put(COLUMNS + "?class=Pleadings").webSession(web).json(columns("title", "p.invoiceno")).send(),
+				"columns:invalid");
+	}
+
+	@Test
 	public void testClearColumns() throws Exception {
 		ok(put(COLUMNS + "?class=Letters").webSession(web).json(columns("title", "size")).send());
 

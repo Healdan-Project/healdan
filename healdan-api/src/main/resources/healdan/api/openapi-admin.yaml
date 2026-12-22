@@ -8086,7 +8086,8 @@ paths:
         - `400 bad-request` without `class`, or for a null column.
         - `404 not-found` when no Class has the name.
         - `422 validation` for `columns` missing or empty (`required`), or
-          an id that isn't a `ListColumn` or is given twice (`invalid`).
+          an id that isn't a `BuiltInListColumn` or one of the Class's
+          `propertyColumns`, or is given twice (`invalid`).
 
         Recorded as `class.columns-set`, with the columns before and after.
       tags: [Properties]
@@ -14537,7 +14538,7 @@ components:
       type: object
       description: A Class, with its Subclasses
       additionalProperties: false
-      required: [name, documents, isDefault, held, subclasses, columns]
+      required: [name, documents, isDefault, held, subclasses, columns, propertyColumns]
       properties:
         name:
           type: string
@@ -14568,6 +14569,15 @@ components:
             firm's default
           items:
             $ref: '#/components/schemas/ListColumn'
+        propertyColumns:
+          type: array
+          description: |
+            The custom properties that apply to it, in the profile's order,
+            which its list columns can hold too; empty where there are none.
+            A property whose old-style name can't be a column id isn't among
+            them
+          items:
+            $ref: '#/components/schemas/PropertyColumn'
     PropertyWord:
       type: object
       description: A Subclass
@@ -14716,11 +14726,41 @@ components:
         name:
           type: string
           description: Trimmed; at most 235 characters
-    ListColumn:
+    BuiltInListColumn:
       type: string
-      description: A column a folder's list can show, in the order the app offers them
+      description: A column every folder's list can show, in the order the app offers them
       enum: [title, docNumber, version, author, edited, matter, client, location, filed, size, type, class,
         subclass, typist, from, to, sent]
+    ListColumn:
+      description: |
+        A column a folder's list can show: a built-in one, or a custom
+        property's, whose id is `p.` and the property's internal name, such as
+        `p.invoiceno` (`PropertyColumn.id`)
+      oneOf:
+        - $ref: '#/components/schemas/BuiltInListColumn'
+        - type: string
+          pattern: '^p\.[a-z0-9]+$'
+    PropertyColumn:
+      type: object
+      description: |
+        A custom property that applies to a Class, as a column a list of that
+        Class's folders can show
+      additionalProperties: false
+      required: [id, label, type]
+      properties:
+        id:
+          type: string
+          pattern: '^p\.[a-z0-9]+$'
+          description: The column's id, `p.` and the property's internal name
+          examples: [p.invoiceno]
+        label:
+          type: string
+          description: The name people see
+          examples: [Invoice No]
+        type:
+          type: string
+          enum: [string, integer, decimal, date, boolean, user]
+          description: 'The type of its values, as `ProfileField.type` in `openapi.yaml`: a List is `string`'
     PropertyColumns:
       type: object
       description: A Class's list columns

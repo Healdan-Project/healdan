@@ -45,7 +45,9 @@ import com.logicaldoc.healdan.api.admin.PropertiesView.OrderBody;
 import com.logicaldoc.healdan.api.admin.PropertiesView.PropertiesPage;
 import com.logicaldoc.healdan.api.admin.PropertiesView.PropertyChangeBody;
 import com.logicaldoc.healdan.api.model.FieldError;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -465,9 +467,12 @@ public class AdminPropertiesResource {
 		// After the Classes: a rename that commits between the two leaves the old name on the page, whose next change is a
 		// 404, never the new name without the columns the rename carried to it
 		Map<String, List<String>> layouts = columns().all();
+		Map<String, List<PropertyColumn>> properties = PropertyScope.get()
+				.columnsForEach(rows.stream().map(ClassRow::name).toList());
 		List<ClassView> classList = new ArrayList<>();
 		for (ClassRow row : rows)
-			classList.add(ClassView.of(row, subclasses.getOrDefault(row.name(), List.of()), layouts.get(row.name())));
+			classList.add(ClassView.of(row, subclasses.getOrDefault(row.name(), List.of()), layouts.get(row.name()),
+					properties.get(row.name())));
 		List<CustomView> customList = new ArrayList<>();
 		for (CustomProperty property : custom().list()) {
 			List<ChoiceRow> choices;

@@ -251,6 +251,20 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 	}
 
 	@Test
+	public void testColumnsForEachAgreesWithColumnsFor() throws Exception {
+		scope.set(property("Paid", PropertyKind.YES_NO, null), List.of("Invoice"));
+		scope.set(property("Fee", PropertyKind.NUMBER, null), List.of());
+		property("Reference", PropertyKind.TEXT, null);
+
+		Map<String, List<PropertyColumn>> each = scope.columnsForEach(List.of("Letters", "Invoice", ""));
+
+		assertEquals(List.of("Letters", "Invoice", ""), List.copyOf(each.keySet()));
+		each.forEach((docClass, columns) -> assertEquals(docClass, scope.columnsFor(docClass), columns));
+		assertEquals(2, each.get("Invoice").size());
+		assertEquals(1, each.get("Letters").size());
+	}
+
+	@Test
 	public void testAnOldStyleNameIsNoColumn() throws Exception {
 		Template template = ProfileSchema.get().template();
 		Attribute attribute = new Attribute();

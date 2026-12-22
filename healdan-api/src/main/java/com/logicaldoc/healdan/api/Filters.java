@@ -22,6 +22,7 @@ import com.logicaldoc.healdan.listing.FileKinds;
 import com.logicaldoc.healdan.listing.ListingQuery;
 import com.logicaldoc.healdan.listing.ListingQuery.Edited;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
+import com.logicaldoc.healdan.profile.PropertyScope;
 
 /**
  * A list's {@code sort}, {@code order}, filters and {@code facets} query
@@ -33,8 +34,14 @@ import com.logicaldoc.healdan.listing.ListingQuery.Sort;
  *        sets the page
  * @param foldersOnly whether {@code type=folder} asked for subfolders alone
  * @param facets the facets asked for, in {@link Facets#NAMES}' order
+ * @param propertySort the id of the property column asked to sort by, such as
+ *        {@code p.invoiceno}, or null. {@code query} then has the list's own
+ *        order, neither sorted nor descending, as the list answers when the
+ *        folder doesn't offer the property
+ * @param descending whether {@code order} is {@code desc}
  */
-record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets) {
+record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, String propertySort,
+		boolean descending) {
 
 	/** The {@code sort} parameter's values, in the order a refusal lists them */
 	static final Map<String, Sort> SORTS = sorts();
@@ -49,10 +56,21 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets) {
 	private static final Pattern MATTER = Pattern.compile("[0-9]{1,18}\\.[0-9]{1,18}");
 
 	/**
+	 * As {@link #of(List, String, String, List, List, List, List, String, String, String, String, String, Clock, boolean)},
+	 * for a list that doesn't sort by a property
+	 */
+	static Filters of(List<String> type, String sort, String order, List<String> author, List<String> docClass,
+			List<String> client, List<String> matter, String edited, String from, String to, String facets,
+			String zone, Clock clock) {
+		return of(type, sort, order, author, docClass, client, matter, edited, from, to, facets, zone, clock, false);
+	}
+
+	/**
 	 * @param type {@code folder} for the subfolders alone, or the file kinds to
 	 *        keep
 	 * @param sort one of {@link #SORTS}, such as {@code title} or
-	 *        {@code matter}; none for the list's own order
+	 *        {@code matter}, or a property column's id where
+	 *        {@code propertySorts}; none for the list's own order
 	 * @param order {@code asc} (the default) or {@code desc}
 	 * @param author the Authors' usernames
 	 * @param docClass the classes
@@ -69,12 +87,15 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets) {
 	 *        person's); none for the server's
 	 * @param clock what now is, for {@code edited}; its zone is the server's,
 	 *        which {@code zone} replaces
+	 * @param propertySorts whether {@code sort} may be a property column's id
+	 *        ({@link PropertyScope#isColumnId}); whether there's such a
+	 *        property is the caller's to find out
 	 * @return the filters
 	 * @throws ApiProblem {@code 400 bad-request} for a value it doesn't take
 	 */
 	static Filters of(List<String> type, String sort, String order, List<String> author, List<String> docClass,
 			List<String> client, List<String> matter, String edited, String from, String to, String facets,
-			String zone, Clock clock) {
+			String zone, Clock clock, boolean propertySorts) {
 		Set<String> types = values(type, "type");
 		boolean foldersOnly = types.remove("folder");
 		for (String kind : types)
@@ -83,11 +104,12 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets) {
 						.formatted(String.join(", ", FileKinds.KINDS), kind));
 
 		Sort sorting = null;
-		if (StringUtils.isNotEmpty(sort)) {
+		String propertySort = propertySorts && PropertyScope.isColumnId(sort) ? sort : null;
+		if (StringUtils.isNotEmpty(sort) && propertySort == null) {
 			sorting = SORTS.get(sort);
 			if (sorting == null)
-				throw ApiProblem.badRequest("The sort can be %s, not %s."
-						.formatted(String.join(", ", SORTS.keySet()), sort));
+				throw ApiProblem.badRequest("The sort can be %s%s, not %s.".formatted(String.join(", ", SORTS.keySet()),
+						propertySorts ? ", or a property column's id such as p.invoiceno" : "", sort));
 		}
 		if (order != null && !"asc".equals(order) && !"desc".equals(order))
 			throw ApiProblem.badRequest("The order can be asc or desc, not %s.".formatted(order));
@@ -103,14 +125,15 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets) {
 						"A matter is its client's number and its own, such as 998.1, not %s.".formatted(number));
 
 		ZoneId days = zone(zone);
-		ListingQuery query = new ListingQuery(sorting, "desc".equals(order), types, values(author, "author"),
+		boolean descending = "desc".equals(order);
+		ListingQuery query = new ListingQuery(sorting, descending && propertySort == null, types, values(author, "author"),
 				values(docClass, "class"), clients, matters,
 				edited(edited, from, to, days == null ? clock : clock.withZone(days), days), 0, 0, null);
 
 		Set<String> counts = facets(facets);
 		if (foldersOnly && (!types.isEmpty() || query.filtered() || !counts.isEmpty()))
 			throw ApiProblem.badRequest("type=folder lists the subfolders alone, which take no filters or facets.");
-		return new Filters(query, foldersOnly, counts);
+		return new Filters(query, foldersOnly, counts, propertySort, descending);
 	}
 
 	private static Map<String, Sort> sorts() {
