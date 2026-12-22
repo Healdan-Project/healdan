@@ -4822,10 +4822,6 @@ components:
             when it was filed or a new version was saved. A change to its
             properties, a rename or a move doesn't move it, and nor does the
             Indexer, though CE's own last-modified time moves with all of them.
-        lastUsed:
-          type: string
-          format: date-time
-          description: 'Only in Recent''s lists: when the caller last used it'
         hold:
           oneOf:
             - $ref: '#/components/schemas/HoldView'
@@ -4842,6 +4838,20 @@ components:
             It isn't the test for changing the properties, which an
             administrator may do to an immutable document: see
             `ProfileField.editable`.
+        canOpen:
+          type: boolean
+          description: |
+            Whether the caller may download the document's file, as
+            `getDocumentContent` and `getDocumentThumbnail` decide: the
+            Download permission, and not protected by a password. A document
+            the caller can read but not
+            open still has its properties and versions, and a client can say
+            so before asking for the file rather than finding out from a
+            `403`.
+        lastUsed:
+          type: string
+          format: date-time
+          description: 'Only in Recent''s lists: when the caller last used it'
         properties:
           type: object
           description: |
@@ -4863,16 +4873,6 @@ components:
             - invoiceno: INV-0042
               amount: 1250.5
               paid: false
-        canOpen:
-          type: boolean
-          description: |
-            Whether the caller may download the document's file, as
-            `getDocumentContent` and `getDocumentThumbnail` decide: the
-            Download permission, and not protected by a password. A document
-            the caller can read but not
-            open still has its properties and versions, and a client can say
-            so before asking for the file rather than finding out from a
-            `403`.
     VersionView:
       type: object
       description: |
@@ -5164,7 +5164,7 @@ components:
         type:
           type: string
           enum: [string, integer, decimal, date, boolean, user]
-          description: 'The type of its values, as `ProfileField.type` in `openapi.yaml`: a List is `string`'
+          description: 'The type of its values, as `ProfileField.type`: a List is `string`'
     ListColumns:
       type: object
       description: |

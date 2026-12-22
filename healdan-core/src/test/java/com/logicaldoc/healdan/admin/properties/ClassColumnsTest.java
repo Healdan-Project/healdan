@@ -12,11 +12,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.sql.DataSource;
+
 import org.apache.logging.log4j.Level;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
+import com.logicaldoc.healdan.admin.AdminEvents;
 import com.logicaldoc.healdan.admin.FieldRefusal;
+import com.logicaldoc.healdan.admin.settings.SettingsSave;
+import com.logicaldoc.healdan.listing.CountingDataSource;
+import com.logicaldoc.healdan.profile.ProfileSchema;
 import com.logicaldoc.healdan.profile.PropertyKind;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
@@ -233,6 +240,42 @@ public class ClassColumnsTest extends AbstractRulesTestCase {
 
 		assertEquals(Optional.of(List.of("title")), columns.of("Email"));
 		assertEquals("[\"title\",\"p." + fee + "\"]", stored());
+	}
+
+	/**
+	 * A folder's open reads a layout: the properties' Classes are read once, for any number of layouts, and only after
+	 * the layouts' own query has given its connection back, so a read never holds two of the pool's
+	 */
+	@Test
+	public void testAReadHoldsOneConnectionAndReadsTheClassesOnce() throws Exception {
+		String fee = fee(null);
+		columns.set("Email", List.of("title", "p." + fee), admin);
+		columns.set("Letters", List.of("title", "p." + fee, "sent"), admin);
+		CountingDataSource counting = new CountingDataSource(Context.get(DataSource.class));
+		ClassColumns counted = new ClassColumns(Context.get(SettingsSave.class), Context.get(AdminEvents.class),
+				new PropertyScope(ProfileSchema.get(), counting.dataSource()),
+				Context.get(PlatformTransactionManager.class), counting.dataSource());
+
+		assertEquals(Map.of("Email", List.of("title", "p." + fee), "Letters", List.of("title", "p." + fee, "sent")),
+				counted.all());
+		assertEquals(1, scopeReads(counting));
+		assertEquals(1, counting.mostOpen());
+
+		counting.reset();
+		assertEquals(Optional.of(List.of("title", "p." + fee)), counted.of("Email"));
+		assertEquals(1, scopeReads(counting));
+		assertEquals(1, counting.mostOpen());
+
+		// Layouts with no property's column don't ask
+		columns.set("Email", List.of("title", "from"), admin);
+		columns.set("Letters", List.of("title", "sent"), admin);
+		counting.reset();
+		assertEquals(2, counted.all().size());
+		assertEquals(0, scopeReads(counting));
+	}
+
+	private static long scopeReads(CountingDataSource counting) {
+		return counting.queries().stream().filter(query -> query.sql.contains("hd_property_classes")).count();
 	}
 
 	@Test

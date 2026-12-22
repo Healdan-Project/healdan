@@ -117,12 +117,12 @@ public class ClassColumns {
 	 *         isn't in it
 	 */
 	public Map<String, List<String>> all() {
-		Map<String, List<String>> all = new LinkedHashMap<>();
-		jdbc.query("select hd_docclass, hd_columns from hd_class_columns order by hd_docclass", rs -> {
-			String docClass = rs.getString(1);
-			read(docClass, rs.getString(2)).ifPresent(list -> all.put(docClass, list));
-		});
-		return all;
+		Map<String, String> rows = new LinkedHashMap<>();
+		jdbc.query("select hd_docclass, hd_columns from hd_class_columns order by hd_docclass",
+				rs -> {
+					rows.put(rs.getString(1), rs.getString(2));
+				});
+		return read(rows);
 	}
 
 	/**
@@ -132,8 +132,12 @@ public class ClassColumns {
 	public Optional<List<String>> of(String docClass) {
 		if (docClass == null)
 			return Optional.empty();
-		return jdbc.query("select hd_columns from hd_class_columns where hd_docclass = ?",
-				rs -> rs.next() ? read(docClass, rs.getString(1)) : Optional.<List<String>>empty(), docClass);
+		Map<String, String> row = new LinkedHashMap<>();
+		jdbc.query("select hd_columns from hd_class_columns where hd_docclass = ?",
+				rs -> {
+					row.put(docClass, rs.getString(1));
+				}, docClass);
+		return Optional.ofNullable(read(row).get(docClass));
 	}
 
 	/**
@@ -227,7 +231,8 @@ public class ClassColumns {
 		if (columns == null || columns.isEmpty())
 			throw refusal(FieldRefusal.REQUIRED, "Choose at least one column.");
 		Set<String> seen = new LinkedHashSet<>();
-		Predicate<String> offered = offered(docClass, columns);
+		Predicate<String> offered = offered(
+				holdsProperty(columns) ? scope.columnsFor(docClass) : List.of());
 		for (String id : columns) {
 			if (id == null || !offered.test(id))
 				throw refusal(FieldRefusal.INVALID, "A column must be one of the columns Healdan offers.");
@@ -241,14 +246,17 @@ public class ClassColumns {
 	}
 
 	/**
-	 * @return whether an id is a column of the Class: one of {@link #IDS}, or of one of its properties. The properties
-	 *         are read only if the ids given hold one.
+	 * @param properties the columns of a Class's properties
+	 * @return whether an id is a column of the Class: one of {@link #IDS}, or of one of its properties
 	 */
-	private Predicate<String> offered(String docClass, List<String> ids) {
-		Set<String> properties = ids.stream().anyMatch(PropertyScope::isColumnId)
-				? scope.columnsFor(docClass).stream().map(PropertyColumn::id).collect(Collectors.toSet())
-				: Set.of();
-		return id -> IDS.contains(id) || properties.contains(id);
+	private static Predicate<String> offered(List<PropertyColumn> properties) {
+		Set<String> ids = properties.stream().map(PropertyColumn::id).collect(Collectors.toSet());
+		return id -> IDS.contains(id) || ids.contains(id);
+	}
+
+	/** @return whether the ids hold a property's, so that the Class's properties must be read to judge them */
+	private static boolean holdsProperty(List<String> ids) {
+		return ids.stream().anyMatch(PropertyScope::isColumnId);
 	}
 
 	private static FieldRefusal refusal(String code, String message) {
@@ -256,40 +264,51 @@ public class ClassColumns {
 	}
 
 	/**
-	 * @return the row's known ids, once each, the title first; empty, with a warning the first time, if there's no
-	 *         layout in it
+	 * Reads rows already fetched, never inside their query: the properties' Classes are read here, once for them all and
+	 * only if a row holds a property's id, and that takes a connection of its own outside a transaction.
+	 *
+	 * @param rows each Class's stored columns, by its word
+	 * @return each Class's layout, in the rows' order, less those with none
 	 */
-	private Optional<List<String>> read(String docClass, String json) {
-		try {
-			JsonNode node = JSON.readTree(json);
-			if (node != null && node.isArray()) {
-				List<String> stored = new ArrayList<>();
-				for (JsonNode element : node)
-					if (element.isTextual())
-						stored.add(element.asText());
-				Set<String> known = stored.stream().filter(offered(docClass, stored))
-						.filter(id -> !TITLE.equals(id)).collect(Collectors.toCollection(LinkedHashSet::new));
-				if (!known.isEmpty() || hasTitle(node)) {
-					List<String> list = new ArrayList<>();
-					list.add(TITLE);
-					list.addAll(known);
-					return Optional.of(list);
-				}
-			}
-		} catch (JsonProcessingException e) {
-			// Handled with the other unusable rows below
-		}
-		if (warned.add(Arrays.asList(docClass, json)))
-			log.warn("The column layout stored for the Class {} holds no column Healdan knows; it's ignored.",
-					docClass);
-		return Optional.empty();
+	private Map<String, List<String>> read(Map<String, String> rows) {
+		Map<String, List<String>> stored = new LinkedHashMap<>();
+		rows.forEach((docClass, json) -> stored.put(docClass, ids(json)));
+		List<String> asking = stored.keySet().stream().filter(docClass -> holdsProperty(stored.get(docClass)))
+				.toList();
+		Map<String, List<PropertyColumn>> properties = asking.isEmpty() ? Map.of() : scope.columnsForEach(asking);
+		Map<String, List<String>> layouts = new LinkedHashMap<>();
+		stored.forEach((docClass, ids) -> {
+			List<String> layout = layout(ids, offered(properties.getOrDefault(docClass, List.of())));
+			if (!layout.isEmpty())
+				layouts.put(docClass, layout);
+			else if (warned.add(Arrays.asList(docClass, rows.get(docClass))))
+				log.warn("The column layout stored for the Class {} holds no column Healdan knows; it's ignored.",
+						docClass);
+		});
+		return layouts;
 	}
 
-	private static boolean hasTitle(JsonNode array) {
-		for (JsonNode element : array)
-			if (element.isTextual() && TITLE.equals(element.asText()))
-				return true;
-		return false;
+	/** @return the ids offered, once each, the title first; none if the title isn't stored and no other is offered */
+	private static List<String> layout(List<String> stored, Predicate<String> offered) {
+		Set<String> layout = new LinkedHashSet<>();
+		layout.add(TITLE);
+		stored.stream().filter(offered).forEach(layout::add);
+		return layout.size() > 1 || stored.contains(TITLE) ? List.copyOf(layout) : List.of();
+	}
+
+	/** @return the text a stored row lists; none if it isn't a JSON array */
+	private static List<String> ids(String json) {
+		List<String> ids = new ArrayList<>();
+		try {
+			JsonNode node = JSON.readTree(json);
+			if (node != null && node.isArray())
+				for (JsonNode element : node)
+					if (element.isTextual())
+						ids.add(element.asText());
+		} catch (JsonProcessingException e) {
+			// An unusable row, as one that lists nothing is
+		}
+		return ids;
 	}
 
 	private static String write(List<String> columns) {

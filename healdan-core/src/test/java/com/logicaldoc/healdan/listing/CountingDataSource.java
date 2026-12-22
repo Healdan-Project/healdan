@@ -18,8 +18,9 @@ import javax.sql.DataSource;
 /**
  * A data source that records each query run through it and how many rows the
  * caller read from it, so a test can tell what a page cost, or that a call ran
- * none. It sees prepared statements only, which is what every JdbcTemplate
- * call with parameters, and every NamedParameterJdbcTemplate call, runs.
+ * none, and how many connections it held at once. It sees prepared statements
+ * only, which is what every JdbcTemplate call with parameters, and every
+ * NamedParameterJdbcTemplate call, runs, but every connection.
  */
 public final class CountingDataSource {
 
@@ -46,6 +47,10 @@ public final class CountingDataSource {
 
 	private final DataSource proxy;
 
+	private int open;
+
+	private int mostOpen;
+
 	public CountingDataSource(DataSource target) {
 		proxy = wrap(DataSource.class, target, (method, args, result) -> method.getName().equals("getConnection")
 				? connection((Connection) result)
@@ -66,14 +71,30 @@ public final class CountingDataSource {
 		return List.copyOf(queries);
 	}
 
+	/**
+	 * @return the most connections held at once since the last {@link #reset()}
+	 */
+	public synchronized int mostOpen() {
+		return mostOpen;
+	}
+
 	public synchronized void reset() {
 		queries.clear();
+		mostOpen = open;
 	}
 
 	private Connection connection(Connection target) {
-		return wrap(Connection.class, target, (method, args, result) -> method.getName().equals("prepareStatement")
-				? statement((PreparedStatement) result, (String) args[0])
-				: result);
+		synchronized (this) {
+			mostOpen = Math.max(mostOpen, ++open);
+		}
+		return wrap(Connection.class, target, (method, args, result) -> {
+			if (method.getName().equals("close"))
+				synchronized (this) {
+					open--;
+				}
+			return method.getName().equals("prepareStatement") ? statement((PreparedStatement) result, (String) args[0])
+					: result;
+		});
 	}
 
 	private PreparedStatement statement(PreparedStatement target, String sql) {

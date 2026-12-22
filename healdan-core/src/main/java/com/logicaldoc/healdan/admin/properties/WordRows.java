@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -25,6 +23,7 @@ import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.profile.Propagation;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.util.CacheEvictor;
 
 /**
@@ -345,27 +344,23 @@ class WordRows {
 		}
 	}
 
-	/** Every character {@code StringUtils.isBlank} takes for blank, all of them in Unicode's first plane */
-	private static final String BLANK = IntStream.rangeClosed(Character.MIN_VALUE, Character.MAX_VALUE)
-			.filter(Character::isWhitespace).mapToObj(Character::toString).collect(Collectors.joining());
-
 	/**
 	 * The holders of properties' values, shortcuts aside, the Trash's among them: {@code id}, {@code name} (the
 	 * property), {@code word} (its text), {@code deleted} and {@code docclass}, the object's Class.
 	 * <p>
 	 * {@code PropertyScope} says whether a property applies to a Class; this asks its question ({@code covers}) of every
 	 * row at once, in the same terms: a Class is the stored word exactly, never trimmed, and one that's missing or
-	 * {@code StringUtils.isBlank} is the Default Class ({@code :defaultClass}, which the caller reads now).
+	 * blank ({@link PropertyScope#isBlank}) is the Default Class ({@code :defaultClass}, which the caller reads now).
 	 */
 	private static String holders(Table table) {
 		return """
 				select e.%2$s as id, e.ld_name as name, e.ld_stringvalue as word, o.ld_deleted as deleted,
-				       case when btrim(coalesce(c.ld_stringvalue, ''), :blank) = '' then :defaultClass
+				       case when %7$s then :defaultClass
 				            else c.ld_stringvalue end as docclass
 				  from %1$s e join %3$s o on o.ld_id = e.%2$s
 				  left join %1$s c on c.%2$s = e.%2$s and c.ld_name = '%4$s'
 				 where e.ld_name in (:attributes) and %5$s %6$s""".formatted(table.ext, table.id, table.objects,
-				HealdanConstants.ATTR_DOCCLASS, A_VALUE, table.counted);
+				HealdanConstants.ATTR_DOCCLASS, A_VALUE, table.counted, PropertyScope.isBlank("c.ld_stringvalue"));
 	}
 
 	/**
@@ -456,7 +451,7 @@ class WordRows {
 
 	private static MapSqlParameterSource holdersParams(List<String> attributes, String defaultClass) {
 		return new MapSqlParameterSource("attributes", attributes).addValue("defaultClass", defaultClass)
-				.addValue("blank", BLANK);
+				.addValue(PropertyScope.BLANK_PARAM, PropertyScope.BLANK);
 	}
 
 	/**

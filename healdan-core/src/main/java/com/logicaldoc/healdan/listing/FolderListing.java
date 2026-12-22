@@ -656,6 +656,8 @@ public class FolderListing {
 			String docClass = select.join(CLASS, HealdanConstants.ATTR_DOCCLASS) + ".ld_stringvalue";
 			select.join(PROPERTY, property.name(), PropertyScope.get().condition(classes, docClass, select.params));
 		}
+		// By the template's type; the rows show each value by its stored type. They agree, as a property's kind
+		// never changes.
 		return List.of(switch (property.type()) {
 		case STRING -> text(PROPERTY);
 		case INTEGER, BOOLEAN -> PROPERTY + ".ld_intvalue";
@@ -788,13 +790,16 @@ public class FolderListing {
 		 *
 		 * @param condition a condition on what is joined already; null for none
 		 * @return the alias
+		 * @throws IllegalStateException if there's a condition and the alias is
+		 *         joined already, as its join couldn't take the condition
 		 */
 		String join(String alias, String attribute, String condition) {
 			if (joined.add(alias)) {
 				joins.append(" left join ld_document_ext %1$s on %1$s.ld_docid = d.ld_id and %1$s.ld_name = :%1$sname%2$s"
 						.formatted(alias, condition == null ? "" : " and " + condition));
 				params.addValue(alias + "name", attribute);
-			}
+			} else if (condition != null)
+				throw new IllegalStateException("%s is joined already, without this condition".formatted(alias));
 			return alias;
 		}
 

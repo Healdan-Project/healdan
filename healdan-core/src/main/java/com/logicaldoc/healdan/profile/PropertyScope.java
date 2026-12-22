@@ -45,9 +45,10 @@ import com.logicaldoc.util.spring.Context;
  * has the Default Class, read at the time of asking.
  * <p>
  * Nothing is cached: {@link #all()} and {@link #classesOf} each read the table once, so a caller with many rows to
- * judge uses the first once ({@link #covers} judges what it gave), and a query asks it in SQL ({@link #condition}). Statements join the caller's transaction. Reading
- * never throws because of what a row holds: a row that isn't a JSON array of text counts as no row, is left as it is,
- * and is logged once for each property and content. It checks neither rights nor words: that's the caller's.
+ * judge uses the first once ({@link #covers} judges what it gave), and a query asks it in SQL ({@link #condition}).
+ * Statements join the caller's transaction. Reading never throws because of what a row holds: a row that isn't a JSON
+ * array of text counts as no row, is left as it is, and is logged once for each property and content. It checks neither
+ * rights nor words: that's the caller's.
  * <p>
  * It also says which of a Class's properties can be a list column ({@link #columnsFor}).
  */
@@ -63,9 +64,12 @@ public class PropertyScope {
 	 */
 	private static final Pattern COLUMN_NAME = Pattern.compile("[a-z0-9]+");
 
-	/** Every character {@code StringUtils.isBlank} takes for blank */
-	private static final String BLANK = IntStream.rangeClosed(Character.MIN_VALUE, Character.MAX_VALUE)
+	/** Every character {@code StringUtils.isBlank} takes for blank, all of them in Unicode's first plane */
+	public static final String BLANK = IntStream.rangeClosed(Character.MIN_VALUE, Character.MAX_VALUE)
 			.filter(Character::isWhitespace).mapToObj(Character::toString).collect(Collectors.joining());
+
+	/** The parameter {@link #isBlank} reads {@link #BLANK} from */
+	public static final String BLANK_PARAM = "scopeblank";
 
 	private static final Logger log = LoggerFactory.getLogger(PropertyScope.class);
 
@@ -123,9 +127,20 @@ public class PropertyScope {
 	public String condition(List<String> classes, String docClass, MapSqlParameterSource params) {
 		if (classes.isEmpty())
 			return "false";
-		params.addValue("scopeblank", BLANK).addValue("scopeclasses", classes);
-		return "case when btrim(coalesce(%1$s, ''), :scopeblank) = '' then %2$s else %1$s in (:scopeclasses) end"
-				.formatted(docClass, covers(classes, null));
+		params.addValue(BLANK_PARAM, BLANK).addValue("scopeclasses", classes);
+		return "case when %3$s then %2$s else %1$s in (:scopeclasses) end".formatted(docClass, covers(classes, null),
+				isBlank(docClass));
+	}
+
+	/**
+	 * {@code StringUtils.isBlank} in SQL, for a query that gives a blank Class the Default Class itself. The caller
+	 * binds {@link #BLANK} as {@link #BLANK_PARAM}.
+	 *
+	 * @param docClass the SQL expression of an object's stored Class
+	 * @return a condition, never null in SQL, that holds where it's missing or blank
+	 */
+	public static String isBlank(String docClass) {
+		return "btrim(coalesce(%s, ''), :%s) = ''".formatted(docClass, BLANK_PARAM);
 	}
 
 	/**
