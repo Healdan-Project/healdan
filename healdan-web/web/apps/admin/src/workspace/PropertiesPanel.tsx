@@ -120,17 +120,19 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
   const held = useRef<HTMLFieldSetElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const shown = draft ?? initial
-  const dirty = draft !== null && properties.some((property) => draft[property.name] !== initial[property.name])
-  useEditState('values', dirty, busy)
 
   // The Class a Subclass is offered within: the one set here, or else the one the folder inherits
   const classProperty = properties.find((property) => property.name === CLASS)
-  const chosenClass = shown[CLASS] !== '' ? shown[CLASS] : classProperty && classProperty.source !== 'local' && typeof classProperty.value === 'string' ? classProperty.value : undefined
+  const storedClass = typeof classProperty?.value === 'string' ? classProperty.value : undefined
+  const classOf = (classDraft: string | undefined) => (classDraft !== '' ? classDraft : classProperty?.source !== 'local' ? storedClass : undefined)
+  const chosenClass = classOf(shown[CLASS])
   // Only the properties of that Class are drawn and sent; the others stay as they are. Where the folder stops setting a
   // Class, what it will inherit isn't known yet, so the stored Class's stay: left out, one the inherited Class has would
   // be taken off the folder, and one it hasn't is dropped by the server, sent unchanged.
-  const ruleClass = chosenClass ?? (typeof classProperty?.value === 'string' ? classProperty.value : '')
-  const applying = properties.filter((property) => appliesTo(property, ruleClass))
+  const appliesWith = (classDraft: string | undefined) => (property: Property) => appliesTo(property, classOf(classDraft) ?? storedClass ?? '')
+  const applying = properties.filter(appliesWith(shown[CLASS]))
+  const dirty = draft !== null && applying.some((property) => draft[property.name] !== initial[property.name])
+  useEditState('values', dirty, busy)
 
   const fields = fieldErrors(failure)
   const errorOf = (property: Property): string | undefined => {
@@ -143,9 +145,11 @@ function ValuesForm({ values, node, root, kind }: { values: A['FolderProperties'
 
   function set(name: string, value: string) {
     const next = { ...shown, [name]: value }
-    // A Subclass of another Class goes with the Class it belonged to
+    // A Subclass of another Class goes with the Class it belonged to, and what was typed in a field with the field
     if (name === CLASS) {
+      const stays = appliesWith(value)
       for (const property of properties) {
+        if (!stays(property)) next[property.name] = initial[property.name] ?? ''
         const option = property.options?.find((one) => one.value === next[property.name])
         if (option?.class && value !== '' && option.class !== value) next[property.name] = ''
       }

@@ -134,6 +134,9 @@ export function FieldsForm({ fields, classWhenBlank, matter, submitLabel, childr
 
   const classDraft = draft('docclass')
   const byName = new Map(fields.map((field) => [field.name, field]))
+  // Which rows there are is the opened form's to say, as what is sent is: a property limited to other Classes, or removed,
+  // since then keeps its row, or a refusal of what was typed in it would have nowhere to show
+  const drawn = shownOf(opened).map((field) => byName.get(field.name) ?? field)
   const isBusy = busy || working
   // Off until something changed and every required field has a value, as No for a required box left unticked is one,
   // and a field set to follow its folder has the folder's. Once something changed, an empty one says it needs a value.
@@ -164,7 +167,7 @@ export function FieldsForm({ fields, classWhenBlank, matter, submitLabel, childr
   return (
     <form className={styles.propertyForm} onSubmit={(event) => void submit(event)} noValidate>
       {children}
-      {shownOf(fields).map((field) => {
+      {drawn.map((field) => {
         if (field.name === 'emailmessageid') return null
         if (field.name === 'client') return <dl key="client" className={styles.propertyFormReadOnly}>{readOnly(field, matter ? clientLine(matter.client) : textOf(byName.get('client')))}</dl>
         if (field.name === 'matter') return <dl key="matter" className={styles.propertyFormReadOnly}>{readOnly(field, matter ? matter.display : textOf(byName.get('matter')))}</dl>

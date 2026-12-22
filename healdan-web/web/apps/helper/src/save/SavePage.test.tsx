@@ -756,6 +756,20 @@ describe('Save to Healdan by Class', () => {
     expect((send.mock.calls[0]![0] as { properties: object }).properties).not.toHaveProperty('invoiceno')
   })
 
+  it('follows the Class of the folder it saves into, on a move to a folder of another Class', async () => {
+    const { send } = draw({}, {
+      'GET /v1/folders/*/form': ({ params }: { params: string[] }) => fieldsPage(listed(), params[0] === String(drafts.id) ? 'Letters' : 'Invoice'),
+    })
+    await openDocuments()
+    await userEvent.type(await screen.findByRole('textbox', { name: /Invoice No/ }), 'INV-7')
+    fireEvent.click(await row(/Drafts/))
+    await waitFor(() => expect(within(foot()).getByText('Saves into Drafts')).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /Invoice No/ })).toBeNull())
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reference' }), 'R-1')
+    await userEvent.click(saveButton())
+    expect(send.mock.calls).toEqual([[{ type: 'save', folderId: drafts.id, name: 'Engagement letter', format: 'odt', properties: { reference: 'R-1' } }]])
+  })
+
   it('drops what was typed into a field that leaves on a Class change, and waits for a required one that enters', async () => {
     const { send } = draw({}, { 'GET /v1/folders/*/form': fieldsPage(listed(), 'Letters') })
     await openDocuments()

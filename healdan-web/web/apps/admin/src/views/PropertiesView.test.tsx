@@ -670,7 +670,7 @@ describe('Settings > Properties: the Classes a property applies to', () => {
     const { api } = await openCustom(hiddenChoices())
     const dialog = await edit('Privilege')
     const choices = within(dialog).getByRole('group', { name: 'Choices' })
-    expect(within(choices).getByText("4 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
+    expect(within(choices).getByText("4 documents and folders hold Legal Advice, hidden, as this property doesn't apply to them.")).toBeTruthy()
     expect(within(choices).getByRole('button', { name: clearName('Litigation') })).toBeTruthy()
     await userEvent.click(within(choices).getByRole('button', { name: clearName('Legal Advice') }))
     const question = await screen.findByRole('alertdialog', { name: 'Clear Hidden Values' })
@@ -696,13 +696,23 @@ describe('Settings > Properties: the Classes a property applies to', () => {
   })
 
   it("offers no clear where nothing can be cleared, and says why, for the property and for a choice", async () => {
-    const kept = "They can't be cleared: each still gets its value from a folder above it, or passes it to something that shows it."
+    const kept = "They can't be cleared: each still gets its value from a folder above it, passes it to something that shows it, or is in the Trash."
     await openCustom(hiddenChoices([0, 0]))
     const dialog = await edit('Privilege')
     expect(within(dialog).getByText("6 documents and folders hold a value that's hidden, as this property doesn't apply to them.")).toBeTruthy()
-    expect(within(dialog).getByText("4 of them are hidden, on documents and folders this property doesn't apply to.")).toBeTruthy()
+    expect(within(dialog).getByText("4 documents and folders hold Legal Advice, hidden, as this property doesn't apply to them.")).toBeTruthy()
     expect(within(dialog).getAllByText(kept)).toHaveLength(3)
     expect(within(dialog).queryByRole('button', { name: /^Clear Hidden Values/ })).toBeNull()
+  })
+
+  it('says it of one alone, for the property and for a choice', async () => {
+    const page = hiddenChoices([0, 0])
+    Object.assign(page.custom[1]!, { heldByClass: { Correspondence: 1 }, choices: [propertiesChoice('None'), propertiesChoice('Legal Advice', 0, 1, 0)] })
+    await openCustom(page)
+    const dialog = await edit('Privilege')
+    expect(within(dialog).getByText("1 document or folder holds a value that's hidden, as this property doesn't apply to it.")).toBeTruthy()
+    expect(within(dialog).getByText("1 document or folder holds Legal Advice, hidden, as this property doesn't apply to it.")).toBeTruthy()
+    expect(within(dialog).getAllByText("It can't be cleared: it still gets its value from a folder above it, passes it to something that shows it, or is in the Trash.")).toHaveLength(2)
   })
 
   it('offers no clear while Applies To has unsaved changes', async () => {

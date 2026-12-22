@@ -2128,7 +2128,6 @@ export const adminEnUS = {
   'admin.settings.properties.property.pickAClass': 'Tick at least one Class.',
   'admin.settings.properties.property.clearHidden': 'Clear Hidden Values…',
   'admin.settings.properties.property.clearHiddenName': 'Clear Hidden Values of {choice}…',
-  'admin.settings.properties.property.hiddenKept': "They can't be cleared: each still gets its value from a folder above it, or passes it to something that shows it.",
   'admin.settings.properties.property.saveFirst': 'Save your changes to Applies To first.',
   'admin.settings.properties.property.clearHidden.title': 'Clear Hidden Values',
   'admin.settings.properties.property.clearHidden.confirm': 'Clear Values',
@@ -2511,13 +2510,18 @@ export const adminPlurals = {
     other: '{n} documents and folders of the Classes you unticked have a value. The values stay, hidden.',
   },
   'admin.settings.properties.property.hiddenHolders': {
-    one: "{n} of them is hidden, on a document or folder this property doesn't apply to.",
-    other: "{n} of them are hidden, on documents and folders this property doesn't apply to.",
+    one: "{n} document or folder holds {choice}, hidden, as this property doesn't apply to it.",
+    other: "{n} documents and folders hold {choice}, hidden, as this property doesn't apply to them.",
   },
-  // The property as a whole, where the line above stands after a choice's "In use"
+  // The property as a whole, where the line above is one choice's
   'admin.settings.properties.property.hiddenValues': {
     one: "{n} document or folder holds a value that's hidden, as this property doesn't apply to it.",
     other: "{n} documents and folders hold a value that's hidden, as this property doesn't apply to them.",
+  },
+  // Under either line, by its count, where none of them can be cleared
+  'admin.settings.properties.property.hiddenKept': {
+    one: "It can't be cleared: it still gets its value from a folder above it, passes it to something that shows it, or is in the Trash.",
+    other: "They can't be cleared: each still gets its value from a folder above it, passes it to something that shows it, or is in the Trash.",
   },
   'admin.settings.properties.property.clearHidden.body': {
     one: "This removes {label} from {n} document or folder it doesn't apply to. A value that something below still shows is left alone. It can't be undone.",

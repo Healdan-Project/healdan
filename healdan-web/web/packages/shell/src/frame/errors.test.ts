@@ -35,6 +35,11 @@ describe("messageFor with an app's own catalogue", () => {
 })
 
 describe('fieldErrors', () => {
+  it('says that a property is not for the Class', () => {
+    const refusal = new ApiError(422, 'validation', 'x', { code: 'validation', fields: [{ field: 'invoiceno', code: 'not-for-class', detail: 'x' }] })
+    expect(fieldErrors(refusal).get('invoiceno')).toBe("This property doesn't apply to the Class.")
+  })
+
   it("says a field's too-many in general words, which fit any route, never one screen's limit", () => {
     const refusal = new ApiError(422, 'validation', 'x', { code: 'validation', fields: [{ field: 'items', code: 'too-many' }] })
     expect(fieldErrors(refusal).get('items')).toBe("That's more than can be taken at once.")

@@ -255,14 +255,14 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
                           )}
                         </div>
                         {stored !== undefined && stored.hidden > 0 && (
-                            <HiddenHolders
-                              said={plural('admin.settings.properties.property.hiddenHolders', stored.hidden)}
-                              clearable={stored.hiddenClearable}
-                              choice={stored.name}
-                              unsaved={appliesChanged}
-                              onClear={() => setClearing({ choice: stored.name })}
-                            />
-                          )}
+                          <HiddenHolders
+                            count={stored.hidden}
+                            clearable={stored.hiddenClearable}
+                            choice={stored.name}
+                            unsaved={appliesChanged}
+                            onClear={() => setClearing({ choice: stored.name })}
+                          />
+                        )}
                       </Fragment>
                     )
                   })}
@@ -314,7 +314,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
               </p>
               {property !== undefined && hidden > 0 && (
                 <HiddenHolders
-                  said={plural('admin.settings.properties.property.hiddenValues', hidden)}
+                  count={hidden}
                   clearable={property.hiddenClearable}
                   unsaved={appliesChanged}
                   onClear={() => setClearing({})}
@@ -328,7 +328,7 @@ export function PropertyDialog({ property, classes, onClose, onRemove }: Propert
             {blocked.map((choice) => (
               <HiddenHolders
                 key={choice.name}
-                said={plural('admin.settings.properties.property.hiddenHolders', choice.hidden)}
+                count={choice.hidden}
                 clearable={choice.hiddenClearable}
                 choice={choice.name}
                 unsaved={appliesChanged}

@@ -119,6 +119,19 @@ describe('FieldsForm by Class', () => {
     expect(invoiceNo()).toBeTruthy()
   })
 
+  it('Follow Folder on the Class shows the fields of the Class the folder gives', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const own = { source: 'local' as const, overrides: { id: 7, name: 'Bills', kind: 'folder' as const } }
+    draw(onSubmit, false, [{ ...byClass('Letters')[0]!, ...own }, byClass('Letters')[1]!, field({ name: 'reply', label: 'Reply By', type: 'string', classes: ['Letters'] })], 'Invoice')
+    expect(invoiceNo()).toBeNull()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reply By' }), 'Friday')
+    await userEvent.click(screen.getByRole('button', { name: 'Follow Folder: Class' }))
+    expect(screen.queryByRole('textbox', { name: 'Reply By' })).toBeNull()
+    await userEvent.type(invoiceNo()!, 'INV-7')
+    await save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ docclass: null, invoiceno: 'INV-7' }))
+  })
+
   it("leaves a required field of another Class out of what Save waits for", async () => {
     const listed = [...byClass('Letters').slice(0, 1), field({ name: 'invoiceno', label: 'Invoice No', type: 'string', required: true, classes: ['Invoice'] }), field({ name: 'memo', label: 'Memo', type: 'string' })]
     draw(vi.fn(), true, listed)

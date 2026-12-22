@@ -86,6 +86,32 @@ describe('PropertiesForm', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  // The properties are read again whenever the person returns to the window, under the open form
+  it.each([
+    ['limited to another Class', (list: Field[]) => list.map((one) => (one.name === 'title' ? { ...one, classes: ['Invoice'] } : one)), 'not-for-class', "This property doesn't apply to the Class."],
+    ['removed', (list: Field[]) => list.filter((one) => one.name !== 'title'), 'unknown', "That isn't a property, or there's no such user, folder or document."],
+  ])('keeps the row of a property %s while the form was open, to say why Save was refused', async (_, change, code, said) => {
+    const refused = new ApiError(422, 'validation', 'No.', { status: 422, code: 'validation', detail: 'No.', fields: [{ field: 'title', code }] })
+    const api = fakeApiOf({ [patch]: refused })
+    const client = new QueryClient()
+    const signedOut = createSignedOut()
+    const form = (shown: Field[]) => (
+      <QueryClientProvider client={client}>
+        <ServicesProvider api={api} signedOut={signedOut}>
+          <PropertiesForm document={document} classWhenBlank="Letters" fields={shown} onClose={vi.fn()} />
+        </ServicesProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(form(fields))
+    await userEvent.type(screen.getByRole('textbox', { name: /Title/ }), ' B')
+    rerender(form(change(fields)))
+    expect((screen.getByRole('textbox', { name: /Title/ }) as HTMLInputElement).value).toBe('Plan B')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByText(said)).toBeTruthy())
+    expect(screen.getByRole('textbox', { name: /Title/ }).getAttribute('aria-invalid')).toBe('true')
+    expect(api.callsTo(patch).map((call) => call.body)).toEqual([{ values: { title: 'Plan B' } }])
+  })
+
   it('Save is off while its PATCH is on its way', async () => {
     let release: (value: unknown) => void = () => {}
     const held = new Promise((resolve) => (release = resolve))

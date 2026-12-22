@@ -661,6 +661,38 @@ describe('The values a folder sets', () => {
     await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: 'Evidence', exhibit: 'JS1' } }]))
   })
 
+  it('drops what was typed into a field that leaves on a Class change', async () => {
+    const { api, form } = await openClassed(classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' }))
+    const choose112 = (value: string) => userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), value)
+    const saveValues = within(form).getByRole('button', { name: 'Save Values' })
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Invoice No' }), '23')
+    await choose112('Evidence')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Exhibit' }), 'JS1')
+    await choose112('Correspondence')
+    // Back as the form opened, so there is nothing to save
+    expect((within(form).getByRole('textbox', { name: 'Invoice No' }) as HTMLInputElement).value).toBe('A-1')
+    expect(saveValues.hasAttribute('disabled')).toBe(true)
+    await choose112('Evidence')
+    expect((within(form).getByRole('textbox', { name: 'Exhibit' }) as HTMLInputElement).value).toBe('')
+    await userEvent.click(saveValues)
+    await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: 'Evidence', exhibit: null } }]))
+  })
+
+  it("says beside the field that the inherited Class hasn't the property", async () => {
+    const values = classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' })
+    const { ApiError } = await import('@healdan/api')
+    await openWorkspace({
+      'GET /v1/admin/folders/112/properties': values,
+      'PUT /v1/admin/folders/112/properties': new ApiError(422, 'validation', 'No.', { code: 'validation', fields: [{ field: 'invoiceno', code: 'not-for-class', detail: 'x' }] }),
+    })
+    await choose('Drafts')
+    const form = await within(panel()).findByRole('region', { name: 'Values It Sets' })
+    await userEvent.type(await within(form).findByRole('textbox', { name: 'Invoice No' }), '23')
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), '')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
+    expect(await within(form).findByText("This property doesn't apply to the Class.")).toBeTruthy()
+  })
+
   it("keeps sending the stored Class's values when the folder stops setting a Class, what it will inherit being unknown", async () => {
     const { api, form } = await openClassed(classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' }))
     await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), '')

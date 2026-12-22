@@ -8,7 +8,7 @@ import { useApi } from '@healdan/shell'
 import { Button, formatCount, Icon, PlainTable, StatusDot, TableBox, toast, VisuallyHidden } from '@healdan/ui'
 import { Confirm } from '../dialogs/Confirm'
 import { Refusal } from '../forms/Refusal'
-import { plural, t } from '../strings'
+import { t } from '../strings'
 import { appliesToText, hiddenCount } from './appliesTo'
 import { ClearHidden, HiddenHolders } from './ClearHidden'
 import { MoveButtons, useOrdering } from './order'
@@ -130,7 +130,7 @@ export function CustomList({ page }: { page: A['PropertiesPage'] }) {
         >
           <p>{t('admin.settings.properties.removeProperty.what')}</p>
           {refused && hiddenCount(target!) > 0 && (
-            <HiddenHolders said={plural('admin.settings.properties.property.hiddenValues', hiddenCount(target!))} clearable={target!.hiddenClearable} onClear={() => setClearing(true)} />
+            <HiddenHolders count={hiddenCount(target!)} clearable={target!.hiddenClearable} onClear={() => setClearing(true)} />
           )}
         </Confirm>
       )}

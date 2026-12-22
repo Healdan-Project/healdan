@@ -54,11 +54,11 @@ export interface ClearHiddenProps {
 }
 
 export interface HiddenHoldersProps {
-  /** How many hold a value hidden, in words */
-  said: string
+  /** How many documents and folders hold a value, or the choice, hidden */
+  count: number
   /** How many values a clear would delete now; with none there is no button, and it says why */
   clearable: number
-  /** The choice the button clears, which its name says */
+  /** The choice that is counted and that the button clears, which the line and its name say; none for every value */
   choice?: string
   /** Applies To has changes not saved, which a clear, acting on the stored Classes, would not heed */
   unsaved?: boolean
@@ -66,13 +66,17 @@ export interface HiddenHoldersProps {
 }
 
 /** The hidden values that block a removal, and Clear Hidden Values… where any of them can be cleared */
-export function HiddenHolders({ said, clearable, choice, unsaved = false, onClear }: HiddenHoldersProps) {
+export function HiddenHolders({ count, clearable, choice, unsaved = false, onClear }: HiddenHoldersProps) {
   const id = useId()
   return (
     <div className={styles.hidden}>
-      <p id={id}>{said}</p>
+      <p id={id}>
+        {choice === undefined
+          ? plural('admin.settings.properties.property.hiddenValues', count)
+          : plural('admin.settings.properties.property.hiddenHolders', count, { choice })}
+      </p>
       {clearable === 0 ? (
-        <p>{t('admin.settings.properties.property.hiddenKept')}</p>
+        <p>{plural('admin.settings.properties.property.hiddenKept', count)}</p>
       ) : (
         <>
           <Button
