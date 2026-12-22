@@ -128,7 +128,7 @@ record Filters(ListingQuery query, boolean foldersOnly, Set<String> facets, Stri
 		boolean descending = "desc".equals(order);
 		ListingQuery query = new ListingQuery(sorting, descending && propertySort == null, types, values(author, "author"),
 				values(docClass, "class"), clients, matters,
-				edited(edited, from, to, days == null ? clock : clock.withZone(days), days), 0, 0, null);
+				edited(edited, from, to, days == null ? clock : clock.withZone(days), days), 0, 0, null, null);
 
 		Set<String> counts = facets(facets);
 		if (foldersOnly && (!types.isEmpty() || query.filtered() || !counts.isEmpty()))

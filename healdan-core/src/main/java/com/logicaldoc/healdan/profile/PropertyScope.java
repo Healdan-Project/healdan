@@ -121,15 +121,16 @@ public class PropertyScope {
 	 * @param classes the Classes a property applies to, as {@link #classesOf} gives them; not null, as a property of
 	 *        every Class needs no condition
 	 * @param docClass the SQL expression of an object's stored Class
-	 * @param params gets what the condition binds, under names that start with {@code scope}; one condition a query
+	 * @param params gets what the condition binds
+	 * @param name the parameter the Classes are bound as, which no other condition of the query has
 	 * @return a condition, never null in SQL, that holds where the property applies
 	 */
-	public String condition(List<String> classes, String docClass, MapSqlParameterSource params) {
+	public String condition(List<String> classes, String docClass, MapSqlParameterSource params, String name) {
 		if (classes.isEmpty())
 			return "false";
-		params.addValue(BLANK_PARAM, BLANK).addValue("scopeclasses", classes);
-		return "case when %3$s then %2$s else %1$s in (:scopeclasses) end".formatted(docClass, covers(classes, null),
-				isBlank(docClass));
+		params.addValue(BLANK_PARAM, BLANK).addValue(name, classes);
+		return "case when %3$s then %2$s else %1$s in (:%4$s) end".formatted(docClass, covers(classes, null),
+				isBlank(docClass), name);
 	}
 
 	/**
