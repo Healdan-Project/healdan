@@ -9,6 +9,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -19,12 +22,14 @@ import org.springframework.stereotype.Component;
 
 import com.logicaldoc.core.document.IndexingStatus;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.profile.LocalValueDAO;
 import com.logicaldoc.healdan.util.CacheEvictor;
 
 /**
  * The documents' and folders' values of a list's word, by value, with JDBC on CE's data source, so it joins the
- * caller's transaction: how many hold one ({@link #held}), and a rename of every one ({@link #rename}). The Trash's
- * and removed items' rows are among them (spec section 7.7), and versions' ({@code ld_version_ext}) never are.
+ * caller's transaction: how many hold one ({@link #held}), a rename of every one ({@link #rename}), and a property's
+ * values where it doesn't apply ({@link #hiddenByWord}, {@link #clearHidden}). The Trash's and removed items' rows are
+ * among them (spec section 7.7), and versions' ({@code ld_version_ext}) never are.
  * <p>
  * A word of the Subclass list is a pair: rows of {@code docsubclass} whose object holds the Class too
  * ({@code docClass}). Any other list's word is its value alone.
@@ -34,8 +39,8 @@ class WordRows {
 
 	/** The holders' rows: a document's or a folder's */
 	private enum Table {
-		DOCUMENT("ld_document_ext", "ld_docid", "ld_document", "and o.ld_docref is null"),
-		FOLDER("ld_folder_ext", "ld_folderid", "ld_folder", "");
+		DOCUMENT("ld_document_ext", "ld_docid", "ld_document", "and o.ld_docref is null", LocalValueDAO.DOCUMENT),
+		FOLDER("ld_folder_ext", "ld_folderid", "ld_folder", "", LocalValueDAO.FOLDER);
 
 		final String ext;
 
@@ -46,11 +51,15 @@ class WordRows {
 		/** What a count leaves out: a shortcut holds its document's values */
 		final String counted;
 
-		Table(String ext, String id, String objects, String counted) {
+		/** Its rows' type in {@code hd_local_value} */
+		final String local;
+
+		Table(String ext, String id, String objects, String counted, char local) {
 			this.ext = ext;
 			this.id = id;
 			this.objects = objects;
 			this.counted = counted;
+			this.local = String.valueOf(local);
 		}
 
 		/** @return the condition on {@code e}, the holder's row, for the word */
@@ -312,15 +321,174 @@ class WordRows {
 						counts[2]++;
 				}
 			});
-			if (table == Table.DOCUMENT) {
-				evictor.evictDocuments(ids);
-				evictor.evictDocumentsAfterCompletion(ids);
-			} else {
-				evictor.evictFolders(ids);
-				evictor.evictFoldersAfterCompletion(ids);
-			}
+			evict(table, ids);
 		}
 		return new Renamed(counts[0], counts[1], counts[2]);
+	}
+
+	/**
+	 * What {@link #clearHidden} cleared
+	 *
+	 * @param documents documents not in the Trash
+	 * @param folders folders not in the Trash
+	 * @param inTrash documents and folders in the Trash or removed
+	 */
+	record Cleared(long documents, long folders, long inTrash) {
+
+		long total() {
+			return documents + folders + inTrash;
+		}
+	}
+
+	/** Every character {@code StringUtils.isBlank} takes for blank, all of them in Unicode's first plane */
+	private static final String BLANK = IntStream.rangeClosed(Character.MIN_VALUE, Character.MAX_VALUE)
+			.filter(Character::isWhitespace).mapToObj(Character::toString).collect(Collectors.joining());
+
+	/**
+	 * The holders of properties' values, shortcuts aside, the Trash's among them: {@code id}, {@code name} (the
+	 * property), {@code word} (its text), {@code deleted} and {@code docclass}, the object's Class.
+	 * <p>
+	 * {@code PropertyScope} says whether a property applies to a Class; this asks its question ({@code covers}) of every
+	 * row at once, in the same terms: a Class is the stored word exactly, never trimmed, and one that's missing or
+	 * {@code StringUtils.isBlank} is the Default Class ({@code :defaultClass}, which the caller reads now).
+	 */
+	private static String holders(Table table) {
+		return """
+				select e.%2$s as id, e.ld_name as name, e.ld_stringvalue as word, o.ld_deleted as deleted,
+				       case when btrim(coalesce(c.ld_stringvalue, ''), :blank) = '' then :defaultClass
+				            else c.ld_stringvalue end as docclass
+				  from %1$s e join %3$s o on o.ld_id = e.%2$s
+				  left join %1$s c on c.%2$s = e.%2$s and c.ld_name = '%4$s'
+				 where e.ld_name in (:attributes) and %5$s %6$s""".formatted(table.ext, table.id, table.objects,
+				HealdanConstants.ATTR_DOCCLASS, A_VALUE, table.counted);
+	}
+
+	/** @return the condition on {@link #holders}' row {@code h} that the property doesn't apply to its Class */
+	private static String hidden(List<String> classes) {
+		// No Class: every row, as SQL takes no empty list
+		return classes.isEmpty() ? "true" : "h.docclass not in (:classes)";
+	}
+
+	private static MapSqlParameterSource holdersParams(List<String> attributes, String defaultClass) {
+		return new MapSqlParameterSource("attributes", attributes).addValue("defaultClass", defaultClass)
+				.addValue("blank", BLANK);
+	}
+
+	/**
+	 * How many documents (shortcuts aside) and folders hold a value of each property, of any type, in the Trash or not,
+	 * by their Class, in one statement.
+	 *
+	 * @param attributes properties
+	 * @param defaultClass the Default Class now, which an object with a blank one has
+	 * @return for each property anything holds, each Class and its holders
+	 */
+	Map<String, Map<String, Long>> heldByClass(List<String> attributes, String defaultClass) {
+		Map<String, Map<String, Long>> counts = new HashMap<>();
+		if (attributes.isEmpty())
+			return counts;
+		jdbc.query("""
+				select h.name, h.docclass, count(*) from (
+				%s
+				union all
+				%s) h
+				 group by h.name, h.docclass
+				""".formatted(holders(Table.DOCUMENT), holders(Table.FOLDER)), holdersParams(attributes, defaultClass),
+				rs -> {
+					counts.computeIfAbsent(rs.getString(1), name -> new TreeMap<>()).put(rs.getString(2), rs.getLong(3));
+				});
+		return counts;
+	}
+
+	/**
+	 * How many documents (shortcuts aside) and folders hold each of a List's choices where the property doesn't apply to
+	 * their Class, in the Trash or not, in one statement.
+	 *
+	 * @param attribute the List property
+	 * @param classes the Classes it applies to, empty for No Class; null for every Class
+	 * @param defaultClass the Default Class now
+	 * @return each choice so held and its holders
+	 */
+	Map<String, Long> hiddenByWord(String attribute, List<String> classes, String defaultClass) {
+		Map<String, Long> counts = new HashMap<>();
+		if (classes == null)
+			return counts;
+		jdbc.query("""
+				select h.word, count(*) from (
+				%s
+				union all
+				%s) h
+				 where %s
+				 group by h.word
+				""".formatted(holders(Table.DOCUMENT), holders(Table.FOLDER), hidden(classes)),
+				holdersParams(List.of(attribute), defaultClass).addValue("classes", classes), rs -> {
+					counts.put(rs.getString(1), rs.getLong(2));
+				});
+		return counts;
+	}
+
+	/**
+	 * Deletes a property's values from every document (shortcuts aside) and folder whose Class it doesn't apply to, the
+	 * Trash's too, with their local marks, in the caller's transaction. Versions keep theirs. The documents not in the
+	 * Trash are marked to be indexed again and the rows evicted, as {@link #rename} does.
+	 *
+	 * @param attribute the property
+	 * @param word only the values that are this choice; null for every value
+	 * @param classes the Classes it applies to, empty for No Class; null for every Class, which hides nothing
+	 * @param defaultClass the Default Class now
+	 * @return what it cleared
+	 */
+	Cleared clearHidden(String attribute, String word, List<String> classes, String defaultClass) {
+		if (classes == null)
+			return new Cleared(0, 0, 0);
+		MapSqlParameterSource params = holdersParams(List.of(attribute), defaultClass).addValue("classes", classes)
+				.addValue("attribute", attribute).addValue("word", word)
+				.addValue("toIndex", IndexingStatus.TO_INDEX.ordinal())
+				.addValue("indexed", IndexingStatus.INDEXED.ordinal());
+		String condition = hidden(classes) + (word == null ? "" : " and h.word = :word");
+		// Before the values go, as they say which documents
+		jdbc.update("""
+				update ld_document o set ld_indexed = :toIndex
+				 where o.ld_indexed = :indexed and o.ld_deleted = 0 and o.ld_id in (
+				select h.id from (
+				%s) h
+				 where %s)
+				""".formatted(holders(Table.DOCUMENT), condition), params);
+
+		long[] counts = new long[3];
+		for (Table table : Table.values()) {
+			List<Long> ids = new ArrayList<>();
+			params.addValue("objectType", table.local);
+			jdbc.query("""
+					with hidden as (
+					select h.id, h.deleted from (
+					%s) h
+					 where %s),
+					marks as (
+					  delete from hd_local_value l using hidden
+					   where l.hd_objecttype = :objectType and l.hd_objectid = hidden.id and l.hd_attribute = :attribute)
+					delete from %s v using hidden where v.%s = hidden.id and v.ld_name = :attribute
+					returning hidden.id, hidden.deleted
+					""".formatted(holders(table), condition, table.ext, table.id), params, rs -> {
+				ids.add(rs.getLong(1));
+				if (rs.getInt(2) == 0)
+					counts[table == Table.DOCUMENT ? 0 : 1]++;
+				else
+					counts[2]++;
+			});
+			evict(table, ids);
+		}
+		return new Cleared(counts[0], counts[1], counts[2]);
+	}
+
+	/** Evicts the changed objects from Hibernate's cache, now and when the transaction ends */
+	private void evict(Table table, List<Long> ids) {
+		if (table == Table.DOCUMENT) {
+			evictor.evictDocuments(ids);
+			evictor.evictDocumentsAfterCompletion(ids);
+		} else {
+			evictor.evictFolders(ids);
+			evictor.evictFoldersAfterCompletion(ids);
+		}
 	}
 
 	private static MapSqlParameterSource params(String attribute, String word, String docClass) {

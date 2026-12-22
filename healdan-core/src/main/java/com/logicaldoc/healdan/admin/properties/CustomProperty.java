@@ -4,6 +4,7 @@
 package com.logicaldoc.healdan.admin.properties;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A property the firm added to the profile, as Settings &gt; Properties shows it.
@@ -17,12 +18,15 @@ import java.util.List;
  * @param held true if a document or folder holds a value of it, of any type, in the Trash or not, so it can't be
  *        removed ({@link InUse})
  * @param classes the Classes it applies to, none for No Class; null for every Class
+ * @param heldByClass how many documents (shortcuts aside) and folders hold a value of it, in the Trash or not, by
+ *        their Class, a blank one counting as the Default Class; a Class with none isn't in it
  */
 public record CustomProperty(String name, String label, PropertyKind kind, List<String> choices,
-		long documentsWithValue, boolean held, List<String> classes) {
+		long documentsWithValue, boolean held, List<String> classes, Map<String, Long> heldByClass) {
 
 	public CustomProperty {
 		choices = List.copyOf(choices);
 		classes = classes == null ? null : List.copyOf(classes);
+		heldByClass = Map.copyOf(heldByClass);
 	}
 }
