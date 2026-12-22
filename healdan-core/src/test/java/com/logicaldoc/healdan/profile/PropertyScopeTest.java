@@ -280,6 +280,21 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		assertEquals(List.of(), scope.columnsFor("Invoice"));
 	}
 
+	/** One LogicalDOC's editor marked hidden is in no form, and no list */
+	@Test
+	public void testAHiddenAttributeIsNoColumn() throws Exception {
+		Template template = ProfileSchema.get().template();
+		Attribute attribute = new Attribute();
+		attribute.setType(Attribute.Type.STRING);
+		attribute.setLabel("Secret");
+		attribute.setHidden(true);
+		attribute.setPosition(1000);
+		template.setAttribute("secret", attribute);
+		TemplateDAO.get().store(template);
+
+		assertEquals(List.of(), scope.columnsFor("Invoice"));
+	}
+
 	@Test
 	public void testANoClassPropertyIsNoColumn() throws Exception {
 		String fee = property("Fee", PropertyKind.NUMBER, null);

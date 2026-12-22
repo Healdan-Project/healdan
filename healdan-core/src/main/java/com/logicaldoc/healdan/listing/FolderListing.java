@@ -656,8 +656,7 @@ public class FolderListing {
 			String docClass = select.join(CLASS, HealdanConstants.ATTR_DOCCLASS) + ".ld_stringvalue";
 			select.join(PROPERTY, property.name(), PropertyScope.get().condition(classes, docClass, select.params));
 		}
-		// By the template's type; the rows show each value by its stored type. They agree, as a property's kind
-		// never changes.
+		// By the template's type, as the rows show each value: the type stored with one can be another
 		return List.of(switch (property.type()) {
 		case STRING -> text(PROPERTY);
 		case INTEGER, BOOLEAN -> PROPERTY + ".ld_intvalue";

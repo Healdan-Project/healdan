@@ -177,8 +177,8 @@ public class PropertyScope {
 	/**
 	 * @param docClass a Class's word; blank means the Default Class
 	 * @return the columns a list of that Class can show for its properties, in the profile's order: each custom
-	 *         property of a kind Healdan offers ({@link PropertyKind}) that applies to the Class and whose name a
-	 *         column id can carry
+	 *         property of a kind Healdan offers ({@link PropertyKind}) that applies to the Class, that LogicalDOC's
+	 *         editor didn't mark hidden, as {@link ProfileView} shows none, and whose name a column id can carry
 	 */
 	public List<PropertyColumn> columnsFor(String docClass) {
 		return columnsForEach(Collections.singletonList(docClass)).get(docClass);
@@ -193,8 +193,8 @@ public class PropertyScope {
 	public Map<String, List<PropertyColumn>> columnsForEach(Collection<String> docClasses) {
 		Map<String, List<String>> limited = all();
 		List<PropertyColumn> offered = schema.template().getTemplateAttributes().entrySet().stream()
-				.filter(e -> !schema.isBuiltIn(e.getKey()) && COLUMN_NAME.matcher(e.getKey()).matches()
-						&& PropertyKind.of(e.getValue()) != null)
+				.filter(e -> !schema.isBuiltIn(e.getKey()) && !e.getValue().isHidden()
+						&& COLUMN_NAME.matcher(e.getKey()).matches() && PropertyKind.of(e.getValue()) != null)
 				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
 						.thenComparing(Map.Entry::getKey))
 				.map(e -> column(e.getKey(), e.getValue())).toList();

@@ -225,7 +225,7 @@ The admin's `FolderProperty` gains `classes` and follows the same two rules.
 - **The rows.** On `GET /v1/folders/{id}/children` only, a document's `DocumentView` gains `properties`: a map from
   internal name to value, holding the custom properties that apply to that document's own Class and have a value.
   Hidden values are never in it. A search folder's rows, which the same route answers, carry none. The values are read
-  in bulk per page beside `DocumentExtras`' own, not one query a row, each by its attribute's stored type (a Number
+  in bulk per page beside `DocumentExtras`' own, not one query a row, each by the type the profile gives its attribute, never the row's own (a Number
   made in the old editor can be an integer). A value is JSON of its kind: text and a List's word as a string, a number, a boolean, a date as the API writes
   dates, a person as the API names a person elsewhere in a row.
 - **Sorting.** The children route's `sort` takes a `p.` id. For a property the folder offers, the order is by the value

@@ -227,4 +227,5 @@ folder will show them. Each change is made at once, with no **Save**.
   person's own changes for the old name stay in their browser under it, so they start from the firm's layout again.
 - **Widths aren't set here.** Each person sizes their own columns, and the usual columns themselves stay as they are.
 - **A few old properties can't be columns:** those whose own name in Healdan, which **Edit…** shows, has a capital, an
-  underscore or anything else but small letters and digits, as LogicalDOC's old editor could make.
+  underscore or anything else but small letters and digits, as LogicalDOC's old editor could make, and those that editor
+  marked hidden, which no form or list shows.

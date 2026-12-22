@@ -596,7 +596,8 @@ internal name (`^p\.[a-z0-9]+$`). One whose property is gone, or no longer appli
 custom properties that apply to the folder's Class, in the profile's order, whether or not the Class has list columns
 of its own, and `[]` where there are none, in a Store and in a search folder. `type` is `string` (a List's too),
 `integer`, `decimal`, `date`, `boolean` or `user`. A property whose internal name isn't small letters and digits alone,
-as LogicalDOC's editor could once make, isn't among them.
+as LogicalDOC's editor could once make, isn't among them, and nor is one that editor marked hidden, whose values no
+document's `properties` have either.
 
 ```json
 "propertyColumns": [

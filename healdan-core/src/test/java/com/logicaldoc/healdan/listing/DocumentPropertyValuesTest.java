@@ -63,7 +63,7 @@ public class DocumentPropertyValuesTest extends AbstractRulesTestCase {
 	@Test
 	public void testANumberKeptAsAnInteger() throws Exception {
 		// Only LogicalDOC's own editor made one
-		attribute("copies", Attribute.Type.INTEGER);
+		attribute("copies", Attribute.Type.INTEGER, false);
 		value(doc.getId(), "copies", Attribute.Type.INTEGER, "ld_intvalue", 12L);
 		assertEquals(Map.of("copies", 12L), values());
 
@@ -143,6 +143,32 @@ public class DocumentPropertyValuesTest extends AbstractRulesTestCase {
 				DocumentPropertyValues.get().of(List.of(invoice)).get(invoice));
 	}
 
+	/** One LogicalDOC's editor marked hidden is in no form, and no list */
+	@Test
+	public void testAHiddenAttributeIsLeftOut() throws Exception {
+		attribute("secret", Attribute.Type.STRING, true);
+		value(doc.getId(), "secret", Attribute.Type.STRING, "ld_stringvalue", "Not shown");
+		assertEquals(Map.of(), values());
+
+		String name = property("Reference", PropertyKind.TEXT, null);
+		value(doc.getId(), name, Attribute.Type.STRING, "ld_stringvalue", "Ref 7");
+		assertEquals(Map.of(name, "Ref 7"), values());
+	}
+
+	/** LogicalDOC makes a value it clears a yes or no, and a folder's value passed down later leaves it so */
+	@Test
+	public void testAValueIsReadByItsPropertysType() throws Exception {
+		String amount = property("Amount", PropertyKind.NUMBER, null);
+		String reference = property("Reference", PropertyKind.TEXT, null);
+		String approver = property("Approver", PropertyKind.PERSON, null);
+		value(doc.getId(), amount, Attribute.Type.BOOLEAN, "ld_doublevalue", 1250.5);
+		value(doc.getId(), reference, Attribute.Type.BOOLEAN, "ld_stringvalue", "Ref 7");
+		person(approver);
+		jdbc.update("update ld_document_ext set ld_type = ? where ld_docid = ? and ld_name = ?",
+				Attribute.Type.BOOLEAN.ordinal(), doc.getId(), approver);
+		assertEquals(Map.of(amount, 1250.5, reference, "Ref 7", approver, new Author("ann", "Ann Smith")), values());
+	}
+
 	@Test
 	public void testABlankClassCountsAsTheDefault() throws Exception {
 		String name = property("Invoice No", PropertyKind.TEXT, null);
@@ -219,11 +245,12 @@ public class DocumentPropertyValuesTest extends AbstractRulesTestCase {
 	}
 
 	/** Adds an attribute to the profile as LogicalDOC's own editor could */
-	private void attribute(String name, Attribute.Type type) throws Exception {
+	private void attribute(String name, Attribute.Type type, boolean hidden) throws Exception {
 		Template template = ProfileSchema.get().template();
 		Attribute attribute = new Attribute();
 		attribute.setType(type);
 		attribute.setLabel(name);
+		attribute.setHidden(hidden);
 		attribute.setPosition(1000);
 		template.setAttribute(name, attribute);
 		TemplateDAO.get().store(template);

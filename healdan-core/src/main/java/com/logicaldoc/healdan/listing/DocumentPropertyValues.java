@@ -26,6 +26,7 @@ import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.listing.DocumentAuthors.Author;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.ProfileView;
 import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.util.spring.Context;
 
@@ -34,7 +35,8 @@ import com.logicaldoc.util.spring.Context;
  * built-in ones, so a folder's list shows them without a query per row (the properties-by-Class design, section 5.5).
  * <p>
  * A value whose property doesn't apply to its document's own Class ({@link PropertyScope}) is hidden, and is never
- * among them. {@link FolderListing}'s sort by a property orders by the same values.
+ * among them, nor is one of a property LogicalDOC's editor marked hidden. {@link FolderListing}'s sort by a property
+ * orders by the same values.
  */
 @Component
 public class DocumentPropertyValues {
@@ -75,26 +77,28 @@ public class DocumentPropertyValues {
 	public Map<Long, Map<String, Object>> of(Collection<Long> docIds) {
 		if (docIds.isEmpty())
 			return Map.of();
-		List<String> names = schema.template().getAttributeNames().stream().filter(name -> !schema.isBuiltIn(name))
-				.toList();
-		if (names.isEmpty())
+		Map<String, Attribute.Type> types = new HashMap<>();
+		schema.template().getTemplateAttributes().forEach((name, attribute) -> {
+			if (!schema.isBuiltIn(name) && !attribute.isHidden())
+				types.put(name, attribute.getType());
+		});
+		if (types.isEmpty())
 			return Map.of();
 
 		List<Stored> found = new ArrayList<>();
 		List<Long> ids = new ArrayList<>(docIds);
 		for (int from = 0; from < ids.size(); from += BATCH) {
 			MapSqlParameterSource params = new MapSqlParameterSource()
-					.addValue("ids", ids.subList(from, Math.min(from + BATCH, ids.size()))).addValue("names", names)
-					.addValue("docclass", HealdanConstants.ATTR_DOCCLASS)
-					.addValue("person", Attribute.Type.USER.ordinal());
+					.addValue("ids", ids.subList(from, Math.min(from + BATCH, ids.size())))
+					.addValue("names", types.keySet()).addValue("docclass", HealdanConstants.ATTR_DOCCLASS);
 			jdbc.query("""
-					select x.ld_docid, x.ld_name, c.ld_stringvalue as docclass, x.ld_type, x.ld_stringvalue, x.ld_intvalue,
+					select x.ld_docid, x.ld_name, c.ld_stringvalue as docclass, x.ld_stringvalue, x.ld_intvalue,
 					       x.ld_doublevalue, x.ld_datevalue, u.ld_username, u.ld_firstname, u.ld_name as lastname
 					 from ld_document_ext x
 					 left join ld_document_ext c on c.ld_docid = x.ld_docid and c.ld_name = :docclass
-					 left join ld_user u on x.ld_type = :person and u.ld_id = x.ld_intvalue and u.ld_deleted = 0
+					 left join ld_user u on u.ld_id = x.ld_intvalue and u.ld_deleted = 0
 					 where x.ld_name in (:names) and x.ld_docid in (:ids)""", params, rs -> {
-				Object value = value(rs);
+				Object value = value(rs, types.get(rs.getString(2)));
 				if (value != null)
 					found.add(new Stored(rs.getLong(1), rs.getString(2), rs.getString(3), value));
 			});
@@ -120,11 +124,13 @@ public class DocumentPropertyValues {
 	}
 
 	/**
-	 * @return the row's value, from the column of its type, or null for none; a section, a folder and a document, which
+	 * @param type the type the profile gives the property, as {@link ProfileView} reads it: the row's own can be another,
+	 *        as LogicalDOC makes a value it clears a yes or no, and a folder's value passed down later leaves it so
+	 * @return the row's value, from the column of the type, or null for none; a section, a folder and a document, which
 	 *         no property of Healdan's holds, have none
 	 */
-	private static Object value(ResultSet rs) throws SQLException {
-		return switch (Attribute.Type.values()[rs.getInt("ld_type")]) {
+	private static Object value(ResultSet rs, Attribute.Type type) throws SQLException {
+		return switch (type) {
 		case STRING -> StringUtils.defaultIfBlank(rs.getString("ld_stringvalue"), null);
 		case INTEGER -> integer(rs);
 		case DOUBLE -> {
