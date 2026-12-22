@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Healdan.Helper.Core.Api;
 using Healdan.Helper.Core.Forms;
@@ -38,6 +39,53 @@ public sealed class PropertiesFormTests
         {
             CultureInfo.CurrentCulture = was;
         }
+    });
+
+    private const string ClassForm = """
+        {"items":[
+          {"name":"docclass","label":"Class","type":"string","required":false,"editable":true,"value":"Letters","source":null,"inheritedFrom":null,"classes":null,
+           "options":[{"value":"Invoice","label":"Invoice","class":null},{"value":"Letters","label":"Letters","class":null}]},
+          {"name":"invoiceno","label":"Invoice No","type":"string","required":false,"editable":true,"value":null,"source":null,"inheritedFrom":null,"classes":["Invoice"],"options":null}
+        ],"offset":0,"limit":10,"total":2,"classWhenBlank":"Invoice"}
+        """;
+
+    [MacFact]
+    public void TheRowsFollowTheClass() => Headless.Run(() =>
+    {
+        var model = new FormModel(JsonDocument.Parse(ClassForm).RootElement.Clone());
+        var form = new PropertiesForm(model, new HealdanApi(new Uri("https://healdan.test")));
+        var window = new Window { Content = form.View };
+        window.Show();
+        bool Shows() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Invoice No" && t.IsEffectivelyVisible);
+        Assert.False(Shows());
+
+        var list = window.GetVisualDescendants().OfType<ComboBox>().Single();
+        list.SelectedItem = list.Items.Cast<object>().Single(i => i.ToString()!.Contains("Invoice"));
+        window.UpdateLayout();
+        Assert.True(Shows());
+
+        model.SetText("docclass", "Letters");
+        window.UpdateLayout();
+        Assert.False(Shows());
+
+        model.SetText("docclass", null); // blank: the page's classWhenBlank
+        window.UpdateLayout();
+        Assert.True(Shows());
+
+        // What's typed goes when the field leaves: its box is empty when it's back.
+        TextBox Box() => window.GetVisualDescendants().OfType<TextBox>().Single(b => b.IsEffectivelyVisible);
+        Box().Text = "INV-1";
+        Dispatcher.UIThread.RunJobs(); // TextChanged is posted
+        Assert.Equal("INV-1", model.Field("invoiceno")!.Text);
+        model.SetText("docclass", "Letters");
+        Dispatcher.UIThread.RunJobs();
+        model.SetText("docclass", "Invoice");
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", Box().Text ?? "");
+        Assert.False(model.Values().ContainsKey("invoiceno"));
+        window.Close();
+        return true;
     });
 
     [MacFact]
