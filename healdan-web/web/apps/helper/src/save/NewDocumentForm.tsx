@@ -6,12 +6,14 @@ import type { components } from '@healdan/api'
 import {
   changedValues,
   choicesOf,
+  classDraftOf,
   clientLine,
   ErrorPanel,
   isEditable,
   notNumbers,
   PropertyControl,
   propertyDraft,
+  shownFields,
   textOf,
   withUntickedAsNo,
   type useFolderForm,
@@ -48,6 +50,24 @@ export function editsOf(original: Field[]): Map<string, string> {
  */
 export function carriedEdits(fields: Field[], edits: Edits): Map<string, string> {
   return new Map(fields.filter((field) => isEditable(field) && edits.has(field.name) && edits.get(field.name) !== propertyDraft(field)).map((field) => [field.name, edits.get(field.name)!]))
+}
+
+/** The fields another folder's, or another Class's, form shows with these edits */
+export function shownWith(fields: Field[], edits: Edits, classWhenBlank: string): Field[] {
+  return shownFields(fields, classDraftOf(fields, (field) => draftOf(edits, field)), classWhenBlank)
+}
+
+/** `edits` without those of the fields the form doesn't show for its Class, which are neither drawn nor sent */
+export function shownEdits(fields: Field[], edits: Edits, classWhenBlank: string): Map<string, string> {
+  const shown = new Set(shownWith(fields, edits, classWhenBlank).map((field) => field.name))
+  const hidden = new Set(fields.filter((field) => !shown.has(field.name)).map((field) => field.name))
+  return new Map([...edits].filter(([name]) => !hidden.has(name)))
+}
+
+/** The rest of `edits`: those of the fields the form doesn't show for its Class */
+export function hiddenEdits(fields: Field[], edits: Edits, classWhenBlank: string): Map<string, string> {
+  const shown = shownEdits(fields, edits, classWhenBlank)
+  return new Map([...edits].filter(([name]) => !shown.has(name)))
 }
 
 /** The properties a save sends: what differs from the folder's own values, and No for a required yes-or-no left unticked */
@@ -92,6 +112,8 @@ export interface NewDocumentFormProps {
   target: S['FolderView'] | null
   /** The target's form, as useFolderForm asks it */
   form: ReturnType<typeof useFolderForm>
+  /** The Class a new document there has while the Class field is blank */
+  classWhenBlank: string
   edits: Edits
   onEdit: (name: string, draft: string) => void
   /** What Save marked, by property name */
@@ -107,7 +129,7 @@ export interface NewDocumentFormProps {
  * read-only) and File Format, the formats the office app offered (the helper's Save page spec, section 6.2). The name is
  * ready to type over as the window opens.
  */
-export function NewDocumentForm({ headingId, name, onName, app, formats, format, onFormat, target, form, edits, onEdit, problems, people, onPerson }: NewDocumentFormProps) {
+export function NewDocumentForm({ headingId, name, onName, app, formats, format, onFormat, target, form, classWhenBlank, edits, onEdit, problems, people, onPerson }: NewDocumentFormProps) {
   const nameBox = useRef<HTMLInputElement>(null)
   useEffect(() => {
     nameBox.current?.focus()
@@ -116,7 +138,7 @@ export function NewDocumentForm({ headingId, name, onName, app, formats, format,
 
   const fields = target ? form.data?.items : undefined
   const matter = target?.matter
-  const docClass = fields?.find((field) => field.name === 'docclass')
+  const docClass = classDraftOf(fields ?? [], (field) => draftOf(edits, field))
 
   function readOnly(field: Field, text: string) {
     return (
@@ -142,7 +164,7 @@ export function NewDocumentForm({ headingId, name, onName, app, formats, format,
         draft={draft}
         error={problems.get(field.name)}
         onChange={(value) => onEdit(field.name, value)}
-        choices={choicesOf(field, docClass ? draftOf(edits, docClass) : '')}
+        choices={choicesOf(field, docClass)}
         personName={people.get(draft)}
         onPerson={(person) => {
           if (person) onPerson(person)
@@ -158,7 +180,7 @@ export function NewDocumentForm({ headingId, name, onName, app, formats, format,
         <TextField label={t('helper.form.name')} required value={name} onChange={onName} inputRef={nameBox} />
         {target && form.isError && <ErrorPanel error={form.error} onRetry={() => void form.refetch()} />}
         {target && form.isPending && <p className={styles.saveNote}>{t('common.loading')}</p>}
-        {fields?.map(control)}
+        {fields && shownWith(fields, edits, classWhenBlank).map(control)}
         {formats.length > 0 ? (
           <SelectField label={t('helper.form.format')} value={format ?? ''} onChange={onFormat} options={formats.map((one) => ({ value: one, label: formatLabel(one) }))} />
         ) : (

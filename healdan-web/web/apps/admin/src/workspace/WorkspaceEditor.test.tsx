@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Healdan Project
 // SPDX-License-Identifier: LGPL-3.0-only
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { adminComponents } from '@healdan/api'
@@ -563,17 +563,17 @@ describe('The values a folder sets', () => {
   })
 
   it("sends back the server's own value of each field left alone, a day, a folder, a document and a person as they came", async () => {
-    const local = { source: 'local' as const, inheritedFrom: null, options: null }
+    const local = { source: 'local' as const, inheritedFrom: null, options: null, classes: null }
     const values: A['FolderProperties'] = {
       folderId: 112,
       properties: [
-        { name: 'docclass', label: 'Class', type: 'string', value: 'Evidence', source: 'local', inheritedFrom: null, options: classOptions },
+        { name: 'docclass', label: 'Class', type: 'string', value: 'Evidence', source: 'local', inheritedFrom: null, options: classOptions, classes: null },
         // Midnight in Rome on 5 March, which is the 4th in UTC
         { name: 'filed', label: 'Filed', type: 'date', value: '2026-03-04T23:00:00Z', ...local },
         { name: 'related', label: 'Related Folder', type: 'folder', value: 115, ...local },
         { name: 'source', label: 'Source Document', type: 'document', value: 10388, ...local },
         { name: 'reviewer', label: 'Reviewer', type: 'user', value: { id: tom.id, name: tom.name }, ...local },
-        { name: 'confidential', label: 'Confidential', type: 'boolean', value: true, source: 'inherited', inheritedFrom: { id: 110, name: LABEL }, options: null },
+        { name: 'confidential', label: 'Confidential', type: 'boolean', value: true, source: 'inherited', inheritedFrom: { id: 110, name: LABEL }, options: null, classes: null },
       ],
     }
     const { api } = await openWorkspace({
@@ -592,7 +592,7 @@ describe('The values a folder sets', () => {
   })
 
   it('sends a folder or a document typed in as its id, saying first when it isn’t a whole number', async () => {
-    const local = { value: null, source: null, inheritedFrom: null, options: null }
+    const local = { value: null, source: null, inheritedFrom: null, options: null, classes: null }
     const values: A['FolderProperties'] = {
       folderId: 112,
       properties: [
@@ -616,6 +616,102 @@ describe('The values a folder sets', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
     await waitFor(() => expect(api.callsTo('PUT /v1/admin/folders/112/properties')).toHaveLength(1))
     expect(api.callsTo('PUT /v1/admin/folders/112/properties')[0]!.body).toEqual({ values: { related: 115, source: 10388 } })
+  })
+
+  /** A Class, and two properties of chosen Classes: Invoice No of Correspondence's, Exhibit of Evidence's */
+  function classed(docclass: Partial<A['FolderProperty']>, invoiceno: Partial<A['FolderProperty']> = {}): A['FolderProperties'] {
+    const none = { value: null, source: null, inheritedFrom: null, options: null }
+    return {
+      folderId: 112,
+      properties: [
+        { name: 'docclass', label: 'Class', type: 'string', ...none, options: classOptions, classes: null, ...docclass },
+        { name: 'invoiceno', label: 'Invoice No', type: 'string', ...none, classes: ['Correspondence'], ...invoiceno },
+        { name: 'exhibit', label: 'Exhibit', type: 'string', ...none, classes: ['Evidence'] },
+      ],
+    }
+  }
+
+  async function openClassed(values: A['FolderProperties']) {
+    const rendered = await openWorkspace({
+      'GET /v1/admin/folders/112/properties': values,
+      'PUT /v1/admin/folders/112/properties': values,
+    })
+    await choose('Drafts')
+    const form = await within(panel()).findByRole('region', { name: 'Values It Sets' })
+    await within(form).findByRole('combobox', { name: 'Class' })
+    return { ...rendered, form }
+  }
+
+  const sentTo112 = (api: FakeApi) => api.callsTo('PUT /v1/admin/folders/112/properties').map((call) => call.body)
+
+  it("shows only the properties of the folder's Class", async () => {
+    const { form } = await openClassed(classed({ value: 'Correspondence', source: 'inherited', inheritedFrom: { id: 110, name: LABEL } }))
+    expect(within(form).getByRole('textbox', { name: 'Invoice No' })).toBeTruthy()
+    expect(within(form).queryByRole('textbox', { name: 'Exhibit' })).toBeNull()
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), 'Evidence')
+    expect(within(form).getByRole('textbox', { name: 'Exhibit' })).toBeTruthy()
+    expect(within(form).queryByRole('textbox', { name: 'Invoice No' })).toBeNull()
+  })
+
+  it('leaves the others out of the save', async () => {
+    const { api, form } = await openClassed(classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' }))
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), 'Evidence')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Exhibit' }), 'JS1')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
+    await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: 'Evidence', exhibit: 'JS1' } }]))
+  })
+
+  it('drops what was typed into a field that leaves on a Class change', async () => {
+    const { api, form } = await openClassed(classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' }))
+    const choose112 = (value: string) => userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), value)
+    const saveValues = within(form).getByRole('button', { name: 'Save Values' })
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Invoice No' }), '23')
+    await choose112('Evidence')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Exhibit' }), 'JS1')
+    await choose112('Correspondence')
+    // Back as the form opened, so there is nothing to save
+    expect((within(form).getByRole('textbox', { name: 'Invoice No' }) as HTMLInputElement).value).toBe('A-1')
+    expect(saveValues.hasAttribute('disabled')).toBe(true)
+    await choose112('Evidence')
+    expect((within(form).getByRole('textbox', { name: 'Exhibit' }) as HTMLInputElement).value).toBe('')
+    await userEvent.click(saveValues)
+    await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: 'Evidence', exhibit: null } }]))
+  })
+
+  it('takes a value that comes to apply while a change is unsaved from the latest read, and sends it back', async () => {
+    const inherited = { value: 'Evidence', source: 'inherited' as const, inheritedFrom: { id: 110, name: LABEL } }
+    const { api, form, queryClient } = await openClassed(classed(inherited))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Exhibit' }), 'JS1')
+    expect(within(form).queryByRole('textbox', { name: 'Invoice No' })).toBeNull()
+    // Someone ticks Evidence for Invoice No, and the folder, which kept a value, is read again
+    act(() => queryClient.setQueryData(workspaceKeys.properties(112), classed(inherited, { value: 'INV-0042', source: 'local', classes: ['Evidence'] })))
+    expect(((await within(form).findByRole('textbox', { name: 'Invoice No' })) as HTMLInputElement).value).toBe('INV-0042')
+    expect((within(form).getByRole('textbox', { name: 'Exhibit' }) as HTMLInputElement).value).toBe('JS1')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
+    await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: null, invoiceno: 'INV-0042', exhibit: 'JS1' } }]))
+  })
+
+  it("says beside the field that the inherited Class hasn't the property", async () => {
+    const values = classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' })
+    const { ApiError } = await import('@healdan/api')
+    await openWorkspace({
+      'GET /v1/admin/folders/112/properties': values,
+      'PUT /v1/admin/folders/112/properties': new ApiError(422, 'validation', 'No.', { code: 'validation', fields: [{ field: 'invoiceno', code: 'not-for-class', detail: 'x' }] }),
+    })
+    await choose('Drafts')
+    const form = await within(panel()).findByRole('region', { name: 'Values It Sets' })
+    await userEvent.type(await within(form).findByRole('textbox', { name: 'Invoice No' }), '23')
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), '')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
+    expect(await within(form).findByText("This property doesn't apply to the Class.")).toBeTruthy()
+  })
+
+  it("keeps sending the stored Class's values when the folder stops setting a Class, what it will inherit being unknown", async () => {
+    const { api, form } = await openClassed(classed({ value: 'Correspondence', source: 'local' }, { value: 'A-1', source: 'local' }))
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Class' }), '')
+    expect(within(form).getByRole('textbox', { name: 'Invoice No' })).toBeTruthy()
+    await userEvent.click(within(form).getByRole('button', { name: 'Save Values' }))
+    await waitFor(() => expect(sentTo112(api)).toEqual([{ values: { docclass: null, invoiceno: 'A-1' } }]))
   })
 
   it('says a value comes from a folder above', async () => {

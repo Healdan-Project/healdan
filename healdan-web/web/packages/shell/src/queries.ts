@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { apiPath, type Api, type components } from '@healdan/api'
 import type { PageOf } from './pages'
+import type { FieldsPage } from './properties/propertyValues'
 import { ASK_ON_RETURN } from './queryClient'
 import { useApi } from './services'
 
@@ -123,7 +124,7 @@ export function useProperties(docNumber: number) {
   const api = useApi()
   return useQuery({
     queryKey: shellKeys.properties(docNumber),
-    queryFn: () => api.get<PageOf<S['ProfileField']>>(apiPath`/v1/documents/${docNumber}/properties`),
+    queryFn: () => api.get<FieldsPage>(apiPath`/v1/documents/${docNumber}/properties`),
     meta: ASK_ON_RETURN,
   })
 }
@@ -133,7 +134,7 @@ export function useFolderForm(folderId: number | undefined) {
   const api = useApi()
   return useQuery({
     queryKey: shellKeys.form(folderId ?? -1),
-    queryFn: () => api.get<PageOf<S['ProfileField']>>(apiPath`/v1/folders/${folderId ?? -1}/form`),
+    queryFn: () => api.get<FieldsPage>(apiPath`/v1/folders/${folderId ?? -1}/form`),
     enabled: folderId !== undefined,
   })
 }

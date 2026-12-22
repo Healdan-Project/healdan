@@ -195,6 +195,8 @@ Class                         Email                          [Use standard]
 
 ## 8. Room for stage two
 
+Stage two's design is `2026-12-21-properties-by-class-design.md`.
+
 - A stored layout is a list of ids, and readers ignore ids they don't know (§5.2, §6), so an id for an added property
   can be stored later with no migration. The form of that id is stage two's to choose.
 - The List Columns tab's More list is where a Class's property columns will be offered.

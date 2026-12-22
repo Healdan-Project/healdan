@@ -253,7 +253,8 @@ public final class PropertyValues {
 					: field.options().stream().map(o -> new OptionView(o.value(), o.label(), o.docClass())).toList();
 			views.add(new ProfileFieldView(field.name(), field.label(), typeName(field.type()), field.required(),
 					changeable && field.editable(), toJson(template.getAttribute(field.name()), field.value()),
-					field.source() == null ? null : field.source().name().toLowerCase(Locale.ROOT), from, overrides, options));
+					field.source() == null ? null : field.source().name().toLowerCase(Locale.ROOT), from, overrides, options,
+					field.classes()));
 		}
 		return views;
 	}

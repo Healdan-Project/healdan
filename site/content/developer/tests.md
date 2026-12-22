@@ -1370,6 +1370,18 @@ Tests](#the-web-modules-tests) are Maven's). [The Web App](../the-web-app/) says
     through `GET /v1/admin/properties`, and every document in the run's folder, not just the one whose doc # the
     filing said, has its words taken off and is deleted and removed from the Trash before the Class is removed. It
     passes run after run on one stack, in either browser.
+  - `admin-property-classes.spec.ts` checks a custom property limited to a Class (properties by Class spec §5.4, §5.6,
+    §6, §7), with two Classes and a property of its own run. As `admin`, it adds a Text property on **Custom
+    Properties** with **Only These Classes** and the first Class ticked, **Add Property** staying greyed out until one
+    is. `webuser` files a document with the form **Upload** opens with Option, which has the property's field only once
+    that Class is chosen, and its details show the value. In **Edit Properties** the second Class takes the field off
+    the form and, once saved, the value out of the details and the API's answer; the first brings the field back empty
+    and, once saved, the kept value. The admin then ticks the second Class in place of the first: **Edit…** says how
+    many values that hides, the details show the value no more, **Edit…** offers no **Remove Property…**, and **Clear
+    Hidden Values…** asks, removes the value and brings **Remove Property…** back, which removes the property. Last, the
+    document is deleted and the Classes removed. `afterAll` does the same through the APIs, each step on its own
+    whatever the run got to, and deletes the run's folder. The property applies only to the run's Classes, so no other
+    spec's form shows it.
   - `admin-about.spec.ts` walks Stage 2's Indexing, About and Detail Levels (Admin app Stage 2 spec §6.1, §7.8, §7.9,
     §7.13). As `admin`, it finds **Indexing** and **About** under **Settings** after **Properties**; About shows the
     version the Dashboard's Server tile ends with, its two cards, read-only, and its three tabs, each in the address,

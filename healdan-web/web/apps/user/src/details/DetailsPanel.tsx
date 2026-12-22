@@ -133,6 +133,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                   <PropertiesForm
                     document={doc}
                     fields={properties.data.items}
+                    classWhenBlank={properties.data.classWhenBlank}
                     // The save is a new version, and the lists show its date and number
                     onSaved={async () => void (await invalidateDocumentLists(queryClient))}
                     onClose={() => {
@@ -144,6 +145,7 @@ export function DetailsPanel({ docNumber, row, version, context = 'folder', onGo
                   <DocumentProperties
                     document={doc}
                     fields={properties.data.items}
+                    classWhenBlank={properties.data.classWhenBlank}
                     context={context}
                     locationLink={(folder) => (
                       <Link to="/folders/$id" params={{ id: String(folder.id) }}>

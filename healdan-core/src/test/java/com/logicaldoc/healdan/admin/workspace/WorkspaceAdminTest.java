@@ -35,6 +35,9 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanRuleException;
+import com.logicaldoc.healdan.admin.properties.ClassOptions;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.profile.ProfileView.ProfileField;
 import com.logicaldoc.healdan.profile.ProfileView.Source;
@@ -60,6 +63,9 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 	private static final String CLASS = HealdanConstants.ATTR_DOCCLASS;
 
 	private static final String SUBCLASS = HealdanConstants.ATTR_DOCSUBCLASS;
+
+	/** The internal name of the property Invoice No */
+	private static final String INVOICE_NO = "invoiceno";
 
 	private WorkspaceAdmin admins;
 
@@ -434,6 +440,66 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 		assertEquals(2, events("folder.").size());
 	}
 
+	@Test
+	public void testAPropertyOfAnotherClassIsAnsweredEmpty() throws Exception {
+		invoiceNumber();
+		Folder drafts = fx.folder(reload(correspondence), "Drafts");
+		assertTrue(admins.setProperties(correspondence.getId(), Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"),
+				admin, null));
+		ProfileField shown = invoiceNumberOf(correspondence);
+		assertEquals("INV-0042", shown.value());
+		assertEquals(Source.LOCAL, shown.source());
+		assertEquals(List.of("Invoice"), shown.classes());
+		assertEquals(Source.INHERITED, invoiceNumberOf(drafts).source());
+
+		editClass(drafts, "Memos");
+
+		ProfileField hidden = invoiceNumberOf(drafts);
+		assertTrue(hidden.hidden());
+		assertNull(hidden.value());
+		assertNull(hidden.source());
+		assertNull(hidden.inheritedFromId());
+		assertNull(hidden.inheritedFromName());
+		assertEquals(List.of("Invoice"), hidden.classes());
+		// It's still the folder's, for what's below
+		assertEquals("INV-0042", reload(drafts).getValue(INVOICE_NO));
+	}
+
+	@Test
+	public void testAClassChangeRecordsNoChangeOfWhatItHidesOrShows() throws Exception {
+		invoiceNumber();
+		admins.setProperties(correspondence.getId(), Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"), admin, null);
+
+		assertTrue(admins.setProperties(correspondence.getId(), Map.of(CLASS, "Memos"), admin, null));
+		assertTrue(invoiceNumberOf(correspondence).hidden());
+		// Clearing what is hidden already looks empty: it changes nothing
+		Map<String, Object> none = new HashMap<>();
+		none.put(INVOICE_NO, null);
+		assertFalse(admins.setProperties(correspondence.getId(), none, admin, null));
+		assertEquals("INV-0042", reload(correspondence).getValue(INVOICE_NO));
+		assertTrue(admins.setProperties(correspondence.getId(), Map.of(CLASS, "Invoice"), admin, null));
+		assertEquals("INV-0042", invoiceNumberOf(correspondence).value());
+
+		List<String> events = events("folder.");
+		assertEquals(3, events.size());
+		assertTrue(events.get(1), events.get(1).endsWith("{\"docclass\":{\"before\":\"Invoice\",\"after\":\"Memos\"}}"));
+		assertTrue(events.get(2), events.get(2).endsWith("{\"docclass\":{\"before\":\"Memos\",\"after\":\"Invoice\"}}"));
+	}
+
+	@Test
+	public void testAValueSetWithTheClassThatShowsItIsRecordedWithoutTheHiddenOne() throws Exception {
+		invoiceNumber();
+		admins.setProperties(correspondence.getId(), Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0042"), admin, null);
+		admins.setProperties(correspondence.getId(), Map.of(CLASS, "Memos"), admin, null);
+
+		assertTrue(admins.setProperties(correspondence.getId(), Map.of(CLASS, "Invoice", INVOICE_NO, "INV-0043"),
+				admin, null));
+
+		String event = events("folder.").get(2);
+		assertTrue(event, event.endsWith("{\"docclass\":{\"before\":\"Memos\",\"after\":\"Invoice\"},"
+				+ "\"invoiceno\":{\"before\":null,\"after\":\"INV-0043\"}}"));
+	}
+
 	// Search folders
 
 	@Test
@@ -500,6 +566,18 @@ public class WorkspaceAdminTest extends AbstractRulesTestCase {
 	/*
 	 * Helpers
 	 */
+
+	/** The Class Invoice, Memos and Letters, and the property Invoice No, for Invoice alone */
+	private void invoiceNumber() throws Exception {
+		options();
+		ClassOptions.get().addClass("Invoice", admin);
+		CustomProperties.get().add("Invoice No", PropertyKind.TEXT, null, List.of("Invoice"), admin);
+	}
+
+	private ProfileField invoiceNumberOf(Folder folder) throws Exception {
+		return admins.properties(folder.getId()).stream().filter(field -> INVOICE_NO.equals(field.name())).findFirst()
+				.orElseThrow();
+	}
 
 	/** The Class and Subclass options ProfileViewTest uses */
 	private void options() throws Exception {

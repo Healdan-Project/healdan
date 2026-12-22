@@ -86,7 +86,9 @@ from the folder you chose. Required ones are marked with a red star.
 - **Class** and **Subclass** follow the folder. Choosing another Class narrows the Subclass list to its own.
 - **Comments:** anything you want to note about the document, up to 4000 characters. A search of the Documents
   scope finds the document by any word in it, here and in the web page.
-- **Any other property** your administrator added. A date is a calendar date: pick it from the calendar.
+- **Any other property** your administrator added for the Class chosen. Choosing another Class changes these fields to
+  that Class's, and a field that goes takes what you typed in it: if it comes back, it shows
+  the folder's value, if any. A date is a calendar date: pick it from the calendar.
 
 See [Properties](../../working-with-matters/properties/) for what each one holds.
 

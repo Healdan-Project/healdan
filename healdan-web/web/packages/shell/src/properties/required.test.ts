@@ -8,7 +8,7 @@ import { missingRequired, withUntickedAsNo } from './required'
 type Field = components['schemas']['ProfileField']
 
 function field(over: Partial<Field> & Pick<Field, 'name' | 'label' | 'type'>): Field {
-  return { required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, ...over }
+  return { required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null, ...over }
 }
 
 const documentType = field({ name: 'documentType', label: 'Document Type', type: 'string', required: true })
@@ -23,5 +23,7 @@ describe('required properties', () => {
   it('gives an unticked required yes-or-no the value No', () => {
     expect(withUntickedAsNo([privileged], {})).toEqual({ privileged: false })
     expect(withUntickedAsNo([privileged], { privileged: true })).toEqual({ privileged: true })
+    // One limited to Classes shows that nothing is chosen, so it isn't taken as No
+    expect(withUntickedAsNo([{ ...privileged, classes: ['Pleading'] }], {})).toEqual({})
   })
 })

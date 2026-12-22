@@ -243,6 +243,7 @@ export const enUS = {
   'fields.disallowed': "Your administrator doesn't allow that kind of file.",
   'fields.empty': 'The file is empty.',
   'fields.class-mismatch': "That Subclass doesn't belong to the Class.",
+  'fields.not-for-class': "This property doesn't apply to the Class.",
   // More than a route takes at a time; a screen that knows the limit says it in its own words (the reindex's, reindex.tooMany)
   'fields.too-many': "That's more than can be taken at once.",
   'doc.heading': 'Document # {n}',

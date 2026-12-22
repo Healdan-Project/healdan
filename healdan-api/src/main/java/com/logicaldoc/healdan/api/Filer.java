@@ -283,9 +283,9 @@ public class Filer {
 
 	/**
 	 * Checks the properties sent for a new document over the form for its
-	 * folder: each required one must have a value once inheritance has run.
-	 * Save to Matter runs it over the email's own values too, to leave out
-	 * those a new document can't take.
+	 * folder: each required one that applies to its Class must have a value
+	 * once inheritance has run. Save to Matter runs it over the email's own
+	 * values too, to leave out those a new document can't take.
 	 *
 	 * @return the values to set
 	 */
@@ -294,9 +294,10 @@ public class Filer {
 		Map<String, JsonNode> sent = properties != null ? properties : Map.of();
 		List<ProfileField> form = ProfileView.get().forNewDocument(folder.getId(), user);
 		List<FieldError> propertyErrors = new ArrayList<>();
-		Map<String, Object> values = PropertyInput.check(form, sent, Inheritance.get().inheritedFrom(folder.getId()),
-				user, propertyErrors);
-		PropertyInput.checkRequired(form, values, propertyErrors);
+		Map<String, Object> inherited = Inheritance.get().inheritedFrom(folder.getId());
+		Map<String, Object> values = PropertyInput.check(form, sent, inherited, user, propertyErrors);
+		PropertyInput.checkRequired(form, PropertyInput.classAfter(form, sent, inherited, user), inherited, values,
+				propertyErrors);
 		errors.addAll(propertyErrors);
 		return values;
 	}

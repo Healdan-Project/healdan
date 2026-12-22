@@ -38,6 +38,8 @@ import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.healdan.HealdanConstants;
 import com.logicaldoc.healdan.HealdanOperation;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
+import com.logicaldoc.healdan.admin.properties.PropertyKind;
 import com.logicaldoc.healdan.matter.Matter;
 import com.logicaldoc.healdan.matter.MatterDAO;
 import com.logicaldoc.healdan.matter.MatterDisplay;
@@ -604,6 +606,36 @@ public class PropagationTest extends AbstractRulesTestCase {
 		assertEquals(ProfileSchema.get().template().getId(), stored.getTemplate().getId());
 		assertTrue(stored.isTemplateLocked());
 		assertEquals("998", text(inner, CLIENT));
+	}
+
+	/** Whose own values were taken away, a folder given before the one above it among them */
+	@Test
+	public void testInheritAgainWithTheInnerFolderFirst() throws Exception {
+		CustomProperties.get().add("Memo", PropertyKind.TEXT, null, null, admin);
+		edit(documents, alice, "memo", "y");
+		Folder outer = fx.folder(documents, "Outer");
+		edit(outer, alice, "memo", "x");
+		Folder between = fx.folder(outer, "Between");
+		Folder inner = fx.folder(between, "Inner");
+		edit(inner, alice, "memo", "z");
+		Document inBetween = upload(between, "a.txt", alice);
+		Document inInner = upload(inner, "b.txt", alice);
+		Document own = createWith(inner, "c.txt", alice, Map.of("memo", "w"));
+		for (Folder folder : List.of(outer, inner)) {
+			jdbc.update("delete from ld_folder_ext where ld_folderid = ? and ld_name = 'memo'", folder.getId());
+			LocalValueDAO.get().setLocal(LocalValueDAO.FOLDER, folder.getId(), "memo", false);
+		}
+		jdbc.update("delete from ld_document_ext where ld_docid = ? and ld_name = 'memo'", own.getId());
+		LocalValueDAO.get().setLocal(LocalValueDAO.DOCUMENT, own.getId(), "memo", false);
+
+		Propagation.get().inheritAgain(List.of(inner.getId(), outer.getId()), List.of(own.getId()), "memo");
+
+		for (Folder folder : List.of(outer, between, inner))
+			assertEquals(folder.getName(), "y", text(folder, "memo"));
+		for (Document document : List.of(inBetween, inInner, own))
+			assertEquals(document.getFileName(), "y", text(document, "memo"));
+		assertEquals(Set.of("memo"), locals(documents));
+		assertEquals(Set.of(), locals(inner));
 	}
 
 	private long count(String table) {

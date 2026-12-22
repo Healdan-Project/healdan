@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import type { components } from '@healdan/api'
 import { formatDate, t } from '@healdan/ui'
 import { PropertyList, type PropertyRow } from '../properties/PropertyList'
-import { textOf } from '../properties/propertyValues'
+import { classDraftOf, shownFields, textOf } from '../properties/propertyValues'
 
 type S = components['schemas']
 
@@ -38,17 +38,20 @@ const builtIn = new Set([
 /**
  * A document's properties, read only (the form that edits them is `PropertiesForm`): Location in search results; Client, Matter,
  * Class, Subclass, Author, Typist and Date Filed; an email's From, To, Sent and Received; then each property the firm
- * added that has a value, in the order the server lists them. Names and labels come from the properties the server
+ * added that applies to the document's Class and has a value, in the order the server lists them. Names and labels come from the properties the server
  * lists, so the firm's own words show.
  */
 export function DocumentProperties({
   document,
   fields,
+  classWhenBlank,
   context = 'folder',
   locationLink,
 }: {
   document: S['DocumentView']
   fields: S['ProfileField'][]
+  /** The Class the document has while its Class field is blank */
+  classWhenBlank: string
   context?: DetailsContext
   /** Draws Location's folder as a link; the shell has no router, so each app passes its own. Without it Location is the folder's name. */
   locationLink?: (folder: S['DocumentView']['folder']) => ReactNode
@@ -76,7 +79,7 @@ export function DocumentProperties({
   add('typist')
   entries.push({ label: t('details.dateFiled'), value: formatDate(document.dateFiled) })
   if (emailFields.some((name) => textOf(byName.get(name)) !== '')) for (const name of emailFields) add(name)
-  for (const field of fields) {
+  for (const field of shownFields(fields, classDraftOf(fields), classWhenBlank)) {
     if (builtIn.has(field.name)) continue
     const value = textOf(field)
     if (value !== '') entries.push({ label: field.label, value })

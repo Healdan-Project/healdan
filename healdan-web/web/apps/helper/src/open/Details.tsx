@@ -97,7 +97,7 @@ export function Details({ document, versions, picked, onPick, opens, why, whyId,
                 properties.isError && !properties.data ? (
                   <p className={styles.openNote}>{t('details.propertiesUnavailable')}</p>
                 ) : properties.data ? (
-                  <DocumentProperties document={document} fields={properties.data.items} context={context} />
+                  <DocumentProperties document={document} fields={properties.data.items} classWhenBlank={properties.data.classWhenBlank} context={context} />
                 ) : (
                   <p className={styles.openNote}>{t('common.loading')}</p>
                 ),

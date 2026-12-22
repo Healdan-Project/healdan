@@ -25,6 +25,7 @@ const author: Field = {
   inheritedFrom: null,
   overrides: null,
   options: null,
+  classes: null,
 }
 
 // A caller of its own, with no personName: the control names the person picked itself

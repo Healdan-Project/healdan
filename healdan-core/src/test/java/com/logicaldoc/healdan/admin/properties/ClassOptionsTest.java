@@ -43,6 +43,7 @@ import com.logicaldoc.healdan.admin.settings.FirmSettings;
 import com.logicaldoc.healdan.admin.settings.FirmSettingsService;
 import com.logicaldoc.healdan.profile.ListWordsTestHooks;
 import com.logicaldoc.healdan.profile.ProfileSchema;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.rules.AbstractRulesTestCase;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule;
 import com.logicaldoc.healdan.searchfolder.SearchFolderRule.Kind;
@@ -1144,6 +1145,60 @@ public class ClassOptionsTest extends AbstractRulesTestCase {
 		assertEquals(List.of("Docs", "Letters", "Pleadings"), ProfileSchema.get().classOptions());
 		assertEquals(Optional.of(LAYOUT), columns.of("Letters"));
 		assertEquals(Optional.of(List.of("title", "to")), columns.of("Messages"));
+	}
+
+	// Properties by Class
+
+	@Test
+	public void testARenameCarriesThePropertiesClasses() throws Exception {
+		limited("Fee", "Letters", "Pleadings");
+
+		options.renameClass("Letters", "Messages", admin);
+
+		assertEquals(List.of("Messages", "Pleadings"), PropertyScope.get().classesOf("fee"));
+	}
+
+	@Test
+	public void testARemovalTakesTheClassOffEveryProperty() throws Exception {
+		options.addClass("Temp", admin);
+		limited("Fee", "Letters", "Temp");
+		limited("Memo", "Temp", "Pleadings");
+
+		options.removeClass("Temp", admin);
+
+		assertEquals(Map.of("fee", List.of("Letters"), "memo", List.of("Pleadings")), PropertyScope.get().all());
+	}
+
+	@Test
+	public void testARemovalCanLeaveAPropertyWithNoClass() throws Exception {
+		options.addClass("Temp", admin);
+		limited("Fee", "Temp");
+
+		options.removeClass("Temp", admin);
+		options.addClass("Temp", admin);
+
+		assertEquals(List.of(), PropertyScope.get().classesOf("fee"));
+	}
+
+	/** The properties' rename is the Class's transaction's too */
+	@Test
+	public void testARenameThatFailsLeavesThePropertiesClasses() throws Exception {
+		limited("Fee", "Letters");
+		ClassOptions.beforeCommit = () -> {
+			throw new IllegalStateException("The commit fails");
+		};
+
+		try {
+			assertThrows(IllegalStateException.class, () -> options.renameClass("Letters", "Messages", admin));
+		} finally {
+			ClassOptions.beforeCommit = null;
+		}
+
+		assertEquals(List.of("Letters"), PropertyScope.get().classesOf("fee"));
+	}
+
+	private void limited(String label, String... classes) throws Exception {
+		CustomProperties.get().add(label, PropertyKind.TEXT, null, List.of(classes), admin);
 	}
 
 	private static void await(CountDownLatch latch) {
