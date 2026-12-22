@@ -338,6 +338,14 @@ describe('FolderView', () => {
       expect(last).toEqual(['', 'INV-0042'])
     })
 
+    it('sorts by a date property ascending for an address with no order, as its type comes only with the folder', async () => {
+      window.localStorage.setItem('healdan.columns.folder', JSON.stringify({ v: 1, shown: ['title', 'p.due'], widths: {} }))
+      const { api } = await renderApp('/folders/7?sort=p.due', invoiceRoutes())
+      await findRow(/Drafts/)
+      expect(api.callsTo('GET /v1/folders/7/children').map((call) => call.query)).toEqual([{ sort: 'p.due', order: 'asc', zone, offset: 0, limit: 100 }])
+      await waitFor(() => expect(header('Due').getAttribute('aria-sort')).toBe('ascending'))
+    })
+
     it('sorts by a property', async () => {
       window.localStorage.setItem('healdan.columns.folder', JSON.stringify({ v: 1, shown: ['title', 'p.invoiceno', 'p.due'], widths: {} }))
       const { api, router } = await renderApp('/folders/7', invoiceRoutes())

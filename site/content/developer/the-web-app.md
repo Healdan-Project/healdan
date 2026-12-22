@@ -888,9 +888,10 @@ and Checked Out are only the one-page lists', which the browser sorts.
 
 Class, Subclass, Typist, From, To and Sent are blank on a folder's row, as Doc # is, and From, To and Sent on a
 document whose `email` is `null`. An address that names a sort without an order takes the column's first sort, as a
-click does, a date's newest first (`addressDirection` in `views/useListColumns.tsx`), in every list. Author, Class, Subclass, Typist, From and To are drawn on one line (`TextCell` in
-`views/listColumns.tsx`), which ends in an ellipsis, with the whole text as the cell's `title`, so a long To can be
-read by pointing at it.
+click does, a date's newest first (`addressDirection` in `views/useListColumns.tsx`), in every list. A property's
+column is the exception: with no order it sorts ascending, a date's too (see below). Author, Class, Subclass, Typist,
+From and To are drawn on one line (`TextCell` in `views/listColumns.tsx`), which ends in an ellipsis, with the whole
+text as the cell's `title`, so a long To can be read by pointing at it.
 
 A view takes its columns from `views/useListColumns.tsx`. `useDocumentListColumns(kind, { beside, serverSorted, own?,
 properties? })` gives a list of documents its `columns` and the Table's `resizing`, `choice` (with the `ColumnsPanel`)

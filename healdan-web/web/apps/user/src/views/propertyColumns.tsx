@@ -57,7 +57,8 @@ export function propertyColumn({ id, label, type }: PropertyColumn): TableColumn
         width: '1fr',
         cell: (row) => {
           const value = valueOf(row, name)
-          return <TextCell text={typeof value === 'object' ? value.displayName : undefined} />
+          // A null is an object too
+          return <TextCell text={typeof value === 'object' ? value?.displayName : undefined} />
         },
       }
     default:

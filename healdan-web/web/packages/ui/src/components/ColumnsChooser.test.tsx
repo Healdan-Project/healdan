@@ -101,6 +101,26 @@ describe('ColumnsChooser', () => {
     expect(screen.queryByText('Properties')).toBeNull()
   })
 
+  it("gathers a group's columns under one heading when they don't follow each other", () => {
+    const warnings = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const mixed = [
+      { id: 'title', name: 'Title' },
+      { id: 'p.invoiceno', name: 'Invoice No', group: 'Properties' },
+      { id: 'version', name: 'Version' },
+      { id: 'p.amount', name: 'Amount', group: 'Properties' },
+      { id: 'author', name: 'Author' },
+    ]
+    render(<ColumnsChooser offered={mixed} shown={['title']} onShow={vi.fn()} onHide={vi.fn()} onMove={vi.fn()} />)
+    const more = screen.getByRole('group', { name: 'More Columns' })
+    const names = (within_: HTMLElement) => within(within_).getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))
+    expect(names(more)).toEqual(['Invoice No', 'Amount', 'Version', 'Author'])
+    expect(within(more).getAllByText('Properties')).toHaveLength(1)
+    expect(names(within(more).getByRole('group', { name: 'Properties' }))).toEqual(['Invoice No', 'Amount'])
+    // React says so when two runs share a key
+    expect(warnings).not.toHaveBeenCalled()
+    warnings.mockRestore()
+  })
+
   it('draws no title, For line or Reset of its own', () => {
     draw()
     expect(screen.queryByRole('heading')).toBeNull()

@@ -69,6 +69,11 @@ describe('propertyColumn', () => {
     expect(cell.firstElementChild?.getAttribute('title')).toBe('Priya Nair')
   })
 
+  it('is empty for a person sent as null, which the contract does not allow', () => {
+    const nobody = document({ properties: JSON.parse('{ "approver": null }') as Record<string, string> })
+    expect(cellOf(approver, rowOf(nobody)).textContent).toBe('')
+  })
+
   it('is empty on a folder row, and on a document with no value or no properties', () => {
     for (const column of every) {
       expect(cellOf(column, rowOf(folder())).textContent, column.id).toBe('')

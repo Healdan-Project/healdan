@@ -2441,10 +2441,10 @@ The routes:
   **`DELETE /v1/admin/properties/classes?class=`** removes one nothing holds, with its Subclasses.
 - **`PUT /v1/admin/properties/classes/columns?class=`** with `{ "columns" }` gives a Class the list columns its folders
   start with, in that order, `title` put first when the list leaves it out; and
-  **`DELETE /v1/admin/properties/classes/columns?class=`** takes them away, so its folders start from the standard columns again.
-  An empty list is `422` `required`, and an id that is neither a `BuiltInListColumn` nor one of the Class's own
-  `propertyColumns`, or one given twice, `invalid`; neither route is ever `409`. A rename carries the Class's columns,
-  and a removal removes them. Clearing a Class that has none changes and records nothing.
+  **`DELETE /v1/admin/properties/classes/columns?class=`** takes them away, so its folders start from the standard
+  columns again. An empty list is `422` `required`, and an id that is neither a `BuiltInListColumn` nor one of the
+  Class's own `propertyColumns`, or one given twice, `invalid`; neither route is ever `409`. A rename carries the
+  Class's columns, and a removal removes them. Clearing a Class that has none changes and records nothing.
 - **`POST`, `PUT` and `DELETE /v1/admin/properties/subclasses?class=`** do the same for a Class's Subclasses, the
   `PUT` and the `DELETE` naming the Subclass in `subclass` too.
 - **`POST /v1/admin/properties/custom`** with `{ "label", "kind", "choices", "classes" }` is Add Property: optional,

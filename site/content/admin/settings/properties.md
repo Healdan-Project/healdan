@@ -191,8 +191,8 @@ with **Title** always first, and **More Columns** the rest a folder list offers.
 do in the User app: click a column under **More Columns** to show it, and untick a shown column's box to hide it. To
 change the order, click a shown column's name: its row is marked and gets **Move Up** and **Move Down** arrows at its
 end. You can also drag a shown column by its row, or press Alt (Option on a Mac) with the Up or Down key while the
-focus is on the column. After the usual columns, under **Properties of** and the Class's name, **More Columns** has the
-[custom properties](#custom-properties) that apply to the Class. A line below, **Preview**, lists the headings as a
+focus is on the column. After Healdan's own columns, under **Properties of** and the Class's name, **More Columns** has
+the [custom properties](#custom-properties) that apply to the Class. A line below, **Preview**, lists the headings as a
 folder will show them. Each change is made at once, with no **Save**.
 
 - **Standard** is the usual columns: **Title**, **Doc #**, **Version**, **Author** and **Edit Date**. A Class on

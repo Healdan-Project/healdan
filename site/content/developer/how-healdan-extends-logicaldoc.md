@@ -529,9 +529,9 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     know is dropped, and a row with none it knows is no layout, logged once for what it holds. An id is a built-in
     column's or that of a property of the Class (`PropertyScope.columnsFor`, below). A read drops a property's column
     once the property is gone or no longer applies, and the row keeps it until the layout is next saved, so it returns
-    if the Class is ticked again. `set` stores what it's given even when a read already shows the same, so that the
-    next save drops it for good. `GET /v1/folders/{id}` reads the row of the folder's Class (see [The
-    API](../api/#listing-a-folder)).
+    if the Class is ticked again. `set` stores what it's given even when a read already shows the same, so a save
+    always drops for good a column the read had left out. `GET /v1/folders/{id}` reads the row of the folder's Class
+    (see [The API](../api/#listing-a-folder)).
   - `hd_property_classes` (`V19__property_classes.sql`) holds the Classes a custom property is limited to: a row for
     each limited property's internal name (`hd_property`, the key), with `hd_classes`, a JSON array of Class words. A
     property with no row applies to every Class, one with an empty array to none, and a built-in one always applies.

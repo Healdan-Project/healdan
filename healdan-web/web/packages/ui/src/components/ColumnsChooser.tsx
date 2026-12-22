@@ -15,8 +15,8 @@ const PANEL_COLUMN_TYPE = 'application/x-healdan-panel-column'
 
 export interface ColumnsChooserProps {
   /**
-   * Every column the list offers, in spec §4.7's order. Those of a `group`, which follow each other, stand under its name in
-   * More Columns.
+   * Every column the list offers, in spec §4.7's order. Those of a `group` stand together under its name in More Columns,
+   * where the first of them is, even when they don't follow each other here.
    */
   offered: { id: string; name: string; group?: string }[]
   /** The shown columns' ids, in their order: Title's first, then only ids `offered` has (any other isn't drawn) */
@@ -40,15 +40,15 @@ const STEPS: Record<string, (from: number, count: number) => number> = {
 /** How far, in pixels, a hand clicking again and again on one spot may stray from it */
 const STILL = 4
 
-/** The columns in runs: those of one group together under its name, the others under none */
+/** The columns in runs, one for each group and one for those of none, each where its first column is */
 function runsOf(columns: ColumnsChooserProps['offered']) {
-  const runs: { group?: string; columns: ColumnsChooserProps['offered'] }[] = []
+  const runs = new Map<string | undefined, ColumnsChooserProps['offered']>()
   for (const column of columns) {
-    const last = runs.at(-1)
-    if (last && last.group === column.group) last.columns.push(column)
-    else runs.push({ group: column.group, columns: [column] })
+    const run = runs.get(column.group)
+    if (run) run.push(column)
+    else runs.set(column.group, [column])
   }
-  return runs
+  return [...runs].map(([group, columns]) => ({ group, columns }))
 }
 
 /** A column's tick box in the panel */
@@ -371,7 +371,7 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
             {runsOf(more).map(({ group, columns }) => {
               const heading = group === undefined ? undefined : `${ids}-group-${columns[0]!.id}`
               return (
-                <div key={group ?? ''} className={styles.rows} role={heading && 'group'} aria-labelledby={heading}>
+                <div key={group === undefined ? 'none' : `group-${group}`} className={styles.rows} role={heading && 'group'} aria-labelledby={heading}>
                   {heading && (
                     <span id={heading} className={styles.group}>
                       {group}
