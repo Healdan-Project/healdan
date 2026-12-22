@@ -66,6 +66,21 @@ describe('The form that comes first', () => {
   })
 
 
+  it("doesn't wait for, or send, a required property of another Class", async () => {
+    const form = { ...page([...t.filledForm.items, field({ name: 'invoiceno', label: 'Invoice No', required: true, editable: true, classes: ['Invoices'] }), field({ name: 'paid', label: 'Paid', type: 'boolean', required: true, editable: true, classes: ['Invoices'] })]), classWhenBlank: 'Letters' }
+    const { all, sent } = routes({}, { form })
+    await renderApp('/folders/7', all)
+    // Nothing the Class needs is missing, so it files at once
+    fireEvent.drop(await grid(), { dataTransfer: data([file('A.pdf')]) })
+    await within(await tray()).findByText('Filed as # 10500')
+    dropWithOption(await grid(), [file('B.pdf')])
+    const dialog = await screen.findByRole('dialog', { name: 'File Documents' })
+    expect(within(dialog).queryByRole('textbox', { name: /Invoice No/ })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'File 1 Item' }))
+    await within(await tray()).findByText('Filed as # 10501')
+    expect(sent.map((one) => one.properties)).toEqual([null, null])
+  })
+
   it('files a required yes-or-no with no value, left unticked, as No', async () => {
     const form = page([...t.filledForm.items, field({ name: 'urgent', label: 'Urgent', type: 'boolean', required: true, editable: true, value: null })])
     const { all, sent } = routes({}, { form })

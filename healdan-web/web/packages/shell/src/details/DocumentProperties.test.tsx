@@ -17,7 +17,7 @@ const folderLink = (folder: { id: number; name: string }) => <a href={`/app/fold
 
 describe('DocumentProperties', () => {
   it('starts with Location in search results, drawn as the app draws its link to the folder', async () => {
-    render(<DocumentProperties document={letter} fields={propertiesOf()} context="search" locationLink={folderLink} />)
+    render(<DocumentProperties document={letter} classWhenBlank="Letters" fields={propertiesOf()} context="search" locationLink={folderLink} />)
 
     const list = await listed()
     expect(within(list).getAllByRole('term')[0]!.textContent).toBe('Location')
@@ -26,7 +26,7 @@ describe('DocumentProperties', () => {
   })
 
   it('says Location in words when the app gives no link, as the shell has no router', async () => {
-    render(<DocumentProperties document={letter} fields={propertiesOf()} context="search" />)
+    render(<DocumentProperties document={letter} classWhenBlank="Letters" fields={propertiesOf()} context="search" />)
 
     const list = await listed()
     expect(within(list).getAllByRole('term')[0]!.textContent).toBe('Location')
@@ -35,7 +35,7 @@ describe('DocumentProperties', () => {
   })
 
   it('has no Location in a folder, where the folder is the view', async () => {
-    render(<DocumentProperties document={letter} fields={propertiesOf()} context="folder" />)
+    render(<DocumentProperties document={letter} classWhenBlank="Letters" fields={propertiesOf()} context="folder" />)
 
     const list = await listed()
     expect(within(list).queryByText('Location')).toBeNull()
@@ -45,7 +45,7 @@ describe('DocumentProperties', () => {
   it("shows what a property has not got as None, and leaves out what isn't in the list", async () => {
     const bare = document({ docNumber: 1, matter: null, author: null })
     render(
-      <DocumentProperties document={bare} fields={propertiesOf({ docsubclass: null, author: null }).filter((f) => f.name !== 'typist')} context="folder" />,
+      <DocumentProperties document={bare} classWhenBlank="Letters" fields={propertiesOf({ docsubclass: null, author: null }).filter((f) => f.name !== 'typist')} context="folder" />,
     )
 
     const list = await listed()
@@ -57,7 +57,7 @@ describe('DocumentProperties', () => {
 
   it('shows who a user property is when it has no name, and None only when there is no user', async () => {
     const bare = document({ docNumber: 1, author: { username: 'jclarke', displayName: 'jclarke' } })
-    render(<DocumentProperties document={bare} fields={propertiesOf({ author: { id: 3, name: null }, typist: { id: 5, name: null } })} context="folder" />)
+    render(<DocumentProperties document={bare} classWhenBlank="Letters" fields={propertiesOf({ author: { id: 3, name: null }, typist: { id: 5, name: null } })} context="folder" />)
 
     const list = await listed()
     const value = (label: string) => within(list).getByText(label).nextElementSibling?.textContent
@@ -82,7 +82,7 @@ describe('DocumentProperties', () => {
       custom('privileged', 'Privileged', 'boolean', false),
       custom('reviewer', 'Reviewer', 'user', { id: 7, name: 'Sam Okafor' }),
     ]
-    render(<DocumentProperties document={letter} fields={fields} context="folder" />)
+    render(<DocumentProperties document={letter} classWhenBlank="Letters" fields={fields} context="folder" />)
 
     const list = await listed()
     const terms = within(list).getAllByRole('term').map((term) => term.textContent)
@@ -99,8 +99,20 @@ describe('DocumentProperties', () => {
     expect(within(list).queryByText('Legacy Doc #')).toBeNull()
   })
 
+  it("draws a firm-added property only for the document's Class", async () => {
+    const invoiceNo = field({ name: 'invoiceno', label: 'Invoice No', value: 'INV-7', source: 'local', classes: ['Invoice'] })
+    const { rerender } = render(<DocumentProperties document={letter} classWhenBlank="Invoice" fields={[...propertiesOf(), invoiceNo]} />)
+    let list = await listed()
+    expect(within(list).queryByText('Invoice No')).toBeNull()
+
+    // A document with no Class of its own counts as classWhenBlank
+    rerender(<DocumentProperties document={letter} classWhenBlank="Invoice" fields={[...propertiesOf({ docclass: null }), invoiceNo]} />)
+    list = await listed()
+    expect(within(list).getByText('Invoice No')).toBeTruthy()
+  })
+
   it('shows no email field for a document that has none of them', async () => {
-    render(<DocumentProperties document={letter} fields={propertiesOf()} context="folder" />)
+    render(<DocumentProperties document={letter} classWhenBlank="Letters" fields={propertiesOf()} context="folder" />)
 
     const list = await listed()
     for (const label of ['From', 'To', 'Sent', 'Received']) expect(within(list).queryByText(label)).toBeNull()

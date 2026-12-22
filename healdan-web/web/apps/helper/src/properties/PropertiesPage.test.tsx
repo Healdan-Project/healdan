@@ -10,13 +10,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { expectNoPageAxeViolations } from '../../../../packages/ui/src/test/axe'
 import type { PageMessage, PropertiesRequest } from '../bridge'
 import { problemLookup } from '../strings'
-import { fakeApi, lease, letter, page, problem, type Routes } from '../test/fakeApi'
+import { fakeApi, fieldsPage, lease, letter, page, problem, type Routes } from '../test/fakeApi'
 import { PropertiesPage } from './PropertiesPage'
 
 type S = components['schemas']
 
 function field(over: Partial<S['ProfileField']> & Pick<S['ProfileField'], 'name' | 'label'>): S['ProfileField'] {
-  return { type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, ...over }
+  return { type: 'string', required: false, editable: true, value: null, source: null, inheritedFrom: null, overrides: null, options: null, classes: null, ...over }
 }
 
 /** What the server lists for the letter: Client and Matter read-only, then Author and Description to type in */
@@ -32,7 +32,7 @@ const patch = 'PATCH /v1/documents/12/properties'
 /** Draws the page; `request` is the helper's, which by default comes at once and names the letter */
 function draw(routes: Routes = {}, request: PropertiesRequest = { docNumber: 12 }) {
   const signedOut = createSignedOut()
-  const api = fakeApi({ 'GET /v1/documents/12/properties': page(properties), ...routes }, signedOut.mark)
+  const api = fakeApi({ 'GET /v1/documents/12/properties': fieldsPage(properties), ...routes }, signedOut.mark)
   const send = vi.fn<(message: PageMessage) => void>()
   render(
     <ServicesProvider api={api} signedOut={signedOut}>
@@ -226,5 +226,19 @@ describe('The Properties page', () => {
     await author()
     await expectNoPageAxeViolations(document, 'Healdan Helper')
     expect(within(document.body).getByRole('heading', { level: 1 })).toBeTruthy()
+  })
+})
+
+describe('The Properties page by Class', () => {
+  it("shows a property only for the document's Class, the one it has while blank", async () => {
+    const limited = [
+      ...properties,
+      field({ name: 'invoiceno', label: 'Invoice No', classes: ['Invoice'] }),
+      field({ name: 'salutation', label: 'Salutation', classes: ['Letters'] }),
+    ]
+    draw({ 'GET /v1/documents/12/properties': fieldsPage(limited, 'Letters') })
+    await author()
+    expect(screen.getByRole('textbox', { name: 'Salutation' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Invoice No' })).toBeNull()
   })
 })

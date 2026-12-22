@@ -563,3 +563,18 @@ describe('Editing properties', () => {
     })
   })
 })
+
+describe('Editing properties by Class', () => {
+  it('draws and saves a property of the Class chosen in the form', async () => {
+    const fields = [...profile(), field({ name: 'invoiceno', label: 'Invoice No', editable: true, classes: ['Invoices'] })]
+    const patch = 'PATCH /v1/documents/10388/properties'
+    const { api } = await renderApp('/folders/7?sel=10388', routes(fields, { [patch]: { ...page(fields), classWhenBlank: 'Letters' } }))
+    const panel = await edit()
+    expect(within(panel).queryByRole('textbox', { name: 'Invoice No' })).toBeNull()
+    await userEvent.selectOptions(within(panel).getByRole('combobox', { name: /Class/ }), 'Invoices')
+    await userEvent.type(within(panel).getByRole('textbox', { name: 'Invoice No' }), 'INV-7')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.callsTo(patch)).toHaveLength(1))
+    expect(api.callsTo(patch)[0]!.body).toMatchObject({ values: { docclass: 'Invoices', invoiceno: 'INV-7' } })
+  })
+})

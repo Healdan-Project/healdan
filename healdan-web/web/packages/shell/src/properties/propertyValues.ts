@@ -3,9 +3,31 @@
 
 import type { components } from '@healdan/api'
 import { formatDateTime, formatDay, t } from '@healdan/ui'
+import type { PageOf } from '../pages'
 
 type S = components['schemas']
 type Field = S['ProfileField']
+
+/** A document's or a folder's form: its properties, and the Class it has while its Class field is blank */
+export type FieldsPage = PageOf<S['ProfileField']> & { classWhenBlank: string }
+
+/** §5.4's client rule: a field is shown when it has no classes, or they hold the form's Class. */
+export const appliesTo = (field: Field, docClass: string): boolean => !field.classes || field.classes.includes(docClass)
+
+/** The Class a form is of: the Class field's draft, or classWhenBlank while that is blank. */
+export const formClass = (classDraft: string, classWhenBlank: string): string => (classDraft.trim() === '' ? classWhenBlank : classDraft)
+
+/** What the Class field holds, as `draftOf` gives it (by default, what it opened with); blank where there is none */
+export function classDraftOf(fields: Field[], draftOf: (field: Field) => string = propertyDraft): string {
+  const field = fields.find((one) => one.name === 'docclass')
+  return field ? draftOf(field) : ''
+}
+
+/** The fields a form of this Class shows, checks and sends */
+export function shownFields(fields: Field[], classDraft: string, classWhenBlank: string): Field[] {
+  const docClass = formClass(classDraft, classWhenBlank)
+  return fields.filter((field) => appliesTo(field, docClass))
+}
 
 // Client and Matter come from the matter, and the email fields from the message: never edited here, whatever `editable` says.
 // The Message-ID is the server's alone (it is read from the message and indexed), so no form shows it, as the read view doesn't

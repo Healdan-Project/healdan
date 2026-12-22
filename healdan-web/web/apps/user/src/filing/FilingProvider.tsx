@@ -4,10 +4,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
 import { apiPath, type components } from '@healdan/api'
+import { classDraftOf, shownFields, type FieldsPage } from '@healdan/shell'
 import { t, toast } from '@healdan/ui'
 import { invalidateDocumentLists } from '../actions/refresh'
 import { messageFor } from '../frame/errors'
-import type { PageOf } from '../pages'
 import { keys } from '../queries'
 import { useApi } from '../services'
 import { carriesFiles, carriesRows, droppedFiles, refusalOf, sameExtension, takesDrag, type Place } from './dropTargets'
@@ -52,6 +52,8 @@ interface PendingForm {
   files: File[]
   place: Place
   fields: S['ProfileField'][]
+  /** The Class a new document there has while the form's Class is blank */
+  classWhenBlank: string
   matter?: S['DocumentView']['matter']
 }
 
@@ -138,16 +140,17 @@ export function FilingProvider({ children }: { children: ReactNode }) {
     try {
       const answer = await queryClient.fetchQuery({
         queryKey: keys.form(place.id),
-        queryFn: () => api.get<PageOf<S['ProfileField']>>(apiPath`/v1/folders/${place.id}/form`),
+        queryFn: () => api.get<FieldsPage>(apiPath`/v1/folders/${place.id}/form`),
         staleTime: 0,
       })
-      if (alt || missingRequired(answer.items).length > 0) {
+      // Only a property of the folder's Class can be missing
+      if (alt || missingRequired(shownFields(answer.items, classDraftOf(answer.items), answer.classWhenBlank)).length > 0) {
         // The form shows the matter as the properties form does; the folder is almost always cached, and its absence isn't a reason not to file
         const where = await queryClient
           .fetchQuery({ queryKey: keys.folder(place.id), queryFn: () => api.get<S['FolderView']>(apiPath`/v1/folders/${place.id}`), staleTime: 60_000 })
           .catch(() => undefined)
         const id = nextForm.current++
-        setForms((now) => [...now, { id, files, place, fields: answer.items, matter: where?.matter ?? undefined }])
+        setForms((now) => [...now, { id, files, place, fields: answer.items, classWhenBlank: answer.classWhenBlank, matter: where?.matter ?? undefined }])
       }
       else uploads.enqueue(named(files), place.id, undefined, { folderName: place.name, labels: labelsOf(answer.items) })
     } catch (error) {
@@ -196,6 +199,7 @@ export function FilingProvider({ children }: { children: ReactNode }) {
           key={form.id}
           files={form.files}
           fields={form.fields}
+          classWhenBlank={form.classWhenBlank}
           matter={form.matter}
           onFile={(files, properties) => {
             uploads.enqueue(files, form.place.id, properties, { folderName: form.place.name, labels: labelsOf(form.fields) })
