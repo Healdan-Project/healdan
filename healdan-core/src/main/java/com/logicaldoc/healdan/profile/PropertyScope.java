@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -41,7 +43,7 @@ import com.logicaldoc.util.spring.Context;
  * has the Default Class, read at the time of asking.
  * <p>
  * Nothing is cached: {@link #all()} and {@link #classesOf} each read the table once, so a caller with many rows to
- * judge uses the first once ({@link #covers} judges what it gave). Statements join the caller's transaction. Reading
+ * judge uses the first once ({@link #covers} judges what it gave), and a query asks it in SQL ({@link #condition}). Statements join the caller's transaction. Reading
  * never throws because of what a row holds: a row that isn't a JSON array of text counts as no row, is left as it is,
  * and is logged once for each property and content. It checks neither rights nor words: that's the caller's.
  * <p>
@@ -58,6 +60,10 @@ public class PropertyScope {
 	 * capitals and underscores, and such a property is never a column.
 	 */
 	private static final Pattern COLUMN_NAME = Pattern.compile("[a-z0-9]+");
+
+	/** Every character {@code StringUtils.isBlank} takes for blank */
+	private static final String BLANK = IntStream.rangeClosed(Character.MIN_VALUE, Character.MAX_VALUE)
+			.filter(Character::isWhitespace).mapToObj(Character::toString).collect(Collectors.joining());
 
 	private static final Logger log = LoggerFactory.getLogger(PropertyScope.class);
 
@@ -101,6 +107,23 @@ public class PropertyScope {
 	 */
 	public boolean covers(List<String> classes, String docClass) {
 		return classes == null || classes.contains(classOf(docClass));
+	}
+
+	/**
+	 * The question {@link #covers} answers, asked in SQL of each row, for a query that can't read them all first.
+	 *
+	 * @param classes the Classes a property applies to, as {@link #classesOf} gives them; not null, as a property of
+	 *        every Class needs no condition
+	 * @param docClass the SQL expression of an object's stored Class
+	 * @param params gets what the condition binds, under names that start with {@code scope}; one condition a query
+	 * @return a condition, never null in SQL, that holds where the property applies
+	 */
+	public String condition(List<String> classes, String docClass, MapSqlParameterSource params) {
+		if (classes.isEmpty())
+			return "false";
+		params.addValue("scopeblank", BLANK).addValue("scopeclasses", classes);
+		return "case when btrim(coalesce(%1$s, ''), :scopeblank) = '' then %2$s else %1$s in (:scopeclasses) end"
+				.formatted(docClass, covers(classes, null));
 	}
 
 	/**

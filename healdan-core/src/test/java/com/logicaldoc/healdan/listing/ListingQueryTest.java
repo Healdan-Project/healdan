@@ -5,6 +5,7 @@ package com.logicaldoc.healdan.listing;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -16,11 +17,14 @@ import java.util.Set;
 
 import org.junit.Test;
 
+import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.healdan.listing.ListingQuery.Edited;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
+import com.logicaldoc.healdan.profile.PropertyColumn;
 
 /**
- * {@link ListingQuery}: the edit-date presets and what a query refuses.
+ * {@link ListingQuery}: the edit-date presets, the sort by a property and
+ * what a query refuses.
  */
 public class ListingQueryTest {
 
@@ -69,6 +73,32 @@ public class ListingQueryTest {
 		assertFalse(plain.withAuthors(Set.of("abe")).without(Facets.AUTHOR).filtered());
 		assertEquals(Set.of("pdf"), plain.withKinds(Set.of("pdf")).page(5, 7).kinds());
 		assertEquals(5, plain.page(5, 7).offset());
+	}
+
+	@Test
+	public void testSortedByAProperty() {
+		PropertyColumn amount = new PropertyColumn("p.amount", "amount", "Amount", Attribute.Type.DOUBLE, false);
+		ListingQuery sorted = ListingQuery.of(Sort.TITLE, false, 5, 7).withKinds(Set.of("pdf")).sortedBy(amount,
+				true);
+		assertNull(sorted.sort());
+		assertEquals(amount, sorted.property());
+		assertTrue(sorted.descending());
+		assertEquals(Set.of("pdf"), sorted.kinds());
+		assertEquals(5, sorted.offset());
+		assertEquals(7, sorted.limit());
+
+		// Every other change keeps it
+		ListingQuery changed = sorted.withKinds(null).withAuthors(Set.of("abe")).withClasses(Set.of("Letters"))
+				.withClients(Set.of("998")).withMatters(Set.of("998.1")).withEdited(new Edited(TODAY, null))
+				.page(0, 1);
+		assertEquals(amount, changed.property());
+		assertTrue(changed.descending());
+
+		// It's an order, not a filter
+		assertFalse(ListingQuery.of(null, false, 0, 10).sortedBy(amount, false).filtered());
+		assertNull(ListingQuery.of(Sort.TITLE, false, 0, 10).property());
+		// One order at a time
+		refused(() -> new ListingQuery(Sort.TITLE, false, null, null, null, null, null, null, 0, 10, amount));
 	}
 
 	private static void refused(Runnable action) {

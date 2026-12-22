@@ -14,6 +14,8 @@ import java.util.Map;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.Template;
@@ -198,6 +200,25 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 			// One warning for each content, however often it's read
 			assertEquals(log.lines().toString(), 6,
 					log.lines().stream().filter(line -> line.startsWith("WARN ")).count());
+		}
+	}
+
+	/** The SQL condition says what {@link PropertyScope#covers} does, for every stored Class */
+	@Test
+	public void testTheConditionAgreesWithCovers() {
+		String awkward = "Rock & 'Roll', :2? \uD83D\uDCC1";
+		NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(jdbc);
+		for (String defaultClass : List.of("Invoice", "Letters")) {
+			HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, defaultClass);
+			for (List<String> classes : List.of(List.<String>of(), List.of("Invoice"), List.of(awkward, "Letters")))
+				for (String stored : Arrays.asList(null, "", "  ", " \t\n", "\u2003", "Invoice", "invoice", " Invoice",
+						"Letters", awkward)) {
+					MapSqlParameterSource params = new MapSqlParameterSource("stored", stored);
+					String condition = scope.condition(classes, "cast(:stored as text)", params);
+					assertEquals("%s in %s, %s by default".formatted(stored, classes, defaultClass),
+							scope.covers(classes, stored),
+							named.queryForObject("select " + condition, params, Boolean.class));
+				}
 		}
 	}
 

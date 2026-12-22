@@ -52,10 +52,15 @@ import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.threading.ThreadPools;
 import com.logicaldoc.healdan.AbstractHealdanTestCase;
 import com.logicaldoc.healdan.HealdanConstants;
+import com.logicaldoc.healdan.admin.properties.CustomProperties;
 import com.logicaldoc.healdan.listing.ListingQuery.Edited;
 import com.logicaldoc.healdan.listing.ListingQuery.Sort;
+import com.logicaldoc.healdan.profile.PropertyColumn;
+import com.logicaldoc.healdan.profile.PropertyKind;
+import com.logicaldoc.healdan.profile.PropertyScope;
 import com.logicaldoc.healdan.security.AccessChecks;
 import com.logicaldoc.healdan.security.FolderReads;
+import com.logicaldoc.healdan.setting.HealdanSettings;
 import com.logicaldoc.healdan.support.HealdanFixtures;
 import com.logicaldoc.healdan.util.CacheEvictor;
 import com.logicaldoc.util.spring.Context;
@@ -71,7 +76,8 @@ import com.logicaldoc.util.spring.Context;
  * Closed, which has an ACL of its own that grants the admin alone.
  * {@link #sortedLayout()} fills Sorted with five documents whose title, doc #,
  * version, author, class and edit date are set to sort and filter by, and
- * {@link #columnsLayout()} Columns with six whose list columns are.
+ * {@link #columnsLayout()} Columns with six whose list columns are, and
+ * {@link #propertyLayout} a folder with five to sort by a custom property.
  * <p>
  * Uploads are slow, about a second each, so the layouts upload a few
  * documents and copy the rest, rows and properties and ACL, with JDBC.
@@ -151,6 +157,11 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 
 	/** In Columns */
 	private long k1, k2, k3, k4, k5, k6;
+
+	private Folder properties;
+
+	/** In {@link #properties} */
+	private long p1, p2, p3, p4, p5;
 
 	@Before
 	public void createLayout() throws Exception {
@@ -336,6 +347,45 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 		sent(k5, LocalDateTime.of(2026, 4, 30, 0, 0));
 		noAttribute(k6, HealdanConstants.ATTR_EMAILSENT);
 		evict();
+	}
+
+	/**
+	 * Fills a new folder with five documents of the Class Invoice, in id order, and adds the custom property they sort
+	 * by, which applies to every Class. Their titles run the other way from their ids.
+	 *
+	 * @return the property's column
+	 */
+	private PropertyColumn propertyLayout(PropertyKind kind) throws Exception {
+		properties = fx.folder(documents, "By " + kind);
+		p1 = fx.upload(properties, "e.docx", "1", admin).getId();
+		awaitAsyncWork();
+		text(p1, HealdanConstants.ATTR_DOCCLASS, "Invoice");
+		List<Long> copies = bulk(p1, properties, List.of("d.docx", "c.docx", "b.docx", "a.docx"));
+		p2 = copies.get(0);
+		p3 = copies.get(1);
+		p4 = copies.get(2);
+		p5 = copies.get(3);
+		String name = CustomProperties.get().add("By " + kind, kind, kind == PropertyKind.LIST ? List.of("b", "C") : null,
+				null, admin).name();
+		return PropertyScope.get().columnsFor("Invoice").stream().filter(c -> c.name().equals(name)).findFirst()
+				.orElseThrow();
+	}
+
+	/** Sets the value of a property kept in a column {@link #attribute} doesn't write */
+	private void value(long docId, PropertyColumn property, String column, Object value) {
+		attribute(docId, property.name(), property.type(), null, null);
+		jdbc().update("update ld_document_ext set %s = ? where ld_docid = ? and ld_name = ?".formatted(column), value,
+				docId, property.name());
+	}
+
+	private static List<Long> byProperty(Folder folder, User user, PropertyColumn property, boolean descending)
+			throws Exception {
+		return FolderListing.get().page(folder, user, all().sortedBy(property, descending)).docIds();
+	}
+
+	private void assertOrder(PropertyColumn property, List<Long> ascending, List<Long> descending) throws Exception {
+		assertEquals("ascending", ascending, byProperty(properties, bob, property, false));
+		assertEquals("descending", descending, byProperty(properties, bob, property, true));
 	}
 
 	/** Sets a document's type, size and date filed */
@@ -693,6 +743,176 @@ public class FolderListingTest extends AbstractHealdanTestCase {
 				assertEquals(what + ", a search's window", expected, FolderListing.get()
 						.sortedPage(ids, new FolderReads(bob), query(sort.getKey(), descending)).docIds());
 			}
+	}
+
+	@Test
+	public void testSortByATextProperty() throws Exception {
+		for (PropertyKind kind : List.of(PropertyKind.TEXT, PropertyKind.LIST)) {
+			PropertyColumn property = propertyLayout(kind);
+			text(p1, property.name(), "b");
+			// Blank, and no row: none, last each way, by id in the sort's direction
+			text(p2, property.name(), " \t");
+			text(p3, property.name(), "C");
+			text(p5, property.name(), "a");
+			assertOrder(property, list(p5, p1, p3, p2, p4), list(p3, p1, p5, p4, p2));
+
+			// Pages of one follow the same order, with the total
+			List<Long> paged = new ArrayList<>();
+			for (int offset = 0; offset < 5; offset++) {
+				ListedPage page = FolderListing.get().page(properties, bob,
+						all().sortedBy(property, false).page(offset, 1));
+				assertEquals(5, page.total());
+				paged.addAll(page.docIds());
+			}
+			assertEquals(list(p5, p1, p3, p2, p4), paged);
+			// A filter by Class joins the same row the sort's condition reads
+			PropertyScope.get().set(property.name(), List.of("Invoice"));
+			assertEquals(list(p5, p1, p3, p2, p4), FolderListing.get()
+					.page(properties, bob, all().withClasses(Set.of("Invoice")).sortedBy(property, false)).docIds());
+		}
+	}
+
+	@Test
+	public void testSortByANumberProperty() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.NUMBER);
+		value(p1, property, "ld_doublevalue", 10d);
+		value(p2, property, "ld_doublevalue", 2d);
+		value(p3, property, "ld_doublevalue", null);
+		value(p4, property, "ld_doublevalue", 2.5);
+		value(p5, property, "ld_doublevalue", -1d);
+		assertOrder(property, list(p5, p2, p4, p1, p3), list(p1, p4, p2, p5, p3));
+
+		// One LogicalDOC's editor made keeps an integer
+		PropertyColumn whole = new PropertyColumn(property.id(), property.name(), property.label(),
+				Attribute.Type.INTEGER, false);
+		long[] numbers = { 10, 2, 3, 1, 20 };
+		long[] docs = { p1, p2, p3, p4, p5 };
+		for (int i = 0; i < docs.length; i++)
+			value(docs[i], whole, "ld_intvalue", numbers[i]);
+		assertOrder(whole, list(p4, p2, p3, p1, p5), list(p5, p1, p3, p2, p4));
+	}
+
+	@Test
+	public void testSortByADateProperty() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.DATE);
+		value(p1, property, "ld_datevalue", Timestamp.valueOf(LocalDateTime.of(2026, 3, 1, 10, 0)));
+		value(p3, property, "ld_datevalue", Timestamp.valueOf(LocalDateTime.of(2025, 12, 31, 0, 0)));
+		value(p4, property, "ld_datevalue", null);
+		value(p5, property, "ld_datevalue", Timestamp.valueOf(LocalDateTime.of(2026, 3, 1, 9, 0)));
+		assertOrder(property, list(p3, p5, p1, p2, p4), list(p1, p5, p3, p4, p2));
+	}
+
+	@Test
+	public void testSortByAYesNoProperty() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.YES_NO);
+		value(p1, property, "ld_intvalue", 1L);
+		value(p2, property, "ld_intvalue", null);
+		value(p3, property, "ld_intvalue", 0L);
+		value(p4, property, "ld_intvalue", 1L);
+		// No, then Yes; none, with a row or without, last each way
+		assertOrder(property, list(p3, p1, p4, p2, p5), list(p4, p1, p3, p5, p2));
+	}
+
+	@Test
+	public void testSortByAPersonProperty() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.PERSON);
+		User abby = fx.user("abby");
+		User zara = fx.user("zara");
+		User gone = fx.user("mlee");
+		jdbc().update("update ld_user set ld_firstname = 'Zoe', ld_name = 'Abe' where ld_id = ?", abby.getId());
+		jdbc().update("update ld_user set ld_firstname = 'Aaron', ld_name = 'Zed' where ld_id = ?", zara.getId());
+		jdbc().update("update ld_user set ld_firstname = 'Aaa', ld_deleted = 1 where ld_id = ?", gone.getId());
+		attribute(p1, property.name(), Attribute.Type.USER, "abby", abby.getId());
+		attribute(p2, property.name(), Attribute.Type.USER, "zara", zara.getId());
+		// An account that's gone goes by the username kept
+		attribute(p3, property.name(), Attribute.Type.USER, "mlee", gone.getId());
+		attribute(p4, property.name(), Attribute.Type.USER, null, null);
+		// Aaron Zed, mlee, Zoe Abe: by name, not username
+		assertOrder(property, list(p2, p3, p1, p4, p5), list(p1, p3, p2, p5, p4));
+	}
+
+	@Test
+	public void testAHiddenValueSortsAsEmpty() throws Exception {
+		for (PropertyKind kind : List.of(PropertyKind.NUMBER, PropertyKind.PERSON)) {
+			PropertyColumn property = propertyLayout(kind);
+			User ann = kind == PropertyKind.PERSON ? fx.user("ann") : null;
+			long[] docs = { p1, p2, p3, p4, p5 };
+			for (int i = 0; i < docs.length; i++)
+				if (ann == null)
+					value(docs[i], property, "ld_doublevalue", 5d - i);
+				else
+					// p2's is an account; the others' usernames have none
+					attribute(docs[i], property.name(), Attribute.Type.USER, i == 1 ? "ann" : "u" + (5 - i),
+							i == 1 ? ann.getId() : null);
+			PropertyScope.get().set(property.name(), List.of("Invoice"));
+			// p2 and p5 aren't Invoices, a word compared exactly
+			text(p2, HealdanConstants.ATTR_DOCCLASS, "Letters");
+			text(p5, HealdanConstants.ATTR_DOCCLASS, "invoice");
+			assertOrder(property, list(p4, p3, p1, p2, p5), list(p1, p3, p4, p5, p2));
+
+			// No Class: every value is hidden
+			PropertyScope.get().set(property.name(), List.of());
+			assertOrder(property, list(p1, p2, p3, p4, p5), list(p5, p4, p3, p2, p1));
+		}
+	}
+
+	@Test
+	public void testABlankClassInTheSortCountsAsTheDefault() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.TEXT);
+		PropertyScope.get().set(property.name(), List.of("Invoice"));
+		text(p1, property.name(), "e");
+		text(p2, property.name(), "d");
+		text(p3, property.name(), "c");
+		text(p4, property.name(), "b");
+		text(p5, property.name(), "a");
+		text(p2, HealdanConstants.ATTR_DOCCLASS, null);
+		text(p3, HealdanConstants.ATTR_DOCCLASS, " \t\n");
+		noAttribute(p4, HealdanConstants.ATTR_DOCCLASS);
+		text(p5, HealdanConstants.ATTR_DOCCLASS, "Letters");
+
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Invoice");
+		assertOrder(property, list(p4, p3, p2, p1, p5), list(p1, p2, p3, p4, p5));
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		assertOrder(property, list(p1, p2, p3, p4, p5), list(p1, p5, p4, p3, p2));
+	}
+
+	@Test
+	public void testAnAwkwardClassWordInTheSort() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.TEXT);
+		String awkward = "Rock & 'Roll', :2? \uD83D\uDCC1";
+		PropertyScope.get().set(property.name(), List.of("Other Class", awkward));
+		text(p1, property.name(), "c");
+		text(p2, property.name(), "b");
+		text(p3, property.name(), "a");
+		text(p1, HealdanConstants.ATTR_DOCCLASS, awkward);
+		text(p2, HealdanConstants.ATTR_DOCCLASS, "Other Class");
+		// p3, p4 and p5 are Invoices
+		assertOrder(property, list(p2, p1, p3, p4, p5), list(p1, p2, p5, p4, p3));
+	}
+
+	/** The API lists the subfolders first; the sort orders the folder's own documents alone */
+	@Test
+	public void testFoldersStayWhereTheListKeepsThem() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.TEXT);
+		text(p5, property.name(), "b");
+		long below = copy(p5, fx.folder(properties, "A subfolder"), "below.docx");
+		text(below, property.name(), "a");
+
+		for (boolean descending : new boolean[] { false, true }) {
+			ListedPage page = FolderListing.get().page(properties, bob, all().sortedBy(property, descending));
+			assertEquals(descending ? list(p5, p4, p3, p2, p1) : list(p5, p1, p2, p3, p4), page.docIds());
+			assertEquals(5, page.total());
+		}
+	}
+
+	/** A search folder's rows keep the order given, whatever property is asked */
+	@Test
+	public void testAListOfIdsIgnoresTheProperty() throws Exception {
+		PropertyColumn property = propertyLayout(PropertyKind.TEXT);
+		text(p1, property.name(), "b");
+		text(p2, property.name(), "a");
+		assertEquals(list(p3, p1, p2),
+				FolderListing.get().page(list(p3, p1, p2), all().sortedBy(property, false)).docIds());
 	}
 
 	@Test

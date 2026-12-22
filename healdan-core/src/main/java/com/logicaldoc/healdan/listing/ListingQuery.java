@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
 
+import com.logicaldoc.healdan.profile.PropertyColumn;
+
 /**
  * How to list documents (M6 spec sections 6.2 and 9.2): the order, the filters
  * and the page. An empty filter doesn't filter; values within one filter are
@@ -26,9 +28,12 @@ import java.util.Set;
  * @param edited the edit dates to keep, or null for any
  * @param offset how many documents to skip
  * @param limit the most documents to return; 0 asks for the total alone
+ * @param property the custom property to sort a folder's documents by, in
+ *        place of {@code sort}, which is then null; null for none
  */
 public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set<String> authors,
-		Set<String> classes, Set<String> clients, Set<String> matters, Edited edited, int offset, int limit) {
+		Set<String> classes, Set<String> clients, Set<String> matters, Edited edited, int offset, int limit,
+		PropertyColumn property) {
 
 	/**
 	 * What a listing sorts by
@@ -134,6 +139,8 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 				throw new IllegalArgumentException("No file kind " + kind);
 		if (offset < 0 || limit < 0)
 			throw new IllegalArgumentException("The offset and the limit can't be negative");
+		if (sort != null && property != null)
+			throw new IllegalArgumentException("A listing sorts by a column or by a property, not both");
 	}
 
 	private static Set<String> copy(Set<String> values) {
@@ -148,7 +155,7 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 	 * @return the query, with no filters
 	 */
 	public static ListingQuery of(Sort sort, boolean descending, int offset, int limit) {
-		return new ListingQuery(sort, descending, null, null, null, null, null, null, offset, limit);
+		return new ListingQuery(sort, descending, null, null, null, null, null, null, offset, limit, null);
 	}
 
 	/**
@@ -156,37 +163,50 @@ public record ListingQuery(Sort sort, boolean descending, Set<String> kinds, Set
 	 */
 	public ListingQuery page(int newOffset, int newLimit) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, clients, matters, edited, newOffset,
-				newLimit);
+				newLimit, property);
 	}
 
 	public ListingQuery withKinds(Set<String> newKinds) {
 		return new ListingQuery(sort, descending, newKinds, authors, classes, clients, matters, edited, offset,
-				limit);
+				limit, property);
 	}
 
 	public ListingQuery withAuthors(Set<String> newAuthors) {
 		return new ListingQuery(sort, descending, kinds, newAuthors, classes, clients, matters, edited, offset,
-				limit);
+				limit, property);
 	}
 
 	public ListingQuery withClasses(Set<String> newClasses) {
 		return new ListingQuery(sort, descending, kinds, authors, newClasses, clients, matters, edited, offset,
-				limit);
+				limit, property);
 	}
 
 	public ListingQuery withClients(Set<String> newClients) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, newClients, matters, edited, offset,
-				limit);
+				limit, property);
 	}
 
 	public ListingQuery withMatters(Set<String> newMatters) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, clients, newMatters, edited, offset,
-				limit);
+				limit, property);
 	}
 
 	public ListingQuery withEdited(Edited newEdited) {
 		return new ListingQuery(sort, descending, kinds, authors, classes, clients, matters, newEdited, offset,
-				limit);
+				limit, property);
+	}
+
+	/**
+	 * @param newProperty the custom property to sort by
+	 * @param newDescending whether the order is reversed
+	 * @return the same query, sorted by the property in place of any sort it
+	 *         had. {@link FolderListing#page(com.logicaldoc.core.folder.Folder,
+	 *         com.logicaldoc.core.security.user.User, ListingQuery)} alone
+	 *         sorts by it: a list of ids takes it as no sort.
+	 */
+	public ListingQuery sortedBy(PropertyColumn newProperty, boolean newDescending) {
+		return new ListingQuery(null, newDescending, kinds, authors, classes, clients, matters, edited, offset,
+				limit, newProperty);
 	}
 
 	/**
