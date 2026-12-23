@@ -5,9 +5,9 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 import type { components } from '@healdan/api'
 import { toast } from '@healdan/ui'
 import { fieldErrors, messageFor } from '../frame/errors'
-import { keys, useMe } from '../queries'
+import { useMe } from '../queries'
 import { useApi } from '../services'
-import { invalidateDocumentLists } from './refresh'
+import { invalidateDocumentLists, showDocument } from './refresh'
 import { checkIn, checkOut, holdKey, holdState, RELEASE_KEY, type HoldState, type ReleaseBatch } from './checkout'
 
 type DocumentView = components['schemas']['DocumentView']
@@ -56,7 +56,7 @@ export function useCheckout(document: DocumentView | undefined): Checkout {
       let saved = false
       try {
         const updated = await action()
-        queryClient.setQueryData(keys.document(docNumber), updated)
+        showDocument(queryClient, updated)
         saved = newFile
       } catch (error) {
         // A refusal that names a field (a file of another kind than the document) says what is wrong with it

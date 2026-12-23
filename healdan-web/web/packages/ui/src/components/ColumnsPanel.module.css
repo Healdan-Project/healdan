@@ -179,6 +179,18 @@
   white-space: nowrap;
 }
 
+/* Beside the name and inside it, so that the two are cut short together */
+.note {
+  margin-inline-start: var(--hd-space-1);
+  color: var(--hd-text-secondary);
+  font-size: var(--hd-font-size-small);
+}
+
+/* The chosen row's face holds only the text's own colour */
+.row[data-chosen] .note {
+  color: var(--hd-text);
+}
+
 .always {
   flex: none;
   color: var(--hd-text-secondary);

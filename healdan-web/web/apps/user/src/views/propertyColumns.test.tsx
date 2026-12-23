@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { formatDay } from '@healdan/ui'
 import { document, folder } from '../test/fakeApi'
 import { rowOf, type ListRow } from './listColumns'
-import { isPropertySort, propertyColumn, type PropertyColumn } from './propertyColumns'
+import { propertyColumn, type PropertyColumn } from './propertyColumns'
+import { isPropertySort } from './useListing'
 
 const invoiceNo: PropertyColumn = { id: 'p.invoiceno', label: 'Invoice No', type: 'string', list: false }
 const amount: PropertyColumn = { id: 'p.amount', label: 'Amount', type: 'decimal', list: false }

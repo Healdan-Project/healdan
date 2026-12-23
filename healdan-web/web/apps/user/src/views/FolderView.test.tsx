@@ -11,6 +11,7 @@ import { comeBack } from '../test/comeBack'
 import { children, document, favorite, folder, page, problem, zone, type Routes } from '../test/fakeApi'
 import { bringObservedIntoView } from '../test/intersection'
 import { setListSize } from '../test/listSize'
+import { arrows, COLUMNS, headingNames, keepShown, lastCells, propertyRoutes, sortBy } from '../test/properties'
 import { renderApp } from '../test/renderApp'
 import { tooltipOf } from '../test/tooltip'
 import actionsCss from '../actions/actions.module.css?raw'
@@ -325,7 +326,7 @@ describe('FolderView', () => {
     const invoiceRoutes = () => routes({ 'GET /v1/folders/7': invoices, 'GET /v1/folders/7/children': children([drafts, billed]) })
 
     it('are offered under Properties and shown as cells', async () => {
-      await renderApp('/folders/7', invoiceRoutes())
+      const { api } = await renderApp('/folders/7', { ...invoiceRoutes(), ...propertyRoutes })
       await findRow(/Drafts/)
       const grid = list()
       await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
@@ -336,6 +337,8 @@ describe('FolderView', () => {
       await waitFor(() => expect(headerNames(grid).at(-1)).toBe('Invoice No'))
       const last = within(grid).getAllByRole('row', { hidden: true }).slice(1).map((row) => within(row).getAllByRole('gridcell', { hidden: true }).at(-1)!.textContent)
       expect(last).toEqual(['', 'INV-0042'])
+      // They come with the folder: nothing asks for every property
+      expect(api.callsTo(COLUMNS)).toEqual([])
     })
 
     it('sorts by a date property ascending for an address with no order, as its type comes only with the folder', async () => {
@@ -647,6 +650,49 @@ describe('FolderView', () => {
     await renderApp('/folders/112', routes({ 'GET /v1/folders/112': recent, 'GET /v1/folders/112/children': children(seven) }))
     await findRow(/Letter from Dunmere Pryce/)
     for (const header of within(list()).getAllByRole('columnheader')) expect(header.getAttribute('aria-sort')).not.toBe('ascending')
+  })
+
+  describe("a search folder's custom properties", () => {
+    const finder = folder({ id: 112, name: 'Open Invoices', kind: 'searchFolder', path: [store, workspace, { id: 112, name: 'Open Invoices', kind: 'searchFolder' }], propertyColumns: [] })
+    const found = [document({ docNumber: 10500, name: 'Invoice.pdf', properties: { amount: 12 } }), document({ docNumber: 10501, name: 'Letter.pdf', properties: {} })]
+    const finderRoutes = (over: Routes = {}) => routes({ ...propertyRoutes, 'GET /v1/folders/112': finder, 'GET /v1/folders/112/children': children(found), ...over })
+    const lists = 'GET /v1/folders/112/children'
+
+    it('are all offered, in the layout of every folder, and sort on the server', async () => {
+      keepShown('folder', ['title', 'p.amount'])
+      const { api, router } = await renderApp('/folders/112', finderRoutes())
+      await waitFor(() => expect(headingNames()).toEqual(['Title', 'Amount']))
+      await findRow(/Invoice/)
+      expect(lastCells()).toEqual(['12', ''])
+      expect(arrows()).toEqual([])
+      expect(api.callsTo(COLUMNS).map((call) => call.query)).toEqual([{ all: true }])
+      sortBy('Amount')
+      await waitFor(() => expect(router.history.location.search).toBe('?sort=p.amount&order=asc'))
+      await waitFor(() => expect(api.callsTo(lists).at(-1)?.query).toEqual({ sort: 'p.amount', order: 'asc', zone, offset: 0, limit: 100 }))
+      await waitFor(() => expect(arrows()).toEqual([['Amount', 'ascending']]))
+      await userEvent.click(within(main()).getByRole('button', { name: 'Columns' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Columns', description: 'For Folders' })
+      expect(within(dialog).getByRole('checkbox', { name: 'Due', description: 'Invoice' })).toBeTruthy()
+    })
+
+    it("have no filter rows, and a filter by one in the address isn't sent", async () => {
+      const { api } = await renderApp('/folders/112?p.region=North', finderRoutes())
+      await findRow(/Invoice/)
+      expect(api.callsTo(lists).map((call) => call.query)).toEqual([{ zone, offset: 0, limit: 100 }])
+      await userEvent.click(within(main()).getByRole('button', { name: /^Filters/ }))
+      const panel = await screen.findByRole('region', { name: 'Filters' })
+      expect(within(panel).queryByRole('button', { name: /^Region/ })).toBeNull()
+      expect(within(panel).queryByRole('heading', { name: 'Properties' })).toBeNull()
+    })
+
+    it("leave the list as it was when they can't be had, a sort by one sent and no arrow shown", async () => {
+      keepShown('folder', ['title', 'p.amount', 'docNumber'])
+      const { api } = await renderApp('/folders/112?sort=p.amount&order=desc', finderRoutes({ [COLUMNS]: problem(500, 'internal') }))
+      await findRow(/Invoice/)
+      expect(headingNames()).toEqual(['Title', 'Doc #'])
+      expect(arrows()).toEqual([])
+      expect(api.callsTo(lists).map((call) => call.query)).toEqual([{ sort: 'p.amount', order: 'desc', zone, offset: 0, limit: 100 }])
+    })
   })
 
   it('says a Store can\'t be opened as a folder', async () => {

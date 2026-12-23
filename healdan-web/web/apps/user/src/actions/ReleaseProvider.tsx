@@ -8,13 +8,13 @@ import { plural, t, toast } from '@healdan/ui'
 import { SignedInDevices } from '../devices/SignedInDevices'
 import { Refusals, type RefusalsProps } from '../organising/Refusals'
 import { focusLater, rowAfter, rowDrawn } from '../organising/rows'
-import { keys, useMe } from '../queries'
+import { useMe } from '../queries'
 import { useApi } from '../services'
 import { eachDocument, refusalLines } from './batch'
 import { holdState, release, RELEASE_KEY, type ReleaseBatch, type ReleaseTarget } from './checkout'
 import { ConfirmRelease } from './ConfirmRelease'
 import { ConfirmUnlock } from './ConfirmUnlock'
-import { invalidateDocumentLists } from './refresh'
+import { invalidateDocumentLists, showDocument } from './refresh'
 
 type DocumentView = components['schemas']['DocumentView']
 
@@ -67,8 +67,7 @@ export function ReleaseProvider({ children }: { children: ReactNode }) {
       const fromList = rows.some(rowDrawn)
       const next = rowAfter(targets.map((one) => one.docNumber))
       const outcome = await eachDocument(targets, async (one) => {
-        const updated = await release(api, one.docNumber, { elsewhere: one.elsewhere })
-        queryClient.setQueryData(keys.document(one.docNumber), updated)
+        showDocument(queryClient, await release(api, one.docNumber, { elsewhere: one.elsewhere }))
       })
       // Every list that shows a hold, whether it worked or not: a refusal usually means the hold isn't what the page showed.
       // Not waited for, so the controls aren't busy while every open list and tree answers, as after a check-out (useCheckout)

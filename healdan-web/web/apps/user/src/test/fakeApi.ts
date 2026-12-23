@@ -197,7 +197,7 @@ export function defaultRoutes(): Routes {
       favorite(folder({ id: 130, name: 'Due Diligence' }), 902),
     ]),
     'GET /v1/suggest': { matters: [], documents: [] },
-    // A firm with no custom properties, so a search's Filters have no Properties
+    // A firm with no custom properties, so a search's Filters have no Properties, and a list no property columns (`all`)
     'GET /v1/properties/columns': { columns: [], limited: false },
     'GET /v1/folders/recent': page([folder({ id: 111, name: 'Correspondence' })]),
     'GET /v1/clients/recent': [{ number: 1001, name: 'Saltmarsh Shipping Ltd' }],

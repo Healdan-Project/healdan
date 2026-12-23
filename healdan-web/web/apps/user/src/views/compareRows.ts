@@ -6,7 +6,9 @@ import { compareKeys, sortByKeys, textKey, textPart, timeKey, type SortKey, type
 import type { TableSort } from '@healdan/ui'
 import { computerLabel } from '../actions/checkout'
 import { typeLabel } from '../filters/FiltersPanel'
+import { propertyKey } from './comparePropertyValues'
 import type { ListRow } from './listColumns'
+import { valueOf, type PropertyColumn } from './propertyColumns'
 
 type S = components['schemas']
 
@@ -67,7 +69,8 @@ export function compareRows(column: string, a: ListRow, b: ListRow): number {
   return x && y ? compareKeys(x, y) : 0
 }
 
-/** A new array: rows with a value sorted in the sort's direction, ties in the list's own order either way, then the rows with none, in the list's order. */
-export function sortRows(rows: ListRow[], sort: TableSort): ListRow[] {
-  return sortByKeys(rows, sort, KEYS)
+/** A new array: rows with a value sorted in the sort's direction, ties in the list's own order either way, then the rows with none, in the list's order. `properties` are the custom properties the list offers, which it sorts by too. */
+export function sortRows(rows: ListRow[], sort: TableSort, properties: readonly PropertyColumn[] = []): ListRow[] {
+  const property = properties.find(({ id }) => id === sort.column)
+  return sortByKeys(rows, sort, property ? { [property.id]: (row) => propertyKey(property, valueOf(row, property.id)) } : KEYS)
 }

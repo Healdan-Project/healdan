@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 import { clientIcon, documentIcon, emailIcon, folderIcon, matterIcon, type KindIcon } from '@healdan/ui'
-import { sortColumns, type SortColumn } from '../views/useListing'
+import { isPropertySort, sortColumns, type ListSort, type SortColumn } from '../views/useListing'
 
 /** What the scope picker offers, in the API's own words for `scope` (spec section 4). */
 export const searchScopes = ['documents', 'emails', 'all', 'folders', 'matters', 'clients'] as const
@@ -52,12 +52,15 @@ const otherSorts: Record<OtherScope, readonly SortColumn[]> = {
   clients: ['client'],
 }
 
-/** What the scope's search sorts by: a document scope by what a folder sorts by, the others by their own */
+/** The built-in columns the scope's search sorts by: a document scope by what a folder sorts by, the others by their own */
 export function scopeSorts(scope: SearchScope): readonly SortColumn[] {
   return searchesDocuments(scope) ? sortColumns : otherSorts[scope]
 }
 
-/** Whether the scope's search sorts by the value: the API refuses any other with 400 */
-export function isScopeSort(scope: SearchScope, value: unknown): value is SortColumn {
-  return scopeSorts(scope).some((sort) => sort === value)
+/**
+ * Whether the scope's search takes the value as its sort: the API refuses any other with 400. A document scope takes any
+ * property's too, by its form alone, as the API answers one it doesn't offer in the usual order.
+ */
+export function isScopeSort(scope: SearchScope, value: unknown): value is ListSort {
+  return (searchesDocuments(scope) && isPropertySort(value)) || scopeSorts(scope).some((sort) => sort === value)
 }

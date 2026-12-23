@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import type { components } from '@healdan/api'
 import { TYPING_DELAY_MS } from '@healdan/shell'
 import { expectNoAxeViolations } from '../test/axe'
-import { document, problem, type Routes } from '../test/fakeApi'
+import { document, problem, type FakeApi, type Routes } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
 import type { PropertyColumn } from './propertyFilters'
 
@@ -34,6 +34,9 @@ const counted: NonNullable<S['Facets']['properties']> = {
   'p.region': { options: [{ value: 'North', count: 2 }] },
   'p.supplier': { options: [{ value: 'A', count: 2 }], none: 1 },
 }
+
+/** What the filters asked of the route: the list's columns are asked for apart, every one (`all`) */
+const filterColumns = (api: FakeApi) => api.callsTo(COLUMNS).flatMap(({ query }) => (query?.all === undefined ? [query] : []))
 
 /** What the route answers for the Classes asked about */
 const answerFor = (query: Query): S['OfferedPropertyColumns'] => {
@@ -125,7 +128,7 @@ describe("a search's properties", () => {
     const { api } = await at('?q=paper', { [COLUMNS]: { columns: [], limited: false } })
     await openFilters()
     await panel().findByRole('checkbox', { name: /^Invoice/ })
-    expect(api.callsTo(COLUMNS)).toHaveLength(1)
+    expect(filterColumns(api)).toEqual([{}])
     expect(screen.queryByRole('heading', { name: 'Properties' })).toBeNull()
   })
 
@@ -165,7 +168,7 @@ describe("a search's property filters", () => {
     await openFilters()
     expect(within(main().getByRole('grid')).getByText('Loading…')).toBeTruthy()
     expect(api.callsTo(SEARCH)).toEqual([])
-    expect(api.callsTo(COLUMNS).map((call) => call.query)).toEqual([{ class: ['Invoice'] }])
+    expect(filterColumns(api)).toEqual([{ class: ['Invoice'] }])
     await columns.release()
     expect(await main().findByText('Supplier: A +1')).toBeTruthy()
     expect(await main().findByText('1 document')).toBeTruthy()

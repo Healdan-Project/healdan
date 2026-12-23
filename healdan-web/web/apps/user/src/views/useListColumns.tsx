@@ -4,14 +4,14 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 import type { components } from '@healdan/api'
-import { directionOf, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, type AddressSort, type OwnLayout } from '@healdan/shell'
+import { directionOf, sortSearch, useBrowserSort as useSharedBrowserSort, useShownColumns, useTableChoice, type AddressSort, type OwnLayout } from '@healdan/shell'
 import { t, type TableColumn, type TableColumnChoice, type TableResizing, type TableRow, type TableSort } from '@healdan/ui'
 import { useColumnLayout, useListWidths as useSharedListWidths, type DocumentListKind, type ListKind } from './columnLayouts'
 import { columnsFor, documentColumns, offeredFor, type ListRow } from './listColumns'
 import { propertyColumn, type PropertyColumn } from './propertyColumns'
-import type { ListingOrder } from './useListing'
+import { isPropertySort, type ListingOrder } from './useListing'
 
-export { sortSearch, type AddressSort } from '@healdan/shell'
+export type { AddressSort } from '@healdan/shell'
 
 /** A list of documents' own kind: `beside` is a layout every list of documents uses beside the reading pane, not a list */
 export type OwnDocumentListKind = Exclude<DocumentListKind, 'beside'>
@@ -62,7 +62,8 @@ export interface ListWidths<T extends TableRow> {
  * headings and the Columns panel as they were, the panel open and its focus where it was.
  *
  * @param serverSorted a paged list, which the server sorts: only the columns it sorts by (`SERVER_SORTS`) sort
- * @param properties a folder's `propertyColumns`, offered after the built-in columns under a heading of their own
+ * @param properties the custom properties the list offers, after the built-in columns under a heading of their own: a folder's
+ *   `propertyColumns`, or every one (`useAllPropertyColumns`), of which one limited to Classes names them in the panel
  * @param own a folder's layout for its Class (`classLayout`), in place of the kind's; not beside the reading pane
  */
 export function useDocumentListColumns(
@@ -84,10 +85,10 @@ export function useDocumentListColumns(
   const names = useMemo(
     () => [
       ...columnsFor(kind, offeredFor(kind), false).map(({ id, name }) => ({ id, name })),
-      ...ofProperties.map(({ id, name }) => ({ id, name, group: t('columns.properties') })),
+      ...(properties ?? []).map(({ id, label, classes }) => ({ id, name: label, group: t('columns.properties'), ...(classes && { note: classes.join(', ') }) })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-    [kind, ofProperties, matterWord],
+    [kind, properties, matterWord],
   )
 
   const list = beside ? t('columns.kind.beside') : own ? t('columns.kind.folderOfClass', { class: classOf(own) }) : t(`columns.kind.${kind}`)
@@ -103,12 +104,20 @@ export function useListWidths<T extends TableRow>(kind: ListKind, columns: Table
   return { columns, ...useSharedListWidths(kind, columns) }
 }
 
+/**
+ * A route's `validateSearch` for a list of documents the browser sorts: a sort only by a column one of its lists has (`ids`),
+ * or by a custom property, by its form alone, as only the list's own request says which are offered
+ */
+export function documentSortSearch(search: Record<string, unknown>, ids: readonly string[]): AddressSort {
+  return sortSearch(search, isPropertySort(search.sort) ? [search.sort] : ids)
+}
+
 const newestFirst = (column: string) => Object.hasOwn(documentColumns, column) && documentColumns[column]!.newestFirst === true
 
 /**
  * The direction of a sort the address names: its order, or with none the column's first sort, as a click's is (a date's
- * newest first). A property's with no order is ascending, as the server takes it: its type comes only with the folder,
- * which the list doesn't wait for, and a click always gives an order.
+ * newest first). A property's with no order is ascending, as the server takes it: its type comes only with the
+ * columns, which the list doesn't wait for, and a click always gives an order.
  */
 export function addressDirection(column: string, order: ListingOrder | undefined): TableSort['direction'] {
   return directionOf(order, newestFirst(column))

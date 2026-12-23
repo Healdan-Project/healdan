@@ -152,4 +152,15 @@ describe("useDocumentListColumns with a folder's properties", () => {
     expect(result.current.columns).toBe(columns)
     expect(result.current.choice).toBe(choice)
   })
+
+  it("names a limited property's Classes in the Columns panel, and beside the reading pane draws only what the list offers", () => {
+    keepLayout('beside', { shown: ['title', 'p.gone', 'p.due'], widths: {} })
+    const limited = [INVOICE_NO, { ...DUE, classes: ['Invoice', 'Credit Note'] }]
+    const { result } = renderHook(() => useDocumentListColumns('recentDocuments', { beside: true, serverSorted: false, properties: limited }))
+    expect(ids(result.current.columns)).toEqual(['title', 'p.due'])
+    expect(offeredBy(result.current.choice.panel).slice(-2)).toStrictEqual([
+      { id: 'p.invoiceno', name: 'Invoice No', group: 'Properties' },
+      { id: 'p.due', name: 'Due', group: 'Properties', note: 'Invoice, Credit Note' },
+    ])
+  })
 })

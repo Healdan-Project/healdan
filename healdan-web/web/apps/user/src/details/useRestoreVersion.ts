@@ -4,8 +4,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiPath, type components } from '@healdan/api'
 import { formatVersion, t, toast } from '@healdan/ui'
-import { invalidateDocumentLists } from '../actions/refresh'
-import { keys } from '../queries'
+import { invalidateDocumentLists, showDocument } from '../actions/refresh'
 import { useApi } from '../services'
 
 type DocumentView = components['schemas']['DocumentView']
@@ -22,7 +21,7 @@ export function useRestoreVersion(docNumber: number) {
   return useMutation({
     mutationFn: (version: string) => api.send<DocumentView>('POST', apiPath`/v1/documents/${docNumber}/versions/${version}/restore`),
     onSuccess: (restored, version) => {
-      queryClient.setQueryData(keys.document(docNumber), restored)
+      showDocument(queryClient, restored)
       toast(t('restore.done', { from: formatVersion(version), to: formatVersion(restored.version) }))
     },
     // A new file can change the name and size that pair the document with an email's attachment, so it's named once restored

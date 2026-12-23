@@ -3,7 +3,7 @@
 
 import { ApiError, readProblem } from './problems'
 
-type Query = Record<string, string | number | string[] | undefined>
+type Query = Record<string, string | number | boolean | string[] | undefined>
 
 export interface Api {
   /** `signal` cancels the request, as when the answer is no longer wanted. */

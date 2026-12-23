@@ -4,8 +4,8 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { keys } from '../queries'
-import { messageView } from '../test/fakeApi'
-import { invalidateDocumentLists, markDocumentListsStale } from './refresh'
+import { document, messageView } from '../test/fakeApi'
+import { invalidateDocumentLists, markDocumentListsStale, showDocument } from './refresh'
 
 describe('invalidateDocumentLists', () => {
   // Each read of a message reads the whole email on the server, so only a message that shows a changed document is read again
@@ -75,5 +75,22 @@ describe('markDocumentListsStale', () => {
     markDocumentListsStale(client)
     expect(marked.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(marked.map(() => true))
     expect(client.getQueryState(keys.subfolders(7))?.isInvalidated).toBe(false)
+  })
+})
+
+describe('showDocument', () => {
+  it("shows a change's answer, with the custom properties the page had when it has none", () => {
+    const client = new QueryClient()
+    const shown = () => client.getQueryData(keys.document(10388))
+    const renamed = document({ name: 'Renamed.pdf' })
+    // Nothing to keep
+    showDocument(client, renamed)
+    expect(shown()).toEqual(renamed)
+    client.setQueryData(keys.document(10388), document({ properties: { region: 'North' } }))
+    showDocument(client, renamed)
+    expect(shown()).toEqual({ ...renamed, properties: { region: 'North' } })
+    // An answer that has them, even none, is the newer
+    showDocument(client, document({ properties: {} }))
+    expect(shown()).toEqual(document({ properties: {} }))
   })
 })

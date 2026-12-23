@@ -16,9 +16,10 @@ const PANEL_COLUMN_TYPE = 'application/x-healdan-panel-column'
 export interface ColumnsChooserProps {
   /**
    * Every column the list offers, in spec §4.7's order. Those of a `group` stand together under its name in More Columns,
-   * where the first of them is, even when they don't follow each other here.
+   * where the first of them is, even when they don't follow each other here. A `note` is what the name needs beside it to be
+   * understood, drawn quietly and cut short with the name; it describes the tick box, whose name stays the column's.
    */
-  offered: { id: string; name: string; group?: string }[]
+  offered: { id: string; name: string; group?: string; note?: string }[]
   /** The shown columns' ids, in their order: Title's first, then only ids `offered` has (any other isn't drawn) */
   shown: string[]
   onShow: (id: string) => void
@@ -49,6 +50,23 @@ function runsOf(columns: ColumnsChooserProps['offered']) {
     else runs.set(column.group, [column])
   }
   return [...runs].map(([group, columns]) => ({ group, columns }))
+}
+
+/** A column's name in its row, with its note beside it; the tooltip is the note, as the row may cut it short */
+function ColumnName({ name, note, noteId }: { name: string; note: string | undefined; noteId: string }) {
+  return (
+    <span className={styles.name} title={note}>
+      {name}
+      {note !== undefined && (
+        <>
+          {' '}
+          <span id={noteId} className={styles.note}>
+            {note}
+          </span>
+        </>
+      )}
+    </span>
+  )
 }
 
 /** A column's tick box in the panel */
@@ -82,6 +100,8 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
   const ids = useId()
   const names = new Map(offered.map((column) => [column.id, column.name]))
   const nameOf = (id: string) => names.get(id) ?? id
+  const notes = new Map(offered.map((column) => [column.id, column.note]))
+  const noteId = (id: string) => `${ids}-note-${id}`
   const title = shown[0]
   // The shown columns drawn: Title, always, and the others the list offers. Every index the panel reports is in these.
   const listed = shown.filter((id, index) => index === 0 || names.has(id))
@@ -327,12 +347,12 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
                   <span className={styles.grip} aria-hidden>
                     {!always && <Icon name="gripVertical" size={14} />}
                   </span>
-                  <Checkbox value={id} aria-label={nameOf(id)} aria-describedby={`${ids}-${id}`} isReadOnly={always} excludeFromTabOrder={id !== stop} onFocus={() => setCurrent(id)} className={styles.tick}>
+                  <Checkbox value={id} aria-label={nameOf(id)} aria-describedby={notes.get(id) === undefined ? `${ids}-${id}` : `${noteId(id)} ${ids}-${id}`} isReadOnly={always} excludeFromTabOrder={id !== stop} onFocus={() => setCurrent(id)} className={styles.tick}>
                     <span className={styles.box} aria-hidden>
                       <Icon name="check" size={12} />
                     </span>
                   </Checkbox>
-                  <span className={styles.name}>{nameOf(id)}</span>
+                  <ColumnName name={nameOf(id)} note={notes.get(id)} noteId={noteId(id)} />
                   {always ? (
                     <span id={`${ids}-${id}`} className={styles.always}>
                       {t('columns.alwaysShown')}
@@ -381,12 +401,12 @@ export function ColumnsChooser({ offered, shown, onShow, onHide, onMove }: Colum
                     // As for a shown column's row: the tick box inside is the control
                     <div key={column.id} className={styles.row} data-column={column.id} onClick={(event) => onRowClick(event, column.id)}>
                       <span className={styles.grip} aria-hidden />
-                      <Checkbox value={column.id} aria-label={column.name} excludeFromTabOrder={column.id !== stop} onFocus={() => setCurrent(column.id)} className={styles.tick}>
+                      <Checkbox value={column.id} aria-label={column.name} aria-describedby={column.note === undefined ? undefined : noteId(column.id)} excludeFromTabOrder={column.id !== stop} onFocus={() => setCurrent(column.id)} className={styles.tick}>
                         <span className={styles.box} aria-hidden>
                           <Icon name="check" size={12} />
                         </span>
                       </Checkbox>
-                      <span className={styles.name}>{column.name}</span>
+                      <ColumnName name={column.name} note={column.note} noteId={noteId(column.id)} />
                     </div>
                   ))}
                 </div>

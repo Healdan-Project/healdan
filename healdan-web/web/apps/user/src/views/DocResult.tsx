@@ -17,6 +17,7 @@ import { useDocument, useLookup } from '../queries'
 import { NotFound } from './NotFound'
 import { Toolbar } from './Toolbar'
 import { rowOf } from './listColumns'
+import { useAllPropertyColumns } from './useAllPropertyColumns'
 import { useDocumentListColumns } from './useListColumns'
 import styles from './views.module.css'
 
@@ -79,7 +80,7 @@ function Found({ docNumber, version }: { docNumber: number; version?: string }) 
   // A Documents search's layout, as it's found by number wherever it is (spec 4.8), or beside the reading pane that one's.
   // One document has nothing to be ordered by, so nothing sorts.
   const beside = useRegionKind({ preview: true, details: true }) === 'preview'
-  const columns = useDocumentListColumns('documents', { beside, serverSorted: false })
+  const columns = useDocumentListColumns('documents', { beside, serverSorted: false, properties: useAllPropertyColumns() })
   if (document.isError) {
     // The document went away after the lookup found it: the same words as a lookup that found nothing
     if (document.error instanceof ApiError && document.error.status === 404) return <NotFoundNumber reference={String(docNumber)} />

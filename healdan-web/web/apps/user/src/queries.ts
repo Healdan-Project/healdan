@@ -72,6 +72,8 @@ export const keys = {
   trash: (view: TrashViewName, sort?: TrashSort, order?: 'asc' | 'desc') => ['trash', view, sort, order] as const,
   // The custom properties a search offers for some Classes, in one order
   propertyColumns: (classes: string[]) => ['propertyColumns', classes] as const,
+  // Every custom property, which a list whose documents come from anywhere offers as columns
+  allPropertyColumns: ['propertyColumns', { all: true }] as const,
   suggest: (q: string) => ['suggest', q] as const,
   users: shellKeys.users,
 }
