@@ -50,7 +50,8 @@ import com.logicaldoc.util.spring.Context;
  * array of text counts as no row, is left as it is, and is logged once for each property and content. It checks neither
  * rights nor words: that's the caller's.
  * <p>
- * It also says which of a Class's properties can be a list column ({@link #columnsFor}).
+ * It also says which of a Class's properties can be a list column ({@link #columnsFor}),
+ * and which a list that mixes Classes offers ({@link #offeredFor}).
  */
 @Component
 public class PropertyScope {
@@ -193,17 +194,45 @@ public class PropertyScope {
 	 */
 	public Map<String, List<PropertyColumn>> columnsForEach(Collection<String> docClasses) {
 		Map<String, List<String>> limited = all();
-		List<PropertyColumn> offered = schema.template().getTemplateAttributes().entrySet().stream()
-				.filter(e -> !schema.isBuiltIn(e.getKey()) && !e.getValue().isHidden()
-						&& COLUMN_NAME.matcher(e.getKey()).matches() && PropertyKind.of(e.getValue()) != null)
-				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
-						.thenComparing(Map.Entry::getKey))
-				.map(e -> column(e.getKey(), e.getValue())).toList();
+		List<PropertyColumn> offered = columns();
 		Map<String, List<PropertyColumn>> columns = new LinkedHashMap<>();
 		for (String docClass : docClasses)
 			columns.put(docClass,
 					offered.stream().filter(column -> covers(limited.get(column.name()), docClass)).toList());
 		return columns;
+	}
+
+	/**
+	 * The columns offered for some Classes together, where a list mixes them (the property search filters design,
+	 * section 4): each property that applies to every Class, and each limited to Classes with one of these among them.
+	 * One read of the profile and one of the properties' Classes.
+	 *
+	 * @param classes Classes' words, none for the properties of every Class alone; a blank one means the Default Class,
+	 *        and one that doesn't exist offers nothing of its own
+	 * @return the columns, by the rules of {@link #columnsFor} and in its order, each with its Classes
+	 */
+	public OfferedColumns offeredFor(Collection<String> classes) {
+		Map<String, List<String>> limits = all();
+		List<OfferedColumns.Offered> offered = new ArrayList<>();
+		boolean limited = false;
+		for (PropertyColumn column : columns()) {
+			List<String> only = limits.get(column.name());
+			// One of No Class can't be offered, whatever Class is named
+			limited |= only != null && !only.isEmpty();
+			if (only == null || classes.stream().anyMatch(docClass -> covers(only, docClass)))
+				offered.add(new OfferedColumns.Offered(column, only));
+		}
+		return new OfferedColumns(offered, limited);
+	}
+
+	/** @return every custom property that can be a list column, whatever its Classes, in the profile's order */
+	private List<PropertyColumn> columns() {
+		return schema.template().getTemplateAttributes().entrySet().stream()
+				.filter(e -> !schema.isBuiltIn(e.getKey()) && !e.getValue().isHidden()
+						&& COLUMN_NAME.matcher(e.getKey()).matches() && PropertyKind.of(e.getValue()) != null)
+				.sorted(Comparator.comparingInt((Map.Entry<String, Attribute> e) -> e.getValue().getPosition())
+						.thenComparing(Map.Entry::getKey))
+				.map(e -> column(e.getKey(), e.getValue())).toList();
 	}
 
 	private static PropertyColumn column(String name, Attribute attribute) {

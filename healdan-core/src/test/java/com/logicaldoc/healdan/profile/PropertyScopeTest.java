@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -308,6 +309,107 @@ public class PropertyScopeTest extends AbstractRulesTestCase {
 		TemplateDAO.get().store(template);
 
 		assertEquals(List.of(), scope.columnsFor("Invoice"));
+	}
+
+	@Test
+	public void testNoClassOffersTheUnlimited() throws Exception {
+		scope.set(property("Paid", PropertyKind.YES_NO, null), List.of("Invoice"));
+		String reference = property("Reference", PropertyKind.TEXT, null);
+
+		OfferedColumns offered = scope.offeredFor(List.of());
+
+		assertEquals(List.of(new OfferedColumns.Offered(
+				new PropertyColumn("p." + reference, reference, "Reference", Attribute.Type.STRING, false), null)),
+				offered.columns());
+	}
+
+	@Test
+	public void testAClassAddsItsOwn() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		String reference = property("Reference", PropertyKind.TEXT, null);
+		String sender = property("Sender", PropertyKind.TEXT, null);
+		scope.set(paid, List.of("Receipt", "Invoice"));
+		scope.set(sender, List.of("Letters"));
+
+		// In the profile's order, with the Classes as stored
+		assertOffered(List.of("Invoice"), paid, reference);
+		assertEquals(Arrays.asList(List.of("Receipt", "Invoice"), null),
+				scope.offeredFor(List.of("Invoice")).columns().stream().map(OfferedColumns.Offered::classes).toList());
+		CustomProperties.get().order(List.of(reference, sender, paid), admin);
+		assertOffered(List.of("Invoice"), reference, paid);
+		// A Class's columns are what a folder of it offers
+		assertEquals(scope.columnsFor("Invoice"),
+				scope.offeredFor(List.of("Invoice")).columns().stream().map(OfferedColumns.Offered::column).toList());
+
+		// Blank means the Default Class
+		HealdanSettings.get().set(HealdanSettings.CLASS_DEFAULT, "Letters");
+		assertOffered(List.of(" "), reference, sender);
+		assertOffered(Collections.singletonList(null), reference, sender);
+	}
+
+	@Test
+	public void testTwoClassesOfferBoth() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		String sender = property("Sender", PropertyKind.TEXT, null);
+		String both = property("Colour", PropertyKind.LIST, List.of("Red"));
+		String other = property("Fee", PropertyKind.NUMBER, null);
+		scope.set(paid, List.of("Invoice"));
+		scope.set(sender, List.of("Letters"));
+		scope.set(both, List.of("Invoice", "Letters"));
+		scope.set(other, List.of("Email"));
+
+		assertOffered(List.of("Letters", "Invoice"), paid, sender, both);
+	}
+
+	@Test
+	public void testAClassThatIsGoneOffersNothingOfItsOwn() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		String reference = property("Reference", PropertyKind.TEXT, null);
+		scope.set(paid, List.of("Invoice"));
+
+		assertOffered(List.of("Gone"), reference);
+		assertOffered(List.of("invoice"), reference);
+	}
+
+	@Test
+	public void testAHiddenAttributeAndAnOldStyleNameAreNotOffered() throws Exception {
+		Template template = ProfileSchema.get().template();
+		for (String name : List.of("secret", "Invoice_No")) {
+			Attribute attribute = new Attribute();
+			attribute.setType(Attribute.Type.STRING);
+			attribute.setLabel(name);
+			attribute.setHidden("secret".equals(name));
+			attribute.setPosition(1000);
+			template.setAttribute(name, attribute);
+		}
+		TemplateDAO.get().store(template);
+		assertOffered(List.of("Invoice"));
+
+		// Nor do they count as limited
+		scope.set("secret", List.of("Invoice"));
+		scope.set("Invoice_No", List.of("Invoice"));
+		assertEquals(new OfferedColumns(List.of(), false), scope.offeredFor(List.of("Invoice")));
+	}
+
+	@Test
+	public void testLimitedSaysWhetherAnyPropertyIsLimited() throws Exception {
+		String paid = property("Paid", PropertyKind.YES_NO, null);
+		assertFalse(scope.offeredFor(List.of()).limited());
+		assertFalse(scope.offeredFor(List.of("Invoice")).limited());
+
+		scope.set(paid, List.of("Invoice"));
+		for (List<String> classes : List.of(List.<String>of(), List.of("Invoice"), List.of("Letters")))
+			assertTrue(classes.toString(), scope.offeredFor(classes).limited());
+
+		// Of No Class: no Class ticked could add it
+		scope.set(paid, List.of());
+		assertEquals(new OfferedColumns(List.of(), false), scope.offeredFor(List.of("Invoice")));
+	}
+
+	/** The names of the properties offered, in order */
+	private void assertOffered(List<String> classes, String... names) {
+		assertEquals(List.of(names),
+				scope.offeredFor(classes).columns().stream().map(offered -> offered.column().name()).toList());
 	}
 
 	@Test
