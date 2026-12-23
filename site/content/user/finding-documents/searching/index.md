@@ -120,7 +120,7 @@ scopes have them; Folders, Matters and Clients don't.
 | **Edit Date** | when the file last changed (filed, or a new version saved; not a change to its properties, a rename or a move): Any Time, Today, Last 7 Days, Last 30 Days, This Year, or Between… with a **From** day and a **To** day (either can be left empty; an end date before the start date isn't applied, and the field says so) |
 | **File Type** | Word, Excel, PowerPoint, PDF, Email, OpenDocument, Picture, Other |
 | **Author** | the people who are an Author of documents in the folder, or among the results |
-| **Class** | the classes of documents in the folder, or among the results |
+| **Class** | the classes of documents in the folder, or among the results; a document with no Class stored counts as your firm's Default Class, the one a document gets when nothing sets another |
 | **Client** | in search results only: the clients of the matters the results are in, such as `1001 – Saltmarsh Shipping Ltd` |
 | **Matter** | in search results only: the matters the results are in, such as `1001.1 – Charter Dispute` |
 
@@ -155,14 +155,19 @@ document saved late in the evening counts as that day's, wherever the server is.
 
 ### Filtering by Your Firm's Properties
 
-In a folder, the Filters panel ends with **Properties**: a row for each property your firm added that applies to the
-folder's Class (see [Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)),
-whether or not it's a column in the list. Click a row to open it, and again to close it. How it filters depends on the
-kind of property:
+The Filters panel ends with **Properties**: a row for each property your firm added that the list can be filtered by.
+Which ones it offers goes by Class (see
+[Properties for Some Classes](../../working-with-matters/properties/#properties-for-some-classes)):
+
+- **In a folder,** the properties that apply to the folder's Class, whether or not they're columns in the list.
+- **In a search,** the properties that apply to every Class, and those of each Class you tick under **Class**. See
+  [Properties in a Search](#properties-in-a-search), below.
+
+Click a row to open it, and again to close it. How it filters depends on the kind of property:
 
 | Kind | How it filters |
 |---|---|
-| List, such as a Supplier | tick any of the values the folder's documents have, or **None** for documents with no value |
+| List, such as a Supplier | tick any of the values the documents have, or **None** for documents with no value |
 | Person | tick any of the people, or **None** |
 | Yes or No | tick **Yes**, **No** or **None** |
 | Text, such as an Invoice No | type part of the value, in capitals or not: `0042` finds INV-0042 |
@@ -179,6 +184,22 @@ kind of property:
   of sight for it. That value is never found or counted.
 - **These filters stay in the address** as the others do. In a folder that doesn't offer one of the properties, its filter
   is left out, and the list shows as if it weren't there.
-- **Folders only.** Search results and search folders don't offer them.
+- **Search folders don't offer them,** nor does a search in the Folders, Matters or Clients scope, which has no filters.
 - **A few old properties have no row:** those with an old-style name, and those marked hidden in LogicalDOC's
   old editor. They can't be columns either.
+
+### Properties in a Search
+
+A search finds documents of many Classes, so you say whose properties to filter by. To find one supplier's invoices among
+everything that mentions "paper", search for `paper`, open **Filters**, tick **Invoices** under **Class**, then open
+**Supplier** under **Properties** and tick the supplier.
+
+- **With no Class ticked,** the panel offers only the properties that apply to every Class. If your firm keeps any
+  property to some Classes, a line there says "Tick a Class to filter by its properties."
+- **With two or more Classes ticked,** it offers the properties of them all, and a property kept to some Classes has their
+  names beside its own. A filter on a value of a property that only one of the ticked Classes has keeps that Class's documents
+  alone; **None** keeps the other Classes' documents, which have no value of it.
+- **Tick both Classes first** if you want the properties of two. Once you filter by a value of an Invoices property, a
+  Class without that property has no documents left to count, so it's no longer listed under **Class**.
+- **Untick a Class** and the filters on its own properties stop applying, and their chips go. Tick the Class again and
+  they come back, unless you changed another filter in between, which drops them.

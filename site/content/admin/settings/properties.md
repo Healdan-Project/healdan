@@ -99,9 +99,9 @@ documents hold a value (**Documents With a Value**). The tab's name counts them.
 - **A custom property's change and a [Firm](../firm/) save of a new word for a matter take turns,** as both change the
   Healdan profile: the later waits for the earlier to finish.
 
-A custom property can be a column in a folder's list: see [List Columns](#list-columns), below. It's a filter there too:
-see [Filters in a Folder](#filters-in-a-folder). It isn't a column in any other list or among the search's filters, and
-search folders' rules choose only by Class and Subclass.
+A custom property can be a column in a folder's list: see [List Columns](#list-columns), below. It's a filter there and in
+search results too: see [Filters in a Folder](#filters-in-a-folder) and [Filters in a Search](#filters-in-a-search). It
+isn't a column in any other list, and search folders' rules choose only by Class and Subclass.
 
 ### Filters in a Folder
 
@@ -120,6 +120,18 @@ how people use them.
 - **At most ten properties** filter a list at once, however many the Class has.
 - **The [few old properties](#list-columns) that can't be columns can't be filters:** those whose own name in Healdan,
   which **Edit…** shows, has anything but small letters and digits, and those LogicalDOC's editor marked hidden.
+
+### Filters in a Search
+
+Search results mix Classes, so the **Filters** panel of a search offers the custom properties that apply to **Every
+Class**, and a Class's own properties once the person ticks that Class under **Class**. While no Class is ticked, and some
+property applies to **Only These Classes**, the panel says "Tick a Class to filter by its properties." They filter as in
+a folder, with the same limit of ten, and a hidden value never matches there either.
+
+- **To offer a property in every search,** set its **Applies To** to **Every Class**. One that only invoices use is better
+  kept to them, so that it doesn't fill the panel of every search.
+- **A document with no Class stored** counts as one of the Default Class in the **Class** filter and its counts, in a
+  folder and in a search. So ticking the Default Class finds it, with the values of that Class's properties it holds.
 
 ### Applies To
 

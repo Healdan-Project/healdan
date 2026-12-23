@@ -559,6 +559,14 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
       a list. A value is read from the column of the type the profile gives the property, never the row's own.
       `FolderListing.propertyCounts` groups the same join by value for the options' counts, with every filter but the
       property's own. No table changes for it.
+    - **A search's filters go by the Classes ticked.** A search's hits mix Classes, so `PropertyScope.offeredFor` takes the
+      Classes of the `class` filter and gives an `OfferedColumns`: the properties of every Class and those limited to one
+      of them, each with its Classes, and `limited`, whether naming a Class could add any. The filters go into the same
+      `ListingQuery`, and `FolderListing.propertyCounts` also takes a list of ids, which it counts 1,000 at a time and adds
+      up.
+    - **The Class filter and its counts agree with it on a blank Class.** `FolderListing` takes a document with no Class
+      stored as one of the Default Class in both, so ticking the Default Class finds every document its properties apply
+      to.
     - **Writing asks it in `PropertyInput.check`** (`healdan-api`), the one refusal (`not-for-class`), for the Class the
       object will have once the request is stored (`classAfter`). LogicalDOC's own routes and Healdan's listeners never
       refuse or remove a value for its Class.

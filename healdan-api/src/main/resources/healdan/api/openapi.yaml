@@ -5339,8 +5339,9 @@ components:
         limited:
           type: boolean
           description: |
-            Whether any property is limited to Classes, whatever `class` was
-            given, so whether naming a Class could add to `columns`
+            Whether any property that could be offered is limited to Classes,
+            whatever `class` was given, so whether naming a Class could add to
+            `columns`
     ListColumns:
       type: object
       description: |

@@ -533,8 +533,8 @@ exist adds nothing, and a blank one is `400 bad-request`.
 - **`columns`** holds each property as a folder's `propertyColumns` does (see [Listing a Folder](#listing-a-folder)), in
   the profile's order. `classes` is there only for a property limited to Classes, and names them all, not only those asked
   about. A folder's answer and the Admin app's routes never have it.
-- **`limited`** says whether any property is limited to Classes, whatever `class` was given. When it's `false`, choosing a
-  Class adds nothing.
+- **`limited`** says whether any property that could be offered is limited to Classes, whatever `class` was given. When
+  it's `false`, choosing a Class adds nothing.
 
 `GET /search`, in the `documents`, `emails` and `all` scopes, takes the same `p.` parameters as a folder's list, with the
 same values, refusals and limit of 10, as [Listing a Folder](#listing-a-folder) says:
@@ -543,8 +543,9 @@ same values, refusals and limit of 10, as [Listing a Folder](#listing-a-folder) 
 - **What is ignored.** A `p.` parameter of a property the search doesn't offer, whatever it holds: its Class isn't in the
   `class` filter, or the property was removed or never existed. The search answers as if it weren't given, and it doesn't
   count towards the 10.
-- **More than one Class.** With `class=Invoices&class=Letters`, a filter on a property only Invoices have keeps invoices
-  alone: a value hidden from a document, as the property doesn't apply to its Class, counts as none.
+- **More than one Class.** With `class=Invoices&class=Letters`, a filter on a value of a property only Invoices have keeps
+  invoices alone: a value hidden from a document, as the property doesn't apply to its Class, counts as none. So `.none`
+  keeps the letters too.
 - **Counts.** `facets` takes the `id` of an offered List, Person or Yes or No beside the built-in names, and answers it in
   `facets.properties`, as a folder's list does. They're taken over the same hits as the built-in counts, so
   `"partial": true` says the same of them. An `id` the search doesn't offer, or of another kind, is ignored.

@@ -995,15 +995,37 @@ A folder's custom properties are filters too (`docs/superpowers/specs/2026-12-22
   and the folder hasn't answered, `useFilters` says `waiting`, and the list, the counts and the unfiltered count aren't
   asked for. With no `p.` key they're asked for at once.
 - **The panel** draws `PropertyFilterRows`, a `FilterRow` (`@healdan/ui`) for each property, which opens to a
-  `CheckGroup`, a `TextField`, a `NumberRange` or Edit Date's `DayRange` (`filterKind`). `FolderView` holds which rows are
-  open (`useOpenRows`: those with a filter each time the panel opens), as `useFacets` asks only for the open tick lists'
-  counts, in the same request as the built-in ones.
+  `CheckGroup`, a `TextField`, a `NumberRange` or Edit Date's `DayRange` (`filterKind`). The view holds which rows are
+  open (`usePropertyRows`, which a folder and a search share, over `useOpenRows`: those with a filter each time the panel
+  opens), as `useFacets` asks only for the open tick lists' counts, in the same request as the built-in ones.
 - **What's typed** goes through `useTypedFilter`: sent once the typing pauses (`TYPING_DELAY_MS`) or at Enter, and not at
   all while it's no number or a range that ends before it starts, which the field says. A number may be typed with its
   thousands grouped, `2,000`, and is sent plain. **Clear All** empties the fields too, by `useFilters`' `clears`, as what
   wasn't sent isn't in the address.
 - **A closed row and the chip** say the filter in short, by `summaryOf`. A property counts once on the funnel's badge.
   With ten set, the other rows open to a note in place of a control.
+
+A search's filters by property are the same rows, address and chips, in the Documents, Emails and Docs & Emails scopes
+(`docs/superpowers/specs/2026-12-23-property-search-filters-design.md` §6). What differs is where the properties come
+from, as the Classes ticked in the address decide them.
+
+- **The columns** come from `filters/usePropertyColumns.ts`, which asks `GET /v1/properties/columns` with those Classes,
+  sorted, and keeps each answer for the session. Its `offered` is the answer for exactly those Classes, undefined while
+  it's asked for: `useFilters` reads and sends by it. Its `shown` is that or the last answer: the rows and chips are drawn
+  by it, with `useFilters`' `drawn` filters, so what is open or being typed stays as a Class is ticked.
+- **The gate** is `waiting` again: while the address holds a `p.` key and `offered` is undefined, the results, their total
+  and the counts aren't asked for. With no `p.` key the search never waits.
+- **A change of Class keeps every `p.` key** (`byClass`), as the properties the next Classes offer aren't known yet. One
+  whose Class isn't ticked is neither sent nor shown. Any other change drops the unoffered ones from the address.
+- **When the columns can't be had** (`failed`), the search runs without the property filters, no rows are drawn, and the
+  panel says so in the words it uses for the counts. The `p.` keys stay in the address for the next try, and only
+  **Clear All** takes them out.
+- **The page guard.** `useFilters` changes the address only while it's still the page the filters are of, as what was typed
+  is sent when its panel closes, which may be because the page was left. Every search has one path, so the guard
+  (`pageOf`) compares the words and the scope too, and a text typed just before another search never goes to it.
+- **The line and the names.** `SearchView` hands the panel "Tick a Class to filter by its properties." as `note` while no
+  Class is ticked and the answer's `limited` is true. With two or more ticked, `PropertyFilterRows`' `showClasses` puts a
+  limited property's Classes beside its label, as `FilterRow`'s `labelNote`.
 
 The right of a list is one region (`frame/RightRegion.tsx`): `useRightRegion()` gives `show` (`'filters'`, `'details'`,
 `'preview'` or null), `docked`, `open(kind)` and `close()`. Details are the default while a document is selected; the
@@ -1377,8 +1399,8 @@ spaces; in the Matters scope a `998.1` asks `GET /search?scope=matters` for that
 
 `views/SearchView.tsx` is `/app/search`: the scope, words, filters (`useFilters`), `sort`, `order` and `sel` are all in the
 address. `search/useSearchResults.ts` is the infinite query over `GET /search` (100 a page) and the twin of
-`useFacets` for the panel's counts (`facets=type,author,class,client,matter`, `limit=1`); only the Documents, Emails and
-Docs & Emails scopes send filters, as the API refuses them for the others. Every scope sends a sort, its own
+`useFacets` for the panel's counts (`facets=type,author,class,client,matter` and the open tick lists' `p.` ids, `limit=1`);
+only the Documents, Emails and Docs & Emails scopes send filters, as the API refuses them for the others. Every scope sends a sort, its own
 (`scopeSorts`), and `paramsOf` leaves out one the scope doesn't take, whoever asked. A page is the last when the
 answer's `total` is reached, or, when it's `null`, when it's shorter than the 100 asked. `totalAtLeast` is the count's
 "More than". `FiltersPanel` shows no made-up `0` for a ticked value no option offers when the counts are `partial`.
