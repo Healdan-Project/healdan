@@ -131,6 +131,11 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 		return document;
 	}
 
+	private Document found(String name) throws Exception {
+		return DocumentDAO.get().findByFileNameAndParentFolderId(documents.getId(), name, null, Tenant.DEFAULT_ID, null)
+				.get(0);
+	}
+
 	private void text(Document document, String name, String value) {
 		value(document, name, Attribute.Type.STRING, "ld_stringvalue", value);
 	}
@@ -317,6 +322,15 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 	public void testSortByAPropertyWithAFilterAndAClass() {
 		assertEquals(List.of("c.docx", "b.docx"), names("class=Invoices&p.supplier=B&sort=p.ref"));
 		assertEquals(List.of("a.docx", "b.docx"), names("class=Invoices&p.ref=inv&sort=p.amount"));
+		// Each row carries its values, those neither filtered nor sorted by too
+		Map<String, JsonNode> rows = rows("class=Invoices&p.supplier=B&sort=p.ref");
+		assertEquals(Set.of("b.docx", "c.docx"), rows.keySet());
+		assertEquals("{\"amount\":100.0,\"approver\":{\"username\":\"boss\",\"displayName\":\"boss boss\"},"
+				+ "\"due\":\"2026-03-02T00:00:00Z\",\"paid\":false,\"ref\":\"INV-200\",\"supplier\":\"B\"}",
+				rows.get("b.docx").path("properties").toString());
+		assertEquals("{\"amount\":500.0,\"approver\":{\"username\":\"clerk\",\"displayName\":\"clerk clerk\"},"
+				+ "\"due\":\"2026-04-01T00:00:00Z\",\"paid\":true,\"ref\":\"CRN-100\",\"supplier\":\"B\"}",
+				rows.get("c.docx").path("properties").toString());
 		// The sort goes by every property, the filters by the Classes ticked: Letters' own sorts and doesn't filter
 		assertEquals(List.of("a.docx"), names("class=Invoices&p.recipient=x&p.supplier=A&sort=p.recipient"));
 		assertEquals(List.of("letter.docx"), names("class=Letters&p.supplier=B&sort=p.ref"));
@@ -341,8 +355,38 @@ public class SearchPropertyFiltersTest extends ApiTestCase {
 			template.setAttribute(name, attribute);
 		}
 		TemplateDAO.get().store(template);
-		text(DocumentDAO.get().findByFileNameAndParentFolderId(documents.getId(), "none.docx", null, Tenant.DEFAULT_ID,
-				null).get(0), "secret", "A");
+		// a.docx, before c.docx by relevance, has the greater value of each: ascending, a leak puts c.docx first
+		Document a = found("a.docx");
+		Document c = found("c.docx");
+		text(a, "secret", "B");
+		text(c, "secret", "A");
+		for (Map.Entry<String, Attribute.Type> number : Map.of("unused", Attribute.Type.DOUBLE, "place",
+				Attribute.Type.FOLDER).entrySet()) {
+			String column = number.getValue() == Attribute.Type.DOUBLE ? "ld_doublevalue" : "ld_intvalue";
+			value(a, number.getKey(), number.getValue(), column, 2);
+			value(c, number.getKey(), number.getValue(), column, 1);
+		}
+
+		// Each is in the profile, with values, and only what keeps it from being offered does so
+		Map<String, Attribute> profile = ProfileSchema.get().template().getTemplateAttributes();
+		assertTrue(profile.keySet().toString(), profile.keySet().containsAll(List.of("unused", "secret", "place")));
+		assertTrue(profile.get("secret").isHidden());
+		assertEquals(PropertyKind.TEXT, PropertyKind.of(profile.get("secret")));
+		assertEquals(null, PropertyScope.get().classesOf("secret"));
+		assertFalse(profile.get("unused").isHidden());
+		assertEquals(PropertyKind.NUMBER, PropertyKind.of(profile.get("unused")));
+		assertEquals(List.of(), PropertyScope.get().classesOf("unused"));
+		assertFalse(profile.get("place").isHidden());
+		assertEquals(null, PropertyKind.of(profile.get("place")));
+		assertEquals(null, PropertyScope.get().classesOf("place"));
+		for (String name : List.of("unused", "secret", "place"))
+			assertEquals(name, List.of("c.docx", "a.docx"), jdbc().queryForList("""
+					select d.ld_filename from ld_document_ext e join ld_document d on d.ld_id = e.ld_docid
+					where e.ld_name = ? and coalesce(e.ld_stringvalue, cast(e.ld_doublevalue as text),
+						cast(e.ld_intvalue as text)) is not null
+					order by e.ld_stringvalue, e.ld_doublevalue, e.ld_intvalue
+					""", String.class, name));
+		assertEquals(List.of("a.docx", "c.docx"), names("class=Invoices&p.paid=yes"));
 
 		for (String base : List.of("", "class=Invoices&p.paid=yes&", "scope=all&")) {
 			JsonNode usual = page(base);

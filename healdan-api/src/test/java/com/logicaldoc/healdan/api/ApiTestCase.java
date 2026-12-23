@@ -4,6 +4,8 @@
 package com.logicaldoc.healdan.api;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -22,6 +24,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletConfig;
 import org.springframework.mock.web.MockServletContext;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.logicaldoc.core.document.Document;
 import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.security.Client;
@@ -195,6 +199,21 @@ public abstract class ApiTestCase extends AbstractHealdanTestCase {
 				throw new AssertionError("Background version saves didn't finish");
 			Thread.sleep(50L);
 		}
+	}
+
+	/**
+	 * Checks an already-filed answer's copy: it is the document as {@code GET /v1/documents/{docNumber}} shows it, but
+	 * for {@code properties}, which that answer has and a copy never does (the property columns in mixed lists design,
+	 * section 5.2).
+	 */
+	protected void assertFiledCopy(String token, long docNumber, JsonNode copy) {
+		ApiResponse response = get("/api/v1/documents/" + docNumber).token(token).send();
+		assertEquals(response.toString(), 200, response.status());
+		ObjectNode shown = (ObjectNode) response.json();
+		assertTrue(shown.toString(), shown.path("properties").isObject());
+		assertFalse(copy.toString(), copy.has("properties"));
+		shown.remove("properties");
+		assertEquals(shown, copy);
 	}
 
 	/**
