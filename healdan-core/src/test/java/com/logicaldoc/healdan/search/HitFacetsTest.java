@@ -168,7 +168,9 @@ public class HitFacetsTest extends AbstractHealdanTestCase {
 		assertEquals(Map.of("998.1", 2000L, "998.2", 400L, "999.2", 100L), counts.get(Facets.MATTER));
 		assertEquals(Map.of("998", 2400L, "999", 100L), counts.get(Facets.CLIENT));
 		long letters = (HITS + 2) / 3;
-		assertEquals(Map.of("Advice: Tax (UK)", 800L, "Letters", letters - countEveryThird(900, 1700)),
+		long lettersLeft = letters - countEveryThird(900, 1700);
+		// The rest have no Class stored, so they are the Default Class's
+		assertEquals(Map.of("Advice: Tax (UK)", 800L, "Letters", lettersLeft, "Docs", HITS - 800L - lettersLeft),
 				counts.get(Facets.CLASS));
 	}
 

@@ -1142,7 +1142,8 @@ public class SearchResourceTest extends ApiTestCase {
 		// Tom Reeve's 3 privileged documents aren't counted
 		assertEquals(Map.of("treeve", 12L, "jclarke", 10L), counts(facets.path("author")));
 		assertEquals("treeve treeve", facets.path("author").get(0).path("displayName").textValue());
-		assertEquals(Map.of("Correspondence", 15L, "Advice", 4L), counts(facets.path("class")));
+		// The 3 with no Class stored are the Default Class's
+		assertEquals(Map.of("Correspondence", 15L, "Advice", 4L, "Docs", 3L), counts(facets.path("class")));
 		assertEquals(Map.of("998", 22L), counts(facets.path("client")));
 		assertEquals(Map.of("998.1", 18L, "998.2", 4L), counts(facets.path("matter")));
 		assertTrue(facets.path("partial").isMissingNode());
