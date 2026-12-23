@@ -689,6 +689,10 @@ CE's scripts makes the required Move test fail, the move refusing a table or col
 it is the owner's to decide, in the plan's Open Points for the Owner Before the Merge, and until then such a sync is
 held. Healdan's own later migrations aren't part of it, §9.3.)
 
+(Done on the owner's word of 2026-12-23, when an upstream sync brought a new table, `ld_document_lock`, that the Move
+test refused: the plan's Task 26 and Decision Log 55. The last version that had the command is the tag
+`move-from-mariadb-final`. The guard of §8.3 stays, its messages naming that tag.)
+
 ## 10. Tests and CI
 
 ### 10.1 The Smoke Test and the Docker Tests
@@ -729,6 +733,8 @@ held. Healdan's own later migrations aren't part of it, §9.3.)
   matching columns, carrying values and the checksum.
 
 ### 10.2 The Move's Test
+
+(Removed with the command in December 2026, §9.7.)
 
 `docker/tests/test-move.sh` moves a frozen fixture and starts the app on the result.
 
@@ -807,9 +813,9 @@ Every test in a `healdan-*` module runs on PostgreSQL, and none on HSQLDB.
 | `logicaldoc-gui/.../setup/client/Setup.java` | The wizard starts on PostgreSQL, in the lines Healdan already edits (§8.4) | PostgreSQL is the database Healdan runs on |
 | `logicaldoc-gui/.../setup/client/Setup.java` (PR A) | The database type offers no embedded database, and starts on External | `HealdanMigrator` refuses HSQLDB, so the wizard's default made an install that couldn't start |
 | `logicaldoc-parent/pom.xml`, `logicaldoc-webapp/pom.xml` (PR A) | `postgresql.version`, a property the WAR's pgjdbc dependency uses | The `healdan-*` modules' tests use it too, so they run on the driver the WAR ships |
+| `logicaldoc-webapp/pom.xml` (December 2026) | `org.mariadb.jdbc:mariadb-java-client` goes | Only the move read MariaDB (§9.7) |
 
-Nothing else upstream changes: not `context.xml`, not `context.properties`, not CE's SQL scripts. The removal of §9.7
-later edits `logicaldoc-webapp/pom.xml`. (Changed in the review: the two PR A rows, plan, Decision Log 25.) At the
+Nothing else upstream changes: not `context.xml`, not `context.properties`, not CE's SQL scripts. (Changed in the review: the two PR A rows, plan, Decision Log 25.) At the
 end of the switch's build, `git diff --stat 84c802acb` over everything outside the fork's own folders listed
 `Setup.java` alone, two lines changed: the second row's wizard default.
 

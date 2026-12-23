@@ -25,7 +25,6 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 import org.java.plugin.registry.PluginDescriptor;
 import org.xml.sax.SAXException;
@@ -58,8 +57,8 @@ public final class DockerInit {
     static final String DBMS = "postgresql";
 
     /**
-     * Created only after the schema is verified, so a first start that failed part-way is recognisable. A move from
-     * MariaDB makes it only in the transaction that marks the move finished.
+     * Created only after the schema is verified, so a first start that failed part-way is recognisable. A database moved
+     * from MariaDB has it too: the move made it as it finished.
      */
     static final String MARKER = "docker_init";
 
@@ -169,9 +168,14 @@ public final class DockerInit {
      * Only that setting writes anything.
      */
     private static void checkServerAndDatabase(Db db) throws Exception {
-        Database database = checkDatabase(db, DockerInit::warn);
-        int version = database.versionNum();
-        String encoding = database.encoding();
+        int version = db.versionNum();
+        String encoding = db.encoding();
+        refuse(DbChecks.tooOld(version));
+        refuse(DbChecks.wrongEncoding(encoding));
+        refuse(DbChecks.cannotCreate(db.canCreate(), db.user, db.schema()));
+        String[] locale = db.locale();
+        warn(DbChecks.untested(version));
+        warn(DbChecks.otherLocale(locale[0], locale[1], locale[2]));
 
         try {
             db.setLockTimeout();
@@ -186,31 +190,6 @@ public final class DockerInit {
                     + " sets it for the connection, which Healdan's settings can't override");
         log("PostgreSQL " + version / 10000 + " (" + version + "), a " + encoding + " database, lock_timeout " + timeout
                 + " for the role '" + db.user + "' in it");
-    }
-
-    /** What checkDatabase found: PostgreSQL's server_version_num, such as 180004, and the database's encoding */
-    record Database(int versionNum, String encoding) {
-    }
-
-    /**
-     * The checks of the server and the database that the start-up tool and the move from MariaDB share, before either
-     * writes anything (spec sections 6.1 to 6.3; DbChecks decides): stops, with an InitException, on a server older
-     * than PostgreSQL 18, a database that isn't UTF-8 or a role that can't create tables in its schema, and gives
-     * warnings each warning, of a newer major than the one tested and of a collation that doesn't sort by code point.
-     * Nothing is written.
-     */
-    static Database checkDatabase(Db db, Consumer<String> warnings) throws Exception {
-        int version = db.versionNum();
-        String encoding = db.encoding();
-        refuse(DbChecks.tooOld(version));
-        refuse(DbChecks.wrongEncoding(encoding));
-        refuse(DbChecks.cannotCreate(db.canCreate(), db.user, db.schema()));
-        String[] locale = db.locale();
-        for (String warning : new String[] { DbChecks.untested(version),
-                DbChecks.otherLocale(locale[0], locale[1], locale[2]) })
-            if (warning != null)
-                warnings.accept(warning);
-        return new Database(version, encoding);
     }
 
     /** Stops the start with the refusal, if there is one. */
@@ -450,7 +429,7 @@ public final class DockerInit {
      */
     private static void checkLogicalDocTables(Db db) throws Exception {
         ClassLoader cl = DockerInit.class.getClassLoader();
-        Map<String, List<String>> expected = createdColumns(cl, plannedScripts(cl, false, DBMS));
+        Map<String, List<String>> expected = createdColumns(cl, plannedScripts(cl, false));
         DbInitPlan.Missing missing = DbInitPlan.missing(expected, db.columns());
         if (!missing.isEmpty())
             throw new InitException("LogicalDOC's tables lack what this version needs: " + missing.describe()
@@ -467,16 +446,8 @@ public final class DockerInit {
      * whose start runs the scripts, it logs the plan, and an extension it can't plan (no position or sqlFile, or a
      * script that isn't on the classpath) stops the start. A later start runs none of them, so there such an
      * extension only leaves its tables out of the check, with a warning.
-     *
-     * @param dbms the variant to prefer: DBMS for the app's database, "mariadb" for a move's source
      */
-    static List<String> plannedScripts(ClassLoader cl, boolean fresh, String dbms) throws Exception {
-        return plannedScripts(cl, fresh, dbms, DockerInit::log);
-    }
-
-    /** As plannedScripts above, with the plan's lines for a fresh database given to planLog */
-    static List<String> plannedScripts(ClassLoader cl, boolean fresh, String dbms, Consumer<String> planLog)
-            throws Exception {
+    static List<String> plannedScripts(ClassLoader cl, boolean fresh) throws Exception {
         List<DbInitPlan.Entry> entries = new ArrayList<>();
         for (URL manifest : Collections.list(cl.getResources("plugin.xml"))) {
             try (InputStream in = manifest.openStream()) {
@@ -497,7 +468,7 @@ public final class DockerInit {
         for (DbInitPlan.Entry entry : ordered) {
             String script;
             try {
-                script = DbInitPlan.resolve(entry, dbms, name -> cl.getResource(name) != null);
+                script = DbInitPlan.resolve(entry, DBMS, name -> cl.getResource(name) != null);
             } catch (IllegalStateException e) {
                 if (fresh)
                     throw e;
@@ -505,7 +476,7 @@ public final class DockerInit {
                 continue;
             }
             if (fresh)
-                planLog.accept("plan: " + entry.position() + " " + entry.pluginId() + " -> " + script);
+                log("plan: " + entry.position() + " " + entry.pluginId() + " -> " + script);
             scripts.add(script);
         }
         return scripts;
@@ -530,41 +501,24 @@ public final class DockerInit {
 
     private static void createSchema(Db db) throws Exception {
         ClassLoader cl = DockerInit.class.getClassLoader();
-        List<String> scripts = plannedScripts(cl, true, DBMS);
+        List<String> scripts = plannedScripts(cl, true);
         Map<String, List<String>> expected = createdColumns(cl, scripts);
 
         log("creating schema");
-        runScripts(scripts, db.url, db.user, db.password);
+        DBInit init = new DBInit(scripts);
+        init.setDriver(DRIVER);
+        init.setUrl(db.url);
+        init.setUsername(db.user);
+        init.setPassword(db.password);
+        init.execute();
 
-        // DBInit goes on past a statement that fails, so what it made is checked as a later start checks it.
+        // DBInit logs a statement that fails and goes on, so what it made is checked as a later start checks it.
         DbInitPlan.Missing missing = DbInitPlan.missing(expected, db.columns());
         if (!missing.isEmpty())
             throw new InitException("schema initialization incomplete: " + missing.describe()
                     + "; remove the database volume and start again");
         db.recordCompletion();
         log("schema created (" + expected.size() + " tables)");
-    }
-
-    /**
-     * Runs the DbInit scripts on PostgreSQL with the setup wizard's own DBInit, for a fresh install's first start and
-     * for the move from MariaDB. DBInit logs a statement that fails and goes on, so each caller checks what it made.
-     */
-    static void runScripts(List<String> scripts, String url, String user, String password) {
-        DBInit init = new DBInit(scripts);
-        init.setDriver(DRIVER);
-        init.setUrl(url);
-        init.setUsername(user);
-        init.setPassword(password);
-        init.execute();
-    }
-
-    /**
-     * Makes the start-up tool's marker, which says the schema is initialised, in the statement's transaction: a start
-     * that finds it skips the schema's creation.
-     */
-    static void recordCompletion(Statement s) throws SQLException {
-        s.execute("create table " + MARKER + " (completed timestamp not null)");
-        s.execute("insert into " + MARKER + " values (current_timestamp)");
     }
 
     private static void warnConfigLoss() {
@@ -652,11 +606,10 @@ public final class DockerInit {
 
         /**
          * Whether the database holds a move from MariaDB: null when the schema the connection creates tables in
-         * (current_schema(), where the move makes it, and whose tables the move empties) has no
-         * StartGuard.MOVE_MARKER table, true when the move finished, and false when it didn't, a table with no row
-         * included, as a move stopped before it wrote one leaves. The marker is looked up in that schema by name,
-         * never through the search path, which could find one in a later schema. It asks whether the table exists
-         * first, so nothing fails in PostgreSQL's log.
+         * (current_schema(), where the move made it) has no StartGuard.MOVE_MARKER table, true when the move finished,
+         * and false when it didn't, a table with no row included, as a move stopped before it wrote one leaves. The
+         * marker is looked up in that schema by name, never through the search path, which could find one in a later
+         * schema. It asks whether the table exists first, so nothing fails in PostgreSQL's log.
          */
         Boolean move() throws SQLException {
             try (Statement s = probe().createStatement()) {
@@ -678,9 +631,11 @@ public final class DockerInit {
             }
         }
 
+        /** Makes the start-up tool's marker, which says the schema is made: a start that finds it doesn't make it again. */
         void recordCompletion() throws SQLException {
             try (Statement s = probe().createStatement()) {
-                DockerInit.recordCompletion(s);
+                s.execute("create table " + MARKER + " (completed timestamp not null)");
+                s.execute("insert into " + MARKER + " values (current_timestamp)");
             }
         }
 
@@ -804,13 +759,13 @@ public final class DockerInit {
             try {
                 probe.close();
             } catch (SQLException e) {
-                // nothing the start or the move did depends on it
+                // nothing the start did depends on it
             }
             probe = null;
         }
     }
 
-    /** A refusal or failure whose message the start-up tool, or the move, prints as it is */
+    /** A refusal or failure whose message the start-up tool prints as it is */
     static final class InitException extends Exception {
 
         private static final long serialVersionUID = 1L;

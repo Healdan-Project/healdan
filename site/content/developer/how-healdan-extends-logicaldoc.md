@@ -140,10 +140,10 @@ Original's folder already holds an install's files. Then it:
 - makes the schema on a fresh database, or checks LogicalDOC's tables on an existing one.
 
 It asks whether a table exists with `to_regclass`, never by reading it, so a start leaves no `ERROR` line in
-PostgreSQL's log. The move from MariaDB, `MoveFromMariaDb` beside it, shares its checks of the server and the
-database (see [The Move's Test](../tests/#the-moves-test)). The Install manual's
-[Troubleshooting](../../install/troubleshooting/) has its messages. An install run outside Docker gets none of this:
-see [Building from Source](../building-from-source/#running-the-war-outside-docker).
+PostgreSQL's log. It has no command that moves data from MariaDB: the last version with one is tagged
+`move-from-mariadb-final`. The Install manual's [Troubleshooting](../../install/troubleshooting/) has its messages. An
+install run outside Docker gets none of this: see [Building from
+Source](../building-from-source/#running-the-war-outside-docker).
 
 ## Healdan's Code
 
@@ -496,10 +496,8 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     scripts in `postgresql/`. It refuses MariaDB with a message that names the Install manual's
     [Moving from MariaDB to PostgreSQL](../../install/moving-from-mariadb/), and any other database, MySQL and HSQLDB
     included, with `Healdan's tables support PostgreSQL only; found …`. V1 to V12 are the scripts Healdan ran on
-    MariaDB, translated one for one, with the same versions and names, so a version means the same on both sides of a
-    move. The move makes them at V13, the version that goes with a MariaDB install's 12, and no later one
-    (`HealdanMigrator.migrateTo`), so the app's first start applies any later script to the moved rows, as on any
-    upgrade. PostgreSQL rolls a failed script back whole, and the start stops. The history table, `hd_schema_history`,
+    MariaDB, translated one for one, with the same versions and names, so a version meant the same on both sides of
+    a move. PostgreSQL rolls a failed script back whole, and the start stops. The history table, `hd_schema_history`,
     starts with Flyway's version `0` baseline, as LogicalDOC's tables are there first.
   - `hd_email` indexes email: a row for each email document, with its Message-ID and the SHA-256 of it that
     lookups search by. `EmailDocumentListener` adds the row when an email is filed, from the Message-ID it read
@@ -916,7 +914,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     schedule, with an error row each time. A document waits when the Indexer will take it (`TO_INDEX` or
     `TO_INDEX_METADATA`, not archived) and it hasn't failed. Its latest event is chosen by one look through its own
     rows, on `ld_history`'s index by document: the latest time first, a row with no time counting as older than any
-    with one, and rows at the same moment, as MariaDB's whole seconds give, by the order they were written in.
+    with one, and rows at the same moment, as those moved from MariaDB can be, by the order they were written in.
     `counts()` gives the indexed, the waiting and the failed in one pass, `failed(offset, limit)` lists the failed,
     latest error first, and `waiting(offset, limit)` the waiting, by id, each with the matter stamped on it.
     `changes()` moves on (`moved()`) after Try Again, Skip, a waiting reindex cancelled and a reindex's end, and the
@@ -1088,7 +1086,7 @@ see [Building from Source](../building-from-source/#running-the-war-outside-dock
     | `job-failed`, `job-overdue`, Background Jobs | `Jobs.all()`: a job switched on whose last run failed, and one overdue that didn't, so none is counted twice |
     | `disk-low`, Disk | the volumes of `store.1.dir`, `index.dir` and `conf.logdir`, each once; one more than 85% used (`DISK_LOW_PERCENT`, a constant), used being its total less what the server can still write. The tile's bar is the fullest's |
     | Server | the JVM's time up, and `product.release` |
-    | Database | JDBC's product and version, and its size: PostgreSQL's `pg_database_size(current_database())`, or the sum of MariaDB's `information_schema.tables` for the connection's catalog, never `database()` |
+    | Database | JDBC's product and version, and its size: `pg_database_size(current_database())` |
     | Memory | `Runtime`'s heap used of its maximum |
     | Sign-In | each provider people can sign in through (`SignInProviders.enabled()`), asked whether it answers (`ProviderClient.answers`, a fresh fetch of its discovery document whose failure isn't remembered, so it never makes a sign-in fail; a sign-in's failure in the last 30 seconds answers no without asking), at most every 5 minutes per provider |
     | Outgoing Email | `OutgoingEmail.isSetUp()`, and an error LogicalDOC's mail sender (`EMailSender`) logged in the last 24 hours that nobody has resolved |

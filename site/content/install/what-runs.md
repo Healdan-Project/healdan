@@ -21,9 +21,10 @@ Healdan runs on PostgreSQL 18: the stack's own `db` service, or a PostgreSQL ser
 only PostgreSQL: on any other database it stops when it starts.
 
 - **MariaDB isn't supported any more.** Healdan ran on it until November 2026. An install made then moves its data
-  to PostgreSQL once: see [Moving from MariaDB to PostgreSQL](../moving-from-mariadb/).
-- **MySQL, Oracle and SQL Server aren't supported.** Healdan doesn't include Oracle's or SQL Server's driver, so it
-  can't connect to either.
+  to PostgreSQL once, with an older version that has the command for it: see
+  [Moving from MariaDB to PostgreSQL](../moving-from-mariadb/).
+- **MySQL, Oracle and SQL Server aren't supported.** Healdan doesn't include MariaDB's, Oracle's or SQL Server's
+  driver, so it can't connect to any of the three.
 - **A PostgreSQL older than 18 is refused.** A newer one works, but Healdan is tested on 18, and its log says so as
   it starts.
 

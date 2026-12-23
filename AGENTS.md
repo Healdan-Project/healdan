@@ -2,7 +2,7 @@
 
 Healdan is a fork of LogicalDOC Community Edition. The detailed repository guide is in several files. Before editing, read [CLAUDE.md](CLAUDE.md), which holds what applies everywhere, including the build and test instructions. Then read the guide for each area you are changing, as nothing loads these for you:
 
-- [docker/CLAUDE.md](docker/CLAUDE.md): the Docker image, the `Dockerfile` and compose files, the start-up tool, the move from MariaDB, and the Docker and browser tests.
+- [docker/CLAUDE.md](docker/CLAUDE.md): the Docker image, the `Dockerfile` and compose files, the start-up tool, and the Docker and browser tests.
 - [healdan-core/CLAUDE.md](healdan-core/CLAUDE.md): provider sign-in, email, the Trash, and the Admin app's records and services.
 - [healdan-api/CLAUDE.md](healdan-api/CLAUDE.md): the JSON API and its contracts.
 - [healdan-web/CLAUDE.md](healdan-web/CLAUDE.md): the User app and the Admin app.

@@ -70,9 +70,8 @@ import jakarta.annotation.PreDestroy;
  * once on the summary's thread, then with every other.
  * <p>
  * A matter's documents are counted through the client and matter numbers stamped on them, in {@code ld_document_ext}
- * (plan, correction 5), so no folder is walked; a Store's are its matters'. It reads with plain SQL that MariaDB and
- * PostgreSQL both take, through the {@code DataSource} it's given. The storage port, when there is one, names each
- * Store's backend; a port that fails leaves the backends out and the rest whole.
+ * (plan, correction 5), so no folder is walked; a Store's are its matters'. It reads with plain SQL,
+ * through the {@code DataSource} it's given. The storage port, when there is one, names each Store's backend; a port that fails leaves the backends out and the rest whole.
  */
 @Component
 public class UsageSummary implements HealdanStartListener {
